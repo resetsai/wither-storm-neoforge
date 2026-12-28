@@ -11,6 +11,7 @@ import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.skin.SurfacePages;
 import java.util.Arrays;
+import java.util.BitSet;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.joml.Vector3dc;
@@ -32,6 +33,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         int size, rigid=-2;
         boolean eyes;
         VertexBuffer baked;
+        BitSet hidden;
         int x0=32767,y0=32767,z0=32767,x1=-32768,y1=-32768,z1=-32768;
         int[] words=new int[256];
 
@@ -78,6 +80,10 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 baked=new VertexBuffer(VertexBuffer.Usage.STATIC);
                 baked.bind();
                 baked.upload(out.buildOrThrow());
+                if (hidden!=null) {
+                    StormScarView.mask(baked,size/16,hidden);
+                    baked.bind();
+                }
             } else baked.bind();
             baked.drawWithShader(model,projection,shader);
             return true;
@@ -113,6 +119,12 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         page.add(x,y,z,owner<2?255:skin.first(),(float)skin.mix(),rgb,eye);
     }
 
+    void hide(int batch,BitSet mask) {
+        var page=cache[batch];
+        page.hidden=mask;
+        if (page.baked!=null) StormScarView.mask(page.baked,page.size/16,mask);
+    }
+
     void draw(SurfacePages.Page[] pages,StormFrame frame,Vector3dc viewer,Matrix4f clip,
               Matrix4f model,Matrix4f projection,float[] controls) {
         var shader=GameRenderer.getPositionColorShader();
@@ -144,6 +156,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 var b=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
                 var data=page.words;
                 for (int i=0;i<page.size;i+=4) {
+                    if (page.hidden!=null && page.hidden.get(i>>4)) { i+=12; continue; }
                     int xy=data[i],zw=data[i+1],a=zw>>>16&255;
                     point.set((short)xy,(short)(xy>>>16),(short)zw);
                     if (a!=255 && pose!=null) StormStockSkin.deform(controls,16*a,Float.intBitsToFloat(data[i+2]),point);
@@ -157,8 +170,10 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                     }
                     b.addVertex(point.x,point.y,point.z).setColor(0xff000000|rgb);
                 }
+                var built=b.build();
+                if (built==null) continue;
                 stream.bind();
-                stream.upload(b.buildOrThrow());
+                stream.upload(built);
                 stream.drawWithShader(identity,projection,shader);
                 submitted+=page.size/16;
             }

@@ -59,7 +59,7 @@ public final class PerfTntProbe {
     }
 
     private static void launch(ServerLevel world,String trial) {
-        require(world.getGameTime()<4000 && shots.isEmpty() && trial.matches("empty0|bind[036]|lamp0|jaw[036]|eye0|rock0|coldjaw|coldrock"),trial);
+        require(world.getGameTime()<4000 && shots.isEmpty() && trial.matches("empty0|bind[036]|lamp0|jaw[036]|tooth0|eye0|rock0|coldjaw|coldrock"),trial);
         var body=world.getServer().getLevel(StormGenerator.KEY);
         if (trial.startsWith("cold")) {
             boolean cold=body!=null && (trial.equals("coldjaw")
@@ -72,11 +72,11 @@ public final class PerfTntProbe {
         boolean active=hand!=null && hand.live();
         require(body!=null && active!=trial.equals("empty0"),"Stage mismatch "+trial);
         boolean eye=trial.startsWith("eye"),rock=trial.startsWith("rock");
-        boolean direct=eye || rock || trial.startsWith("jaw");
+        boolean direct=eye || rock || trial.equals("tooth0") || trial.startsWith("jaw");
         int distance=trial.charAt(trial.length()-1)-'0';
         var next=new ArrayList<PerfTntProbe>();
         for (int x:eye?new int[]{10,26,42}:rock?new int[]{-17,0,17}
-                :trial.equals("jaw3")?new int[]{26,50,74}:new int[]{-22,2,26}) {
+                :trial.equals("tooth0")?new int[]{2}:trial.equals("jaw3")?new int[]{26,50,74}:new int[]{-22,2,26}) {
             // Group 13 contains five distinct front teeth. Keep all three standoff impacts
             // outside the sampled volume of the flush detonations.
             int y=eye?-413:rock?313:trial.equals("jaw3") && x==26?-592:-582;

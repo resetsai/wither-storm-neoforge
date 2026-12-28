@@ -10,6 +10,7 @@ import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.skin.VolumeSurface;
+import io.github.resetsai.witherstorm.flex.skin.StormScarIndex;
 import io.github.resetsai.witherstorm.flex.skin.SurfacePages;
 import org.joml.Vector3d;
 import java.io.IOException;
@@ -55,13 +56,24 @@ public final class StormView {
 
     static void receive(Level world,StormPacket state) {
         if (!world.isClientSide || world.dimension()!=Level.OVERWORLD) return;
-        if (world!=level) clear();
+        if (world!=level || packet!=null && !packet.id().equals(state.id())) clear();
         if (packet!=null && packet.id().equals(state.id()) && state.serverTime()<packet.serverTime()) return;
+        if (packet==null || !packet.id().equals(state.id()) || packet.epoch()!=state.epoch() || !packet.origin().equals(state.origin()) || state.divisor()!=1)
+            StormSupport.clearClient();
         if (state.mode()==StormPacket.Mode.STOP) { clear(); return; }
         level=world;
         packet=state;
         received=world.getGameTime();
         if (mesh==null && baking==null && !failed) bake(StormPipeline.pack());
+    }
+
+    static void receiveSupport(Level world,StormSupportPacket value) {
+        if (world==level && packet!=null && packet.id().equals(value.stage().id())
+                && packet.origin().equals(value.stage().origin())) StormSupport.receive(world,value);
+    }
+
+    static void receiveScars(Level world,StormScarPacket value) {
+        if (world==level && packet!=null && packet.id().equals(value.id())) StormScarView.receive(value);
     }
 
     private static void bake(boolean compat) {
@@ -77,6 +89,8 @@ public final class StormView {
         if (baking!=null) baking.thenAccept(Bake::close);
         if (mesh!=null) mesh.close();
         mesh=null;
+        StormSupport.clearClient();
+        StormScarView.clear();
         StormRuler.clear();
         StormLightView.release();
         StormWindowView.clear();
@@ -108,7 +122,9 @@ public final class StormView {
             }
             double partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
             var view=packet.render(mesh.rig,level.getGameTime()-received,partial);
+            StormScarView.update(mesh);
             mesh.draw(mc,event,packet,view);
+            StormScarView.render(mc,event,packet,view);
             StormWindowView.render(mc,event,packet,view);
             StormLightView.render(event,packet,view);
             StormRuler.project(event,packet,mesh.rig.design().volume());
@@ -127,9 +143,11 @@ public final class StormView {
         final BufferBuilder[] batches=new BufferBuilder[SurfacePages.COUNT];
         final SurfacePages.Page[] pages;
         final StormBodyCompat compat;
+        final StormScarIndex scars;
 
         Bake(StormRig rig,java.util.function.Consumer<VolumeSurface.Sink> draw) {
             this.rig=rig;
+            scars=null;
             compat=StormPipeline.pack()?new StormBodyCompat(rig):null;
             try {
                 var partition=new SurfacePages(rig,this);
@@ -145,7 +163,9 @@ public final class StormView {
             try {
                 var detail=VolumeSurface.Detail.valueOf(System.getProperty("witherstorm.detail","STANDARD"));
                 var partition=new SurfacePages(rig,this);
-                var stats=new VolumeSurface(rig,detail).bake(StormWindows.outside(partition));
+                var geometry=new VolumeSurface(rig,detail);
+                scars=new StormScarIndex(geometry.nativeArea());
+                var stats=geometry.bake(StormWindows.outside(partition));
                 pages=partition.finish();
                 LogUtils.getLogger().info("STORM_SURFACE tier={} boxes={} samples={} occupied={} faces={} lit={} bytes={} ms={}",
                         detail,rig.design().volume().boxCount(),stats.samples(),stats.filled(),stats.faces(),stats.luminous(),
@@ -153,6 +173,7 @@ public final class StormView {
             } catch (RuntimeException | Error failure) { close(); throw failure; }
         }
         @Override public void vertex(int batch,int x,int y,int z,int axis,int sign,int state,int ao,int group,StormRig.Skin skin) {
+            if (scars!=null) scars.vertex(batch,x,y,z,axis,sign);
             if (compat!=null) {
                 compat.vertex(batch,x,y,z,axis,sign,state,ao,group,skin);
                 return;
@@ -174,6 +195,7 @@ public final class StormView {
         final VertexBuffer[] gpu=new VertexBuffer[SurfacePages.COUNT];
         final SurfacePages.Page[] pages;
         final StormBodyCompat compat;
+        final StormScarIndex scars;
         final float[] controls=new float[StormRig.CAPACITY*16];
         final float[] colors=new float[7*16],sprites=new float[7*16];
         boolean atlas;
@@ -182,6 +204,7 @@ public final class StormView {
             rig=source.rig;
             pages=source.pages;
             compat=source.compat;
+            scars=source.scars;
             try {
                 for (int i=0;i<gpu.length;i++) if (source.batches[i]!=null) {
                     var v=gpu[i]=new VertexBuffer(VertexBuffer.Usage.STATIC);

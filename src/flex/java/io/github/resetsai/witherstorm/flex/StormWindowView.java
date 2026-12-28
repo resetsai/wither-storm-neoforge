@@ -16,6 +16,7 @@ final class StormWindowView {
     private static StormWindowPacket packet,applied;
     private static Level level;
     private static StormView.Mesh mesh;
+    private static StormEdits scars;
     private static long received,time;
     private StormWindowView() {}
 
@@ -34,6 +35,7 @@ final class StormWindowView {
     static void clear() {
         if (mesh!=null) mesh.close();
         mesh=null;
+        scars=null;
         packet=applied=null;
         level=null;
     }
@@ -41,10 +43,11 @@ final class StormWindowView {
     static void render(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
         var current=stage.divisor()==1 && packet!=null && packet.id().equals(stage.id()) && level==mc.level
                 && level.getGameTime()-received<=60 && packet.site()>=0?packet:null;
-        if (mesh==null || (mesh.compat!=null)!=StormPipeline.pack() || applied!=current || mesh.rig!=frame.rig()) {
+        var observed=StormScarView.edits();
+        if (mesh==null || observed!=scars || (mesh.compat!=null)!=StormPipeline.pack() || applied!=current || mesh.rig!=frame.rig()) {
             var rig=frame.rig();
             var volume=rig.design().volume();
-            var base=new StormEdits(volume);
+            var base=observed!=null?observed:new StormEdits(volume);
             var live=StormEdits.replica(volume);
             var active=current==null?null:StormWindows.values()[current.site()];
             if (active!=null && current.data().length!=0) {
@@ -67,6 +70,7 @@ final class StormWindowView {
                 if (mesh!=null) mesh.close();
                 mesh=next;
                 applied=current;
+                scars=observed;
             }
         }
         mesh.draw(mc,event,stage,frame);

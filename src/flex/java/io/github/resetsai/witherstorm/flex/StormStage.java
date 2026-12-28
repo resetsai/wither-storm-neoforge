@@ -125,7 +125,9 @@ final class StormStage extends SavedData {
             var rig=asset.join();
             long time=world.getGameTime();
             stage.work().tick(world,stage.packet(time),rig);
-            stage.publish(world,stage.display(time));
+            var display=stage.display(time);
+            StormSupport.accept(world,display,stage.work().frame());
+            stage.publish(world,display);
         } catch (RuntimeException error) {
             LogUtils.getLogger().error("Stopping volume presentation",error);
             stage.stop(world);
@@ -133,6 +135,7 @@ final class StormStage extends SavedData {
     }
 
     private void stop(ServerLevel world) {
+        StormSupport.reset(world);
         mode=StormPacket.Mode.STOP;
         reset();
         changed();
@@ -150,14 +153,26 @@ final class StormStage extends SavedData {
     private static boolean present(ServerLevel world,ServerPlayer player) {
         return player.serverLevel()==world && !player.isRemoved() && !player.hasDisconnected();
     }
+    static void sendWindow(ServerLevel world,StormWindowPacket packet) {
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        if (stage==null || !stage.id.equals(packet.id())) return;
+        for (var player:stage.watching)
+            if (present(world,player) && near(stage.mode,stage.divisor,player.distanceToSqr(
+                    stage.origin.getX(),stage.origin.getY(),stage.origin.getZ()),true))
+                PacketDistributor.sendToPlayer(player,packet);
+    }
+
     private void publish(ServerLevel world,StormPacket state) {
         watching.removeIf(p->!present(world,p));
         for (var player:world.players()) {
             if (!present(world,player)) continue;
             double distance=player.distanceToSqr(origin.getX(),origin.getY(),origin.getZ());
             if (near(mode,divisor,distance,watching.contains(player))) {
-                if (watching.add(player) || refresh || state.liveUpdates() || streamed || state.serverTime()%20==0)
+                boolean initial=watching.add(player);
+                if (initial || refresh || state.liveUpdates() || streamed || state.serverTime()%20==0)
                     PacketDistributor.sendToPlayer(player,state);
+                StormScars.publish(player,state,initial);
+                StormSupport.publish(player,state,initial || refresh);
             } else if (watching.remove(player)) {
                 PacketDistributor.sendToPlayer(player,new StormPacket(id,state.serverTime(),origin,divisor,
                         StormPacket.Mode.STOP,epoch,prior,cue));
@@ -222,6 +237,7 @@ final class StormStage extends SavedData {
             var stage=select(world,pos);
             long time=world.getGameTime();
             if (pos!=null) {
+                StormSupport.reset(world);
                 stage.reset();
                 stage.mode=StormPacket.Mode.LIVE;
                 stage.origin=pos.immutable();
@@ -232,6 +248,7 @@ final class StormStage extends SavedData {
                 stage.changed();
             } else if ("stop".equals(cmd)) stage.stop(world);
             else if ("bind".equals(cmd) || "demo".equals(cmd)) {
+                StormSupport.reset(world);
                 stage.reset();
                 stage.mode="demo".equals(cmd)?StormPacket.Mode.DEMO:StormPacket.Mode.BIND;
                 stage.epoch=time;

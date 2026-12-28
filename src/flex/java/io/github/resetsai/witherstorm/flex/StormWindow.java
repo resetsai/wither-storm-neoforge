@@ -20,7 +20,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Vector3dc;
 
 /** Opt-in read-through of one native edit site. No ticket, world writer or inventory lives here. */
@@ -71,10 +70,7 @@ final class StormWindow {
 
     private void publish() {
         var message=new StormWindowPacket(stage.id(),world.getGameTime(),site==null?-1:site.ordinal(),payload);
-        var origin=stage.origin();
-        for (var player:world.players())
-            if (player.distanceToSqr(origin.getX(),origin.getY(),origin.getZ())<=6920.*6920)
-                PacketDistributor.sendToPlayer(player,message);
+        StormStage.sendWindow(world,message);
     }
 
     private void open(StormWindows requested) {

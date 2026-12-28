@@ -4,6 +4,7 @@ import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 
 /**
  * An adaptive, face-connected preview lattice. Rasterise the boxes once. Different sample pitches
@@ -77,6 +78,36 @@ public final class VolumeSurface {
     // The finer window has a halo copied from the outside so it can emit either orientation.
     private final ArrayList<Bounds> windows=new ArrayList<>(4);
     private final boolean nativePitch;
+    private final BitSet nativeCells=new BitSet();
+
+    /** Exact coverage of the native grid without retaining the parent raster or its model. */
+    public static final class NativeArea {
+        private final Axis[] axes;
+        private final int nx,ny,nz;
+        private final BitSet mask;
+
+        private NativeArea(VolumeSurface surface) {
+            axes=surface.axes;
+            nx=surface.nx;
+            ny=surface.ny;
+            nz=surface.nz;
+            mask=surface.nativeCells;
+        }
+
+        public boolean contains(int x,int y,int z,int radius) {
+            int a=axes[0].at(x-radius),b=axes[0].at(x+radius);
+            int c=axes[1].at(y-radius),d=axes[1].at(y+radius);
+            int e=axes[2].at(z-radius),f=axes[2].at(z+radius);
+            if (radius<0 || a<0 || c<0 || e<0 || b>=nx || d>=ny || f>=nz) return false;
+            for (int k=e;k<=f;k++) for (int j=c;j<=d;j++) {
+                int row=nx*(j+k*ny);
+                if (mask.nextClearBit(row+a)<=row+b) return false;
+            }
+            return true;
+        }
+    }
+
+    public NativeArea nativeArea() { return new NativeArea(this); }
 
     private static Axis regular(int start,int end) {
         var edge=new int[end-start+3];
@@ -208,6 +239,7 @@ public final class VolumeSurface {
         for (int k=e;k<f;k++) for (int j=c;j<d;j++) {
             int base=k*stride[2]+j*nx;
             Arrays.fill(grid,base+a,base+b,(short)-1);
+            nativeCells.set(base+a,base+b);
         }
     }
 

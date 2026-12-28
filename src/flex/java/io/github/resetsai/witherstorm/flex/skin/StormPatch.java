@@ -8,6 +8,7 @@ import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 
 /** Exact unit faces owned by one signed section. Replace its old native mesh as a whole. */
 public final class StormPatch {
+    @FunctionalInterface public interface Owners { boolean include(int x,int y,int z); }
     public record Summary(long revision,boolean complete,int filled,int faces,int luminous) {}
     private final StormRig rig;
     private final StormEditsWindow view;
@@ -39,10 +40,14 @@ public final class StormPatch {
 
     /** Exact native tile with a one-cell halo. Only these owners may be omitted from the parent mesh. */
     public static Summary bake(StormRig rig,StormEditsWindow view,Bounds owners,VolumeSurface.Sink sink) {
+        return bake(rig,view,owners,sink,null);
+    }
+
+    static Summary bake(StormRig rig,StormEditsWindow view,Bounds owners,VolumeSurface.Sink sink,Owners subset) {
         if (rig.design().volume()!=view.volume() || !halo(owners).equals(view.bounds()))
             throw new IllegalArgumentException("Wrong volume or section window");
         if (!view.complete()) return new Summary(view.revision(),false,0,0,0);
-        return new StormPatch(rig,view,sink).emit(owners);
+        return new StormPatch(rig,view,sink).emit(owners,subset);
     }
 
     /** Use this same owner-specific binding for a future edited-cell spatial query. */
@@ -55,8 +60,9 @@ public final class StormPatch {
         return rig.surface(owner,common,x,y,z);
     }
 
-    private Summary emit(Bounds b) {
+    private Summary emit(Bounds b,Owners subset) {
         for (int y=b.y0();y<b.y1();y++) for (int z=b.z0();z<b.z1();z++) for (int x=b.x0();x<b.x1();x++) {
+            if (subset!=null && !subset.include(x,y,z)) continue;
             int state=view.stateAt(x,y,z);
             if (state==0) continue;
             filled++;
