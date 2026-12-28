@@ -13,6 +13,7 @@ final class StormLightRings {
     static final int FIBRES=80;
     static final int MAX_VERTICES=4*(SIDES*5*(STOPS.length+1)+4096+2*FIBRES+1);
 
+    float[] ends;
     interface Sink { void vertex(float x,float y,float z,int color); }
 
     private final Vector3f[] rings=new Vector3f[2*SIDES];
@@ -89,8 +90,15 @@ final class StormLightRings {
                     var src=m.ray[layer][i];
                     int k=top+i;
                     float norm=(float)Math.sqrt(src.x()*src.x()+src.y()*src.y());
-                    float factor=radius*((1-blend)/m.radii[0]+blend*m.ratio(layer)/norm);
-                    var p=rings[k].set(src.x()*factor,src.y()*factor,distance+src.z()*scale*(1-blend));
+                    float d=distance, size=radius, curve=blend;
+                    if (ends!=null && ends[SIDES*layer+i]<t) {
+                        d=length*ends[SIDES*layer+i];
+                        size=aperture+slope*d;
+                        float f=Math.min(1,d/(aperture*3.8f));
+                        curve=f*f*(3-2*f);
+                    }
+                    float factor=size*((1-curve)/m.radii[0]+curve*m.ratio(layer)/norm);
+                    var p=rings[k].set(src.x()*factor,src.y()*factor,d+src.z()*scale*(1-curve));
                     StormDepth.project(projection,beam.modelView().transformPosition(p));
                     float pulse=.5f+.5f*(float)Math.cos(flow+(src.y()*1.3f+src.x()*.72f)/norm);
                     float rib=.5f+.5f*(float)Math.sin(i*(float)(6*Math.PI/SIDES)+beam.phase());
@@ -148,9 +156,13 @@ final class StormLightRings {
             double theta=i*2.4006+.5*Math.sin(phase+i);
             float x=(float)Math.cos(theta),y=(float)Math.sin(theta);
             float depth=.31f+.16f*(i%4);
+            int side=Math.floorMod((int)Math.round(theta*(SIDES/(2*Math.PI))),SIDES);
+            int sheet=i%4==0?4:i%4==3?2:3;
+            float limit=ends==null?1:ends[sheet*SIDES+side];
+            if (limit<t-span) continue;
             for (int j=0;j<8;j++) {
                 int k=j/4+((j%4)>=2 ? 1:0);
-                float z=Math.max(0,t+(k-1)*span)*length;
+                float z=Math.max(0,Math.min(t+(k-1)*span,limit))*length;
                 float r=beam.aperture()+beam.spread()*z/beam.length();
                 float w=r*(j%4==0 || j%4==3?-1:1)*(trace?.011f:.012f);
                 point(beam,p,sink,r*x*depth+w*y,r*y*depth-w*x,z,tint(trace?218:255,trace?135:172,255,k==1?alpha:0));

@@ -6,6 +6,7 @@ uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 uniform vec4 Beam;
 uniform float Optics;
+uniform float RailStops[121];
 
 out vec3 tube;
 out vec3 toEye;
@@ -32,6 +33,10 @@ void main() {
         }
         // Keep the square footprint for a short distance. Each layer starts
         // on its own exposed material staircase before it rounds into light.
+        int start=(gl_VertexID-int(RailStops[120]))/16;
+        int corner=gl_VertexID%4;
+        int offset=corner==1 || corner==2 ? 1:0;
+        t=min(t,RailStops[layer*24+((start+offset)%24)]);
         vec3 root=vec3(Position.xy*(Beam.y+Beam.z*t),Position.z*Beam.y+Beam.x*t);
         vec3 far=vec3(radial*(Beam.y+Beam.z*t),Beam.x*t);
         local=mix(root,far,smoothstep(.04*throat,throat,t));

@@ -134,6 +134,44 @@ public final class StormLightBench {
         System.out.printf("STORM_INFLOW activeSteps=%d invisibleWraps=%d%n",moving,wrapped);
     }
 
+    private static void clipped(StormRig rig) {
+        var shell=new StormLightRings();
+        var core=new StormHeart();
+        var p=new Matrix4f();
+        var frame=rig.frame(sample(91,new Cue(Beat.PULL,0,1,1,-7,-1,125)));
+        var beam=StormLightShape.sample(frame,1,5200,false,1,p,0,0,0,false);
+        beam.modelView().identity();
+        shell.ends=new float[StormLightRings.SIDES*5+1];
+        core.ends=new float[StormHeart.SIDES*StormHeart.SHELLS];
+        for (int pass=0;pass<3;pass++) {
+            java.util.Arrays.fill(shell.ends,.011f);
+            java.util.Arrays.fill(core.ends,.011f);
+            if (pass==1) {
+                shell.ends[0]=1;
+                core.ends[0]=1;
+            } else if (pass==2) {
+                java.util.Arrays.fill(shell.ends,1);
+                java.util.Arrays.fill(core.ends,1);
+            }
+            int[] beyond=new int[2];
+            float[] far=new float[2];
+            shell.draw(beam,p,5200,(x,y,z,rgba)->{
+                if (z>60.1) beyond[0]++;
+                far[0]=Math.max(z,far[0]);
+            });
+            core.draw(beam,p,5200,(x,y,z,rgba)->{
+                if (z>60.1) beyond[1]++;
+                far[1]=Math.max(z,far[1]);
+            });
+            for (int j=0;j<2;j++) {
+                require((pass==0)==(beyond[j]==0),"Full and partial occlusion");
+                require(pass==1?beyond[j]<200:pass!=2 || beyond[j]>1000,"Rail isolation");
+            }
+            System.out.printf("STORM_RAIL pass=%d shell=%d core=%d max=%.1f,%.1f%n",
+                    pass,beyond[0],beyond[1],far[0],far[1]);
+        }
+    }
+
     private static void frustum(StormRig rig) {
         var random=new java.util.Random(24071);
         var rings=new StormLightRings();
@@ -212,6 +250,7 @@ public final class StormLightBench {
         stockMesh(rig);
         narrow(rig);
         streams(rig);
+        clipped(rig);
         frustum(rig);
         inspect(rig.rest(),1,1,1,true);
         for (int h=0;h<3;h++) for (var beat:new Beat[]{Beat.PULL,Beat.SWEEP}) {

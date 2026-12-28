@@ -5,7 +5,8 @@ import org.joml.Vector3f;
 
 /** The narrow radiant spine. A real coaxial volume in eye space; no camera-facing strip. */
 final class StormHeart {
-    private static final int SIDES=12;
+    static final int SIDES=12;
+    float[] ends;
     private static final float[] WIDTH={9.8f,7.8f,6.1f,4.9f,3.9f,3.1f,2.45f,1.95f,1.55f,1.23f,1,.80f,.58f};
     private static final float[] OPACITY={.019f,.027f,.043f,.061f,.085f,.115f,.135f,.16f,.19f,.32f,.58f,.78f,.89f};
     private static final int[] TINT={0x9817fc,0xac15ff,0xd229ff,0xdf35ff,0xfa44ff,0xff51f4,0xff5bec,
@@ -32,6 +33,11 @@ final class StormHeart {
         return t*t*(3-2*t);
     }
 
+    static final int SHELLS=WIDTH.length;
+    static float ratio(int layer) {
+        return WIDTH[layer]*(.692f+.296f*smooth((WIDTH[layer]-1.05f)/5.5f));
+    }
+
     void draw(StormLightShape beam,Matrix4fc project,float length,StormLightRings.Sink writer) {
         var m=beam.modelView();
         float cx=m.m30(),cy=m.m31(),cz=m.m32();
@@ -45,7 +51,7 @@ final class StormHeart {
         float strength=smooth((beam.power()-.10f)*1.95f);
         if (strength<=.001f) return;
         for (int layer=0;layer<WIDTH.length;layer++) {
-            float ratio=WIDTH[layer]*(.692f+.296f*smooth((WIDTH[layer]-1.05f)/5.5f));
+            float ratio=ratio(layer);
             float visibility=along>0 && along<length
                     ?.025f+.975f*smooth((radius/here-.64f)/(ratio*1.35f+.5f)):1;
             float weight=visibility*strength*OPACITY[layer];
@@ -70,7 +76,9 @@ final class StormHeart {
 
                 for (int i=0;i<SIDES;i++) {
                     rgba[first+i]=TINT[layer]|Math.clamp(Math.round(255*intensity*depth[i]),0,255)<<24;
-                    var v=rings[first+i].set(x[i]*r,y[i]*r,z);
+                    float stop=ends==null?z:Math.min(z,length*ends[layer*SIDES+i]);
+                    float rr=stop==z?r:ratio*(start+stop*slope);
+                    var v=rings[first+i].set(x[i]*rr,y[i]*rr,stop);
                     StormDepth.project(project,m.transformPosition(v));
                 }
                 if (t>0) for (int i=0;i<SIDES;i++) {

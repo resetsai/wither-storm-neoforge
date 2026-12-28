@@ -25,6 +25,7 @@ import org.joml.Matrix4f;
 public final class StormLightView {
     private static final VertexFormat FORMAT=DefaultVertexFormat.POSITION_TEX;
     private static ShaderInstance shader;
+    private static final StormLightClips clips=new StormLightClips();
     private static VertexBuffer[] meshes;
     private static Bridge bridge;
     private static boolean bridgeFailed;
@@ -35,6 +36,7 @@ public final class StormLightView {
         var key=ResourceLocation.fromNamespaceAndPath("witherstorm","storm_light");
         release();
         shader=null;
+        clips.reset();
         bridgeFailed=false;
         try {
             event.registerShader(new ShaderInstance(event.getResourceProvider(),key,FORMAT),instance->{
@@ -111,6 +113,8 @@ public final class StormLightView {
                 output=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
                 bulk=writer.begin(output);
             }
+            rings.ends=clips.ends;
+            heart.ends=clips.filaments;
             if (pack) rings.draw(beam,event.getProjectionMatrix(),length,this);
             if (bright) heart.draw(beam,event.getProjectionMatrix(),length,this);
         }
@@ -184,6 +188,7 @@ public final class StormLightView {
                 if (light==null) continue;
                 float length=(float)Math.max(reach,segment);
                 if (!light.visible(event.getProjectionMatrix(),length)) continue;
+                clips.sample(net.minecraft.client.Minecraft.getInstance().level,camera,state,view,i,light,length);
                 if (pack || bright) bridge.collect(light,event,length,pack,bright);
                 if (pack) {
                     if (!bridge.skipSurface && StormPipeline.receiving() && !Boolean.getBoolean("witherstorm.noSpill")) {
@@ -203,6 +208,7 @@ public final class StormLightView {
                 if (mesh==null) mesh=meshes[i]=upload(light.mouth());
                 mesh.bind();
                 float stop=light.length()/length;
+                shader.safeGetUniform("RailStops").set(clips.ends);
                 shader.safeGetUniform("Beam").set(length,light.aperture(),light.spread()/stop,paid?stop:-stop);
                 shader.safeGetUniform("Flow").set(light.power(),light.phase(),light.turns(),light.boost());
                 mesh.drawWithShader(light.modelView(),event.getProjectionMatrix(),shader);

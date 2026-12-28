@@ -16,8 +16,13 @@ def main():
     for kind, suffix in (("vertex", "vsh"), ("fragment", "fsh")):
         if program[kind] != "witherstorm:storm_light" or not (core / f"storm_light.{suffix}").is_file():
             raise ValueError(f"Missing storm_light {kind}")
-    if {u["name"] for u in program["uniforms"]} != {"ModelViewMat", "ProjMat", "Beam", "Flow", "Optics", "Bright"}:
+    if {u["name"] for u in program["uniforms"]} != {"ModelViewMat", "ProjMat", "Beam", "Flow", "Optics", "Bright", "RailStops"}:
         raise ValueError("Unexpected beam uniforms")
+
+    stops = next(u for u in program["uniforms"] if u["name"] == "RailStops")
+    vert = (core / "storm_light.vsh").read_text(encoding="utf-8")
+    if stops["count"] != 121 or stops["type"] != "float" or "uniform float RailStops[121]" not in vert:
+        raise ValueError("Check clipping stops against the 5 × 24 field generators and cap vertex count")
 
     # Keep both ends of a long generator on the same depth mapping as the body.
     def depth(name):

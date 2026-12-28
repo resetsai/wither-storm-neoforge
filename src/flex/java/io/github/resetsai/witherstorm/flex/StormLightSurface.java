@@ -20,7 +20,7 @@ import org.joml.Vector3f;
  */
 final class StormLightSurface {
     private static final double MAX_TRACE=196;
-    private static final int MAX_STEPS=4800;
+    private static final int MAX_STEPS=12_288;
     private static final BlockPos UNKNOWN=new BlockPos(0,Integer.MIN_VALUE,0);
     private final Vector3f vertex=new Vector3f();
     private ClientLevel level;
@@ -29,6 +29,48 @@ final class StormLightSurface {
     private BlockState cell(BlockPos p) {
         var chunk=level.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4);
         return chunk==null?null:chunk.getBlockState(p);
+    }
+
+    // All rays that end on this face patch stay in this axis-aligned box.
+    // The target plane itself is excluded. Read the loaded sections on every
+    // draw; a single unknown/filled voxel falls back to actual per-face rays.
+    private boolean open(Vec3 eye, Vec3 onFace, Vec3 normal, int tiles) {
+        double ex=normal.x==0?tiles+.5:0;
+        double ey=normal.y==0?tiles+.5:0;
+        double ez=normal.z==0?tiles+.5:0;
+        int x0=(int)Math.floor(Math.min(eye.x,onFace.x-ex)-1e-6);
+        int y0=(int)Math.floor(Math.min(eye.y,onFace.y-ey)-1e-6);
+        int z0=(int)Math.floor(Math.min(eye.z,onFace.z-ez)-1e-6);
+        int x1=(int)Math.floor(Math.max(eye.x,onFace.x+ex)+1e-6);
+        int y1=(int)Math.floor(Math.max(eye.y,onFace.y+ey)+1e-6);
+        int z1=(int)Math.floor(Math.max(eye.z,onFace.z+ez)+1e-6);
+        if (normal.x>0) x0=(int)onFace.x;
+        if (normal.y>0) y0=(int)onFace.y;
+        if (normal.z>0) z0=(int)onFace.z;
+        if (normal.x<0) x1=(int)onFace.x-1;
+        if (normal.y<0) y1=(int)onFace.y-1;
+        if (normal.z<0) z1=(int)onFace.z-1;
+        y0=Math.max(level.getMinBuildHeight(),y0);
+        y1=Math.min(level.getMaxBuildHeight()-1,y1);
+        if ((long)(x1-x0+1)*(y1-y0+1)*(z1-z0+1)>320_000) return false;
+        int remaining=12_288;
+        for (int cx=x0>>4;cx<=x1>>4;cx++) for (int cz=z0>>4;cz<=z1>>4;cz++) {
+            var chunk=level.getChunkSource().getChunkNow(cx,cz);
+            if (chunk==null) return false;
+            for (int cy=y0>>4;cy<=y1>>4;cy++) {
+                var section=chunk.getSection(chunk.getSectionIndex(cy<<4));
+                if (section.hasOnlyAir()) continue;
+                int sx=Math.max(0,x0-(cx<<4)),ex1=Math.min(15,x1-(cx<<4));
+                int sy=Math.max(0,y0-(cy<<4)),ey1=Math.min(15,y1-(cy<<4));
+                int sz=Math.max(0,z0-(cz<<4)),ez1=Math.min(15,z1-(cz<<4));
+                int count=(ex1-sx+1)*(ey1-sy+1)*(ez1-sz+1);
+                if (count>remaining) return false;
+                remaining-=count;
+                for (int y=sy;y<=ey1;y++) for (int z=sz;z<=ez1;z++) for (int x=sx;x<=ex1;x++)
+                    if (!section.getBlockState(x,y,z).isAir()) return false;
+            }
+        }
+        return true;
     }
 
     private boolean solid(BlockPos p) {
@@ -103,29 +145,71 @@ final class StormLightSurface {
         var u=face.getAxis()==Direction.Axis.X ? new Vec3(0,0,1):new Vec3(1,0,0);
         var v=normal.cross(u);
         var solidCenter=Vec3.atCenterOf(block);
-        double radius=Math.clamp((beam.aperture()+center.distanceTo(eye)*.12)*.28,.72,2.52);
+        double radius=Math.min(22,(beam.aperture()+center.distanceTo(eye)*beam.spread()/beam.length())*.91);
         double envelope=Math.clamp((48-camera.distanceTo(center))*.125,0,1);
-        double energy=envelope*incidence*beam.power()*(.40+.41*beam.boost());
-        for (int ring=0;ring<=2;ring++) for (int i=-ring;i<=ring;i++) for (int j=-ring;j<=ring;j++) {
-            if (Math.max(Math.abs(i),Math.abs(j))!=ring || budget<=0) continue;
-            var target=solidCenter.add(u.scale(i)).add(v.scale(j));
-            var cell=BlockPos.containing(target);
-            if (!solid(cell)) continue;
-            var adjacent=cell(cell.relative(face));
-            if (adjacent==null || !adjacent.isAir()) continue;
-            var midpoint=target.add(normal.scale(.5));
-            if (center.distanceTo(midpoint)>radius+.6) continue;
-            if (ring!=0 && !first(eye,midpoint.subtract(normal.scale(.01))).equals(cell)) continue;
-            for (int k=0;k<4;k++) {
-                var point=midpoint.add(u.scale(k==0||k==3?-.5:.5)).add(v.scale(k<2?-.5:.5));
-                var relative=point.add(normal.scale(.001)).subtract(camera);
-                double f=Math.clamp(1-point.distanceToSqr(center)/(radius*radius),0,1);
-                int alpha=(int)Math.round(255*energy*f*f);
-                vertex.set((float)relative.x,(float)relative.y,(float)relative.z);
-                event.getModelViewMatrix().transformPosition(vertex);
-                StormDepth.project(event.getProjectionMatrix(),vertex);
+        double energy=envelope*incidence*beam.power()*(.49+.30*beam.boost());
+        int tiles=Math.min(20,(int)Math.ceil(radius+.71));
+        boolean common=tiles>=6 && open(eye,solidCenter.add(normal.scale(.5)),normal,tiles);
+        if (!common) {
+            // Reserve the central part of the footprint first. Reduce a large
+            // footprint smoothly when a long ray would exhaust the fallback.
+            double estimate=1+Math.abs(eye.x-center.x)+Math.abs(eye.y-center.y)+
+                    Math.abs(eye.z-center.z)+radius*1.5;
+            radius=Math.min(radius,Math.sqrt((double)budget/(Math.PI*estimate)));
+            tiles=Math.min(tiles,(int)Math.ceil(radius+.71));
+        }
+        int parts=radius<4 ? Math.clamp((int)Math.ceil(2.5/radius),2,16):1;
+        var cursor=new BlockPos.MutableBlockPos();
+        double shiftU=solidCenter.subtract(center).dot(u);
+        double shiftV=solidCenter.subtract(center).dot(v);
+        double inv=1/(radius*radius);
+        double cutoff=(radius+.71)*(radius+.71);
+        var modelView=event.getModelViewMatrix();
+        var projection=event.getProjectionMatrix();
+        int cells=(2*tiles+1)*(2*tiles+1);
+        for (int n=0;n<cells;n++) {
+            int i=OFFSET[n*2],j=OFFSET[n*2+1];
+            double baseU=i+shiftU,baseV=j+shiftV;
+            if (baseU*baseU+baseV*baseV>cutoff) continue;
+            cursor.set(block.getX()+(int)(u.x*i+v.x*j),block.getY()+(int)(u.y*i+v.y*j),
+                    block.getZ()+(int)(u.z*i+v.z*j));
+            if (!solid(cursor)) continue;
+            double x=cursor.getX()+.5+normal.x*.5;
+            double y=cursor.getY()+.5+normal.y*.5;
+            double z=cursor.getZ()+.5+normal.z*.5;
+            if (!common) {
+                if (budget<=0) break;
+                var adjacent=cell(cursor.relative(face));
+                if (adjacent==null || !adjacent.isAir()) continue;
+                if (n!=0 && !first(eye,new Vec3(x,y,z).subtract(normal.scale(.01))).equals(cursor)) continue;
+            }
+            x+=normal.x*.001-camera.x;
+            y+=normal.y*.001-camera.y;
+            z+=normal.z*.001-camera.z;
+            // Small contacts need interior samples even on a single block.
+            for (int a=0;a<parts;a++) for (int b=0;b<parts;b++) for (int k=0;k<4;k++) {
+                double du=(a+(k==0||k==3?0.:1.))/parts-.5;
+                double dv=(b+(k<2?0.:1.))/parts-.5;
+                double su=baseU+du,sv=baseV+dv;
+                double f=Math.clamp(1-(su*su+sv*sv)*inv,0,1);
+                int alpha=(int)Math.round(255*energy*f*f*(2.5-1.5*f));
+                vertex.set((float)(x+du*u.x+dv*v.x),(float)(y+du*u.y+dv*v.y),(float)(z+du*u.z+dv*v.z));
+                modelView.transformPosition(vertex);
+                StormDepth.project(projection,vertex);
                 writer.vertex(vertex.x,vertex.y,vertex.z,alpha<<24 | 0xfe91ff);
             }
         }
+    }
+
+    private static final byte[] OFFSET=nearestFirst();
+    private static byte[] nearestFirst() {
+        var order=new byte[2*41*41];
+        int n=0;
+        for (int ring=0;ring<=20;ring++) for (int i=-ring;i<=ring;i++) for (int j=-ring;j<=ring;j++) {
+            if (Math.max(Math.abs(i),Math.abs(j))!=ring) continue;
+            order[n++]=(byte)i;
+            order[n++]=(byte)j;
+        }
+        return order;
     }
 }
