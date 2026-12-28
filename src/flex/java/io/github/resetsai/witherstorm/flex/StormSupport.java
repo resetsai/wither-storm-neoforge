@@ -34,6 +34,15 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     BlockPos max() { return MAX; }
     boolean includes(BlockPos p) { return GRID.contains(p.getX(),p.getY(),p.getZ()); }
     int state(BlockPos p) { return includes(p)?cells.stateAt(p.getX(),p.getY(),p.getZ()):-1; }
+    private static final class Palette {
+        // This is reached only for an accepted frame, after the shared authored asset has loaded.
+        static final BlockState[] STATES=StormGenerator.states(StormAssets.load().join().design().volume());
+    }
+    BlockState realState(BlockPos p) {
+        int value=state(p);
+        if (value<0) throw new IllegalArgumentException("Unverified body cell "+p);
+        return Palette.STATES[value];
+    }
     int group(BlockPos p) { return includes(p)?cells.groupAt(p.getX(),p.getY(),p.getZ()):-2; }
     Vec3 corner(BlockPos p,int bits) {
         int owner=group(p);
