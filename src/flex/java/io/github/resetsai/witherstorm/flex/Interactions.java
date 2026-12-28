@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** One transient input stream per actual connection. All effects are recomputed on the server thread. */
@@ -100,6 +101,8 @@ final class Interactions {
         var held = player.getItemInHand(hand);
         if (!held.isEmpty() && player.getCooldowns().isOnCooldown(held.getItem())) return false;
         if (!player.isSecondaryUseActive() || held.isEmpty()) {
+            if (held.isEmpty() && state.getBlock() instanceof DoorBlock)
+                return PairedAccess.door(ctx,hit,state);
             if (state.is(Blocks.CHEST) || state.is(Blocks.HOPPER))
                 return FlexMenus.open(ctx,hit,state);
             if (state.is(Blocks.LEVER) || state.is(Blocks.REPEATER) || state.is(Blocks.COMPARATOR)) {

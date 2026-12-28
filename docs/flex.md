@@ -2,7 +2,7 @@
 
 目标版本为 Minecraft Java 1.21.1、NeoForge 21.1.269、JDK 21、Sable NeoForge 2.0.7。使用 `-Pflex` 开启独立开发构建。请使用新建的测试存档。它会增加一个专用维度。不要在同一实例同时安装 0.3.0 和柔性版。
 
-[长臂试玩与生存路线](flex-arm.md) · [附着与恢复](flex-growth.md) · [承重与断开](flex-connectivity.md) · [夹取实物](flex-grip.md) · [布局](flex-armature.md) · [性能采样方法](flex-performance.md)
+[长臂试玩与生存路线](flex-arm.md) · [附着与恢复](flex-growth.md) · [承重与断开](flex-connectivity.md) · [夹取实物](flex-grip.md) · [布局](flex-armature.md) · [性能采样方法](flex-performance.md) · [机器兼容矩阵](flex-compatibility.md)
 
 ## M1.1 · 真实机器和运动控制
 

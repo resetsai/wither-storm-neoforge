@@ -1,0 +1,63 @@
+# M5.1 · 机器兼容性矩阵
+
+**范围**　Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7、JDK 21，柔性开发版。机房中的机器在原始整数坐标更新。下表区分三项能力。即使逻辑运行正常，移动部件的碰撞可能缺失，玩家也可能无法放置或操作它。
+
+[本次 GameTest](../src/flexTests/java/io/github/resetsai/witherstorm/flex/MechanismTests.java) · [机房与交互](flex.md) · [承重](flex-connectivity.md)
+
+| 机制和场景 | 逻辑区的实际行为 | 弯曲投影验证 | 玩家操作与边界 |
+| --- | --- | --- | --- |
+| 拉杆、四个中继器与灯 | [静止和弯曲两轮](flex-lifecycle-results.txt)的亮灯延迟均为 8 刻，熄灯延迟均为 12 刻 | 方块状态随材料版本同步。主世界照明传播未验证 | 已有[玩家放置拉杆记录](flex-interact-results.txt)。开关、中继器和比较器有专用交互，未覆盖全部时序电路 |
+| 五个漏斗与单箱 | [三颗钻石](flex-lifecycle-results.txt)只送达一次，恢复后数量不变 | [双人操作](flex-pair-results.txt)绑定同一只箱子。箱盖保持静态模型 | 已有[单人快捷转移实测](flex-menu-results.txt)。本次另测活塞遮盖后旧菜单失效、拒绝重开、移除遮盖后可开 |
+| 两台黏性活塞分别推石头越过两处分界 | `pistonsAndLid` 伸出后石头在 X=4、8，收回后回到 X=3、7 | 终点选取和碰撞同步。运动中的活塞方块实体另见下方反例 | 仅在测试中安装和供电。玩家放置活塞、推挤主世界玩家、方块实体迁移均未支持 |
+| 两扇双格橡木门 | `doorPair` 在 X=3、7 供电，X=4、8 的门上、下半同步开关 | 检查门板朝向、板面命中和门内空隙，覆盖 24 个半门样本 | 空手可点下半开门、上半关门。铁门、缺半截和另一侧无权时拒绝。未适配从背包放门 |
+| 两对双箱与盖上净空 | `pairedContainers` 从任一半读取 54 槽及 2+3 个铜锭，遮住右半后两侧均不可取，恢复后总量不变 | 两半分别可命中，碰撞点存在。用原版 `BlockPattern` 校验双箱和上方两格净空 | 两侧均可开 54 槽菜单，双人共享原半箱库存。遮盖、锁、换箱和权限失效会阻断访问。未适配从背包合并双箱 |
+| 普通铁轨、探测铁轨和灯 | `detectorCart` 箱子矿车通过探测点使灯点亮，离开后复位 | X=3、4、7、8 的薄轨可选中，轨道格底部向上 0.05 格的采样点没有额外实心碰撞 | 轨道由测试预置。玩家铺轨与放车未接入 |
+| 载货箱子矿车 | 每轮用同一台车按原版物理经过两处分界，每刻核对唯一实体和 7 个铁锭 | 逻辑区内有车，主世界按该 UUID 找不到实体，结构包未同步矿车 | 无法从投影直接看到或操作这台车。未验证载人、转弯、过坡、卸货或重开世界 |
+| 第三方机器、主控、能力、专用网络和 GUI | 没有指定并验证目标模组与版本 | 未测方块实体动态渲染、动画与交互面 | 不作兼容承诺。应逐个测试主从重识别、能力缓存失效、跨区块同步、距离与权限和重载后数量 |
+
+## 双箱与门的交互
+
+最初的对照发现，原版能从双箱两侧读到完整的 54 槽，也能用红石开门，但同一位模拟玩家从投影使用双箱和空手开门均被拒绝。保留当时两行日志供比对。
+
+```text
+MECH_PAIR static+turn yaw=13.686927992327806 lanes=3->4,7->8 combined=54 items=2+3 clearance=match/blocked/match menu=refused single=ok
+MECH_DOOR static+turn yaw=13.687826844923995 closed/open/closed halvesChecked=24 manual=refused
+```
+
+[菜单绑定](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexMenus.java)使用原版 `ChestBlock.getContainer` 给出的 `CompoundContainer`。只有两个半箱朝向一致、互相配对，且确实包含原位的两只方块实体，才会开放六排菜单。从左或右点击时，槽位顺序相同。权限、锁、盖上遮挡、可视性与距离都会在两侧分别检查。点击使用实际射程，保持菜单使用射程加一格且至多八格。两半可彼此遮挡。更换任一方块实体、原租约结束、断线或换成同 UUID 的新连接，旧菜单均不能继续取物。
+
+[相邻格校验](../src/flex/java/io/github/resetsai/witherstorm/flex/PairedAccess.java)还用于门。原版允许手开的门要求所用手为空，两个半门同材质、同朝向、铰链、供电和开关状态一致，且都允许交互。对命中半门调用一次原版使用逻辑，由邻居更新另一半。铁门、缺半截和另一侧禁止使用时拒绝。静止和运动两轮都先点击下半打开、上半关闭，再单独测红石。这里验证的是已装配结构，玩家从背包直接放双格门或合并双箱仍受放置适配范围限制。
+
+[双人和失效测试](../src/flexTests/java/io/github/resetsai/witherstorm/flex/MechanismAccessTests.java)在逻辑 X=3、4 放一对朝北的箱子。两个服务端模拟玩家从不同侧打开同一组库存，经服务器槽位包处理函数连续快捷转移同一槽，只有第一人取到物品。另测权限撤销、遮盖、锁、仅另一半超距、两侧分别原位替换、重连、休眠和错误配对。换箱前先取走相应半箱中的材料，测试不会凭空补货。三颗钻石和五个金锭在玩家与箱子间守恒，最后存回，两位玩家均可见。
+
+## 试验方法
+
+[夹具](../src/flexTests/java/io/github/resetsai/witherstorm/flex/RigFixture.java)编号 50–53，使用专用 GameTestServer 的测试末地作为逻辑维度。X=3→4 同时跨越逻辑区块边缘，X=7→8 跨越另一处分段。四组测试用真实三段 Sable 控制姿态。机器由测试直接写入逻辑区，原版邻居更新、方块事件、探测器和矿车按服务器刻推进。服务端模拟玩家检查射程、遮挡、命中、菜单和交互，未连接客户端。这些结果不等于在主世界看到动画。
+
+静止一轮后，用相同装置重复转弯一轮。活塞、门和双箱在第 6、12、18 个有效采样刻及第 26、32、38 刻检查。每轮首末偏航差静止时需小于 0.1°，运动时需大于 4°。每轮各放入一辆载货矿车，从局部 X=2.5 出发，初速度为每刻 0.28 格，此后不传送或追加强制速度。每轮沿 X 递增并检查轨道对齐，越过 X=9.7 后清理该轮的车和测试载荷，检查探测器与灯复位。每次采样都检查控制器未受阻、投影材料与真实格状态一致。
+
+每轮交界处把登记表保存到内存 NBT，释放区块票和物理句柄，重新读取同一个结构 UUID 与逻辑原点。随后从现有方块状态恢复，矿车在第一轮结束后已清理。这个步骤未重启服务器，也未检验正在行驶的矿车或正在伸缩的活塞跨存档恢复。
+
+每次采样都用 [FramePacket](../src/flex/java/io/github/resetsai/witherstorm/flex/FramePacket.java) 编码、解码和应用一次基线或增量。从这份副本和收到的姿态重建 `ProjectedGrid`，再检查命中和 `SurfaceMotion` 碰撞。手动交互请求使用副本命中，服务端沿 [Interactions](../src/flex/java/io/github/resetsai/witherstorm/flex/Interactions.java) 路径重复计算。没有发送真实网络流量，亦未执行客户端绘制。
+
+## 运动中活塞的反例
+
+每次遇到真实 `PistonMovingBlockEntity`，用 `Shapes.joinIsNotEmpty(..., BooleanOp.NOT_SAME)` 比较同一方块的逻辑区碰撞与同步副本碰撞。计数单位为“一个格的一次采样”。本轮有 **32 次差异，共 32 次采样**。[CellGrid](../src/flex/java/io/github/resetsai/witherstorm/flex/CellGrid.java) 只持有方块状态，缺少活塞方块实体中保存的被推方块及伸缩进度。
+
+`MECH_GAP` 是明确的兼容缺口。测试要求真实采到运动中间态、两端位置和箱盖权限正确，单独记录中间态差异。通过这些断言不能推出活塞全程可安全站立或推动玩家。下一步应同步只读的运动部件进度，统一渲染、命中和碰撞对它的查询，随后把中间态零差异作为验收条件。保持机器与舱体一起弯曲。
+
+## 复现与证据
+
+在独立副本中保留 `src/main`、`src/flex`、各测试资源、`JointPatternBridge.java` 和实验配置所需的 Mixin。加入 `RigFixture.java`、`PlayerFixture.java`、`MechanismTests.java`、`MechanismAccessTests.java` 与 `InteractionTests.java` 作为柔性测试源。使用已有资源清单和依赖缓存，运行 `./gradlew --offline -Pflex -PsableLab runGameTestServer -x downloadAssets`。四项机制测试、编号 54 的双人测试和两项既有交互回归在同一次运行中完成。双箱模板只做净空匹配，不执行召唤流程。
+
+```text
+MECH_CART launch=1 samples=28 x=2.5->9.73678029445 yawDelta=0.0 crossings=2 signal=on cargo=7 displayEntity=false
+MECH_PAIR static+turn yaw=13.68698559351039 lanes=3->4,7->8 combined=54 items=2+3 clearance=match/blocked/match menu=54 single=ok
+MECH_GAP transient piston collisions differ on 32/32 cell samples
+MECH_PISTON static+turn yaw=13.681699993429966 lanes=3->4,7->8 lid=open/blocked/open endpoints=ok movingSamples=32 collisionMismatches=32
+MECH_ACCESS slots=54 users=2 sameSlot=once veto=USE/OPEN/KEEP_OPEN range=partner covered=denied lock=denied replaced=both sameUUID=denied lease=expired items=3+5 doorVeto=both iron=denied malformed=denied
+MECH_CART launch=2 samples=28 x=2.5->9.73678029445 yawDelta=22.400265209257586 crossings=2 signal=on cargo=7 displayEntity=false
+MECH_DOOR static+turn yaw=13.687826844923995 closed/open/closed halvesChecked=24 manual=lower+upper
+MECH_CART_RESET launches=2 off=true
+All 7 required tests passed :)
+```

@@ -1,0 +1,11 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTest 隔离末地 · 门、双箱、活塞反例与矿车
+MECH_CART launch=1 samples=28 x=2.5->9.73678029445 yawDelta=0.0 crossings=2 signal=on cargo=7 displayEntity=false
+MECH_DOOR static+turn yaw=13.687826844923615 closed/open/closed halvesChecked=24 manual=lower+upper
+MECH_PAIR static+turn yaw=13.687072021329866 lanes=3->4,7->8 combined=54 items=2+3 clearance=match/blocked/match menu=54 single=ok
+MECH_GAP transient piston collisions differ on 32/32 cell samples
+MECH_PISTON static+turn yaw=13.681699993429966 lanes=3->4,7->8 lid=open/blocked/open endpoints=ok movingSamples=32 collisionMismatches=32
+MECH_ACCESS slots=54 users=2 sameSlot=once veto=USE/OPEN/KEEP_OPEN range=partner covered=denied lock=denied replaced=both sameUUID=denied lease=expired items=3+5 doorVeto=both iron=denied malformed=denied
+MECH_CART launch=2 samples=28 x=2.5->9.73678029445 yawDelta=22.399027611708807 crossings=2 signal=on cargo=7 displayEntity=false
+MECH_CART_RESET launches=2 off=true
+All 34 required tests passed :)
+BUILD SUCCESSFUL in 30s
