@@ -1,0 +1,98 @@
+{
+  "minecraft_java": "1.21.1",
+  "data_version": 3955,
+  "source_sha256": "dee93b28b3570fb213c54adce78b70d7b8a3d7e09ddec8b904d20e5202c54d5d",
+  "samples": [
+    {
+      "offset": [
+        2,
+        -437,
+        1000
+      ],
+      "size": [
+        48,
+        48,
+        16
+      ],
+      "block_count": 25936,
+      "file": "eye.nbt",
+      "sha256": "a3991e08ddeb67f5f96f1152b212f94fe9ac7e286fda785aeaf43873bd38760e",
+      "group_counts": {
+        "head_middle": 25936
+      }
+    },
+    {
+      "offset": [
+        -70,
+        -494,
+        980
+      ],
+      "size": [
+        48,
+        43,
+        36
+      ],
+      "block_count": 28034,
+      "file": "teeth.nbt",
+      "sha256": "2a71e0057316a99f9c4e7cba83fbf0034f44f76f2cad91ba8964b6dcb4725b16",
+      "group_counts": {
+        "head_middle": 28034
+      }
+    },
+    {
+      "offset": [
+        -13,
+        374,
+        -13
+      ],
+      "size": [
+        26,
+        26,
+        26
+      ],
+      "block_count": 8536,
+      "file": "core.nbt",
+      "sha256": "7aa9739371259bd6369e892c387c6674313cff06c2b383ddd235f2ce46bf6814",
+      "group_counts": {
+        "sanctum": 8536
+      }
+    },
+    {
+      "offset": [
+        -67,
+        -825,
+        -59
+      ],
+      "size": [
+        48,
+        48,
+        48
+      ],
+      "block_count": 83667,
+      "file": "underside.nbt",
+      "sha256": "ad96700baf67479de7d8371d897b3994d4e6f0e7306351c5a9c33909b57473cd",
+      "group_counts": {
+        "shell": 83667
+      }
+    },
+    {
+      "offset": [
+        -462,
+        -205,
+        98
+      ],
+      "size": [
+        48,
+        48,
+        48
+      ],
+      "block_count": 110592,
+      "file": "attachment.nbt",
+      "sha256": "24bb27299e55856103f247342a59f83e319bf6601938501a935c4fa6875f9714",
+      "group_counts": {
+        "arm_w": 63621,
+        "shell": 46971
+      }
+    }
+  ]
+}
