@@ -50,6 +50,8 @@ final class StormStage extends SavedData {
     private boolean refresh,streamed;
     private StormWork work;
     private BlockPos focus;
+    private StormVolley volley;
+    private boolean firing;
 
     private StormWork work() {
         if (work==null) work=new StormWork(id);
@@ -61,7 +63,12 @@ final class StormStage extends SavedData {
         return stage==null?null:stage.work().hand(stage.mode!=StormPacket.Mode.STOP);
     }
 
-    private void reset() {
+    private void reset(ServerLevel world) {
+        if (volley!=null) {
+            volley.cancel(world,watching,"已退出当前动作");
+            volley=null;
+        }
+        StormShotLink.clear(world,watching);
         focus=null;
         if (work!=null) work.reset();
     }
@@ -128,6 +135,13 @@ final class StormStage extends SavedData {
             var display=stage.display(time);
             StormSupport.accept(world,display,stage.work().frame());
             stage.publish(world,display);
+            if (stage.volley!=null) {
+                stage.firing=true;
+                try {
+                    if (!stage.volley.tick(world,display,stage.work().frame(),stage.watching))
+                        stage.volley=null;
+                } finally { stage.firing=false; }
+            }
         } catch (RuntimeException error) {
             LogUtils.getLogger().error("Stopping volume presentation",error);
             stage.stop(world);
@@ -137,7 +151,7 @@ final class StormStage extends SavedData {
     private void stop(ServerLevel world) {
         StormSupport.reset(world);
         mode=StormPacket.Mode.STOP;
-        reset();
+        reset(world);
         changed();
         publish(world,packet(world.getGameTime()));
     }
@@ -215,6 +229,7 @@ final class StormStage extends SavedData {
         }
         require(stage!=null && (pos!=null || stage.mode!=StormPacket.Mode.STOP),
                 "请先用 /flex storm show 放置整模");
+        require(!stage.firing,"正在结算上一刻的发射");
         require(stage.work==null || !stage.work.busy(),"正在提交上一刻的材料");
         return stage;
     }
@@ -238,7 +253,7 @@ final class StormStage extends SavedData {
             long time=world.getGameTime();
             if (pos!=null) {
                 StormSupport.reset(world);
-                stage.reset();
+                stage.reset(world);
                 stage.mode=StormPacket.Mode.LIVE;
                 stage.origin=pos.immutable();
                 stage.divisor=scale;
@@ -249,7 +264,7 @@ final class StormStage extends SavedData {
             } else if ("stop".equals(cmd)) stage.stop(world);
             else if ("bind".equals(cmd) || "demo".equals(cmd)) {
                 StormSupport.reset(world);
-                stage.reset();
+                stage.reset(world);
                 stage.mode="demo".equals(cmd)?StormPacket.Mode.DEMO:StormPacket.Mode.BIND;
                 stage.epoch=time;
                 stage.cue=stage.prior=StormScore.idle();
@@ -281,6 +296,7 @@ final class StormStage extends SavedData {
         transition(time);
         var world=player.serverLevel();
         var w=work();
+        require(volley==null,"请等上次试射结束");
         require(!w.beam.armed(),"上一次光束尚未结算");
         var frame=w.frame();
         var target=StormPacket.target(pos,origin,divisor);
@@ -323,6 +339,17 @@ final class StormStage extends SavedData {
                     yield work.dig(owner,g,a,b);
                 }
                 case "halt" -> work.stop(g);
+                case "rehearse","fire" -> {
+                    stage.transition(time);
+                    require(stage.volley==null && !work.beam.armed(),"上次试射或取料尚未结束");
+                    boolean live=cmd.equals("fire");
+                    var order=StormVolley.request(owner,stage.packet(time),work.frame(),g,a,live);
+                    stage.prior(time);
+                    stage.cue=order.cue;
+                    stage.volley=order;
+                    yield (live?"授权试射，命中指定位置时允许局部爆破":"排练，不破坏地形")
+                            +" · "+g+" 号头瞄准 "+a.toShortString();
+                }
                 case "strike" -> stage.strike(owner,g,a,time);
                 default -> throw new IllegalArgumentException("未知动作");
             };
@@ -365,6 +392,10 @@ final class StormStage extends SavedData {
                 .then(argument("from",BlockPosArgument.blockPos()).then(argument("to",BlockPosArgument.blockPos())
                     .executes(c->order(c.getSource(),"dig",getInteger(c,"group"),null,
                             BlockPosArgument.getBlockPos(c,"from"),BlockPosArgument.getBlockPos(c,"to")))))));
+        for (String op:new String[]{"rehearse","fire"})
+            root.then(literal(op).then(argument("head",integer(0,2))
+                    .then(argument("cell",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),op,
+                            getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"cell"),null)))));
         root.then(literal("strike").then(argument("head",integer(-1,2))
                 .then(argument("cell",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"strike",
                         getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"cell"),null)))));
