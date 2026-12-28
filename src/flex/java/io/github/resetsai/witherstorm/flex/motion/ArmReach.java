@@ -27,17 +27,25 @@ public final class ArmReach {
     public static final Clearance OPEN=(i,a,b,c,d,r)->true;
 
     private final ArmPath path;
+    private final boolean directed,giant;
     private final int root,tip;
     private final Vector3d[] pose,next,dir,steer,inertia,live,velocity;
     private final double[] length,goal,weight,cos,radius,cone,travel,pad;
     private final Vector3d work=new Vector3d(),edge=new Vector3d(),gap=new Vector3d(),aim=new Vector3d();
     private final Matrix3d metric=new Matrix3d();
-    private final Vector3d lastAim=new Vector3d();
-    private boolean started,tracked;
+    private final Vector3d lastAim=new Vector3d(),intent=new Vector3d();
+    private final Vector3d goalAxis=new Vector3d(),pole=new Vector3d(),restAxis=new Vector3d();
+    private boolean started,tracked,compact,home;
+    private int lead=-1,retreat;
+    private double turnout,curve;
     private double previousMove,baseError;
 
-    public ArmReach(ArmPath path) {
+    public ArmReach(ArmPath path) { this(path,false); }
+
+    ArmReach(ArmPath path,boolean directed) {
+        this.directed=directed;
         this.path=Objects.requireNonNull(path);
+        giant=directed && path.group()<=3;
         root=path.root();
         tip=path.last();
         int n=path.size();
@@ -66,6 +74,8 @@ public final class ArmReach {
             // original range plus six degrees for the underlying motion score.
             double s=(path.s(i)-path.s(root))/(1-path.s(root));
             weight[i]=Math.min(1,.21+3.8*s);
+            // The first free joint drives the chain. Retain mass at the shoulder without a dead zone.
+            if (giant) weight[i]=.13+.87*ArmPath.smooth(s/.32);
             double bend=Math.min(.83,.84*Math.min(path.segment(i),path.segment(i-1))/path.radius(i-1));
             if (i==root+1) bend=Math.min(.50,bend);
             double limit=Math.max(dir[i].angle(dir[i-1])+.11,bend);
@@ -105,15 +115,30 @@ public final class ArmReach {
         if (!(speed>0 && Double.isFinite(speed)) || target!=null && (!target.isFinite()
                 || !Double.isFinite(target.distance(pose[root]))) || points.length!=pose.length)
             throw new IllegalArgumentException("Invalid control");
+        home=directed && target==null;
+        compact=giant && target!=null;
         double restGap=readBase(points,target==null);
         boolean inside=target!=null && bound(target);
-        boolean idle=target==null && restGap<=speed && Math.min(restGap,baseError)<.025*speed;
+        // Send a turn down the chain once per large intent. Do not restart the
+        // wave for a continuously moving target or a rejected trial.
+        if (compact) {
+            retreat=0;
+            if (lead<0 || aim.distance(intent)>.12*path.reach())
+                lead=aim.distance(pose[tip])>.10*path.reach() ? 0:13;
+            else if (lead<13) lead++;
+            intent.set(aim);
+        } else lead=-1;
+        boolean idle=target==null && restGap<=speed && Math.min(restGap,baseError)<(directed ? .095:.025)*speed;
         boolean hold=inside && pose[tip].distance(target)<=TOUCH;
         if (target!=null && !hold) {
             steerTip(speed);
             for (int i=root+1;i<=tip;i++) {
                 steer[i].sub(dir[i]).mul(.58).fma(.44,inertia[i]);
                 steer[i].fma(-steer[i].dot(dir[i]),dir[i]);
+                if (compact && lead<13) {
+                    double u=(path.s(i)-path.s(root))/(1-path.s(root));
+                    steer[i].mul(ArmPath.smooth((lead+3.-9*u)/5));
+                }
             }
         }
         boolean accepted=false;
@@ -129,7 +154,9 @@ public final class ArmReach {
             if (idle) moved=restGap;
         }
         if (!idle && !hold) {
-            separate();
+            // Near home the live score supplies the spacing. Keep the hard
+            // swept clearance test even when the soft repulsion fades out.
+            if (!home || restGap>speed*3) separate();
             if (inside && aim.distance(pose[tip])<Math.min(.5*speed,.014*path.reach())) refine();
             boolean filtered=false;
             for (int tries=0;tries<12;tries++) {
@@ -191,8 +218,28 @@ public final class ArmReach {
             }
             live[i].set(work);
         }
+        if (home && giant) unfold(restGap);
         started=true;
         return restGap;
+    }
+
+    // Avoid folding the wrist back through a compressed arc when the live
+    // tangent is nearly opposite. Fade an outward bias and smooth local turns.
+    private void unfold(double restGap) {
+        if (retreat==0) turnout=ArmPath.smooth((restGap/path.reach()-.20)/.32);
+        double w=turnout*(1-ArmPath.smooth((retreat-6)/36.));
+        if (retreat<42) retreat++;
+        double tension=.22*ArmPath.smooth(restGap/(.25*path.reach()));
+        if (w>0) work.set(path.group()==2 ? -.96:.70,-.06,path.group()==2 ? .33:.72).normalize();
+        if (w>0) for (int i=root+1;i<=tip;i++) {
+            var turn=edge.set(work).sub(dir[i]).mul(.20).fma(.44,inertia[i]);
+            turn.fma(-turn.dot(dir[i]),dir[i]);
+            steer[i].lerp(turn,w);
+        }
+        for (int i=root+1;i<=tip;i++) {
+            work.set(dir[i-1]).add(dir[Math.min(tip,i+1)]);
+            steer[i].fma(tension,work).fma(-tension*work.dot(dir[i]),dir[i]);
+        }
     }
 
     // Support bound in the target direction. Each link has a cumulative steering cone.
@@ -231,12 +278,36 @@ public final class ArmReach {
         // the authored bend when compressing, rather than picking a random world axis.
         boolean seed=pose[tip].distance(pose[root])>.999*path.reach()
                 && aim.distance(pose[root])<.998*path.reach();
+        double arc=0,bias=0;
+        if (compact) {
+            double ratio=goalAxis.set(aim).sub(pose[root]).length()/path.reach();
+            // A compressed arm needs a gentler arc across the joint cones.
+            curve=.44+.06*ArmPath.smooth((ratio-.40)/.10);
+            if (ratio>1.e-6) {
+                goalAxis.normalize();
+                pole.set(path.group()==2 ? -1:1,0,path.group()==2 ? .23:.85).normalize();
+                pole.fma(-pole.dot(goalAxis),goalAxis);
+                bias=Math.min(1,pole.length()*2)*Math.min(.13,1.3*distance/path.reach());
+                if (bias>0) pole.normalize();
+                // Approximate half-angle of a circular arc with this chord length.
+                arc=Math.sqrt(6*Math.max(0,1-ratio))*(1+.24*(1-ratio));
+            }
+        }
         double damping=.00004*path.reach();
         double xx=damping,yy=damping,zz=damping,xy=0,xz=0,yz=0;
         for (int i=root+1;i<=tip;i++) {
             var d=dir[i];
             var v=steer[i].set(dir[i-1]).add(dir[Math.min(tip,i+1)]).mul(smooth*.5);
             if (seed) v.fma(.025/path.segment(i),work.set(path.point(i)).sub(path.point(i-1)));
+            if (bias>0) {
+                double s=(path.s(i)-path.s(root))/(1-path.s(root));
+                double angle=arc*(1-2*s);
+                double outer=ArmPath.smooth(s/.33);
+                restAxis.set(path.point(i)).sub(path.point(i-1)).normalize();
+                v.fma(bias*outer*Math.sin(angle),pole)
+                    .fma(bias*(.27*(1-outer)+outer*Math.cos(angle)),goalAxis)
+                    .fma(bias*.73*(1-outer),restAxis);
+            }
             v.fma(-v.dot(d),d);
             gap.fma(-length[i],v).fma(length[i]-goal[i],d);
             double h=length[i]*weight[i];
@@ -253,6 +324,19 @@ public final class ArmReach {
     // Joint cones can remove part of the predicted velocity. Near a sweep, share the
     // residual across the flexible portion, then run all the usual motion guards.
     private void refine() {
+        if (directed) {
+            // Reuse the local tip Jacobian before the usual speed and sweep checks.
+            // These are trial chords, never an extra time step or a tip snap.
+            for (int pass=0;pass<3;pass++) {
+                advance(1);
+                gap.set(aim).sub(next[tip]);
+                if (gap.lengthSquared()<1.e-6) return;
+                metric.transform(gap);
+                for (int i=root+1;i<=tip;i++)
+                    steer[i].set(next[i]).sub(next[i-1]).normalize().fma(weight[i],gap).sub(dir[i]);
+            }
+            return;
+        }
         advance(1);
         gap.set(aim).sub(next[tip]).mul(1.2/path.reach());
         for (int i=root+1;i<=tip;i++)
@@ -277,12 +361,16 @@ public final class ArmReach {
     private double advance(double fraction) {
         double largest=0;
         edge.set(dir[root]);
+        double bend=giant ? Math.cos(compact ? curve:.44):-1;
         for (int i=root+1;i<=tip;i++) {
             work.set(dir[i]).fma(fraction,steer[i]).normalize();
             double dot=work.dot(edge);
             // A live authored pose may start slightly beyond a local cone. Never force
             // it back inside in a single frame, and do not increase that excess.
-            double lower=Math.min(cos[i],dir[i].dot(dir[i-1]));
+            double coneLimit=Math.max(cos[i],bend);
+            // Never strand a released arm outside the curvature of its live score.
+            if (home) coneLimit=Math.min(coneLimit,live[i].dot(i==root+1?dir[root]:live[i-1]));
+            double lower=Math.min(coneLimit,dir[i].dot(dir[i-1]));
             if (dot<lower) work.fma(-dot,edge).normalize(Math.sqrt(1-lower*lower)).fma(lower,edge);
             double len=length[i]+fraction*(goal[i]-length[i]);
             next[i].set(next[i-1]).fma(len,work);
@@ -297,7 +385,10 @@ public final class ArmReach {
     private void separate() {
         for (int i=root+1;i<=tip;i++) for (int j=1;j<i-1;j++) {
             double d=radius[i]+radius[j];
-            if ((path.s(i-1)-path.s(j))*path.length()<1.25*d) continue;
+            double arc=(path.s(i-1)-path.s(j))*path.length();
+            if (arc<1.25*d) continue;
+            // Keep the square outer corners apart before the hard envelope test.
+            if (giant && arc>=1.25*1.58*d) d*=1.62;
             var a=pose[i-1];var b=pose[i];var c=pose[j-1];var e=pose[j];
             double margin=d*1.5+path.reach()*.065;
             if (b.distanceSquared(e)>square(margin+path.segment(i)*1.04+path.segment(j)*1.04)) continue;
@@ -324,7 +415,7 @@ public final class ArmReach {
     private boolean safe(Clearance check) {
         for (int i=root+1;i<=tip;i++) {
             double dot=dir[i].dot(work.set(next[i]).sub(next[i-1]).normalize());
-            if (!(dot>=.993)) return false;
+            if (!(dot>=(giant ? .9953:.993))) return false;
             travel[i]=pose[i].distance(next[i]);
             // Normalising an interpolated chord deflects its endpoint by at most
             // length * (1 - cos(turn/2)). Sum along the chain for a safe swept radius.
