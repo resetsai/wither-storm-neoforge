@@ -23,7 +23,8 @@ final class SableMotor implements AutoCloseable {
     private final GenericConstraintHandle[] joints;
     private PoseSample filtered;
 
-    SableMotor(ServerLevel level, Vec3 base, DriveShape target, double shift, boolean arm, int n, Connectivity links) {
+    SableMotor(ServerLevel level, Vec3 base, DriveShape target, double shift, boolean arm, int n,
+               Connectivity links, PoseSample reweigh) {
         if (!PoseSample.validCount(n) || !arm && n != 3 || !links.driveable())
             throw new IllegalArgumentException("Invalid control layout");
         bodies = new BoxPhysicsObject[n];
@@ -31,12 +32,16 @@ final class SableMotor implements AutoCloseable {
         halfLength = (arm ? 44.0 : 12.0)/(2*n);
         system = SubLevelContainer.getContainer(level).physicsSystem();
         // Pre-align all pivots on restoration. Never snap a bent assembly through its straight pose.
-        Vector3d pivot = home(base,shift);
+        // A live mass edit retains the measured deflection under gravity. Recreating the
+        // unloaded target shape can otherwise push a settled deck into a stationary player.
+        Vector3d pivot = reweigh == null ? home(base,shift)
+                : new Vector3d(reweigh.start().x,reweigh.start().y,reweigh.start().z);
         Quaterniond rotation = new Quaterniond();
         try {
             for (int i = 0; i < bodies.length; i++) {
                 Quaterniond relative = target.relative(i,n);
-                rotation.mul(relative);
+                if (reweigh == null) rotation.mul(relative);
+                else rotation.set(reweigh.controls().get(i));
                 Vector3d half = rotation.transform(new Vector3d(halfLength, 0, 0));
                 Pose3d pose = new Pose3d();
                 pose.position().set(pivot).add(half);
@@ -77,13 +82,19 @@ final class SableMotor implements AutoCloseable {
             if (i == 0) joints[i].setFrame1(home(base,shift), new Quaterniond());
             else joints[i].setFrame1(new Vector3d(halfLength, 0, 0), target.relative(i,bodies.length));
             bodies[i].wakeUp();
-            bodies[i].updatePose();
         }
+        return measured(stretch);
+    }
+
+    // Read the solver step before disposing the old bodies. Reusing the last published pose
+    // alone would discard all motor progress when the mass changes on consecutive ticks.
+    PoseSample measured(double stretch) {
         var frames = new ArrayList<Quaterniondc>(bodies.length);
         var left = new Vec3(-halfLength, 0, 0);
         var right = new Vec3(halfLength, 0, 0);
         Vec3 pivot = null;
         for (var body : bodies) {
+            body.updatePose();
             var pose = body.getPose();
             if (pivot != null && pivot.distanceTo(pose.transformPosition(left)) > .10)
                 throw new IllegalStateException("关节轴心偏移过大");

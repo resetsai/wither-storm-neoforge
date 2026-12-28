@@ -371,10 +371,12 @@ final class FlexRig extends SavedData {
         plates.tick(this,world,grid);
         var previous = projected == null ? null : projected.cells;
         var current = CellGrid.capture(grid, origin, previous, arm);
+        PoseSample reweigh = null;
         if (current != previous) {
             revision++;
             links = Connectivity.analyze(current,arm);
             if (motor != null && !motor.matches(links)) {
+                if (links.driveable()) reweigh = obstacle == null ? motor.measured(stretch) : lastSafe;
                 motor.close();
                 motor = null;
             }
@@ -427,7 +429,8 @@ final class FlexRig extends SavedData {
             motor = null;
         }
         if (motor == null) {
-            motor = new SableMotor(world, travel.base(), target, offset, arm, n, links);
+            motor = new SableMotor(world, travel.base(), target, offset, arm, n, links,
+                    reweigh != null && reweigh.controls().size()==n ? reweigh : null);
             LogUtils.getLogger().info("FLEX_{} id={} origin={} pose={} tickets={} wait={} mass={}/{}/{} controls={}",
                     previous == null ? "WAKE" : "REWEIGH",id,origin.toShortString(),version,lease.size(),waiting,
                     links.sectionMass(0),links.sectionMass(1),links.sectionMass(2),n);
