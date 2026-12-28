@@ -1,0 +1,22 @@
+LIGHT_DEPTH range=CLAMP depth=false func=515 write=true mask=255 glDepthClamp=false glCull=false glBlend=false
+LIGHT_DEPTH range=OFF depth=false func=515 write=true mask=255 glDepthClamp=false glCull=false glBlend=false
+STORM_BODY_STOCK shader=basic_color faces=0 cached=0
+STORM_BODY_STOCK shader=basic_color faces=0 cached=0
+LIGHT_DEPTH range=NATIVE depth=false func=515 write=true mask=255 glDepthClamp=false glCull=false glBlend=false
+STORM_SHADOW mode=NATIVE clampIn=false clampOut=false funcIn=515 funcOut=515 faces=237001 draws=9 depthIn=false depthOut=false writeIn=true writeOut=true
+STORM_SHADOW mode=CLAMP clampIn=false clampOut=false funcIn=515 funcOut=515 faces=237001 draws=9 depthIn=false depthOut=false writeIn=true writeOut=true
+LIGHT_RESTORE enabledIn=true preserved=true before=false after=false
+STORM_SHADOW mode=CLAMP clampIn=true clampOut=true funcIn=515 funcOut=515 faces=237001 draws=9 depthIn=false depthOut=false writeIn=true writeOut=true
+STORM_SHADOW mode=CLAMP clampIn=false clampOut=false funcIn=515 funcOut=515 faces=335188 draws=26 depthIn=false depthOut=false writeIn=true writeOut=true
+STORM_SHADOW mode=NATIVE clampIn=false clampOut=false funcIn=515 funcOut=515 faces=719493 draws=110 depthIn=false depthOut=false writeIn=true writeOut=true
+STORM_SHADOW mode=CLAMP clampIn=false clampOut=false funcIn=515 funcOut=515 faces=719493 draws=110 depthIn=false depthOut=false writeIn=true writeOut=true
+STORM_SHADOW mode=CLAMP clampIn=false clampOut=false funcIn=515 funcOut=515 faces=719493 draws=110 depthIn=false depthOut=false writeIn=true writeOut=true
+STORM_SHADOW mode=CLAMP clampIn=false clampOut=false funcIn=515 funcOut=515 faces=131222 draws=6 depthIn=false depthOut=false writeIn=true writeOut=true
+STORM_SCAR_SYNC revision=1 sections=4 holes=387 pending=0
+STORM_SCAR_VIEW revision=1 holes=387 exact=387 hidden=318 emitted=428 overflow=false stock=true
+STORM_BODY_STOCK shader=basic_color faces=0 cached=0
+STORM_BODY_STOCK shader=basic_color faces=0 cached=0
+STORM_SCAR_SYNC revision=2 sections=2 holes=144 pending=2
+STORM_SCAR_SYNC revision=3 sections=0 holes=0 pending=0
+STORM_SCAR_VIEW revision=3 holes=0 exact=0 hidden=0 emitted=0 overflow=false stock=true
+STORM_BODY_STOCK shader=basic_color faces=0 cached=0

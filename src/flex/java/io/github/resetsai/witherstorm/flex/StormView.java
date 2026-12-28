@@ -57,6 +57,7 @@ public final class StormView {
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
         StormPipeline.reload();
+        StormShadow.reload();
         StormFixtureView.clear();
         shader=null;
         failed=false;
@@ -123,7 +124,21 @@ public final class StormView {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || packet==null || failed || StormPipeline.shadow()) return;
+        if (packet==null || failed) return;
+        if (event.getStage()==RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS && mesh!=null && mesh.compat!=null) {
+            StormShadow.render(event,()->{
+                var mc=Minecraft.getInstance();
+                if (level!=mc.level || level.getGameTime()-received>360) return;
+                var view=packet.render(mesh.rig,level.getGameTime()-received,
+                        event.getPartialTick().getGameTimeDeltaPartialTick(false));
+                StormScarView.update(mesh);
+                mesh.draw(mc,event,packet,view);
+                StormScarView.render(mc,event,packet,view);
+                StormWindowView.render(mc,event,packet,view);
+            });
+            return;
+        }
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || StormPipeline.shadow()) return;
         var mc=Minecraft.getInstance();
         if (level!=mc.level || level.getGameTime()-received>360) { clear(); return; }
         boolean compat=StormPipeline.basic();

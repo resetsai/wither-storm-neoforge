@@ -149,6 +149,16 @@ public final class SurfacePages implements VolumeSurface.Sink {
             var rotation=frame.orientation(family,skin.first()+1);
             var local=rotation.transformInverse(new Vector3d(camera).sub(anchor));
             if (sign>0 ? local.get(axis)<lo[axis]-.25 : local.get(axis)>hi[axis]+.25) return false;
+            return boundsVisible(clip,rotation,anchor);
+        }
+
+        /** Camera-independent solar view. Use neither camera-facing tests nor any world Z cutoff. */
+        public boolean lightVisible(StormFrame frame,Matrix4fc clip) {
+            if (skin==null) return reach.visible(frame,family,clip);
+            return boundsVisible(clip,frame.orientation(family,skin.first()+1),frame.deform(skin,new Vector3d()));
+        }
+
+        private boolean boundsVisible(Matrix4fc clip,org.joml.Quaterniondc rotation,Vector3dc anchor) {
             if (clip==null) return true;
             // Each culled AABB must lie entirely outside a single side or behind the viewer.
             int common=31;

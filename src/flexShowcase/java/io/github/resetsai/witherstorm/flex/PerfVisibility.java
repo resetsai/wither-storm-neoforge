@@ -36,6 +36,20 @@ public final class PerfVisibility {
                 .then(Commands.argument("name",StringArgumentType.word()).executes(ctx->{
                     String name=StringArgumentType.getString(ctx,"name");
                     Minecraft.getInstance().execute(()->{
+                        if (name.equals("Reload")) {
+                            Minecraft.getInstance().reloadResourcePacks();
+                            return;
+                        }
+                        if (name.equals("SunOFF") || name.equals("SunNATIVE") || name.equals("SunCLAMP")) {
+                            StormShadow.range=StormShadow.Range.valueOf(name.substring(3));
+                            StormShadow.reload();
+                            return;
+                        }
+                        if (name.startsWith("Check")) {
+                            preclamp=name.equals("CheckON");
+                            logged=false;
+                            return;
+                        }
                         label=name;
                         StormView.reference=label.startsWith("Ref");
                         i=-4;
@@ -45,8 +59,38 @@ public final class PerfVisibility {
                 })));
     }
 
+    private static boolean preclamp,was,logged,check;
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void set(RenderLevelStageEvent e) {
+        if (e.getStage()!=RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS || !StormPipeline.shadowCasting()) return;
+        if (stages.add(StormShadow.range)) {
+            LogUtils.getLogger().info("LIGHT_DEPTH range={} depth={} func={} write={} mask={} glDepthClamp={} glCull={} glBlend={}",
+                    StormShadow.range,org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST),
+                    org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC),
+                    org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK),
+                    org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_STENCIL_WRITEMASK),
+                    org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL32.GL_DEPTH_CLAMP),
+                    org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_CULL_FACE),
+                    org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND));
+        }
+        if (!preclamp) return;
+        was=org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL32.GL_DEPTH_CLAMP);
+        if (!was) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL32.GL_DEPTH_CLAMP);
+        check=true;
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void clear(RenderLevelStageEvent e) {
+        if (!check || e.getStage()!=RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS) return;
+        boolean preserved=org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL32.GL_DEPTH_CLAMP);
+        if (!was) org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL32.GL_DEPTH_CLAMP);
+        check=false;
+        if (!logged || !preserved) LogUtils.getLogger().info("LIGHT_RESTORE enabledIn=true preserved={} before={} after={}",
+                preserved,was,org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL32.GL_DEPTH_CLAMP));
+        logged=true;
+    }
+
     @SubscribeEvent public static void shadow(RenderLevelStageEvent e) {
-        if (StormPipeline.shadowCasting() && GameRenderer.getPositionColorShader()!=null && stages.add(e.getStage()))
+        if (StormPipeline.shadowCasting() && stages.add(e.getStage()) && GameRenderer.getPositionColorShader()!=null)
             LogUtils.getLogger().info("LIGHT_PASS stage={} camera={} shader={} model={} ortho={}",
                 e.getStage(),e.getCamera().getPosition(),GameRenderer.getPositionColorShader().getName(),
                 e.getModelViewMatrix(),e.getProjectionMatrix());

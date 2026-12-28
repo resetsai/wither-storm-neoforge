@@ -33,7 +33,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         int size, rigid=-2;
         boolean eyes;
         VertexBuffer baked;
-        BitSet hidden;
+        BitSet hidden,glass;
         int x0=32767,y0=32767,z0=32767,x1=-32768,y1=-32768,z1=-32768;
         int[] words=new int[256];
 
@@ -116,6 +116,10 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
             b*=k+a*(.55+.58*sky+.65*key);
         }
         int rgb=(channel(r*1.08)<<16)|(channel(g*1.08)<<8)|channel(b*1.08);
+        if (state==14 || state==15) {
+            if (page.glass==null) page.glass=new BitSet();
+            page.glass.set(page.size/16);
+        }
         page.add(x,y,z,owner<2?255:skin.first(),(float)skin.mix(),rgb,eye);
     }
 
@@ -136,19 +140,27 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         var point=new Vector3f();
         var identity=new Matrix4f();
         int submitted=0,reused=0;
+        boolean shadow=StormPipeline.shadowCasting();
         try {
-            RenderSystem.enableDepthTest();
-            RenderSystem.depthMask(true);
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
+            if (!shadow) {
+                RenderSystem.enableDepthTest();
+                RenderSystem.depthMask(true);
+                RenderSystem.enableCull();
+                RenderSystem.disableBlend();
+            }
             for (int j=0;j<cache.length;j++) {
                 var page=cache[j];
-                if (page==null || !StormView.visible(pages[j],frame,viewer,clip,j)) continue;
+                if (page==null) continue;
+                if (shadow) {
+                    if (!pages[j].lightVisible(frame,clip)) continue;
+                    StormShadow.submitted+=page.size/16;
+                    StormShadow.draws++;
+                } else if (!StormView.visible(pages[j],frame,viewer,clip,j)) continue;
                 int family=pages[j].family();
                 frame.palette(family,controls);
                 var pose=frame.action();
                 int hot=pose!=null && family>=10 && family<16?(int)(pose.head((family-10)/2).charge()*255):0;
-                if (page.cached(frame,family,hot,model,projection,scratch,shader)) {
+                if ((!shadow || page.glass==null) && page.cached(frame,family,hot,model,projection,scratch,shader)) {
                     submitted+=page.size/16;
                     reused+=page.size/16;
                     continue;
@@ -156,12 +168,12 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 var b=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
                 var data=page.words;
                 for (int i=0;i<page.size;i+=4) {
-                    if (page.hidden!=null && page.hidden.get(i>>4)) { i+=12; continue; }
+                    if (page.hidden!=null && page.hidden.get(i>>4) || shadow && page.glass!=null && page.glass.get(i>>4)) { i+=12; continue; }
                     int xy=data[i],zw=data[i+1],a=zw>>>16&255;
                     point.set((short)xy,(short)(xy>>>16),(short)zw);
                     if (a!=255 && pose!=null) StormStockSkin.deform(controls,16*a,Float.intBitsToFloat(data[i+2]),point);
                     model.transformPosition(point);
-                    StormDepth.project(projection,point);
+                    if (!shadow) StormDepth.project(projection,point);
                     int rgb=data[i+3];
                     if (hot>0 && (zw>>>24)!=0) {
                         rgb=(Math.min(255,(rgb>>>16)+hot*17/100)<<16)
@@ -178,7 +190,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 submitted+=page.size/16;
             }
         } finally { VertexBuffer.unbind(); }
-        if (first) {
+        if (first && !shadow) {
             first=false;
             LogUtils.getLogger().info("STORM_BODY_STOCK shader={} faces={} cached={}",shader.getName(),submitted,reused);
         }
