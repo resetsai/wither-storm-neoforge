@@ -68,7 +68,8 @@ tasks.named("jar") {
     exclude("io/github/resetsai/witherstorm/showcase/**")
     exclude("io/github/resetsai/witherstorm/height/**")
     exclude("io/github/resetsai/witherstorm/flex/ColumnView*.class",
-            "io/github/resetsai/witherstorm/flex/ColumnLink*.class")
+            "io/github/resetsai/witherstorm/flex/ColumnLink*.class",
+            "io/github/resetsai/witherstorm/flex/TwinView*.class")
     exclude("data/witherstorm/dimension/height_probe.json", "data/witherstorm/dimension_type/height_probe.json")
     exclude("io/github/resetsai/witherstorm/flex/RouteHarness*.class")
     exclude("io/github/resetsai/witherstorm/flex/Perf*.class")

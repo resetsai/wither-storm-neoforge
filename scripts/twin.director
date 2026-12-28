@@ -1,0 +1,120 @@
+origin 80 180 160
+/gamemode spectator
+/time set 10600
+/weather clear
+fov 45
+cam 0 46 46 0 1 2
+wait 60
+/twinview install
+wait 520
+/twinview status
+shot twin-view-flat
+/twinview wall
+wait 15
+/twinview curl
+wait 148
+/twinview status
+shot twin-view-brake
+fov 50
+cam -20 11 22 -28 2 6
+wait 35
+shot twin-view-obstacle
+/twinview status
+/twinview clear
+fov 45
+cam 0 46 46 0 1 2
+wait 160
+/twinview status
+shot twin-view-curl
+/twinview split
+wait 65
+shot twin-view-turn
+wait 170
+/twinview status
+shot twin-view-split
+fov 52
+cam -17 10 16 6 1 0
+wait 32
+shot twin-view-gallery
+cam -23 10 0 -29 4 7
+wait 24
+shot twin-view-node
+/twinview dark
+wait 20
+/twinview status
+shot twin-view-dark
+/twinview light
+wait 23
+/twinview status
+/time set 12900
+fov 44
+cam 4 44 49 1 1 0
+wait 35
+shot twin-view-dusk
+/time set 12100
+fov 54
+cam 42 13 10 5 1 1
+wait 25
+shot twin-view-rake
+cam 36 6 -1 4 2 -1
+wait 26
+shot twin-view-sun
+cam 17 10 -16 -3 2 0
+wait 24
+shot twin-view-inside
+/time set 13700
+fov 48
+cam -6 33 46 0 1 2
+wait 32
+shot twin-view-night
+/time set 11500
+fov 47
+cam 0 56 -18 0 1 0
+wait 22
+shot twin-view-top-split
+cam 0 57 3 0 1 0
+wait 18
+shot twin-view-above-split
+/twinview curl
+wait 252
+cam 0 56 -18 0 1 0
+wait 22
+shot twin-view-top-curl
+cam 0 57 3 0 1 0
+wait 18
+shot twin-view-above-curl
+/time set 13700
+/twinview status
+fov 54
+cam -35 15 34 -4 0 0
+wait 30
+shot twin-view-loop
+fov 45
+cam 0 43 46 0 1 2
+wait 24
+shot twin-view-nightloop
+/time set 10400
+fov 63
+cam 8 4 0 -3 1.6 0
+wait 22
+shot twin-view-workshop
+cam 32 8 5 29 3 6
+wait 24
+shot twin-view-pair
+/time set 12100
+fov 36
+cam 52 13 34 10 1 4
+wait 24
+shot twin-view-sunset
+cam 52 9 -10 14 2 0
+wait 28
+shot twin-view-arc
+/time set 11500
+fov 47
+cam 0 56 -18 0 1 0
+wait 24
+/twinview status
+shot twin-view-top-both
+/twinview off
+wait 200
+quit
