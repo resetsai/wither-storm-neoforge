@@ -186,17 +186,20 @@ public final class FlexRenderer {
             int light = state.getLightEmission(cells,pos);
             for (int i = 0; i <= 6; i++) {
                 var dir = i == 6 ? null : Direction.from3DDataValue(i);
-                if (cull && dir != null && !Block.shouldRenderFace(state,cells,pos,dir,pos.relative(dir))) continue;
+                boolean covered = cull && dir != null && !Block.shouldRenderFace(state,cells,pos,dir,pos.relative(dir));
+                // A repeater covers the entire top of its support without being a solid cube.
+                // Keep the real support's opaque boundary in both tiers, even at this interface.
+                if (covered && (seal == null || seal.candidate(pos.relative(dir)))) continue;
                 random.setSeed(state.getSeed(pos));
                 for (var quad : model.getQuads(state,dir,random, ModelData.EMPTY,null)) {
                     int tint = quad.isTinted() ? mc.getBlockColors().getColor(state,null,null,quad.getTintIndex()) : -1;
-                    addBaked(quad, pos, tint, light, offset, dir, seal);
+                    addBaked(quad, pos, tint, light, offset, dir, seal, covered);
                 }
             }
         }
 
         private void addBaked(BakedQuad quad, BlockPos pos, int tint, int light, Vec3 shift,
-                              Direction dir, SurfaceLod.Seal seal) {
+                              Direction dir, SurfaceLod.Seal seal, boolean covered) {
             var packed = quad.getVertices();
             int stride = packed.length / 4;
             if (stride < 6) return;
@@ -208,6 +211,7 @@ public final class FlexRenderer {
                 q[i] = new Texel(localPos, Float.intBitsToFloat(packed[offset+4]),Float.intBitsToFloat(packed[offset+5]));
             }
             boolean unit = seal != null && dir != null && quad.getDirection() == dir && unitFace(quad,q,pos,dir);
+            if (covered && !unit) return;
             int from = faces.size();
             quad(q, faces, tint, light, pos);
             if (unit && faces.size() == from+2) {

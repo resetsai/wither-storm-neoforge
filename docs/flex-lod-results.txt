@@ -1,0 +1,19 @@
+# 1.21.1 21.1.269 Sable 2.0.7 · command script flex-lod.txt · MC screenshots in media/lod
+FLEX_LOD band=near fullDetail=false distance=34.48187783181051 triangles=5246 eligible=4164 skipped=0 submitted=5246
+[showcase] 17 shot sealnear
+[showcase] 21 shot sealfull
+FLEX_LOD band=far fullDetail=false distance=63.95310362322332 triangles=5246 eligible=4164 skipped=2086 submitted=3160
+[showcase] 24 shot sealfar
+[showcase] 27 shot seallight
+FLEX_LOD band=near fullDetail=false distance=24.041623453921364 triangles=5246 eligible=4164 skipped=0 submitted=5246
+FLEX_BREAK v=1539 local=16, 4, 4 material=Block{witherstorm:pulse_node} drops=1 damage=1
+[showcase] 133 shot lodbrokennear
+FLEX_AUDIT step=23 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=1772 angle=4.86582846150636 player=Dev feet=(102.0, 132.37999999523163, 209.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 138 shot lodbrokenfull
+FLEX_LOD band=far fullDetail=false distance=63.95377365532046 triangles=5250 eligible=4168 skipped=2094 submitted=3156
+[showcase] 141 shot lodbrokenfar
+FLEX_AUDIT step=24 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=1885 angle=4.86582846150636 player=Dev feet=(102.0, 132.37999999523163, 209.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 145 shot lodbrokenlight
+FLEX_LOD band=near fullDetail=false distance=24.04217408815896 triangles=5250 eligible=4168 skipped=0 submitted=5250
+[showcase] 150 shot lodbrokenhold
+FLEX_AUDIT step=25 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=2014 angle=4.86582846150636 player=Dev feet=(102.0, 132.37999999523163, 209.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss

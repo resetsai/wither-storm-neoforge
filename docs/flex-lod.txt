@@ -1,0 +1,152 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+origin 80 118 160
+cam 34 19 39 21 1 3
+wait 60
+/flex arm 80 118 160
+wait 105
+fov 43
+wait 8
+cam 32 16 32 22 2 3
+fov 52
+wait 40
+shot sealnear
+cam 22 16 49 22 2 3
+fov 44
+wait 39
+shot sealfull
+cam 22 20 69 22 2 3
+wait 38
+shot sealfar
+cam 22 16 49 22 2 3
+wait 41
+shot seallight
+cam 22 16 29 22 2 3
+wait 25
+audit
+/gamerule sendCommandFeedback false
+/gamerule keepInventory true
+/time set 3000
+feet 122.5 119.13 163 90 8
+/gamemode survival
+hud on
+fov 80
+trace on
+wait 20
+audit
+track 22 2.2 3
+/flex wave 16
+wait 140
+audit
+shot carrywavetip
+wait 110
+shot carrywavetip2
+audit
+wait 70
+audit
+wait 50
+track 37.4 2.2 3
+walkWest 119 58
+audit
+shot carrywavewalk39
+track 33.4 2.2 3
+walkWest 115 58
+audit
+shot carrywavewalk35
+track 29.4 2.2 3
+walkWest 111 58
+audit
+shot carrywavewalk31
+track 25.4 2.2 3
+walkWest 107 58
+audit
+shot carrywavewalk27
+track 21.4 2.2 3
+walkWest 103 58
+audit
+shot carrywavewalk23
+track 17.4 2.2 3
+walkWest 99 58
+audit
+shot carrywavewalk19
+track 13.4 2.2 3
+walkWest 95 58
+audit
+shot carrywavewalk15
+track 9.4 2.2 3
+walkWest 91 58
+audit
+shot carrywavewalk11
+track 5.4 2.2 3
+walkWest 87 58
+audit
+shot carrywavewalk7
+track 1.4 2.2 3
+walkWest 83 58
+audit
+shot carrywavewalk3
+trace off
+audit
+wait 8
+track off
+audit
+trace off
+track off
+/flex wave 0
+wait 195
+audit
+/gamerule sendCommandFeedback false
+/flex core on
+/item replace entity @s hotbar.0 with minecraft:diamond_pickaxe
+feet 96.5 119.13 162.5 0 -45
+select 0
+fov 66
+hud on
+track 16.5 4.54 4.1
+wait 26
+audit
+shot lodcorenew
+/flex sway 8
+wait 52
+audit
+shot lodcorelive
+dig on
+wait 24
+dig off
+wait 40
+shot lodcoremissing
+audit
+/execute in witherstorm:workshop if block 28 114 4 minecraft:air in minecraft:overworld run flex status
+/clear @s witherstorm:pulse_node 0
+wait 15
+audit
+track off
+/gamemode spectator
+hud off
+cam 22 17 26 19 3 2
+fov 54
+wait 40
+shot lodbrokennear
+cam 22 16 49 22 2 3
+fov 44
+wait 55
+audit
+shot lodbrokenfull
+cam 22 20 69 22 2 3
+wait 36
+shot lodbrokenfar
+cam 22 16 49 22 2 3
+wait 55
+audit
+shot lodbrokenlight
+cam 22 16 29 22 2 3
+wait 51
+cam 22 16 49 22 2 3
+wait 55
+shot lodbrokenhold
+audit
+quit
