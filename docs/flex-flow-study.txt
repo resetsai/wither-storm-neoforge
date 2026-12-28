@@ -1,0 +1,58 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule keepInventory true
+/gamerule announceAdvancements false
+/time set 3900
+/weather clear
+origin 80 136 160
+cam 34 19 39 21 1 3
+wait 65
+/flex arm 80 136 160
+awaitRig
+wait 30
+/flex bend 112
+/flex pitch 9
+/gamemode spectator
+cam 66 44 -54 13 3 -12
+fov 61
+wait 280
+cam 83 45 -68 13 3 -12
+wait 25
+/time set 12260
+cam 80 -55 -48 22 5 -16
+fov 61
+/flexflow 1 93 139 148
+wait 25
+shot flowA
+wait 117
+/flexflow 2 93 139 148
+wait 39
+shot flowB
+wait 95
+/flexflow 3 93 139 148
+wait 45
+shot flowC
+wait 92
+/flexflow 4 93 139 148
+wait 45
+shot flowD
+wait 95
+cam 65 4 -46 13 3 -12
+fov 55
+/flexflow 1 93 139 148
+wait 25
+shot flowBlind
+wait 59
+/flexflow 4 93 139 148
+wait 37
+shot flowGap
+wait 62
+cam 35 7 -33 15 3 -10
+fov 66
+wait 45
+shot flowBetween
+wait 56
+shot flowEnd
+/flexflow off
+quit
