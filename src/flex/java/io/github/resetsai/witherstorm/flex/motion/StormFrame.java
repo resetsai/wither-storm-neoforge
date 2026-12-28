@@ -1,0 +1,151 @@
+package io.github.resetsai.witherstorm.flex.motion;
+
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+
+/** Pure kinematics. All offsets are absolute model blocks before the world transform. */
+public final class StormFrame {
+    @FunctionalInterface
+    public interface Control {
+        /** Replace the proposed centreline in place, retaining the dock and material station order. */
+        void solve(ArmPath path,Vector3d[] points);
+    }
+
+    private record Knot(Vector3dc rest,Vector3dc next,Quaterniond rotation) {}
+    private final Knot[][] knots=new Knot[21][];
+    private final StormRig rig;
+    private final Quaterniond root;
+    private final Vector3d offset;
+    private final StormScore.Pose action;
+
+    StormFrame(StormRig rig,StormScore.Pose action,Control control) {
+        this.rig=rig;
+        this.action=action;
+        root=action==null ? new Quaterniond() : StormRig.rotate(action.yaw(),action.pitch(),action.roll());
+        offset=action==null ? new Vector3d() : new Vector3d(action.dx(),action.dy(),action.dz());
+        var still=new Knot(new Vector3d(),new Vector3d(),new Quaterniond());
+        knots[0]=knots[1]=new Knot[]{still,still};
+        for (var arm:rig.arms()) arm(arm,control);
+        for (int j=0;j<3;j++) {
+            var h=rig.head(j);
+            setHead(h,action==null ? new StormScore.Head(0,0,0,h.open()?1:0,0,0):action.head(j));
+        }
+    }
+
+    public StormRig rig() { return rig; }
+    public StormScore.Pose action() { return action; }
+    public Quaterniondc rotation() { return root; }
+    public Vector3dc offset() { return offset; }
+    public Vector3dc station(int group,int index) { return knots[group][index].next; }
+    public Quaterniondc orientation(int group,int index) { return knots[group][index].rotation; }
+
+    private void setHead(StormRig.Mount h,StormScore.Head attitude) {
+        var inv=h.basis().conjugate(new Quaterniond());
+        var delta=StormRig.rotate(attitude.yaw(),attitude.pitch(),attitude.roll());
+        var q=new Quaterniond(h.basis()).mul(delta).mul(inv).normalize();
+        var hinge=q.transform(new Vector3d(h.hinge()).sub(h.pivot())).add(h.pivot());
+        double gape=Math.clamp(attitude.gape(),0,1);
+        // Only the middle mandible was built open. Its teeth travel up and back on closure.
+        double angle=h.open()? -30.5*(1-gape):28*gape;
+        var jaw=new Quaterniond(q).mul(h.basis()).rotateX(Math.toRadians(angle)).mul(inv).normalize();
+        var retraction=h.open()? -10*(1-gape):0;
+        var shift=new Vector3d(hinge).fma(retraction,q.transform(new Vector3d(h.forward())));
+        knots[h.group()]=knots[h.group()+1]=new Knot[]{
+                new Knot(h.pivot(),h.pivot(),new Quaterniond()),new Knot(h.pivot(),h.pivot(),q),
+                new Knot(h.hinge(),hinge,q),new Knot(h.hinge(),shift,jaw)};
+    }
+
+    private void arm(ArmPath a,Control control) {
+        var next=a.copy();
+        var table=knots[a.group()]=new Knot[a.size()];
+        double[] rolls=new double[a.size()];
+        for (int i=a.root()+1;i<a.size() && action!=null;i++) {
+            double mid=(a.s(i-1)+a.s(i))*.5;
+            var bend=action.bend(a.group(),mid);
+            double onset=ArmPath.smooth((mid-a.s(a.root()))/.15);
+            var q=StormRig.rotate(bend.yaw()*onset,bend.pitch()*onset,bend.roll()*onset);
+            var step=new Vector3d(a.point(i)).sub(a.point(i-1));
+            q.transform(step).mul(1+(bend.stretch()-1)*onset);
+            next[i].set(next[i-1]).add(step);
+            rolls[i]=Math.toRadians(bend.roll()*onset*.26);
+        }
+        if (control!=null) control.solve(a,next);
+        var previous=new Quaterniond();
+        Vector3d oldT=null,newT=null;
+        for (int i=0;i<a.size();i++) {
+            if (!next[i].isFinite() || i<=a.root() && next[i].distanceSquared(a.point(i))>1.e-12)
+                throw new IllegalArgumentException("Invalid control or detached branch");
+            if (i>0) {
+                double ratio=next[i].distance(next[i-1])/a.segment(i);
+                if (ratio<.90 || ratio>1.10) throw new IllegalArgumentException("Segment strain outside limits");
+            }
+            Quaterniond rotation;
+            if (i<=a.root()) rotation=new Quaterniond();
+            else {
+                var old=tangent(a,null,i);
+                var current=tangent(a,next,i);
+                // Transport the authored cross-section between successive bisectors. No fixed up
+                // axis, so an arm passing through vertical cannot flip 180 degrees.
+                var oldTransport=new Quaterniond().rotationTo(oldT,old);
+                var newTransport=new Quaterniond().rotationTo(newT,current);
+                previous=newTransport.mul(previous).mul(oldTransport.conjugate()).normalize();
+                rotation=new Quaterniond().rotationAxis(rolls[i],current.x,current.y,current.z).mul(previous).normalize();
+                if (rotation.dot(table[i-1].rotation)<0) rotation.set(-rotation.x,-rotation.y,-rotation.z,-rotation.w);
+            }
+            table[i]=new Knot(a.point(i),next[i],rotation);
+            if (i>=a.root()) {
+                oldT=tangent(a,null,i);
+                newT=tangent(a,next,i);
+                if (i==a.root()) previous=new Quaterniond().rotationTo(oldT,newT);
+            }
+        }
+    }
+
+    private static Vector3d tangent(ArmPath a,Vector3d[] points,int i) {
+        var p=points==null ? a.point(i):points[i];
+        var t=new Vector3d(p).sub(points==null?a.point(i-1):points[i-1]).normalize();
+        if (i<a.last()) t.add(new Vector3d(points==null?a.point(i+1):points[i+1]).sub(p).normalize()).normalize();
+        if (!t.isFinite()) throw new IllegalArgumentException("Folded centreline");
+        return t;
+    }
+
+    /** Same reference point, translated centreline and shortest quaternion blend as the vertex shader. */
+    public Vector3d deform(StormRig.Skin skin,Vector3d position) {
+        var frames=knots[skin.group()];
+        var a=frames[skin.first()];
+        var b=frames[skin.first()+1];
+        double w=skin.mix();
+        var q=a.rotation.nlerp(b.rotation,w,new Quaterniond());
+        position.fma(w-1,a.rest).fma(-w,b.rest);
+        return q.transform(position).fma(1-w,a.next).fma(w,b.next);
+    }
+
+    public Vector3d transform(Vector3d point) { return root.transform(point).add(offset); }
+    public Vector3d project(StormRig.Skin skin,Vector3d point) { return transform(deform(skin,point)); }
+    public Vector3d toLocal(Vector3d point) { return root.transformInverse(point.sub(offset)); }
+
+    /** Each eye is measured from the very same transformed material coordinates as the mesh. */
+    public Vector3d eye(int i) {
+        var h=rig.head(i);
+        var p=h.local(0,0,2);
+        return project(rig.bind(h.group(),p.x,p.y,p.z),p);
+    }
+
+    public Vector3d forward(int i) {
+        var h=rig.head(i);
+        return root.transform(knots[h.group()][1].rotation.transform(new Vector3d(h.forward()))).normalize();
+    }
+
+    public void palette(int group,float[] dest) {
+        var frames=knots[group];
+        for (int i=0;i<frames.length;i++) {
+            var f=frames[i];int n=i*16;
+            dest[n]=(float)f.rotation.x; dest[n+1]=(float)f.rotation.y;
+            dest[n+2]=(float)f.rotation.z; dest[n+3]=(float)f.rotation.w;
+            dest[n+4]=(float)f.rest.x(); dest[n+5]=(float)f.rest.y(); dest[n+6]=(float)f.rest.z();
+            dest[n+8]=(float)f.next.x(); dest[n+9]=(float)f.next.y(); dest[n+10]=(float)f.next.z();
+        }
+    }
+}
