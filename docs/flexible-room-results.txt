@@ -1,0 +1,22 @@
+cells {'wall': 290, 'air': 155, 'floor': 39, 'machine': 6} tetrahedra 2940
+ +0 deg  minDet=1.000000  sharedTriangles=2562  inverseError=3.33e-16  accepted=True
+  air=[1.00000,1.00000]  floor=[1.00000,1.00000]  machine=[1.00000,1.00000]  wall=[1.00000,1.00000]
+  open, no machine: far wall (4, 4, 6)@7.00000
+  sealed/open/resealed  (4, 4, 0)@1.00000 -> (4, 4, 2)@3.00000 -> (4, 4, 0)@1.00000
+  from inside air: inner wall -> clear -> inner wall
++24 deg  minDet=0.853143  sharedTriangles=2562  inverseError=1.14e-15  accepted=True
+  air=[0.89423,1.10573]  floor=[0.89423,1.10573]  machine=[0.99552,1.06450]  wall=[0.85264,1.14732]
+  machineMidpointOffset=0.087215
+  open, no machine: far wall (4, 4, 6)@6.99877
+  sealed/open/resealed  (4, 4, 0)@1.00000 -> (4, 4, 2)@2.99959 -> (4, 4, 0)@1.00000
+  from inside air: inner wall -> clear -> inner wall
+-24 deg  minDet=0.853143  sharedTriangles=2562  inverseError=1.27e-15  accepted=True
+  air=[0.89423,1.10573]  floor=[0.89423,1.10573]  machine=[0.93545,1.00419]  wall=[0.85264,1.14732]
+  machineMidpointOffset=0.080202
+  open, no machine: far wall (4, 4, 6)@6.99877
+  sealed/open/resealed  (4, 4, 0)@1.00000 -> (4, 4, 2)@2.99959 -> (4, 4, 0)@1.00000
+  from inside air: inner wall -> clear -> inner wall
++45 deg  minDet=0.724365  sharedTriangles=2562  inverseError=1.18e-15  accepted=False
+  air=[0.80171,1.19816]  floor=[0.80171,1.19816]  machine=[0.99136,1.12088]  wall=[0.72375,1.27612]
++180 deg  minDet=-0.097928  sharedTriangles=2562  inverseError=2.41e-15  accepted=False
+  air=[0.21097,1.78794]  floor=[0.21097,1.78794]  machine=[0.95931,1.48017]  wall=[0.09792,2.09844]

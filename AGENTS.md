@@ -1,0 +1,47 @@
+# 开发交接
+
+适用于整个仓库。文档及交接用中文。保留 Java API、路径、标识符和指令的原始写法。
+
+## 接手顺序
+
+1. 用 `git status --short --branch`、`git log -3 --oneline` 和 `git remote -v` 核对现场。保留已有未提交工作。远程失效时保留本地提交，先核实仓库身份，不能凭 NeoForge 版本相同就改投其他项目。
+2. 读 [README](README.md) 确认可玩范围，读 [ROADMAP](ROADMAP.md) 顶部确定当前任务。按 Issue 或用户要求限定工作范围。没有另行指定时，接手路线图中首个符合依赖的未完成项。
+3. 读[架构](docs/architecture.md)、[决策 002](docs/decisions/0002-unified-volume.md)和[实验记录](docs/architecture-probes.md)，找到对应实现与失败对照。旧版双 Plot 和跨段端口仅作比较。遇到旧说明冲突时按当前决策开发。
+4. 先写可复现的失败条件或对照，再修改代码。保留一个可独立验证的提交范围。不要把已有开发实验表述成玩家功能。
+
+## 必须保持的设计
+
+- **身体由实际方块构成。** 不用控制实体、展示实体或每格实体充当身体，不建立第二份可操作库存。结构登记表保存索引、运动和恢复信息。
+- **整座结构共享连续逻辑网格。** 下一代每个结构占共享空白维度中的独立区域。服务端按结构 UUID 和局部整数格找到真实方块。物理段可变，机器地址和邻居关系不因弯曲而变。
+- **全体积一起变形。** 内外壁、空气、玩家建筑和设备都走同一映射。禁止依据玩家归属、容器类型或施工行为自动锁直。保护格只约束自动增生，不能阻止玩家挖掘。禁止向机器中间插层或自动封闭玩家开挖的通道。
+- **几何与交互可追溯。** 渲染、选取、碰撞和支撑共享来源格和姿态版本。保持各自原版形状的差异。服务端检查遮挡、射程、权限、失效目标和重复提交。不要全局关闭菜单距离检查。一个操作只变更一次库存或掉落。
+- **按实测声明能力。** Sable 用于运动代理和约束。裸物理盒的玩家支撑、反向选取、菜单和跨维度事件都要单独验证。20% 是静态试验的暂定形变预算。不能把测试里的角度写成所有形状的安全范围。
+
+## 工程边界
+
+| 位置 | 用途 |
+| --- | --- |
+| [src/main](src/main) | 默认 0.3.0 双 Plot 试验台。不要让未完成的验证场景进普通存档。 |
+| [src/blockTests](src/blockTests) | 当前方块试验、GameTest 及测试维度。先看 [GridProbeTests](src/blockTests/java/io/github/resetsai/witherstorm/lab/GridProbeTests.java)。 |
+| [src/sableLab](src/sableLab) | `-PsableLab` 共用的实验代码。 |
+| [src/showcase](src/showcase) | `-Pshowcase` 自动化客户端。脚本会执行命令，只用专用测试存档。 |
+| [src/legacy](src/legacy) | `-PlegacyTendril` 历史原型。不要将实体或插层生长方案带入主线。 |
+| [build.gradle](build.gradle) 与 [Sable 依赖](gradle/sable-lab.gradle) | 源集、运行模式、依赖版本与校验。依赖升级要复核 API、哈希和授权。 |
+| [tools](tools) | 离线几何基准，不依赖 Minecraft。 |
+
+## 验证与交付
+
+用 JDK 21 和仓库的 Gradle Wrapper。按改动类型执行[贡献指南](CONTRIBUTING.md)的检查。核心命令如下。
+
+```sh
+python3 tools/check_flex_grid.py
+python3 tools/check_flexible_room.py
+./gradlew build
+./gradlew -PsableLab runGameTestServer
+git diff --check
+```
+
+- 若涉及自定义维度，复现[单人集成服务器试验](docs/architecture-probes.md)。GameTest 中的测试末地与正式自定义维度有区别。不得把专用服、集成服、真实客户端和离线脚本的结果拼成一次端到端验收。
+- 触及玩家或机器的改动，至少报告静止与运动、正例与反例、重载前后的差异。涉及跨维度库存时核对总量。游戏证据附版本、命令、观测点和失败条件。做不到的项要写清范围。
+- 在 PR 或交接中写明路线图编号、改动、运行结果、未验证项、回退方式及下一项。满足验收再勾选 [ROADMAP](ROADMAP.md) 并更新顶部。改变可玩范围时更新 README，重大设计变化追加带编号的决策记录。
+- 不提交测试世界、完整私人日志、凭据、缓存、第三方 JAR 或个人仓库清单。

@@ -1,0 +1,38 @@
+name: 提议功能或实验
+description: 说明希望玩家完成的操作，以及怎样验证效果。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请参考 `ROADMAP.md` 和 `docs/architecture.md`。全体积架构的设计目标是让玩家建筑与内部空间默认随结构一起弯曲，同时保持真实方块的逻辑邻接。
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景与目前的限制
+      description: 说明目标版本或路线图编号（如 M2.3）。请区分已在试玩版观察到的行为与尚未实现的设想。
+      placeholder: 玩家在活动臂上搭建通向内部机房的楼梯，希望转弯时……
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 希望发生什么
+      description: 描述操作、预期反馈和边界情况。若会改变默认弯曲行为，请说明触发条件和影响范围。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 如何验收
+      description: 给出最小场景、可观察的成功条件和一个不应被破坏的现有行为。
+      placeholder: |
+        搭建……，执行……
+        成功时应看到……
+        同时确认……仍然有效
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 参考与实验记录（可选）
+      description: 可附原作章节、相关 Issue、实测版本与命令、截图或性能数据。

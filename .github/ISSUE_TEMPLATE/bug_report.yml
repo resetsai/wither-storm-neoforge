@@ -1,0 +1,53 @@
+name: 报告故障
+description: 记录可复现的建造、运动、交互、存档或运行问题。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请注明实际运行的版本。0.3.0 是双段试验台。全体积柔性架构的进度见 `ROADMAP.md`。
+  - type: dropdown
+    id: target
+    attributes:
+      label: 发生在哪个版本或场景
+      options:
+        - 全体积开发原型（请附提交号）
+        - 双段试验台（0.3.0）
+        - 开发测试或离线实验
+        - 其他或不确定
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 实际运行环境
+      description: 填写模组版本或提交号、Minecraft、NeoForge、Java、Sable（若使用）、其他相关模组和系统。注明单人、独立服务器、GameTest 或离线测试。
+      placeholder: 若客户端与服务端配置不同，请分别填写。画面问题请补充显卡和渲染模组。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 怎样复现
+      description: 从新世界或已有存档开始，写出指令、方块布局、动作顺序和复现次数。自动化测试请附命令及用例名。
+      placeholder: |
+        1. 在弯曲区内侧放置……
+        2. 转到……度，保持移动并……
+        3. 重进世界后……
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期与实际结果
+      description: 指出首次异常的步骤。若涉及弯曲，请区分画面、碰撞、准星命中和实际读写的方块。
+      placeholder: |
+        预期……
+        实际……
+        停止运动或重新加载后……
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 日志与现场证据（可选）
+      description: 可附相关日志、崩溃报告、截图或前后物品数量。请先遮盖令牌、服务器地址和私人路径。

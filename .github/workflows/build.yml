@@ -1,16 +1,38 @@
 name: Build
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      game_tests:
+        description: Run dedicated NeoForge GameTests
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           fetch-tags: true
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check deformation and room geometry
+        run: |
+          python3 tools/check_flex_grid.py
+          python3 tools/check_flexible_room.py
 
       - name: Setup JDK 21
         uses: actions/setup-java@v4
@@ -23,3 +45,7 @@ jobs:
 
       - name: Build with Gradle
         run: ./gradlew build
+
+      - name: Run dedicated server tests
+        if: github.event_name == 'workflow_dispatch' && inputs.game_tests
+        run: ./gradlew -PsableLab runGameTestServer

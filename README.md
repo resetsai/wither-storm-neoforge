@@ -1,8 +1,18 @@
-# 凋零风暴技术研究 · 纯方块试验台 0.3.0
+# 凋零风暴 · 纯方块结构研究
+
+Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
+
+[长期路线图](ROADMAP.md) · [架构与坐标模型](docs/architecture.md) · [决策 002](docs/decisions/0002-unified-volume.md) · [贡献指南](CONTRIBUTING.md) · [Agent 交接](AGENTS.md)
+
+**长期目标**　整座结构由真实方块组成。每座结构在专用维度占用一片连续网格，主世界里的表面、内腔、玩家建筑和机器一起弯曲。弯曲保留原有邻接，自动生长避开设备和预留空间。放下方块不会自动把周围锁直。
+
+**当前进度**　独立维度的机器运行、Sable 骨骼运动、柔性房间的静态几何已分别测试。下一个任务 [M1.1](ROADMAP.md) 是在同一次运行中把真实机器与三段运动接起来。柔性空间里的行走、搭梯、开箱及生长尚未完成。
+
+## 现有可运行版本 0.3.0
 
 本版围绕一个可走、可爬、可在运动中操作的双段结构验证技术。实际材料、容器和红石保存在 Sable 的 Plot。世界存档只额外记录两个区域 UUID、锚点和电机目标。没有身体实体，也没有完整首领、自动吞噬地形或剧情任务。
 
-- [下一代架构决策 · 一份真实方块网格，多段空间运动](docs/architecture.md) · [验证范围与复现](docs/architecture-probes.md)
+- [设计中的统一网格与全体积形变](docs/architecture.md) · [验证范围与复现](docs/architecture-probes.md)
 - [原作百科与出处](docs/story-storm.md)
 - [原作特性的工程取舍](docs/feature-plan.md)
 - [实现、实测数据与边界](docs/block-rig.md)
@@ -33,7 +43,7 @@
 | `/blockrig feed` | 从试验台的箱子扣一块普通圆石，附着到主体下方安全空位，最多九格。 |
 | `/blockrig status` | 读取当前根部和活动臂的实测姿态。 |
 
-指令需要权限等级 2。平移和两种角度都可以设回 0。从东端沿平台走向西墙，转弯时注意随视角修正方向。原版 F3+B 可临时隐藏紫色侧带并显示调试框。可以在两块刚性平台内部进行普通建造。**不要把同一台机器跨关节搭设**。两边没有天然红石邻接，转动可能产生挤压或缝隙。当前试验台没有自动拆除指令，避免连同玩家机器一起清除。
+指令需要权限等级 2。平移和两种角度都可以设回 0。从东端沿平台走向西墙，转弯时注意随视角修正方向。原版 F3+B 可临时隐藏紫色侧带并显示调试框。可以在两块刚性平台内部进行普通建造。**仅在 0.3.0 试验台中，机器应完整搭在同一段上**。两边没有天然红石邻接，转动可能产生挤压或缝隙。当前试验台没有自动拆除指令，避免连同玩家机器一起清除。
 
 ## 开发
 
@@ -41,7 +51,11 @@
 ./gradlew build
 ./gradlew runClient
 ./gradlew -PsableLab runGameTestServer
+python3 tools/check_flex_grid.py
+python3 tools/check_flexible_room.py
 ```
+
+最后两条是独立的几何实验，使用 Python 3.10+ 标准库。复现顺序与适用范围见[验证记录](docs/architecture-probes.md)。
 
 Windows 使用 `.\gradlew.bat`。首次运行需联网下载依赖。构建结果位于 `build/blocks/libs/`。Sable 发行版锁定 SHA-512 并只提取嵌套的 Companion 用于编译。发布前应自行核对 [PolyForm Shield 1.0.0](https://github.com/ryanhcode/sable/blob/main/LICENSE.md) 条款。测试使用 `run/gametest-blocks` 专用世界并在固定地点创建试验场，不要放入私人存档。
 
@@ -51,6 +65,6 @@ Windows 使用 `.\gradlew.bat`。首次运行需联网下载依赖。构建结�
 
 ## 旧版隔离
 
-0.2.0 的独立体素触手只作历史对照，代码在 `src/legacy`，使用 `./gradlew -PlegacyTendril runClient` 才启用旧版。原有 10 项实验可与通行对照一起通过 `./gradlew -PlegacyTendril -PsableLab runGameTestServer` 运行。[旧版记录](docs/legacy-0.2.md)的轴向添加截面不能用于现有玩家机器。新版本只在选定底面附着，保持既有局部格子的位置。
+0.2.0 的独立体素触手只作历史对照，代码在 `src/legacy`，使用 `./gradlew -PlegacyTendril runClient` 才启用旧版。原有 10 项实验可与通行对照一起通过 `./gradlew -PlegacyTendril -PsableLab runGameTestServer` 运行。[旧版记录](docs/legacy-0.2.md)的轴向添加截面不能用于现有玩家机器。0.3.0 只在选定底面附着，保持既有局部格子的位置。
 
 基于 NeoForge 官方 MDK，模板授权见 TEMPLATE_LICENSE.txt。
