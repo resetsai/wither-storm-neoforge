@@ -71,7 +71,7 @@ public final class FlexEvents {
         command.then(literal("reserve").then(argument("from",BlockPosArgument.blockPos())
                 .then(argument("to",BlockPosArgument.blockPos()).executes(c -> material(c.getSource(),"reserve",
                         BlockPosArgument.getBlockPos(c,"from"),BlockPosArgument.getBlockPos(c,"to"))))));
-        for (String action : new String[]{"recover","growth"})
+        for (String action : new String[]{"recover","refund","coat-preview","growth"})
             command.then(literal(action).executes(c -> material(c.getSource(),action,null,null)));
         command.then(literal("extend").then(argument("value",integer(0,12)).executes(c ->
                 edit(c.getSource(),"extend",null,getInteger(c,"value")))));
@@ -103,6 +103,8 @@ public final class FlexEvents {
                 case "coat" -> rig.growth.coat(ctx,a);
                 case "reserve" -> rig.growth.reserve(rig,a,b);
                 case "recover" -> rig.growth.recover(ctx);
+                case "refund" -> rig.growth.refund(ctx);
+                case "coat-preview" -> rig.growth.preview(ctx);
                 default -> rig.growth.status();
             };
             src.sendSuccess(() -> Component.literal(result),false);

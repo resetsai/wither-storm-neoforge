@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -82,6 +83,13 @@ public final class GrowthTests {
             ledger = new GrowthLedger(this::checkpoint);
             ledger.read(last.copy());
             h.assertTrue(ledger.save().equals(last), "Journal round trip changed the operation");
+        }
+
+        void interrupt(String stage, Runnable action) {
+            fault = stage;
+            try { action.run(); h.fail("missed " + stage); }
+            catch (Interrupted expected) { fault = null; }
+            restart();
         }
 
         void deny(Runnable action) {
@@ -405,6 +413,147 @@ public final class GrowthTests {
                         "room changed outside rear slots");
                 LogUtils.getLogger().info("FLEX_COAT_ROOM rear=2 veto=blocked protected=blocked pistons=blocked "
                         + "occlusion=blocked prepared=canceled held=resumed chest=preserved");
+                return true;
+            }
+        }.run(470);
+    }
+
+    public static final class PlaceVeto {
+        final ServerPlayer player;
+        final BlockPos source;
+        final boolean replace;
+        int calls;
+
+        PlaceVeto(ServerPlayer player, BlockPos source, boolean replace) {
+            this.player = player;
+            this.source = source;
+            this.replace = replace;
+        }
+
+        @SubscribeEvent public void onPlace(BlockEvent.EntityPlaceEvent event) {
+            if (event.getEntity() != player || !event.getPos().equals(source)) return;
+            calls++;
+            event.setCanceled(true);
+            if (replace) player.serverLevel().setBlockAndUpdate(source,Blocks.OBSIDIAN.defaultBlockState());
+        }
+    }
+
+    @GameTest(template = "joint", timeoutTicks = 500)
+    public static void coatRefund(GameTestHelper h) {
+        new Test(h,81) {
+            @Override boolean sample() {
+                var ctx = access(player);
+                var rear = new BlockPos(-1,2,1);
+                var at = ctx.address(rear);
+                offer(ctx,rear);
+                var empty = ledger.save();
+                var veto = new Veto(rig.id());
+                NeoForge.EVENT_BUS.register(veto);
+                try {
+                    var preview = ledger.preview(ctx);
+                    h.assertTrue(preview.contains(rear.toShortString()) && preview.contains("净空通过")
+                            && ledger.save().equals(empty) && veto.calls == 0 && world.getBlockState(source).is(Blocks.GRANITE)
+                            && grid.isEmptyBlock(at), "preview changed state or requested permission " + preview);
+                } finally { NeoForge.EVENT_BUS.unregister(veto); }
+                interrupt("HELD",() -> ledger.coat(ctx,source));
+                var operation = last.getUUID("Operation");
+                ledger.reserve(rig,rear,rear);
+                deny(() -> ledger.recover(ctx));
+                deny(() -> ledger.preview(ctx));
+                h.assertTrue(world.isEmptyBlock(source) && grid.isEmptyBlock(at), "reserve did not block delivery");
+
+                operator = false;
+                deny(() -> ledger.refund(ctx));
+                operator = true;
+                var wrong = ledger.save();
+                wrong.putUUID("Owner",UUID.randomUUID());
+                var stranger = new GrowthLedger(this::checkpoint);
+                stranger.read(wrong);
+                deny(() -> stranger.refund(ctx));
+                var eye = player.getEyePosition();
+                PlayerFixture.look(player,eye.add(-10,0,0),Vec3.atCenterOf(source));
+                deny(() -> ledger.refund(ctx));
+                PlayerFixture.look(player,eye,Vec3.atCenterOf(source));
+                world.setBlockAndUpdate(source,Blocks.OBSIDIAN.defaultBlockState());
+                deny(() -> ledger.refund(ctx));
+                h.assertTrue(world.getBlockState(source).is(Blocks.OBSIDIAN), "replaced foreign source");
+                world.removeBlock(source,false);
+                grid.setBlockAndUpdate(at,Blocks.GRANITE.defaultBlockState());
+                deny(() -> ledger.refund(ctx));
+                grid.setBlockAndUpdate(at,Blocks.CHEST.defaultBlockState());
+                var box = (ChestBlockEntity)grid.getBlockEntity(at);
+                box.setItem(0,new ItemStack(Items.DIAMOND,3));
+                var cancel = new PlaceVeto(player,source,false);
+                NeoForge.EVENT_BUS.register(cancel);
+                try { deny(() -> ledger.refund(ctx)); }
+                finally { NeoForge.EVENT_BUS.unregister(cancel); }
+                h.assertTrue(cancel.calls == 1 && world.isEmptyBlock(source) && last.getString("Stage").equals("HELD")
+                        && !world.captureBlockSnapshots && !world.restoringBlockSnapshots && world.capturedBlockSnapshots.isEmpty(),
+                        "canceled placement was not rolled back");
+                restart();
+                ledger.refund(ctx);
+                h.assertTrue(world.getBlockState(source).is(Blocks.GRANITE) && grid.getBlockEntity(at) == box
+                        && box.getItem(0).getCount() == 3 && last.getString("Stage").equals("REFUNDED")
+                        && last.getLongArray("Grown").length == 0 && last.getUUID("Operation").equals(operation),
+                        "refund altered ownership or the occupied target");
+                restart();
+                h.assertTrue(ledger.preview(ctx).contains("已预留"), "missing protected preview");
+                world.removeBlock(source,false);
+                deny(() -> ledger.refund(ctx));
+                ledger.recover(ctx);
+                h.assertTrue(world.isEmptyBlock(source) && grid.getBlockEntity(at) == box, "repeated a settled refund");
+                LogUtils.getLogger().info("FLEX_REFUND_COAT preview=readonly reserved=blocked owner=checked occupied=preserved "
+                        + "veto=rolledBack returned=1 chest=3 replay=0");
+                return true;
+            }
+        }.run(470);
+    }
+
+    @GameTest(template = "joint", timeoutTicks = 500)
+    public static void refundInterruptions(GameTestHelper h) {
+        new Test(h,82) {
+            @Override boolean sample() {
+                var ctx = access(player);
+                point();
+                for (String phase : new String[]{"REFUNDING","REFUNDED","foreign"}) {
+                    ledger = new GrowthLedger(this::checkpoint);
+                    world.setBlockAndUpdate(source,Blocks.STONE.defaultBlockState());
+                    interrupt("HELD",() -> ledger.absorb(ctx,source));
+                    grid.setBlockAndUpdate(target,Blocks.OBSIDIAN.defaultBlockState());
+                    if (phase.equals("foreign")) {
+                        var veto = new PlaceVeto(player,source,true);
+                        NeoForge.EVENT_BUS.register(veto);
+                        try { deny(() -> ledger.refund(ctx)); }
+                        finally { NeoForge.EVENT_BUS.unregister(veto); }
+                        restart();
+                        deny(() -> ledger.recover(ctx));
+                        deny(() -> ledger.refund(ctx));
+                        h.assertTrue(veto.calls == 1 && world.getBlockState(source).is(Blocks.OBSIDIAN)
+                                && last.getString("Stage").equals("REFUNDING"), "overwrote a foreign event edit");
+                    } else {
+                        interrupt(phase,() -> ledger.refund(ctx));
+                        deny(() -> ledger.refund(ctx));
+                        if (phase.equals("REFUNDING")) {
+                            deny(() -> ledger.recover(ctx));
+                            h.assertTrue(world.isEmptyBlock(source), "replayed an ambiguous refund");
+                            // The same intent can survive a completed chunk write with no final receipt.
+                            world.setBlockAndUpdate(source,Blocks.STONE.defaultBlockState());
+                            restart();
+                        }
+                        ledger.recover(ctx);
+                        h.assertTrue(world.getBlockState(source).is(Blocks.STONE) && last.getString("Stage").equals("REFUNDED"),
+                                "lost refund receipt");
+                        world.removeBlock(source,false);
+                        restart();
+                        ledger.recover(ctx);
+                        deny(() -> ledger.refund(ctx));
+                        h.assertTrue(world.isEmptyBlock(source),"recreated a mined refund");
+                    }
+                    h.assertTrue(grid.getBlockState(target).is(Blocks.OBSIDIAN), "changed the occupied tail");
+                    grid.removeBlock(target,false);
+                    world.removeBlock(source,false);
+                    LogUtils.getLogger().info("FLEX_REFUND_RECOVER interrupted={} replay=0 target=preserved",phase);
+                }
                 return true;
             }
         }.run(470);

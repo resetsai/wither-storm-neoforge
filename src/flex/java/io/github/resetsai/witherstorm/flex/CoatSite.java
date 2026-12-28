@@ -29,49 +29,53 @@ record CoatSite(BlockPos target, Direction inward, String panel) {
     }
 
     /** Choose before checking protection. A refusal must not silently redirect the transfer. */
-    static BlockPos nearest(VolumeAccess ctx, Set<BlockPos> grown) {
-        BlockPos result = null;
+    static CoatSite nearest(VolumeAccess ctx, Set<BlockPos> grown) {
+        CoatSite result = null;
         double best = Double.POSITIVE_INFINITY;
         for (var site : ctx.rig().arm() ? ARM : ROOM) {
             if (grown.contains(site.target)) continue;
             double distance = ctx.center(site.target).distanceToSqr(ctx.player().getEyePosition());
             if (distance < best) {
                 best = distance;
-                result = site.target;
+                result = site;
             }
         }
         if (result == null) throw new IllegalStateException("外表面附着位已用完，不回填旧位置");
         return result;
     }
 
-    boolean allowed(VolumeAccess ctx, Set<BlockPos> reserved, Set<BlockPos> grown) {
+    /** Null means the geometry and local protection permit this site. No permission event here. */
+    String conflict(VolumeAccess ctx, Set<BlockPos> reserved, Set<BlockPos> grown) {
         var eye = ctx.player().getEyePosition();
         var center = ctx.center(target);
-        if (eye.distanceToSqr(center) > 32*32) return false;
+        if (eye.distanceToSqr(center) > 32*32) return "距离超过 32 格";
         var path = new AABB(eye,center);
         if (!ctx.world().hasChunksAt(BlockPos.containing(path.minX,path.minY,path.minZ),
-                BlockPos.containing(path.maxX,path.maxY,path.maxZ))) return false;
+                BlockPos.containing(path.maxX,path.maxY,path.maxZ))) return "视线路径未加载";
 
         for (int i = 0; i < 9; i++) {
             var outside = target.above(1-i/3).relative(inward.getAxis() == Direction.Axis.Z
                     ? Direction.EAST : Direction.SOUTH,i%3-1);
             var inside = outside.relative(inward);
-            if (!untouched(ctx,outside,reserved,grown) || !untouched(ctx,inside,reserved,grown)
-                    || !ctx.grid().isEmptyBlock(ctx.address(outside))
-                    || ctx.grid().getBlockState(ctx.address(inside)) != material(panel.charAt(i)).defaultBlockState())
-                return false;
+            if (reserved.contains(outside) || reserved.contains(inside)) return "外表面或支撑区域已预留";
+            if (!untouched(ctx,outside,grown) || !untouched(ctx,inside,grown)) return "保护区内有设备、历史附着或未加载格";
+            if (!ctx.grid().isEmptyBlock(ctx.address(outside))) return "外层被占用 " + outside.toShortString();
+            if (ctx.grid().getBlockState(ctx.address(inside)) != material(panel.charAt(i)).defaultBlockState())
+                return "原始支撑已改变 " + inside.toShortString();
         }
 
         var cells = GrowthRules.current(ctx);
-        if (!GrowthRules.attached(ctx,cells,target.relative(inward)) || pistonConflict(cells)) return false;
+        if (!GrowthRules.attached(ctx,cells,target.relative(inward))) return "缺少连通支撑";
+        if (pistonConflict(cells)) return "工作区活塞行程或伸出部件冲突";
         var projected = ctx.rig().projected();
         if (cells != projected.cells) projected = new ProjectedGrid(cells,projected.map);
-        return projected.pick(eye,center) == null && Aim.clear(ctx.player(),eye,center,true)
-                && clearOfWorldPistons(ctx,projected.bounds(target));
+        if (projected.pick(eye,center) != null || !Aim.clear(ctx.player(),eye,center,true)) return "附着位被遮挡";
+        if (!clearOfWorldPistons(ctx,projected.bounds(target))) return "主世界附近有活塞或区块未加载";
+        return GrowthRules.clear(ctx,target) ? null : "附着位被占用、不可交互或未加载";
     }
 
-    private static boolean untouched(VolumeAccess ctx, BlockPos p, Set<BlockPos> reserved, Set<BlockPos> grown) {
-        return ctx.rig().contains(p) && !reserved.contains(p) && !grown.contains(p)
+    private static boolean untouched(VolumeAccess ctx, BlockPos p, Set<BlockPos> grown) {
+        return ctx.rig().contains(p) && !grown.contains(p)
                 && ctx.grid().isPositionEntityTicking(ctx.address(p)) && ctx.grid().getBlockEntity(ctx.address(p)) == null;
     }
 

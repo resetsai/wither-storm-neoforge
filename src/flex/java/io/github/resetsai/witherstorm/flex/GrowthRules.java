@@ -55,12 +55,7 @@ final class GrowthRules {
         var state = world.getBlockState(pos);
         require(MATERIALS.contains(material) && state == material.defaultBlockState()
                 && state.getFluidState().isEmpty() && world.getBlockEntity(pos) == null, "只接受石头、圆石、安山岩、花岗岩或泥土");
-        for (var side : Direction.values()) {
-            var adjacent = pos.relative(side);
-            require(world.hasChunkAt(adjacent) && world.getBlockEntity(adjacent) == null
-                    && (world.isEmptyBlock(adjacent) || MATERIALS.contains(world.getBlockState(adjacent).getBlock())),
-                    "来源附近有设备、附着物、流体或未加载区域");
-        }
+        sourceNeighbors(ctx,pos);
         var player = ctx.player();
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(player.getViewVector(1).scale(Math.min(32, player.blockInteractionRange())));
@@ -70,10 +65,20 @@ final class GrowthRules {
                 && Aim.clear(player,eye,hit.getLocation().lerp(eye,1e-4),true), "请直接瞄准来源方块");
     }
 
+    static void sourceNeighbors(VolumeAccess ctx, BlockPos pos) {
+        var world = ctx.world();
+        for (var side : Direction.values()) {
+            var adjacent = pos.relative(side);
+            require(world.hasChunkAt(adjacent) && world.getBlockEntity(adjacent) == null
+                    && (world.isEmptyBlock(adjacent) || MATERIALS.contains(world.getBlockState(adjacent).getBlock())),
+                    "来源附近有设备、附着物、流体或未加载区域");
+        }
+    }
+
     static boolean candidate(VolumeAccess ctx, BlockPos local, Set<BlockPos> reserved, Set<BlockPos> grown) {
         if (!ctx.rig().contains(local) || reserved.contains(local) || grown.contains(local)) return false;
         var site = CoatSite.at(ctx.rig(),local);
-        if (site != null) return site.allowed(ctx,reserved,grown) && clear(ctx,local);
+        if (site != null) return site.conflict(ctx,reserved,grown) == null;
 
         // Only append to a designated end row, never to a player bridge or an interior gap.
         if (!tail(ctx.rig(),local) || reserved.contains(local.west())) return false;
@@ -94,7 +99,7 @@ final class GrowthRules {
         return attached(ctx,current(ctx),local.west()) && clear(ctx,local);
     }
 
-    private static boolean clear(VolumeAccess ctx, BlockPos local) {
+    static boolean clear(VolumeAccess ctx, BlockPos local) {
         if (!ctx.grid().getEntities((Entity)null,new AABB(ctx.address(local))).isEmpty()) return false;
         var world = ctx.world();
         AABB volume = ctx.rig().projected().bounds(local).deflate(1e-6);
@@ -104,7 +109,12 @@ final class GrowthRules {
             if (!world.isInWorldBounds(p) || !world.isPositionEntityTicking(p)
                     || !world.mayInteract(ctx.player(),p) || !world.isEmptyBlock(p)) return false;
         }
-        if (!world.noCollision(volume) || !world.getEntities((Entity)null,volume,e -> !e.isSpectator()).isEmpty()
+        return world.noCollision(volume) && unoccupied(ctx,volume);
+    }
+
+    static boolean unoccupied(VolumeAccess ctx, AABB volume) {
+        var world = ctx.world();
+        if (!world.getEntities((Entity)null,volume,e -> !e.isSpectator()).isEmpty()
                 || ctx.player().getBoundingBox().intersects(volume)) return false;
         for (var other : SubLevelContainer.getContainer(world).getAllSubLevels()) {
             var box = other.boundingBox();

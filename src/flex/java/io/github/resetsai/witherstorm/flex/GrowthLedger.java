@@ -5,6 +5,7 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.SharedConstants;
@@ -19,7 +20,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 
 /** One in-flight block per rig. No inventory or entity represents an escrowed block. */
 final class GrowthLedger {
-    private enum Stage { EMPTY, PREPARED, HELD, INSTALLING, DONE, CANCELED }
+    private enum Stage { EMPTY, PREPARED, HELD, INSTALLING, DONE, CANCELED, REFUNDING, REFUNDED }
 
     private record Transfer(UUID id, UUID owner, UUID rig, BlockPos source, BlockPos target, Block material) {}
     interface Checkpoint { void persist(VolumeAccess ctx, GrowthLedger ledger); }
@@ -51,7 +52,17 @@ final class GrowthLedger {
     }
 
     private boolean pending() {
-        return stage == Stage.PREPARED || stage == Stage.HELD || stage == Stage.INSTALLING;
+        return stage == Stage.PREPARED || stage == Stage.HELD || stage == Stage.INSTALLING || stage == Stage.REFUNDING;
+    }
+
+    String preview(VolumeAccess ctx) {
+        require(!busy && !pending(), "已有未结转移，请先核对台账");
+        GrowthRules.active(ctx);
+        var site = CoatSite.nearest(ctx,grown);
+        var center = ctx.center(site.target());
+        String reason = site.conflict(ctx,reserved,grown);
+        return String.format(Locale.ROOT,"局部 %s · 主世界中心 %.2f %.2f %.2f · %s",site.target().toShortString(),
+                center.x,center.y,center.z,reason == null ? "净空通过，执行时另验来源和权限" : reason);
     }
 
     String absorb(VolumeAccess ctx, BlockPos source) { return transfer(ctx,source,false); }
@@ -65,9 +76,13 @@ final class GrowthLedger {
             GrowthRules.sourceAccess(ctx,source);
             var material = ctx.world().getBlockState(source).getBlock();
             GrowthRules.source(ctx,source,material);
-            BlockPos local = coat ? CoatSite.nearest(ctx,grown) : next(ctx);
-            if (coat) require(GrowthRules.candidate(ctx,local,reserved,grown),
-                    "最近的外表面 " + local.toShortString() + " 不可见、被保护或不安全");
+            BlockPos local;
+            if (coat) {
+                var site = CoatSite.nearest(ctx,grown);
+                local = site.target();
+                String reason = site.conflict(ctx,reserved,grown);
+                if (reason != null) throw new IllegalStateException("最近的外表面 " + local.toShortString() + " · " + reason);
+            } else local = next(ctx);
             require(ctx.permits(local,VolumeActionEvent.Operation.ABSORB), "目标禁止吸附");
             require(!NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(ctx.world(),source,
                     material.defaultBlockState(),ctx.player())).isCanceled(), "来源拒绝移除");
@@ -127,6 +142,42 @@ final class GrowthLedger {
         return status();
     }
 
+    /** Return a debited block only before the first delivery intent, and only to its own address. */
+    String refund(VolumeAccess ctx) {
+        require(!busy && stage == Stage.HELD, "只有 HELD 暂存材料可以原位退还");
+        busy = true;
+        try {
+            verify(ctx);
+            unclaimed(ctx);
+            GrowthRefund.check(ctx,op.source,op.material);
+            record(ctx,Stage.REFUNDING);
+            verify(ctx);
+            unclaimed(ctx);
+            String refused = GrowthRefund.place(ctx,op.source,op.material);
+            if (refused != null) {
+                // Only a verified rollback of our own tentative block can restore the debit.
+                record(ctx,Stage.HELD);
+                throw new IllegalStateException(refused + "，材料仍在暂存");
+            }
+            return refunded(ctx);
+        } finally {
+            busy = false;
+        }
+    }
+
+    private void unclaimed(VolumeAccess ctx) {
+        require(!grown.contains(op.target) && !ctx.grid().getBlockState(ctx.address(op.target)).is(op.material),
+                "目标已有同种材料或交付记录，暂停核账");
+    }
+
+    private String refunded(VolumeAccess ctx) {
+        unclaimed(ctx);
+        require(ctx.world().getBlockState(op.source) == op.material.defaultBlockState()
+                && ctx.world().getBlockEntity(op.source) == null, "退还结果不明确，暂停核账");
+        record(ctx,Stage.REFUNDED);
+        return status();
+    }
+
     String recover(VolumeAccess ctx) {
         require(!busy,"正在搬运");
         if (!pending()) return status();
@@ -141,6 +192,8 @@ final class GrowthLedger {
                 return status();
             }
             if (stage == Stage.HELD) return install(ctx);
+            // After a refund intent the source might already have been mined. Never place it again.
+            if (stage == Stage.REFUNDING) return refunded(ctx);
             // The target may have been placed and subsequently mined. Never replay a write here.
             require(ctx.world().isEmptyBlock(op.source) && ctx.grid().getBlockState(at) == op.material.defaultBlockState()
                     && !reserved.contains(op.target), "目标交付状态不明确，暂停核账");
@@ -160,7 +213,7 @@ final class GrowthLedger {
     // Only the two touched dimensions are flushed. A chunk mutation precedes its receipt.
     // NeoForge's SavedData worker logs write failures rather than throwing, so verify the NBT.
     private static void flush(VolumeAccess ctx, GrowthLedger ledger) {
-        if (ledger.stage == Stage.HELD) ctx.world().getChunkSource().save(true);
+        if (ledger.stage == Stage.HELD || ledger.stage == Stage.REFUNDED) ctx.world().getChunkSource().save(true);
         if (ledger.stage == Stage.DONE) ctx.grid().getChunkSource().save(true);
         var storage = ctx.world().getDataStorage();
         storage.save();
