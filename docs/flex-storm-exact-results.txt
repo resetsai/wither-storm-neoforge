@@ -1,0 +1,23 @@
+EXACT pages=10153 units=44712048 faces=15091021 bytes=91238689 elapsedMs=2864.9
+EXACT_PAGE g=0 pages=6512 units=28460544 faces=1968427 peak=1639
+EXACT_PAGE g=1 pages=751 units=3628686 faces=499776 peak=2300
+EXACT_PAGE g=2 pages=563 units=2512340 faces=2512340 peak=12135
+EXACT_PAGE g=3 pages=1021 units=4593904 faces=4593904 peak=13644
+EXACT_PAGE g=4 pages=182 units=819129 faces=819129 peak=12723
+EXACT_PAGE g=5 pages=85 units=392688 faces=392688 peak=9844
+EXACT_PAGE g=6 pages=113 units=469569 faces=469569 peak=14637
+EXACT_PAGE g=7 pages=148 units=613541 faces=613541 peak=14276
+EXACT_PAGE g=8 pages=136 units=561121 faces=561121 peak=12529
+EXACT_PAGE g=9 pages=157 units=697935 faces=697935 peak=13288
+EXACT_PAGE g=10 pages=93 units=387971 faces=387971 peak=8964
+EXACT_PAGE g=11 pages=29 units=111134 faces=111134 peak=9715
+EXACT_PAGE g=12 pages=108 units=391030 faces=391030 peak=9076
+EXACT_PAGE g=13 pages=27 units=138550 faces=138550 peak=12145
+EXACT_PAGE g=14 pages=80 units=306222 faces=306222 peak=8658
+EXACT_PAGE g=15 pages=28 units=106872 faces=106872 peak=10393
+EXACT_PAGE g=16 pages=22 units=119095 faces=119095 peak=14132
+EXACT_PAGE g=17 pages=24 units=98903 faces=98903 peak=7533
+EXACT_PAGE g=18 pages=24 units=73993 faces=73993 peak=8241
+EXACT_PAGE g=19 pages=17 units=71931 faces=71931 peak=13046
+EXACT_PAGE g=20 pages=33 units=156890 faces=156890 peak=12416
+EXACT_CHECK air=44685070 glass=22662 glassSeams=4316 skinChecks=295555 seamCorners=38121 checkMs=3822.4 emitAndCheckMs=3418.4
