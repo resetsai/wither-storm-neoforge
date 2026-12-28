@@ -80,6 +80,7 @@ final class MechanismPlacement {
             }
             if (changes.size() != (paired ? 2 : 1) || !changes.getFirst().getPos().equals(at)
                     || paired && !changes.getLast().getPos().equals(extra)) return false;
+            if (!RailPlacement.permits(ctx, local, next, VolumeActionEvent.Operation.PLACE)) return false;
             if (paired ? EventHooks.onMultiBlockPlace(player, changes, hit.face())
                     : EventHooks.onBlockPlace(player, changes.getFirst(), hit.face())) return false;
             if (!ctx.live() || grid.getBlockState(at) != next || player.getItemInHand(hand) != item

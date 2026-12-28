@@ -51,7 +51,7 @@ final class BlockEdits {
         if (item.isEmpty() || !(item.getItem() instanceof BlockItem blockItem)
                 || blockItem.getClass() != BlockItem.class && !(item.is(Items.OAK_DOOR) && blockItem instanceof DoubleHighBlockItem)
                 || !item.isComponentsPatchEmpty() || !item.isItemEnabled(grid.enabledFeatures())
-                || !supported(blockItem.getBlock())) return false;
+                || !supported(blockItem.getBlock()) && !RailPlacement.supported(blockItem.getBlock())) return false;
         var input = new LocalPlacement(player,grid,hand,ctx.localHit(hit),ctx.rig().projected().map,hit.pos());
         var at = input.getClickedPos();
         var local = at.subtract(ctx.rig().origin());
@@ -81,12 +81,13 @@ final class BlockEdits {
         var at = ctx.address(hit.pos());
         var block = state.getBlock();
         var tool = player.getMainHandItem();
-        if (!supported(block) || !ctx.permits(hit.pos(),VolumeActionEvent.Operation.BREAK)
+        if (!supported(block) && !RailPlacement.supported(block) || !ctx.permits(hit.pos(),VolumeActionEvent.Operation.BREAK)
                 || !tool.isEmpty() && !tool.getItem().canAttackBlock(state,grid,at,player)) return false;
         // CommonHooks.fireBlockBreak sends an update for the storage coordinate to the observer on denial.
         // Post the same cancellable event here, without leaking a foreign block into the player's level.
         if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(grid,at,state,player)).isCanceled()
-                || !PairedAccess.canBreak(ctx,hit,state) || grid.getBlockState(at) != state
+                || !PairedAccess.canBreak(ctx,hit,state) || !RailPlacement.canBreak(ctx,hit.pos(),state)
+                || grid.getBlockState(at) != state
                 || grid.getBlockState(at.above()).getBlock() instanceof DoorBlock && !(block instanceof DoorBlock)
                 || player.getMainHandItem() != tool) return false;
         var entity = grid.getBlockEntity(at);
