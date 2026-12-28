@@ -30,6 +30,14 @@ final class GrowthChunk {
     private GrowthChunk() {}
 
     static void confirm(ServerLevel level, BlockPos p, BlockState expected) {
+        confirm(level,p,expected,null);
+    }
+
+    static void confirm(ServerLevel level, BlockPos p, BlockCargo cargo) {
+        confirm(level,p,cargo.state(),cargo);
+    }
+
+    private static void confirm(ServerLevel level, BlockPos p, BlockState expected, BlockCargo cargo) {
         require(level.getServer().isSameThread(), "必须在服务器主线程核对区块");
         var pos = new ChunkPos(p);
         var source = level.getChunkSource();
@@ -38,14 +46,14 @@ final class GrowthChunk {
                 "吸附所需的完整区块不可用");
         long start = System.nanoTime();
         try {
-            current(level,chunk,p,expected);
+            current(level,chunk,p,expected,cargo);
             // Follow ChunkMap.save for a loaded LevelChunk, including the NeoForge save event.
             level.getPoiManager().flush(pos);
             var tag = ChunkSerializer.write(level,chunk);
             NeoForge.EVENT_BUS.post(new ChunkDataEvent.Save(chunk,level,tag));
             var image = tag.copy(); // Detach arrays owned by the live chunk or an event handler.
-            current(level,chunk,p,expected);
-            verify(image,p,expected);
+            current(level,chunk,p,expected,cargo);
+            verify(image,p,expected,cargo);
             long encoded = System.nanoTime();
 
             var map = source.chunkMap;
@@ -53,7 +61,7 @@ final class GrowthChunk {
             map.flushWorker();           // Retain the native force barrier even with sync writes disabled.
             var stored = map.read(pos).join();
             require(stored.isPresent() && image.equals(stored.get()), "吸附区块回读不一致");
-            current(level,chunk,p,expected);
+            current(level,chunk,p,expected,cargo);
             LogUtils.getLogger().debug("FLEX_GROWTH_CHUNK dim={} chunk={} encodeUs={} ioUs={} checked=true",
                     level.dimension().location(),pos,(encoded-start)/1000,(System.nanoTime()-encoded)/1000);
         } catch (RuntimeException failure) {
@@ -62,16 +70,20 @@ final class GrowthChunk {
         }
     }
 
-    private static void current(ServerLevel level, LevelChunk chunk, BlockPos p, BlockState expected) {
+    private static void current(ServerLevel level, LevelChunk chunk, BlockPos p, BlockState expected, BlockCargo cargo) {
         var pos = chunk.getPos();
         require(!level.noSave && level.isPositionEntityTicking(p)
                 && level.getChunkSource().getChunkNow(pos.x,pos.z) == chunk
-                && chunk.getBlockState(p) == expected && level.getBlockEntity(p) == null,
+                && chunk.getBlockState(p) == expected && (cargo == null ? level.getBlockEntity(p) == null : cargo.matches(level,p)),
                 "吸附方块或区块已变化");
     }
 
     /** Validate the actual section palette after save hooks, without creating another live chunk. */
     static void verify(CompoundTag tag, BlockPos p, BlockState expected) {
+        verify(tag,p,expected,null);
+    }
+
+    private static void verify(CompoundTag tag, BlockPos p, BlockState expected, BlockCargo cargo) {
         require(tag.contains("xPos",Tag.TAG_INT) && tag.contains("zPos",Tag.TAG_INT)
                 && tag.getInt("xPos") == p.getX() >> 4 && tag.getInt("zPos") == p.getZ() >> 4
                 && BuiltInRegistries.CHUNK_STATUS.getKey(ChunkStatus.FULL).toString().equals(tag.getString("Status")),
@@ -88,6 +100,10 @@ final class GrowthChunk {
             found = true;
         }
         require(found, "未找到方块截面");
+        if (cargo != null) {
+            cargo.verifyStored(tag,p);
+            return;
+        }
         var entities = tag.getList("block_entities",Tag.TAG_COMPOUND);
         for (int i = 0; i < entities.size(); i++) {
             var block = entities.getCompound(i);

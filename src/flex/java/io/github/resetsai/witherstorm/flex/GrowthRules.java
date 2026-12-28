@@ -49,16 +49,10 @@ final class GrowthRules {
                 && player.canInteractWithBlock(source,0), "来源未加载、超出范围或无权操作");
     }
 
-    static void source(VolumeAccess ctx, BlockPos pos, Block material) {
-        source(ctx,pos,material,false);
-    }
-
-    static void source(VolumeAccess ctx, BlockPos pos, Block material, boolean enrolled) {
+    static void source(VolumeAccess ctx, BlockPos pos, BlockCargo cargo, boolean enrolled) {
         sourceAccess(ctx,pos);
         var world = ctx.world();
-        var state = world.getBlockState(pos);
-        require(MATERIALS.contains(material) && state == material.defaultBlockState()
-                && state.getFluidState().isEmpty() && world.getBlockEntity(pos) == null, "只接受石头、圆石、安山岩、花岗岩或泥土");
+        require(cargo.matches(world,pos),"材料列或容器内容已改变");
         sourceNeighbors(ctx,pos);
         var player = ctx.player();
         Vec3 eye = player.getEyePosition();
@@ -80,7 +74,7 @@ final class GrowthRules {
         for (var side : Direction.values()) {
             var adjacent = pos.relative(side);
             require(world.hasChunkAt(adjacent) && world.getBlockEntity(adjacent) == null
-                    && (world.isEmptyBlock(adjacent) || MATERIALS.contains(world.getBlockState(adjacent).getBlock())),
+                    && (world.isEmptyBlock(adjacent) || BlockCargo.supports(world.getBlockState(adjacent).getBlock())),
                     "来源附近有设备、附着物、流体或未加载区域");
         }
     }

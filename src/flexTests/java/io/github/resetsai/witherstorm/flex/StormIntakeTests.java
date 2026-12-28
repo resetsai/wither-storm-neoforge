@@ -33,7 +33,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class StormIntakeTests {
     private static final BlockPos A = new BlockPos(19,1,0), B = new BlockPos(27,1,0);
 
-    private abstract static class Test extends RigFixture {
+    abstract static class Test extends RigFixture {
         final ServerPlayer player;
         final List<String> stages = new ArrayList<>();
         final GrowthLedger ledger = new GrowthLedger((ctx,log) -> stages.add(log.save().getString("Stage")));

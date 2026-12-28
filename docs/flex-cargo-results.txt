@@ -1,0 +1,15 @@
+Minecraft 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTestServer
+2026-12-28 · -Pflex -PsableLab · BlockCargoTests 1 + StormIntakeTests 4 + GrowthTests 7 + GrowthChunkTests 1 · 隔离副本两核筛选
+FLEX_INTAKE_TEST forbidden=op,mode,bounds,unloaded,neighbor,chest,breakVeto debits=0
+FLEX_CARGO_TEST furnace,doubleChest,lootTable,openBarrel,activeChest=refused debits=0
+FLEX_CARGO_TEST logAxis=X barrel=UP itemMutation=refused veto=rolledBack heldReload=refunded disk=ok drops=0
+FLEX_INTAKE_TEST path=blocked snapshot=HELD refund=1 replay=0 grid=0 displays=0
+FLEX_CARGO_TEST crash=PREPARED changedInventory=refused terminal=CANCELED replay=0
+FLEX_CARGO_TEST crash=INSTALLING changedInventory=refused terminal=DONE replay=0
+FLEX_CARGO_TEST crash=REFUNDING changedInventory=refused terminal=REFUNDED replay=0
+FLEX_INTAKE_TEST disconnect,demote,stop,watchdog held=4 returned=4 displays=0
+FLEX_CARGO_TEST movingChest=EAST name=ok slots=4,26 diamond=7 damage=81 disk=ok alteredDisk=refused silk=placed ordinaryDrops=0 replay=0
+FLEX_INTAKE_TEST lateVeto=1 sourceTickingLost=1 refunds=2 displays=0
+FLEX_INTAKE_TEST moving=2 visibleTicks=84 maxStep=0.28000000000064035 targetShift=0.3891105671898257 source=0 grid=2 drops=0 displays=0
+All 13 required tests passed :)
+BUILD SUCCESSFUL in 2m 11s

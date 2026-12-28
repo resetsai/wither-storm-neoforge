@@ -12,18 +12,17 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
 
-/** Restore a plain block at its original overworld address, never to an inventory or drop. */
+/** Restore the original block and its sealed payload at its original overworld address, never to an inventory or drop. */
 final class GrowthRefund {
     private GrowthRefund() {}
 
-    static void check(VolumeAccess ctx, BlockPos p, Block material) {
+    static void check(VolumeAccess ctx, BlockPos p, BlockCargo cargo) {
         var world = ctx.world();
         require(!world.captureBlockSnapshots && !world.restoringBlockSnapshots && world.capturedBlockSnapshots.isEmpty(),
                 "主世界正在处理其他方块操作");
         require(world.getBlockState(p).is(Blocks.AIR) && world.getBlockEntity(p) == null
                 && world.noCollision(new AABB(p).deflate(1e-6)), "原来源格被占用");
-        require(GrowthRules.MATERIALS.contains(material) && material.defaultBlockState().canSurvive(world,p),
-                "不能还原原材料");
+        cargo.destination(world,p);
         clear(ctx,p);
     }
 
@@ -49,10 +48,10 @@ final class GrowthRefund {
     }
 
     /** Null on success. A normal refusal guarantees the exact source air was restored. */
-    static String place(VolumeAccess ctx, BlockPos p, Block material) {
-        check(ctx,p,material);
+    static String place(VolumeAccess ctx, BlockPos p, BlockCargo cargo) {
+        check(ctx,p,cargo);
         var world = ctx.world();
-        var state = material.defaultBlockState();
+        var state = cargo.state();
         var changes = new ArrayList<BlockSnapshot>(1);
         world.captureBlockSnapshots = true;
         try {
@@ -76,11 +75,11 @@ final class GrowthRefund {
             } catch (IllegalStateException denied) {
                 return denied.getMessage();
             }
-            require(world.getBlockState(p) == state && world.getBlockEntity(p) == null, "退还过程中来源改变，暂停核账");
+            require(cargo.emptyShell(world,p), "退还过程中来源改变，暂停核账");
             accepted = true;
         } finally {
             if (!accepted) {
-                require(world.getBlockState(p) == state && world.getBlockEntity(p) == null,
+                require(cargo.emptyShell(world,p),
                         "退还过程中来源改变，暂停核账");
                 world.restoringBlockSnapshots = true;
                 try {
@@ -91,6 +90,7 @@ final class GrowthRefund {
                 }
             }
         }
+        cargo.restore(world,p);
         state.onPlace(world,p,prior.getState(),false);
         world.markAndNotifyBlock(p,world.getChunkAt(p),prior.getState(),state,Block.UPDATE_ALL,512);
         return null;

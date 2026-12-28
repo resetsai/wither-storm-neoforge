@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
@@ -17,11 +17,11 @@ final class IntakeDisplay extends Display.BlockDisplay {
     static final float HALF = .24f;
     private long expires;
 
-    IntakeDisplay(ServerLevel world, Block block, Vec3 point) {
+    IntakeDisplay(ServerLevel world, BlockState block, Vec3 point) {
         super(EntityType.BLOCK_DISPLAY,world);
         var pose = new Transformation(new Vector3f(-HALF),null,new Vector3f(2*HALF),null);
         var tag = new CompoundTag();
-        tag.put("block_state",NbtUtils.writeBlockState(block.defaultBlockState()));
+        tag.put("block_state",NbtUtils.writeBlockState(block));
         tag.put("transformation",Transformation.EXTENDED_CODEC.encodeStart(NbtOps.INSTANCE,pose).getOrThrow());
         tag.putInt("teleport_duration",1);
         readAdditionalSaveData(tag);

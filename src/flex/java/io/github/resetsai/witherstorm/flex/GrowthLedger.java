@@ -16,6 +16,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -30,10 +31,11 @@ final class GrowthLedger {
     private final Set<BlockPos> reserved = new HashSet<>();
     private final Set<BlockPos> grown = new HashSet<>();
     private Transfer op;
+    private BlockCargo cargo; // Only while pending. Terminal receipts retain no inventory data.
     private Stage stage = Stage.EMPTY;
     private boolean busy;
     // A transient claim prevents manual delivery during flight. A restart restores plain HELD.
-    record Flight(UUID id, BlockPos source, BlockPos target, Block material) {}
+    record Flight(UUID id, BlockPos source, BlockPos target, BlockState state) {}
     private Flight airborne;
 
     GrowthLedger() { this(GrowthLedger::flush); }
@@ -101,7 +103,8 @@ final class GrowthLedger {
         try {
             GrowthRules.sourceAccess(ctx,source);
             var material = ctx.world().getBlockState(source).getBlock();
-            GrowthRules.source(ctx,source,material,flight != null);
+            var selected = flight == null ? BlockCargo.legacy(material) : BlockCargo.capture(ctx.world(),source);
+            GrowthRules.source(ctx,source,selected,flight != null);
             BlockPos local;
             if (coat) {
                 var site = CoatSite.nearest(ctx,grown);
@@ -111,20 +114,21 @@ final class GrowthLedger {
             } else local = next(ctx);
             require(ctx.permits(local,VolumeActionEvent.Operation.ABSORB), "目标禁止吸附");
             require(!NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(ctx.world(),source,
-                    material.defaultBlockState(),ctx.player())).isCanceled(), "来源拒绝移除");
-            GrowthRules.source(ctx,source,material,flight != null);
+                    selected.state(),ctx.player())).isCanceled(), "来源拒绝移除");
+            GrowthRules.source(ctx,source,selected,flight != null);
             require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
             if (flight != null) flight.accept(local);
             op = new Transfer(UUID.randomUUID(),ctx.player().getUUID(),ctx.rig().id(),
                     source.immutable(),local,material);
+            cargo = selected;
             record(ctx, Stage.PREPARED);
-            GrowthRules.source(ctx,source,material,flight != null);
+            GrowthRules.source(ctx,source,selected,flight != null);
             require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
             if (flight != null) flight.accept(local);
-            require(ctx.world().removeBlock(source,false) && ctx.world().isEmptyBlock(source), "来源移除失败，暂停核账");
+            cargo.remove(ctx.world(),source);
             record(ctx, Stage.HELD);
             if (flight == null) return install(ctx,null);
-            airborne = new Flight(op.id,op.source,op.target,op.material);
+            airborne = new Flight(op.id,op.source,op.target,cargo.state());
             return status();
         } finally {
             busy = false;
@@ -152,6 +156,7 @@ final class GrowthLedger {
         verify(ctx);
         require(ctx.world().isEmptyBlock(op.source) && GrowthRules.candidate(ctx,op.target,reserved,grown),
                 "来源、目标或支撑已变化，材料仍在暂存");
+        cargo.destination(ctx.grid(),ctx.address(op.target));
     }
 
     private String install(VolumeAccess ctx, Runnable check) {
@@ -163,8 +168,7 @@ final class GrowthLedger {
         canInstall(ctx);
         if (check != null) check.run();
         var at = ctx.address(op.target);
-        require(ctx.grid().setBlockAndUpdate(at,op.material.defaultBlockState())
-                && ctx.grid().getBlockState(at) == op.material.defaultBlockState(), "写入结果不明确，暂停核账");
+        cargo.place(ctx.grid(),at);
         return finish(ctx);
     }
 
@@ -180,11 +184,11 @@ final class GrowthLedger {
         try {
             verify(ctx);
             unclaimed(ctx);
-            GrowthRefund.check(ctx,op.source,op.material);
+            GrowthRefund.check(ctx,op.source,cargo);
             record(ctx,Stage.REFUNDING);
             verify(ctx);
             unclaimed(ctx);
-            String refused = GrowthRefund.place(ctx,op.source,op.material);
+            String refused = GrowthRefund.place(ctx,op.source,cargo);
             if (refused != null) {
                 // Only a verified rollback of our own tentative block can restore the debit.
                 record(ctx,Stage.HELD);
@@ -203,8 +207,7 @@ final class GrowthLedger {
 
     private String refunded(VolumeAccess ctx) {
         unclaimed(ctx);
-        require(ctx.world().getBlockState(op.source) == op.material.defaultBlockState()
-                && ctx.world().getBlockEntity(op.source) == null, "退还结果不明确，暂停核账");
+        require(cargo.matches(ctx.world(),op.source), "退还结果不明确，暂停核账");
         record(ctx,Stage.REFUNDED);
         return status();
     }
@@ -217,7 +220,7 @@ final class GrowthLedger {
             verify(ctx);
             var at = ctx.address(op.target);
             if (stage == Stage.PREPARED) {
-                require(ctx.world().getBlockState(op.source) == op.material.defaultBlockState()
+                require(cargo.matches(ctx.world(),op.source)
                         && ctx.grid().isEmptyBlock(at), "来源扣除状态不明确，暂停核账");
                 record(ctx,Stage.CANCELED);
                 return status();
@@ -226,7 +229,7 @@ final class GrowthLedger {
             // After a refund intent the source might already have been mined. Never place it again.
             if (stage == Stage.REFUNDING) return refunded(ctx);
             // The target may have been placed and subsequently mined. Never replay a write here.
-            require(ctx.world().isEmptyBlock(op.source) && ctx.grid().getBlockState(at) == op.material.defaultBlockState()
+            require(ctx.world().isEmptyBlock(op.source) && cargo.matches(ctx.grid(),at)
                     && !reserved.contains(op.target), "目标交付状态不明确，暂停核账");
             return finish(ctx);
         } finally {
@@ -237,12 +240,13 @@ final class GrowthLedger {
     private void record(VolumeAccess ctx, Stage next) {
         // Never expose an advanced receipt (even to an ordinary autosave) before its block is verified.
         if (next == Stage.HELD) GrowthChunk.confirm(ctx.world(),op.source,Blocks.AIR.defaultBlockState());
-        if (next == Stage.REFUNDED) GrowthChunk.confirm(ctx.world(),op.source,op.material.defaultBlockState());
+        if (next == Stage.REFUNDED) GrowthChunk.confirm(ctx.world(),op.source,cargo);
         if (next == Stage.DONE) {
-            GrowthChunk.confirm(ctx.grid(),ctx.address(op.target),op.material.defaultBlockState());
+            GrowthChunk.confirm(ctx.grid(),ctx.address(op.target),cargo);
             grown.add(op.target);
         }
         stage = next;
+        if (!pending()) cargo = null;
         ctx.rig().setDirty();
         checkpoint.persist(ctx,this);
         LogUtils.getLogger().info("FLEX_GROWTH rig={} actor={} {}", op.rig,op.owner,status());
@@ -277,6 +281,7 @@ final class GrowthLedger {
             tag.putLong("Source",op.source.asLong());
             tag.putLong("Target",op.target.asLong());
             tag.putString("Material",key(op.material));
+            if (pending()) tag.put("Cargo",cargo.save());
         }
         return tag;
     }
@@ -289,10 +294,15 @@ final class GrowthLedger {
         for (long p : tag.getLongArray("Grown")) grown.add(BlockPos.of(p));
         stage = Stage.valueOf(tag.getString("Stage"));
         if (stage == Stage.EMPTY) return;
-        var block = GrowthRules.MATERIALS.stream().filter(b -> key(b).equals(tag.getString("Material")))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("未知吸附材料"));
+        var block = BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(tag.getString("Material")))
+                .filter(BlockCargo::supports)
+                .orElseThrow(() -> new IllegalArgumentException("未知吸附材料"));
         require(tag.contains("Source",Tag.TAG_LONG) && tag.contains("Target",Tag.TAG_LONG), "吸附坐标缺失");
         op = new Transfer(tag.getUUID("Operation"),tag.getUUID("Owner"),tag.getUUID("Rig"),
                 BlockPos.of(tag.getLong("Source")),BlockPos.of(tag.getLong("Target")),block);
+        if (pending()) {
+            cargo = tag.contains("Cargo") ? BlockCargo.read(tag.getCompound("Cargo")) : BlockCargo.legacy(block);
+            require(cargo.state().is(block),"台账材料与载荷不一致");
+        }
     }
 }

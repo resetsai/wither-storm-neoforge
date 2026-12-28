@@ -10,13 +10,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Explicitly enrolled, finite supply. A flight owns no material outside GrowthLedger. */
 final class StormIntake {
-    private record Sample(BlockPos pos, Block material) {}
+    private record Sample(BlockPos pos, BlockState material) {}
     private final GrowthLedger ledger;
     private ServerPlayer owner;
     private UUID rig;
@@ -44,8 +44,8 @@ final class StormIntake {
         var samples = new ArrayList<Sample>();
         for (var p : BlockPos.betweenClosed(from,to)) {
             GrowthRules.sourceAccess(ctx,p);
-            var material = ctx.world().getBlockState(p).getBlock();
-            require(GrowthRules.MATERIALS.contains(material),"材料列仅允许石头、圆石、安山岩、花岗岩或泥土");
+            var material = BlockCargo.capture(ctx.world(),p).state();
+            require(!material.hasBlockEntity() || from.equals(to),"容器只能单独指定，不可拼接材料列");
             samples.add(new Sample(p.immutable(),material));
         }
         // Peel from the closer end, independent of the order of the command arguments.
@@ -53,7 +53,7 @@ final class StormIntake {
         if (samples.getLast().pos.distToCenterSqr(eye) < samples.getFirst().pos.distToCenterSqr(eye))
             java.util.Collections.reverse(samples);
         var first = samples.getFirst();
-        GrowthRules.source(ctx,first.pos,first.material);
+        GrowthRules.source(ctx,first.pos,BlockCargo.capture(ctx.world(),first.pos),false);
         owner = ctx.player();
         rig = ctx.rig().id();
         column = List.copyOf(samples);
@@ -86,12 +86,11 @@ final class StormIntake {
         // Entire 1-block halo, including diagonals. At most 3 * 3 * 6 positions.
         for (var p : BlockPos.betweenClosed(low.offset(-1,-1,-1),high.offset(1,1,1))) {
             require(world.isInWorldBounds(p) && world.getWorldBorder().isWithinBounds(p)
-                    && world.isPositionEntityTicking(p) && world.hasChunkAt(p) && world.getBlockEntity(p)==null,
-                    "材料区未加载、越界或存在设备");
-            Block expected = null;
+                    && world.isPositionEntityTicking(p) && world.hasChunkAt(p),"材料区未加载或越界");
+            BlockState expected = null;
             for (int i=consumed;i<column.size();i++) if (column.get(i).pos.equals(p)) expected = column.get(i).material;
-            require(expected == null ? world.isEmptyBlock(p) && world.getFluidState(p).isEmpty()
-                    : world.getBlockState(p) == expected.defaultBlockState(),
+            require(expected == null ? world.isEmptyBlock(p) && world.getFluidState(p).isEmpty() && world.getBlockEntity(p)==null
+                    : world.getBlockState(p) == expected && expected.hasBlockEntity() == (world.getBlockEntity(p)!=null),
                     "材料列已改变或缺少一格隔离带");
         }
     }
@@ -109,7 +108,7 @@ final class StormIntake {
         ticks = 0;
         check(ctx);
         previous = ctx.rig().projected();
-        var display = new IntakeDisplay(ctx.world(),flight.material(),point);
+        var display = new IntakeDisplay(ctx.world(),flight.state(),point);
         preview = display;
         if (!ctx.world().addFreshEntity(display) || preview != display || !display.isAlive()) {
             display.discard();
