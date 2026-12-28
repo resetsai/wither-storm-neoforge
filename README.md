@@ -6,9 +6,32 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 
 **长期目标**　整座结构由真实方块组成。每座结构在专用维度占用一片连续网格，主世界里的表面、内腔、玩家建筑和机器一起弯曲。弯曲保留原有邻接，自动生长避开设备和预留空间。放下方块不会自动把周围锁直。
 
-**当前进度**　[柔性预览构建](docs/flex.md) 已在同一游戏中连接独立维度的真实机器与 Sable 三段运动。通过休眠与重开存档验证。主世界已经能看到整座弯曲的机房，包含内壁、机器和真实开孔。[查看实机截图](docs/flex.md#实机截图)。[生存挖掘、放拉杆、补墙和单箱提取](docs/flex.md#m21--准星挖掘放置)已实测。[在结构上行走、搭梯爬上屋顶、随弯曲平移和挖穿地板](docs/flex.md#实机复现)已在游戏内验证。[同一存档完成摆动中挖墙、取货、修补和读档](docs/flex.md#m2-综合验收)。请在测试世界操作，避开地形和其他移动结构。
+## 柔性构建 0.4.0-alpha.1
 
-**0.4.0-alpha.1 试验包**　用 `./gradlew -Pflex build` 构建。在新测试存档中可选择 12 格机房或[44 格紫晶长臂](docs/flex-arm.md)。已有[吸附与保护](docs/flex-growth.md)、[局部挖断与重接](docs/flex-connectivity.md)、[末端抓取掉落物](docs/flex-grip.md)。一次只运行一座结构。端部按指令附着白名单材料，未开放自动吞噬地形。
+![44 格长臂，采用实际可采集的夜岩鳞甲和脉动晶核](docs/media/wave/crystaljoint.jpg)
+
+**先试玩**　安装 Java 21、Minecraft 1.21.1、NeoForge 21.1.269。把 `./gradlew -Pflex build` 生成的 `build/flex/libs/witherstorm-0.4.0-alpha.1.jar` 与 [Sable NeoForge 2.0.7](https://modrinth.com/mod/sable/version/vmXpTRHT) 放入同一个测试实例的 mods 目录。多人联机时服务端和客户端匹配同一构建。不要与 0.3.0 同时安装。用新建的允许命令的测试世界，在创造模式选择开阔空域。下列命令逐行执行，每次观察一段时间再发下一条。
+
+```mcfunction
+/flex arm ~-8 ~12 ~
+/flex status
+/flex wave 16
+/flex bend 70
+/flex extend 12
+/flex extend 0
+```
+
+一次存档只能建一座。用 `/flex build ~-7 ~12 ~` 可以改选 12 格机房。长臂有 989 个真实方块，44 格步道连接带梯道的机房和夹持槽。[Sable 在 3、5、9 个控制点之间切换](docs/flex-drive.md)。弯曲与伸展保留机房内的线路、邻接和库存。主世界视野中的形变网格与选取、碰撞都用同一姿态，配置和限制见[柔性开发指南](docs/flex.md)。
+
+| [行波和转弯](docs/flex-drive.md) | [夹持同一叠物品](docs/flex-grip.md) | [生存挖穿和补墙](docs/flex-mining.md) |
+| --- | --- | --- |
+| ![长臂转弯](docs/media/wave/wave112.jpg) | ![五颗绿宝石抬离原位置](docs/media/wave/crystalraise.jpg) | ![木镐挖通外墙](docs/media/mine/chiphole.jpg) |
+
+- [行走、搭梯、进入机房、取货和重开](docs/flex.md#m2-综合验收) · [双人同箱](docs/flex-pair-results.txt) · [双箱、门和活塞](docs/flex-glow.md)
+- [吸附与保护](docs/flex-growth.md) · [局部挖断与重接](docs/flex-connectivity.md) · [原创建材](docs/flex-materials.md) · [机器适配范围](docs/flex-compatibility.md)
+- [独立专用服测试](docs/flex-server.md) · [构建与观测](docs/flex-performance.md) · [存档与回退](docs/flex-backup.md)
+
+实验版只验证已列出的交互。吸附需主动指定来源。没有全自动地形吞噬、完整首领、跨任意模组的菜单兼容或通用实体支撑。移动时遇到障碍物可能暂停。
 
 ## 现有可运行版本 0.3.0
 

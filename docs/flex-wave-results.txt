@@ -1,0 +1,26 @@
+Minecraft 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · 行波与夹持实机 · 切换控制点初版，后续滤波前
+FLEX_WAKE id=0faf8756-347c-40ec-92f3-462819d9dc6f origin=12, 110, 0 pose=0 tickets=4 wait=20 mass=514/307/168 controls=3
+[showcase] 14 shot crystalrest
+[showcase] 17 shot crystalnight
+[showcase] 24 shot crystalabove
+[showcase] 28 shot crystaltop
+[showcase] 32 shot crystaljoint
+[showcase] 36 shot crystalmid
+[showcase] 37 /flex wave 22
+FLEX_STATE step=8 status=0faf8756-347c-40ec-92f3-462819d9dc6f · 工作区 12, 110, 0 · v3379 · 运行 · 4 张票 · 实测偏航 -0.05° · 长度 100.0% · 9 个物理控制段 · 9 个姿态样本 · 行波 22.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(119.58861054017002, 117.94969341056327, 178.59579835116014) growth=历史附着 0 格，禁生长 0 格
+FLEX_STATE step=26 status=0faf8756-347c-40ec-92f3-462819d9dc6f · 工作区 12, 110, 0 · v5726 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249638329, 118.49813446514845, 163.0) growth=历史附着 0 格，禁生长 0 格
+[showcase] 141 shot crystalbite
+[showcase] 144 /flex grip
+FLEX_GRIP item=0d350ce7-c317-437a-bade-b3ac9adc7261 count=5 contacts=BlockPos{x=42, y=0, z=3}+BlockPos{x=42, y=1, z=4} pos=(122.5, 118.99823730986125, 163.875) load=0.16
+FLEX_REWEIGH id=0faf8756-347c-40ec-92f3-462819d9dc6f origin=12, 110, 0 pose=5807 tickets=4 wait=20 mass=514/307/168 controls=9
+[showcase] 146 shot crystalhold
+[showcase] 150 /flex pitch 19
+[showcase] 152 shot crystalraise
+[showcase] 156 shot crystalraised
+[showcase] 158 /flex drop
+FLEX_DROP item=0d350ce7-c317-437a-bade-b3ac9adc7261 reason=主动释放 pos=(121.64548179413002, 125.39781851655597, 163.875) velocity=(0.00898377873035372, -0.04170674206739022, 0.0) load=0.07362679805370177
+FLEX_STATE step=27 status=0faf8756-347c-40ec-92f3-462819d9dc6f · 工作区 12, 110, 0 · v5986 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0427 格/刻 · 单位质量受力 0.0000 tip=(123.19837595945252, 125.72705939320569, 163.0) growth=历史附着 0 格，禁生长 0 格
+FLEX_STATE step=30 status=0faf8756-347c-40ec-92f3-462819d9dc6f · 工作区 12, 110, 0 · v7656 · 运行 · 4 张票 · 实测偏航 70.00° · 长度 100.0% · 5 个物理控制段 · 5 个姿态样本 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0427 格/刻 · 单位质量受力 0.0000 tip=(113.84246407853747, 118.26658195905569, 139.30424489238885) growth=历史附着 0 格，禁生长 0 格
+FLEX_STATE step=32 status=0faf8756-347c-40ec-92f3-462819d9dc6f · 工作区 12, 110, 0 · v8610 · 运行 · 4 张票 · 实测偏航 112.04° · 长度 100.0% · 9 个物理控制段 · 9 个姿态样本 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0427 格/刻 · 单位质量受力 0.0000 tip=(100.8751055540125, 116.63718668011097, 132.11756503750587) growth=历史附着 0 格，禁生长 0 格
+FLEX_RELEASE id=0faf8756-347c-40ec-92f3-462819d9dc6f pose=8631 ticketsRemoved=4 handles=0
+BUILD SUCCESSFUL in 7m 56s

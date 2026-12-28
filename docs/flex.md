@@ -8,9 +8,11 @@
 
 [FlexRig](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRig.java) 是主世界中的结构登记表。原型每个存档只装配一座试验舱。专用维度 `witherstorm:workshop` 的 `(12,110,0)` 是局部原点。逻辑 X=3→4 跨过区块边缘，X=7→8 跨过第二个运动分界。四个中继器沿 Z=1 的线路向东，五个漏斗沿 Z=4 向东。方块实体和库存只存在于原区块。红石、漏斗都用原版更新。
 
-- [GridLease](../src/flex/java/io/github/resetsai/witherstorm/flex/GridLease.java) 用结构 UUID 请求两张能更新的区块票。服务器启动时先撤销本控制器遗留的票，再按登记表和观察世界的区块状态分配。工作区尚未开始更新时不放置方块、不回复成功交互。
-- [SableMotor](../src/flex/java/io/github/resetsai/witherstorm/flex/SableMotor.java) 持有三个小型物理代理、一个基座约束和两个可调关节。读取三段实测姿势。代理没有方块和库存，不能代替玩家脚下的表面。停机时先移除关节再移除代理，最后归还区块票。
+- [GridLease](../src/flex/java/io/github/resetsai/witherstorm/flex/GridLease.java) 用结构 UUID 请求能更新的区块票。短机房两张，长臂四张。服务器启动时先撤销本控制器遗留的票，再按登记表和观察世界的区块状态分配。工作区尚未开始更新时不放置方块、不回复成功交互。
+- [SableMotor](../src/flex/java/io/github/resetsai/witherstorm/flex/SableMotor.java) 为短机房持有三个小型物理代理、一个基座约束和两个可调关节。长臂按曲率和接触在 3、5、9 点之间切换。代理没有方块和库存，不能代替玩家脚下的表面。停机时先移除关节再移除代理，最后归还区块票。
 - 建造操作只允许在空区进行一次。新装配的许可不写入存档。读档、恢复和重建物理控制器不会补回被挖掉的方块或发放第二份材料。遇到中断或冲突时停止装配。运动休眠时交互失效。释放票据与底层区块实际卸载之间可能有延迟。
+
+[行波与物理控制](flex-drive.md) · [发光材料](flex-glow.md) · [采掘反馈](flex-mining.md) · [可选动力核心](flex-core.md) · [矿车](flex-cart.md) · [普通熔炉](flex-furnace.md) · [专用服](flex-server.md) · [整档备份](flex-backup.md)
 
 ## 验证环境
 
@@ -36,7 +38,7 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 
 ## M1.2 · 全体积变形
 
-[Lattice](../src/flex/java/io/github/resetsai/witherstorm/flex/Lattice.java) 从实测的三个四元数分段球面插值，积分得到中心线。在每个整数截面定义一对横向基向量。截面内的顶点可以直接从这三个量算出，避免每个方块存八份顶点。每格按从 000 到 111 的六条递增路径剖分为六个四面体。截面是平面，故对同一段 X 来说，Y 和 Z 的相对先后不影响梯度，六种排列只产生四个不同的矩阵。共用边上的整数点只有一个定义。
+[Lattice](../src/flex/java/io/github/resetsai/witherstorm/flex/Lattice.java) 从实测的控制点四元数分段球面插值，积分得到中心线。在每个整数截面定义一对横向基向量。截面内的顶点可以直接从这三个量算出，避免每个方块存八份顶点。每格按从 000 到 111 的六条递增路径剖分为六个四面体。截面是平面，故对同一段 X 来说，Y 和 Z 的相对先后不影响梯度，六种排列只产生四个不同的矩阵。共用边上的整数点只有一个定义。
 
 每个矩阵都检查正向、主伸长预算和整体可逆性。将同一个基座方向作为参考，要求全体积变形梯度转换到该参考系后对称部分正定。任意两点间的线段都在凸的逻辑区域内，沿线分段积分，该方向的投影严格递增，因此同一时刻两个不同点不能重合。这是保守的充分条件，会拒绝部分其实没有自交的大幅卷曲。它不判断跨帧运动和与地形或玩家的碰撞。
 
@@ -59,9 +61,9 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 /flex wake
 ```
 
-[Observers](../src/flex/java/io/github/resetsai/witherstorm/flex/Observers.java) 在半径 128 格内发送首帧，此后只发三个姿态、基点、伸长、版本和变更格。每 100 个姿态版本刷新全量。客户端丢失基线时停绘并等下一次全量。包不携带物品或方块实体 NBT。专用服内的编码测试把 201 帧写入缓冲再读回，含 22 次差分，载荷共 31,205 字节，未计协议头、网络压缩和定期刷新。
+[Observers](../src/flex/java/io/github/resetsai/witherstorm/flex/Observers.java) 在半径 128 格内发送首帧，此后发送控制点姿态、基点、伸长、版本和变更格。每 100 个姿态版本刷新全量。客户端丢失基线时停绘并等下一次全量。关联中的夹取物只同步身份和位置，姿态包不携带库存或方块实体 NBT。专用服内的编码测试把 201 帧写入缓冲再读回，含 22 次差分，载荷共 31,205 字节，未计协议头、网络压缩和定期刷新。
 
-[FlexRenderer](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRenderer.java) 对真实方块的烘焙模型按四面体分界切面，复用同一局部顶点并插值 UV。箱体用客户端模型单独烘焙。渲染、选取分别保留模型表面与原版轮廓形状。两者使用相同局部原点、格索引和姿态。帧间绘制用相邻版本插值。模型更新或材料改变时清缓存。不附加装饰，也没有单独的外壳。体积随动的依据来自三段 Sable 物理采样。此阶段未实现通用方块实体渲染器、透明排序、动态箱盖与主世界光照传播。
+[FlexRenderer](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRenderer.java) 对真实方块的烘焙模型按四面体分界切面，复用同一局部顶点并插值 UV。箱体用客户端模型单独烘焙。渲染、选取分别保留模型表面与原版轮廓形状。两者使用相同局部原点、格索引和姿态。帧间绘制用相邻版本插值。模型更新或材料改变时清缓存。不附加装饰，也没有单独的外壳。体积随动来自 Sable 物理采样。此阶段未实现通用方块实体渲染器、透明排序、动态箱盖与主世界光照传播。
 
 ### 实机截图
 
@@ -95,7 +97,7 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 
 ## M2.2 · 同一只箱子
 
-[FlexMenus](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexMenus.java) 为本次操作创建原版单箱或漏斗的菜单，槽位直接绑定原方块实体。仅此菜单的 `stillValid` 会验证真实实例、当前租约、打开者、权限、可见性、锁和投影表面距离。没有覆盖全局原版菜单。远离、断线、离开观察维度、箱盖受阻、替换同格方块实体或释放租约都会使旧菜单失效。睡眠再唤醒不能复活旧菜单。
+[FlexMenus](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexMenus.java) 为本次操作创建原版单箱、双箱、普通熔炉或漏斗的菜单，槽位直接绑定原方块实体。仅此菜单的 `stillValid` 会验证真实实例、当前租约、打开者、权限、可见性、锁和投影表面距离。没有覆盖全局原版菜单。远离、断线、离开观察维度、箱盖受阻、替换同格方块实体或释放租约都会使旧菜单失效。睡眠再唤醒不能复活旧菜单。
 
 [单机脚本](flex-menu.txt)让三颗钻石通过漏斗进入箱子。生存客户端在石台上打开箱子，弯曲 −10° 后用原版快捷转移，远离后菜单关闭。回到近处、休眠和唤醒后再打开，背包始终只有三颗。见[这一轮的服务端记录](flex-menu-results.txt)。
 
@@ -128,7 +130,7 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 | --- | --- | --- | --- | --- |
 | ![出发](media/support/ridestart.jpg) | ![向右](media/support/rideright.jpg) | ![向左](media/support/rideleft.jpg) | ![复位](media/support/rideend.jpg) | ![下方](media/support/footunder.jpg) |
 
-初始对照从 Y≈100 掉到地形 Y=69。加入碰撞后首轮碰到微倾梯面的格边，卡在 Y≈100.2。单纯取脚下最高角作水平锚点也使回程横向漂移约 0.45 格。以上复现采用修正后的实现。数值只代表该场景。当前对物品与经验球提供静态碰撞，尚未验证它们能随平台全程移动。
+初始对照从 Y≈100 掉到地形 Y=69。加入碰撞后首轮碰到微倾梯面的格边，卡在 Y≈100.2。单纯取脚下最高角作水平锚点也使回程横向漂移约 0.45 格。以上复现采用修正后的实现。数值只代表该场景。普通物品的支撑和跟随见[甲板随动](flex-deck.md)，原版更新后散落在工坊里的普通物品见[回收条件](flex-loose-drops.md)。经验球目前只有静态碰撞。
 
 ## M2.4 · 连续避障
 

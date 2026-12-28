@@ -1,0 +1,190 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 10000
+/weather clear
+origin 80 118 160
+cam 34 19 39 21 1 3
+wait 60
+/flex arm 80 118 160
+wait 105
+fov 43
+wait 8
+shot crystalrest
+/time set 13750
+wait 45
+shot crystalnight
+/time set 5200
+wait 45
+audit
+cam 35 33 32 22 2 3
+fov 55
+wait 14
+shot crystalabove
+cam 22 42 21 22 1 3
+fov 54
+wait 14
+shot crystaltop
+cam 32 11 22 24 1 3
+fov 48
+wait 14
+shot crystaljoint
+cam 28 28 39 22 2 2
+fov 51
+wait 15
+shot crystalmid
+/flex wave 22
+wait 115
+audit
+shot wave115
+wait 78
+shot wave193
+audit
+wait 88
+shot wave281
+audit
+wait 116
+shot wave397
+audit
+wait 120
+shot wave517
+audit
+cam 22 43 23 22 2 3
+fov 54
+wait 15
+shot waveover
+audit
+wait 195
+shot waveover2
+audit
+/flexperf start wave989
+wait 700
+/flexperf stop
+audit
+/flex wave 0
+wait 236
+audit
+/gamerule sendCommandFeedback false
+/gamerule keepInventory true
+/time set 3000
+feet 122.5 119.13 163 90 8
+/gamemode survival
+hud on
+fov 80
+trace on
+wait 20
+audit
+track 22 2.2 3
+/flex wave 16
+wait 140
+audit
+shot wavetip
+wait 110
+shot wavetip2
+audit
+wait 70
+audit
+track 37.4 2.2 3
+walkWest 119 58
+audit
+shot wavewalk39
+track 33.4 2.2 3
+walkWest 115 58
+audit
+shot wavewalk35
+track 29.4 2.2 3
+walkWest 111 58
+audit
+shot wavewalk31
+track 25.4 2.2 3
+walkWest 107 58
+audit
+shot wavewalk27
+track 21.4 2.2 3
+walkWest 103 58
+audit
+shot wavewalk23
+track 17.4 2.2 3
+walkWest 99 58
+audit
+shot wavewalk19
+track 13.4 2.2 3
+walkWest 95 58
+audit
+shot wavewalk15
+track 9.4 2.2 3
+walkWest 91 58
+audit
+shot wavewalk11
+track 5.4 2.2 3
+walkWest 87 58
+audit
+shot wavewalk7
+track 1.4 2.2 3
+walkWest 83 58
+audit
+shot wavewalk3
+trace off
+audit
+track off
+/gamemode creative
+hud off
+cam 27 33 12 22 2 3
+fov 66
+/flex wave 0
+wait 212
+audit
+cam 46.7 5 -0.5 42.6 1.5 3.4
+fov 34
+wait 23
+shot crystalbite
+/summon minecraft:item 122.5 119.85 163.37 {Item:{id:"minecraft:emerald",count:5},Motion:[0.0d,0.0d,0.116d],PickupDelay:40}
+wait 36
+/flex grip
+wait 22
+shot crystalhold
+cam 51 9 -3.2 42 3.75 3
+fov 49
+wait 15
+/flex pitch 19
+wait 31
+shot crystalraise
+cam 46.5 12 0 41.5 7.9 3.7
+fov 36
+wait 14
+shot crystalraised
+wait 9
+/flex drop
+wait 42
+audit
+/flex pitch 0
+wait 78
+audit
+cam 22 43 23 22 2 3
+fov 54
+wait 50
+/flexperf start line989
+wait 700
+/flexperf stop
+audit
+/flex bend 70
+wait 260
+cam 22 43 12 22 2 -7
+fov 52
+wait 30
+shot wave70
+audit
+/flexperf start bend989
+wait 700
+/flexperf stop
+audit
+/flex bend 112
+wait 190
+cam 36 28 -12 13 3 -12
+fov 52
+wait 22
+shot wave112
+audit
+wait 15
+quit
