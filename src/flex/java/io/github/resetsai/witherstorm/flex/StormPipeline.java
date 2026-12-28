@@ -10,6 +10,9 @@ final class StormPipeline {
     private static volatile StormPipeline instance=new StormPipeline();
     private final boolean iris=ModList.get().isLoaded("iris");
     private final boolean sodium=ModList.get().isLoaded("sodium");
+    private final StormBulk.Api writer=sodium && Boolean.getBoolean("witherstorm.bulk") ? new StormBulk.Api():null;
+    static StormBulk.Api writer() { return instance.writer; }
+    static boolean bulk() { var w=writer(); return w!=null && w.ready(); }
     private final String mode=System.getProperty("witherstorm.renderer","AUTO").toUpperCase(java.util.Locale.ROOT);
     private final int vertexLimit;
     private MethodHandle pack,shadow;
@@ -52,6 +55,10 @@ final class StormPipeline {
     }
 
     static boolean pack() { var p=instance; return p.iris && query(p.pack,true); }
+    /** Only explicit success permits changing pack-local lighting. Missing API is not active. */
+    static boolean active() { var p=instance; return p.iris && query(p.pack,false); }
+    static boolean shadowCasting() { var p=instance; return p.iris && query(p.pack,false) && query(p.shadow,false); }
+    static boolean receiving() { var p=instance; return p.iris && query(p.pack,false) && !query(p.shadow,true); }
     static boolean shadow() { var p=instance; return p.iris && query(p.shadow,false); }
 
     static boolean basic() {
