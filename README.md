@@ -1,37 +1,101 @@
-# 凋零风暴 · 纯方块结构研究
+# 凋零风暴 · 3,000 格的纯方块本体
 
-Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
+Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 
-[长期路线图](ROADMAP.md) · [架构与坐标模型](docs/architecture.md) · [决策 002](docs/decisions/0002-unified-volume.md) · [局部战损原则](docs/decisions/0009-local-damage.md) · [贡献指南](CONTRIBUTING.md) · [Agent 交接](AGENTS.md)
+[快速试玩](#快速试玩) · [指定管理玩家](#指定管理玩家) · [攻击与目标](docs/storm-abilities.md) · [长期路线图](ROADMAP.md) · [架构](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [开发交接](AGENTS.md)
 
-**长期目标**　[创造模式只做风暴本体](docs/creative-body.md)。目标包括自主运动、牵引攻击、对地形造成实际破坏、吸入材料和填补战损。整座结构由真实方块组成。每座结构在专用维度占用一片连续网格，主世界里的表面、内腔、玩家建筑和机器一起弯曲。弯曲保留原有邻接，自动生长避开设备和预留空间。放下方块不会自动把周围锁直。
+**从主世界走上一条正在摆动的触手，沿臂根进入躯干，在自己挖出的房间里开箱、铺红石、装机器。** 这是项目的长期目标。风暴以完全体出场，三颗头各自追踪目标，触手会合围和拆建筑，受损部位要靠吸来的真实方块修补。项目专注[创造模式的本体行为](docs/creative-body.md)。
 
-## 柔性构建 0.4.0-alpha.1
+| [1∶1 原稿与游戏内量尺](docs/flex-storm-scale.md) | [中头向主世界试射](docs/flex-discharge.md) |
+| --- | --- |
+| ![原稿正面，量尺标出 3000 格总高](docs/media/motion/scale-one.png) | ![巨颌张开后，弹头带着尾焰飞向左侧试验墙](docs/media/storm-discharge.jpg) |
 
-[![原稿本体 1∶1 绑定姿态与世界格量尺](docs/media/motion/scale-one.png)](docs/flex-storm-scale.md)
+**开发分支 `feat/flexible-volume` · 柔性构建 `0.4.0-alpha.1`**　整模能显示和运动，局部已经可以真实交互。全身任意通行、建造和自主作战仍在开发。以下记录对应本分支的源码，早期同版本号的 JAR 可能缺少新指令。
 
-**先试玩**　安装 Java 21、Minecraft 1.21.1、NeoForge 21.1.269。把 `./gradlew -Pflex build` 生成的 `build/flex/libs/witherstorm-0.4.0-alpha.1.jar` 与 [Sable NeoForge 2.0.7](https://modrinth.com/mod/sable/version/vmXpTRHT) 放入同一个测试实例的 mods 目录。多人联机时服务端和客户端匹配同一构建。不要与 0.3.0 同时安装。用新建的允许命令的测试世界，在创造模式选择开阔空域。下列命令逐行执行，每次观察一段时间再发下一条。
+## 现在能做什么
 
-### 从整模开始
+| 在游戏中 | 已验证的范围 | 还缺什么 |
+| --- | --- | --- |
+| 看整座风暴 | [三头与十三臂](docs/flex-storm-score.md)共享动作时钟。能看到[根部发力](docs/flex-root-motion.md)、[待机巡视](docs/flex-attention.md)、[张颌](docs/flex-jaw-pose.md)和[眼部牵引光](docs/flex-storm-light.md) | 受阻、失手、避让和局部失能需要与每次实际命中一起验证 |
+| 攻击地形 | 在 1∶1 原稿上单独授权[眼睛或大触手取走石块](docs/flex-storm-grip.md)。口部可排练及受控试射。[九发测试](docs/flex-shot-flight.md)中一发拆除木屋 243–250 格，石壁最深 8 格 | 这是指定靶场的授权结果。弹体遇到生物会停下，当前试射不结算生物伤害。自主开火、连片撕取和合围尚未全部接通 |
+| 从主世界走进缺口 | [下颌爆坑](docs/flex-storm-scars.md)重开后仍在。玩家不切维度就能走进去，指令补回牙齿后少走 3 格。[运动牙面](docs/flex-storm-ride.md)已测试随动和主动跳离 | TNT 在原稿维度引爆。只在主世界投影旁点燃 [TNT](docs/flex-explosion-test.md) 不会直接炸开身体。快速运动和丢帧仍可能导致失去支撑 |
+| 放置、挖掘、开箱、运货 | [44 格工程臂](docs/flex.md)已跑通梯道、机房、红石、漏斗和[双人同箱](docs/flex-pair-results.txt)。[机械动力实验](docs/flex-create-lab.md)另验跨弯传动和 60 槽仓库两端存取 17 颗钻石 | 这些是小型回归场景。3,000 格原稿上的触手到躯干通路和随处施工待验 |
+| 生物使用方块 | [原稿维度里的村民](docs/flex-mobile-authority.md)能按原版 AI 认领工作站、收割、补种并保存库存 | 主世界访客即使踩稳，仍可能只读到空气。通用寻路、耕作和跨表面交易尚未打通 |
+| 截住飞行方块 | [服务端试验](docs/flex-stage-hand.md)验证创造玩家空手拦截、带走、放回。整模试过天然材料，工程臂另验箱内物品和损伤值保留 | 真实双端瞄准、多人争抢和整模自动修补还需联调 |
 
-先用约 94 格高的缩尺看动作。站在原点正南约 65 格、眼睛高度接近 Y=150，向北望。再用末尾倍率 `1` 看高 3,000 格的原稿。两次设置原点时都要站在已加载区域内。
+## 快速试玩
+
+用 JDK 21 在本分支构建。省略 `-Pflex` 会得到旧版双段试验台。
+
+```sh
+./gradlew -Pflex build
+```
+
+把 `build/flex/libs/witherstorm-0.4.0-alpha.1.jar` 和单独下载的 [Sable NeoForge 2.0.7](https://modrinth.com/mod/sable/version/vmXpTRHT) 放入同一测试实例的 `mods` 目录，服务端和客户端匹配同一构建。不要与 0.3.0 混装。Windows 可用 `.\gradlew.bat`。
+
+新建允许命令的测试世界，在主世界用权限等级至少 2 的创造玩家操作。选择开阔空域，保持原点所在区块已加载。先用 **1∶32** 看约 94 格高的整模。第一条在当前 X、Z 定位。飞到原点正南约 65 格、眼睛高度接近 Y=150，向北看。逐条执行，留时间看动作。
 
 ```mcfunction
 /flex storm show ~ 165 ~ 32
 /flex storm demo
+/flex storm idle
+/flex storm status
+```
+
+要看 **1∶1**，回到希望设置原点的位置。末尾数字是缩尺分母，`1` 表示原大。切到绑定姿态可核对高度，再切回待机。推荐机位、头号和动作见[整模操作指南](docs/flex-stage.md)。原版主世界的建造高度不变。
+
+```mcfunction
 /flex storm show ~ 1650 ~ 1
 /flex storm bind
 /flex storm measure
 /stormruler
 /flex storm idle
-/flex storm stop
 ```
 
-[整模排练与授权](docs/flex-stage.md) · [实机量尺](docs/flex-storm-scale.md) · [十三臂根部运动](docs/flex-root-motion.md) · [身躯动作](docs/flex-storm-body.md) · [牵引光线](docs/flex-storm-light.md) · [区块加载与帧时](docs/flex-render-cost.md)
+**停止前留意委托。** `/flex storm stop` 会停止当前整模并清空它的管理委托和名单配置。看动作无需开通地形破坏。试射时 `rehearse` 对靶排练，`hunt` 在指定区域按名单选一次活体目标进行无损排练。**`fire` 可以真实炸掉靶格及周围的普通材料。** 只在独立靶场使用，先看[试射步骤与限制](docs/flex-discharge.md)。
 
-[原稿维度](docs/flex-original-world.md)按需生成 4,293,537,655 个原稿实格所在的区块。主世界按当前动作帧投影表面，不常驻载入全部方块。可以单独授权[触手接触](docs/flex-storm-contact.md)或眼部牵引拆取天然材料，[接住和放回](docs/flex-stage-hand.md)已有独立试验。[地面和屋顶投影](docs/flex-storm-shadow.md)已在实验光影包和 MakeUp 9.6b 上实测，原格打通能透光。[运动轮廓、材质受光和更多包的兼容](docs/decisions/0010-pack-lighting.md)仍在验证。未装或关闭光影包不改原版地形受光。始终不改天空、雾、天气或用户配置。Sodium 与 Iris 为可选组合。
+## 指定管理玩家
 
-**交互边界**　在 1∶1 的[下颌局部试验](docs/flex-storm-scars.md)中，原稿维爆破后，重开并重新加载原稿区块仍能看到缺口。玩家能在主世界走进静止投影的缺口，补回海晶灯又能挡路。此处复原用授权命令。[近身查询](docs/flex-storm-spatial.md)和[可编辑窗口](docs/flex-storm-edits.md)范围有限，活动颌丢帧仍有脱落。全身稳定承载、任意挖掘、自动修补和跨体积机器尚未验收。主世界投影和原稿实格受爆炸影响不同，见 [TNT 实测](docs/flex-explosion-test.md)和[投射物对照](docs/flex-explosion-projectiles.md)。
+当前主世界同时只有一座活动整模。创造管理员可以在没有活动风暴时用下列命令直接生成并委托给在线玩家。将 `Alex` 换成实际玩家名。已有风暴可以直接用 `/stormconfig manager Alex` 转交，无需重建。
+
+```mcfunction
+/flex storm spawn ~ 1650 ~ Alex 1
+```
+
+**受托玩家无需 OP。** 例如要查询当前配置、额外允许牛参与索敌，再撤销这一例外，可以在主世界执行以下命令。
+
+```mcfunction
+/stormconfig status
+/stormconfig type allow minecraft:cow
+/stormconfig type remove minecraft:cow
+```
+
+- 默认仅主动选择怪物（`MobCategory.MONSTER`）。创造玩家、旁观者、受托人及其宠物始终排除。宠物按 `OwnableEntity` 公开的主人 UUID 识别。主动索敌与误入弹道、光束或碰撞区分开判定。
+- `/stormconfig reset` 恢复默认名单和 96 格观察半径，保留委托。只有管理员能转交或用 `/stormconfig revoke` 撤销。受托人不会因此获得生成、试射、停机或破坏地形的权限。
+- 名单配置本身不会启动攻击。按[指令表](docs/storm-management.md)配置类型、具体玩家、基准模式和范围。长期[选敌规则](docs/storm-targeting.md)考虑动静、接近程度、威胁和是否刚挣脱，玩家身份不加分。
+
+## 整模怎样工作
+
+[原稿](models/storm-v1/README.md)的静态边界是 **4,336 × 3,000 × 2,942** 格，含 4,293,537,655 个非空气格。专用维度 [`witherstorm:body_v1`](docs/flex-original-world.md) 按需生成真实区块。主世界按动作姿态显示表面。服务端用[附近的真实材料和姿态](docs/flex-storm-spatial.md)核对命中与支撑。远处能看见整座风暴，不需要同时加载全部方块。
+
+- [连续网格](docs/decisions/0002-unified-volume.md)保留方块、容器和邻接。内腔、设备和外壁共享形变。Sable 用于旧版 Plot 与工程臂的力学试验，整模使用自研的姿态和局部接触。风暴不挂总血条实体，[局部损伤](docs/decisions/0009-local-damage.md)以原格实际改变为准。
+- [全身逐格渲染](docs/flex-exact-renderer.md)可用 JVM 参数 `-Dwitherstorm.detail=EXACT` 试验。原格数据包含 [44,712,048 个单位面](docs/flex-storm-exact.md)，含封闭内腔与玻璃边界。常规档仍会分级显示。云端软件光栅结果不能预测 RTX 4070 Laptop 的帧率。
+- [Sodium、Iris](docs/flex-shader-compat.md) 为可选组合。开启光影时实测过[地面、屋顶及穿孔投影](docs/flex-storm-shadow.md)。关闭光影包不改原版世界受光，始终保留玩家的天空、雾、天气和配置。
+
+## 下一步的验收目标
+
+| 目标 | 验收重点 | 跟踪 |
+| --- | --- | --- |
+| 自主动作与攻击 | 三头独立巡视，触手从根部广域发力。口射烈焰弹、眼部牵引、巨颌撕咬、触手抽击和夹持按真实接触生效 | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1) · [地形 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2) · [名单 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) |
+| 材料与自愈 | [修补、环流和余料入仓](docs/decisions/0005-full-size-intake.md)共用真实来源。[玻璃衬里](docs/decisions/0003-wound-lining.md)阻断所覆盖的修复面，保留机器和预留空间。[同化后](docs/decisions/0004-assimilation.md)精准采集保留原物，普通拆取只掉风暴方块并销毁内容 | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) |
+| 全身交互与性能 | 从运动触手走进躯干，让玩家和生物使用真实方块。逐格保留孔洞与轮廓，剔除不可见面。分别测量主世界与原稿维度的加载成本 | [交互 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) · [渲染 #4](https://github.com/resetsai/wither-storm-neoforge/issues/4) |
+
+[原作资料](docs/story-storm.md)与[已选玩法](docs/storm-abilities.md)分别记录。巨颌吞入、光束救人、末影人专属反击、凋零病和护符追踪本轮暂缓。余料入仓继续开发。生存流程和剧情任务不在当前范围。
+
+## 技术试验与旧版本
+
+<details>
+<summary>柔性构建的工程臂、机房与历史测试</summary>
 
 ### 旧工程臂与机房回归
 
@@ -68,7 +132,12 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 
 实验版只验证已列出的交互。吸附需主动指定来源。没有全自动地形吞噬、完整首领、跨任意模组的菜单兼容或通用实体支撑。移动时遇到障碍物可能暂停。
 
-## 现有可运行版本 0.3.0
+</details>
+
+<details>
+<summary>旧版 0.3.0 双 Plot 试验台与 0.2.0 对照</summary>
+
+### 现有可运行版本 0.3.0
 
 本版围绕一个可走、可爬、可在运动中操作的双段结构验证技术。实际材料、容器和红石保存在 Sable 的 Plot。世界存档只额外记录两个区域 UUID、锚点和电机目标。没有身体实体，也没有完整首领、自动吞噬地形或剧情任务。
 
@@ -80,7 +149,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 - [把活动段掏空，从表面向内部搭机器](docs/hollow-machine.md)（仅开发测试）
 - [服务端日志摘录](docs/blockrig-results.txt) · [完整客户端路线与采样](docs/client-motion.txt)
 
-## 安装和试玩
+### 安装和试玩
 
 使用 Java 21、Minecraft 1.21.1、NeoForge 21.1.269。把 `witherstorm-0.3.0.jar` 和 [Sable NeoForge 2.0.7](https://modrinth.com/mod/sable/version/vmXpTRHT) 放入测试实例的 mods 目录。不要同时安装 0.2.0。本版没有旧版实体注册，不建议在含旧触手的存档上直接切换。Sable 单独下载，未随本项目打包。Sable 作者提醒某些模组可能不兼容，请使用独立测试世界。
 
@@ -105,7 +174,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 
 指令需要权限等级 2。平移和两种角度都可以设回 0。从东端沿平台走向西墙，转弯时注意随视角修正方向。原版 F3+B 可临时隐藏紫色侧带并显示调试框。可以在两块刚性平台内部进行普通建造。**仅在 0.3.0 试验台中，机器应完整搭在同一段上**。两边没有天然红石邻接，转动可能产生挤压或缝隙。当前试验台没有自动拆除指令，避免连同玩家机器一起清除。
 
-## 开发
+### 旧版开发
 
 ```sh
 ./gradlew build
@@ -119,12 +188,25 @@ python3 tools/check_flexible_room.py
 
 Windows 使用 `.\gradlew.bat`。首次运行需联网下载依赖。构建结果位于 `build/blocks/libs/`。Sable 发行版锁定 SHA-512 并只提取嵌套的 Companion 用于编译。发布前应自行核对 [PolyForm Shield 1.0.0](https://github.com/ryanhcode/sable/blob/main/LICENSE.md) 条款。测试使用 `run/gametest-blocks` 专用世界并在固定地点创建试验场，不要放入私人存档。
 
-## 复现游戏录像
+### 复现旧版游戏录像
 
 复制 [脚本](docs/blockrig-director.txt) 为 `run/showcase/director.txt`，再运行 `./gradlew -Pshowcase runClient`。该开发模式自动创建独立的单人世界，在当前测试世界以玩家权限执行脚本，包含飞行相机、按键、命令、截图和退出。只使用可信脚本。测试脚本中的单次 `feet` 定位是各试验的起点，行走过程中只注入原版按键。新建世界与使用 `witherstorm.reopen` JVM 属性指定既有 Showcase 测试世界 UUID 的路线分别记录在 [主脚本](docs/blockrig-director.txt)和[重开脚本](docs/reopen-director.txt)。发行包排除脚本处理程序。
 
-## 旧版隔离
+### 旧版隔离
 
 0.2.0 的独立体素触手只作历史对照，代码在 `src/legacy`，使用 `./gradlew -PlegacyTendril runClient` 才启用旧版。原有 10 项实验可与通行对照一起通过 `./gradlew -PlegacyTendril -PsableLab runGameTestServer` 运行。[旧版记录](docs/legacy-0.2.md)的轴向添加截面不能用于现有玩家机器。0.3.0 只在选定底面附着，保持既有局部格子的位置。
 
-基于 NeoForge 官方 MDK，模板授权见 TEMPLATE_LICENSE.txt。
+</details>
+
+## 开发和验证
+
+```sh
+python3 -B tools/bind_storm.py
+./gradlew -Pflex build
+./gradlew -Pflex -PsableLab runGameTestServer
+./gradlew -Pflex runClient
+```
+
+使用独立测试世界。按[开发指南](docs/flex.md)复现，再读[专用服限制](docs/flex-server.md)与[备份说明](docs/flex-backup.md)。提交证据时注明源码版本、模型比例、客户端或服务端、图形档位及实测边界。联调进度见[草稿 PR #5](https://github.com/resetsai/wither-storm-neoforge/pull/5)。
+
+基于 NeoForge 官方 MDK，模板授权见 [TEMPLATE_LICENSE.txt](TEMPLATE_LICENSE.txt)。Sable 单独安装，发布前请核对 [PolyForm Shield 1.0.0](https://github.com/ryanhcode/sable/blob/main/LICENSE.md) 条款。
