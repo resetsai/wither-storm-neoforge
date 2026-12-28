@@ -1,0 +1,12 @@
+FLEX_HEIGHT_BOUNDS min=-2032 max=2031 height=4064 sections=254 packed=4064 rejected=-2033/2032
+FLEX_HEIGHT_BLOCKS markers=13 span=-1500..1500 delta=3000 extremes=-2032/2031 blocks=25 forced=2 totalSections=508
+FLEX_HEIGHT_LINES token=height-d0ef438e4de84821 seams=-1504/1504 lamps=on/off/on lowerDiamonds=3 upperEmeralds=5 x=15/16 inputs=0 hoppers=0 transferTicks=42
+FLEX_HEIGHT_OK mode=install token=height-d0ef438e4de84821 tickets=0 ticks=62
+ThreadedAnvilChunkStorage (height_probe): All chunks are saved
+FLEX_HEIGHT_BLOCKS markers=13 span=-1500..1500 delta=3000 extremes=-2032/2031 blocks=25 forced=2 totalSections=508
+FLEX_HEIGHT_REOPEN token=height-d0ef438e4de84821 restored=25 diamonds=3 emeralds=5 lamps=on/on recycled=1/1
+FLEX_HEIGHT_BOUNDS min=-2032 max=2031 height=4064 sections=254 packed=4064 rejected=-2033/2032
+FLEX_HEIGHT_BLOCKS markers=13 span=-1500..1500 delta=3000 extremes=-2032/2031 blocks=25 forced=2 totalSections=508
+FLEX_HEIGHT_LINES token=height-d0ef438e4de84821 seams=-1504/1504 lamps=on/off/on lowerDiamonds=3 upperEmeralds=5 x=15/16 inputs=0 hoppers=0 transferTicks=13
+FLEX_HEIGHT_OK mode=verify token=height-d0ef438e4de84821 tickets=0 ticks=22
+ThreadedAnvilChunkStorage (height_probe): All chunks are saved

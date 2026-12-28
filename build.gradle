@@ -11,9 +11,17 @@ def lab = providers.gradleProperty("sableLab").isPresent()
 def showcase = providers.gradleProperty("showcase").isPresent()
 def flex = providers.gradleProperty("flex").isPresent()
 def guest = flex && showcase && providers.gradleProperty("showcaseGuest").isPresent()
+def heightProbe = providers.gradleProperty("heightProbe").isPresent()
+if (heightProbe && (!flex || !lab || !showcase || guest))
+    throw new GradleException("-PheightProbe requires -Pflex -PsableLab -Pshowcase on an isolated host")
 if (legacy && flex) throw new GradleException("Select only one of -Pflex and -PlegacyTendril")
 def profile = (legacy ? "legacy" : flex ? "flex" : "blocks") + (lab ? "-lab" : "") + (showcase ? "-showcase" : "") + (guest ? "-guest" : "")
+if (heightProbe) profile += "-height"
 layout.buildDirectory.set(file("build/" + profile))
+if (heightProbe) {
+    sourceSets.main.java.srcDir("src/heightProbe/java")
+    sourceSets.main.resources.srcDir("src/heightProbe/resources")
+}
 if (flex) {
     sourceSets.main.java.srcDir("src/flex/java")
     sourceSets.main.resources.srcDir("src/flex/resources")
@@ -53,6 +61,8 @@ if (showcase) sourceSets.main.java.srcDir("src/showcase/java")
 // Exclude even after switching profiles in an existing incremental build.
 tasks.named("jar") {
     exclude("io/github/resetsai/witherstorm/showcase/**")
+    exclude("io/github/resetsai/witherstorm/height/**")
+    exclude("data/witherstorm/dimension/height_probe.json", "data/witherstorm/dimension_type/height_probe.json")
     exclude("io/github/resetsai/witherstorm/flex/RouteHarness*.class")
     exclude("io/github/resetsai/witherstorm/flex/Perf*.class")
 }
@@ -99,6 +109,10 @@ neoForge {
                 def gridProbe = lab && !legacy && project.providers.gradleProperty("gridProbe").isPresent()
                 gameDirectory = project.file(flex ? "run/flex-showcase" : gridProbe ? "run/grid-probe" : "run/showcase")
                 systemProperty 'witherstorm.showcase', 'true'
+                if (heightProbe) {
+                    gameDirectory = project.file("run/flex-height")
+                    systemProperty 'witherstorm.heightProbe', 'true'
+                }
                 if (guest) {
                     gameDirectory = project.file("run/flex-guest")
                     systemProperty 'witherstorm.guest', 'true'
