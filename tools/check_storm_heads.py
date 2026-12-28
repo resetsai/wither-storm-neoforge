@@ -31,7 +31,7 @@ def main():
     sources.append(root / "src/flexTests" / package / "motion/StormHeadTests.java")
     libraries = [dependency("org.joml", "joml", "1.10.5"), dependency("com.google.code.gson", "gson", "2.10.1")]
     with tempfile.TemporaryDirectory(prefix="storm-heads-") as out:
-        subprocess.run(["javac", "--release", "21", "-Xlint:all", "-cp", os.pathsep.join(libraries),
+        subprocess.run(["javac", "--release", "21", "-Xlint:all", "-sourcepath", root / "src/flex/java", "-cp", os.pathsep.join(libraries),
                         "-d", out, *sources], check=True)
         cp = os.pathsep.join([out, str(root / "src/flex/resources"), *libraries])
         options = ["--baseline"] if args.baseline else []

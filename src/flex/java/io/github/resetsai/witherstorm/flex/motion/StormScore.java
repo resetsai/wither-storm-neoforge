@@ -296,6 +296,7 @@ public final class StormScore {
                 return new Bend(mix(a.yaw,b.yaw,t),mix(a.pitch,b.pitch,t),
                         mix(a.roll,b.roll,t),mix(a.stretch,b.stretch,t));
             }
+            if (group==2 || group==3) return ArmChoreography.bend(group,s,clock,age,cue,hand,accent);
             boolean large=group<4;
             int side=side(group);
             double distal=ease((s-.46)/.54);

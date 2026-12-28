@@ -34,6 +34,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="storm-score-") as out:
         subprocess.run(["javac", "--release", "21", "-Xlint:all", "-d", out,
                         src / "flex" / folder / "StormScore.java",
+                        src / "flex" / folder / "ArmChoreography.java",
                         src / "flexTests" / folder / "StormScoreTests.java"], check=True)
         args = ["--paths"] if data else []
         subprocess.run(["java", "-Xmx192m", "-cp", out, f"{pkg}.StormScoreTests", *args],
