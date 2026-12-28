@@ -2,7 +2,6 @@ package io.github.resetsai.witherstorm.flex.motion;
 
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
-import java.util.List;
 import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
@@ -71,7 +70,7 @@ final class StormSpatialBounds {
         if (group>=10 && group<16) head(group,b);
         else {
             var chart=charts[group];
-            if (chart==null) charts[group]=chart=new Chart(volume.groups().get(group).path());
+            if (chart==null) charts[group]=chart=new Chart(frame.rig().arm(group));
             chart.include(frame.rig().arm(group));
         }
     }
@@ -140,30 +139,23 @@ final class StormSpatialBounds {
     // Interval counterpart of ArmPath.coordinate. Do not select a single
     // nearest chord for the whole region, even for a one-block-wide elbow.
     private final class Chart {
-        final Vector3d[] raw,normal;
+        final Vector3dc[] raw,normal;
         final double[] length,near,strip,span;
         final int last;
 
-        Chart(List<StormVolume.Point> points) {
-            int n=points.size();
+        Chart(ArmPath path) {
+            int n=path.markers();
             last=n-1;
-            raw=new Vector3d[n];
-            normal=new Vector3d[n];
+            raw=new Vector3dc[n];
+            normal=new Vector3dc[n];
             length=new double[n];
             near=new double[n];
             strip=new double[n];
             span=new double[n];
             for (int i=0;i<n;i++) {
-                var cell=points.get(i);
-                raw[i]=new Vector3d(cell.x()+.5,cell.y()+.5,cell.z()+.5);
-                if (i>0) length[i]=length[i-1]+raw[i].distance(raw[i-1]);
-            }
-            for (int i=0;i<n;i++) {
-                var m=normal[i]=new Vector3d();
-                if (i>0) m.add(raw[i].sub(raw[i-1],u).normalize());
-                if (i<last) m.add(raw[i+1].sub(raw[i],u).normalize());
-                m.normalize();
-                length[i]/=length[last];
+                raw[i]=path.marker(i);
+                normal[i]=path.normal(i);
+                length[i]=path.position(i);
             }
         }
 
@@ -199,8 +191,8 @@ final class StormSpatialBounds {
                 double b=strip[j]-span[j],B=strip[j]+span[j];
                 double left=1,right=0;
                 if ((j==1 || A>=0) && (j==last || b<=0) && A>b) {
-                    left=a<=0?0:b>=0?1:a/(a-b);
-                    right=B>=0?1:A<=0?0:A/(A-B);
+                    left=a<=0?0:b>=0?1:path.fraction(j,a,b);
+                    right=B>=0?1:A<=0?0:path.fraction(j,A,B);
                 }
                 // If no chord is guaranteed admissible throughout, include
                 // the Euclidean nearest-chord fallback. Distance is 1-Lipschitz.

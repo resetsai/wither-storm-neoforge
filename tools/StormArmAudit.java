@@ -90,7 +90,7 @@ public final class StormArmAudit {
         final Span[] parts;
         double minTet=1,minCorner=1,minEdge=1,maxEdge=1,maxTurn;
         long folded, cells;
-        String where="rest";
+        String where="rest",shortest="rest",longest="rest";
 
         Arm(ArmPath path,int keep) {
             this.path=path; this.g=path.group();
@@ -160,8 +160,16 @@ public final class StormArmAudit {
             double j=triple(u,v,w);
             if ((Integer.bitCount(i)&1)!=0) j=-j;
             corner=Math.min(corner,j);
-            a.minEdge=Math.min(a.minEdge,Math.min(u.lengthSquared(),Math.min(v.lengthSquared(),w.lengthSquared())));
-            a.maxEdge=Math.max(a.maxEdge,Math.max(u.lengthSquared(),Math.max(v.lengthSquared(),w.lengthSquared())));
+            double lo=Math.min(u.lengthSquared(),Math.min(v.lengthSquared(),w.lengthSquared()));
+            double hi=Math.max(u.lengthSquared(),Math.max(v.lengthSquared(),w.lengthSquared()));
+            if (lo<a.minEdge) {
+                a.minEdge=lo;
+                a.shortest=scene+"@"+time+" span="+s.k+" xyz="+cell.pos;
+            }
+            if (hi>a.maxEdge) {
+                a.maxEdge=hi;
+                a.longest=scene+"@"+time+" span="+s.k+" xyz="+cell.pos;
+            }
         }
         w.set(corners[7]).sub(o);
         for (int i=0;i<6;i++) tet=Math.min(tet,triple(u.set(corners[FIRST[i]]).sub(o),
@@ -307,7 +315,7 @@ public final class StormArmAudit {
     private record Extreme(double value,String scene,int age,StormFrame frame) {}
 
     /** Use centerline distance and orientation as rankings. Confirm shortlisted poses on real cells. */
-    private void scanLanes() {
+    private void scanLanes(boolean material) {
         // The unposed design remains at its authored stations. A task solver must see
         // exactly the same base as an observer before overriding the curve.
         var still=rig.rest();
@@ -348,12 +356,13 @@ public final class StormArmAudit {
                     maxLengthError=Math.max(maxLengthError,Math.abs(d-expected));
                     double dot=Math.abs(f.orientation(p.g,p.k).dot(f.orientation(p.g,p.k+1)));
                     double speed=4*Math.tan(.5*Math.acos(Math.min(1,dot)))*p.radius/d;
-                    if (p.g==20) {
+                    if (p.g==20 || material) {
                         // This arch runs close to the back wall. Check its sampled material in
                         // every pose. The cross-arm shortlist below is separate.
                         scene=label; time=t; p.check.clear();
                         for (var c:p.cells) {
-                            c.project(f,corners); inspect(p,c); narrow(f,p,c);
+                            c.project(f,corners); inspect(p,c);
+                            if (p.g==20) narrow(f,p,c);
                         }
                     }
                     if (turn[p.g]==null || speed>turn[p.g].value) turn[p.g]=new Extreme(speed,label,t,f);
@@ -418,6 +427,7 @@ public final class StormArmAudit {
             System.out.printf("ARM %2d tests=%d tet=%.5f corner=%.5f edge=%.4f..%.4f turn=%.3f folded=%d worst=%s%n",
                     a.g,a.cells,a.minTet,a.minCorner,Math.sqrt(a.minEdge),Math.sqrt(a.maxEdge),
                     a.maxTurn,a.folded,a.where);
+            System.out.printf("EDGE %2d short=%s long=%s%n",a.g,a.shortest,a.longest);
             total+=a.cells; bad+=a.folded;
         }
         System.out.printf("RESULT poses=%d cells=%d tetrahedra=%d corners=%d folded=%d narrow=%d witnesses=%d%n",
@@ -441,7 +451,8 @@ public final class StormArmAudit {
         boolean enableIk=stress || Arrays.asList(args).contains("--reach");
         boolean rejectFold=Arrays.asList(args).contains("--reject-fold");
         var audit=new StormArmAudit(rig,quick?10:32,strict);
-        if (Arrays.asList(args).contains("--lanes")) audit.scanLanes();
+        boolean material=Arrays.asList(args).contains("--material");
+        if (material || Arrays.asList(args).contains("--lanes")) audit.scanLanes(material);
         audit.run(quick,enableIk,stress,rejectFold);
     }
 }

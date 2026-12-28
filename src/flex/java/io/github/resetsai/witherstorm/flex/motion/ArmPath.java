@@ -11,7 +11,7 @@ import org.joml.Vector3dc;
 public final class ArmPath {
     private final StormDesign.Arm arm;
     private final Vector3d[] raw,normal,rest;
-    private final double[] length,along,radii;
+    private final double[] length,along,radii,planeScale;
     private final int root;
     private final double total;
 
@@ -38,6 +38,26 @@ public final class ArmPath {
             if (normal[i].lengthSquared()<1e-8) throw new IllegalArgumentException("Reversing path");
             normal[i].normalize();
             length[i]/=total;
+        }
+        // In the rear chamber the authored wrist turns 72° then 56° in
+        // adjacent spans. Exact bisectors crowd the inner face of that hook.
+        // Share the turn across three stations, leaving the socket untouched.
+        planeScale=new double[n];
+        Arrays.fill(planeScale,1);
+        var original=normal.clone();
+        for (int j=1;j<n-1;j++) if (sharp(raw,j)) {
+            for (int i=Math.max(1,j-2);i<=Math.min(n-2,j+2);i++) {
+                if (length[i-1]<=arm.root()) continue;
+                var joint=new Vector3d(original[i]).add(original[i-1]).add(original[i+1]);
+                if (joint.lengthSquared()>1.e-8) normal[i]=joint.normalize();
+            }
+        }
+        // Convert signed distances to the two planes into distances along
+        // their common chord. Its centreline retains its arclength parameter.
+        for (int i=1;i<n;i++) if (original[i-1]!=normal[i-1] || original[i]!=normal[i]) {
+            var d=new Vector3d(raw[i]).sub(raw[i-1]);
+            double left=d.dot(normal[i-1]),right=d.dot(normal[i]);
+            if (left>1.e-8 && right>1.e-8) planeScale[i]=right/left;
         }
         // Keep every authored corner. Extra stations split long straight runs, never cut the block grid.
         var samples=new ArrayList<Double>();
@@ -70,6 +90,16 @@ public final class ArmPath {
         }
     }
 
+    // Adjacent forward tangents differing by more than sixty degrees.
+    private static boolean sharp(Vector3d[] points,int j) {
+        var a=new Vector3d(points[j]).sub(points[j-1]);
+        var b=new Vector3d(points[j+1]).sub(points[j]);
+        return a.dot(b)<.5*a.length()*b.length();
+    }
+
+    /** Only for deciding which bends need individual block faces during baking. */
+    public boolean sharp(int station) { return station>root && station<last() && sharp(rest,station); }
+
     private static int interval(double[] knots,double t) {
         int i=Arrays.binarySearch(knots,t);
         return Math.clamp(i<0?-i-2:i,0,knots.length-2);
@@ -96,7 +126,7 @@ public final class ArmPath {
         return (x-base.x)*normal.x+(y-base.y)*normal.y+(z-base.z)*normal.z;
     }
 
-    /** Material coordinates use bisectors across bends. The nearer chord alone jumps at an inside elbow. */
+    /** Material coordinates use shared planes across bends. The nearer chord alone jumps at an inside elbow. */
     public double coordinate(double x,double y,double z) {
         double best=Double.POSITIVE_INFINITY,rawBest=best,s=0,rawS=0;
         double a=plane(x,y,z,raw[0],normal[0]);
@@ -113,7 +143,7 @@ public final class ArmPath {
             }
             if ((a>=0 || j==1) && (b<=0 || j==raw.length-1) && distance<best && a>b) {
                 best=distance;
-                s=length[j-1]+Math.clamp(a/(a-b),0,1)*(length[j]-length[j-1]);
+                s=length[j-1]+fraction(j,a,b)*(length[j]-length[j-1]);
             }
             a=b;
         }
@@ -121,6 +151,19 @@ public final class ArmPath {
         // Keep the continuous bisector chart all the way through the joint. The SVOL
         // parent contact vertices are checked against this same chart by StormArmAudit.
         return Double.isFinite(best)?s:rawS;
+    }
+
+    // The hit-test interval and the vertex binder must use identical planes.
+    int markers() { return raw.length; }
+    Vector3dc marker(int i) { return raw[i]; }
+    Vector3dc normal(int i) { return normal[i]; }
+    double position(int i) { return length[i]; }
+
+    double fraction(int j,double a,double b) {
+        if (a<=0) return 0;
+        if (b>=0) return 1;
+        double scaled=a*planeScale[j];
+        return scaled/(scaled-b);
     }
 
     public double station(double s) {

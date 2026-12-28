@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex.motion;
 
+import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.nio.file.Path;
 import java.util.Locale;
 import org.joml.Vector3d;
@@ -111,9 +112,59 @@ public final class ArmPulseBench {
         }
     }
 
+    private static void material(StormRig rig) {
+        // Real original grid witnesses on either side of the rear wrist.
+        var wrist=rig.arm(20);
+        for (int i=1;i<=wrist.last();i++) if (wrist.sharp(i)) {
+            for (int j=i-1;j<=i;j++) for (int k=0;k<=32;k++) {
+                double t=k/32.;
+                var q=wrist.point(j).lerp(wrist.point(j+1),t,new Vector3d());
+                if (Math.abs(wrist.station(wrist.coordinate(q.x,q.y,q.z))-j-t)>1.e-9)
+                    throw new AssertionError("Elbow lost its arclength");
+            }
+        }
+        int[][] cells={{181,608,-74},{237,636,-102},{234,633,-104},{237,645,-66},{186,613,-74}};
+        // Extremal samples from the independent --material survey.
+        var events=new StormScore.Beat[]{StormScore.Beat.BITE,StormScore.Beat.HURT,StormScore.Beat.HURT,
+                StormScore.Beat.HURT,StormScore.Beat.PULL};
+        int[] starts={15,29,29,18,36}, ages={40,40,72,16,96}, hit={17,17,17,20,5};
+        double lo=1,hi=1;
+        var pos=new Vector3d[8];
+        for (int i=0;i<8;i++) pos[i]=new Vector3d();
+        for (int tick=-events.length;tick<=3600;tick+=tick<0?1:8) {
+            var action=StormScore.sample(tick,StormScore.idle());
+            if (tick<0) {
+                int k=-tick-1,j=starts[k];
+                var cue=new StormScore.Cue(events[k],j*137,j%3,j%3==0?-12:16,-7,hit[k],251+j*59);
+                action=StormScore.sample(cue.start()+ages[k],cue);
+            }
+            var frame=rig.frame(action);
+            var range=new StormSpatialBounds(frame);
+            for (int[] cell:cells) {
+                int x=cell[0],y=cell[1],z=cell[2];
+                if (rig.design().volume().groupAt(x,y,z)!=20) throw new AssertionError("Missing wrist cell");
+                range.set(20,new Bounds(x,y,z,x+1,y+1,z+1));
+                for (int i=0;i<8;i++) {
+                    int u=x+(i&1),v=y+(i>>1&1),w=z+(i>>2);
+                    var p=frame.deform(rig.corner(u,v,w),pos[i].set(u,v,w));
+                    for (int axis=0;axis<3;axis++) if (!(p.get(axis)>=range.min.get(axis)-1.e-8
+                            && p.get(axis)<=range.max.get(axis)+1.e-8))
+                        throw new AssertionError("Ray bounds lost wrist material");
+                    for (int bit=1;bit<=4;bit*=2) if ((i&bit)!=0) {
+                        double edge=p.distance(pos[i^bit]);
+                        lo=Math.min(lo,edge); hi=Math.max(hi,edge);
+                    }
+                }
+            }
+        }
+        System.out.printf("MATERIAL edges=%.4f..%.4f%n",lo,hi);
+        if (!(lo>.55 && hi<2.15)) throw new AssertionError("Wrist material strain");
+    }
+
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         var rig=new StormRig(StormDesign.from(Path.of("models/storm-v1/data")));
+        material(rig);
         redirect(rig);
         if (args.length>0 && args[0].equals("--redirect")) return;
         for (var beat:StormScore.Beat.values()) {

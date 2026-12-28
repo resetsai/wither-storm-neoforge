@@ -25,6 +25,7 @@ def main():
     parser.add_argument("--stress", action="store_true", help="test only eight ArmReach target patterns")
     parser.add_argument("--reject-fold", action="store_true", help="fail on an inverted sample")
     parser.add_argument("--lanes", action="store_true", help="survey offset cues and resample tight crossings")
+    parser.add_argument("--material", action="store_true", help="include lane survey and resample all arm edge lengths on all its poses")
     parser.add_argument("--strict", action="store_true", help="fail on either inversion or overlap")
     parser.add_argument("--grips", action="store_true", help="also check all thirteen grip surfaces in every detail tier")
     args = parser.parse_args()
