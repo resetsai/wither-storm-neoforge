@@ -307,6 +307,7 @@ final class StormStage extends SavedData {
 
     static LiteralArgumentBuilder<CommandSourceStack> command() {
         var root=literal("storm");
+        root.then(StormWindow.command(world->select(world,null).work()));
         root.then(literal("show").then(argument("origin",BlockPosArgument.blockPos())
                 .executes(c->run(c.getSource(),BlockPosArgument.getBlockPos(c,"origin"),1,"show",null,0,0,0,-1))
                 .then(argument("divisor",integer(1,128)).executes(c->run(c.getSource(),

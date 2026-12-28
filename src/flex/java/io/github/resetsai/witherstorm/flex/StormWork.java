@@ -5,7 +5,6 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.ArmDirector;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
-import io.github.resetsai.witherstorm.flex.motion.StormSpatial;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +25,7 @@ final class StormWork {
     private final FlowBroadcast broadcast=new FlowBroadcast();
     private final StormContact[] contacts=new StormContact[21];
     private final ServerPlayer[] controllers=new ServerPlayer[21];
+    final StormWindow window=new StormWindow();
     final StormBeam beam;
     private final BiFunction<ServerLevel,UUID,ServerPlayer> session;
     private ArmDirector director;
@@ -55,13 +55,14 @@ final class StormWork {
 
     StageHand hand(boolean visible) {
         return new StageHand(id,supply,hands,visible && accepted!=null,
-                (a,b)->!visible || accepted!=null && StormSpatial.ray(accepted,model(a),model(b)).clear(),
-                pos->!visible || accepted!=null && StormSpatial.box(accepted,model(Vec3.atLowerCornerOf(pos)),
+                (a,b)->!visible || accepted!=null && window.ray(accepted,model(a),model(b)).clear(),
+                pos->!visible || accepted!=null && window.box(accepted,model(Vec3.atLowerCornerOf(pos)),
                         model(Vec3.atLowerCornerOf(pos).add(1,1,1))).clear());
     }
 
     boolean busy() { return busy; }
     void reset() {
+        window.reset();
         beam.reset();
         cut.stop();
         Arrays.fill(contacts,null);
@@ -107,6 +108,7 @@ final class StormWork {
             for (int i=0;i<controllers.length;i++)
                 if (controllers[i]!=null && !present(world,controllers[i])) release(i);
             accepted=state.mode()==StormPacket.Mode.BIND ? rig.rest():director.update(state.sample(rig,tick));
+            window.tick(world,state,accepted);
             if (world.noSave) {
                 cut.stop();
                 beam.reset();

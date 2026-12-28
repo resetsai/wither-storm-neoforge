@@ -76,6 +76,7 @@ public final class StormView {
         if (mesh!=null) mesh.close();
         mesh=null;
         StormRuler.clear();
+        StormWindowView.clear();
         baking=null;
         level=null;
         packet=null;
@@ -98,6 +99,7 @@ public final class StormView {
             double partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
             var view=packet.render(mesh.rig,level.getGameTime()-received,partial);
             mesh.draw(mc,event,packet,view);
+            StormWindowView.render(mc,event,packet,view);
             StormLightView.render(event,packet,view);
             StormRuler.project(event,packet,mesh.rig.design().volume());
             if (frames++==0) LogUtils.getLogger().info("STORM_VIEW_READY mode={} origin={} divisor={} time={}",
@@ -109,11 +111,20 @@ public final class StormView {
     }
 
     /** Platform-independent CPU work until the completed buffers are uploaded on the render thread. */
-    private static final class Bake implements AutoCloseable,SurfacePages.Writer {
+    static final class Bake implements AutoCloseable,SurfacePages.Writer {
         final StormRig rig;
         final ByteBufferBuilder[] memory=new ByteBufferBuilder[SurfacePages.COUNT];
         final BufferBuilder[] batches=new BufferBuilder[SurfacePages.COUNT];
         final SurfacePages.Page[] pages;
+
+        Bake(StormRig rig,java.util.function.Consumer<VolumeSurface.Sink> draw) {
+            this.rig=rig;
+            try {
+                var partition=new SurfacePages(rig,this);
+                draw.accept(partition);
+                pages=partition.finish();
+            } catch (RuntimeException | Error failure) { close(); throw failure; }
+        }
 
         Bake(StormRig rig) {
             this.rig=rig;
@@ -121,7 +132,7 @@ public final class StormView {
             try {
                 var detail=VolumeSurface.Detail.valueOf(System.getProperty("witherstorm.detail","STANDARD"));
                 var partition=new SurfacePages(rig,this);
-                var stats=new VolumeSurface(rig,detail).bake(partition);
+                var stats=new VolumeSurface(rig,detail).bake(StormWindows.outside(partition));
                 pages=partition.finish();
                 LogUtils.getLogger().info("STORM_SURFACE tier={} boxes={} samples={} occupied={} faces={} lit={} bytes={} ms={}",
                         detail,rig.design().volume().boxCount(),stats.samples(),stats.filled(),stats.faces(),stats.luminous(),
@@ -141,7 +152,7 @@ public final class StormView {
         }
     }
 
-    private static final class Mesh implements AutoCloseable {
+    static final class Mesh implements AutoCloseable {
         final StormRig rig;
         final VertexBuffer[] gpu=new VertexBuffer[SurfacePages.COUNT];
         final SurfacePages.Page[] pages;
