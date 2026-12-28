@@ -1,0 +1,66 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 118 160
+cam 34 19 39 21 1 3
+fov 43
+wait 65
+/flex build 80 118 160
+wait 155
+peer start
+awaitGuest
+pair
+/gamemode spectator @a
+/tp FlexGuest 100 126 186 150 10
+cam 34 19 39 21 1 3
+wait 420
+/flexperf start room2a
+wait 650
+/flexperf stop
+wait 23
+audit
+/flex sway 20
+wait 135
+/flexperf start roomwave2a
+wait 650
+/flexperf stop
+wait 23
+audit
+/flex sway 0
+wait 128
+/flexperf start room2b
+wait 650
+/flexperf stop
+wait 23
+audit
+/flex sway 20
+wait 135
+/flexperf start roomwave2b
+wait 650
+/flexperf stop
+wait 23
+audit
+/flex sway 0
+wait 128
+/flexperf start room2c
+wait 650
+/flexperf stop
+wait 23
+audit
+/flex sway 20
+wait 135
+/flexperf start roomwave2c
+wait 650
+/flexperf stop
+wait 23
+audit
+/flex sway 0
+wait 128
+pair
+peer quit
+wait 48
+quit

@@ -1,0 +1,16 @@
+# armtail1
+FLEX_PERF_START phase=turn1a
+FLEX_PERF_ENV phase=turn1a cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=turn1a reason=stop seconds=32.750 ticks=655 tps=20.00 tickMs=7.451/14.857/22.006 intervals=1445 frameMs=21.551/29.997/40.180 capped=false peakHeapMiB=1465.00 players=1..1 blocks=989..989 activeTicks=655 yaw=70.00..70.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=turn1a controls=5..5 controls0=0 controls3=0 controls5=655 controls9=0 unknownControls=0 poseSamples=5..5 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=33.8425..33.8425 tipY=-0.2344..-0.2344 tipZ=-23.6958..-23.6958 tipSpanZ=0.0000
+FLEX_PERF_TX phase=turn1a role=host packets=655 baselines=6 hidden=0 bytes=171908 bytesPerSec=5249.07
+FLEX_PERF_START phase=turn1b
+FLEX_PERF_ENV phase=turn1b cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=turn1b reason=stop seconds=32.748 ticks=655 tps=20.00 tickMs=7.220/16.436/22.462 intervals=1510 frameMs=20.759/28.241/39.125 capped=false peakHeapMiB=1463.02 players=1..1 blocks=989..989 activeTicks=655 yaw=70.00..70.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=turn1b controls=5..5 controls0=0 controls3=0 controls5=655 controls9=0 unknownControls=0 poseSamples=5..5 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=33.8425..33.8425 tipY=-0.2344..-0.2344 tipZ=-23.6958..-23.6958 tipSpanZ=0.0000
+FLEX_PERF_TX phase=turn1b role=host packets=655 baselines=6 hidden=0 bytes=171908 bytesPerSec=5249.36
+FLEX_PERF_START phase=turn1c
+FLEX_PERF_ENV phase=turn1c cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=turn1c reason=stop seconds=32.749 ticks=655 tps=20.00 tickMs=6.539/12.365/18.961 intervals=1525 frameMs=20.651/27.021/35.315 capped=false peakHeapMiB=1464.00 players=1..1 blocks=989..989 activeTicks=655 yaw=70.00..70.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=turn1c controls=5..5 controls0=0 controls3=0 controls5=655 controls9=0 unknownControls=0 poseSamples=5..5 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=33.8425..33.8425 tipY=-0.2344..-0.2344 tipZ=-23.6958..-23.6958 tipSpanZ=0.0000
+FLEX_PERF_TX phase=turn1c role=host packets=655 baselines=7 hidden=0 bytes=176761 bytesPerSec=5397.51

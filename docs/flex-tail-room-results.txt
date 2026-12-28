@@ -1,0 +1,37 @@
+# roomtail1
+FLEX_PERF_START phase=room2a
+FLEX_PERF_ENV phase=room2a cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=room2a reason=stop seconds=32.799 ticks=656 tps=20.00 tickMs=7.302/21.115/32.362 intervals=1051 frameMs=28.889/53.157/71.377 capped=false peakHeapMiB=1005.05 players=2..2 blocks=234..234 activeTicks=656 yaw=-0.00..-0.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=room2a controls=3..3 controls0=0 controls3=656 controls5=0 controls9=0 unknownControls=0 poseSamples=3..3 chunks=2..2 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=12.0000..12.0000 tipY=-0.0025..-0.0025 tipZ=0.0000..0.0000 tipSpanZ=0.0000
+FLEX_PERF_TX phase=room2a role=host packets=656 baselines=7 hidden=0 bytes=108626 bytesPerSec=3311.84
+FLEX_PERF_TX phase=room2a role=guest1 packets=656 baselines=7 hidden=0 bytes=108626 bytesPerSec=3311.84
+FLEX_PERF_START phase=roomwave2a
+FLEX_PERF_ENV phase=roomwave2a cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=roomwave2a reason=stop seconds=32.752 ticks=655 tps=20.00 tickMs=6.127/16.023/23.055 intervals=1205 frameMs=25.333/41.389/60.235 capped=false peakHeapMiB=1006.05 players=2..2 blocks=234..234 activeTicks=655 yaw=-20.00..20.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=roomwave2a controls=3..3 controls0=0 controls3=655 controls5=0 controls9=0 unknownControls=0 poseSamples=3..3 chunks=2..2 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=11.7577..12.0000 tipY=-0.0032..-0.0025 tipZ=-2.0734..2.0734 tipSpanZ=4.1468
+FLEX_PERF_TX phase=roomwave2a role=host packets=655 baselines=7 hidden=0 bytes=108472 bytesPerSec=3311.96
+FLEX_PERF_TX phase=roomwave2a role=guest1 packets=655 baselines=7 hidden=0 bytes=108472 bytesPerSec=3311.96
+FLEX_PERF_START phase=room2b
+FLEX_PERF_ENV phase=room2b cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=room2b reason=stop seconds=32.753 ticks=655 tps=20.00 tickMs=4.529/12.743/24.405 intervals=1430 frameMs=21.991/30.998/40.632 capped=false peakHeapMiB=1004.63 players=2..2 blocks=234..234 activeTicks=655 yaw=0.00..0.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=room2b controls=3..3 controls0=0 controls3=655 controls5=0 controls9=0 unknownControls=0 poseSamples=3..3 chunks=2..2 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=12.0000..12.0000 tipY=-0.0025..-0.0025 tipZ=-0.0000..-0.0000 tipSpanZ=0.0000
+FLEX_PERF_TX phase=room2b role=host packets=655 baselines=6 hidden=0 bytes=107386 bytesPerSec=3278.70
+FLEX_PERF_TX phase=room2b role=guest1 packets=655 baselines=6 hidden=0 bytes=107386 bytesPerSec=3278.70
+FLEX_PERF_START phase=roomwave2b
+FLEX_PERF_ENV phase=roomwave2b cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=roomwave2b reason=stop seconds=32.750 ticks=655 tps=20.00 tickMs=5.266/13.838/18.898 intervals=1360 frameMs=23.475/33.011/40.719 capped=false peakHeapMiB=1004.63 players=2..2 blocks=234..234 activeTicks=655 yaw=-20.00..20.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=roomwave2b controls=3..3 controls0=0 controls3=655 controls5=0 controls9=0 unknownControls=0 poseSamples=3..3 chunks=2..2 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=11.7578..12.0000 tipY=-0.0032..-0.0025 tipZ=-2.0734..2.0734 tipSpanZ=4.1468
+FLEX_PERF_TX phase=roomwave2b role=host packets=655 baselines=6 hidden=0 bytes=107386 bytesPerSec=3278.96
+FLEX_PERF_TX phase=roomwave2b role=guest1 packets=655 baselines=6 hidden=0 bytes=107386 bytesPerSec=3278.96
+FLEX_PERF_START phase=room2c
+FLEX_PERF_ENV phase=room2c cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=room2c reason=stop seconds=32.750 ticks=655 tps=20.00 tickMs=5.077/14.196/22.125 intervals=1322 frameMs=23.826/35.216/46.757 capped=false peakHeapMiB=1004.69 players=2..2 blocks=234..234 activeTicks=655 yaw=0.00..0.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=room2c controls=3..3 controls0=0 controls3=655 controls5=0 controls9=0 unknownControls=0 poseSamples=3..3 chunks=2..2 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=12.0000..12.0000 tipY=-0.0025..-0.0025 tipZ=-0.0000..-0.0000 tipSpanZ=0.0000
+FLEX_PERF_TX phase=room2c role=host packets=655 baselines=7 hidden=0 bytes=108472 bytesPerSec=3312.12
+FLEX_PERF_TX phase=room2c role=guest1 packets=655 baselines=7 hidden=0 bytes=108472 bytesPerSec=3312.12
+FLEX_PERF_START phase=roomwave2c
+FLEX_PERF_ENV phase=roomwave2c cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=roomwave2c reason=stop seconds=32.750 ticks=655 tps=20.00 tickMs=5.264/13.881/22.410 intervals=1287 frameMs=24.489/35.195/42.609 capped=false peakHeapMiB=1005.69 players=2..2 blocks=234..234 activeTicks=655 yaw=-20.00..20.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=roomwave2c controls=3..3 controls0=0 controls3=655 controls5=0 controls9=0 unknownControls=0 poseSamples=3..3 chunks=2..2 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=11.7577..12.0000 tipY=-0.0032..-0.0025 tipZ=-2.0734..2.0734 tipSpanZ=4.1468
+FLEX_PERF_TX phase=roomwave2c role=host packets=655 baselines=7 hidden=0 bytes=108472 bytesPerSec=3312.13
+FLEX_PERF_TX phase=roomwave2c role=guest1 packets=655 baselines=7 hidden=0 bytes=108472 bytesPerSec=3312.13

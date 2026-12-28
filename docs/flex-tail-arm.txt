@@ -1,0 +1,38 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 118 160
+cam 34 19 39 21 1 3
+fov 43
+wait 65
+/flex arm 80 118 160
+wait 155
+wait 260
+/flex bend 70
+wait 410
+/flexperf start turn1a
+wait 650
+/flexperf stop
+wait 20
+audit
+wait 35
+/flexperf start turn1b
+wait 650
+/flexperf stop
+wait 20
+audit
+wait 35
+/flexperf start turn1c
+wait 650
+/flexperf stop
+wait 20
+audit
+wait 35
+/flex bend 0
+wait 235
+audit
+quit
