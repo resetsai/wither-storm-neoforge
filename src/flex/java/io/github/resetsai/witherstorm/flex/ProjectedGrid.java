@@ -33,6 +33,21 @@ final class ProjectedGrid {
         this.parts = List.copyOf(list);
     }
 
+    // Narrow the candidate list once for repeated sweeps wholly inside a known volume.
+    // Part bounds include piston overhangs and all eight deformed corners.
+    SurfaceMotion within(AABB volume) {
+        return new SurfaceMotion(new ProjectedGrid(this,volume));
+    }
+
+    private ProjectedGrid(ProjectedGrid source, AABB volume) {
+        cells = source.cells;
+        map = source.map;
+        bounds = source.bounds;
+        var nearby = new ArrayList<Part>();
+        for (var part : source.parts) if (part.bounds.intersects(volume)) nearby.add(part);
+        parts = List.copyOf(nearby);
+    }
+
     AABB bounds(BlockPos p) {
         double x0 = Double.MAX_VALUE, y0 = x0, z0 = x0;
         double x1 = -x0, y1 = -x0, z1 = -x0;

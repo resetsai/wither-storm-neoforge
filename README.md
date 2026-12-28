@@ -30,10 +30,13 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 | --- | --- | --- |
 | ![长臂转弯](docs/media/wave/wave112.jpg) | ![五颗绿宝石抬离原位置](docs/media/wave/crystalraise.jpg) | ![木镐挖通外墙](docs/media/mine/chiphole.jpg) |
 
+- [正反 36° 扭转步行](docs/flex-twist-walk.md) · [寻找露天出口](docs/flex-escape.md) · [手持信物引导](docs/flex-follow.md) · [拆除与修复核心](docs/flex-core.md)
 - [单人和双人性能](docs/flex-performance.md) · [侧面附着和存储检查](docs/flex-growth-save.md) · [两人看同一箱盖开合](docs/flex-lid.md) · [放车和回收](docs/flex-cart.md)
 - [行走、搭梯、进入机房、取货和重开](docs/flex.md#m2-综合验收) · [双人同箱](docs/flex-pair-results.txt) · [双箱、门和活塞](docs/flex-glow.md)
 - [吸附与保护](docs/flex-growth.md) · [局部挖断与重接](docs/flex-connectivity.md) · [原创建材](docs/flex-materials.md) · [机器适配范围](docs/flex-compatibility.md)
 - [独立专用服测试](docs/flex-server.md) · [构建与观测](docs/flex-performance.md) · [存档与回退](docs/flex-backup.md)
+
+[3,000 格高工程柱](docs/flex-column.md)与[4,064 格高度验证](docs/flex-height-probe.md)只在开发环境启用。前者验证空心柱的存储、按窗口传输和局部几何，不代表完整大型模型能全量模拟。
 
 实验版只验证已列出的交互。吸附需主动指定来源。没有全自动地形吞噬、完整首领、跨任意模组的菜单兼容或通用实体支撑。移动时遇到障碍物可能暂停。
 

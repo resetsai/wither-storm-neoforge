@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 玩家版 0.3.0 | [双 Plot 试验台](docs/block-rig.md) | 在同段真实方块上交互。两段各自有网格，不能天然跨段接线 |
 | 开发实验 | [专用服、独立维度、离线几何](docs/architecture-probes.md) | 三类结果来自不同运行。裸物理盒没有提供生物支撑，远端箱子的原版距离校验未通过 |
-| 下一代工程 | **下一个任务为 M4.3 追踪与中断、M5.2 长尾复测和分区验证**　[可变控制点与行波](docs/flex-drive.md)和[采掘反馈](docs/flex-mining.md)已接通。 | [生存交互和单箱转移已接通](docs/flex.md)，[搭梯和随动](docs/flex.md#实机复现)已验证，[连续避障](docs/flex-guard-results.txt)已通过，[双客户端联机](docs/flex-pair-results.txt)已通过，[同一存档的综合验收](docs/flex.md#m2-综合验收)已通过 |
+| 下一代工程 | **下一个任务为 M5.1 机器交互和 M5.3 专服迁移**　[可变控制点与行波](docs/flex-drive.md)和[采掘反馈](docs/flex-mining.md)已接通。 | [生存交互和单箱转移已接通](docs/flex.md)，[搭梯和随动](docs/flex.md#实机复现)已验证，[连续避障](docs/flex-guard-results.txt)已通过，[双客户端联机](docs/flex-pair-results.txt)已通过，[同一存档的综合验收](docs/flex.md#m2-综合验收)已通过 |
 
 里程碑表达依赖和验收顺序，不预设发布日期。勾选代表该条注明范围内的证据已入库。部分完成的条目保留空框，并在条目下记录已做和未做的部分。每次接手先核对所在分支和实际代码。选择第一个依赖已满足、未被其他人认领的条目。若任务来自更具体的 Issue，优先按其范围工作。
 
@@ -67,7 +67,8 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
   - [夹取约束](docs/flex-grip.md) · [故障测试](docs/flex-grip-results.txt) · [同一物品随动与行走实测](docs/flex-arm.md)。[按曲率与接触选取 3、5、9 个控制点](docs/flex-drive.md) · [绕臂轴正反扭转](docs/flex-twist.md) · [实测九点夹持](docs/flex-wave-results.txt)。夹持原版普通物品，每次一个实体，尚未覆盖生物、载具或复杂刚体。
 - [x] **M4.2**　建立原创方块材质、表面细节、受损反馈和远近细节层级。近景、内腔与远景都能辨认可达面和真实破口。对照不同视距、光照与运动速度，任何视觉补片都不能制造假地面。
   - [紫晶长臂](docs/flex-armature.md)保留步道、真实空洞和机房，已经加入[三种原创建材](docs/flex-materials.md)与[随动裂纹](docs/flex-mining.md)。[近景与远景实测](docs/flex-lod.md) · [天光与内腔](docs/flex-lighting.md) · [发光材料](docs/flex-glow.md) · [箱盖](docs/flex-lid.md) · [静止和行波](docs/flex-drive.md)。仅验收原生渲染路径下的示例结构。
-- [ ] **M4.3**　结合[原作研究](docs/story-storm.md)和[玩法候选](docs/feature-plan.md)评审吸附、追踪、救援、核心失活等机制。按选定玩法单独立项，注明配置、地形破坏上限和禁用方式。研究项不自动成为发布承诺。
+- [x] **M4.3**　结合[原作研究](docs/story-storm.md)和[玩法候选](docs/feature-plan.md)评审吸附、追踪、救援、核心失活等机制。按选定玩法单独立项，注明配置、地形破坏上限和禁用方式。研究项不自动成为发布承诺。
+  - [吸附、追踪、脱离与失活的选择和关闭方式](docs/feature-plan.md#m43-试玩范围) · [可转交的引导目标](docs/flex-follow.md) · [同层寻路](docs/flex-escape.md)。
   - [可选动力核心](docs/flex-core.md)采用真实格，默认关闭。停机仍能继续用箱子和漏斗。[三轴平移和受阻退回](docs/flex-travel.md)包含途中存档重开，避障只限当前夹具的连续扫掠。
 
 ## M5 · 兼容、规模与可发布性
@@ -78,7 +79,8 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
   - [兼容矩阵](docs/flex-compatibility.md) · [双箱、门、轨道和活塞基线](docs/flex-mechanisms-results.txt) · [运输矿车](docs/flex-cart.md) · [普通熔炉](docs/flex-furnace.md)
 - [x] **M5.2**　逐级增加材料格、活动区块、控制点和同时在线玩家数。公布硬件、视距、运行时间、服务端刻耗时 P50/P95/P99、客户端帧时间、峰值内存及每玩家流量。按测量结果确定预算、降级和停止扩张条件。
   - [单人和双人测量](docs/flex-performance.md) · [复核字段](docs/flex-perf-fields.md)。已完成空场、234 格、989 格的预算和停止条件。报告中保留超标窗口，当前停止提升默认规模。
-- [ ] **M5.2a**　隔离复测小机房和单人 70° 下的开销长尾。[独立 4064 格高的维度](docs/flex-height-probe.md)已通过两轮稀疏原版方块和机器测试。继续验证按需访问和几何显示。将单维度的高度上限与同时可交互的规模分别公布。
+- [x] **M5.2a**　隔离复测小机房和单人 70° 下的开销长尾。[独立 4064 格高的维度](docs/flex-height-probe.md)已通过两轮稀疏原版方块和机器测试。[三千格工程柱](docs/flex-column.md)验证真实材料、存档、按窗渲染、射线和扫掠。[材料分页](docs/flex-column-pages.md)已在封闭集成服接入。
+  - [九段复测](docs/flex-performance.md#同一机位复测)有一次房主帧 P95 超标，继续把 989 方块作为可玩长臂的默认预算。三千格工程柱不具备整柱玩家交互。
 - [ ] **M5.3**　验证专用服、双客户端、异常恢复、停用与迁移。保留旧存档备份和回退办法。发行包核对依赖、授权、版本、安装说明、已知问题，排除开发脚本和测试世界。
   - [独立专用服重开](docs/flex-server.md) · [整档备份与还原](docs/flex-backup.md)。仍缺带真人连接的专用服验收和版本迁移。
 

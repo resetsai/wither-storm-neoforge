@@ -1,0 +1,157 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 118 160
+cam 34 19 39 21 1 3
+fov 43
+wait 65
+/flex arm 80 118 160
+wait 155
+/gamemode creative
+hud off
+track off
+cam 42 17 21 29 1 4
+fov 54
+wait 85
+audit
+shot fieldstart
+cam 52 6 9 23 1.5 3
+fov 53
+wait 25
+/flex twist 36
+wait 106
+shot fieldslope
+audit
+cam 42 17 21 29 1 4
+fov 58
+wait 16
+/flex bend 32
+/flex pitch 12
+wait 142
+audit
+shot fieldroll
+cam 54 12 3 30 3 -3
+wait 48
+shot fieldrise
+/flex bend 0
+/flex pitch 0
+/flex twist 0
+wait 125
+audit
+feet 122.50 119.11 163.58 90 8
+/gamemode survival
+hud on
+fov 72
+wait 35
+trace on
+audit
+shot tw4feet
+/flex twist 36
+wait 126
+audit
+shot tw4full
+/flex twist -36
+wait 6
+audit
+shot tw4start
+track 37.4 1.99 3
+walkWest 119 57
+audit
+shot tw4walk39
+track 33.4 1.99 3
+walkWest 115 57
+audit
+shot tw4walk35
+track 29.4 1.99 3
+walkWest 111 57
+audit
+shot tw4walk31
+track 25.4 1.99 3
+walkWest 107 57
+audit
+shot tw4walk27
+track 21.4 1.99 3
+walkWest 103 57
+audit
+shot tw4walk23
+track 17.4 1.99 3
+walkWest 99 57
+audit
+shot tw4walk19
+track 13.4 1.99 3
+walkWest 95 57
+audit
+shot tw4walk15
+track 9.4 1.99 3
+walkWest 91 57
+audit
+shot tw4walk11
+track 5.4 1.99 3
+walkWest 87 57
+audit
+shot tw4walk7
+track 1.4 1.99 3
+walkWest 83 57
+audit
+shot tw4walk3
+trace off
+audit
+track off
+wait 24
+audit
+track off
+/flex twist 0
+wait 145
+/gamerule sendCommandFeedback false
+feet 88.5 119.06 162.5 -90 16
+wait 46
+trace on
+audit
+/flexescape
+wait 5
+shot e2first
+wait 36
+/flex bend 45
+wait 53
+track 13.5 1.21 2.5
+/flexescape
+wait 5
+shot e2bend
+audit
+wait 90
+/flexescape
+wait 5
+shot e2bent
+audit
+track 15.5 1.70 2.5
+walkEast 92.4 50
+wait 9
+audit
+/flexescape
+wait 6
+shot e2middle
+track 18.5 1.95 2.5
+walkEast 97.1 60
+wait 23
+audit
+/flexescape
+wait 7
+shot e2roof
+track 22.5 1.8 2.5
+walkEast 98.96 28
+wait 30
+audit
+/flexescape
+wait 9
+shot e2final
+wait 43
+trace off
+track off
+/gamerule sendCommandFeedback false
+shot fieldend
+audit
+quit
