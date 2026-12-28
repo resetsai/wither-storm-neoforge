@@ -234,8 +234,11 @@ public final class StormScore {
                     r=mix(r,weight*(1.9*pan+hand*.75),hold)+hand*weight*(3.3*load-3*recoil);
                     if (lead) {
                         if (bite) {
-                            jaw=mix(jaw,1,arc(t,13,44,51,65));
-                            jaw=mix(jaw,.012,arc(t,51,65,79,114));
+                            // Close once along a single C2 arc. Avoid blending the closing
+                            // jaw twice, which used to spend its speed before contact.
+                            if (t<=51) jaw=mix(jaw,1,ease((t-13)/31));
+                            else if (t<65) jaw=mix(1,.012,ease((t-51)/14));
+                            else jaw=mix(jaw,.012,arc(t,51,65,79,114));
                             eye+=.34*arc(t,14,44,53,79);
                             power=arc(t,60,65,69,75);
                         } else {

@@ -31,6 +31,7 @@ public final class StormRig {
     private final StormDesign design;
     private final ArmPath[] paths=new ArmPath[21];
     private final Mount[] heads=new Mount[3];
+    private final Vector3dc[] up=new Vector3dc[3];
     private final List<ArmPath> branches;
 
     public StormRig(StormDesign design) {
@@ -48,6 +49,7 @@ public final class StormRig {
             var r=head.rotationYxzDeg();
             var basis=new Quaterniond().rotationYXZ(Math.toRadians(r.get(0)),Math.toRadians(r.get(1)),Math.toRadians(r.get(2)));
             var forward=basis.transform(new Vector3d(0,0,1));
+            up[(h.index()-10)/2]=basis.transform(new Vector3d(0,1,0));
             var pivot=new Vector3d(origin).fma(-182,forward);
             var hinge=basis.transform(new Vector3d(0,h.open()?-72:-65,h.hinge())).add(origin);
             heads[(h.index()-10)/2]=new Mount(h.index(),origin,basis,forward,pivot,hinge,h.neck(),h.hinge(),h.open());
@@ -80,17 +82,35 @@ public final class StormRig {
         return bind(Math.max(0,g),x,y,z);
     }
 
+    // The last shared jaw corners are at -151.68 (sides) and -165 (middle).
+    // Keep both sides of each socket on the head until it finishes turning.
+    // The authored hinge is the centre of rotation, not the first movable section.
+    // Integral of a cubic velocity ramp at each end. Peak slope 1/.90 rather than
+    // 1.875 for a quintic step, so the short thick east neck cannot fold as easily.
+    private static double turn(double u) {
+        if (u<=0 || u>=1) return u<=0 ? 0 : 1;
+        double edge=.10, d=Math.min(u,1-u), t=d/edge;
+        double a=d>=edge ? d-.5*edge : edge*t*t*t*(1-.5*t);
+        double value=a/(1-edge);
+        return u<=.5 ? value : 1-value;
+    }
+
     public Skin bind(int group,double x,double y,double z) {
         int f=family(group);
         if (f==0) return new Skin(0,0,0);
         if (f>=10 && f<=14) {
             var h=head((f-10)/2);
             double depth=h.depth(x,y,z);
-            if (group!=f && depth>h.hingeDepth) {
-                double w=ArmPath.smooth((depth-h.hingeDepth)/79.0);
-                return new Skin(f,2,w);
+            double cheek=h.open ? -162 : -130;
+            if (group!=f && depth>cheek) {
+                // Bias the section coordinate along the sloped rest jaw. Lower layers
+                // start turning earlier, without shearing the tooth row at the tip.
+                var u=up[(f-10)/2];
+                double height=(x-h.eye.x())*u.x()+(y-h.eye.y())*u.y()+(z-h.eye.z())*u.z();
+                double lag=h.open ? .20*(height+126) : .30*(height+112);
+                return new Skin(f,2,turn((depth-cheek-lag)/(h.open?132:84)));
             }
-            return new Skin(f,0,ArmPath.smooth((depth-h.rootDepth)/(-170-h.rootDepth)));
+            return new Skin(f,0,turn((depth-h.rootDepth)/(cheek-h.rootDepth)));
         }
         var a=paths[f];
         double s=a.coordinate(x,y,z);

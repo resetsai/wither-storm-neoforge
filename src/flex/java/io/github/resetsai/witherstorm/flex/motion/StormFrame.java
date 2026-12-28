@@ -48,7 +48,7 @@ public final class StormFrame {
         var hinge=q.transform(new Vector3d(h.hinge()).sub(h.pivot())).add(h.pivot());
         double gape=Math.clamp(attitude.gape(),0,1);
         // Only the middle mandible was built open. Its teeth travel up and back on closure.
-        double angle=h.open()? -30.5*(1-gape):28*gape;
+        double angle=h.open()? -30.85*(1-gape):28*gape;
         var jaw=new Quaterniond(q).mul(h.basis()).rotateX(Math.toRadians(angle)).mul(inv).normalize();
         var retraction=h.open()? -10*(1-gape):0;
         var shift=new Vector3d(hinge).fma(retraction,q.transform(new Vector3d(h.forward())));
@@ -129,7 +129,9 @@ public final class StormFrame {
     /** Each eye is measured from the very same transformed material coordinates as the mesh. */
     public Vector3d eye(int i) {
         var h=rig.head(i);
-        var p=h.local(0,0,2);
+        // All three centre rays exit a stepped iris on its world +Z face, two original
+        // lattice planes from the eye. A distance of two is still in glass on both sides.
+        var p=h.local(0,0,2/h.forward().z());
         return project(rig.bind(h.group(),p.x,p.y,p.z),p);
     }
 
