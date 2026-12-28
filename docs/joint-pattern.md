@@ -66,7 +66,7 @@ Sable 的公开接口提供了相关基础能力。可用 `SableCompanion.getAll
 
 ## 复现
 
-本文中的 10 项通过记录对应提交 `8274f2b`。此后新增了[掏空机舱试验](hollow-machine.md)，当前完整套件包含 11 项。
+本文中的 10 项通过记录对应提交 `8274f2b`。此后新增了[掏空机舱试验](hollow-machine.md)和[运动与连续格网分离试验](architecture-probes.md)，当前完整套件包含 12 项。
 
 运行 `./gradlew -PsableLab runGameTestServer`，使用独立的 `run/gametest-blocks` 目录。不要放入私人存档。此次使用已准备好的依赖和资产，以 `./gradlew --offline -PsableLab runGameTestServer -x downloadAssets` 运行。检查 `PATTERN_RESULT`、`CROSS_SIGNAL`、`CROSS_WIRE`、`CROSS_PORT`、`CELL_CHAIN` 和全部 10 项通过的记录。测试环境另有离线公钥获取失败及缺失可选 Create 飞轮的日志。
 

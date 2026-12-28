@@ -2,6 +2,7 @@
 
 本版围绕一个可走、可爬、可在运动中操作的双段结构验证技术。实际材料、容器和红石保存在 Sable 的 Plot。世界存档只额外记录两个区域 UUID、锚点和电机目标。没有身体实体，也没有完整首领、自动吞噬地形或剧情任务。
 
+- [下一代架构决策 · 一份真实方块网格，多段空间运动](docs/architecture.md) · [验证范围与复现](docs/architecture-probes.md)
 - [原作百科与出处](docs/story-storm.md)
 - [原作特性的工程取舍](docs/feature-plan.md)
 - [实现、实测数据与边界](docs/block-rig.md)

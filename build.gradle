@@ -82,7 +82,8 @@ neoForge {
         client {
             client()
             if (project.providers.gradleProperty("showcase").isPresent()) {
-                gameDirectory = project.file("run/showcase")
+                def gridProbe = lab && !legacy && project.providers.gradleProperty("gridProbe").isPresent()
+                gameDirectory = project.file(gridProbe ? "run/grid-probe" : "run/showcase")
                 systemProperty 'witherstorm.showcase', 'true'
                 if (legacy) systemProperty 'witherstorm.legacy', 'true'
                 programArguments.addAll "--width", "1280", "--height", "720"

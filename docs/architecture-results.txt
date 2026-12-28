@@ -1,0 +1,48 @@
+[12:53:00] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests/]: GRID_READY elapsed=28
+[12:53:01] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_SUPPORT boxDy=-3.943345053846997 stoneDy=0.0 boxGrounded=false stoneGrounded=true
+[12:53:01] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=24 dim=minecraft:overworld yaw=4.124941907780701 lit=false received=0/2 ticking=true
+[12:53:01] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=24 dim=minecraft:the_end yaw=4.124941907780701 lit=false received=0/3 ticking=true
+[12:53:01] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=53 dim=minecraft:overworld yaw=29.74290215428044 lit=true received=1/2 ticking=true
+[12:53:01] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=53 dim=minecraft:the_end yaw=29.74290215428044 lit=false received=1/3 ticking=true
+[12:53:01] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=56 nativeHit=MISS customHit=BlockPos{x=1812, y=207, z=40} otherDimValid=false sameDimValid=false staleMatch=false travel=1.3533918962167555
+[12:53:01] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=102 dim=minecraft:overworld yaw=-14.302856561894858 lit=false received=2/2 ticking=true
+[12:53:01] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=102 dim=minecraft:the_end yaw=-14.302856561894858 lit=true received=3/3 ticking=true
+[12:53:02] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=126 nativeHit=MISS customHit=BlockPos{x=1812, y=207, z=40} otherDimValid=false sameDimValid=false staleMatch=false travel=1.3001789267846013
+[12:53:02] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=146 dim=minecraft:overworld yaw=-18.63210118934253 lit=false received=2/2 ticking=true
+[12:53:02] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_PROBE tick=146 dim=minecraft:the_end yaw=-18.63210118934253 lit=false received=3/3 ticking=true
+[12:53:02] [Server thread/INFO] [io.gi.re.wi.la.GridProbeTests$1Trial/]: GRID_RESULT samples=141 peakPivotError=0.0020390749610059416 minYaw=-30.002121790718636 maxYaw=30.00225091448492 finalYaw=1.1849647487482714E-5
+[12:53:02] [Server thread/INFO] [minecraft/GameTestServer]: All 12 required tests passed :)
+BUILD SUCCESSFUL in 17s
+
+[12:49:31] [Server thread/INFO] [de.ry.sa.Sable/]: Creating physics pipeline for ResourceKey[minecraft:dimension / witherstorm:grid_probe] using RapierPhysicsPipelineProvider
+[12:49:42] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 1 /execute in witherstorm:grid_probe run forceload add 12 0 23 5
+[12:49:43] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Marked 2 chunks in witherstorm:grid_probe from [0, 0] to [1, 0] to be force loaded
+[12:49:47] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 3 /execute in witherstorm:grid_probe run fill 12 110 0 23 110 5 minecraft:stone
+[12:49:47] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 4 /execute in witherstorm:grid_probe run setblock 20 111 1 minecraft:redstone_lamp
+[12:49:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 5 /execute in witherstorm:grid_probe run fill 16 111 1 19 111 1 minecraft:repeater[facing=west]
+[12:49:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 6 /execute in witherstorm:grid_probe run setblock 20 111 4 minecraft:chest
+[12:49:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 7 /execute in witherstorm:grid_probe run fill 16 111 4 19 111 4 minecraft:hopper[facing=east]
+[12:49:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 8 /execute in witherstorm:grid_probe run setblock 15 111 4 minecraft:hopper[facing=east]{Items:[{Slot:0b,id:"minecraft:diamond",count:3}]}
+[12:49:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 9 /execute in witherstorm:grid_probe run setblock 15 111 1 minecraft:redstone_block
+[12:49:56] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 11 /execute in witherstorm:grid_probe if block 20 111 1 minecraft:redstone_lamp[lit=true] run data get block 20 111 4 Items
+[12:49:56] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[12:49:56] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 12 /execute in witherstorm:grid_probe run setblock 15 111 1 minecraft:air
+[12:49:58] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 14 /execute in witherstorm:grid_probe if block 20 111 1 minecraft:redstone_lamp[lit=false] run data get block 15 111 4 Items
+[12:49:58] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 15, 111, 4 has the following block data: []
+[12:49:58] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 15 /execute in witherstorm:grid_probe run forceload remove 12 0 23 5
+[12:49:58] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Unmarked 2 chunks in witherstorm:grid_probe from [0, 0] to [1, 0] for force loading
+[12:50:01] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (grid_probe): All chunks are saved
+BUILD SUCCESSFUL in 56s
+
+degrees  length  minStretch  maxStretch   minDet  rigidError  within20pct
+      0       4     1.00000     1.00000  1.00000    0.00e+00  True
+     18       3     0.73566     1.26411  0.73685    1.11e-15  False
+     18       4     0.80171     1.19816  0.80282    1.11e-15  True
+     18       5     0.84136     1.15856  0.84237    1.11e-15  True
+    -18       5     0.84136     1.15856  0.84237    1.22e-15  True
+     30       4     0.66966     1.32999  0.67083    7.77e-16  False
+     30       7     0.81115     1.18873  0.81224    6.66e-16  True
+     90       3     0.20461     2.30046 -0.29507    6.66e-16  False
+     90      20     0.80171     1.19816  0.80282    0.00e+00  True
+     90      21     0.81115     1.18873  0.81224    1.78e-15  True
+     90      24     0.83475     1.16516  0.83578    1.78e-15  True

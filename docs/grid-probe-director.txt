@@ -1,0 +1,17 @@
+/execute in witherstorm:grid_probe run forceload add 12 0 23 5
+wait 100
+/execute in witherstorm:grid_probe run fill 12 110 0 23 110 5 minecraft:stone
+/execute in witherstorm:grid_probe run setblock 20 111 1 minecraft:redstone_lamp
+/execute in witherstorm:grid_probe run fill 16 111 1 19 111 1 minecraft:repeater[facing=west]
+/execute in witherstorm:grid_probe run setblock 20 111 4 minecraft:chest
+/execute in witherstorm:grid_probe run fill 16 111 4 19 111 4 minecraft:hopper[facing=east]
+/execute in witherstorm:grid_probe run setblock 15 111 4 minecraft:hopper[facing=east]{Items:[{Slot:0b,id:"minecraft:diamond",count:3}]}
+/execute in witherstorm:grid_probe run setblock 15 111 1 minecraft:redstone_block
+wait 140
+/execute in witherstorm:grid_probe if block 20 111 1 minecraft:redstone_lamp[lit=true] run data get block 20 111 4 Items
+/execute in witherstorm:grid_probe run setblock 15 111 1 minecraft:air
+wait 40
+/execute in witherstorm:grid_probe if block 20 111 1 minecraft:redstone_lamp[lit=false] run data get block 15 111 4 Items
+/execute in witherstorm:grid_probe run forceload remove 12 0 23 5
+wait 25
+quit
