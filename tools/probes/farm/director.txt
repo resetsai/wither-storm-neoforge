@@ -1,0 +1,13 @@
+wait 2
+/gamemode creative
+/tp @s 74 144 1146
+/time set 5000
+/gamerule doDaylightCycle false
+/flex storm show 80 720 160 1
+/flex storm bind
+wait 25
+/farmwitness
+farmwait
+wait 5
+/flex storm status
+quit
