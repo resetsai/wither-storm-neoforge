@@ -4,6 +4,8 @@
 
 原作部分核对了公开截图、分支攻略和社区资料，详细剧情见[分集纪事](story-storm.md)。不从单帧推定持续时间、发射频率或命中规则。美术和动作按项目的 [3,000 格方块原稿](../models/storm-v1/README.md)独立制作，不随项目分发资料图。
 
+**当前优先本体动作和攻击。** 烈焰弹从口中出膛，牵引光从眼部射出。巨颌按啮合状态咬断或松口，触手按实际接触抽击、合围和拆除。不做巨颌吞入、光束救人、末影人专属行为、凋零病或护符追踪。自主巡视、攻击目标选择、材料吸引和修补不依赖这些暂缓内容。以下设计不自动开启真实地形破坏。
+
 ## 1　烈焰凋灵之首
 
 **定案。** 有明确目标就会主动开火。优先打挡住猎物的掩体、远处威胁和刚逃脱牵引的目标。一发应足以掀掉普通房屋，在山体上留下醒目的缺口。弹头要与巨口、飞行距离和撞击结果相称。
@@ -96,8 +98,14 @@
 
 ## 5　凋零病
 
-[衰弱与病变](https://minecraft.wiki/w/Story_Mode:Wither#Signs_and_symptoms)和[失忆](https://minecraft.wiki/w/Story_Mode:Mad_Wither)要分开核对。传送门处救下的一人逐步衰弱，另一人被卷走，获救时表现为失忆。严重凋零病的精确传播途径仍不明确。不能由故事推出碰到光必定感染或清空库存、村民职业与记忆。
+**暂缓。** 集中打磨本体。这轮不给创造玩家或其他生物添加病程、负面效果、失忆或解药。不得顺带让眼束、触手、咬合或烈焰弹触发一套新的凋零病规则。
+
+**仅作剧情考据。** [衰弱与病变](https://minecraft.wiki/w/Story_Mode:Wither#Signs_and_symptoms)和[记忆障碍](https://minecraft.wiki/w/Story_Mode:Mad_Wither)有不同表现。在传送门被及时救下的一人逐渐出现局部暗斑、脸色变浅和虚弱。另一人被卷走，第三集爆炸后能救助杰西，却认不出同伴。在[洞穴分支](https://www.gamepressure.com/minecraftstorymode/chapter-2-episode-4-a-block-and-a-hard-place/z7836f)中可以让患病者休息。两种经历随第一集选择而互换，尾声中两人均恢复。原作没有交代精确的致病条件，也没有明确失忆是身体衰败的末期。
 
 ## 6　护符跨图追踪
 
-[第四集洞穴对质](https://minecraft.wiki/w/Story_Mode:A_Block_and_a_Hard_Place#Chapter_2)说明追踪依据是护符的持有者，交接可将追击引开。[追踪说明](https://minecraft.wiki/w/Story_Mode:Wither_Storm#Amulet_tracking)将范围限定在主世界。[护符定位岩石之令成员](https://minecraft.wiki/w/Story_Mode:Amulet)是另一项功能。千格外持续追踪，并不要求同时加载沿途所有区块。
+**暂缓。** 本轮不增加护符，不把它设为巡视、移动、锁定或开火的前置条件。未选定背包、落地、箱中、离线或无人区规则。保留[小臂引导对照](flex-follow.md)，该实验只在 48 格内识别手持信物，累计行程上限 32 格，不能代表完全体的跨图追踪。
+
+**仅作剧情考据。** [第四集洞穴对质](https://minecraft.wiki/w/Story_Mode:A_Block_and_a_Hard_Place#Chapter_2)说明追踪依据是护符的持有者，交接可将追击引开。[追踪说明](https://minecraft.wiki/w/Story_Mode:Wither_Storm#Amulet_tracking)将范围限定在主世界。[护符定位岩石之令成员](https://minecraft.wiki/w/Story_Mode:Amulet#Properties)是另一项功能。原作没有提供区块加载规则。
+
+若将来重启讨论，可分别考虑整座风暴的行进目标、各部位当前的攻击目标和允许改变的活动区块。原稿[静姿投影](flex-render-cost.md)有 20,596 个含材料的区块列。[主世界存档](https://docs.neoforged.net/docs/1.21.1/datastorage/saveddata/)可以只记录行进所需的数据。[物品组件](https://docs.neoforged.net/docs/1.21.1/items/datacomponents/)可保存信物标识。查到位置不代表沿途地形已载入，也不授予破坏权限。
