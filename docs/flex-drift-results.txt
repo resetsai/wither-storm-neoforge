@@ -1,0 +1,11 @@
+# GameTest 1.21.1 21.1.269 Sable 2.0.7 · 900 ticks, five independent rider simulations
+FLEX_WALK_BURST frames=6 paused=8 wall/altitude/edit/stale=blocked
+DRIFT_PAUSE from=50 to=56 advances=6 duplicate=1 lateralLost=0.6169209268123392 replay=3.687080485233573E-9 direct=3.683897245474878E-9 historyWithPause=true waitIfLost=true waitAfterReplay=false
+DRIFT_WINDOW motions=10 versions=16 lag=3 distance=1.0551641968994705 accepted=true
+RIDER_DRIFT gap=1 moves=900 peak=3.861537895307958E-6 wavePeak=6.402336739062475E-7 final=8.701161021688549E-8 lost=0 missed=0 overlap=0 rejected=0/30 rawOverlap=0 waveTravel=11.9399609303956 rise=2.8825965845912265
+RIDER_DRIFT gap=2 moves=450 peak=3.861977956866418E-6 wavePeak=6.40038553441372E-7 final=8.006120672958303E-8 lost=0 missed=0 overlap=0 rejected=0/30 rawOverlap=21 waveTravel=11.9399609303956 rise=2.8825965845912265
+RIDER_DRIFT gap=3 moves=300 peak=3.7810590617612375E-6 wavePeak=6.273357878601246E-7 final=2.1540501034569956E-7 lost=0 missed=0 overlap=0 rejected=0/30 rawOverlap=14 waveTravel=11.9399609303956 rise=2.8825965845912265
+RIDER_DRIFT gap=6 moves=150 peak=3.6358243250287966E-6 wavePeak=6.689205940955465E-7 final=4.671256135785686E-7 lost=0 missed=0 overlap=0 rejected=0/30 rawOverlap=24 waveTravel=11.9399609303956 rise=2.8825965845912265
+RIDER_DRIFT gap=10 moves=90 peak=3.509130786899358E-6 wavePeak=6.600825995842914E-7 final=7.121306038004739E-7 lost=0 missed=0 overlap=0 rejected=0/30 rawOverlap=38 waveTravel=11.9399609303956 rise=2.8825965845912265
+All 71 required tests passed :)
+BUILD SUCCESSFUL in 1m 14s

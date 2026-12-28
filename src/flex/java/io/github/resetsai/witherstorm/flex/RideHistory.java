@@ -4,12 +4,13 @@ import java.util.ArrayList;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Accepted poses for the local player's six-frame carry window, plus up to three ticks of latency.
+/** Accepted poses for the local player's ten-motion carry window, plus up to three ticks of latency.
  * Only material-bound contact replay uses this history, never free movement, aim or permissions. */
 final class RideHistory {
     private static final double EPS = 1e-5;
-    private static final int CAPACITY = 10;
-    static final int MAX_BATCH = 6;
+    static final int MAX_BATCH = 10;
+    static final int MAX_SPAN = 16;
+    private static final int CAPACITY = MAX_SPAN + 4;
     private final ArrayList<ProjectedGrid> poses = new ArrayList<>(CAPACITY);
 
     void clear() { poses.clear(); }
@@ -30,17 +31,22 @@ final class RideHistory {
             var before = new SurfaceMotion(a);
             if (before.support(box,EPS,EPS) == null || before.intersects(box.deflate(EPS))) continue;
             var carried = box;
-            for (int j = i+1; j < n && j <= i+MAX_BATCH; j++) {
+            int motions = 0;
+            for (int j = i+1; j < n && j <= i+MAX_SPAN; j++) {
                 var old = poses.get(j-1);
                 var b = poses.get(j);
                 if (b == old) continue;
+                if (++motions > MAX_BATCH) break;
                 Vec3 lift = SurfaceMotion.carry(old,b,carried);
                 var dest = carried.move(lift);
                 var next = new SurfaceMotion(b);
                 if (next.support(dest,EPS,EPS) == null || next.intersects(dest.deflate(EPS))
-                        || SweepGuard.hits(old,b,carried.deflate(EPS),lift)) break;
+                        || SweepGuard.hits(old,b,carried.deflate(EPS),lift,12)) break;
                 carried = dest;
-                if (j < n-4 || next.support(end,EPS,EPS) == null || next.intersects(end.deflate(EPS))) continue;
+                // A frozen suffix is still the exact current pose. Use the latest tick of that
+                // same projection for freshness, without extending the moving contact window.
+                if (j < n-4 && b != poses.get(n-4)) continue;
+                if (next.support(end,EPS,EPS) == null || next.intersects(end.deflate(EPS))) continue;
                 Vec3 walk = end.getCenter().subtract(carried.getCenter());
                 if (walk.horizontalDistanceSqr() > .25 || Math.abs(walk.y) > .08) continue;
                 Vec3 replay = next.collide(carried,new Vec3(walk.x,-.08,walk.z),Math.min(step,.08),true);

@@ -138,9 +138,20 @@ public final class MovementValidationTests {
         h.assertTrue(replay.matches(body,delta,.6),"coalesced anchored move rejected");
         h.assertTrue(!replay.matches(body,delta.add(0,0,1.3),.6)
                 && !replay.matches(body,delta.add(0,.003,0),.6), "wall or false support accepted");
+        // The real wave ride spent 8 ticks awaiting its rider after the last movement.
+        // An unchanged projection remains current, but a different, stale one must not.
+        var paused = new ProjectedGrid(cells,Lattice.workshop(new PoseSample(
+                first.map.project(0,.5,3).add(delta),q,q,q,1),true));
+        for (int i = 0; i < 8; i++) replay.accept(paused);
+        h.assertTrue(replay.matches(body,delta,.6) && !replay.matches(body,delta.add(0,.003,0),.6),
+                "frozen suffix lost contact or accepted wrong altitude");
+        var moved = new ProjectedGrid(cells,Lattice.workshop(new PoseSample(
+                first.map.project(0,.5,3).add(delta).add(0,.085,0),q,q,q,1),true));
+        for (int i = 0; i < 4; i++) replay.accept(moved);
+        h.assertTrue(!replay.matches(body,delta,.6),"accepted an obsolete different altitude");
         replay.accept(scene(CellGrid.of(Workshop.MIN,Workshop.ARM_MAX,p -> Blocks.AIR.defaultBlockState()),0,0));
         h.assertTrue(!replay.matches(body,delta,.6),"support replayed across inventory revision");
-        LogUtils.getLogger().info("FLEX_WALK_BURST frames=6 wall/altitude/edit=blocked");
+        LogUtils.getLogger().info("FLEX_WALK_BURST frames=6 paused=8 wall/altitude/edit/stale=blocked");
         h.succeed();
     }
 

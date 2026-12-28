@@ -1,0 +1,22 @@
+# Integrated client 1.21.1 21.1.269 Sable 2.0.7 · FLEX_CORRECT count=0 across the session, 16 deg wave ride steps 2..17
+FLEX_AUDIT step=1 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=327 angle=-0.0 player=Dev feet=(102.0, 132.37999999523163, 189.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=2 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=385 angle=-0.0 player=Dev feet=(122.5, 118.998248288555, 163.0) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 42 /flex wave 16
+FLEX_BLOCKED id=f13261f0-0c2a-456b-af2b-3052a0784144 v=519 reason=等待乘员同步 at=(79.99995824187128, 118.50388930297014, 163.00173522864773)
+FLEX_CLEAR id=f13261f0-0c2a-456b-af2b-3052a0784144 v=520
+FLEX_AUDIT step=3 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=538 angle=-0.045713683954494606 player=Dev feet=(120.07780900260367, 118.61779036070017, 151.1469579807712) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=4 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=660 angle=-0.0594942990702248 player=Dev feet=(121.56091103663903, 118.6965353286666, 159.14217603880437) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=5 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=735 angle=-0.09876264553319812 player=Dev feet=(121.39725364482042, 118.70486168338716, 168.4539388156066) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=6 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=810 angle=-0.08626712610715027 player=Dev feet=(118.49128180722799, 118.65297640580182, 174.36550889646315) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=7 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=846 angle=-0.06533732628986605 player=Dev feet=(114.7242771965295, 118.66877786445674, 174.27242541791054) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=8 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=885 angle=-0.03016844634269259 player=Dev feet=(110.87558784674339, 118.73947242785455, 171.0825900904705) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=9 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=929 angle=0.01979299033770341 player=Dev feet=(106.65587966243955, 118.85135115502294, 165.24011131265394) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=10 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=969 angle=0.0628793988601058 player=Dev feet=(102.59980818874901, 118.91379305653277, 160.62484425580064) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=11 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=1004 angle=0.08782569276058495 player=Dev feet=(98.60672693967811, 118.9254926471195, 158.76033648849972) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=12 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=1041 angle=0.09812487827790732 player=Dev feet=(94.65179033921413, 118.93266091487129, 159.14026499448377) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=13 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=1081 angle=0.09446826023471966 player=Dev feet=(90.68418916920469, 118.96174165702031, 160.91896696062366) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=14 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=1120 angle=0.07896853653975745 player=Dev feet=(86.59687587847087, 118.99061975803504, 162.42171090218764) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=15 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=1157 angle=0.05294908924187018 player=Dev feet=(82.7425287557459, 119.00150335854903, 162.89974980702047) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=1, 2, 3
+FLEX_AUDIT step=16 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=1169 angle=0.041968310137064646 player=Dev feet=(82.74337803424487, 119.00148426480442, 162.91914868845558) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=1, 2, 3
+FLEX_AUDIT step=17 id=f13261f0-0c2a-456b-af2b-3052a0784144 v=1185 angle=0.02558307727212117 player=Dev feet=(82.74430841638443, 119.00134110355084, 162.9484121512351) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=1, 2, 3
+BUILD SUCCESSFUL in 3m 35s

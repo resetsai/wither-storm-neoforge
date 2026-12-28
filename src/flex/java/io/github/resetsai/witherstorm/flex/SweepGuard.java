@@ -59,6 +59,12 @@ final class SweepGuard {
 
     /** Relative motion reduces a translating obstacle to a fixed box and linearly moving vertices. */
     static boolean hits(ProjectedGrid a, ProjectedGrid b, AABB box, Vec3 obstacleMotion) {
+        return hits(a,b,box,obstacleMotion,9);
+    }
+
+    // Contact replay uses a tighter foot clearance. Subdivide further there before treating
+    // an unresolved interval as blocked, keeping the ordinary world sweep at its original cost.
+    static boolean hits(ProjectedGrid a, ProjectedGrid b, AABB box, Vec3 obstacleMotion, int subdivisions) {
         if (a.cells != b.cells) throw new IllegalArgumentException("Use one material snapshot for both endpoints");
         if (!a.bounds.minmax(b.bounds.move(obstacleMotion.reverse())).intersects(box)) return false;
         if (new SurfaceMotion(a).intersects(box) || new SurfaceMotion(b).intersects(box.move(obstacleMotion))) return true;
@@ -71,7 +77,7 @@ final class SweepGuard {
                 var t = face.triangle();
                 if (moving(cut,box,a.map.project(t.a()),a.map.project(t.b()),a.map.project(t.c()),
                         b.map.project(t.a()).subtract(obstacleMotion),b.map.project(t.b()).subtract(obstacleMotion),
-                        b.map.project(t.c()).subtract(obstacleMotion),0)) return true;
+                        b.map.project(t.c()).subtract(obstacleMotion),subdivisions)) return true;
             }
         }
         return false;
@@ -79,14 +85,14 @@ final class SweepGuard {
 
     /** A point has fixed barycentric weights. Its displacement cannot exceed the largest vertex
      * displacement per axis. Clip against this expanded volume, then bisect any ambiguous interval. */
-    private static boolean moving(TriangleClip cut, AABB box, Vec3 a, Vec3 b, Vec3 c, Vec3 u, Vec3 v, Vec3 w, int depth) {
+    private static boolean moving(TriangleClip cut, AABB box, Vec3 a, Vec3 b, Vec3 c, Vec3 u, Vec3 v, Vec3 w, int remaining) {
         double x = Math.max(Math.abs(a.x-u.x),Math.max(Math.abs(b.x-v.x),Math.abs(c.x-w.x)));
         double y = Math.max(Math.abs(a.y-u.y),Math.max(Math.abs(b.y-v.y),Math.abs(c.y-w.y)));
         double z = Math.max(Math.abs(a.z-u.z),Math.max(Math.abs(b.z-v.z),Math.abs(c.z-w.z)));
         if (!cut.intersects(a,b,c,box.inflate(x,y,z))) return false;
         Vec3 i = a.lerp(u,.5), j = b.lerp(v,.5), k = c.lerp(w,.5);
-        if (depth >= 9 || cut.intersects(i,j,k,box)) return true;
-        return moving(cut,box,a,b,c,i,j,k,depth+1) || moving(cut,box,i,j,k,u,v,w,depth+1);
+        if (remaining <= 0 || cut.intersects(i,j,k,box)) return true;
+        return moving(cut,box,a,b,c,i,j,k,remaining-1) || moving(cut,box,i,j,k,u,v,w,remaining-1);
     }
 
     private SweepGuard() {}

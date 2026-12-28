@@ -13,6 +13,8 @@ final class Replica {
     final Level world;
     final UUID id;
     final long version, revision, received;
+    private final long motions;
+    private final PoseSample pose;
     final ProjectedGrid grid;
     final ProjectedGrid previous;
     final FramePacket.Cargo cargo, priorCargo;
@@ -24,6 +26,11 @@ final class Replica {
         revision = packet.revision();
         received = clientTicks;
         boolean continuous = before != null && version == before.version+1;
+        pose = packet.pose();
+        // SweepGuard can keep a pose stationary while the local client catches up.
+        // Consume time for such a frame, but do not spend a physical displacement.
+        motions = before == null ? 0 : before.motions + (!continuous ? RideHistory.MAX_BATCH + 1
+                : pose.equals(before.pose) ? 0 : 1);
         var cells = before == null ? null : before.grid.cells;
         // A periodic full baseline must not force a static model rebuild.
         if (before == null || revision != before.revision) cells = packet.apply(cells);
@@ -89,7 +96,9 @@ final class Replica {
         var old = carried;
         carried = view;
         if (view == null || view == old || old == null || old.world != view.world || !old.id.equals(view.id)
-                || view.version <= old.version || view.version-old.version > RideHistory.MAX_BATCH) return null;
+                || view.version <= old.version || view.version-old.version > RideHistory.MAX_SPAN
+                || view.motions < old.motions || view.motions-old.motions > RideHistory.MAX_BATCH
+                || view.version-old.version > RideHistory.MAX_BATCH && old.revision != view.revision) return null;
         return old.grid;
     }
 
