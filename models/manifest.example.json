@@ -1,0 +1,128 @@
+{
+  "format": "witherstorm-structure-v1",
+  "dataVersion": 3955,
+  "seed": 760321,
+  "units": "block",
+  "bounds": {
+    "min": [
+      -2048,
+      -2240,
+      -1250
+    ],
+    "maxExclusive": [
+      2048,
+      760,
+      1250
+    ]
+  },
+  "anchors": {
+    "core": [
+      0,
+      0,
+      0
+    ],
+    "entrance": [
+      585,
+      -5,
+      2
+    ],
+    "workshop": [
+      520,
+      -5,
+      2
+    ],
+    "shaft": [
+      517,
+      -5,
+      2
+    ]
+  },
+  "arms": [
+    {
+      "id": "east",
+      "centerline": [
+        [
+          560,
+          -8,
+          0,
+          123
+        ],
+        [
+          1080,
+          -70,
+          240,
+          97
+        ],
+        [
+          1520,
+          -456,
+          165,
+          61
+        ],
+        [
+          2032,
+          -1100,
+          -136,
+          12
+        ]
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "deck",
+      "points": [
+        [
+          600,
+          -5,
+          2
+        ],
+        [
+          520,
+          -5,
+          2
+        ],
+        [
+          517,
+          -5,
+          2
+        ],
+        [
+          517,
+          17,
+          2
+        ],
+        [
+          2,
+          17,
+          2
+        ],
+        [
+          2,
+          0,
+          2
+        ]
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "file": "parts/junction_w.nbt",
+      "offset": [
+        558,
+        -8,
+        0
+      ]
+    },
+    {
+      "file": "parts/junction_e.nbt",
+      "offset": [
+        566,
+        -8,
+        0
+      ]
+    }
+  ],
+  "generator": "generate.py",
+  "sampleOnly": true
+}
