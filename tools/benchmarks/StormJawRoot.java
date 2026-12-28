@@ -296,10 +296,10 @@ public final class StormJawRoot {
             if (a<sample(shut,active).head(h).gape()) shut=tick;
             if (a>sample(open,active).head(h).gape()) open=tick;
         }
-        var times=new LinkedHashSet<>(List.of(889,884,shut,open));
+        var times=new LinkedHashSet<>(List.of(889,947,884,shut,open));
         for (int tick:times) {
             var f=rig.frame(sample(tick,active));
-            if (tick==889 || tick==884) sampleAt(f,tick);
+            if (tick==889 || tick==947 || tick==884) sampleAt(f,tick);
             if (f.action().head(h).gape()==0) continue; // Authored edge contacts at exact closure.
             compression(f,tick);
             clearance(f,tick);

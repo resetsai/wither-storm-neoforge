@@ -1,0 +1,107 @@
+J5
+DENTAL_GRID g=10 t=889 gape=0.86615 bad=0/39137 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=10 t=947 gape=0.82085 bad=0/39137 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=10 t=884 gape=1.00000 bad=0/39137 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=10 t=899 gape=0.07500 bad=0/39137 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=11 t=889 gape=0.86615 bad=6161/25296 shifted=6161 length=0.746650..1.590219 angle=26.2994 delta=18.868968
+DENTAL_GRID g=11 t=947 gape=0.82085 bad=6161/25296 shifted=6161 length=0.755198..1.555826 angle=25.3558 delta=17.917524
+DENTAL_GRID g=11 t=884 gape=1.00000 bad=6161/25296 shifted=6161 length=0.709575..1.692754 angle=28.8855 delta=21.650438
+DENTAL_GRID g=11 t=899 gape=0.07500 bad=6161/25296 shifted=6161 length=0.887071..1.144974 angle=9.0334 delta=2.059290
+DENTAL_GRID g=14 t=889 gape=0.86615 bad=0/39140 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=14 t=947 gape=0.34691 bad=0/39140 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=14 t=884 gape=1.00000 bad=0/39140 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=14 t=899 gape=0.07500 bad=0/39140 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=15 t=889 gape=0.86615 bad=6168/25251 shifted=6168 length=0.744649..1.600849 angle=26.9832 delta=19.043758
+DENTAL_GRID g=15 t=947 gape=0.34691 bad=6168/25251 shifted=6168 length=0.742194..1.216368 angle=13.2779 delta=7.831335
+DENTAL_GRID g=15 t=884 gape=1.00000 bad=6168/25251 shifted=6168 length=0.707458..1.705648 angle=29.6113 delta=21.860442
+DENTAL_GRID g=15 t=899 gape=0.07500 bad=6168/25251 shifted=6168 length=0.969115..1.042423 angle=3.3644 delta=1.745623
+MOUTH_GAP h=0 t=947 z=-165:-155 sampled=6560 nonpositive=0 min=2.1480 at=(67.25,-164.25) inside=4400 gap=5.1393 blocked=0 material=9=4400 top=9=4400 side=0=237,3=4162,4=1
+MOUTH_GAP h=0 t=947 z=-155:-145 sampled=6560 nonpositive=0 min=2.3625 at=(-80.75,-154.75) inside=4400 gap=5.1382 blocked=0 material=9=4400 top=9=4400 side=0=240,3=4158,4=2
+MOUTH_GAP h=0 t=947 z=-145:-130 sampled=9840 nonpositive=0 min=4.5973 at=(-78.75,-144.75) inside=6600 gap=5.8650 blocked=0 material=9=6600 top=9=6600 side=0=310,3=6276,4=14
+MOUTH_GAP h=0 t=947 z=-130:-105 sampled=16400 nonpositive=0 min=10.5888 at=(20.75,-129.75) inside=11000 gap=10.5888 blocked=0 material=9=11000 top=9=11000 side=0=383,3=10555,4=62
+MOUTH_GAP h=0 t=947 z=-105:-80 sampled=16400 nonpositive=0 min=26.2195 at=(-76.25,-104.75) inside=11000 gap=28.9336 blocked=0 material=9=11000 top=9=11000 side=0=167,3=10715,4=118
+MOUTH_GAP h=0 t=947 z=-80:-55 sampled=16400 nonpositive=0 min=42.3728 at=(-78.75,-79.75) inside=11000 gap=44.6291 blocked=0 material=9=11000 top=9=11000 side=0=163,3=10710,4=127
+MOUTH_GAP h=0 t=947 z=-55:-30 sampled=16400 nonpositive=0 min=55.6580 at=(-76.75,-54.75) inside=11000 gap=57.9213 blocked=0 material=9=11000 top=9=11000 side=0=158,3=10719,4=123
+MOUTH_GAP h=0 t=947 z=-30:-5 sampled=11464 nonpositive=0 min=70.0165 at=(-78.25,-27.75) inside=7760 gap=71.2069 blocked=0 material=2=1301,9=3600,17=2859 top=6=1245,8=2978,9=2758,17=779 side=0=153,3=7305,4=302
+
+K8f 08477dd
+DENTAL_CONTACT group=10 white=14 faces=0 cells=39137 points=51231 x=[-84.728,84.724] y=[-55.612,-40.390] z=[-148.653,1.655]
+DENTAL_CONTACT group=10 common groupMaterial=10,2 faces=1704 cells=0 points=2007 x=[-84.726,84.683] y=[-46.609,-40.394] z=[-148.084,0.635]
+DENTAL_CONTACT group=10 neighbor groupMaterial=10,2 faces=0 cells=1201 points=3614 x=[-85.649,85.581] y=[-46.609,-39.421] z=[-149.033,0.635]
+DENTAL_CONTACT group=10 common groupMaterial=10,8 faces=6195 cells=0 points=6884 x=[-84.728,84.723] y=[-50.606,-40.390] z=[-148.653,-4.367]
+DENTAL_CONTACT group=10 neighbor groupMaterial=10,8 faces=0 cells=4578 points=12616 x=[-85.651,85.646] y=[-50.606,-39.417] z=[-149.603,-4.359]
+DENTAL_CONTACT group=10 common groupMaterial=10,9 faces=7814 cells=0 points=8234 x=[-84.726,84.724] y=[-55.612,-40.391] z=[-148.648,-37.349]
+DENTAL_CONTACT group=10 neighbor groupMaterial=10,9 faces=0 cells=5697 points=15208 x=[-85.648,85.647] y=[-56.585,-39.418] z=[-149.597,-36.399]
+DENTAL_GRID g=10 t=889 gape=0.86615 bad=0/39137 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=10 t=947 gape=0.82085 bad=0/39137 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=10 t=884 gape=1.00000 bad=0/39137 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=10 t=899 gape=0.07500 bad=0/39137 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_CONTACT group=11 white=15 faces=0 cells=25296 points=34370 x=[-81.727,81.730] y=[-71.612,-59.388] z=[-157.650,-9.345]
+DENTAL_CONTACT group=11 common groupMaterial=11,2 faces=2565 cells=0 points=3027 x=[-81.723,81.720] y=[-71.611,-66.398] z=[-157.621,-9.345]
+DENTAL_CONTACT group=11 neighbor groupMaterial=11,2 faces=0 cells=1891 points=5727 x=[-82.625,82.643] y=[-72.584,-66.398] z=[-158.570,-8.395]
+DENTAL_CONTACT group=11 common groupMaterial=11,9 faces=7132 cells=0 points=7763 x=[-80.726,80.711] y=[-71.612,-61.392] z=[-157.650,-17.346]
+DENTAL_CONTACT group=11 neighbor groupMaterial=11,9 faces=0 cells=5205 points=14137 x=[-80.727,80.711] y=[-72.585,-61.392] z=[-158.594,-17.346]
+DENTAL_CONTACT group=11 vertex groupMaterial=10,2 faces=0 cells=0 points=28 x=[-81.302,79.649] y=[-59.608,-59.395] z=[-157.074,-151.679]
+DENTAL_GRID g=11 t=889 gape=0.86615 bad=0/25296 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=11 t=947 gape=0.82085 bad=0/25296 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=11 t=884 gape=1.00000 bad=0/25296 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=11 t=899 gape=0.07500 bad=0/25296 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_CONTACT group=14 white=14 faces=0 cells=39140 points=50712 x=[-84.685,84.687] y=[-55.590,-40.411] z=[-148.625,1.624]
+DENTAL_CONTACT group=14 common groupMaterial=14,2 faces=1627 cells=0 points=1913 x=[-84.682,84.656] y=[-46.563,-40.412] z=[-148.437,0.624]
+DENTAL_CONTACT group=14 neighbor groupMaterial=14,2 faces=0 cells=1205 points=3523 x=[-85.636,85.610] y=[-46.570,-39.431] z=[-149.410,0.624]
+DENTAL_CONTACT group=14 common groupMaterial=14,8 faces=5931 cells=0 points=6577 x=[-84.685,84.687] y=[-50.569,-40.414] z=[-148.625,-4.376]
+DENTAL_CONTACT group=14 neighbor groupMaterial=14,8 faces=0 cells=4638 points=12373 x=[-85.638,85.641] y=[-50.569,-39.434] z=[-149.598,-4.376]
+DENTAL_CONTACT group=14 common groupMaterial=14,9 faces=7487 cells=0 points=7881 x=[-84.685,84.687] y=[-55.590,-40.411] z=[-148.618,-37.375]
+DENTAL_CONTACT group=14 neighbor groupMaterial=14,9 faces=0 cells=5800 points=14971 x=[-85.639,85.641] y=[-56.570,-39.430] z=[-149.591,-36.402]
+DENTAL_GRID g=14 t=889 gape=0.86615 bad=0/39140 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=14 t=947 gape=0.34691 bad=0/39140 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=14 t=884 gape=1.00000 bad=0/39140 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=14 t=899 gape=0.07500 bad=0/39140 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_CONTACT group=15 white=15 faces=0 cells=25251 points=33939 x=[-81.688,81.687] y=[-71.592,-59.408] z=[-157.618,-9.376]
+DENTAL_CONTACT group=15 common groupMaterial=15,2 faces=2422 cells=0 points=2856 x=[-81.686,81.687] y=[-71.590,-66.414] z=[-157.476,-9.382]
+DENTAL_CONTACT group=15 neighbor groupMaterial=15,2 faces=0 cells=1901 points=5580 x=[-82.640,82.640] y=[-72.546,-66.414] z=[-158.449,-8.409]
+DENTAL_CONTACT group=15 common groupMaterial=15,9 faces=6852 cells=0 points=7441 x=[-80.682,80.683] y=[-71.592,-61.417] z=[-157.615,-17.386]
+DENTAL_CONTACT group=15 neighbor groupMaterial=15,9 faces=0 cells=5312 points=13958 x=[-80.682,80.683] y=[-72.572,-61.416] z=[-158.589,-17.384]
+DENTAL_CONTACT group=15 vertex groupMaterial=14,2 faces=0 cells=0 points=19 x=[-80.729,77.112] y=[-59.592,-59.527] z=[-157.159,-152.057]
+DENTAL_GRID g=15 t=889 gape=0.86615 bad=0/25251 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=15 t=947 gape=0.34691 bad=0/25251 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=15 t=884 gape=1.00000 bad=0/25251 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+DENTAL_GRID g=15 t=899 gape=0.07500 bad=0/25251 shifted=0 length=1.000000..1.000000 angle=0.0000 delta=0.000000
+MOUTH_CONTACT h=0 faces=10518 front=-167.360957 exposed=230947
+MOUTH_RAYS h=0 t=-1 exact=112 clear=224 unknown=0 different=0
+MOUTH_RAYS h=0 t=947 exact=112 clear=224 unknown=0 different=0
+MOUTH_GAP h=0 t=947 z=-165:-155 sampled=6560 nonpositive=0 min=2.2878 at=(-70.25,-164.75) inside=4400 gap=5.3690 blocked=0 material=9=4400 top=9=4400 side=0=170,3=4209,4=21
+MOUTH_GAP h=0 t=947 z=-155:-145 sampled=6560 nonpositive=0 min=6.0771 at=(-76.75,-152.75) inside=4400 gap=10.3421 blocked=0 material=9=4400 top=9=4400 side=0=79,3=4275,4=46
+MOUTH_GAP h=0 t=947 z=-145:-130 sampled=9840 nonpositive=0 min=13.1258 at=(-79.25,-144.75) inside=6600 gap=15.3533 blocked=0 material=9=6600 top=9=6600 side=0=113,3=6416,4=71
+MOUTH_GAP h=0 t=947 z=-130:-105 sampled=16400 nonpositive=0 min=22.7942 at=(-0.25,-129.75) inside=11000 gap=22.7942 blocked=0 material=9=11000 top=9=11000 side=0=193,3=10696,4=111
+MOUTH_GAP h=0 t=947 z=-105:-80 sampled=16400 nonpositive=0 min=35.1978 at=(64.25,-104.75) inside=11000 gap=35.1991 blocked=0 material=9=11000 top=9=11000 side=0=185,3=10698,4=117
+MOUTH_GAP h=0 t=947 z=-80:-55 sampled=16400 nonpositive=0 min=48.6247 at=(17.25,-79.75) inside=11000 gap=48.6247 blocked=0 material=9=11000 top=9=11000 side=0=186,3=10697,4=117
+MOUTH_GAP h=0 t=947 z=-55:-30 sampled=16400 nonpositive=0 min=58.7938 at=(-78.25,-54.75) inside=11000 gap=61.0239 blocked=0 material=9=9832,17=1168 top=9=11000 side=0=192,3=10512,4=296
+MOUTH_GAP h=0 t=947 z=-30:-5 sampled=4669 nonpositive=0 min=71.1911 at=(3.75,-29.75) inside=3197 gap=71.1911 blocked=0 material=2=1359,9=107,17=1731 top=8=485,9=2712 side=0=97,3=3044,4=56
+MOUTH_RAYS h=0 t=889 exact=112 clear=224 unknown=0 different=0
+MOUTH_RAYS h=0 t=884 exact=112 clear=224 unknown=0 different=0
+MOUTH_RAYS h=0 t=899 exact=112 clear=224 unknown=0 different=0
+MOUTH_CONTACT h=2 faces=10134 front=-167.379512 exposed=221563
+MOUTH_RAYS h=2 t=-1 exact=112 clear=224 unknown=0 different=0
+MOUTH_RAYS h=2 t=947 exact=112 clear=224 unknown=0 different=0
+MOUTH_RAYS h=2 t=889 exact=112 clear=224 unknown=0 different=0
+MOUTH_RAYS h=2 t=884 exact=112 clear=224 unknown=0 different=0
+MOUTH_RAYS h=2 t=899 exact=112 clear=224 unknown=0 different=0
+ROOT_TET g=11 t=889 min=0.469141 max=1.596178 weak=0 negative=0 local=30.44,-84.68,-163.50 source=-233,-306,789
+ROOT_GAP g=11 t=889 molarCells=3074 upperCandidates=3073 near=0 tests=0 lowerBound=2.500000 originalPairs=6.658396
+ROOT_TET g=11 t=947 min=0.496860 max=1.564393 weak=0 negative=0 local=-14.03,-84.70,-163.62 source=-274,-316,775
+ROOT_GAP g=11 t=947 molarCells=3074 upperCandidates=42059 near=54 tests=0 lowerBound=2.500000 originalPairs=6.262910
+ROOT_TET g=11 t=884 min=0.387101 max=1.690572 weak=0 negative=0 local=39.21,-84.63,-163.22 source=-225,-304,792
+ROOT_GAP g=11 t=884 molarCells=3074 upperCandidates=100 near=0 tests=0 lowerBound=2.500000 originalPairs=7.835886
+ROOT_TET g=11 t=899 min=0.764789 max=1.203940 weak=0 negative=0 local=84.23,-98.69,-193.08 source=-171,-306,778
+ROOT_GAP g=11 t=899 molarCells=3074 upperCandidates=8274 near=269 tests=117 lowerBound=0.457717 originalPairs=0.457717
+ROOT_TET g=11 t=872 min=0.387101 max=1.690572 weak=0 negative=0 local=39.21,-84.63,-163.22 source=-225,-304,792
+ROOT_GAP g=11 t=872 molarCells=3074 upperCandidates=3746 near=0 tests=0 lowerBound=2.500000 originalPairs=7.835886
+ROOT_TET g=15 t=889 min=0.468526 max=1.596110 weak=0 negative=0 local=-45.86,-84.91,-162.35 source=234,-359,800
+ROOT_GAP g=15 t=889 molarCells=3090 upperCandidates=302 near=0 tests=0 lowerBound=2.500000 originalPairs=6.693407
+ROOT_TET g=15 t=947 min=0.648071 max=1.236101 weak=0 negative=0 local=84.72,-99.87,-191.93 source=349,-397,741
+ROOT_GAP g=15 t=947 molarCells=3090 upperCandidates=13810 near=391 tests=108 lowerBound=2.272313 originalPairs=2.274382
+ROOT_TET g=15 t=884 min=0.387124 max=1.690608 weak=0 negative=0 local=-77.02,-84.91,-163.56 source=204,-353,806
+ROOT_GAP g=15 t=884 molarCells=3090 upperCandidates=0 near=0 tests=0 lowerBound=2.500000 originalPairs=7.873455
+ROOT_TET g=15 t=899 min=0.938658 max=1.050817 weak=0 negative=0 local=-85.13,-100.50,-177.70 source=190,-366,794
+ROOT_GAP g=15 t=899 molarCells=3090 upperCandidates=4718 near=261 tests=60 lowerBound=0.457715 originalPairs=0.457715
