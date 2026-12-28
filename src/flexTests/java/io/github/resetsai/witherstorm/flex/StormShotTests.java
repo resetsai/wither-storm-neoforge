@@ -11,6 +11,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -110,6 +113,59 @@ public final class StormShotTests {
         impacts=0;
     }
 
+    private void cleanDrops() {
+        for (var item:level.getEntitiesOfClass(ItemEntity.class,new AABB(SITE).inflate(20))) item.discard();
+    }
+
+    private void model(GameTestHelper h,Block material,int trial) {
+        boolean wall=material==Blocks.STONE;
+        int n=wall?12:4;
+        var placed=new java.util.ArrayList<BlockPos>();
+        try {
+            for (int x=-n;x<=n;x++) for (int z=0;z<(wall?16:9);z++)
+                for (int y=wall?-12:-2;y<=(wall?12:3);y++) {
+                    if (!wall && (y!=3 && y!= -2 && Math.abs(x)!=4 && z!=0 && z!=8
+                            || z==8 && x==2 && (y== -1 || y==0))) continue;
+                    boolean glass=!wall && Math.abs(x)==4 && (y==0 || y==1) && z>=3 && z<=5;
+                    var state=(glass?Blocks.GLASS:material).defaultBlockState();
+                    var pos=SITE.offset(x,y,z);
+                    h.assertTrue(level.getBlockState(pos).isAir() && level.setBlock(pos,state,18),"Occupied fixture");
+                    placed.add(pos);
+                }
+            var stamp=System.nanoTime();
+            var shot=fire(h,true);
+            long micros=(System.nanoTime()-stamp)/1000;
+            h.assertTrue(shot.exploded(),"No impact on "+material);
+            int broken=0,front=0,roof=0,back=0,deepest=0;
+            int lo=30,hi=-30,minY=30,maxY=-30;
+            for (var pos:placed) {
+                if (!level.getBlockState(pos).isAir()) continue;
+                h.assertTrue(pos.distSqr(SITE)<=12*12,"Out-of-bounds impact");
+                broken++;
+                int z=pos.getZ()-SITE.getZ();
+                if (z==0) {
+                    front++;
+                    lo=Math.min(lo,pos.getX()-SITE.getX());
+                    hi=Math.max(hi,pos.getX()-SITE.getX());
+                    minY=Math.min(minY,pos.getY()-SITE.getY());
+                    maxY=Math.max(maxY,pos.getY()-SITE.getY());
+                }
+                if (!wall && pos.getY()==SITE.getY()+3) roof++;
+                if (!wall && z==8) back++;
+                deepest=Math.max(deepest,z+1);
+            }
+            int drops=level.getEntitiesOfClass(ItemEntity.class,new AABB(SITE).inflate(20)).stream()
+                    .mapToInt(e->e.getItem().getCount()).sum();
+            LogUtils.getLogger().info("SHOT_MODEL material={} n={} broken={}/{} front={} roof={} back={} width={} height={} depth={} drops={} us={}",
+                    material,trial,broken,placed.size(),front,roof,back,hi-lo+1,maxY-minY+1,deepest,drops,micros);
+            h.assertTrue(drops<=broken,"Duplicated drops");
+            h.assertTrue(wall ? broken>300 && deepest>=4 : broken>144 && roof>30,"Too little structural damage");
+        } finally {
+            for (var pos:placed) level.setBlock(pos,Blocks.AIR.defaultBlockState(),18);
+            cleanDrops();
+        }
+    }
+
     private void run(GameTestHelper h) {
         level=h.getLevel();
         h.assertTrue(level.getServer() instanceof GameTestServer,"Dedicated GameTest only");
@@ -130,6 +186,7 @@ public final class StormShotTests {
                     && miss.state()==StormShot.State.EXPIRED && miss.impact()==null
                     && miss.position().equals(AIM.add(0,0,4)),"Air rehearsal overran its target");
             level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
+            h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new AABB(SITE).inflate(20)).isEmpty(),"Stray item");
             controls(h);
             var dry=fire(h,false);
             h.assertTrue(!dry.exploded() && dry.state()==StormShot.State.HIT
@@ -158,6 +215,13 @@ public final class StormShotTests {
             h.assertTrue(live.exploded() && level.getBlockState(SITE).isAir() && pig.getHealth()==pig.getMaxHealth(),
                     "Wall before pig");
             h.assertTrue(impacts==7 && starts==4 && detonations==3,"Events or duplicate");
+            pig.discard();
+            cleanDrops();
+            for (int repeat=0;repeat<3;repeat++) {
+                model(h,Blocks.OAK_PLANKS,repeat);
+                model(h,Blocks.COBBLESTONE,repeat);
+                model(h,Blocks.STONE,repeat);
+            }
         } finally {
             pig.discard();
             NeoForge.EVENT_BUS.unregister(this);

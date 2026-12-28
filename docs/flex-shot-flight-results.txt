@@ -1,0 +1,11 @@
+SHOT_TEST hit=HIT impact=(52904.5, 215.5, 136.0) impacts=7 starts=4 det=3 exploded=true cell=Block{minecraft:air}
+SHOT_MODEL material=Block{minecraft:oak_planks} n=0 broken=243/288 front=54 roof=78 back=27 width=9 height=6 depth=9 drops=17 us=40542
+SHOT_MODEL material=Block{minecraft:cobblestone} n=0 broken=250/288 front=54 roof=77 back=32 width=9 height=6 depth=9 drops=23 us=23574
+SHOT_MODEL material=Block{minecraft:stone} n=0 broken=739/10000 front=143 roof=0 back=0 width=15 height=15 depth=8 drops=69 us=53085
+SHOT_MODEL material=Block{minecraft:oak_planks} n=1 broken=246/288 front=54 roof=76 back=32 width=9 height=6 depth=9 drops=22 us=26054
+SHOT_MODEL material=Block{minecraft:cobblestone} n=1 broken=253/288 front=54 roof=77 back=34 width=9 height=6 depth=9 drops=22 us=23375
+SHOT_MODEL material=Block{minecraft:stone} n=1 broken=729/10000 front=146 roof=0 back=0 width=14 height=15 depth=8 drops=59 us=34836
+SHOT_MODEL material=Block{minecraft:oak_planks} n=2 broken=250/288 front=54 roof=77 back=31 width=9 height=6 depth=9 drops=19 us=21834
+SHOT_MODEL material=Block{minecraft:cobblestone} n=2 broken=247/288 front=54 roof=78 back=30 width=9 height=6 depth=9 drops=26 us=26963
+SHOT_MODEL material=Block{minecraft:stone} n=2 broken=751/10000 front=149 roof=0 back=0 width=15 height=15 depth=8 drops=92 us=37243
+[23:47:08] [Server thread/INFO] [minecraft/GameTestServer]: All 14 required tests passed :)
