@@ -8,9 +8,34 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 
 ## 柔性构建 0.4.0-alpha.1
 
-[![44 格长臂在空中回弯，原版岩石与局部晶核](docs/media/palette/basecurl.jpg)](docs/flex-palette.md)
+[![原稿本体 1∶1 绑定姿态与世界格量尺](docs/media/motion/scale-one.png)](docs/flex-storm-scale.md)
 
 **先试玩**　安装 Java 21、Minecraft 1.21.1、NeoForge 21.1.269。把 `./gradlew -Pflex build` 生成的 `build/flex/libs/witherstorm-0.4.0-alpha.1.jar` 与 [Sable NeoForge 2.0.7](https://modrinth.com/mod/sable/version/vmXpTRHT) 放入同一个测试实例的 mods 目录。多人联机时服务端和客户端匹配同一构建。不要与 0.3.0 同时安装。用新建的允许命令的测试世界，在创造模式选择开阔空域。下列命令逐行执行，每次观察一段时间再发下一条。
+
+### 从整模开始
+
+先用约 94 格高的缩尺看动作。站在原点正南约 65 格、眼睛高度接近 Y=150，向北望。再用末尾倍率 `1` 看高 3,000 格的原稿。两次设置原点时都要站在已加载区域内。
+
+```mcfunction
+/flex storm show ~ 165 ~ 32
+/flex storm demo
+/flex storm show ~ 1650 ~ 1
+/flex storm bind
+/flex storm measure
+/stormruler
+/flex storm idle
+/flex storm stop
+```
+
+[整模排练与授权](docs/flex-stage.md) · [实机量尺](docs/flex-storm-scale.md) · [十三臂根部运动](docs/flex-root-motion.md) · [身躯动作](docs/flex-storm-body.md) · [牵引光线](docs/flex-storm-light.md) · [区块加载与帧时](docs/flex-render-cost.md)
+
+[原稿维度](docs/flex-original-world.md)按需生成 4,293,537,655 个原稿实格所在的区块。主世界按当前动作帧投影表面，不常驻载入全部方块。可以单独授权[触手接触](docs/flex-storm-contact.md)或眼部牵引拆取天然材料，[接住和放回](docs/flex-stage-hand.md)已有独立试验。保持原版天空、雾和地形受光。Sodium 与 Iris 属可选组合，需对照具体版本、光影包和开关状态。
+
+**交互边界**　[近身空间查询](docs/flex-storm-spatial.md)和[有限原格窗口](docs/flex-storm-edits.md)不代表已能站上整座身体、任意挖掘或运行跨体积机器。主世界投影和原稿实格受爆炸影响不同，见 [TNT 实测](docs/flex-explosion-test.md)和[投射物对照](docs/flex-explosion-projectiles.md)。
+
+### 旧工程臂与机房回归
+
+[![44 格长臂在空中回弯，原版岩石与局部晶核](docs/media/palette/basecurl.jpg)](docs/flex-palette.md)
 
 ```mcfunction
 /flex arm ~-8 ~12 ~
