@@ -1,0 +1,36 @@
+import java.security.DigestInputStream
+import java.security.MessageDigest
+
+// User-provided Modrinth LNytGWDc / UjX6dr61. Keep Create and its nested dependencies external.
+def artifact = file(providers.gradleProperty("createLab").get())
+if (!artifact.isFile()) throw new GradleException("Expected -PcreateLab=<path to create-1.21.1-6.0.10.jar>")
+def verify = tasks.register("verifyCreateLab") {
+    inputs.file(artifact)
+    doLast {
+        def sha = MessageDigest.getInstance("SHA-512")
+        artifact.withInputStream { new DigestInputStream(it, sha).transferTo(OutputStream.nullOutputStream()) }
+        if (sha.digest().encodeHex().toString() != "11cc8fc049d2f67f6548c7abfada6b82a3adb5c7ca410a742de04bbca76e03862c518721b88d806f6e6d768a4d68531fdb903a85859b25d1484d550cc7bafd4b")
+            throw new GradleException("Unexpected Create 6.0.10 SHA-512")
+    }
+}
+
+def unpack = tasks.register("unpackCreateLabApi", Sync) {
+    dependsOn verify
+    from(zipTree(artifact))
+    include "META-INF/jarjar/ponder-neoforge-*.jar"
+    into layout.buildDirectory.dir("createLabApi")
+}
+dependencies {
+    implementation files(artifact)
+    compileOnly fileTree(layout.buildDirectory.dir("createLabApi")) {
+        include "**/*.jar"
+        builtBy unpack
+    }
+}
+sourceSets.main.java.srcDir("src/createLab/java")
+tasks.named("processResources") {
+    from("src/sableLab/resources/data/witherstorm/structure/joint.nbt") {
+        into "data/witherstorm_create_lab/structure"
+    }
+}
+tasks.matching { it.name in ["jar", "runClient", "runServer", "runData"] }.configureEach { enabled = false }

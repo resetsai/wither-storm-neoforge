@@ -27,6 +27,7 @@
 | [src/sableLab](src/sableLab) | `-PsableLab` 共用的实验代码。 |
 | [src/showcase](src/showcase) 与 [src/flexShowcase](src/flexShowcase) | `-Pshowcase` 自动化客户端。脚本会执行命令，只用专用测试存档。 |
 | [src/heightProbe](src/heightProbe) | 仅在单独的 `-PheightProbe` 工程测试世界验证极限高度，见[操作指南](docs/flex-height-probe.md)。保持普通工坊和发行 JAR 隔离。 |
+| [src/createLab](src/createLab) | [机械动力专用测试](docs/flex-create-lab.md)借助本地校验过的 Create 6.0.10，只在 `-Pflex -PsableLab -PcreateLab=绝对路径` 中运行。勿把依赖或实验类打进普通 JAR。 |
 | [src/legacy](src/legacy) | `-PlegacyTendril` 历史原型。不要将实体或插层生长方案带入主线。 |
 | [build.gradle](build.gradle) 与 [Sable 依赖](gradle/sable-lab.gradle) | 源集、运行模式、依赖版本与校验。依赖升级要复核 API、哈希和授权。 |
 | [tools](tools) | 离线几何基准，不依赖 Minecraft。 |

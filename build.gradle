@@ -11,11 +11,15 @@ def lab = providers.gradleProperty("sableLab").isPresent()
 def showcase = providers.gradleProperty("showcase").isPresent()
 def flex = providers.gradleProperty("flex").isPresent()
 def guest = flex && showcase && providers.gradleProperty("showcaseGuest").isPresent()
+def createLab = providers.gradleProperty("createLab").isPresent()
+if (createLab && (!flex || !lab || showcase))
+    throw new GradleException("-PcreateLab=<jar> requires -Pflex -PsableLab without -Pshowcase")
 def heightProbe = providers.gradleProperty("heightProbe").isPresent()
 if (heightProbe && (!flex || !lab || !showcase || guest))
     throw new GradleException("-PheightProbe requires -Pflex -PsableLab -Pshowcase on an isolated host")
 if (legacy && flex) throw new GradleException("Select only one of -Pflex and -PlegacyTendril")
 def profile = (legacy ? "legacy" : flex ? "flex" : "blocks") + (lab ? "-lab" : "") + (showcase ? "-showcase" : "") + (guest ? "-guest" : "")
+if (createLab) profile += "-create"
 if (heightProbe) profile += "-height"
 layout.buildDirectory.set(file("build/" + profile))
 if (heightProbe) {
@@ -33,6 +37,7 @@ if (legacy) {
     sourceSets.main.resources.setSrcDirs(["src/legacy/resources"])
     if (lab) sourceSets.main.java.srcDir("src/legacy/lab")
 }
+if (createLab) apply from: "gradle/create-lab.gradle"
 if (!legacy || lab) apply from: "gradle/sable-lab.gradle"
 if (lab) {
     sourceSets.main.java.srcDir("src/sableLab/java")
@@ -140,8 +145,8 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
-            gameDirectory = project.file(legacy ? "run/gametest-legacy" : flex ? "run/gametest-flex" : "run/gametest-blocks")
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            gameDirectory = project.file(createLab ? "run/gametest-create" : legacy ? "run/gametest-legacy" : flex ? "run/gametest-flex" : "run/gametest-blocks")
+            systemProperty 'neoforge.enabledGameTestNamespaces', createLab ? "witherstorm_create_lab" : project.mod_id
         }
 
         data {

@@ -1,0 +1,12 @@
+Enabled Gametest Namespaces: [witherstorm_create_lab]
+Running test batch 'defaultBatch:0' (1 tests)...
+FLEX_CREATE_PLACED x=2..40 seams=3/4,19/20,35/36 chunks=4 vault=35..37
+FLEX_CREATE_STATIC motor=16.0 output=16.0 slots=60 width=1 length=3
+FLEX_CREATE_REVERSE motor=16.0 output=-16.0 yaw=22.452690109368884
+FLEX_CREATE_GAP before=16.0 after=0.0 yaw=36.994013705773305
+FLEX_CREATE_SLEEP output=16.0 vault=17 controls=5
+FLEX_CREATE_RELOAD unloaded=4 motorReplaced=true vaultReplaced=true output=16.0 diamonds=17
+FLEX_CREATE_SPLIT slots=20/20 diamonds=17 yaw=67.10733414306749
+FLEX_CREATE_REFORMED slots=60 diamonds=17 yaw=75.76847208919193
+FLEX_CREATE_OK motor=16.0 output=16.0 samples=241 controls=[3, 5, 9] yaw=87.95206079607543 projectedTravel=26.953308044990333 slots=60 extracted=17 left=0 loose=0
+All 1 required tests passed :)
