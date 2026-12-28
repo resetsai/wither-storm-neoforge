@@ -1,0 +1,20 @@
+# 1.21.1 21.1.269 Sable 2.0.7 · 生存客户端，menu 为旧探针的 ChestMenu 判断，熔炉由 FLEX_OPEN slots=3 及 UI 验证。
+FLEX_PLACE v=1616 local=4, 1, 2 item=Block{minecraft:furnace}[facing=south,lit=false] remaining=0
+FLEX_AUDIT step=19 id=64679646-c972-492b-904b-c5561897fc39 v=1659 angle=-0.0 player=Dev feet=(84.49999999958833, 119.00010125840575, 163.46) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+FLEX_OPEN v=1665 local=4, 1, 2 menu=OptionalInt[1] slots=3
+[showcase] 118 shot ovengui
+FLEX_AUDIT step=20 id=64679646-c972-492b-904b-c5561897fc39 v=1680 angle=-0.0 player=Dev feet=(84.49999999958833, 119.00010125840575, 163.46) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+[System] [CHAT] Replaced a slot at 16, 111, 2 with [Raw Gold]
+[System] [CHAT] Replaced a slot at 16, 111, 2 with [Coal]
+FLEX_AUDIT step=21 id=64679646-c972-492b-904b-c5561897fc39 v=2034 angle=-4.087239342010376 player=Dev feet=(84.49660644654517, 119.00006535812314, 163.47415295965763) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+[showcase] 125 shot ovenwarm
+[showcase] 128 shot ovendone
+FLEX_AUDIT step=22 id=64679646-c972-492b-904b-c5561897fc39 v=2167 angle=7.100771724948986 player=Dev feet=(84.50693346469576, 119.00041670259105, 163.42796277095843) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+[showcase] 129 smelted
+FLEX_AUDIT step=23 id=64679646-c972-492b-904b-c5561897fc39 v=2201 angle=-0.7829629734164131 player=Dev feet=(84.5009814678505, 119.0001509703082, 163.45459966136397) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+[showcase] 132 shot ovenempty
+[showcase] 135 shot ovenburn
+FLEX_AUDIT step=24 id=64679646-c972-492b-904b-c5561897fc39 v=2235 angle=-7.682640710459051 player=Dev feet=(84.49289274073811, 119.00001966357677, 163.49085920802423) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+[System] [CHAT] Found 1 matching item(s) on player Dev
+[System] [CHAT] 16, 111, 2 has the following block data: []
+[System] [CHAT] Dev has 1 experience points

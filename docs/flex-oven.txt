@@ -1,0 +1,57 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+origin 80 118 160
+cam 34 19 39 21 1 3
+wait 60
+/flex arm 80 118 160
+wait 105
+/gamemode survival
+hud on
+fov 80
+trace off
+track off
+/flex wave 0
+wait 210
+/gamerule sendCommandFeedback true
+/flex status
+feet 84.50 119.06 163.46 180 19
+/item replace entity @s hotbar.0 with furnace
+select 0
+track 4.5 .996 2.45
+wait 15
+audit
+use
+wait 15
+track 4.5 1.55 2.5
+select 7
+wait 12
+audit
+shot beforeoven
+use
+wait 12
+shot ovengui
+audit
+/flex sway 8
+/execute in witherstorm:workshop run item replace block 16 111 2 container.0 with minecraft:raw_gold 1
+/execute in witherstorm:workshop run item replace block 16 111 2 container.1 with minecraft:coal 1
+wait 91
+audit
+shot ovenwarm
+wait 125
+audit
+shot ovendone
+smelted
+wait 19
+audit
+shot ovenempty
+close
+wait 15
+shot ovenburn
+audit
+/clear @s minecraft:gold_ingot 0
+/execute in witherstorm:workshop run data get block 16 111 2 Items
+/experience query @s points

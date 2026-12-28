@@ -77,6 +77,10 @@ public final class RouteHarness {
                     rig.pose().yaw(),p.getGameProfile().getName(),p.position(),p.onGround(),wall,cargo,chest,
                     p.getInventory().countItem(Items.DIAMOND),p.getInventory().countItem(Items.DEEPSLATE_BRICKS),
                     p.containerMenu instanceof ChestMenu,hit == null ? "miss" : hit.pos().toShortString());
+            if (p.containerMenu instanceof net.minecraft.world.inventory.FurnaceMenu oven)
+                LogUtils.getLogger().info("FLEX_OVEN step={} in={} fuel={} output={} gold={} xp={}",n,
+                        oven.getSlot(0).getItem(), oven.getSlot(1).getItem(), oven.getSlot(2).getItem(),
+                        p.getInventory().countItem(Items.GOLD_INGOT),p.totalExperience);
             LogUtils.getLogger().info("FLEX_STATE step={} status={} tip={} growth={}",n,rig.status(),
                     rig.projected().map.project(rig.arm() ? 44 : 12,.5,3),rig.growth.status());
         });

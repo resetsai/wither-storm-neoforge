@@ -128,7 +128,8 @@ public final class ShowcaseDirector {
             walkLeft = 0;
             delay = 7;
         }
-        if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen)) return;
+        if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen)
+                && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.FurnaceScreen)) return;
         if (!setupQueued) {
             setupQueued = true;
             delay = 80;
@@ -238,6 +239,14 @@ public final class ShowcaseDirector {
                     if (down) net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
                 }
                 case "jump" -> mc.options.keyJump.setDown(args[1].equals("on"));
+                case "smelted" -> {
+                    if (mc.gameMode != null && mc.player.containerMenu instanceof net.minecraft.world.inventory.FurnaceMenu menu) {
+                        var result = menu.getSlot(2);
+                        if (result.hasItem())
+                            mc.gameMode.handleInventoryMouseClick(menu.containerId, result.index, 0,
+                                    net.minecraft.world.inventory.ClickType.QUICK_MOVE, mc.player);
+                    }
+                }
                 case "sneak" -> mc.options.keyShift.setDown(args[1].equals("on"));
                 case "take" -> {
                     if (mc.gameMode != null && mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu) {
