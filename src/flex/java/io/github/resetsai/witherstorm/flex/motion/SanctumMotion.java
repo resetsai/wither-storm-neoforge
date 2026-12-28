@@ -87,17 +87,46 @@ final class SanctumMotion {
         int side=g%2==0?1:-1;
         double guard=action.sanctum(g,Beat.GUARD);
         double attack=action.sanctum(g,Beat.BITE)+.79*action.sanctum(g,Beat.SWEEP);
-        double drift=.035*Math.sin(tick*(2*Math.PI/431)+g);
+        // Uneven stroke durations, with continuous rate at the boundaries.
+        // Delay the far guards until the watchers on the chosen side have moved.
+        double course=tick/tr.period+tr.shift;
+        long cycle=(long)Math.floor(course);
+        // Start with an unopposed extension before taking up duties.
+        // Clocks seeking directly into a later act need no warm-up.
+        double free=ArmPath.smooth((Math.abs(tick)/tr.period-1)/.75);
+        double initial=.035*Math.sin(tick*(2*Math.PI/431)+g);
+        double drift=(1-free)*initial+free*.18*(mix(StormRhythm.noise(41*cycle+3*g),
+                StormRhythm.noise(41*(cycle+1)+3*g),course-cycle)-.5);
+        var intent=StormAttention.at(tick-21-5*(g-16));
+        double focus=free*intent.focus(), reply=free*intent.reply();
+        boolean near=side==intent.side();
         for (int i=p.root()+1;i<p.size();i++) {
             double u=(.5*(p.s(i-1)+p.s(i))-r)/(1-r);
             double w=ArmPath.smooth(u/.38);
-            double phase=tick/tr.period+tr.shift-.056*u*(.55+.45*u)+drift;
+            double phase=course-.056*u*(.55+.45*u)+drift;
             phase-=Math.floor(phase);
             double a=tr.high.value(u), b=tr.reach.value(u), c=tr.down.value(u), d=tr.fold.value(u);
             double amount=phase<.26 ? mix(a,b,phase/.26)
                     :phase<.45 ? mix(b,c,(phase-.26)/.19)
                     :phase<.68 ? mix(c,d,(phase-.45)/.23)
                     :mix(d,a,(phase-.68)/.32);
+            // Use convex combinations of the existing safe guard postures.
+            // Early watchers open a lane. The other side holds or curls in.
+            double direction=switch (intent.act()) {
+                case REST -> .65*c+.35*d;
+                case INVESTIGATE -> near ? b : .53*c+.47*d;
+                case HORIZON -> near ? a : .55*b+.45*c;
+                case RECHECK -> near ? .62*b+.38*c : d;
+                case HANDOFF -> near ? b : c;
+                case SHELTER -> g==20 ? c : d;
+            };
+            double participation=switch (intent.act()) {
+                case REST -> .92;
+                case SHELTER -> g==20 ? .62 : .87;
+                default -> near ? .72 : .34;
+            };
+            amount+=participation*focus*(direction-amount);
+            amount+=reply*(near ? .41*(c-amount) : .59*(b-amount));
             amount+=guard*(d-amount)+attack*(c-amount);
             double length=p.segment(i);
             var step=next[i].set(p.point(i)).sub(p.point(i-1));
