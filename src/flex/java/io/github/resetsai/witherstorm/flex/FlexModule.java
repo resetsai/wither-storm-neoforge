@@ -9,6 +9,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class FlexModule {
     public FlexModule(IEventBus modBus) {
         ShellBlocks.register(modBus);
+        StormGenerator.register(modBus);
         modBus.addListener(FlexModule::mining);
     }
 
