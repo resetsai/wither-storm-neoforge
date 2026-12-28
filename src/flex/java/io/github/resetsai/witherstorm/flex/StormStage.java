@@ -26,6 +26,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -38,9 +40,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** A single creative-mode block volume. Cue playback alone never grants terrain privileges. */
 final class StormStage extends SavedData {
-    private static final String FILE="witherstorm_stage";
-    private static final Factory<StormStage> FACTORY=new Factory<>(StormStage::new,StormStage::read);
+    static final String FILE="witherstorm_stage";
+    static final Factory<StormStage> FACTORY=new Factory<>(StormStage::new,StormStage::read);
     private UUID id=UUID.randomUUID();
+    private StormPolicy policy=new StormPolicy(id,null);
     private BlockPos origin=BlockPos.ZERO;
     private int divisor=1;
     private long epoch;
@@ -56,6 +59,35 @@ final class StormStage extends SavedData {
     private StormWork work() {
         if (work==null) work=new StormWork(id);
         return work;
+    }
+
+    static boolean canTarget(ServerLevel world,LivingEntity target) {
+        if (target==null || target.level()!=world || world!=world.getServer().overworld()) return false;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        return stage!=null && stage.mode==StormPacket.Mode.LIVE && stage.policy.allows(stage.id,target);
+    }
+
+    static double huntRange(ServerLevel world) {
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        return stage!=null && stage.mode==StormPacket.Mode.LIVE?stage.policy.range():0;
+    }
+
+    static String configure(CommandSourceStack src,boolean adminOnly,java.util.function.Consumer<StormPolicy> edit) {
+        var world=src.getServer().overworld();
+        require(src.getLevel()==world,"请在主世界管理风暴");
+        return select(world,null).apply(src,adminOnly,edit);
+    }
+
+    private String apply(CommandSourceStack src,boolean adminOnly,java.util.function.Consumer<StormPolicy> edit) {
+        var actor=src.getPlayer();
+        require(mode!=StormPacket.Mode.STOP,"请先放置整模");
+        require(StormConfig.admin(src) || !adminOnly && actor!=null && policy.manages(id,actor.getUUID()),
+                "只有管理员或这座风暴的受托人可以修改配置");
+        if (edit!=null) {
+            edit.accept(policy);
+            setDirty();
+        }
+        return policy.status();
     }
 
     static StageHand hand(ServerLevel world) {
@@ -89,7 +121,7 @@ final class StormStage extends SavedData {
         }
     }
 
-    private static StormStage read(CompoundTag tag,HolderLookup.Provider access) {
+    static StormStage read(CompoundTag tag,HolderLookup.Provider access) {
         var stage=new StormStage();
         if (tag.getInt("Format")!=1) throw new IllegalArgumentException("Invalid volume stage");
         stage.id=tag.getUUID("Id");
@@ -97,6 +129,7 @@ final class StormStage extends SavedData {
         stage.divisor=tag.getInt("Divisor");
         if (stage.divisor<1 || stage.divisor>128) throw new IllegalArgumentException("Invalid display scale");
         stage.mode=StormPacket.Mode.valueOf(tag.getString("Mode"));
+        stage.policy=stage.mode==StormPacket.Mode.STOP?new StormPolicy(stage.id,null):StormPolicy.load(stage.id,tag);
         stage.epoch=Math.max(0,tag.getLong("Epoch"));
         // A live command, an operator and a permission to dig are not restored on startup.
         return stage;
@@ -108,6 +141,7 @@ final class StormStage extends SavedData {
         tag.putInt("Divisor",divisor);
         tag.putString("Mode",mode.name());
         tag.putLong("Epoch",epoch);
+        tag.put("Targeting",policy.save());
         return tag;
     }
 
@@ -151,6 +185,7 @@ final class StormStage extends SavedData {
     private void stop(ServerLevel world) {
         StormSupport.reset(world);
         mode=StormPacket.Mode.STOP;
+        policy=new StormPolicy(id,null);
         reset(world);
         changed();
         publish(world,packet(world.getGameTime()));
@@ -358,9 +393,29 @@ final class StormStage extends SavedData {
         } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
     }
 
+    private static int spawn(com.mojang.brigadier.context.CommandContext<CommandSourceStack> c,int divisor)
+            throws CommandSyntaxException {
+        var src=c.getSource();
+        var pos=BlockPosArgument.getBlockPos(c,"origin");
+        var manager=EntityArgument.getPlayer(c,"manager");
+        try {
+            var stage=select(operator(src).serverLevel(),pos);
+            require(stage.mode==StormPacket.Mode.STOP,"已有活动风暴，转交请用 /stormconfig manager");
+            var rules=new StormPolicy(stage.id,manager.getUUID());
+            if (run(src,pos,divisor,"spawn",null,0,0,0,-1)==0) return 0;
+            stage.policy=rules;
+            stage.setDirty();
+            src.sendSuccess(()->Component.literal("管理玩家 "+manager.getGameProfile().getName()+" · "+rules.status()),false);
+            return 1;
+        } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
+    }
+
     static LiteralArgumentBuilder<CommandSourceStack> command() {
         var root=literal("storm");
         root.then(StormWindow.command(world->select(world,null).work()));
+        root.then(literal("spawn").then(argument("origin",BlockPosArgument.blockPos())
+                .then(argument("manager",EntityArgument.player()).executes(c->spawn(c,1))
+                        .then(argument("divisor",integer(1,128)).executes(c->spawn(c,getInteger(c,"divisor")))))));
         root.then(literal("show").then(argument("origin",BlockPosArgument.blockPos())
                 .executes(c->run(c.getSource(),BlockPosArgument.getBlockPos(c,"origin"),1,"show",null,0,0,0,-1))
                 .then(argument("divisor",integer(1,128)).executes(c->run(c.getSource(),
