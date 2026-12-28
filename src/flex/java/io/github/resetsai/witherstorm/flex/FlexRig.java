@@ -24,10 +24,16 @@ final class FlexRig extends SavedData {
     final Landings landings = new Landings();
     private long version;
     private boolean installed, sleeping;
+    private final boolean arm;
+    final GrowthLedger growth = new GrowthLedger();
+    final Grip grip = new Grip();
+    private Connectivity links;
     // A one-shot, in-memory capability. A deserialized record is never authorized to rebuild a machine.
     private boolean fresh;
     private int bend, pitch, shift, sway;
     private double phase;
+    private int extend;
+    private double stretch = 1;
     private double angle, inclination, offset;
     private GridLease lease;
     private SableMotor motor;
@@ -40,7 +46,10 @@ final class FlexRig extends SavedData {
     private String error;
     private int waiting;
 
-    FlexRig(UUID id, BlockPos anchor, BlockPos origin) {
+    FlexRig(UUID id, BlockPos anchor, BlockPos origin) { this(id,anchor,origin,false); }
+
+    FlexRig(UUID id, BlockPos anchor, BlockPos origin, boolean arm) {
+        this.arm = arm;
         this.id = id;
         this.anchor = anchor.immutable();
         this.origin = origin.immutable();
@@ -51,12 +60,14 @@ final class FlexRig extends SavedData {
         return world.getDataStorage().get(FACTORY, FILE);
     }
 
-    static FlexRig build(ServerLevel world, BlockPos anchor) {
+    static FlexRig build(ServerLevel world, BlockPos anchor) { return build(world,anchor,false); }
+
+    static FlexRig build(ServerLevel world, BlockPos anchor, boolean arm) {
         if (world.getServer().overworld() != world || world.getServer().getLevel(Workshop.KEY) == null)
             throw new IllegalStateException("请在主世界创建，确认工作区维度可用");
         if (find(world) != null) throw new IllegalStateException("已有结构，不能覆盖原有方块");
-        Workshop.requireClear(world, anchor);
-        var rig = new FlexRig(UUID.randomUUID(), anchor, Workshop.ORIGIN);
+        Workshop.requireClear(world, anchor, arm);
+        var rig = new FlexRig(UUID.randomUUID(), anchor, Workshop.ORIGIN, arm);
         world.getDataStorage().set(FILE, rig);
         rig.setDirty();
         return rig;
@@ -65,27 +76,31 @@ final class FlexRig extends SavedData {
     static FlexRig read(CompoundTag tag, HolderLookup.Provider access) {
         if (tag.getInt("Format") != 1 || !tag.hasUUID("Id") || !tag.contains("Origin") || !tag.contains("Anchor"))
             throw new IllegalArgumentException("Invalid flexible structure header");
-        var rig = new FlexRig(tag.getUUID("Id"), BlockPos.of(tag.getLong("Anchor")), BlockPos.of(tag.getLong("Origin")));
+        var rig = new FlexRig(tag.getUUID("Id"), BlockPos.of(tag.getLong("Anchor")), BlockPos.of(tag.getLong("Origin")),tag.getBoolean("Arm"));
+        rig.growth.read(tag.getCompound("Growth"));
+        rig.extend = Mth.clamp(tag.getInt("Extend"),0,12);
+        rig.stretch = Mth.clamp(tag.getDouble("Stretch"),1,1.12);
         rig.fresh = false;
         rig.installed = tag.getBoolean("Installed");
         rig.sleeping = tag.getBoolean("Sleeping");
         rig.version = tag.getLong("Version");
         rig.revision = tag.getLong("Revision");
-        rig.bend = Mth.clamp(tag.getInt("Bend"), -32, 32);
-        rig.pitch = Mth.clamp(tag.getInt("Pitch"), -14, 14);
+        int yaw = rig.maxYaw(), pitch = rig.maxPitch();
+        rig.bend = Mth.clamp(tag.getInt("Bend"), -yaw, yaw);
+        rig.pitch = Mth.clamp(tag.getInt("Pitch"), -pitch, pitch);
         rig.shift = Mth.clamp(tag.getInt("Shift"), -3, 3);
-        rig.sway = Mth.clamp(tag.getInt("Sway"),0,32);
+        rig.sway = Mth.clamp(tag.getInt("Sway"),0,yaw);
         rig.phase = tag.getDouble("Phase");
         if (!Double.isFinite(rig.phase)) rig.phase = 0;
-        rig.angle = Mth.clamp(tag.getDouble("Angle"), -32, 32);
-        rig.inclination = Mth.clamp(tag.getDouble("Inclination"), -14, 14);
+        rig.angle = Mth.clamp(tag.getDouble("Angle"), -yaw, yaw);
+        rig.inclination = Mth.clamp(tag.getDouble("Inclination"), -pitch, pitch);
         rig.offset = Mth.clamp(tag.getDouble("Offset"), -3, 3);
         if (tag.contains("SafePose")) {
             rig.lastSafe = PoseSample.read(tag.getCompound("SafePose"));
             if (rig.lastSafe.start().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(rig.anchor)) > 64
-                    || !Lattice.workshop(rig.lastSafe).safe()) throw new IllegalArgumentException("Invalid stored reference pose");
+                    || !Lattice.workshop(rig.lastSafe,rig.arm).safe()) throw new IllegalArgumentException("Invalid stored reference pose");
         }
-        if (!rig.installed || !Double.isFinite(rig.angle + rig.inclination + rig.offset)) {
+        if (!rig.installed || !Double.isFinite(rig.angle + rig.inclination + rig.offset + rig.stretch)) {
             rig.sleeping = true;
             rig.error = "未完成装配或存储异常，保留原始区块";
         }
@@ -95,6 +110,10 @@ final class FlexRig extends SavedData {
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider access) {
         tag.putInt("Format", 1);
         tag.putUUID("Id", id);
+        tag.putBoolean("Arm",arm);
+        tag.put("Growth",growth.save());
+        tag.putInt("Extend",extend);
+        tag.putDouble("Stretch",stretch);
         tag.putLong("Anchor", anchor.asLong());
         tag.putLong("Origin", origin.asLong());
         tag.putBoolean("Installed", installed);
@@ -114,32 +133,48 @@ final class FlexRig extends SavedData {
     }
 
     UUID id() { return id; }
+    boolean arm() { return arm; }
+    boolean contains(BlockPos p) { return Workshop.contains(p,arm); }
+    Connectivity connectivity() { return links; }
     BlockPos anchor() { return anchor; }
     BlockPos origin() { return origin; }
     long version() { return version; }
     PoseSample pose() { return pose; }
     ProjectedGrid projected() { return projected; }
     long revision() { return revision; }
-    boolean active() { return !sleeping && projected != null && motor != null && lease != null; }
+    boolean active() { return !sleeping && projected != null && lease != null && links != null && (motor != null || !links.driveable()); }
     boolean ownsResources() { return lease != null || motor != null; }
     Object activation() { return lease; }
     String obstacle() { return obstacle; }
     boolean canRestore() { return installed && !sleeping && error == null; }
 
+    private int maxYaw() { return arm ? 120 : 32; }
+    private int maxPitch() { return arm ? 42 : 14; }
+
     void setTarget(String action, int n) {
         if (!active()) throw new IllegalStateException("当前结构尚未就绪或已休眠");
         obstacle = null;
         blockedTicks = 0;
+        if (Math.abs(n) > switch (action) {
+            case "bend", "sway" -> maxYaw();
+            case "pitch" -> maxPitch();
+            default -> Integer.MAX_VALUE;
+        }) throw new IllegalStateException("当前结构角度上限为偏航 " + maxYaw() + "°、俯仰 " + maxPitch() + "°");
+        if (action.equals("bend") || action.equals("sway") || action.equals("pitch")) extend = 0;
         switch (action) {
+            case "extend" -> {
+                extend = Mth.clamp(n,0,12);
+                if (extend > 0) sway = pitch = bend = 0;
+            }
             case "bend" -> {
                 sway = 0;
-                bend = Mth.clamp(n,-32,32);
+                bend = n;
             }
             case "sway" -> {
-                sway = Mth.clamp(n,0,32);
+                sway = Math.max(0,n);
                 bend = 0;
             }
-            case "pitch" -> pitch = Mth.clamp(n, -14, 14);
+            case "pitch" -> pitch = n;
             case "shift" -> shift = Mth.clamp(n, -3, 3);
             default -> throw new IllegalArgumentException("Unknown motor " + action);
         }
@@ -161,6 +196,7 @@ final class FlexRig extends SavedData {
 
     /** Called on explicit sleep, observation range exit, dimension loss and server shutdown. */
     void release() {
+        grip.clear();
         actions.release();
         observers.reset(this);
         pose = null;
@@ -190,7 +226,7 @@ final class FlexRig extends SavedData {
             release();
             return;
         }
-        if (lease == null) lease = new GridLease(grid, id, origin);
+        if (lease == null) lease = new GridLease(grid, id, origin, arm);
         if (!lease.ready()) {
             if (pose != null) release();
             else if (++waiting > 300) throw new IllegalStateException("等待工作区区块更新超时");
@@ -199,33 +235,59 @@ final class FlexRig extends SavedData {
         if (!installed) {
             if (!fresh) throw new IllegalStateException("拒绝重建丢失的机器");
             fresh = false;
-            Workshop.install(grid, origin);
+            Workshop.install(grid, origin, arm);
             installed = true;
             setDirty();
             LogUtils.getLogger().info("FLEX_INSTALL id={} dim={} origin={}", id, grid.dimension().location(), origin.toShortString());
         }
-        if (motor == null) {
-            motor = new SableMotor(world, anchor, angle, inclination, offset);
-            LogUtils.getLogger().info("FLEX_WAKE id={} origin={} pose={} tickets={} wait={}",
-                    id, origin.toShortString(), version, lease.size(), waiting);
-        }
-        if (sway > 0) phase = (phase+Math.min(.035,.75/sway)) % (Math.PI*2);
-        angle += Mth.clamp((sway == 0 ? bend : sway*Math.sin(phase)) - angle, -.8, .8);
-        inclination += Mth.clamp(pitch - inclination, -.35, .35);
-        offset += Mth.clamp(shift - offset, -.05, .05);
-        var proposed = motor.advance(angle, inclination, offset, 1);
-        var candidate = Lattice.workshop(proposed);
         var previous = projected == null ? null : projected.cells;
-        var current = CellGrid.capture(grid, origin, previous);
-        if (current != previous) revision++;
+        var current = CellGrid.capture(grid, origin, previous, arm);
+        if (current != previous) {
+            revision++;
+            links = Connectivity.analyze(current,arm);
+            if (motor != null && !motor.matches(links)) {
+                motor.close();
+                motor = null;
+            }
+        }
         var from = previous == current ? projected : lastSafe == null ? null
-                : new ProjectedGrid(current,Lattice.workshop(lastSafe));
+                : new ProjectedGrid(current,Lattice.workshop(lastSafe,arm));
+        if (!links.driveable()) {
+            if (from == null) throw new IllegalStateException("缺少安全的断开姿势");
+            if (obstacle == null || !obstacle.equals("承重断开"))
+                LogUtils.getLogger().info("FLEX_DISCONNECT id={} v={} {}",id,version,links.status());
+            // Preserve all grid addresses and the last accepted pose, including independent inventories.
+            obstacle = "承重断开";
+            projected = from;
+            pose = lastSafe;
+            publish(world,previous,current);
+            return;
+        }
+        if (motor == null) {
+            motor = new SableMotor(world, anchor, angle, inclination, offset, arm, links);
+            LogUtils.getLogger().info("FLEX_{} id={} origin={} pose={} tickets={} wait={} mass={}/{}/{}",
+                    previous == null ? "WAKE" : "REWEIGH",id,origin.toShortString(),version,lease.size(),waiting,
+                    links.sectionMass(0),links.sectionMass(1),links.sectionMass(2));
+        }
+        // Uncoil first. A new bend takes priority and retracts the existing material before turning.
+        boolean retracted = stretch <= 1.000001;
+        if (sway > 0 && retracted) phase = (phase+Math.min(.035,(arm ? .36 : .75)/sway)) % (Math.PI*2);
+        double speed = arm ? .38 : .8;
+        double destination = retracted ? (sway == 0 ? bend : sway*Math.sin(phase)) : 0;
+        angle += Mth.clamp(destination - angle, -speed, speed);
+        inclination += Mth.clamp((retracted ? pitch : 0) - inclination, -.35, .35);
+        offset += Mth.clamp(shift - offset, -.05, .05);
+        if (extend == 0 || lastSafe != null && Math.abs(angle) < .01 && Math.abs(inclination) < .01
+                && lastSafe.straight())
+            stretch += Mth.clamp((1+.01*extend) - stretch,-.0025,.0025);
+        var proposed = motor.advance(angle, inclination, offset, stretch);
+        var candidate = Lattice.workshop(proposed,arm);
         if (from == null) Lattice.accept(null,candidate);
         else {
             // A motor can run ahead during a blockage. Consume the backlog in bounded, tested steps.
             for (int i = 0; i < 10 && !from.map.withinStep(candidate,.22); i++) {
                 proposed = lastSafe.interpolate(proposed,.5);
-                candidate = Lattice.workshop(proposed);
+                candidate = Lattice.workshop(proposed,arm);
             }
         }
         var next = new ProjectedGrid(current,candidate);
@@ -245,6 +307,11 @@ final class FlexRig extends SavedData {
             pose = lastSafe;
             if (++blockedTicks == 4 && denied.equals("形变预算")) sway = bend = pitch = 0;
         }
+        publish(world,previous,current);
+    }
+
+    private void publish(ServerLevel world,CellGrid previous,CellGrid current) {
+        grip.tick(this, world);
         if (previous != current) recent.clear();
         recent.addFirst(projected);
         if (recent.size() > 4) recent.removeLast();
@@ -264,6 +331,8 @@ final class FlexRig extends SavedData {
         return String.format(Locale.ROOT, "%s · 工作区 %s · v%d · %s · %d 张票 · 实测偏航 %.2f°",
                 id, origin.toShortString(), version, error != null ? error : active() ? "运行" : sleeping ? "休眠" : "等待区块",
                 lease == null ? 0 : lease.size(), pose != null ? pose.yaw() : 0.0)
-                + (obstacle == null ? "" : " · 受阻 " + obstacle);
+                + (pose == null ? "" : String.format(Locale.ROOT," · 长度 %.1f%%",pose.stretch()*100))
+                + (obstacle == null ? "" : " · 受阻 " + obstacle)
+                + (links == null ? "" : " · " + links.status()) + (arm ? " · " + grip.status() : "");
     }
 }

@@ -1,0 +1,122 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 11000
+/weather clear
+origin 80 118 160
+cam 34 19 39 21 1 3
+wait 60
+/flex arm 80 118 160
+wait 110
+fov 43
+wait 10
+shot armrest
+cam 50 6 7 28 1 2.8
+fov 62
+wait 14
+shot armfork
+cam 40 14 29 18 2 -2
+fov 48
+/flex bend 70
+wait 102
+shot armmid
+wait 136
+shot armcurve
+cam 38 38 12 20 1 -6
+fov 53
+wait 15
+shot armover
+cam 23 14 -34 22 1 -6
+fov 58
+wait 22
+shot armend
+/flex status
+audit
+cam 26 33 20 17 2 -7
+fov 48
+wait 13
+shot arcturn
+/flex bend 112
+wait 150
+audit
+shot arccurl
+cam 38 25 -15 13 3 -12
+fov 54
+wait 14
+shot archigh
+/flex pitch 9
+wait 80
+audit
+shot archigher
+/time set 13200
+wait 30
+shot arctwilight
+cam 15 34 25 18 2 -6
+fov 55
+/flexperf start arm680
+/flex extend 12
+wait 100
+audit
+shot armuncoil
+wait 215
+audit
+shot armlength
+wait 130
+audit
+shot armstraight
+/flex extend 0
+/time set 3000
+wait 155
+/flexperf stop
+audit
+cam 48.5 5.5 5 42.3 1 3
+fov 38
+wait 25
+shot gripper
+/summon minecraft:item 122.5 119.85 163.37 {Item:{id:"minecraft:emerald",count:5},Motion:[0.0d,0.0d,0.116d],PickupDelay:40}
+wait 38
+shot gripin
+/flex grip
+wait 12
+/flex pitch 19
+wait 25
+shot gripup
+/flex drop
+wait 12
+shot gripfree
+wait 60
+/flex pitch 0
+wait 75
+audit
+/gamerule sendCommandFeedback true
+/flex reserve 44 0 2 44 2 2
+/setblock 127 119 165 minecraft:stone
+cam 47.5 3.8 8.5 47.5 1.5 5.5
+fov 66
+wait 25
+shot growstone
+/flex absorb 127 119 165
+wait 20
+shot growempty
+/execute if block 127 119 165 minecraft:air in witherstorm:workshop if block 56 110 3 minecraft:stone if block 56 110 2 minecraft:air in minecraft:overworld run flex status
+/flex growth
+/gamerule sendCommandFeedback false
+cam 48.5 4 6 42 1 3
+fov 43
+wait 18
+shot growtip
+/flex bend -65
+wait 180
+audit
+cam 38 25 15 24 2 11
+fov 57
+wait 19
+shot growcurve
+cam 36 27 -12 19 2 12
+fov 48
+wait 16
+shot growfront
+audit
+wait 9
+quit

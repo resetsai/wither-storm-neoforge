@@ -1,0 +1,122 @@
+package io.github.resetsai.witherstorm.flex;
+
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Conservative admission policy for a single operator-requested transfer. */
+final class GrowthRules {
+    static final Set<Block> MATERIALS = Set.of(Blocks.STONE, Blocks.COBBLESTONE, Blocks.ANDESITE,
+            Blocks.GRANITE, Blocks.DIRT);
+
+    static int first(FlexRig rig) { return rig.arm() ? 44 : 12; }
+    static int last(FlexRig rig) { return rig.arm() ? 47 : 14; }
+
+    static boolean slot(FlexRig rig, BlockPos p) {
+        return p.getY() == 0 && p.getZ() >= 2 && p.getZ() <= 3
+                && p.getX() >= first(rig) && p.getX() <= last(rig);
+    }
+
+    static void require(boolean valid, String reason) {
+        if (!valid) throw new IllegalStateException(reason);
+    }
+
+    static void active(VolumeAccess ctx) {
+        require(ctx.live() && ctx.player().hasPermissions(2) && ctx.world().getServer().isSameThread(),
+                "需要已激活的结构和有建造权限的管理员");
+        require(!ctx.world().noSave && !ctx.grid().noSave, "世界停止保存期间暂停吸附");
+    }
+
+    static void sourceAccess(VolumeAccess ctx, BlockPos source) {
+        active(ctx);
+        var world = ctx.world();
+        var player = ctx.player();
+        require(world.isInWorldBounds(source) && world.isPositionEntityTicking(source)
+                && world.mayInteract(player,source) && !SubLevelContainer.getContainer(world).inBounds(source)
+                && !player.blockActionRestricted(world,source,player.gameMode.getGameModeForPlayer())
+                && player.canInteractWithBlock(source,0), "来源未加载、超出范围或无权操作");
+    }
+
+    static void source(VolumeAccess ctx, BlockPos pos, Block material) {
+        sourceAccess(ctx,pos);
+        var world = ctx.world();
+        var state = world.getBlockState(pos);
+        require(MATERIALS.contains(material) && state == material.defaultBlockState()
+                && state.getFluidState().isEmpty() && world.getBlockEntity(pos) == null, "只接受石头、圆石、安山岩、花岗岩或泥土");
+        for (var side : Direction.values()) {
+            var adjacent = pos.relative(side);
+            require(world.hasChunkAt(adjacent) && world.getBlockEntity(adjacent) == null
+                    && (world.isEmptyBlock(adjacent) || MATERIALS.contains(world.getBlockState(adjacent).getBlock())),
+                    "来源附近有设备、附着物、流体或未加载区域");
+        }
+        var player = ctx.player();
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getViewVector(1).scale(Math.min(32, player.blockInteractionRange())));
+        var hit = world.clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,player));
+        require(hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos)
+                && ctx.rig().projected().pick(eye,hit.getLocation()) == null
+                && Aim.clear(player,eye,hit.getLocation().lerp(eye,1e-4),true), "请直接瞄准来源方块");
+    }
+
+    // Only the two designated end rows are eligible. Never build on a disconnected fragment,
+    // a player bridge, or in a gap with an existing cell farther along the same row.
+    static boolean candidate(VolumeAccess ctx, BlockPos local, Set<BlockPos> reserved, Set<BlockPos> grown) {
+        if (!slot(ctx.rig(),local) || !ctx.rig().contains(local)
+                || reserved.contains(local) || reserved.contains(local.west()) || grown.contains(local)) return false;
+        var grid = ctx.grid();
+        for (int x = first(ctx.rig()); x <= last(ctx.rig()); x++) {
+            var p = new BlockPos(x,0,local.getZ());
+            var at = ctx.address(p);
+            if (!grid.isPositionEntityTicking(at) || grid.getBlockEntity(at) != null) return false;
+            if (x < local.getX()) {
+                if (!grown.contains(p) || reserved.contains(p)
+                        || !MATERIALS.contains(grid.getBlockState(at).getBlock())) return false;
+            } else if (!grid.isEmptyBlock(at)) return false;
+        }
+        var at = ctx.address(local);
+        for (var direction : new Direction[]{Direction.UP,Direction.DOWN,Direction.SOUTH,Direction.NORTH}) {
+            var p = local.relative(direction);
+            if (!grid.isEmptyBlock(ctx.address(p)) && (!grown.contains(p) || reserved.contains(p))) return false;
+        }
+        if (!attached(ctx,local.west()) || !grid.getEntities((Entity)null,new AABB(at)).isEmpty()) return false;
+        var world = ctx.world();
+        AABB volume = ctx.rig().projected().bounds(local).deflate(1e-6);
+        if (volume.getCenter().distanceToSqr(ctx.player().getEyePosition()) > 32*32) return false;
+        for (var p : BlockPos.betweenClosed(BlockPos.containing(volume.minX,volume.minY,volume.minZ),
+                BlockPos.containing(volume.maxX,volume.maxY,volume.maxZ))) {
+            if (!world.isInWorldBounds(p) || !world.isPositionEntityTicking(p)
+                    || !world.mayInteract(ctx.player(),p) || !world.isEmptyBlock(p)) return false;
+        }
+        if (!world.noCollision(volume) || !world.getEntities((Entity)null,volume,e -> !e.isSpectator()).isEmpty()
+                || ctx.player().getBoundingBox().intersects(volume)) return false;
+        for (var other : SubLevelContainer.getContainer(world).getAllSubLevels()) {
+            var box = other.boundingBox();
+            if (volume.intersects(box.minX(),box.minY(),box.minZ(),box.maxX(),box.maxY(),box.maxZ())) return false;
+        }
+        return true;
+    }
+
+    private static boolean attached(VolumeAccess ctx, BlockPos start) {
+        // Re-read live material so a same-tick edit cannot leave a stale load path.
+        var rig = ctx.rig();
+        var low = ctx.address(Workshop.MIN);
+        var high = ctx.address(Workshop.max(rig.arm()));
+        for (int x = low.getX() >> 4; x <= high.getX() >> 4; x++)
+            for (int z = low.getZ() >> 4; z <= high.getZ() >> 4; z++)
+                if (!ctx.grid().hasChunk(x,z)) return false;
+        var old = rig.projected().cells;
+        var snapshot = CellGrid.capture(ctx.grid(),rig.origin(),old,rig.arm());
+        var links = snapshot == old ? rig.connectivity() : Connectivity.analyze(snapshot,rig.arm());
+        return links.controlled(start);
+    }
+
+    private GrowthRules() {}
+}

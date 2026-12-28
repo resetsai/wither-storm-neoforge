@@ -23,7 +23,11 @@ final class Lattice {
     private double minDet = Double.POSITIVE_INFINITY;
 
     static Lattice workshop(PoseSample pose) {
-        return new Lattice(pose, 12, .5, 3, Workshop.MIN, Workshop.MAX);
+        return workshop(pose,false);
+    }
+
+    static Lattice workshop(PoseSample pose,boolean arm) {
+        return new Lattice(pose, arm ? 44 : 12, .5, 3, Workshop.MIN, Workshop.max(arm));
     }
 
     static Lattice accept(Lattice previous, Lattice proposed) {
@@ -35,7 +39,7 @@ final class Lattice {
     Lattice(PoseSample pose, int length, double y0, double z0, BlockPos low, BlockPos high) {
         this.low = low.immutable();
         this.high = high.immutable();
-        reference = pose.base();
+        reference = pose.middle();
         this.y0 = y0;
         this.z0 = z0;
         first = low.getX() - 1;
@@ -69,7 +73,7 @@ final class Lattice {
         center[-first] = pose.start();
         for (int i = -first; i < n-1; i++) center[i+1] = center[i].add(steps[i]);
         for (int i = -first; i > 0; i--) center[i-1] = center[i].subtract(steps[i-1]);
-        checkVolume(low, high, pose.base());
+        checkVolume(low, high, reference);
     }
 
     /** Interpolate the actual shared vertices. This is the path checked by safeTo and SweepGuard. */

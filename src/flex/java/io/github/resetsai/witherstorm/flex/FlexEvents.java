@@ -25,7 +25,7 @@ public final class FlexEvents {
     public static final class ModEvents {
         @SubscribeEvent
         public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-            event.registrar("flex3")
+            event.registrar("flex5")
                     .playToClient(LandingPacket.TYPE, LandingPacket.CODEC,
                             (packet, ctx) -> Replica.landing(ctx.player().level(),packet.waiting()))
                     .playToClient(FramePacket.TYPE, FramePacket.CODEC,
@@ -62,27 +62,58 @@ public final class FlexEvents {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var command = literal("flex").requires(s -> s.hasPermission(2));
-        command.then(literal("build").then(argument("anchor", BlockPosArgument.blockPos()).executes(c ->
-                edit(c.getSource(), "build", BlockPosArgument.getLoadedBlockPos(c, "anchor"), 0))));
-        for (String action : new String[]{"status", "sleep", "wake"})
+        for (String action : new String[]{"build","arm"})
+            command.then(literal(action).then(argument("anchor", BlockPosArgument.blockPos()).executes(c ->
+                    edit(c.getSource(), action, BlockPosArgument.getLoadedBlockPos(c,"anchor"), 0))));
+        command.then(literal("absorb").then(argument("source", BlockPosArgument.blockPos()).executes(c ->
+                material(c.getSource(),"absorb",BlockPosArgument.getLoadedBlockPos(c,"source"),null))));
+        command.then(literal("reserve").then(argument("from",BlockPosArgument.blockPos())
+                .then(argument("to",BlockPosArgument.blockPos()).executes(c -> material(c.getSource(),"reserve",
+                        BlockPosArgument.getBlockPos(c,"from"),BlockPosArgument.getBlockPos(c,"to"))))));
+        for (String action : new String[]{"recover","growth"})
+            command.then(literal(action).executes(c -> material(c.getSource(),action,null,null)));
+        command.then(literal("extend").then(argument("value",integer(0,12)).executes(c ->
+                edit(c.getSource(),"extend",null,getInteger(c,"value")))));
+        for (String action : new String[]{"status", "sleep", "wake", "grip", "drop"})
             command.then(literal(action).executes(c -> edit(c.getSource(), action, null, 0)));
-        command.then(literal("sway").then(argument("value",integer(0,32)).executes(c ->
+        command.then(literal("sway").then(argument("value",integer(0,120)).executes(c ->
                 edit(c.getSource(),"sway",null,getInteger(c,"value")))));
         for (String action : new String[]{"bend", "pitch", "shift"}) {
-            int cap = action.equals("bend") ? 32 : action.equals("pitch") ? 14 : 3;
+            int cap = action.equals("bend") ? 120 : action.equals("pitch") ? 42 : 3;
             command.then(literal(action).then(argument("value", integer(-cap, cap)).executes(c ->
                     edit(c.getSource(), action, null, getInteger(c, "value")))));
         }
         event.getDispatcher().register(command);
     }
 
+    private static int material(CommandSourceStack src, String action, BlockPos a, BlockPos b) throws CommandSyntaxException {
+        var world = src.getLevel();
+        var rig = FlexRig.find(world);
+        if (rig == null) throw new SimpleCommandExceptionType(Component.literal("请先在主世界创建结构")).create();
+        try {
+            var ctx = new VolumeAccess(rig,world,world.getServer().getLevel(Workshop.KEY),src.getPlayerOrException());
+            String result = switch (action) {
+                case "absorb" -> rig.growth.absorb(ctx,a);
+                case "reserve" -> rig.growth.reserve(rig,a,b);
+                case "recover" -> rig.growth.recover(ctx);
+                default -> rig.growth.status();
+            };
+            src.sendSuccess(() -> Component.literal(result),false);
+            return 1;
+        } catch (IllegalStateException ex) {
+            throw new SimpleCommandExceptionType(Component.literal(ex.getMessage())).create();
+        }
+    }
+
     private static int edit(CommandSourceStack src, String action, BlockPos anchor, int value) throws CommandSyntaxException {
         try {
             var world = src.getLevel();
-            var rig = anchor == null ? FlexRig.find(world) : FlexRig.build(world, anchor);
+            var rig = anchor == null ? FlexRig.find(world) : FlexRig.build(world, anchor,action.equals("arm"));
             if (rig == null) throw new IllegalStateException("请在主世界使用 /flex build 创建结构");
             switch (action) {
-                case "build", "status" -> {}
+                case "build", "arm", "status" -> {}
+                case "grip" -> rig.grip.take(rig,world);
+                case "drop" -> rig.grip.release();
                 case "sleep" -> rig.sleep();
                 case "wake" -> rig.resume();
                 default -> rig.setTarget(action, value);

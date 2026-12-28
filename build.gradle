@@ -54,6 +54,7 @@ if (showcase) sourceSets.main.java.srcDir("src/showcase/java")
 tasks.named("jar") {
     exclude("io/github/resetsai/witherstorm/showcase/**")
     exclude("io/github/resetsai/witherstorm/flex/RouteHarness*.class")
+    exclude("io/github/resetsai/witherstorm/flex/Perf*.class")
 }
 
 sourceSets.main.resources {

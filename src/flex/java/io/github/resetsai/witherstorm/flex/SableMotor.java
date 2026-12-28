@@ -18,10 +18,12 @@ import org.joml.Vector3d;
 final class SableMotor implements AutoCloseable {
     private final SubLevelPhysicsSystem system;
     private final BlockPos anchor;
+    private final double halfLength;
     private final BoxPhysicsObject[] bodies = new BoxPhysicsObject[3];
     private final GenericConstraintHandle[] joints = new GenericConstraintHandle[3];
 
-    SableMotor(ServerLevel level, BlockPos anchor, double yaw, double pitch, double shift) {
+    SableMotor(ServerLevel level, BlockPos anchor, double yaw, double pitch, double shift, boolean arm, Connectivity links) {
+        halfLength = (arm ? 44.0 : 12.0)/6;
         this.anchor = anchor;
         system = SubLevelContainer.getContainer(level).physicsSystem();
         // Pre-align all pivots on restoration. Never snap a bent assembly through its straight pose.
@@ -31,17 +33,17 @@ final class SableMotor implements AutoCloseable {
             for (int i = 0; i < bodies.length; i++) {
                 Quaterniond relative = i == 0 ? new Quaterniond() : halfAngle(yaw, pitch);
                 rotation.mul(relative);
-                Vector3d half = rotation.transform(new Vector3d(2, 0, 0));
+                Vector3d half = rotation.transform(new Vector3d(halfLength, 0, 0));
                 Pose3d pose = new Pose3d();
                 pose.position().set(pivot).add(half);
                 pose.orientation().set(rotation);
-                var body = new BoxPhysicsObject(pose, new Vector3d(1.7, .24, .38), 32);
+                var body = new BoxPhysicsObject(pose, new Vector3d(.85 * halfLength, .24, .38), links.sectionMass(i));
                 system.addObject(body);
                 bodies[i] = body;
                 // The first joint ties the base to the world, the other two join adjacent controls.
                 var joint = joints[i] = system.getPipeline().addConstraint(i == 0 ? null : bodies[i-1], body,
-                        new GenericConstraintConfiguration(i == 0 ? home(shift) : new Vector3d(2, 0, 0),
-                                new Vector3d(-2, 0, 0), relative, new Quaterniond(),
+                        new GenericConstraintConfiguration(i == 0 ? home(shift) : new Vector3d(halfLength, 0, 0),
+                                new Vector3d(-halfLength, 0, 0), relative, new Quaterniond(),
                                 EnumSet.allOf(ConstraintJointAxis.class)));
                 if (i > 0) joint.setContactsEnabled(false);
                 pivot.add(half).add(half);
@@ -50,6 +52,13 @@ final class SableMotor implements AutoCloseable {
             close();
             throw ex;
         }
+    }
+
+    boolean matches(Connectivity links) {
+        for (int i = 0; i < bodies.length; i++) {
+            if (!links.joint(i) || bodies[i].getMass() != links.sectionMass(i)) return false;
+        }
+        return true;
     }
 
     private Vector3d home(double shift) {
@@ -64,15 +73,15 @@ final class SableMotor implements AutoCloseable {
         for (int i = 0; i < bodies.length; i++) {
             if (!joints[i].isValid() || bodies[i].isRemoved()) throw new IllegalStateException("失去运动控制点 " + i);
             if (i == 0) joints[i].setFrame1(home(shift), new Quaterniond());
-            else joints[i].setFrame1(new Vector3d(2, 0, 0), halfAngle(yaw, pitch));
+            else joints[i].setFrame1(new Vector3d(halfLength, 0, 0), halfAngle(yaw, pitch));
             bodies[i].wakeUp();
             bodies[i].updatePose();
         }
         var a = bodies[0].getPose();
         var b = bodies[1].getPose();
         var c = bodies[2].getPose();
-        var left = new Vec3(-2, 0, 0);
-        var right = new Vec3(2, 0, 0);
+        var left = new Vec3(-halfLength, 0, 0);
+        var right = new Vec3(halfLength, 0, 0);
         if (a.transformPosition(right).distanceTo(b.transformPosition(left)) > .10
                 || b.transformPosition(right).distanceTo(c.transformPosition(left)) > .10)
             throw new IllegalStateException("关节轴心偏移过大");

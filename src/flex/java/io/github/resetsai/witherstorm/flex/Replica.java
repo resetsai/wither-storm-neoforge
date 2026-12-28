@@ -15,6 +15,7 @@ final class Replica {
     final long version, revision, received;
     final ProjectedGrid grid;
     final ProjectedGrid previous;
+    final FramePacket.Cargo cargo, priorCargo;
 
     private Replica(Level world, FramePacket packet, Replica before) {
         this.world = world;
@@ -26,8 +27,11 @@ final class Replica {
         var cells = before == null ? null : before.grid.cells;
         // A periodic full baseline must not force a static model rebuild.
         if (before == null || revision != before.revision) cells = packet.apply(cells);
-        grid = new ProjectedGrid(cells, Lattice.accept(null, Lattice.workshop(packet.pose())));
+        grid = new ProjectedGrid(cells, Lattice.accept(null, Lattice.workshop(packet.pose(),packet.arm())));
         previous = continuous ? before.grid : grid;
+        cargo = packet.cargo();
+        priorCargo = continuous && cargo != null && before.cargo != null && cargo.id().equals(before.cargo.id())
+                ? before.cargo : cargo;
     }
 
     static void receive(Level world, FramePacket packet) {
@@ -45,19 +49,38 @@ final class Replica {
             return;
         }
         current = new Replica(world,packet,before);
+        current.alignItem();
     }
 
     static Replica get(Level world) {
         return current != null && current.world == world && clientTicks-current.received < 40 ? current : null;
     }
 
-    static void tick() { clientTicks++; }
+    private void alignItem() {
+        if (cargo == null || clientTicks-received > 3) return;
+        var entity = world.getEntity(cargo.entity());
+        if (!(entity instanceof net.minecraft.world.entity.item.ItemEntity item)
+                || !item.isAlive() || !item.getUUID().equals(cargo.id())) return;
+        // Interpolate the actual tracked item over the same two server frames as the contact faces.
+        var old = priorCargo.feet();
+        item.xo = item.xOld = old.x;
+        item.yo = item.yOld = old.y;
+        item.zo = item.zOld = old.z;
+        item.setPos(cargo.feet());
+        item.setDeltaMovement(0,item.getGravity(),0);
+    }
+
+    static void tick() {
+        clientTicks++;
+        if (current != null) current.alignItem();
+    }
 
     static void clear() { current = carried = null; boarding = null; }
 
     static void landing(Level level,boolean waiting) {
-        boarding = waiting ? level : null;
-        deadline = clientTicks + Landings.TIMEOUT;
+        // Give the just-arrived baseline one client tick before resuming vanilla gravity.
+        boarding = level;
+        deadline = clientTicks + (waiting ? Landings.TIMEOUT : 2);
     }
 
     static boolean waiting(Level level) { return boarding == level && clientTicks < deadline; }

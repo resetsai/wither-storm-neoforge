@@ -25,14 +25,20 @@ final class Workshop {
     static final BlockPos MIN = new BlockPos(-1, -2, 0);
     static final BlockPos MAX = new BlockPos(14, 8, 5);
 
-    static boolean contains(BlockPos p) {
-        return p.getX() >= MIN.getX() && p.getX() <= MAX.getX() && p.getY() >= MIN.getY()
+    static final BlockPos ARM_MAX = new BlockPos(47, 8, 5);
+
+    static BlockPos max(boolean arm) { return arm ? ARM_MAX : MAX; }
+
+    static boolean contains(BlockPos p) { return contains(p, false); }
+
+    static boolean contains(BlockPos p, boolean arm) {
+        return p.getX() >= MIN.getX() && p.getX() <= max(arm).getX() && p.getY() >= MIN.getY()
                 && p.getY() <= MAX.getY() && p.getZ() >= MIN.getZ() && p.getZ() <= MAX.getZ();
     }
 
-    static void requireClear(ServerLevel world, BlockPos anchor) {
+    static void requireClear(ServerLevel world, BlockPos anchor, boolean arm) {
         var low = anchor.offset(-3, -5, -6);
-        var high = anchor.offset(18, 12, 15);
+        var high = anchor.offset(arm ? 51 : 18, 12, 15);
         var container = SubLevelContainer.getContainer(world);
         for (var p : BlockPos.betweenClosed(low, high)) {
             if (!world.isInWorldBounds(p) || !world.isLoaded(p) || !world.getWorldBorder().isWithinBounds(p)
@@ -48,8 +54,10 @@ final class Workshop {
         }
     }
 
-    static void install(ServerLevel grid, BlockPos origin) {
-        for (var p : BlockPos.betweenClosed(origin.offset(MIN), origin.offset(MAX))) {
+    static void install(ServerLevel grid, BlockPos origin) { install(grid,origin,false); }
+
+    static void install(ServerLevel grid, BlockPos origin, boolean arm) {
+        for (var p : BlockPos.betweenClosed(origin.offset(MIN), origin.offset(max(arm)))) {
             if (!grid.isInWorldBounds(p) || !grid.isEmptyBlock(p) || grid.getBlockEntity(p) != null)
                 throw new IllegalStateException("逻辑区非空，停止装配 " + p.toShortString());
         }
@@ -86,6 +94,7 @@ final class Workshop {
         grid.setBlockAndUpdate(origin.offset(8, 1, 4), Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH));
         for (int x = 3; x <= 7; x++) grid.setBlockAndUpdate(origin.offset(x, 1, 4),
                 Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
+        if (arm) Armature.build(grid,origin);
     }
 
     private Workshop() {}

@@ -9,6 +9,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** One shared diff per tick. New/reconnected clients get a baseline immediately. */
 final class Observers {
+    // Null in the playable build. The optional local profiler observes successful sends only.
+    static java.util.function.BiConsumer<ServerPlayer,FramePacket> trace;
+
+    private static void send(ServerPlayer target, FramePacket packet) {
+        PacketDistributor.sendToPlayer(target,packet);
+        if (trace != null) trace.accept(target,packet);
+    }
+
     private final Set<ServerPlayer> watching = new HashSet<>();
     private CellGrid previous;
     private long revision;
@@ -18,15 +26,15 @@ final class Observers {
         watching.removeIf(p -> p.isRemoved() || p.serverLevel() != world || p.hasDisconnected());
         for (ServerPlayer p : world.players()) {
             if (p.distanceToSqr(Vec3.atCenterOf(rig.anchor())) > 128*128) {
-                if (watching.remove(p)) PacketDistributor.sendToPlayer(p, FramePacket.hide(rig.id(),rig.version()));
+                if (watching.remove(p)) send(p, FramePacket.hide(rig.id(),rig.version()));
                 continue;
             }
             if (watching.add(p) || rig.version() % 100 == 0 || previous == null) {
                 if (initial == null) initial = FramePacket.between(rig,null,-1);
-                PacketDistributor.sendToPlayer(p, initial);
+                send(p, initial);
             } else {
                 if (delta == null) delta = FramePacket.between(rig,previous,revision);
-                PacketDistributor.sendToPlayer(p, delta);
+                send(p, delta);
             }
         }
         previous = rig.projected().cells;
@@ -36,7 +44,7 @@ final class Observers {
     void reset(FlexRig rig) {
         var hide = FramePacket.hide(rig.id(), rig.version());
         for (var player : watching)
-            if (!player.isRemoved() && !player.hasDisconnected()) PacketDistributor.sendToPlayer(player, hide);
+            if (!player.isRemoved() && !player.hasDisconnected()) send(player, hide);
         watching.clear();
         previous = null;
     }

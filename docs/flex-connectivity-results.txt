@@ -1,0 +1,8 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTest 隔离末地 · 断开、存读、修补
+FLEX_PATHS_OK full=质量 45，承重格 45，根部质量 45，分量 1，承重连通 bypass=质量 47，承重格 46，根部质量 47，分量 1，承重连通 missingRoot=质量 44，承重格 44，根部质量 0，分量 1，根锚缺失 isolated=质量 13，承重格 12，根部质量 12，分量 2，承重连通
+FLEX_DISCONNECT id=cf638ca9-1f19-47c7-8521-7d8b5e1e2e64 v=17 质量 229，承重格 204，根部质量 214，分量 2，承重断开
+FLEX_DISCONNECT id=cf638ca9-1f19-47c7-8521-7d8b5e1e2e64 v=22 质量 229，承重格 204，根部质量 214，分量 2，承重断开
+FLEX_SEVER id=cf638ca9-1f19-47c7-8521-7d8b5e1e2e64 质量 229，承重格 204，根部质量 214，分量 2，承重断开 inventory=3+5 drift=0.0 restored=true
+FLEX_REPAIR_OK id=cf638ca9-1f19-47c7-8521-7d8b5e1e2e64 mass=235→229→230 inventory=3+5 yaw=-11.999978601034766
+All 34 required tests passed :)
+BUILD SUCCESSFUL in 30s

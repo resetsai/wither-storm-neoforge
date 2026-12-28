@@ -2,6 +2,8 @@
 
 目标版本为 Minecraft Java 1.21.1、NeoForge 21.1.269、JDK 21、Sable NeoForge 2.0.7。使用 `-Pflex` 开启独立开发构建。请使用新建的测试存档。它会增加一个专用维度。不要在同一实例同时安装 0.3.0 和柔性版。
 
+[长臂试玩与生存路线](flex-arm.md) · [附着与恢复](flex-growth.md) · [承重与断开](flex-connectivity.md) · [夹取实物](flex-grip.md) · [布局](flex-armature.md) · [性能采样方法](flex-performance.md)
+
 ## M1.1 · 真实机器和运动控制
 
 [FlexRig](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRig.java) 是主世界中的结构登记表。原型每个存档只装配一座试验舱。专用维度 `witherstorm:workshop` 的 `(12,110,0)` 是局部原点。逻辑 X=3→4 跨过区块边缘，X=7→8 跨过第二个运动分界。四个中继器沿 Z=1 的线路向东，五个漏斗沿 Z=4 向东。方块实体和库存只存在于原区块。红石、漏斗都用原版更新。

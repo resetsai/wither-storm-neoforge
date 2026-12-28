@@ -1,0 +1,12 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTest 隔离末地 · 装配、伸缩、现场占用、权限和模拟中断
+ARMATURE cells=755 connected=true conflict=refused reserved=44..47 yaw=0,45,-45 windows=clear roof=clear
+FLEX_GROWTH_RECOVER crash=PREPARED source=true target=false 历史附着 0 格，禁生长 0 格 · CANCELED 6b1b1b35-ef75-4dad-bb9d-c6fa63ebcd39 minecraft:cobblestone 4969, 155, 64 → 12, 0, 2
+FLEX_GROWTH_RECOVER crash=HELD source=false target=true 历史附着 1 格，禁生长 0 格 · DONE 72b06e0d-6b19-4ff8-bbe2-1bafff61a95c minecraft:cobblestone 4969, 155, 64 → 12, 0, 2
+FLEX_GROWTH_RECOVER crash=INSTALLING source=false target=true 历史附着 1 格，禁生长 0 格 · DONE 305ea9e7-4ad0-4f5b-9c6b-aa921dfbd33a minecraft:cobblestone 4969, 155, 64 → 12, 0, 2
+FLEX_GROWTH_RECOVER crash=DONE source=false target=true 历史附着 1 格，禁生长 0 格 · DONE 438f54f2-ce89-41ee-b518-ee8c32f1d670 minecraft:cobblestone 4969, 155, 64 → 12, 0, 2
+FLEX_GROWTH_ARM slots=8 projected=8 ninth=refused
+FLEX_GROWTH_GUARD container=3 op=blocked range=blocked occupied=blocked veto=blocked unloaded=blocked support=blocked terrain=blocked bent=14.999976457036006 protected=preserved
+FLEX_EXTEND tick=190 start=97 curled=11.912465715459573 extended=13.439999949771364 scale=1.12 cargo=3 reserved=true
+FLEX_RETRACT scale=1.0 yaw=-23.999404133134274 chest=4932, 177, 84 cargo=3 gap=open
+All 34 required tests passed :)
+BUILD SUCCESSFUL in 30s

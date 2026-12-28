@@ -17,6 +17,11 @@ record PoseSample(Vec3 start, Quaterniondc base, Quaterniondc middle, Quaternion
             throw new IllegalArgumentException("Invalid control pose");
     }
 
+    boolean straight() {
+        // Absolute dot identifies equivalent q and -q. Allow half a degree of solver deflection.
+        return Math.abs(base.dot(middle)) > .99999048 && Math.abs(base.dot(end)) > .99999048;
+    }
+
     double yaw() {
         var axis = end.transform(new Vector3d(1, 0, 0));
         return Math.toDegrees(Math.atan2(-axis.z, axis.x));

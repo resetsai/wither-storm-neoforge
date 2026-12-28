@@ -1,0 +1,15 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTest 隔离末地 · 抓放与失效
+FLEX_DROP item=eff16663-1154-4cef-8079-5d1ced4ae75e reason=主动释放 pos=(4922815.218300544, -27.137408668917843, -4214349.637669926) velocity=(-0.010668347589671612, 0.07089083248545691, -0.028385654091835022) load=0.039957329249935065
+FLEX_DROP item=eff16663-1154-4cef-8079-5d1ced4ae75e reason=接触处断开 pos=(4922815.5, -30.0, -4214348.5) velocity=(0.0, 0.0, 0.0) load=0.04
+FLEX_DROP item=eff16663-1154-4cef-8079-5d1ced4ae75e reason=接触处断开 pos=(4922815.5, -30.0, -4214348.5) velocity=(0.0, 0.0, 0.0) load=0.04
+FLEX_DROP item=eff16663-1154-4cef-8079-5d1ced4ae75e reason=接触处断开 pos=(4922815.5, -30.0, -4214348.5) velocity=(0.0, 0.0, 0.0) load=0.04
+FLEX_DROP item=eff16663-1154-4cef-8079-5d1ced4ae75e reason=超出夹持能力 pos=(4922815.5, -30.0, -4214348.5) velocity=(0.0, 0.0, 0.0) load=0.04
+FLEX_DROP item=eff16663-1154-4cef-8079-5d1ced4ae75e reason=超出夹持能力 pos=(4922815.68, -30.0, -4214348.5) velocity=(0.0, 0.0, 0.0) load=0.18439088885493132
+FLEX_DROP item=eff16663-1154-4cef-8079-5d1ced4ae75e reason=前方地形受阻 pos=(4922815.5, -29.3, -4214348.5) velocity=(0.0, 0.0, 0.0) load=0.04
+FLEX_DROP item=eff16663-1154-4cef-8079-5d1ced4ae75e reason=目标离开 pos=(4922815.5, -30.0, -4214348.5) velocity=(0.0, 0.04, 0.0) load=0.04
+FLEX_GRIP_TEST lift=2.8625913310821574 terminal=(-0.010668347589671612, 0.07089083248545691, -0.028385654091835022) peakLoad=0.115685576520786 doubleContact=true count=3
+FLEX_DROP item=65b5e897-7648-435c-bb65-cf6ae0757d51 reason=主动释放 pos=(5582.46849785747, 154.76714698922189, 72.875) velocity=(-0.006486660651717102, 0.12593772190322738, 0.0) load=0.03992238134661123
+FLEX_GRIP_LIFT ticks=8 rise=0.7671469892218852 velocity=(-0.006486660651717102, 0.12593772190322738, 0.0) peakLoad=0.18260288469854957 count=5
+FLEX_DROP item=65b5e897-7648-435c-bb65-cf6ae0757d51 reason=停机或受阻 pos=(5582.46849785747, 154.76714698922189, 72.875) velocity=(0.0, 0.0, 0.0) load=0.08618218384519495
+All 34 required tests passed :)
+BUILD SUCCESSFUL in 30s

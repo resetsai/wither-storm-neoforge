@@ -1,0 +1,204 @@
+package io.github.resetsai.witherstorm.flex;
+
+import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
+
+import com.mojang.logging.LogUtils;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.common.IOUtilities;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
+
+/** One in-flight block per rig. No inventory or entity represents an escrowed block. */
+final class GrowthLedger {
+    private enum Stage { EMPTY, PREPARED, HELD, INSTALLING, DONE, CANCELED }
+
+    private record Transfer(UUID id, UUID owner, UUID rig, BlockPos source, BlockPos target, Block material) {}
+    interface Checkpoint { void persist(VolumeAccess ctx, GrowthLedger ledger); }
+    private final Checkpoint checkpoint;
+    private final Set<BlockPos> reserved = new HashSet<>();
+    private final Set<BlockPos> grown = new HashSet<>();
+    private Transfer op;
+    private Stage stage = Stage.EMPTY;
+    private boolean busy;
+
+    GrowthLedger() { this(GrowthLedger::flush); }
+    GrowthLedger(Checkpoint checkpoint) { this.checkpoint = checkpoint; }
+
+    void protect(BlockPos local) {
+        reserved.add(local.immutable());
+    }
+
+    String reserve(FlexRig rig, BlockPos a, BlockPos b) {
+        require(!busy && rig.contains(a) && rig.contains(b), "预留区域越界或正在搬运");
+        for (var p : BlockPos.betweenClosed(a,b)) protect(p);
+        rig.setDirty();
+        return status();
+    }
+
+    String status() {
+        String counts = "历史附着 " + grown.size() + " 格，禁生长 " + reserved.size() + " 格";
+        return op == null ? counts : counts + " · " + stage + " " + op.id + " " + key(op.material)
+                + " " + op.source.toShortString() + " → " + op.target.toShortString();
+    }
+
+    private boolean pending() {
+        return stage == Stage.PREPARED || stage == Stage.HELD || stage == Stage.INSTALLING;
+    }
+
+    String absorb(VolumeAccess ctx, BlockPos source) {
+        require(!busy && !pending(), "已有未结转移，请先恢复");
+        busy = true;
+        try {
+            GrowthRules.sourceAccess(ctx,source);
+            var material = ctx.world().getBlockState(source).getBlock();
+            GrowthRules.source(ctx,source,material);
+            BlockPos local = next(ctx);
+            require(ctx.permits(local,VolumeActionEvent.Operation.ABSORB), "目标禁止吸附");
+            require(!NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(ctx.world(),source,
+                    material.defaultBlockState(),ctx.player())).isCanceled(), "来源拒绝移除");
+            GrowthRules.source(ctx,source,material);
+            require(GrowthRules.candidate(ctx,local,reserved,grown), "末端已变化");
+            op = new Transfer(UUID.randomUUID(),ctx.player().getUUID(),ctx.rig().id(),
+                    source.immutable(),local,material);
+            record(ctx, Stage.PREPARED);
+            GrowthRules.source(ctx,source,material);
+            require(GrowthRules.candidate(ctx,local,reserved,grown), "末端已变化");
+            require(ctx.world().removeBlock(source,false) && ctx.world().isEmptyBlock(source), "来源移除失败，暂停核账");
+            record(ctx, Stage.HELD);
+            return install(ctx);
+        } finally {
+            busy = false;
+        }
+    }
+
+    private BlockPos next(VolumeAccess ctx) {
+        for (int x = GrowthRules.first(ctx.rig()); x <= GrowthRules.last(ctx.rig()); x++) {
+            for (int z = 2; z <= 3; z++) {
+                var candidate = new BlockPos(x,0,z);
+                if (GrowthRules.candidate(ctx,candidate,reserved,grown)) return candidate;
+            }
+        }
+        throw new IllegalStateException("没有安全、可达且连通的空闲末端");
+    }
+
+    private void verify(VolumeAccess ctx) {
+        GrowthRules.sourceAccess(ctx,op.source);
+        require(op.owner.equals(ctx.player().getUUID()) && op.rig.equals(ctx.rig().id())
+                && GrowthRules.slot(ctx.rig(),op.target) && ctx.grid().isPositionEntityTicking(ctx.address(op.target)),
+                "操作员、结构或目标区域不可用");
+    }
+
+    private void canInstall(VolumeAccess ctx) {
+        verify(ctx);
+        require(ctx.world().isEmptyBlock(op.source) && GrowthRules.candidate(ctx,op.target,reserved,grown),
+                "来源、目标或支撑已变化，材料仍在暂存");
+    }
+
+    private String install(VolumeAccess ctx) {
+        canInstall(ctx);
+        require(ctx.permits(op.target,VolumeActionEvent.Operation.ABSORB), "权限已变化，材料仍在暂存");
+        canInstall(ctx);
+        record(ctx,Stage.INSTALLING);
+        canInstall(ctx);
+        var at = ctx.address(op.target);
+        require(ctx.grid().setBlockAndUpdate(at,op.material.defaultBlockState())
+                && ctx.grid().getBlockState(at) == op.material.defaultBlockState(), "写入结果不明确，暂停核账");
+        return finish(ctx);
+    }
+
+    private String finish(VolumeAccess ctx) {
+        grown.add(op.target);
+        record(ctx,Stage.DONE);
+        return status();
+    }
+
+    String recover(VolumeAccess ctx) {
+        require(!busy,"正在搬运");
+        if (!pending()) return status();
+        busy = true;
+        try {
+            verify(ctx);
+            var at = ctx.address(op.target);
+            if (stage == Stage.PREPARED) {
+                require(ctx.world().getBlockState(op.source) == op.material.defaultBlockState()
+                        && ctx.grid().isEmptyBlock(at), "来源扣除状态不明确，暂停核账");
+                record(ctx,Stage.CANCELED);
+                return status();
+            }
+            if (stage == Stage.HELD) return install(ctx);
+            // The target may have been placed and subsequently mined. Never replay a write here.
+            require(ctx.world().isEmptyBlock(op.source) && ctx.grid().getBlockState(at) == op.material.defaultBlockState()
+                    && !reserved.contains(op.target), "目标交付状态不明确，暂停核账");
+            return finish(ctx);
+        } finally {
+            busy = false;
+        }
+    }
+
+    private void record(VolumeAccess ctx, Stage next) {
+        stage = next;
+        ctx.rig().setDirty();
+        checkpoint.persist(ctx,this);
+        LogUtils.getLogger().info("FLEX_GROWTH rig={} actor={} {}", op.rig,op.owner,status());
+    }
+
+    // Only the two touched dimensions are flushed. A chunk mutation precedes its receipt.
+    // NeoForge's SavedData worker logs write failures rather than throwing, so verify the NBT.
+    private static void flush(VolumeAccess ctx, GrowthLedger ledger) {
+        if (ledger.stage == Stage.HELD) ctx.world().getChunkSource().save(true);
+        if (ledger.stage == Stage.DONE) ctx.grid().getChunkSource().save(true);
+        var storage = ctx.world().getDataStorage();
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        try {
+            var data = storage.readTagFromDisk("witherstorm_flex",null,
+                    SharedConstants.getCurrentVersion().getDataVersion().getVersion()).getCompound("data");
+            require(data.hasUUID("Id") && data.getUUID("Id").equals(ctx.rig().id())
+                    && data.getCompound("Growth").equals(ledger.save()), "台账落盘核验失败，暂停吸附");
+        } catch (IOException e) {
+            throw new IllegalStateException("无法核验吸附台账，暂停吸附",e);
+        }
+    }
+
+    private static String key(Block block) { return BuiltInRegistries.BLOCK.getKey(block).toString(); }
+
+    CompoundTag save() {
+        var tag = new CompoundTag();
+        tag.putString("Stage",stage.name());
+        tag.putLongArray("Reserved",reserved.stream().mapToLong(BlockPos::asLong).sorted().toArray());
+        tag.putLongArray("Grown",grown.stream().mapToLong(BlockPos::asLong).sorted().toArray());
+        if (op != null) {
+            tag.putUUID("Operation",op.id);
+            tag.putUUID("Owner",op.owner);
+            tag.putUUID("Rig",op.rig);
+            tag.putLong("Source",op.source.asLong());
+            tag.putLong("Target",op.target.asLong());
+            tag.putString("Material",key(op.material));
+        }
+        return tag;
+    }
+
+    void read(CompoundTag tag) {
+        if (tag.isEmpty()) return;
+        require(tag.contains("Reserved",Tag.TAG_LONG_ARRAY) && tag.contains("Grown",Tag.TAG_LONG_ARRAY),
+                "吸附记录缺失");
+        for (long p : tag.getLongArray("Reserved")) reserved.add(BlockPos.of(p));
+        for (long p : tag.getLongArray("Grown")) grown.add(BlockPos.of(p));
+        stage = Stage.valueOf(tag.getString("Stage"));
+        if (stage == Stage.EMPTY) return;
+        var block = GrowthRules.MATERIALS.stream().filter(b -> key(b).equals(tag.getString("Material")))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("未知吸附材料"));
+        require(tag.contains("Source",Tag.TAG_LONG) && tag.contains("Target",Tag.TAG_LONG), "吸附坐标缺失");
+        op = new Transfer(tag.getUUID("Operation"),tag.getUUID("Owner"),tag.getUUID("Rig"),
+                BlockPos.of(tag.getLong("Source")),BlockPos.of(tag.getLong("Target")),block);
+    }
+}

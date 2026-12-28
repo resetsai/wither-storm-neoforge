@@ -43,7 +43,7 @@ final class Interactions {
     boolean handle(VolumeAccess context, ActionPacket packet) {
         var player = context.player();
         var rig = context.rig();
-        if (!context.live() || !rig.id().equals(packet.id()) || !Workshop.contains(packet.local())) return false;
+        if (!context.live() || !rig.id().equals(packet.id()) || !rig.contains(packet.local())) return false;
         var stream = sessions.computeIfAbsent(player,k -> new Session());
         if (packet.sequence() <= stream.sequence) return false;
         stream.sequence = packet.sequence();

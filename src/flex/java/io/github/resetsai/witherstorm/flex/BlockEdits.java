@@ -95,6 +95,8 @@ final class BlockEdits {
         next.onPlace(grid,at,old,false);
         grid.markAndNotifyBlock(at,grid.getChunkAt(at),old,next,Block.UPDATE_ALL,512);
         grid.gameEvent(GameEvent.BLOCK_PLACE,at,GameEvent.Context.of(player,next));
+        ctx.rig().growth.protect(local);
+        ctx.rig().setDirty();
         player.awardStat(Stats.ITEM_USED.get(item.getItem()));
         item.consume(1,player);
         var sound = next.getSoundType(grid,at,player);
@@ -138,6 +140,8 @@ final class BlockEdits {
                     drop.getYRot(),drop.getXRot(),DimensionTransition.DO_NOTHING));
             if (moved instanceof ItemEntity item) drops += item.getItem().getCount();
         }
+        ctx.rig().growth.protect(hit.pos());
+        ctx.rig().setDirty();
         ctx.world().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,state),
                 contact.x,contact.y,contact.z,16,.22,.22,.22,.06);
         sound(ctx,contact,state.getSoundType(grid,at,player).getBreakSound());

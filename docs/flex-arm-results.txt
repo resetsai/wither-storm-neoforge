@@ -1,0 +1,68 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · 集成服 · 长臂第一版（680 格） · 首次创建，夹取仅服务端通过，客户端位置错误
+[showcase] 10 /flex arm 80 118 160
+FLEX_INSTALL id=fc8529e6-d188-4716-819c-b7769999bbe1 dim=witherstorm:workshop origin=12, 110, 0
+FLEX_WAKE id=fc8529e6-d188-4716-819c-b7769999bbe1 origin=12, 110, 0 pose=0 tickets=4 wait=18 mass=364/218/98
+[showcase] 14 shot armrest
+[showcase] 18 shot armfork
+[showcase] 21 /flex bend 70
+[showcase] 23 shot armmid
+[showcase] 25 shot armcurve
+[showcase] 29 shot armover
+[showcase] 33 shot armend
+[showcase] 34 /flex status
+FLEX_AUDIT step=1 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=690 angle=69.9998619230459 player=Dev feet=(103.0, 130.37999999523163, 126.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 39 shot arcturn
+[showcase] 40 /flex bend 112
+FLEX_AUDIT step=2 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=875 angle=112.00023408272529 player=Dev feet=(106.0, 149.37999999523163, 180.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 43 shot arccurl
+[showcase] 47 shot archigh
+[showcase] 48 /flex pitch 9
+FLEX_AUDIT step=3 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=995 angle=112.36682988054768 player=Dev feet=(118.0, 141.37999999523163, 145.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 51 shot archigher
+[showcase] 54 shot arctwilight
+[showcase] 57 /flexperf start arm680
+FLEX_PERF_START phase=arm680
+[showcase] 58 /flex extend 12
+FLEX_AUDIT step=4 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=1160 angle=74.37484269123702 player=Dev feet=(95.0, 150.37999999523163, 185.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 61 shot armuncoil
+FLEX_AUDIT step=5 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=1383 angle=-2.566041536072981E-5 player=Dev feet=(95.0, 150.37999999523163, 185.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 64 shot armlength
+FLEX_AUDIT step=6 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=1522 angle=-2.091178744421272E-5 player=Dev feet=(95.0, 150.37999999523163, 185.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 67 shot armstraight
+[showcase] 68 /flex extend 0
+[showcase] 71 /flexperf stop
+FLEX_PERF_ENV phase=arm680 cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=4 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=arm680 reason=stop seconds=32.149 ticks=643 tps=20.00 tickMs=7.751/21.666/78.665 intervals=964 frameMs=31.135/41.787/98.296 capped=false peakHeapMiB=793.05 players=1..1 blocks=680..680 activeTicks=643 yaw=-0.00..112.37 txErrors=0
+FLEX_PERF_TX phase=arm680 role=host packets=643 baselines=6 hidden=0 bytes=115855 bytesPerSec=3603.74
+FLEX_AUDIT step=7 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=1698 angle=-2.0911787444216698E-5 player=Dev feet=(95.0, 150.37999999523163, 185.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 76 shot gripper
+[showcase] 77 /summon minecraft:item 122.5 119.85 163.37 {Item:{id:"minecraft:emerald",count:5},Motion:[0.0d,0.0d,0.116d],PickupDelay:40}
+[showcase] 79 shot gripin
+[showcase] 80 /flex grip
+FLEX_GRIP item=140999fd-a30e-44d7-90dd-4b9fa31a3fd0 count=5 contacts=BlockPos{x=42, y=0, z=3}+BlockPos{x=42, y=1, z=4} pos=(122.5, 118.99841096411984, 163.87503384810313) load=0.04
+[showcase] 82 /flex pitch 19
+[showcase] 84 shot gripup
+[showcase] 85 /flex drop
+FLEX_DROP item=140999fd-a30e-44d7-90dd-4b9fa31a3fd0 reason=主动释放 pos=(122.10581431964462, 123.14037990419997, 163.8750201705038) velocity=(-0.019853310825922676, 0.12408643506687156, 1.8583010046313575E-6) load=0.039913062761295366
+[showcase] 87 shot gripfree
+[showcase] 89 /flex pitch 0
+FLEX_AUDIT step=8 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=2000 angle=-2.188757159034641E-5 player=Dev feet=(128.5, 121.87999999523163, 165.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 93 /flex reserve 44 0 2 44 2 2
+[showcase] 98 shot growstone
+[showcase] 99 /flex absorb 127 119 165
+FLEX_GROWTH rig=fc8529e6-d188-4716-819c-b7769999bbe1 actor=380df991-f603-344c-a090-369bad2a924a 历史附着 0 格，禁生长 3 格 · PREPARED d10f8a3b-0d5b-4d05-8eb9-54793a642789 minecraft:stone 127, 119, 165 → 44, 0, 3
+FLEX_GROWTH rig=fc8529e6-d188-4716-819c-b7769999bbe1 actor=380df991-f603-344c-a090-369bad2a924a 历史附着 0 格，禁生长 3 格 · HELD d10f8a3b-0d5b-4d05-8eb9-54793a642789 minecraft:stone 127, 119, 165 → 44, 0, 3
+FLEX_GROWTH rig=fc8529e6-d188-4716-819c-b7769999bbe1 actor=380df991-f603-344c-a090-369bad2a924a 历史附着 0 格，禁生长 3 格 · INSTALLING d10f8a3b-0d5b-4d05-8eb9-54793a642789 minecraft:stone 127, 119, 165 → 44, 0, 3
+FLEX_GROWTH rig=fc8529e6-d188-4716-819c-b7769999bbe1 actor=380df991-f603-344c-a090-369bad2a924a 历史附着 1 格，禁生长 3 格 · DONE d10f8a3b-0d5b-4d05-8eb9-54793a642789 minecraft:stone 127, 119, 165 → 44, 0, 3
+FLEX_REWEIGH id=fc8529e6-d188-4716-819c-b7769999bbe1 origin=12, 110, 0 pose=2053 tickets=4 wait=18 mass=364/218/99
+[showcase] 101 shot growempty
+[showcase] 102 /execute if block 127 119 165 minecraft:air in witherstorm:workshop if block 56 110 3 minecraft:stone if block 56 110 2 minecraft:air in minecraft:overworld run flex status
+[showcase] 103 /flex growth
+[showcase] 108 shot growtip
+[showcase] 109 /flex bend -65
+FLEX_AUDIT step=9 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=2312 angle=-64.99986205632527 player=Dev feet=(128.5, 120.37999999523163, 166.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 115 shot growcurve
+[showcase] 119 shot growfront
+FLEX_AUDIT step=10 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=2508 angle=-64.9998619719733 player=Dev feet=(116.0, 143.37999999523163, 148.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_RELEASE id=fc8529e6-d188-4716-819c-b7769999bbe1 pose=2523 ticketsRemoved=4 handles=0
+BUILD SUCCESSFUL in 3m

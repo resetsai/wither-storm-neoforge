@@ -65,21 +65,26 @@ final class CellGrid implements BlockGetter {
     static final int SIZE = (Workshop.MAX.getX()-Workshop.MIN.getX()+1)
             * (Workshop.MAX.getY()-Workshop.MIN.getY()+1) * (Workshop.MAX.getZ()-Workshop.MIN.getZ()+1);
 
-    static CellGrid workshop(BlockState[] states) {
-        return new CellGrid(Workshop.MIN,Workshop.MAX,states.clone());
+    static int size(boolean arm) {
+        return arm ? (Workshop.ARM_MAX.getX()-Workshop.MIN.getX()+1)
+                * (Workshop.MAX.getY()-Workshop.MIN.getY()+1) * (Workshop.MAX.getZ()-Workshop.MIN.getZ()+1) : SIZE;
+    }
+
+    static CellGrid workshop(BlockState[] states, boolean arm) {
+        return new CellGrid(Workshop.MIN,Workshop.max(arm),states.clone());
     }
 
     /** Bounded scan for the small prototype. Reuse an unchanged snapshot across poses. */
-    static CellGrid capture(ServerLevel level, BlockPos origin, CellGrid last) {
-        BlockState[] next = last == null ? new BlockState[SIZE] : null;
+    static CellGrid capture(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
+        BlockState[] next = last == null ? new BlockState[size(arm)] : null;
         int index = 0;
-        for (var p : BlockPos.betweenClosed(origin.offset(Workshop.MIN), origin.offset(Workshop.MAX))) {
+        for (var p : BlockPos.betweenClosed(origin.offset(Workshop.MIN), origin.offset(Workshop.max(arm)))) {
             var state = level.getBlockState(p);
             if (next == null && last.states[index] != state) next = last.states.clone();
             if (next != null) next[index] = state;
             index++;
         }
-        return next == null ? last : new CellGrid(Workshop.MIN, Workshop.MAX, next);
+        return next == null ? last : new CellGrid(Workshop.MIN, Workshop.max(arm), next);
     }
 
     boolean current(ServerLevel level, BlockPos origin) {

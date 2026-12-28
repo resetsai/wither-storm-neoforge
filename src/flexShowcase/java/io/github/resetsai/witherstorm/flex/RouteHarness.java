@@ -17,6 +17,25 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid="witherstorm", value=Dist.CLIENT)
 public final class RouteHarness {
     private static int checked;
+    private static long inspected;
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void verifyGrip(ClientTickEvent.Post event) {
+        if (!Boolean.getBoolean("witherstorm.showcase")) return;
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.getSingleplayerServer() == null) return;
+        var view = Replica.get(mc.level);
+        if (view == null || view.cargo == null || inspected == view.version) return;
+        inspected = view.version;
+        var cargo = view.cargo;
+        var e = mc.level.getEntity(cargo.entity());
+        var item = e instanceof net.minecraft.world.entity.item.ItemEntity i ? i : null;
+        boolean match = item != null && item.getUUID().equals(cargo.id());
+        boolean contact = match && GripSeat.find(view.grid,Connectivity.analyze(view.grid.cells,true),item.getBoundingBox()) != null;
+        LogUtils.getLogger().info("FLEX_CLIENT_GRIP id={} v={} item={} match={} count={} gap={} contact={} y={}",
+                view.id,view.version,cargo.id(),match,match ? item.getItem().getCount() : -1,
+                match ? item.position().distanceTo(cargo.feet()) : -1,contact,cargo.feet().y);
+    }
 
     @SubscribeEvent
     public static void sample(ClientTickEvent.Pre event) {
@@ -58,6 +77,8 @@ public final class RouteHarness {
                     rig.pose().yaw(),p.getGameProfile().getName(),p.position(),p.onGround(),wall,cargo,chest,
                     p.getInventory().countItem(Items.DIAMOND),p.getInventory().countItem(Items.DEEPSLATE_BRICKS),
                     p.containerMenu instanceof ChestMenu,hit == null ? "miss" : hit.pos().toShortString());
+            LogUtils.getLogger().info("FLEX_STATE step={} status={} tip={} growth={}",n,rig.status(),
+                    rig.projected().map.project(rig.arm() ? 44 : 12,.5,3),rig.growth.status());
         });
     }
 }

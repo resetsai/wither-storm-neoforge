@@ -21,7 +21,7 @@ record VolumeAccess(FlexRig rig, ServerLevel world, ServerLevel grid, ServerPlay
     }
 
     boolean permits(BlockPos local, VolumeActionEvent.Operation operation) {
-        if (!live() || !Workshop.contains(local)) return false;
+        if (!live() || !rig.contains(local)) return false;
         BlockPos at = address(local);
         Vec3 center = center(local);
         var visible = BlockPos.containing(center);

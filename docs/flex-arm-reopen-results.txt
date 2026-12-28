@@ -1,0 +1,21 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · 集成服 · 长臂第一版（680 格） · 同存档重开，验证末端增材
+FLEX_WAKE id=fc8529e6-d188-4716-819c-b7769999bbe1 origin=12, 110, 0 pose=2523 tickets=4 wait=4 mass=364/218/99
+[showcase] 2 /flex status
+[System] [CHAT] fc8529e6-d188-4716-819c-b7769999bbe1 · 工作区 12, 110, 0 · v2615 · 运行 · 4 张票 · 实测偏航 -65.00° · 长度 100.0% · 质量 681，承重格 657，根部质量 681，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+[showcase] 3 /flex growth
+[System] [CHAT] 历史附着 1 格，禁生长 3 格 · DONE d10f8a3b-0d5b-4d05-8eb9-54793a642789 minecraft:stone 127, 119, 165 → 44, 0, 3
+[showcase] 4 /execute if block 127 119 165 minecraft:air in witherstorm:workshop if block 56 110 3 minecraft:stone if block 56 110 2 minecraft:air in minecraft:overworld run flex status
+[System] [CHAT] fc8529e6-d188-4716-819c-b7769999bbe1 · 工作区 12, 110, 0 · v2623 · 运行 · 4 张票 · 实测偏航 -65.00° · 长度 100.0% · 质量 681，承重格 657，根部质量 681，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+FLEX_AUDIT step=1 id=fc8529e6-d188-4716-819c-b7769999bbe1 v=2628 angle=-64.99986197889892 player=Dev feet=(116.0, 143.37999999523163, 148.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 11 shot growreopen
+[showcase] 12 /flex bend 0
+[System] [CHAT] fc8529e6-d188-4716-819c-b7769999bbe1 · 工作区 12, 110, 0 · v2693 · 运行 · 4 张票 · 实测偏航 -65.00° · 长度 100.0% · 质量 681，承重格 657，根部质量 681，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+[showcase] 17 shot growagain
+[showcase] 18 /flex growth
+[System] [CHAT] 历史附着 1 格，禁生长 3 格 · DONE d10f8a3b-0d5b-4d05-8eb9-54793a642789 minecraft:stone 127, 119, 165 → 44, 0, 3
+[showcase] 19 /flex recover
+[System] [CHAT] 历史附着 1 格，禁生长 3 格 · DONE d10f8a3b-0d5b-4d05-8eb9-54793a642789 minecraft:stone 127, 119, 165 → 44, 0, 3
+[showcase] 20 /flex status
+[System] [CHAT] fc8529e6-d188-4716-819c-b7769999bbe1 · 工作区 12, 110, 0 · v2962 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 质量 681，承重格 657，根部质量 681，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+FLEX_RELEASE id=fc8529e6-d188-4716-819c-b7769999bbe1 pose=2967 ticketsRemoved=4 handles=0
+BUILD SUCCESSFUL in 47s
