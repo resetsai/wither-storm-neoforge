@@ -1,0 +1,67 @@
+origin 80 720 160
+/time set 3000
+/weather clear
+/forceload add 80 160
+/forceload add 58 1159 106 1165
+/execute in witherstorm:body_v1 run forceload add -22 998 74 1011
+cam 3 -568 1039 3 -582 998
+wait 430
+/flex storm show 80 720 160 1
+/flex storm bind
+wait 185
+/flex storm status
+lens 3 -578 1013 2 -582 998
+/stormtnt bind0
+wait 40
+shot tntBindLook
+wait 68
+attach
+/stormtnt bind6
+wait 108
+/stormtnt lamp0
+wait 108
+/flex storm status
+/flex storm stop
+wait 50
+/stormtnt empty0
+wait 108
+/flex storm show 80 720 160 1
+/flex storm bind
+wait 85
+/flex storm status
+/stormtnt jaw6
+wait 108
+/stormtnt jaw3
+wait 108
+/stormtnt jaw0
+wait 108
+/stormtnt eye0
+wait 108
+/flex storm status
+/execute in witherstorm:body_v1 run forceload remove -22 998 74 1011
+wait 180
+/stormtnt coldjaw
+/execute in witherstorm:body_v1 run forceload add -17 855 17 855
+wait 140
+/stormtnt rock0
+wait 108
+/execute in witherstorm:body_v1 run forceload remove -17 855 17 855
+wait 125
+/stormtnt coldrock
+/flex storm status
+/flex storm stop
+/forceload remove 80 160
+/forceload remove 58 1159 106 1165
+wait 100
+/execute in witherstorm:body_v1 run forceload add -22 998 74 1011
+wait 135
+/execute in witherstorm:body_v1 if block -22 -582 998 minecraft:air run say JAW_GONE
+/execute in witherstorm:body_v1 if block 26 -413 1011 minecraft:air run say EYE_GONE
+/execute in witherstorm:body_v1 run forceload remove -22 998 74 1011
+wait 110
+/execute in witherstorm:body_v1 run forceload add -17 855 17 855
+wait 90
+/execute in witherstorm:body_v1 if block 0 313 855 minecraft:obsidian run say SHELL_PRESENT
+/execute in witherstorm:body_v1 run forceload remove -17 855 17 855
+wait 120
+quit
