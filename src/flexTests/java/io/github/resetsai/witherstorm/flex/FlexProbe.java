@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.phys.Vec3;
 
 /** The integrated and dedicated fixtures use exactly the same server assertions. No player emulation. */
 final class FlexProbe {
@@ -27,6 +29,8 @@ final class FlexProbe {
     private double minYaw, maxYaw;
     private boolean previousLight;
     private ChestBlockEntity initialChest;
+    private Vec3 straight;
+    private int hits, staleChecks;
 
     FlexProbe(ServerLevel world, ServerLevel grid, FlexRig rig, boolean reopen) {
         this.world = world;
@@ -77,6 +81,19 @@ final class FlexProbe {
             if (t == 94) rig.setTarget("bend", -24);
         }
         double yaw = rig.pose().yaw();
+        var projection = rig.projected();
+        var target = projection.map.project(new Vec3(8.5, 1.5, 4.5));
+        if (t == 1) straight = target;
+        var actual = projection.pick(target.add(0, 2, 0), target);
+        require(actual != null && actual.pos().equals(new BlockPos(8,1,4))
+                && actual.face() == Direction.UP && projection.map.project(actual.local()).distanceTo(actual.world()) < 1e-7,
+                "projected chest unreachable " + actual);
+        hits++;
+        if (!reopen && Math.abs(yaw) > 22) {
+            var old = projection.pick(straight.add(0,2,0), straight);
+            require(old == null || !old.pos().equals(actual.pos()), "stale world position hit a moving chest");
+            staleChecks++;
+        }
         minYaw = Math.min(minYaw, yaw);
         maxYaw = Math.max(maxYaw, yaw);
         int received = chest.countItem(Items.DIAMOND);
@@ -110,8 +127,9 @@ final class FlexProbe {
         }
         if (t != 201) return false;
         require(received == 3 && !lit && yaw < -22, "machine or pose lost on resume");
-        LogUtils.getLogger().info("FLEX_PROOF_OK id={} edges={} range={}..{} received={} released=true version={}",
-            id, edges, minYaw, maxYaw, received, rig.version());
+        require(hits == 201 && staleChecks > 8, "insufficient mapped samples");
+        LogUtils.getLogger().info("FLEX_PROOF_OK id={} edges={} range={}..{} received={} released=true version={} hits={} staleChecks={}",
+            id, edges, minYaw, maxYaw, received, rig.version(), hits, staleChecks);
         return true;
     }
 }

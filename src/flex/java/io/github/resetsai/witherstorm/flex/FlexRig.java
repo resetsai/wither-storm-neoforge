@@ -28,6 +28,8 @@ final class FlexRig extends SavedData {
     private GridLease lease;
     private SableMotor motor;
     private PoseSample pose;
+    private ProjectedGrid projected;
+    private long revision;
     private String error;
     private int waiting;
 
@@ -61,6 +63,7 @@ final class FlexRig extends SavedData {
         rig.installed = tag.getBoolean("Installed");
         rig.sleeping = tag.getBoolean("Sleeping");
         rig.version = tag.getLong("Version");
+        rig.revision = tag.getLong("Revision");
         rig.bend = Mth.clamp(tag.getInt("Bend"), -32, 32);
         rig.pitch = Mth.clamp(tag.getInt("Pitch"), -14, 14);
         rig.shift = Mth.clamp(tag.getInt("Shift"), -3, 3);
@@ -82,6 +85,7 @@ final class FlexRig extends SavedData {
         tag.putBoolean("Installed", installed);
         tag.putBoolean("Sleeping", sleeping);
         tag.putLong("Version", version);
+        tag.putLong("Revision", revision);
         tag.putInt("Bend", bend);
         tag.putInt("Pitch", pitch);
         tag.putInt("Shift", shift);
@@ -96,7 +100,9 @@ final class FlexRig extends SavedData {
     BlockPos origin() { return origin; }
     long version() { return version; }
     PoseSample pose() { return pose; }
-    boolean active() { return !sleeping && pose != null && motor != null && lease != null; }
+    ProjectedGrid projected() { return projected; }
+    long revision() { return revision; }
+    boolean active() { return !sleeping && projected != null && motor != null && lease != null; }
     boolean ownsResources() { return lease != null || motor != null; }
 
     void setTarget(String action, int n) {
@@ -126,6 +132,7 @@ final class FlexRig extends SavedData {
     /** Called on explicit sleep, observation range exit, dimension loss and server shutdown. */
     void release() {
         pose = null;
+        projected = null;
         waiting = 0;
         if (!ownsResources()) return;
         int tickets = lease == null ? 0 : lease.size();
@@ -172,7 +179,18 @@ final class FlexRig extends SavedData {
         angle += Mth.clamp(bend - angle, -.8, .8);
         inclination += Mth.clamp(pitch - inclination, -.35, .35);
         offset += Mth.clamp(shift - offset, -.05, .05);
-        pose = motor.advance(angle, inclination, offset, 1);
+        var proposed = motor.advance(angle, inclination, offset, 1);
+        var candidate = Lattice.workshop(proposed);
+        var accepted = Lattice.accept(projected == null ? null : projected.map, candidate);
+        if (accepted == candidate) pose = proposed;
+        else {
+            // Return to the neutral pose gradually. Never send or use the rejected map.
+            bend = pitch = 0;
+        }
+        var previous = projected == null ? null : projected.cells;
+        var current = CellGrid.capture(grid, origin, previous);
+        if (current != previous) revision++;
+        projected = new ProjectedGrid(current, accepted);
         version++;
         setDirty();
     }

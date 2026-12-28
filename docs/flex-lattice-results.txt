@@ -1,0 +1,8 @@
+FLEX_THIN triangles=60 peakError=6.7158625936066305E-9 excessiveExtension=rejected
+FLEX_ROOM angle=0 minDet=1.0 tets=2940 shared=2562 inverseError=2.220446049250313E-16 sag=0.0 rayTests=pass
+FLEX_ROOM angle=24 minDet=0.8531428048788029 tets=2940 shared=2562 inverseError=1.9860273225978185E-15 sag=0.08721483461763661 rayTests=pass
+FLEX_ROOM angle=-24 minDet=0.8531428048788029 tets=2940 shared=2562 inverseError=1.9891280697202825E-15 sag=0.08020209214054541 rayTests=pass
+FLEX_ROOM_OK fallback=45,180 oldPosition=miss
+FLEX_PROOF_OK id=cf09ee3a-9956-4f0c-a486-f5c42fb9e76b edges=[14, 39, 63, 88] range=-24.141645579408355..24.14098321699234 received=3 released=true version=201 hits=201 staleChecks=70
+FLEX_REOPEN_OK id=cf09ee3a-9956-4f0c-a486-f5c42fb9e76b version=226 received=3 yaw=-24.000258130242166
+All 15 required tests passed :)
