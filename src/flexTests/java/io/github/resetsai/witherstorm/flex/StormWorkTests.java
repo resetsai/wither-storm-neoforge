@@ -94,6 +94,7 @@ public final class StormWorkTests {
 
         void noCredit() {
             h.assertTrue(!work.beam.armed() && work.hand(true).supply().credited()==0
+                    && (work.beam.light()==null || !work.beam.light().contact())
                     && new TendrilCut(id).pending(world)==null && world.getBlockState(source).is(Blocks.GRANITE),
                     "Unauthorized terrain or receipt change");
         }

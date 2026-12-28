@@ -120,7 +120,7 @@ final class StormWork {
                 recover=false;
             }
             supply.tick(world,anchor,radius());
-            receive(world,beam.update(world,accepted,state,cut));
+            receive(world,beam.update(world,accepted,state,cut,window));
             for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
                 var contact=contacts[g];
                 if (before==null) cut.stop(g);

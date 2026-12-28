@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 /** Light reaches the first known surface. Only an explicit single-cell order can debit terrain. */
@@ -56,7 +57,24 @@ final class StormBeam {
 
     private static Vec3 vec(Vector3dc v) { return new Vec3(v.x(),v.y(),v.z()); }
 
-    List<TendrilCut.Receipt> update(ServerLevel world,StormFrame frame,StormPacket state,TendrilCut cut) {
+    private static StormRay cast(ServerLevel world,Vec3 source,Vec3 direction,double length,
+                                 StormFrame frame,int head,int divisor,StormWindow window) {
+        var ray=StormRay.cast(world,source,direction,length);
+        // The emitter is exactly on the outside of its glass. Exclude only the
+        // originating plane from the closed-segment test, in source block units.
+        double epsilon=1.e-4;
+        if (ray.length()*divisor<=epsilon) return StormRay.CLOSED;
+        var eye=frame.eye(head);
+        var axis=frame.forward(head);
+        var material=window.beam(frame,new Vector3d(eye).fma(epsilon,axis),
+                eye.fma(ray.length()*divisor,axis));
+        if (material.clear()) return ray;
+        if (material.hit()==null) return StormRay.CLOSED;
+        return new StormRay((epsilon+material.hit().distance())/divisor,null,true);
+    }
+
+    List<TendrilCut.Receipt> update(ServerLevel world,StormFrame frame,StormPacket state,TendrilCut cut,
+                                    StormWindow window) {
         light=null;
         if (order!=null && (!valid(world,order) || !order.cue.equals(state.cue())
                 || !order.block.equals(state.focus()))) {
@@ -73,9 +91,9 @@ final class StormBeam {
         var direction=vec(frame.forward(head));
         double length=4200./state.divisor();
         if (state.focus()!=null) length=Math.min(StormRay.MAX,Math.max(length,source.distanceTo(Vec3.atCenterOf(state.focus()))+1));
-        var ray=StormRay.cast(world,source,direction,length);
+        var ray=cast(world,source,direction,length,frame,head,state.divisor(),window);
         if (ray.length()>1.e-4)
-            light=new StormPacket.Light(head,ray.length(),ray.block()!=null && !ray.stopped());
+            light=new StormPacket.Light(head,ray.length(),false);
         if (order==null || power<.95) return List.of();
         var shot=order;
         var target=StormPacket.target(shot.block,state.origin(),state.divisor());
@@ -91,8 +109,9 @@ final class StormBeam {
         double range=length;
         try {
             cut.aperture(shot.owner,head,shot.block,()->valid(world,shot)
-                    && ray.equals(StormRay.cast(world,source,direction,range)));
+                    && ray.equals(cast(world,source,direction,range,frame,head,state.divisor(),window)));
             var receipt=cut.tick(world,group,List.of(ray.last(source,direction)));
+            if (!receipt.isEmpty()) light=new StormPacket.Light(head,ray.length(),true);
             report(shot,receipt.isEmpty()?"已瞄准，方块保护或地形条件不允许拆取":"命中授权格，材料进入交付记录");
             return receipt;
         } finally { cut.stop(group); }
