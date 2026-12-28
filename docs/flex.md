@@ -12,7 +12,7 @@
 - [SableMotor](../src/flex/java/io/github/resetsai/witherstorm/flex/SableMotor.java) 为短机房持有三个小型物理代理、一个基座约束和两个可调关节。长臂按曲率和接触在 3、5、9 点之间切换。代理没有方块和库存，不能代替玩家脚下的表面。停机时先移除关节再移除代理，最后归还区块票。
 - 建造操作只允许在空区进行一次。新装配的许可不写入存档。读档、恢复和重建物理控制器不会补回被挖掉的方块或发放第二份材料。遇到中断或冲突时停止装配。运动休眠时交互失效。释放票据与底层区块实际卸载之间可能有延迟。
 
-[行波与物理控制](flex-drive.md) · [发光材料](flex-glow.md) · [采掘反馈](flex-mining.md) · [可选动力核心](flex-core.md) · [矿车](flex-cart.md) · [普通熔炉](flex-furnace.md) · [专用服](flex-server.md) · [整档备份](flex-backup.md)
+[三轴平移](flex-travel.md) · [绕轴扭转](flex-twist.md) · [多人性能](flex-performance.md) · [行波与物理控制](flex-drive.md) · [发光材料](flex-glow.md) · [采掘反馈](flex-mining.md) · [可选动力核心](flex-core.md) · [矿车](flex-cart.md) · [普通熔炉](flex-furnace.md) · [专用服](flex-server.md) · [整档备份](flex-backup.md)
 
 ## 验证环境
 

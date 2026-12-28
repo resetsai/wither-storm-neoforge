@@ -1,0 +1,76 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 118 160
+cam 34 19 39 21 1 3
+fov 43
+wait 210
+/flex arm 80 118 160
+wait 228
+wait 600
+/flexperf start arm3p1
+wait 640
+/flexperf stop
+wait 24
+audit
+/flex bend 70
+wait 258
+/flexperf start arm5p1
+wait 640
+/flexperf stop
+wait 24
+audit
+/flex wave 16
+wait 409
+/flexperf start wave9p1
+wait 724
+/flexperf stop
+wait 24
+audit
+/flex wave 0
+wait 180
+audit
+wait 55
+/flexperf start arm3r1
+wait 640
+/flexperf stop
+wait 24
+audit
+peer start
+awaitGuest
+pair
+/gamemode spectator @a
+/tp FlexGuest 100 126 186 150 10
+cam 34 19 39 21 1 3
+wait 129
+/flexperf start arm3p2
+wait 640
+/flexperf stop
+wait 24
+audit
+/flex bend 70
+wait 258
+/flexperf start arm5p2
+wait 640
+/flexperf stop
+wait 24
+audit
+/flex wave 16
+wait 409
+/flexperf start wave9p2
+wait 724
+/flexperf stop
+wait 24
+audit
+/flex wave 0
+wait 180
+audit
+pair
+/gamemode creative @a
+peer quit
+wait 46
+audit

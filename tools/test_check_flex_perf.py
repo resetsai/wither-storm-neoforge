@@ -28,6 +28,24 @@ def fixture(label, n):
 
 
 class PerfTests(unittest.TestCase):
+    def test_table_validates_budget_inputs(self):
+        log = (fixture("sample", 9).replace("240", "600")
+               .replace("ticks=600 ", "ticks=600 seconds=30.000 tps=20.00 peakHeapMiB=810.23 ")
+               .replace("bytes=10000", "bytes=10000 bytesPerSec=333.33")
+               .replace("role=host packets=600 hidden=0 baselines=2 bytes=10000 bytesPerSec=333.33",
+                        "role=host packets=600 hidden=0 baselines=2 bytes=15000 bytesPerSec=500.00")
+               + '\nFLEX_PERF_ENV phase=sample cpu="test model" renderer="test" size=1280x720 render=6 '
+                 'view=6 simulation=5 fpsCap=120 processors=3 java=21 heapLimitMiB=4096')
+        self.assertIn("500/333 | 通过", verify(log, table=True)[0])
+        slow = (log.replace("1/2/3", "1/40/51").replace("5/10/20", "25/51/52")
+                .replace("810.23", "3500").replace("15000 bytesPerSec=500.00", "1500000 bytesPerSec=50000"))
+        self.assertIn("刻 P95, 刻 P99, 帧 P95, 堆, 下行", verify(slow, table=True)[0])
+        for before, after in (("tps=20.00", "tps=nan"), ("seconds=30", "seconds=20"),
+                              ("bytesPerSec=333.33", "bytesPerSec=0"), ("810.23", "4200"),
+                              ("FLEX_PERF_ENV", "OTHER"), ("989..989", "989..990")):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                verify(log.replace(before, after), table=True)
+
     def test_cohorts(self):
         log = "\n".join(fixture(f"phase{n}", n) for n in (0, 3, 5, 9))
         self.assertEqual(len(verify(log, 2, (0, 3, 5, 9), wave=True)), 4)

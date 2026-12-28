@@ -1,0 +1,39 @@
+# 长臂 989 格，主机和访客分两个 JVM。arm3r1 为单人直臂预热后重测。
+FLEX_PERF_START phase=arm3p1
+FLEX_PERF_ENV phase=arm3p1 cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=arm3p1 reason=stop seconds=32.249 ticks=645 tps=20.00 tickMs=7.391/30.468/147.991 intervals=1236 frameMs=21.164/42.434/169.859 capped=false peakHeapMiB=827.47 players=1..1 blocks=989..989 activeTicks=645 yaw=-0.00..-0.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=arm3p1 controls=3..3 controls0=0 controls3=645 controls5=0 controls9=0 unknownControls=0 poseSamples=3..3 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=44.0000..44.0000 tipY=-0.0021..-0.0021 tipZ=0.0000..0.0000 tipSpanZ=0.0000
+FLEX_PERF_TX phase=arm3p1 role=host packets=645 baselines=6 hidden=0 bytes=128448 bytesPerSec=3982.96
+FLEX_PERF_START phase=arm5p1
+FLEX_PERF_ENV phase=arm5p1 cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=arm5p1 reason=stop seconds=32.251 ticks=645 tps=20.00 tickMs=7.178/19.408/69.149 intervals=1422 frameMs=20.906/30.966/50.576 capped=false peakHeapMiB=828.87 players=1..1 blocks=989..989 activeTicks=645 yaw=70.00..70.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=arm5p1 controls=5..5 controls0=0 controls3=0 controls5=645 controls9=0 unknownControls=0 poseSamples=5..5 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=33.8425..33.8425 tipY=-0.2344..-0.2344 tipZ=-23.6958..-23.6958 tipSpanZ=0.0000
+FLEX_PERF_TX phase=arm5p1 role=host packets=645 baselines=6 hidden=0 bytes=169728 bytesPerSec=5262.71
+FLEX_PERF_START phase=wave9p1
+FLEX_PERF_ENV phase=wave9p1 cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=wave9p1 reason=stop seconds=36.450 ticks=729 tps=20.00 tickMs=6.855/17.980/30.607 intervals=1619 frameMs=21.313/30.820/40.235 capped=false peakHeapMiB=828.39 players=1..1 blocks=989..989 activeTicks=729 yaw=-0.10..0.10 txErrors=0
+FLEX_PERF_GEOMETRY phase=wave9p1 controls=9..9 controls0=0 controls3=0 controls5=0 controls9=729 unknownControls=0 poseSamples=9..9 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=16.0000..16.0000 tipX=41.5581..43.2329 tipY=-0.3991..-0.3021 tipZ=-11.9126..11.9126 tipSpanZ=23.8252
+FLEX_PERF_TX phase=wave9p1 role=host packets=729 baselines=7 hidden=0 bytes=286205 bytesPerSec=7851.98
+FLEX_PERF_START phase=arm3r1
+FLEX_PERF_ENV phase=arm3r1 cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=arm3r1 reason=stop seconds=32.250 ticks=645 tps=20.00 tickMs=6.277/13.206/19.695 intervals=1505 frameMs=20.310/29.352/38.728 capped=false peakHeapMiB=827.29 players=1..1 blocks=989..989 activeTicks=645 yaw=-0.00..-0.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=arm3r1 controls=3..3 controls0=0 controls3=645 controls5=0 controls9=0 unknownControls=0 poseSamples=3..3 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=44.0000..44.0000 tipY=-0.0021..-0.0021 tipZ=0.0000..0.0000 tipSpanZ=0.0000
+FLEX_PERF_TX phase=arm3r1 role=host packets=645 baselines=6 hidden=0 bytes=128448 bytesPerSec=3982.88
+FLEX_PERF_START phase=arm3p2
+FLEX_PERF_ENV phase=arm3p2 cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=arm3p2 reason=stop seconds=32.250 ticks=645 tps=20.00 tickMs=7.158/18.863/25.990 intervals=1046 frameMs=29.754/42.950/51.502 capped=false peakHeapMiB=827.49 players=2..2 blocks=989..989 activeTicks=645 yaw=-0.00..-0.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=arm3p2 controls=3..3 controls0=0 controls3=645 controls5=0 controls9=0 unknownControls=0 poseSamples=3..3 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=44.0000..44.0000 tipY=-0.0021..-0.0021 tipZ=0.0000..0.0000 tipSpanZ=0.0000
+FLEX_PERF_TX phase=arm3p2 role=host packets=645 baselines=7 hidden=0 bytes=133301 bytesPerSec=4133.36
+FLEX_PERF_TX phase=arm3p2 role=guest1 packets=645 baselines=7 hidden=0 bytes=133301 bytesPerSec=4133.36
+FLEX_PERF_START phase=arm5p2
+FLEX_PERF_ENV phase=arm5p2 cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=arm5p2 reason=stop seconds=32.250 ticks=645 tps=20.00 tickMs=6.073/15.629/21.155 intervals=1283 frameMs=24.603/34.298/40.946 capped=false peakHeapMiB=828.16 players=2..2 blocks=989..989 activeTicks=645 yaw=70.00..70.00 txErrors=0
+FLEX_PERF_GEOMETRY phase=arm5p2 controls=5..5 controls0=0 controls3=0 controls5=645 controls9=0 unknownControls=0 poseSamples=5..5 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=0.0000..0.0000 tipX=33.8425..33.8425 tipY=-0.2344..-0.2344 tipZ=-23.6958..-23.6958 tipSpanZ=0.0000
+FLEX_PERF_TX phase=arm5p2 role=host packets=645 baselines=6 hidden=0 bytes=169728 bytesPerSec=5262.93
+FLEX_PERF_TX phase=arm5p2 role=guest1 packets=645 baselines=6 hidden=0 bytes=169728 bytesPerSec=5262.93
+FLEX_PERF_START phase=wave9p2
+FLEX_PERF_ENV phase=wave9p2 cpu="5x AMD EPYC 9V45 96-Core Processor" renderer="llvmpipe (LLVM 19.1.7, 256 bits)" size=1280x720 render=6 vsync=false fpsCap=120 processors=3 heapLimitMiB=4096 view=6 simulation=5 java=21.0.13.1+2-LTS
+FLEX_PERF phase=wave9p2 reason=stop seconds=36.451 ticks=729 tps=20.00 tickMs=5.732/14.250/21.550 intervals=1498 frameMs=23.761/32.585/40.467 capped=false peakHeapMiB=827.50 players=2..2 blocks=989..989 activeTicks=729 yaw=-0.10..0.10 txErrors=0
+FLEX_PERF_GEOMETRY phase=wave9p2 controls=9..9 controls0=0 controls3=0 controls5=0 controls9=729 unknownControls=0 poseSamples=9..9 chunks=4..4 unreadyTicks=0 blockedTicks=0 waveDeg=16.0000..16.0000 tipX=41.5581..43.2329 tipY=-0.3991..-0.3021 tipZ=-11.9126..11.9126 tipSpanZ=23.8252
+FLEX_PERF_TX phase=wave9p2 role=host packets=729 baselines=7 hidden=0 bytes=286205 bytesPerSec=7851.77
+FLEX_PERF_TX phase=wave9p2 role=guest1 packets=729 baselines=7 hidden=0 bytes=286205 bytesPerSec=7851.77

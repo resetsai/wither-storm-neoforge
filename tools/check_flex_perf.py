@@ -69,7 +69,33 @@ def check(rows, players=None):
     return seen, low > 0 and seen == {9} and span > .01
 
 
-def verify(text, players=None, controls=(), wave=False):
+def budget(group):
+    """Validate measurements, then report why this cohort needs a repeat before expansion."""
+    m, env = group["sample"], group["ENV"]
+    require("START" in group and all(env.get(k) for k in ("cpu", "renderer", "size", "render",
+            "view", "simulation", "fpsCap", "processors", "java")), "missing benchmark environment")
+    ticks, seconds, tps = int(m["ticks"]), float(m["seconds"]), float(m["tps"])
+    heap, limit = float(m["peakHeapMiB"]), int(env["heapLimitMiB"])
+    require(ticks >= 600 and 29.99 <= seconds < math.inf and abs(ticks / seconds - tps) <= .006,
+            "short or inconsistent TPS sample")
+    require(0 < heap <= limit, "invalid peak heap")
+    sent = []
+    for role, row in sorted(group.items(), key=lambda item: (item[0] != "TX/host", item[0])):
+        if not role.startswith("TX/"):
+            continue
+        rate, size = float(row["bytesPerSec"]), int(row["bytes"])
+        # Durations and TX rates are rounded independently to milliseconds and hundredths of B/s.
+        require(rate >= 0 and math.isfinite(rate) and abs(rate - size / seconds) <= .006 + rate*.00051/seconds,
+                "inconsistent TX rate")
+        sent.append(rate)
+    _, tick95, tick99 = map(float, m["tickMs"].split("/"))
+    _, frame95, _ = map(float, m["frameMs"].split("/"))
+    limits = {"TPS": tps < 19, "刻 P95": tick95 >= 40, "刻 P99": tick99 > 50,
+              "帧 P95": frame95 > 50, "堆": heap >= .8*limit, "下行": max(sent) > 32768}
+    return [reason for reason, breached in limits.items() if breached], sent
+
+
+def verify(text, players=None, controls=(), wave=False, table=False):
     runs = {}
     for line in text.splitlines():
         if "BUILD FAILED" in line or "FLEX_PERF failed" in line or "FLEX_PERF rejected" in line:
@@ -89,11 +115,22 @@ def verify(text, players=None, controls=(), wave=False):
     for phase, group in runs.items():
         try:
             seen, observed = check(group, players)
+            if table:
+                stops, rates = budget(group)
         except (ValueError, KeyError) as error:
             raise ValueError(f"{phase}: {error}") from error
         found.update(seen)
         moving |= observed
         row = group["GEOMETRY"]
+        if table:
+            m = group["sample"]
+            scale = "/".join(x.split("..")[0] for x in (m["players"], m["blocks"], row["chunks"], row["controls"]))
+            require(all(bounds(v, int)[0] == bounds(v, int)[1] for v in (m["blocks"], row["controls"])),
+                    f"{phase}: changing scale")
+            sent = "/".join(f"{r:.0f}" for r in rates)
+            reports.append(f"| {phase} | {scale} | {m['seconds']} | {m['tps']} | {m['tickMs']} | "
+                           f"{m['frameMs']} | {m['peakHeapMiB']} | {sent} | {', '.join(stops) or '通过'} |")
+            continue
         reports.append(f"{phase} ticks={group['sample']['ticks']} controls={sorted(seen)} "
                        f"chunks={row['chunks']} waveDeg={row['waveDeg']} tipSpanZ={row['tipSpanZ']}")
     require(found.issuperset(controls), f"missing control counts {sorted(set(controls)-found)}")
@@ -107,10 +144,11 @@ def main():
     parser.add_argument("--players", type=int)
     parser.add_argument("--require-controls", type=int, nargs="+", choices=(0, 3, 5, 9), default=[])
     parser.add_argument("--wave", action="store_true")
+    parser.add_argument("--table", action="store_true", help="print Markdown rows and flag expansion limits")
     args = parser.parse_args()
     try:
-        for report in verify(args.log.read_text(encoding="utf-8"), args.players, args.require_controls, args.wave):
-            print("PASS", report)
+        for report in verify(args.log.read_text(encoding="utf-8"), args.players, args.require_controls, args.wave, args.table):
+            print(report if args.table else "PASS " + report)
     except (OSError, ValueError) as error:
         print("FAIL", error, file=sys.stderr)
         return 1

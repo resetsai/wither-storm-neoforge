@@ -19,14 +19,18 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 /flex bend 70
 /flex extend 12
 /flex extend 0
+/flex twist 30
+/flex travel 8 2 -3
+/flex halt
 ```
 
-一次存档只能建一座。用 `/flex build ~-7 ~12 ~` 可以改选 12 格机房。长臂有 989 个真实方块，44 格步道连接带梯道的机房和夹持槽。[Sable 在 3、5、9 个控制点之间切换](docs/flex-drive.md)。弯曲与伸展保留机房内的线路、邻接和库存。主世界视野中的形变网格与选取、碰撞都用同一姿态，配置和限制见[柔性开发指南](docs/flex.md)。
+一次存档只能建一座。用 `/flex build ~-7 ~12 ~` 可以改选 12 格机房。长臂有 989 个真实方块，44 格步道连接带梯道的机房和夹持槽。[Sable 在 3、5、9 个控制点之间切换](docs/flex-drive.md)。[绕臂轴扭转](docs/flex-twist.md)、弯曲、伸展与[整座平移](docs/flex-travel.md)保留机房内的线路、邻接和库存。主世界视野中的形变网格与选取、碰撞都用同一姿态，配置和限制见[柔性开发指南](docs/flex.md)。
 
 | [行波和转弯](docs/flex-drive.md) | [夹持同一叠物品](docs/flex-grip.md) | [生存挖穿和补墙](docs/flex-mining.md) |
 | --- | --- | --- |
 | ![长臂转弯](docs/media/wave/wave112.jpg) | ![五颗绿宝石抬离原位置](docs/media/wave/crystalraise.jpg) | ![木镐挖通外墙](docs/media/mine/chiphole.jpg) |
 
+- [单人和双人性能](docs/flex-performance.md) · [侧面附着和存储检查](docs/flex-growth-save.md) · [两人看同一箱盖开合](docs/flex-lid.md) · [放车和回收](docs/flex-cart.md)
 - [行走、搭梯、进入机房、取货和重开](docs/flex.md#m2-综合验收) · [双人同箱](docs/flex-pair-results.txt) · [双箱、门和活塞](docs/flex-glow.md)
 - [吸附与保护](docs/flex-growth.md) · [局部挖断与重接](docs/flex-connectivity.md) · [原创建材](docs/flex-materials.md) · [机器适配范围](docs/flex-compatibility.md)
 - [独立专用服测试](docs/flex-server.md) · [构建与观测](docs/flex-performance.md) · [存档与回退](docs/flex-backup.md)
