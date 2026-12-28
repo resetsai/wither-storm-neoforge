@@ -71,7 +71,8 @@ public final class StormScoreTests {
             if (old!=null) derivative[k]=Math.max(derivative[k],Math.abs(m-old[i]));
             if (older!=null) acceleration[k]=Math.max(acceleration[k],Math.abs(m-2*old[i]+older[i]));
         }
-        require(maxima[0]<65 && maxima[1]<3.3 && maxima[2]<=24 && maxima[3]<=17 && maxima[4]<=11,
+        // The large cruising pass travels 191 blocks on top of up to 25 blocks of breathing.
+        require(maxima[0]<217 && maxima[1]<8.5 && maxima[2]<=24 && maxima[3]<=17 && maxima[4]<=11,
                 "body or neck limit");
         for (int i=0;i<3;i++) {
             var h=p.head(i);

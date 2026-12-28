@@ -123,17 +123,17 @@ public final class StormScore {
             hand=lane!=0 ? lane : Math.abs(cue.yaw)>1 ? Math.signum(cue.yaw) : (cue.seed&1)==0 ? -1 : 1;
             accent=.90+.10*((cue.seed>>>1)&255)/255.;
             // The body floats continuously, even between two cues with unrelated seeds.
-            double x=11*wave(clock,317,0)+4*wave(clock,151,1.9);
-            double y=17*wave(clock,169,.8)+5*wave(clock,293,2.4);
-            double z=8*wave(clock,227,1.2)+3*wave(clock,107,.3);
-            double a=.64*wave(clock,317,.56)+.24*wave(clock,143,2.2);
-            double b=.52*wave(clock,169,-.3)+.19*wave(clock,229,1.5);
-            double r=-.63*wave(clock,317,-.4)+.17*wave(clock,191,1.2);
+            double x=26*wave(clock,317,0)+8*wave(clock,151,1.9);
+            double y=39*wave(clock,211,.8)+12*wave(clock,317,2.4);
+            double z=19*wave(clock,227,1.2)+6*wave(clock,139,.3);
+            double a=1.38*wave(clock,317,.56)+.48*wave(clock,163,2.2);
+            double b=1.07*wave(clock,211,-.3)+.37*wave(clock,229,1.5);
+            double r=-1.42*wave(clock,317,-.4)+.38*wave(clock,191,1.2);
             switch (cue.beat) {
                 case SEARCH -> {
                     double turn=arc(t,5,62,69,117)-.78*arc(t,80,140,155,218);
-                    x+=19*hand*turn; a+=1.75*hand*turn; r-=.95*hand*turn;
-                    b-=.9*arc(t,21,81,119,198);
+                    x+=43*hand*turn; a+=4.2*hand*turn; r-=2.55*hand*turn;
+                    b-=2.25*arc(t,21,81,119,198);
                 }
                 case PULL -> {
                     // Advance before the brightest interval. Hold the optical platform still
@@ -147,19 +147,19 @@ public final class StormScore {
                 }
                 case SWEEP -> {
                     double turn=-arc(t,0,61,73,141)+arc(t,90,160,169,222);
-                    x+=hand*29*turn; a+=hand*2.35*turn; r-=hand*1.54*turn;
-                    y-=15*arc(t,62,115,126,180); z+=24*arc(t,48,105,143,206);
+                    x+=hand*82*turn; a+=hand*6.6*turn; r-=hand*3.84*turn;
+                    y-=46*arc(t,62,115,126,180); z+=79*arc(t,48,105,143,206);
                 }
                 case BITE -> {
                     double cock=arc(t,0,32,34,65), snap=arc(t,33,67,70,111);
-                    y+=13*cock-22*snap; z+=-26*cock+54*snap;
-                    b+=1.05*cock-1.32*snap; r+=hand*(.66*cock-.84*snap);
-                    a+=hand*.92*snap;
+                    y+=28*cock-43*snap; z+=-52*cock+109*snap;
+                    b+=2.05*cock-2.65*snap; r+=hand*(.96*cock-1.51*snap);
+                    a+=hand*1.72*snap;
                 }
                 case HURT -> {
                     double jolt=arc(t,0,23,26,65)-.39*arc(t,38,77,80,120);
-                    x-=hand*18*jolt; y-=13*jolt; z-=24*jolt;
-                    a-=hand*.8*jolt; b+=.9*jolt; r+=hand*1.06*jolt;
+                    x-=hand*35*jolt; y-=25*jolt; z-=43*jolt;
+                    a-=hand*1.45*jolt; b+=1.5*jolt; r+=hand*2.1*jolt;
                 }
                 case GUARD -> {
                     double brace=arc(t,3,44,100,158);
@@ -168,8 +168,8 @@ public final class StormScore {
                 case MOVE -> {
                     double shift=arc(t,0,85,146,244), coast=arc(t,103,169,178,236);
                     double turn=Math.clamp(cue.yaw/18.,-1,1);
-                    x+=turn*31*shift; y+=24*shift-16*coast; z+=53*shift;
-                    a+=turn*2.25*shift; b+=-1.4*shift+1.3*coast; r-=turn*1.67*shift;
+                    x+=turn*116*shift; y+=64*shift-48*coast; z+=191*shift;
+                    a+=turn*6.35*shift; b+=-3.1*shift+2.6*coast; r-=turn*4.3*shift;
                 }
                 default -> { }
             }
@@ -191,7 +191,7 @@ public final class StormScore {
             double y=3.3*wave(h,187+i*17,phase)+1.4*wave(h,93+i*8,.6);
             double p=2.2*wave(h,153+i*14,1.3)+.88*wave(h,72+i*9,phase);
             double r=1.6*wave(h,161+i*7,1.9)+.8*wave(h,115,phase);
-            double jaw=(i==1?.36:.105)+.044*wave(h,118+i*13,1)+.018*wave(h,51+i*9,phase);
+            double jaw=(i==1?.48:.164)+.086*wave(h,138+i*13,1)+.038*wave(h,71+i*9,phase);
             double eye=.08+.026*wave(h,92+i*9,.4), power=0;
             // A glancing fix, a pause and a smaller check on return. Idle attention is not
             // keyed to a cue seed, so changing the seed between actions never resets the eyes.
@@ -203,7 +203,7 @@ public final class StormScore {
             p+=i==1 ? -2.7*glance+1.6*check : 2.4*glance-1.6*check;
             r-=glanceSide*(1.9*glance-.8*check);
             eye+=.105*glance+.05*check;
-            jaw+=.056*check;
+            jaw+=.125*check+.054*glance;
             boolean lead=i==cue.lead;
             double offset=lead ? 0 : (i+3-cue.lead)%3==1 ? 8 : 15;
             double t=age-offset;
@@ -297,14 +297,11 @@ public final class StormScore {
                         mix(a.roll,b.roll,t),mix(a.stretch,b.stretch,t));
             }
             if (group==2 || group==3) return ArmChoreography.bend(group,s,clock,age,cue,hand,accent);
-            boolean large=group<4;
             int side=side(group);
             double distal=ease((s-.46)/.54);
-            double root=ease(s/.74)*(.67+.33*distal);
+            double root=ease((s-.07)/(inner?.61:.56))*(.77+.23*distal);
             double lag=s*s*(2-s);
             double period=switch (group) {
-                case 2 -> 251;
-                case 3 -> 297;
                 case 4 -> 167;
                 case 5 -> 207;
                 case 6 -> 143;
@@ -322,18 +319,36 @@ public final class StormScore {
             double swing=wave(clock,period,phase-3.1*lag);
             double flutter=wave(clock,period*.49,phase*.63-5.8*lag);
             double breath=wave(clock,169,.8-1.6*lag);
-            double gain=large ? .84 : inner ? .73 : 1;
+            // Give the six belly arms different jobs even during idle. The pair behind the
+            // massive roots mostly fans out sideways. The three front tips reach farther.
+            double gain=switch (group) {
+                case 4,7,9 -> 2.45;
+                case 5 -> 2.25;
+                case 6,8 -> 1.94;
+                case 16,20 -> 1.51;
+                default -> 1.29;
+            };
             double a=gain*(4.9*swing+1.6*flutter+side*1.1*breath);
             double b=gain*(4.6*wave(clock,period*1.13,phase-.8-3.4*lag)-1.2*breath+1.4*distal*flutter);
             double r=gain*(4.1*wave(clock,period*.91,phase+.7-3.9*lag)-1.8*flutter);
+            // A second time scale gives the middle of a whip its own weight. The last
+            // third counters that motion before following through. Keep the rear pair low.
+            if (!inner) {
+                double carry=wave(clock,period*1.72,phase+.8-2.85*lag);
+                double fling=wave(clock,period*.76,phase-4.9*lag);
+                double base=(group==6 || group==8) ? .56:1;
+                r+=side*base*(8.1*carry+distal*6.4*fling);
+                b+=base*(6.1*carry-4.8*distal*fling);
+                a+=base*side*distal*4.4*fling;
+            }
             double strain=.004*breath+.003*flutter;
             // Unassigned tips search, pause and curl. Offset both the start and the interval
             // independently, so neighbouring tips do not meet on a shared beat every cycle.
             double cycle=period*1.67+group*3;
-            double q=(clock+79*group-(large?31:inner?11:21)*lag)/cycle;
+            double q=(clock+79*group-(inner?14:35)*lag)/cycle;
             double u=q-Math.floor(q);
             double seek=arc(u,.03,.24,.31,.52), hook=arc(u,.26,.45,.5,.72);
-            double probe=large ? .62 : inner ? .84 : 1;
+            double probe=inner ? 1.12 : group==6 || group==8 ? 1.63 : 2.06;
             a-=side*probe*(6.4*seek-2.6*hook);
             b+=probe*(inner?-1:1)*(5.1*seek-3.4*hook);
             r+=side*probe*distal*(8.1*hook-3.1*seek);
@@ -342,11 +357,11 @@ public final class StormScore {
             if (cue.beat!=Beat.IDLE) {
                 boolean wounded=cue.beat==Beat.HURT && cue.affected==group;
                 double order=group==7 ? .95 : ((group*7+3)%11)/11.;
-                double distance=large ? group==2?27:32 : inner ? 12 : 19;
+                double distance=inner ? 12 : 23;
                 double start=(side==hand?0:6)+order*5;
                 // A direct blow propagates toward the root. Voluntary work travels to the free end.
                 double delay=wounded ? (1-lag)*9 : start+distance*lag;
-                double t=(age-delay)/(duration(cue.beat)-(large?43:inner?23:30));
+                double t=(age-delay)/(duration(cue.beat)-(inner?23:34));
                 double wind=arc(t,0,.19,.22,.44);
                 double push=arc(t,.19,.45,.56,.81);
                 double fold=arc(t,.36,.60,.66,.92);
@@ -375,15 +390,13 @@ public final class StormScore {
                         a+=side*15*sting; r-=side*25*sting; strain-=.017*sting;
                     }
                 } else {
-                    // In the long branches the rest tangent already turns upward. Reverse pitch
+                    // The rear whips have an upward rest tangent near the tip. Reverse pitch
                     // through the rise, so a forward cast does not pull the upper half backwards.
                     double rise=switch (group) {
-                        case 2 -> ease((s-.24)/.28);
-                        case 3 -> ease((s-.35)/.31);
                         case 6,8 -> ease((s-.5)/.42);
                         default -> 0;
                     };
-                    double effort=accent*(side==hand ? 1 : large?.68:.79);
+                    double effort=accent*(side==hand ? 1 : .79);
                     double turn=0, reach=0, lift=0, curl=0;
                     switch (cue.beat) {
                         case SEARCH -> {
@@ -436,7 +449,7 @@ public final class StormScore {
                         }
                         default -> { }
                     }
-                    double scale=large ? (group==2?.82:.68) : 1;
+                    double scale=group==6 || group==8 ? 1.06 : 1.46;
                     a+=scale*(turn-side*reach*(.96-.42*rise)+side*.36*distal*curl);
                     b+=scale*(reach*(1-2*rise)+.33*turn+distal*.47*curl);
                     r+=scale*side*(lift+distal*curl);
