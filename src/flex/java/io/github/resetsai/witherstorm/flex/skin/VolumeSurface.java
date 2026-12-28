@@ -159,6 +159,7 @@ public final class VolumeSurface {
             });
             refine(range,10,detail==Detail.FINE);
             if (detail!=Detail.FINE) {
+                mouth(g,range);
                 for (int j=g;j<g+2;j++) model.forGroup(j,(x,y,z,X,Y,Z,state,group)->{
                     if (state!=6 && (state<14 || state>17)) return;
                     // Keep the entire air channel near each tooth, including the last molar.
@@ -217,6 +218,70 @@ public final class VolumeSurface {
             i=first;
         }
         windows.add(b);
+    }
+
+    /** A coarse upper sample and a mandible sample may share a corner across
+     * an authored air gap. Keep both incident cells in the original lattice
+     * even if a cell centre happens to miss one material. Each pass only
+     * adds detail inside the existing mouth box. A repeat is necessary
+     * only when a newly visible group can now meet a coarse neighbour. */
+    private void mouth(int group,int[] p) {
+        var b=new Bounds(p[0],p[1],p[2],p[3],p[4],p[5]);
+        int i0=axes[0].at(p[0]),j0=axes[1].at(p[1]),k0=axes[2].at(p[2]);
+        int w=axes[0].at(p[3])-i0+2,h=axes[1].at(p[4])-j0+2,d=axes[2].at(p[5])-k0+2;
+        byte[] part=new byte[w*h*d];
+        for (int g=group;g<=group+1;g++) {
+            rig.design().volume().forGroup(g,b,(x,y,z,X,Y,Z,state,owner)->{
+                int a=axes[0].at(x)-i0+1,A=axes[0].at(X-1)-i0+1;
+                int c=axes[1].at(y)-j0+1,C=axes[1].at(Y-1)-j0+1;
+                int e=axes[2].at(z)-k0+1,E=axes[2].at(Z-1)-k0+1;
+                for (int v=e;v<=E;v++) for (int u=c;u<=C;u++) {
+                    int r=w*(u+h*v);
+                    for (int t=a;t<=A;t++) part[r+t]|=(byte)(1<<(owner-group));
+                }
+            });
+        }
+        // On the two narrow jaws the rotated floor falls by a cell every
+        // four columns. Preserve its top skin instead of a five-cell cliff.
+        if (!rig.head((group-10)/2).open()) {
+            for (int k=1;k<d-1;k++) for (int i=1;i<w-1;i++) {
+                boolean upper=false;
+                for (int j=h-2;j>=1;j--) {
+                    int m=i+w*(j+h*k);
+                    upper|=(part[m]&1)!=0;
+                    if ((part[m]&2)==0) continue;
+                    if (upper) for (int y=Math.max(1,j-1);y<=Math.min(h-2,j+1);y++) {
+                        int slot=i0+i-1+nx*(j0+y-1+ny*(k0+k-1));
+                        grid[slot]=-1;
+                        nativeCells.set(slot);
+                    }
+                    break;
+                }
+            }
+        }
+        boolean repeat;
+        byte[] shown=new byte[part.length];
+        do {
+            repeat=false;
+            for (int k=1;k<d-1;k++) for (int j=1;j<h-1;j++) for (int i=1;i<w-1;i++) {
+                int m=i+w*(j+h*k),slot=i0+i-1+nx*(j0+j-1+ny*(k0+k-1));
+                int g=grid[slot]&31;
+                shown[m]=grid[slot]<0?part[m]:g==group?(byte)1:g==group+1?(byte)2:0;
+            }
+            for (int k=1;k<d-1;k++) for (int j=1;j<h-1;j++) for (int i=1;i<w-1;i++) {
+                int m=i+w*(j+h*k),value=shown[m],slot=i0+i-1+nx*(j0+j-1+ny*(k0+k-1));
+                if (grid[slot]<0 || (value==0 && part[m]!=3)) continue;
+                value|=part[m];
+                for (int z=-1;z<=1 && value!=3;z++) for (int y=-1;y<=1;y++) {
+                    int n=m+w*(y+h*z);
+                    value|=shown[n-1]|shown[n]|shown[n+1];
+                }
+                if (value!=3) continue;
+                grid[slot]=-1;
+                nativeCells.set(slot);
+                repeat|=shown[m]!=part[m];
+            }
+        } while (repeat);
     }
 
     private void refine(int[] p,int padding,boolean full) {
