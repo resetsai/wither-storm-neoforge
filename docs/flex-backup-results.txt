@@ -1,0 +1,10 @@
+Minecraft 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · 0.4.0-alpha.1 开发版的单机归档副本
+原档与归档复核
+{"action": "verify", "blockrig": [], "bytes": 13539461, "dataVersion": 3955, "files": 47, "flex": {"anchor": [80, 118, 160], "arm": true, "id": "0faf8756-347c-40ec-92f3-462819d9dc6f", "origin": [12, 110, 0], "pose": 8631, "sleeping": false, "workshopChunks": 4}, "profile": "flex", "regions": 8, "workshopRegions": 4}
+在独立新目录中打开并关闭游戏
+FLEX_WAKE id=0faf8756-347c-40ec-92f3-462819d9dc6f origin=12, 110, 0 pose=8631 tickets=4 wait=20 mass=514/307/168 controls=9
+FLEX_RELEASE id=0faf8756-347c-40ec-92f3-462819d9dc6f pose=9954 ticketsRemoved=4 handles=0
+ThreadedAnvilChunkStorage: All dimensions are saved
+BUILD SUCCESSFUL in 2m 7s
+游戏退出后重新读取测试副本
+{"action": "scan", "blockrig": [], "bytes": 13691107, "dataVersion": 3955, "files": 51, "flex": {"anchor": [80, 118, 160], "arm": true, "id": "0faf8756-347c-40ec-92f3-462819d9dc6f", "origin": [12, 110, 0], "pose": 9954, "sleeping": false, "workshopChunks": 4}, "profile": "flex", "regions": 8, "workshopRegions": 4}
