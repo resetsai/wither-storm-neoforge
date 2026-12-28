@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.level.block.Block;
@@ -67,6 +68,12 @@ record ColumnPages(int length, int y0, int y1, int z0, int z1) {
 
         /** A revision denotes one immutable material snapshot, independently of camera movement. */
         Frame capture(long nextRevision, int first, int last, boolean full, Function<BlockPos,BlockState> read) {
+            return capture(nextRevision,first,last,full,i -> false,read);
+        }
+
+        /** Shared is relative to the last successfully captured snapshot. New slices are always read. */
+        Frame capture(long nextRevision, int first, int last, boolean full, IntPredicate shared,
+                      Function<BlockPos,BlockState> read) {
             if (closed) throw new IllegalStateException("Closed page stream");
             if (!valid(first,last) || nextRevision < 0 || nextRevision < revision)
                 throw new IllegalArgumentException("Invalid window or old material");
@@ -75,7 +82,8 @@ record ColumnPages(int length, int y0, int y1, int z0, int z1) {
             var pos = new BlockPos.MutableBlockPos();
             for (int i = begin(first); i <= end(last); i++) {
                 Slice old = sent.get(i);
-                Slice sample = old != null && nextRevision == revision ? old : capture(i,old,pos,read);
+                Slice sample = old!=null && (nextRevision==revision || shared.test(i))
+                        ? old : capture(i,old,pos,read);
                 if (full || sample != old) updates.add(sample);
                 next.put(i,sample);
             }

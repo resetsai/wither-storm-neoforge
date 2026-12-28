@@ -16,7 +16,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def check_stream(tx, rx, views):
+def check_stream(tx, rx, views, tracked=False):
     """Reconstruct window ownership independently of the Java writer."""
     require(len(tx) == len(rx) == len(views) + 2, "missing window, receipt or release")
     require(len(views) == 60, "wrong window count")
@@ -48,13 +48,13 @@ def check_stream(tx, rx, views):
         pages = {(max(lo, p*64), min(hi, p*64+63)) for p in range(lo//64, hi//64+1)}
         slices = set(range(max(0, 4*(lo//64)-1), min(188, 4*(hi//64+1)+1)))
         require(sent["resident"] == got["resident"] == len(slices) <= 14, "page residency")
-        read = slices if old_rev != expected_rev else slices-prior_slices
-        require(sent["reads"] == sum(9*min(3000-16*i, 16) for i in read), "unexpected material reads")
         changed = old_rev != 0 and expected_rev != old_rev
         update = slices-prior_slices
         if changed:
             changes += 1
             update.add(1500//16)
+        read = slices if changed and not tracked else update
+        require(sent["reads"] == sum(9*min(3000-16*i, 16) for i in read), "unexpected material reads")
         require(sent["slices"] == len(update), "unnecessary or missing slices")
         reused = sum(not update.intersection(range(4*(a//64)-1, 4*(a//64)+5))
                      for a, _ in pages & prior_pages)
@@ -64,8 +64,20 @@ def check_stream(tx, rx, views):
     require(releases == 2 and changes == 2 and serial == 0, "missing teardown or edits")
 
 
+def check_audits(end, edits):
+    ticks = int(end["ticks"])
+    # The final slice in each cycle has 72 positions. A coincident write can absorb one audit.
+    scans = ticks//4
+    budget = 144*scans - 72*(scans//188)
+    writes = {int(d["clock"]) for d in edits if int(d["reads"])}
+    overlaps = sum(t%4==0 for t in writes)
+    require(budget-144*overlaps <= int(end["auditReads"]) <= budget
+            and int(end["quiet"]) == ticks-scans-len(writes)+overlaps, "audit budget or idle reads")
+
+
 def verify(lines, stream=False):
     tx, rx, views = [], [], []
+    tracked = []
     runs = 1 if stream else 2
     stages = ("install", "cut", "verify", "patch", "cut", "patch")
     if stream:
@@ -75,7 +87,9 @@ def verify(lines, stream=False):
     scans, seams, motion = {k: [] for k in (FULL, OPEN)}, set(), {FULL: set(), OPEN: set()}
     windows = list(range(-1476, 1499, 128))
     for line in lines:
-        if stream and (msg := re.search(r"\bCOLUMN_(TX|RX|RX_LEAVE) (.*)", line)):
+        if stream and (msg := re.search(r"\bCOLUMN_(BASELINE|DIRTY|WATCH_END) (.*)", line)):
+            tracked.append((msg[1],dict(re.findall(r"(\w+)=([^ ]+)",msg[2].strip()))))
+        elif stream and (msg := re.search(r"\bCOLUMN_(TX|RX|RX_LEAVE) (.*)", line)):
             (tx if msg[1] == "TX" else rx).append({k: int(v) for k, v in re.findall(r"(\w+)=(-?\d+)", msg[2])})
         elif start := START.search(line):
             mode, key = start.groups()
@@ -149,7 +163,18 @@ def verify(lines, stream=False):
                 sum(n for _, n in scans[kind]) == expected, "incomplete coverage")
         require(len(motion[kind]) >= 20 and max(motion[kind]) >= 120, "missing moving samples")
     if stream:
-        check_stream(tx, rx, views)
+        if tracked:
+            require([k for k,_ in tracked] == ["BASELINE","DIRTY","DIRTY","WATCH_END"],
+                    "missing baseline, unexpected source refresh or missing teardown")
+            start, cut, patch, end = [d for _, d in tracked]
+            require(start["reads"] == end["fullReads"] == "27000" and start["slices"] == "188"
+                    and start["hash"] == FULL[3] and end["slices"] == end["dirty"] == "0",
+                    "unexpected full scan or source residency")
+            for edit, action, expected in ((cut,"cut",OPEN), (patch,"patch",FULL)):
+                require(edit["action"] == action and edit["reads"] == "144" and edit["repaired"] == "0"
+                        and edit["changed"] == "1" and edit["hash"] == expected[3], "bad source edit")
+            check_audits(end, (cut,patch))
+        check_stream(tx, rx, views, bool(tracked))
     return f"24 windows x 2, 96036/96032 triangles, {len(motion[OPEN])}/{len(motion[FULL])} sweep times"
 
 

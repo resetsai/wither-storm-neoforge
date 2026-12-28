@@ -2,6 +2,7 @@ from pathlib import Path
 import unittest
 
 from check_flex_column import verify
+from check_flex_column_watch import verify as watch
 
 
 class ColumnTranscriptTest(unittest.TestCase):
@@ -41,6 +42,27 @@ class ColumnTranscriptTest(unittest.TestCase):
                 self.assertIn(old, text)
                 with self.assertRaises(ValueError):
                     verify(text.replace(old, new, 1).splitlines(), stream=True)
+
+    def test_source_watch(self):
+        docs = Path(__file__).resolve().parents[1] / "docs"
+        first = (docs/"flex-column-watch-results.txt").read_text(encoding="utf-8")
+        second = (docs/"flex-column-stream-watch-results.txt").read_text(encoding="utf-8")
+        self.assertIn("14 edits", watch(first.splitlines()))
+        self.assertIn("96036/96032", verify(second.splitlines(), stream=True))
+        for text, check, pairs in (
+                (first, watch, (("marked=false","marked=true"), ("loaded=0","loaded=1"),
+                                ("auditReads=56448","auditReads=58000"), ("quiet=1169","quiet=1168"),
+                                ("repaired=1","repaired=0"), ("stone=4","stone=3"),
+                                ("hitDz=-1","hitDz=1"), ("rebuilt=0 reused=2","rebuilt=2 reused=0"),
+                                ("reads=72 slices=1","reads=144 slices=1"))),
+                (second, lambda lines: verify(lines,stream=True),
+                 (("reads=144 slices=1","reads=2016 slices=1"), ("reads=144 changed=1","reads=27000 changed=1"),
+                  ("fullReads=27000","fullReads=54000"), ("dirty=0","dirty=1")))):
+            for old, new in pairs:
+                with self.subTest(field=old):
+                    self.assertIn(old, text)
+                    with self.assertRaises((ValueError, KeyError)):
+                        check(text.replace(old,new,1).splitlines())
 
     def test_reject_duplicate_and_missing(self):
         lines = self.source.splitlines()

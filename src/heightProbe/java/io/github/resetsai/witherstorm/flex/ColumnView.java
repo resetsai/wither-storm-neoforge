@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -119,18 +120,19 @@ public final class ColumnView {
         int center = focus.y()-LOW;
         var scene = new ProjectedGrid(centerCells,map);
         var ray = scene.pick(map.project(center+.5,.5,3.8),map.project(center+.5,.5,-2.8));
-        boolean hole = focus.blocks()==23999 && focus.y()==0;
+        boolean hole = centerCells.getBlockState(new BlockPos(center,0,1)).isAir();
         var expected = new BlockPos(center,0,hole ? -1 : 1);
-        check(ray!=null && ray.pos().equals(expected),"inconsistent wall hit " + ray);
+        check(centerCells.getBlockState(expected).isAir() ? ray==null : ray!=null && ray.pos().equals(expected),
+                "inconsistent wall hit " + ray);
         if (focus.y()==0) {
             var start = map.project(center+.5,.5,.5).add(0,0,2.35);
             var body = new AABB(start,start).inflate(.045);
             double dz = new SurfaceMotion(scene).axis(body,2,-2.35);
             check(hole ? Math.abs(dz+2.35)<1e-8 : dz> -1.6 && dz<-.3,"unexpected wall sweep " + dz);
             LOG.info("FLEX_COLUMN_MOTION t={} blocks={} hole={} hitDz={} sweepDz={}",
-                    (int)ticks,focus.blocks(),hole,ray.pos().getZ(),dz);
+                    (int)ticks,focus.blocks(),hole,ray==null ? 0 : ray.pos().getZ(),dz);
         }
-        return ray.pos().getZ();
+        return ray==null ? 0 : ray.pos().getZ();
     }
 
     private static void refresh(Minecraft mc, ColumnLink.Window focus) {
@@ -139,7 +141,8 @@ public final class ColumnView {
         var pages = reader.pages();
         int first = pages.getFirst().first(), last = pages.getLast().last();
         var next = new IdentityHashMap<ColumnPages.Page,FlexRenderer.Mesh>();
-        int cached = 0, triangles = 0, rebuilt = 0, expectedStart = first;
+        int cached = 0, triangles = 0, rebuilt = 0, expectedStart = first, sides = 0;
+        var directions = Direction.values();
         centerCells = null;
         for (var page : pages) {
             check(page.first()==expectedStart,"missing or duplicate page");
@@ -158,18 +161,15 @@ public final class ColumnView {
             for (var cell : page.cells().occupied()) {
                 int x = cell.pos().getX();
                 if (a<=x && x<=b) cached++;
+                // Count neighbours independently of the baked model, including cross-page holes.
+                if (page.contains(cell.pos())) for (var face : directions)
+                    if (page.cells().getBlockState(cell.pos().relative(face)).isAir()) sides++;
             }
         }
         check(centerCells!=null && expectedStart==last+1,"missing centre page");
         meshes = next;
         int hit = checkSurface(focus,chart.first,0);
-        boolean hole = focus.blocks()==23999 && focus.y()==0;
-        int sides = (last-first+1)*16 + (first==0?8:0) + (last==LENGTH-1?8:0);
-        if (focus.blocks()==23999) {
-            int cut = -LOW;
-            if (cut>first && cut<=last+1) sides++;
-            if (cut>=first-1 && cut<last) sides++;
-        }
+        boolean hole = centerCells.getBlockState(new BlockPos(center,0,1)).isAir();
         check(triangles==sides*2, "wrong boundary triangle count " + triangles + " vs " + sides*2);
         shown = focus;
         changed = mc.level.getGameTime();

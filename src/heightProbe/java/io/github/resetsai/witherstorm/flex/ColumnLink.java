@@ -42,7 +42,7 @@ public final class ColumnLink {
         static final StreamCodec<RegistryFriendlyByteBuf, Window> CODEC = StreamCodec.ofMember(Window::write, Window::read);
 
         Window {
-            if (y<LOW || y>HIGH || blocks<23999 || blocks>24000 || slices.length>MAX_BYTES)
+            if (y<LOW || y>HIGH || blocks<0 || blocks>24000 || slices.length>MAX_BYTES)
                 throw new IllegalArgumentException("Invalid window header");
         }
         @Override public Type<Window> type() { return TYPE; }
@@ -93,6 +93,7 @@ public final class ColumnLink {
             case 1 -> ShellBlocks.PLATE.get().defaultBlockState();
             case 2 -> ShellBlocks.VEIN.get().defaultBlockState();
             case 3 -> ShellBlocks.NODE.get().defaultBlockState();
+            case 4 -> Blocks.STONE.defaultBlockState();
             default -> throw new IllegalStateException("Unknown column material");
         };
     }
@@ -121,20 +122,24 @@ public final class ColumnLink {
                 var previous = server.getPlayerList().getPlayer(sent.player);
                 if (previous!=null) send(previous,sent,writer.leave(),0);
             }
+            // Only a missing source may restart a stream automatically, always with a fresh UUID.
+            var retry = sample==null && ColumnProbe.recovering() && player!=null && player.level().dimension()==Level.OVERWORLD
+                    && server.isSingleplayer() && !server.isPublished() ? request : null;
             clear();
+            request = retry;
             return;
         }
         if (sample==latest && request==sent) return;
         if (writer==null) writer = LAYOUT.new Writer();
         if (sample!=latest) revision++;
-        latest = sample;
         int center = request.y-LOW;
         int first = Math.max(0,center-RADIUS), last = Math.min(LENGTH-1,center+RADIUS-1);
         int[] reads = {0};
-        var frame = writer.capture(revision,first,last,sent==null,p -> {
+        var frame = writer.capture(revision,first,last,sent==null,i -> sample.shared(latest,i),p -> {
             reads[0]++;
             return state(sample.material(-p.getY(),p.getX()+LOW,p.getZ()));
         });
+        latest = sample;
         send(player,request,frame,reads[0]);
         sent = request;
     }

@@ -1,0 +1,51 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+origin 80 140 160
+cam 13 6 22 0 0 0
+fov 53
+wait 60
+/columnprobe install
+wait 400
+/columnview 36 hold
+wait 35
+/execute in witherstorm:height_probe run setblock 48 36 33 minecraft:air
+wait 16
+/execute in witherstorm:height_probe run setblock 48 36 33 witherstorm:night_plate
+wait 16
+/execute in witherstorm:height_probe run setblock 47 36 31 minecraft:stone
+wait 13
+/execute in witherstorm:height_probe run setblock 48 36 31 minecraft:stone
+wait 13
+/execute in witherstorm:height_probe run setblock 47 36 32 minecraft:stone
+wait 13
+/execute in witherstorm:height_probe run setblock 48 36 33 minecraft:stone
+wait 13
+/execute in witherstorm:height_probe run setblock 47 36 31 witherstorm:night_plate
+wait 13
+/execute in witherstorm:height_probe run setblock 48 36 31 witherstorm:night_plate
+wait 13
+/execute in witherstorm:height_probe run setblock 47 36 32 witherstorm:night_plate
+wait 13
+/execute in witherstorm:height_probe run setblock 48 36 33 witherstorm:night_plate
+wait 13
+/execute in witherstorm:height_probe run setblock 48 1499 33 minecraft:air
+wait 13
+/columnview 1499 hold
+wait 18
+/execute in witherstorm:height_probe run setblock 48 1499 33 witherstorm:crystal_vein
+wait 14
+/columnview 0 hold
+wait 18
+/columnprobe silent
+wait 850
+/columnprobe patch
+wait 20
+/columnprobe evict
+wait 250
+/columnprobe release
+wait 160
+quit

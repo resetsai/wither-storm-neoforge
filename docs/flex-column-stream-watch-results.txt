@@ -1,0 +1,275 @@
+[showcase] reopening Showcase-3b199748-622b-4596-8609-c40a492a2443
+FLEX_COLUMN_BEGIN action=verify x=48 z=32 y=-1500..1499
+COLUMN_BASELINE clock=0 reads=27000 slices=188 strict=true hash=e14b2179
+FLEX_COLUMN_OK action=verify blocks=24000 plate=20812 vein=3000 node=188 hole=false tickets=4 ticks=21 slices=0 hash=e14b2179
+COLUMN_TX seq=1 base=0 rev=1 y=-28 reads=1440 slices=10 bytes=4049 resident=10
+FLEX_COLUMN_CHART length=3000 controls=9 path=both samples=81000 error=1.4149034741634677E-12 detA=0.9980828754931417 detB=0.9981279394194982 checkUs=338831
+COLUMN_RX y=-28 bytes=4049 resident=10 pages=2 rebuilt=2 reused=0
+FLEX_COLUMN_VIEW y=-28 move=false blocks=24000 draw=-92..35 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=2 base=1 rev=1 y=-28 reads=0 slices=0 bytes=39 resident=10
+COLUMN_RX y=-28 bytes=39 resident=10 pages=2 rebuilt=0 reused=2
+FLEX_COLUMN_VIEW y=-28 move=false blocks=24000 draw=-92..35 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=3 base=2 rev=1 y=36 reads=576 slices=4 bytes=1643 resident=10
+COLUMN_RX y=36 bytes=1643 resident=10 pages=2 rebuilt=1 reused=1
+FLEX_COLUMN_VIEW y=36 move=false blocks=24000 draw=-28..99 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=4 base=3 rev=1 y=0 reads=576 slices=4 bytes=1643 resident=14
+FLEX_COLUMN_MOTION t=0 blocks=24000 hole=false hitDz=1 sweepDz=-0.782555429104359
+COLUMN_RX y=0 bytes=1643 resident=14 pages=3 rebuilt=2 reused=1
+FLEX_COLUMN_VIEW y=0 move=false blocks=24000 draw=-64..63 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_BEGIN action=cut x=48 z=32 y=-1500..1499
+COLUMN_DIRTY clock=271 action=cut reads=144 changed=1 repaired=0 blocks=23999 stone=0 hash=7117fff8
+FLEX_COLUMN_OK action=cut blocks=23999 plate=20811 vein=3000 node=188 hole=true tickets=4 ticks=1 slices=0 hash=7117fff8
+COLUMN_TX seq=5 base=4 rev=2 y=0 reads=144 slices=1 bytes=438 resident=14
+FLEX_COLUMN_MOTION t=0 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+COLUMN_RX y=0 bytes=438 resident=14 pages=3 rebuilt=1 reused=2
+FLEX_COLUMN_VIEW y=0 move=false blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+COLUMN_TX seq=6 base=5 rev=2 y=0 reads=0 slices=0 bytes=39 resident=14
+FLEX_COLUMN_MOTION t=0 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+COLUMN_RX y=0 bytes=39 resident=14 pages=3 rebuilt=0 reused=3
+FLEX_COLUMN_VIEW y=0 move=true blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_MOTION t=6 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=10 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=15 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=21 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=25 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=32 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=35 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=40 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=46 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=55 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=61 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=66 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=70 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=77 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=82 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=85 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=92 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=96 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=102 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=107 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=110 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=116 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=121 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=126 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=131 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=136 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=140 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=145 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=150 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=155 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=161 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=167 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=170 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=175 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=180 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=185 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+COLUMN_TX seq=7 base=6 rev=2 y=-64 reads=576 slices=4 bytes=1643 resident=14
+COLUMN_RX y=-64 bytes=1643 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-64 move=false blocks=23999 draw=-128..-1 cached=1279 triangles=4098 hole=false hitDz=1
+COLUMN_TX seq=8 base=7 rev=2 y=64 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=64 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=64 move=false blocks=23999 draw=0..127 cached=1279 triangles=4098 hole=false hitDz=1
+COLUMN_TX seq=9 base=8 rev=2 y=-1476 reads=1296 slices=9 bytes=3646 resident=9
+COLUMN_RX y=-1476 bytes=3646 resident=9 pages=2 rebuilt=2 reused=0
+FLEX_COLUMN_VIEW y=-1476 move=false blocks=23999 draw=-1500..-1413 cached=832 triangles=2832 hole=false hitDz=1
+COLUMN_TX seq=10 base=9 rev=2 y=-1348 reads=1152 slices=8 bytes=3246 resident=14
+COLUMN_RX y=-1348 bytes=3246 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-1348 move=false blocks=23999 draw=-1412..-1285 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=11 base=10 rev=2 y=-1220 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-1220 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-1220 move=false blocks=23999 draw=-1284..-1157 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=12 base=11 rev=2 y=-1092 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-1092 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-1092 move=false blocks=23999 draw=-1156..-1029 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=13 base=12 rev=2 y=-964 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-964 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-964 move=false blocks=23999 draw=-1028..-901 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=14 base=13 rev=2 y=-836 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-836 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-836 move=false blocks=23999 draw=-900..-773 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=15 base=14 rev=2 y=-708 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-708 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-708 move=false blocks=23999 draw=-772..-645 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=16 base=15 rev=2 y=-580 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-580 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-580 move=false blocks=23999 draw=-644..-517 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=17 base=16 rev=2 y=-452 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-452 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-452 move=false blocks=23999 draw=-516..-389 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=18 base=17 rev=2 y=-324 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-324 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-324 move=false blocks=23999 draw=-388..-261 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=19 base=18 rev=2 y=-196 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-196 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-196 move=false blocks=23999 draw=-260..-133 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=20 base=19 rev=2 y=-68 reads=1152 slices=8 bytes=3245 resident=14
+COLUMN_RX y=-68 bytes=3245 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-68 move=false blocks=23999 draw=-132..-5 cached=1279 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=21 base=20 rev=2 y=60 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=60 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=60 move=false blocks=23999 draw=-4..123 cached=1279 triangles=4100 hole=false hitDz=1
+COLUMN_TX seq=22 base=21 rev=2 y=188 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=188 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=188 move=false blocks=23999 draw=124..251 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=23 base=22 rev=2 y=316 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=316 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=316 move=false blocks=23999 draw=252..379 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=24 base=23 rev=2 y=444 reads=1152 slices=8 bytes=3248 resident=14
+COLUMN_RX y=444 bytes=3248 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=444 move=false blocks=23999 draw=380..507 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=25 base=24 rev=2 y=572 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=572 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=572 move=false blocks=23999 draw=508..635 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=26 base=25 rev=2 y=700 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=700 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=700 move=false blocks=23999 draw=636..763 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=27 base=26 rev=2 y=828 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=828 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=828 move=false blocks=23999 draw=764..891 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=28 base=27 rev=2 y=956 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=956 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=956 move=false blocks=23999 draw=892..1019 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=29 base=28 rev=2 y=1084 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=1084 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=1084 move=false blocks=23999 draw=1020..1147 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=30 base=29 rev=2 y=1212 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=1212 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=1212 move=false blocks=23999 draw=1148..1275 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=31 base=30 rev=2 y=1340 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=1340 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=1340 move=false blocks=23999 draw=1276..1403 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=32 base=31 rev=2 y=1468 reads=360 slices=3 bytes=1045 resident=9
+COLUMN_RX y=1468 bytes=1045 resident=9 pages=2 rebuilt=2 reused=0
+FLEX_COLUMN_VIEW y=1468 move=false blocks=23999 draw=1404..1499 cached=896 triangles=3088 hole=false hitDz=1
+COLUMN_TX seq=33 base=32 rev=2 y=0 reads=2016 slices=14 bytes=5651 resident=14
+FLEX_COLUMN_MOTION t=0 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+COLUMN_RX y=0 bytes=5651 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=0 move=false blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_BEGIN action=patch x=48 z=32 y=-1500..1499
+COLUMN_DIRTY clock=942 action=patch reads=144 changed=1 repaired=0 blocks=24000 stone=0 hash=e14b2179
+FLEX_COLUMN_OK action=patch blocks=24000 plate=20812 vein=3000 node=188 hole=false tickets=4 ticks=1 slices=0 hash=e14b2179
+COLUMN_TX seq=34 base=33 rev=3 y=0 reads=144 slices=1 bytes=440 resident=14
+FLEX_COLUMN_MOTION t=0 blocks=24000 hole=false hitDz=1 sweepDz=-0.782555429104359
+COLUMN_RX y=0 bytes=440 resident=14 pages=3 rebuilt=1 reused=2
+FLEX_COLUMN_VIEW y=0 move=false blocks=24000 draw=-64..63 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=35 base=34 rev=3 y=0 reads=0 slices=0 bytes=39 resident=14
+FLEX_COLUMN_MOTION t=0 blocks=24000 hole=false hitDz=1 sweepDz=-0.782555429104359
+COLUMN_RX y=0 bytes=39 resident=14 pages=3 rebuilt=0 reused=3
+FLEX_COLUMN_VIEW y=0 move=true blocks=24000 draw=-64..63 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_MOTION t=7 blocks=24000 hole=false hitDz=1 sweepDz=-0.7836790283721569
+FLEX_COLUMN_MOTION t=10 blocks=24000 hole=false hitDz=1 sweepDz=-0.7848540771753871
+FLEX_COLUMN_MOTION t=17 blocks=24000 hole=false hitDz=1 sweepDz=-0.7888895777215548
+FLEX_COLUMN_MOTION t=22 blocks=24000 hole=false hitDz=1 sweepDz=-0.7926950632019416
+FLEX_COLUMN_MOTION t=27 blocks=24000 hole=false hitDz=1 sweepDz=-0.7973665578971594
+FLEX_COLUMN_MOTION t=30 blocks=24000 hole=false hitDz=1 sweepDz=-0.7997070160999029
+FLEX_COLUMN_MOTION t=35 blocks=24000 hole=false hitDz=1 sweepDz=-0.8046054589771079
+FLEX_COLUMN_MOTION t=41 blocks=24000 hole=false hitDz=1 sweepDz=-0.8094088171515703
+FLEX_COLUMN_MOTION t=45 blocks=24000 hole=false hitDz=1 sweepDz=-0.8131715143910001
+FLEX_COLUMN_MOTION t=53 blocks=24000 hole=false hitDz=1 sweepDz=-0.8174745431936628
+FLEX_COLUMN_MOTION t=56 blocks=24000 hole=false hitDz=1 sweepDz=-0.8187251889738119
+FLEX_COLUMN_MOTION t=62 blocks=24000 hole=false hitDz=1 sweepDz=-0.8191846101356353
+FLEX_COLUMN_MOTION t=65 blocks=24000 hole=false hitDz=1 sweepDz=-0.8182320798196225
+FLEX_COLUMN_MOTION t=71 blocks=24000 hole=false hitDz=1 sweepDz=-0.8146066571442647
+FLEX_COLUMN_MOTION t=76 blocks=24000 hole=false hitDz=1 sweepDz=-0.8113934686168571
+FLEX_COLUMN_MOTION t=81 blocks=24000 hole=false hitDz=1 sweepDz=-0.8070179978924434
+FLEX_COLUMN_MOTION t=85 blocks=24000 hole=false hitDz=1 sweepDz=-0.8031026498328444
+FLEX_COLUMN_MOTION t=90 blocks=24000 hole=false hitDz=1 sweepDz=-0.7991733641355867
+FLEX_COLUMN_MOTION t=96 blocks=24000 hole=false hitDz=1 sweepDz=-0.7937801703491423
+FLEX_COLUMN_MOTION t=101 blocks=24000 hole=false hitDz=1 sweepDz=-0.7899070653397322
+FLEX_COLUMN_MOTION t=106 blocks=24000 hole=false hitDz=1 sweepDz=-0.7863374346703869
+FLEX_COLUMN_MOTION t=111 blocks=24000 hole=false hitDz=1 sweepDz=-0.7843210305384503
+FLEX_COLUMN_MOTION t=116 blocks=24000 hole=false hitDz=1 sweepDz=-0.7830011745910266
+FLEX_COLUMN_MOTION t=121 blocks=24000 hole=false hitDz=1 sweepDz=-0.7827526432101082
+FLEX_COLUMN_MOTION t=125 blocks=24000 hole=false hitDz=1 sweepDz=-0.783408813418017
+FLEX_COLUMN_MOTION t=136 blocks=24000 hole=false hitDz=1 sweepDz=-0.7880908543616396
+FLEX_COLUMN_MOTION t=140 blocks=24000 hole=false hitDz=1 sweepDz=-0.7910357437488211
+FLEX_COLUMN_MOTION t=147 blocks=24000 hole=false hitDz=1 sweepDz=-0.7968002787352955
+FLEX_COLUMN_MOTION t=151 blocks=24000 hole=false hitDz=1 sweepDz=-0.8008488266734735
+FLEX_COLUMN_MOTION t=156 blocks=24000 hole=false hitDz=1 sweepDz=-0.8048988350386241
+FLEX_COLUMN_MOTION t=160 blocks=24000 hole=false hitDz=1 sweepDz=-0.8087215318032777
+FLEX_COLUMN_MOTION t=166 blocks=24000 hole=false hitDz=1 sweepDz=-0.8135359111502267
+FLEX_COLUMN_MOTION t=170 blocks=24000 hole=false hitDz=1 sweepDz=-0.816340539278714
+FLEX_COLUMN_MOTION t=175 blocks=24000 hole=false hitDz=1 sweepDz=-0.8184378507032233
+FLEX_COLUMN_MOTION t=180 blocks=24000 hole=false hitDz=1 sweepDz=-0.8196463358895167
+COLUMN_TX seq=36 base=35 rev=3 y=-1476 reads=1296 slices=9 bytes=3646 resident=9
+COLUMN_RX y=-1476 bytes=3646 resident=9 pages=2 rebuilt=2 reused=0
+FLEX_COLUMN_VIEW y=-1476 move=false blocks=24000 draw=-1500..-1413 cached=832 triangles=2832 hole=false hitDz=1
+COLUMN_TX seq=37 base=36 rev=3 y=-1348 reads=1152 slices=8 bytes=3246 resident=14
+COLUMN_RX y=-1348 bytes=3246 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-1348 move=false blocks=24000 draw=-1412..-1285 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=38 base=37 rev=3 y=-1220 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-1220 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-1220 move=false blocks=24000 draw=-1284..-1157 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=39 base=38 rev=3 y=-1092 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-1092 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-1092 move=false blocks=24000 draw=-1156..-1029 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=40 base=39 rev=3 y=-964 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-964 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-964 move=false blocks=24000 draw=-1028..-901 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=41 base=40 rev=3 y=-836 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-836 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-836 move=false blocks=24000 draw=-900..-773 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=42 base=41 rev=3 y=-708 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-708 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-708 move=false blocks=24000 draw=-772..-645 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=43 base=42 rev=3 y=-580 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-580 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-580 move=false blocks=24000 draw=-644..-517 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=44 base=43 rev=3 y=-452 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-452 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-452 move=false blocks=24000 draw=-516..-389 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=45 base=44 rev=3 y=-324 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-324 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-324 move=false blocks=24000 draw=-388..-261 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=46 base=45 rev=3 y=-196 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-196 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-196 move=false blocks=24000 draw=-260..-133 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=47 base=46 rev=3 y=-68 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=-68 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=-68 move=false blocks=24000 draw=-132..-5 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=48 base=47 rev=3 y=60 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=60 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=60 move=false blocks=24000 draw=-4..123 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=49 base=48 rev=3 y=188 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=188 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=188 move=false blocks=24000 draw=124..251 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=50 base=49 rev=3 y=316 reads=1152 slices=8 bytes=3247 resident=14
+COLUMN_RX y=316 bytes=3247 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=316 move=false blocks=24000 draw=252..379 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=51 base=50 rev=3 y=444 reads=1152 slices=8 bytes=3248 resident=14
+COLUMN_RX y=444 bytes=3248 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=444 move=false blocks=24000 draw=380..507 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=52 base=51 rev=3 y=572 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=572 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=572 move=false blocks=24000 draw=508..635 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=53 base=52 rev=3 y=700 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=700 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=700 move=false blocks=24000 draw=636..763 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=54 base=53 rev=3 y=828 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=828 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=828 move=false blocks=24000 draw=764..891 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=55 base=54 rev=3 y=956 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=956 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=956 move=false blocks=24000 draw=892..1019 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=56 base=55 rev=3 y=1084 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=1084 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=1084 move=false blocks=24000 draw=1020..1147 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=57 base=56 rev=3 y=1212 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=1212 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=1212 move=false blocks=24000 draw=1148..1275 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=58 base=57 rev=3 y=1340 reads=1152 slices=8 bytes=3255 resident=14
+COLUMN_RX y=1340 bytes=3255 resident=14 pages=3 rebuilt=3 reused=0
+FLEX_COLUMN_VIEW y=1340 move=false blocks=24000 draw=1276..1403 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_TX seq=59 base=58 rev=3 y=1468 reads=360 slices=3 bytes=1045 resident=9
+COLUMN_RX y=1468 bytes=1045 resident=9 pages=2 rebuilt=2 reused=0
+FLEX_COLUMN_VIEW y=1468 move=false blocks=24000 draw=1404..1499 cached=896 triangles=3088 hole=false hitDz=1
+COLUMN_TX seq=60 base=0 rev=0 y=1468 reads=0 slices=0 bytes=18 resident=0
+COLUMN_RX_LEAVE seq=60 resident=0
+COLUMN_TX seq=1 base=0 rev=1 y=-28 reads=1440 slices=10 bytes=4049 resident=10
+COLUMN_RX y=-28 bytes=4049 resident=10 pages=2 rebuilt=2 reused=0
+FLEX_COLUMN_VIEW y=-28 move=false blocks=24000 draw=-92..35 cached=1280 triangles=4096 hole=false hitDz=1
+COLUMN_WATCH_END slices=0 dirty=0 fullReads=27000 auditReads=57024 quiet=1191 ticks=1590
+FLEX_COLUMN_RELEASE reason=command tickets=0
+COLUMN_TX seq=2 base=0 rev=0 y=-28 reads=0 slices=0 bytes=18 resident=0
+COLUMN_RX_LEAVE seq=2 resident=0
+ThreadedAnvilChunkStorage (height_probe): All chunks are saved
