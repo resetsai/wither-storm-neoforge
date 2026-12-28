@@ -58,6 +58,7 @@ public final class FlexInput {
 
     @SubscribeEvent
     public static void continued(ClientTickEvent.Post event) {
+        if (!Minecraft.getInstance().isPaused()) Replica.tick();
         if (mining == null) return;
         var mc = Minecraft.getInstance();
         var view = mc.level == null ? null : Replica.get(mc.level);

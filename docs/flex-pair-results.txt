@@ -1,0 +1,121 @@
+MC 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / 集成服与第二个客户端 / flex-pair.txt
+[showcase] 8 /flex build 80 99 160
+FLEX_WAKE id=86987970-c938-4cab-8f0c-b7a1ab72d52f origin=12, 110, 0 pose=0 tickets=2 wait=15
+[showcase] 11 peer start
+FLEX_PAIR_READY loopback-only
+FlexGuest joined the game
+[System] [CHAT] FlexGuest joined the game
+FLEX_PAIR storage=3
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(99.0, 106.37999999523163, 178.0)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(114.5, 71.0, 169.5)
+[showcase] 14 /tp FlexGuest 88.5 100.12 162.8 0 34
+FLEX_PAIR storage=3
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.85000000863856, 99.99642409038343, 164.50000000000003)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(88.4999999693317, 99.99750289281097, 162.8)
+[showcase] 21 shot pairhost
+[showcase] 22 peer shot_start
+FLEX_OPEN v=455 local=8, 1, 4 menu=OptionalInt[1]
+[showcase] 25 peer use
+FLEX_OPEN v=460 local=8, 1, 4 menu=OptionalInt[1]
+FLEX_PAIR storage=3
+FLEX_PAIR guest=false menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(90.84999991763567, 99.99642563751678, 164.50000000000003)
+FLEX_PAIR guest=true menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(88.50000012405322, 99.99750098507357, 162.8)
+[showcase] 28 shot pairboth
+[showcase] 29 peer shot_both
+[showcase] 31 /flex bend -9
+FLEX_PAIR storage=3
+FLEX_PAIR guest=false menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(90.600158448127, 99.99575632235229, 165.25493515291967)
+FLEX_PAIR guest=true menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(88.50319769974007, 99.99753888600856, 163.2752668763455)
+[showcase] 34 shot pairbent
+[showcase] 35 peer shot_bent
+[showcase] 37 peer take
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(90.60015885701398, 99.99575849807735, 165.25493273384626)
+FLEX_PAIR guest=true menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=3 at=(88.50319782628448, 99.99753596820057, 163.2752676298848)
+[showcase] 40 shot pairafter
+[showcase] 41 peer shot_after
+[showcase] 44 peer close
+[showcase] 46 /flex bend 0
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.84999753824295, 99.99641165357157, 164.50003230310062)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=3 at=(88.50000078298264, 99.99749602393744, 162.80000818536124)
+[showcase] 49 peer leave
+FlexGuest lost connection: Disconnected
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.85000040472272, 99.99641527180297, 164.5000145910365)
+[showcase] 52 peer connect
+FlexGuest joined the game
+[System] [CHAT] FlexGuest joined the game
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.85000041378625, 99.99641569394493, 164.5000132224866)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=3 at=(88.50000078303704, 99.99749407874845, 162.80000794374607)
+[showcase] 55 /tp FlexGuest 88.5 100.12 162.8 0 34
+[showcase] 58 peer use
+FLEX_OPEN v=898 local=8, 1, 4 menu=OptionalInt[1]
+FLEX_OPEN v=900 local=8, 1, 4 menu=OptionalInt[2]
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(90.85000073967079, 99.9964116287612, 164.4999914686766)
+FLEX_PAIR guest=true menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=3 at=(88.49999986837713, 99.99749408268808, 162.799992456542)
+[showcase] 62 shot pairrejoin
+[showcase] 63 peer shot_rejoin
+[showcase] 65 /execute in witherstorm:workshop run setblock 20 111 4 air
+[showcase] 66 /execute in witherstorm:workshop run setblock 20 111 4 chest[facing=north]
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.84999939007677, 99.9964149059454, 164.50000313362756)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=3 at=(88.50000002253879, 99.99749489973696, 162.79999856047178)
+[showcase] 69 shot pairclosed
+[showcase] 70 peer shot_closed
+[showcase] 72 peer use
+FLEX_OPEN v=1021 local=8, 1, 4 menu=OptionalInt[2]
+FLEX_OPEN v=1024 local=8, 1, 4 menu=OptionalInt[3]
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(90.85000053557879, 99.99641265438889, 164.49999625928206)
+FLEX_PAIR guest=true menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=3 at=(88.49999968429914, 99.99749777337185, 162.7999909421621)
+[showcase] 77 /tp FlexGuest 98.5 100 162.8 90 12
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(90.84999857517508, 99.99641176989051, 164.5000083448442)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=3 at=(98.5, 100.0, 162.8)
+[showcase] 80 peer shot_far
+[showcase] 81 /tp FlexGuest 88.5 100.12 162.8 0 34
+[showcase] 83 peer use
+FLEX_OPEN v=1127 local=8, 1, 4 menu=OptionalInt[3]
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(90.84999829396544, 99.99641066896137, 164.50001035716173)
+FLEX_PAIR guest=true menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=3 at=(88.49999962482673, 99.99749778378357, 162.7999907400514)
+[showcase] 88 /execute in minecraft:the_end run setblock 64 165 64 stone
+[showcase] 89 /execute in minecraft:the_end run tp FlexGuest 64.5 166 64.5 0 0
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(90.85000003961119, 99.99641167933692, 164.4999912448209)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=3 at=(64.5, 166.0, 64.5)
+[showcase] 92 peer shot_other
+[showcase] 93 /execute in minecraft:overworld run tp FlexGuest 88.5 100.12 162.8 0 34
+[showcase] 96 peer use
+FLEX_OPEN v=1340 local=8, 1, 4 menu=OptionalInt[4]
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=0 at=(90.84999996549726, 99.99641282036796, 164.49999319812852)
+FLEX_PAIR guest=true menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 valid=true diamonds=3 at=(88.50000023839927, 99.99749434905097, 162.80000841520533)
+[showcase] 100 /flex sleep
+FLEX_RELEASE id=86987970-c938-4cab-8f0c-b7a1ab72d52f pose=1376 ticketsRemoved=2 handles=0
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.85000019509201, 97.0, 164.4999904719219)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=3 at=(88.49999991145272, 97.0, 162.8000002931782)
+[showcase] 103 peer quit
+FlexGuest lost connection: Disconnected
+BUILD SUCCESSFUL in 2m 7s
+FLEX_GUEST action=shot_start menu=InventoryMenu diamonds=0 at=(88.49999993524514, 99.99750334323261, 162.8)
+FLEX_GUEST action=use menu=InventoryMenu diamonds=0 at=(88.49999997330356, 99.99750283777854, 162.8)
+FLEX_GUEST action=shot_both menu=ChestMenu diamonds=0 at=(88.4999998765447, 99.99750413547528, 162.8)
+FLEX_GUEST action=shot_bent menu=ChestMenu diamonds=0 at=(88.50319755702033, 99.99753723510607, 163.2752728987966)
+FLEX_GUEST action=take menu=ChestMenu diamonds=0 at=(88.50319761506037, 99.99753581063923, 163.27527291837453)
+FLEX_GUEST action=shot_after menu=ChestMenu diamonds=3 at=(88.50319776703451, 99.9975362589812, 163.27526939532135)
+FLEX_GUEST action=close menu=ChestMenu diamonds=3 at=(88.5031976904993, 99.99753850183153, 163.27526775401142)
+FLEX_GUEST action=leave menu=InventoryMenu diamonds=3 at=(88.50000121846213, 99.99749713481964, 162.80002528280494)
+FLEX_GUEST action=use menu=InventoryMenu diamonds=3 at=(88.49999976337675, 99.99749682468376, 162.79999436368996)
+FLEX_GUEST action=shot_rejoin menu=ChestMenu diamonds=3 at=(88.499999914707, 99.99749495602202, 162.79999470940527)
+FLEX_GUEST action=shot_closed menu=InventoryMenu diamonds=3 at=(88.50000009629832, 99.99749393370386, 162.80000073429167)
+FLEX_GUEST action=use menu=InventoryMenu diamonds=3 at=(88.50000038903751, 99.99749337791832, 162.80000936699787)
+FLEX_GUEST action=shot_far menu=InventoryMenu diamonds=3 at=(98.5, 100.0, 162.8)
+FLEX_GUEST action=use menu=InventoryMenu diamonds=3 at=(88.49999965217684, 99.99749627778787, 162.79998680728292)
+FLEX_GUEST action=shot_other menu=InventoryMenu diamonds=3 at=(64.5, 166.0, 64.5)
+FLEX_GUEST action=use menu=InventoryMenu diamonds=3 at=(88.49999964376457, 99.99749825603074, 162.79999498755708)
+BUILD SUCCESSFUL in 2m 1s

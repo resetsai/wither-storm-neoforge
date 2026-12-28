@@ -43,12 +43,18 @@ public final class ShowcaseDirector {
     private static int cursor, delay, traceTick;
     private static volatile Vec3 root;
     private static int walkLeft;
+    private static int waitingGuest;
+    private static volatile boolean guestPresent;
     private static double walkEnd;
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         if (!Boolean.getBoolean("witherstorm.showcase")) return;
         Minecraft mc = Minecraft.getInstance();
+        if (Boolean.getBoolean("witherstorm.guest")) {
+            GuestShowcase.tick(mc);
+            return;
+        }
         if (!started) {
             if (!mc.isGameLoadFinished() || mc.getOverlay() != null || mc.level != null
                     || !(mc.screen instanceof TitleScreen || mc.screen instanceof AccessibilityOnboardingScreen)) return;
@@ -94,6 +100,18 @@ public final class ShowcaseDirector {
         if (server == null || server.isPublished() || !WORLD.equals(server.getWorldData().getLevelName())
                 || mc.level == null || mc.player == null) return;
         UUID id = mc.player.getUUID();
+        if (waitingGuest > 0) {
+            if (!guestPresent) {
+                server.execute(() -> guestPresent = server.getPlayerList().getPlayerByName("FlexGuest") != null);
+                if (--waitingGuest == 0) {
+                    LOG.error("[showcase] guest did not join");
+                    mc.stop();
+                }
+                return;
+            }
+            waitingGuest = 0;
+            delay = 55;
+        }
         if (mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen) {
             LOG.error("[showcase] player died in test world {} at {}",WORLD,mc.player.position());
             mc.stop();
@@ -229,6 +247,12 @@ public final class ShowcaseDirector {
                     }
                 }
                 case "hud" -> mc.options.hideGui = !args[1].equals("on");
+                case "peer" -> GuestShowcase.host(server,args[1]);
+                case "pair" -> server.execute(() -> GuestShowcase.inspect(server));
+                case "awaitGuest" -> {
+                    waitingGuest = 1800;
+                    guestPresent = false;
+                }
                 case "inspect" -> server.execute(() -> {
                     var player = server.getPlayerList().getPlayer(id);
                     if (player == null) return;

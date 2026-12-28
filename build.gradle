@@ -10,8 +10,9 @@ def legacy = providers.gradleProperty("legacyTendril").isPresent()
 def lab = providers.gradleProperty("sableLab").isPresent()
 def showcase = providers.gradleProperty("showcase").isPresent()
 def flex = providers.gradleProperty("flex").isPresent()
+def guest = flex && showcase && providers.gradleProperty("showcaseGuest").isPresent()
 if (legacy && flex) throw new GradleException("Select only one of -Pflex and -PlegacyTendril")
-def profile = (legacy ? "legacy" : flex ? "flex" : "blocks") + (lab ? "-lab" : "") + (showcase ? "-showcase" : "")
+def profile = (legacy ? "legacy" : flex ? "flex" : "blocks") + (lab ? "-lab" : "") + (showcase ? "-showcase" : "") + (guest ? "-guest" : "")
 layout.buildDirectory.set(file("build/" + profile))
 if (flex) {
     sourceSets.main.java.srcDir("src/flex/java")
@@ -93,6 +94,11 @@ neoForge {
                 def gridProbe = lab && !legacy && project.providers.gradleProperty("gridProbe").isPresent()
                 gameDirectory = project.file(flex ? "run/flex-showcase" : gridProbe ? "run/grid-probe" : "run/showcase")
                 systemProperty 'witherstorm.showcase', 'true'
+                if (guest) {
+                    gameDirectory = project.file("run/flex-guest")
+                    systemProperty 'witherstorm.guest', 'true'
+                    programArguments.addAll "--username", "FlexGuest"
+                }
                 def reopen = project.providers.gradleProperty("showcaseReopen")
                 if (reopen.isPresent()) systemProperty 'witherstorm.reopen', reopen.get()
                 if (legacy) systemProperty 'witherstorm.legacy', 'true'

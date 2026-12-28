@@ -139,3 +139,29 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 | 地形挡住 | 拆除后 | 玩家占位 | 离开后 |
 | --- | --- | --- | --- |
 | ![障碍](media/guard/guardterrain.jpg) | ![继续](media/guard/guardclear.jpg) | ![站在墙前](media/guard/guardperson.jpg) | ![让路](media/guard/guardfree.jpg) |
+
+### 两个实际客户端
+
+单独执行 [flex-pair.txt](flex-pair.txt)。本次运行包含两个 NeoForge JVM。访客通过仅绑定 127.0.0.1 的集成服端口 39144 进入，不广播房间。脚本专用回环入口、访客按键和世界指令不打进普通 JAR。使用单独的项目缓存，避免两个 Gradle 任务互相清除仍在加载的类文件。两个终端均在仓库根目录执行。两个客户端分别使用自己的游戏目录。
+
+```sh
+# 终端 A
+mkdir -p run/flex-showcase run/flex-guest
+cp docs/flex-pair.txt run/flex-showcase/director.txt
+./gradlew -Pflex -Pshowcase runClient
+
+# 终端 B
+./gradlew --project-cache-dir .gradle/guest -Pflex -Pshowcase -PshowcaseGuest runClient
+```
+
+[双端日志](flex-pair-results.txt)中，访客与主机同时站在真实投影上并打开同一箱子。−9° 弯曲后访客转移三颗钻石，主机可见槽位清空。访客重新连接仍有三颗。替换原箱子后两人的菜单都立刻失效。访客远离或去末地时仅关闭其自己的菜单，返回后可以再开。显式休眠会撤销支撑，应先下船，实验预先在下方三格铺了接应平台。第二次完整运行两端均正常退出。实验环境无法访问 Mojang 验证服务，使用游戏自带的本地开发联机路径，未验证互联网专用服。
+
+| 时刻 | 主机 | 访客 |
+| --- | --- | --- |
+| 同时打开 | ![主机打开](media/pair/pairboth.jpg) | ![访客打开](media/pair/shot_both.jpg) |
+| 弯曲之后 | ![主机弯曲后](media/pair/pairbent.jpg) | ![访客弯曲后](media/pair/shot_bent.jpg) |
+| 访客取走 | ![主机箱空](media/pair/pairafter.jpg) | ![访客背包三颗](media/pair/shot_after.jpg) |
+
+[重连](media/pair/shot_rejoin.jpg) · [替换后菜单关闭](media/pair/pairclosed.jpg) · [访客转入末地](media/pair/shot_other.jpg)
+
+第一次完整联机在维度切换时出现 29 次位置纠正，原先用可跳变的世界时间判断姿态过期，并把迟到的增量包当作失去基线。改为客户端自身更新计数，收到合法增量后可以沿用同一世界的精确材料基线。在第二次完整脚本里 `FLEX_CORRECT` 为 0 次。这一结果不能推广到任意延迟。

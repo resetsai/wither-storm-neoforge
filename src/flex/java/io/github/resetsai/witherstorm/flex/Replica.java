@@ -7,6 +7,7 @@ import net.minecraft.world.level.Level;
 final class Replica {
     private static Replica current;
     private static Replica carried;
+    private static long clientTicks;
     final Level world;
     final UUID id;
     final long version, revision, received;
@@ -18,7 +19,7 @@ final class Replica {
         id = packet.id();
         version = packet.version();
         revision = packet.revision();
-        received = world.getGameTime();
+        received = clientTicks;
         boolean continuous = before != null && version == before.version+1;
         var cells = before == null ? null : before.grid.cells;
         // A periodic full baseline must not force a static model rebuild.
@@ -29,7 +30,8 @@ final class Replica {
 
     static void receive(Level world, FramePacket packet) {
         if (!world.isClientSide || world.dimension() != Level.OVERWORLD) return;
-        var before = get(world);
+        // A delayed packet can revive an exact baseline. Do not lose the baseline on a vanilla clock jump.
+        var before = current != null && current.world == world ? current : null;
         if (before != null && !before.id.equals(packet.id())) before = null;
         if (packet.pose() == null) {
             if (before != null && packet.version() >= before.version) current = null;
@@ -44,8 +46,10 @@ final class Replica {
     }
 
     static Replica get(Level world) {
-        return current != null && current.world == world && world.getGameTime()-current.received < 30 ? current : null;
+        return current != null && current.world == world && clientTicks-current.received < 40 ? current : null;
     }
+
+    static void tick() { clientTicks++; }
 
     static void clear() { current = carried = null; }
 
