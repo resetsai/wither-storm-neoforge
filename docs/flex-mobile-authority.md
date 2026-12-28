@@ -69,3 +69,7 @@ export JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=2 -Dwitherstorm.farmWitness=t
 第一次保留以上参数，第二次向同一环境变量另加 `-Dwitherstorm.farmColdRule=true`，都由展示工具自动生成新的测试档。可设 `-Dwitherstorm.farmWake=false` 观察无唤醒对照。检索 `FARM_SAMPLE`、`FARM_DROP`、`FARM_VISITOR`、`FARM_RELEASE`、`FARM_AFTER_DROP` 和 `FARM_END`。首轮研发使用的无唤醒试件还比本版少了出生时的原版 NBT 初始化，观察时间也更长。请以 tickCount 验证是否休眠。
 
 该历史基线只以实际局部方块快照给普通实体提供静止碰撞，未接后续运动支撑。没有用原格居民代替主世界访客原地种地。主世界原地接触和原格原生生产这两条路径仍需分别验证。把居民投给可见玩家、反向操作同一居民以及运动中自动解决跨表面寻路，均没有在本测试中实现。
+
+### 冷重开
+
+另在完成第一轮的同一个试验工程，将该轮展示工具新建的 `Showcase-<UUID>` 后缀作为 `-PshowcaseReopen=<UUID>` 传给原命令。工具只核对原有居民，不创建第二个居民。实测新客户端进程在第 8 刻就绪，原居民 UUID、作物 AGE0、背包 10 粒种子、1 麦、工作站位置都保持。农田短期记忆刚加载时为空，100 刻时重新获得，实体已实际 tick 77 次、其中导航 9 刻，玩家仍在主世界。重新激活前后分别使用不同的临时票所有者。详见[原始观测行](flex-farm-results.txt)。
