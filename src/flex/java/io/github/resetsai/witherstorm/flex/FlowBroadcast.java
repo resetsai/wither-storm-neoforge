@@ -58,7 +58,8 @@ final class FlowBroadcast {
         var removed = new ArrayList<UUID>();
         double extent = 1.36*radius+5;
         double x0 = center.x-extent, x1 = center.x+extent, z0 = center.z-extent, z1 = center.z+extent;
-        double y0 = center.y-26, y1 = center.y+26;
+        double height=26*FlowPath.thickness(radius);
+        double y0 = center.y-height, y1 = center.y+height;
         for (var unit : units) {
             var member = roster.get(unit.id());
             if (unit.born()>tick || member!=null && member.seen==version) {

@@ -31,7 +31,10 @@ final class FlowPath {
         return v!=null && Math.abs(v.x)<=30_000_128 && Math.abs(v.y)<=32768 && Math.abs(v.z)<=30_000_128;
     }
 
-    static boolean valid(double radius) { return radius>=12 && radius<=128; }
+    static boolean valid(double radius) { return radius>=12 && radius<=4096; }
+
+    /** Widen the original lanes for a full-scale volume, never the material being carried. */
+    static double thickness(double radius) { return Math.max(1,radius/128); }
 
     private static long seed(UUID id) {
         long x = id.getMostSignificantBits() ^ Long.rotateLeft(id.getLeastSignificantBits(),29);
@@ -87,7 +90,7 @@ final class FlowPath {
         double height = 6+2.35*band+1.6*noise(bits,32)+1.55*StrictMath.sin(2*angle+band*1.1);
         height += front*(17+1.65*band+noise(bits,32)-height);
         if ((bits&(1L<<42))!=0) height = -height;
-        var ring = center.add(c*r,height,s*r);
+        var ring = center.add(c*r,height*thickness(radius),s*r);
         if (age>=enter) return ring;
         // One local rising curl during entry, zero offset and zero derivative at both ends.
         double envelope = 16*t*t*(1-t)*(1-t);

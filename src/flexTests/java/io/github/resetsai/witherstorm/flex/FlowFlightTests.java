@@ -56,6 +56,37 @@ public final class FlowFlightTests {
     }
 
     @GameTest(batch="flowFlight",template="joint")
+    public static void fullScale(GameTestHelper h) {
+        h.assertTrue(FlowPath.valid(4096) && !FlowPath.valid(4096.1),"Full-scale radius limits");
+        var center=new Vec3(72,1650,120);
+        double speed=0;
+        try (var wire=new Wire(h)) {
+            for (double r:new double[]{129,1500,3000,4096}) {
+                for (int k=0;k<8;k++) {
+                    var unit=new FlowPath.Unit(unit(k).id(),NOW,new Vec3(471.5,-38.5,3000.5+k),center);
+                    int n=FlowPath.ingress(unit,center,r);
+                    var packet=wire.copy(new FlowPacket(ID,1,NOW,-1,1,center,r,List.of(unit),List.of()));
+                    var decoded=packet.added().getFirst();
+                    var prior=unit.source();
+                    for (int j=1;j<=n+70;j++) {
+                        var p=FlowPath.position(decoded,center,r,NOW+j);
+                        speed=Math.max(speed,p.distanceTo(prior));
+                        prior=p;
+                    }
+                    var delta=prior.subtract(center);
+                    h.assertTrue(delta.horizontalDistance()>=r-4 && delta.horizontalDistance()<=r*1.36+4 &&
+                            Math.abs(delta.y)<=26*FlowPath.thickness(r),"Unit outside published bounds");
+                    var hit=FlowPath.pick(packet.added(),center,r,NOW+n+70,prior.add(0,0,-2),prior);
+                    h.assertTrue(hit!=null && hit.id().equals(unit.id()) && hit.size()==1,"Ray missed real cargo");
+                }
+            }
+        }
+        h.assertTrue(speed<1,"Large ring speed "+speed);
+        LogUtils.getLogger().info("FLOW_FULL_SIZE flights=32 peak={} maxRadius=4096",speed);
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
     public static void continuousPath(GameTestHelper h) {
         double min = Double.MAX_VALUE, max = 0, speed = 0, clearance = Double.MAX_VALUE;
         int front = 0;
