@@ -6,6 +6,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -36,6 +37,8 @@ final class FlexRig extends SavedData {
     private double phase;
     private int wave;
     private double amplitude, wavePhase;
+    private int twist;
+    private double roll;
     private int extend;
     private double stretch = 1;
     private double angle, inclination, offset;
@@ -105,6 +108,16 @@ final class FlexRig extends SavedData {
         rig.angle = Mth.clamp(tag.getDouble("Angle"), -yaw, yaw);
         rig.inclination = Mth.clamp(tag.getDouble("Inclination"), -pitch, pitch);
         rig.offset = Mth.clamp(tag.getDouble("Offset"), -3, 3);
+        if (tag.contains("Twist") || tag.contains("Roll")) {
+            rig.twist = tag.getInt("Twist");
+            rig.roll = tag.getDouble("Roll");
+            if (!tag.contains("Twist",Tag.TAG_INT)
+                    || !tag.contains("Roll",Tag.TAG_DOUBLE)
+                    || !rig.canTwist() || Math.abs((long)rig.twist) > DriveShape.MAX_TWIST
+                    || !(Math.abs(rig.roll) <= DriveShape.MAX_TWIST)
+                    || (rig.twist != 0 && rig.extend != 0) || (rig.roll != 0 && rig.stretch > 1.000001))
+                throw new IllegalArgumentException("Invalid stored twist");
+        }
         if (tag.contains("SafePose")) {
             rig.lastSafe = PoseSample.read(tag.getCompound("SafePose"));
             if (rig.lastSafe.start().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(rig.anchor())) > 64
@@ -142,6 +155,13 @@ final class FlexRig extends SavedData {
         tag.putDouble("Angle", angle);
         tag.putDouble("Inclination", inclination);
         tag.putDouble("Offset", offset);
+        if (twist != 0 || roll != 0) {
+            tag.putInt("Twist",twist);
+            tag.putDouble("Roll",roll);
+        } else {
+            tag.remove("Twist");
+            tag.remove("Roll");
+        }
         if (lastSafe != null) tag.put("SafePose",lastSafe.save());
         return tag;
     }
@@ -192,13 +212,32 @@ final class FlexRig extends SavedData {
         setDirty();
     }
 
+    private boolean canTwist() {
+        return arm && sway == 0 && wave == 0 && amplitude == 0
+                && Math.max(Math.abs(angle),Math.abs(bend)) <= DriveShape.TWIST_YAW
+                && Math.max(Math.abs(inclination),Math.abs(pitch)) <= DriveShape.TWIST_PITCH;
+    }
+
     void setTarget(String action, int n) {
         if (!active()) throw new IllegalStateException("当前结构尚未就绪或已休眠");
         String cause = core.denial(projected.cells,links);
         if (cause != null) throw new IllegalStateException(cause);
+        if (action.equals("twist") && !arm) throw new IllegalStateException("扭转仅用于长臂");
+        long magnitude = Math.abs((long)n);
+        if (action.equals("twist") && magnitude > DriveShape.MAX_TWIST)
+            throw new IllegalStateException("扭转上限为 ±" + DriveShape.MAX_TWIST + "°");
+        boolean twisting = twist != 0 || roll != 0;
+        if (switch (action) {
+            case "twist" -> n != 0 && !canTwist();
+            case "wave", "sway" -> twisting && n != 0;
+            case "bend" -> twisting && magnitude > DriveShape.TWIST_YAW;
+            case "pitch" -> twisting && magnitude > DriveShape.TWIST_PITCH;
+            default -> false;
+        }) throw new IllegalStateException("扭转期间请关闭行波与摆动，偏航限 ±" + DriveShape.TWIST_YAW
+                + "°，俯仰限 ±" + DriveShape.TWIST_PITCH + "°。请等各轴回到范围内再试");
         obstacle = null;
         blockedTicks = 0;
-        if (Math.abs(n) > switch (action) {
+        if (magnitude > switch (action) {
             case "bend", "sway" -> maxYaw();
             case "pitch" -> maxPitch();
             default -> Integer.MAX_VALUE;
@@ -207,7 +246,11 @@ final class FlexRig extends SavedData {
         switch (action) {
             case "extend" -> {
                 extend = Mth.clamp(n,0,12);
-                if (extend > 0) wave = sway = pitch = bend = 0;
+                if (extend > 0) twist = wave = sway = pitch = bend = 0;
+            }
+            case "twist" -> {
+                twist = n;
+                if (twist != 0) extend = 0;
             }
             case "wave" -> {
                 if (!arm) throw new IllegalStateException("行波仅用于长臂");
@@ -326,6 +369,9 @@ final class FlexRig extends SavedData {
         double destination = canTurn ? (sway == 0 ? bend : sway*Math.sin(phase)) : 0;
         angle += Mth.clamp(destination - angle, -speed, speed);
         inclination += Mth.clamp((canTurn ? pitch : 0) - inclination, -.35, .35);
+        // The accepted pose may still be stretched after the setpoint has retracted at an obstacle.
+        boolean canRoll = canTurn && (lastSafe == null || lastSafe.stretch() <= 1.000001);
+        roll += Mth.clamp((canRoll ? twist : 0) - roll,-.45,.45);
         offset += Mth.clamp(shift - offset, -.05, .05);
         boolean centered = angle == 0 && inclination == 0;
         double goal = centered && retracted ? wave : 0;
@@ -334,9 +380,9 @@ final class FlexRig extends SavedData {
             double progress = goal == amplitude ? .17 : .06;
             wavePhase = (wavePhase+Math.min(.025,progress/amplitude)) % (Math.PI*2);
         } else wavePhase = 0;
-        if (extend == 0 || lastSafe != null && centered && amplitude == 0 && lastSafe.straight())
+        if (extend == 0 || lastSafe != null && centered && roll == 0 && amplitude == 0 && lastSafe.straight())
             stretch += Mth.clamp((1+.01*extend) - stretch,-.0025,.0025);
-        var target = new DriveShape(angle,inclination,amplitude,wavePhase);
+        var target = new DriveShape(angle,inclination,amplitude,wavePhase,roll);
         int prior = motor != null ? motor.count() : lastSafe == null ? 3 : lastSafe.controls().size();
         int n = target.resolution(arm,grip.holding(),prior);
         if (motor != null && n != motor.count()) {
@@ -377,7 +423,7 @@ final class FlexRig extends SavedData {
             obstacle = denied;
             projected = from;
             pose = lastSafe;
-            if (++blockedTicks == 4 && denied.equals("形变预算")) wave = sway = bend = pitch = 0;
+            if (++blockedTicks == 4 && denied.equals("形变预算")) twist = wave = sway = bend = pitch = 0;
         }
         publish(world,previous,current);
     }
@@ -407,6 +453,8 @@ final class FlexRig extends SavedData {
                 id, origin.toShortString(), version, error != null ? error : active() ? "运行" : sleeping ? "休眠" : "等待区块",
                 lease == null ? 0 : lease.size(), pose != null ? pose.yaw() : 0.0)
                 + (pose == null ? "" : String.format(Locale.ROOT," · 长度 %.1f%% · %d 个物理控制段 · %d 个姿态样本 · 行波 %.1f°",pose.stretch()*100,controlCount(),pose.controls().size(),amplitude))
+                + (pose == null || twist == 0 && roll == 0 ? "" : String.format(Locale.ROOT,
+                        " · 实测扭转 %.2f°，目标 %d°",pose.twist(),twist))
                 + travel.status()
                 + (obstacle == null ? "" : " · 受阻 " + obstacle)
                 + (links == null ? "" : " · " + links.status()) + (arm ? " · " + grip.status() + " · " + core.status(projected,links) : "");

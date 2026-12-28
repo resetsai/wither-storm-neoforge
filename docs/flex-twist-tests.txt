@@ -1,0 +1,4 @@
+FLEX_TWIST_LIMITS roll=36 yaw=32 pitch=12 minNormal=0.787349312781983 reserve=0.749646016936844 at41=0.6870241162187122
+FLEX_TWIST ticks=747 positive=35.70810562701273 negative=-36.28424563143228 residual=0.17575941736258088 reload=true breach=true chest=2
+All 81 required tests passed :)
+BUILD SUCCESSFUL in 1m 21s

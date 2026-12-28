@@ -87,6 +87,8 @@ public final class FlexEvents {
                                 getInteger(c,"dy"),getInteger(c,"dz")),0))))));
         command.then(literal("wave").then(argument("value",integer(0,22)).executes(c ->
                 edit(c.getSource(),"wave",null,getInteger(c,"value")))));
+        command.then(literal("twist").then(argument("value",integer(-DriveShape.MAX_TWIST,DriveShape.MAX_TWIST))
+                .executes(c -> edit(c.getSource(),"twist",null,getInteger(c,"value")))));
         command.then(literal("sway").then(argument("value",integer(0,120)).executes(c ->
                 edit(c.getSource(),"sway",null,getInteger(c,"value")))));
         for (String action : new String[]{"bend", "pitch", "shift"}) {

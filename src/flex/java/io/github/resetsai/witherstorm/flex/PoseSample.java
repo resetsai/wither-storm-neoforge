@@ -50,6 +50,14 @@ record PoseSample(Vec3 start, List<Quaterniondc> controls, double stretch) {
         return Math.toDegrees(Math.atan2(-axis.z, axis.x));
     }
 
+    /** Local X roll of the measured tip in the root frame (Y-Z-X, |pitch| < 90 degrees). */
+    double twist() {
+        var relative = new Quaterniond(base()).conjugate().mul(end());
+        double up = relative.transform(new Vector3d(0,1,0)).y;
+        double side = relative.transform(new Vector3d(0,0,1)).y;
+        return Math.toDegrees(Math.atan2(-side,up));
+    }
+
     CompoundTag save() {
         var tag = new CompoundTag();
         tag.putDouble("X",start.x);
