@@ -1,6 +1,10 @@
 package io.github.resetsai.witherstorm.flex;
 
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
+import io.github.resetsai.witherstorm.flex.motion.StormAim;
+import io.github.resetsai.witherstorm.flex.motion.StormRig;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import org.joml.Vector3d;
 import io.github.resetsai.witherstorm.flex.motion.StormScore.Beat;
 import io.github.resetsai.witherstorm.flex.motion.StormScore.Cue;
 import java.util.UUID;
@@ -12,14 +16,29 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Bindings are installed locally. Send only the performance and its accepted clock. */
 record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode,long epoch,
-                   Cue prior,Cue cue) implements CustomPacketPayload {
+                   Cue prior,Cue cue,BlockPos focus,StormPaths paths,Light beam) implements CustomPacketPayload {
     static final Type<StormPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("witherstorm","storm_stage"));
     static final StreamCodec<RegistryFriendlyByteBuf,StormPacket> CODEC=StreamCodec.ofMember(StormPacket::write,StormPacket::read);
     enum Mode { STOP, BIND, LIVE, DEMO }
     private static final Beat[] PROGRAM={Beat.SEARCH,Beat.PULL,Beat.BITE,Beat.SWEEP,Beat.HURT,Beat.GUARD,Beat.MOVE};
     private static final int CYCLE=java.util.Arrays.stream(PROGRAM).mapToInt(b->StormScore.duration(b)+22).sum();
 
+    record Light(int head,double length,boolean contact) {
+        Light {
+            if (head<0 || head>2 || !(length>0 && length<=StormRay.MAX))
+                throw new IllegalArgumentException("Invalid range");
+        }
+    }
+
+    StormPacket(UUID id,long time,BlockPos origin,int divisor,Mode mode,long epoch,Cue prior,Cue cue) {
+        this(id,time,origin,divisor,mode,epoch,prior,cue,null,StormPaths.EMPTY,null);
+    }
+
     StormPacket {
+        if (focus!=null && (mode!=Mode.LIVE || cue.beat()!=Beat.PULL))
+            throw new IllegalArgumentException("Invalid focus for performance");
+        if ((mode==Mode.STOP || mode==Mode.BIND) && (paths.moving() || beam!=null))
+            throw new IllegalArgumentException("Stopped motion carries live data");
         if (divisor<1 || divisor>128 || serverTime<0 || epoch<0)
             throw new IllegalArgumentException("Invalid volume clock or scale");
     }
@@ -36,10 +55,20 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
     private void write(RegistryFriendlyByteBuf b) {
         b.writeUUID(id); b.writeVarLong(serverTime); b.writeBlockPos(origin); b.writeVarInt(divisor);
         b.writeEnum(mode); b.writeVarLong(epoch); writeCue(b,prior); writeCue(b,cue);
+        b.writeBoolean(focus!=null);
+        if (focus!=null) b.writeBlockPos(focus);
+        paths.write(b);
+        b.writeBoolean(beam!=null);
+        if (beam!=null) {
+            b.writeByte(beam.head());
+            b.writeFloat((float)beam.length());
+            b.writeBoolean(beam.contact());
+        }
     }
     private static StormPacket read(RegistryFriendlyByteBuf b) {
         return new StormPacket(b.readUUID(),b.readVarLong(),b.readBlockPos(),b.readVarInt(),b.readEnum(Mode.class),
-                b.readVarLong(),readCue(b),readCue(b));
+                b.readVarLong(),readCue(b),readCue(b),b.readBoolean()?b.readBlockPos():null,StormPaths.read(b),
+                b.readBoolean()?new Light(b.readUnsignedByte(),b.readFloat(),b.readBoolean()):null);
     }
 
     Cue current(double tick) {
@@ -59,6 +88,35 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
         }
         return StormScore.idle();
     }
+    boolean liveUpdates() { return paths.moving() || beam!=null; }
+
+    static Vector3d target(BlockPos center,BlockPos origin,int divisor) {
+        return new Vector3d(center.getX()+.5-origin.getX(),center.getY()+.5-origin.getY(),
+                center.getZ()+.5-origin.getZ()).mul(divisor);
+    }
+
+    Cue aimed(StormRig rig,double tick) {
+        if (focus==null) return current(tick);
+        return StormAim.track(rig,tick,cue,target(focus,origin,divisor));
+    }
+
+    StormScore.Pose sample(StormRig rig,double tick) {
+        if (focus==null) return sample(tick);
+        return StormScore.interrupt(tick,prior,aimed(rig,tick));
+    }
+
+    /** Do not extrapolate a controlled path past the last accepted pair, even on a lost update. */
+    StormFrame render(StormRig rig,long elapsed,double partial) {
+        if (mode==Mode.BIND) return rig.rest();
+        if (mode==Mode.STOP) throw new IllegalStateException("Stage is hidden");
+        double alpha=Math.clamp(partial,0,1);
+        if (liveUpdates()) {
+            double u=elapsed>0?1:alpha;
+            return rig.frame(sample(rig,Math.max(0,serverTime-1+u)),paths.interpolate(u));
+        }
+        return rig.frame(sample(rig,serverTime+Math.clamp(elapsed,0L,40L)+alpha));
+    }
+
     StormScore.Pose sample(double tick) {
         return mode==Mode.DEMO ? StormScore.sample(tick,current(tick)) : StormScore.interrupt(tick,prior,cue);
     }

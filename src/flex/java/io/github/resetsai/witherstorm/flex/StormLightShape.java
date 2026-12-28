@@ -1,0 +1,69 @@
+package io.github.resetsai.witherstorm.flex;
+
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
+import org.joml.Quaternionf;
+import org.joml.Vector3dc;
+
+/** A single optical frame. Coordinates are camera-relative world blocks, distances along +Z. */
+record StormLightShape(Matrix4f modelView,float length,float aperture,float spread,boolean contact,
+                       float power,float phase,float turns) {
+    private static final int SIDES=24;
+    private static final float[] SKINS={1f,.71f,.412f,.16f,.046f};
+    static final int VERTICES=4*(SKINS.length*2*SIDES+2);
+
+    static StormLightShape sample(StormFrame view,int head,double length,boolean contact,int divisor,
+                                  Matrix4fc camera,double x,double y,double z) {
+        var pose=view.action();
+        if (pose==null || head<0 || head>2 || !(length>0 && length<=6144) || divisor<1 || divisor>128) return null;
+        double power=pose.head(head).power();
+        if (!(power>0)) return null;
+        var eye=view.eye(head);
+        Vector3dc axis=view.forward(head);
+        var rotation=new Quaternionf().rotationTo(0,0,1,(float)axis.x(),(float)axis.y(),(float)axis.z());
+        var matrix=new Matrix4f(camera).translate((float)(x+eye.x/divisor),
+                (float)(y+eye.y/divisor),(float)(z+eye.z/divisor)).rotate(rotation);
+        // Original glass windows have half-widths 16, 18, 16. Only the aperture
+        // changes scale. The remote hit was measured in world coordinates.
+        double aperture=(head==1 ? 18.:16.)*(.75+.25*power)/divisor;
+        double spread=.079*length*(.6+.4*power);
+        double waves=Math.clamp(1.25*Math.log1p(length/aperture),.4,11);
+        // Clock harmonics have integer frequencies. A large server clock still
+        // has continuous sub-tick motion after narrowing to shader floats.
+        double phase=(pose.clock()%320)*(Math.PI/160);
+        return new StormLightShape(matrix,(float)length,(float)aperture,(float)spread,contact,
+                (float)power,(float)phase,(float)waves);
+    }
+
+    @FunctionalInterface interface Writer {
+        void vertex(float x,float y,float t,float layer,float radius);
+    }
+
+    /** One immutable mesh, outside to core. Each rail has a vertex at the depth split. */
+    static void bake(Writer out) {
+        for (int j=0;j<SKINS.length;j++) {
+            for (int i=0;i<SIDES;i++) {
+                double a=(2*Math.PI/SIDES)*i,b=(2*Math.PI/SIDES)*((i+1)%SIDES);
+                float ax=(float)Math.cos(a),ay=(float)Math.sin(a);
+                float bx=(float)Math.cos(b),by=(float)Math.sin(b);
+                for (int k=0;k<2;k++) {
+                    out.vertex(ax,ay,.5f*k,j,SKINS[j]);
+                    out.vertex(bx,by,.5f*k,j,SKINS[j]);
+                    out.vertex(bx,by,.5f*(k+1),j,SKINS[j]);
+                    out.vertex(ax,ay,.5f*(k+1),j,SKINS[j]);
+                }
+            }
+        }
+        // Thin light on the aperture and an optional impact flare on the near side of the hit.
+        disk(out,5,0,1.35f);
+        disk(out,6,1,1.14f);
+    }
+
+    private static void disk(Writer out,int layer,int t,float width) {
+        out.vertex(-1,-1,t,layer,width);
+        out.vertex(1,-1,t,layer,width);
+        out.vertex(1,1,t,layer,width);
+        out.vertex(-1,1,t,layer,width);
+    }
+}
