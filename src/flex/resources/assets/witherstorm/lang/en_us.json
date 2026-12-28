@@ -4,5 +4,9 @@
   "block.witherstorm.pulse_node": "Pulse Node",
   "block.witherstorm.storm_block": "Storm Block",
   "hud.witherstorm.captured.silk": "Silk Touch keeps contents",
-  "hud.witherstorm.captured.warning": "Breaking destroys contents"
+  "hud.witherstorm.captured.warning": "Breaking destroys contents",
+  "hud.witherstorm.carry.catch": "Use with empty hand to catch",
+  "hud.witherstorm.carry.place": "Holding %s · Use to place",
+  "hud.witherstorm.carry.pending": "%s · Placement needs review",
+  "hud.witherstorm.carry.denied": "Check reach, clearance and permission"
 }

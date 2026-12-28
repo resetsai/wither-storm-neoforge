@@ -28,7 +28,7 @@ public final class FlexEvents {
     public static final class ModEvents {
         @SubscribeEvent
         public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-            event.registrar("flex8")
+            event.registrar("flex9")
                     .playToClient(LandingPacket.TYPE, LandingPacket.CODEC,
                             (packet, ctx) -> Replica.landing(ctx.player().level(),packet.waiting()))
                     .playToClient(FramePacket.TYPE, FramePacket.CODEC,
@@ -51,6 +51,7 @@ public final class FlexEvents {
         try {
             rig.tick(world, event.getServer().getLevel(Workshop.KEY));
             rig.landings.update(rig);
+            rig.hands.publish(rig,world);
         } catch (RuntimeException ex) {
             rig.fail(ex);
         }

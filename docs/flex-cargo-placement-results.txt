@@ -1,0 +1,17 @@
+Minecraft 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / GameTestServer
+反例仅查缓存边界盒，放置进入已组装的刚体
+exactsurfaceandoccupants failed Rigid overlap accepted
+
+修订后
+FLEX_CARGO_RIGID listed=true cachedOverlap=false plotLoaded=1
+FLEX_CARGO_PLACE deny=face,point,reach,player,hand,mode,wall,chest,solid,entity,projection,sable drops=0
+FLEX_CARGO_PLACE hook=SWAP rollback=false pending=true drops=0
+FLEX_CARGO_PLACE hook=VETO rollback=true pending=false drops=0
+FLEX_CARGO_PLACE hook=INSERT rollback=false pending=true drops=0
+FLEX_CARGO_PLACE state=Block{minecraft:oak_log}[axis=x] count=0 disk=true staleDisk=denied replay=denied drops=0
+FLEX_CARGO_PLACE state=Block{minecraft:chest}[facing=east,type=single,waterlogged=false] count=7 disk=true staleDisk=denied replay=denied drops=0
+FLEX_CARGO_PLACE state=Block{minecraft:barrel}[facing=up,open=false] count=7 disk=true staleDisk=denied replay=denied drops=0
+FLEX_CARGO_PLACE hook=WALL rollback=true pending=false drops=0
+FLEX_CARGO_PLACE hook=SAVE rollback=false pending=true drops=0
+All 10 required tests passed :)
+BUILD SUCCESSFUL in 37s

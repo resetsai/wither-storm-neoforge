@@ -38,6 +38,7 @@ final class FlexRig extends SavedData {
     final GrowthLedger growth = new GrowthLedger();
     final StormIntake intake = new StormIntake(growth);
     final Grip grip = new Grip();
+    final CarryNet hands = new CarryNet();
     private ArmAction action;
     private Connectivity links;
     // A one-shot, in-memory capability. A deserialized record is never authorized to rebuild a machine.
@@ -186,6 +187,7 @@ final class FlexRig extends SavedData {
 
     UUID id() { return id; }
     boolean arm() { return arm; }
+    GridLayout layout() { return GridLayout.of(arm); }
     boolean contains(BlockPos p) { return Workshop.contains(p,arm); }
     Connectivity connectivity() { return links; }
     BlockPos anchor() { return travel.anchor(); }

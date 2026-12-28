@@ -4,5 +4,9 @@
   "block.witherstorm.pulse_node": "脉动晶核",
   "block.witherstorm.storm_block": "风暴方块",
   "hud.witherstorm.captured.silk": "同化容器 · 精准采集保留内容物",
-  "hud.witherstorm.captured.warning": "同化容器 · 普通拆取会销毁内容物"
+  "hud.witherstorm.captured.warning": "同化容器 · 普通拆取会销毁内容物",
+  "hud.witherstorm.carry.catch": "空手右键抓取",
+  "hud.witherstorm.carry.place": "已托住 %s · 空手右键放回",
+  "hud.witherstorm.carry.pending": "%s · 上次放置待核对",
+  "hud.witherstorm.carry.denied": "无法交接，核对距离、位置与权限"
 }

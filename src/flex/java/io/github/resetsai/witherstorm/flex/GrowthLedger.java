@@ -27,7 +27,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 
 /** One in-flight block per rig. No inventory or entity represents an escrowed block. */
 final class GrowthLedger {
-    private enum Stage { EMPTY, PREPARED, HELD, INSTALLING, DONE, CANCELED, REFUNDING, REFUNDED, STORED }
+    private enum Stage { EMPTY, PREPARED, HELD, INSTALLING, DONE, CANCELED, REFUNDING, REFUNDED, STORED, CARRIED }
 
     private record Transfer(UUID id, UUID owner, UUID rig, BlockPos source, BlockPos target, Block material) {}
     interface Checkpoint { void persist(VolumeAccess ctx, GrowthLedger ledger); }
@@ -155,6 +155,45 @@ final class GrowthLedger {
     Flight beginFlight(VolumeAccess ctx, BlockPos source, boolean store,Consumer<BlockPos> check) {
         transfer(ctx,source,true,java.util.Objects.requireNonNull(check),store);
         return airborne;
+    }
+
+    private CarryRack rack=new CarryRack();
+
+    CarryRack.Parcel carrying(UUID player) { return rack.get(player); }
+
+    private void saveNow(VolumeAccess ctx) {
+        ctx.rig().setDirty();
+        checkpoint.persist(ctx,this);
+    }
+
+    boolean placeCarried(VolumeAccess ctx,UUID id,BlockPos block,net.minecraft.core.Direction side) {
+        if (busy || ctx.world().noSave) return false;
+        busy=true;
+        try {
+            return rack.place(ctx,id,block,side,() -> saveNow(ctx));
+        } finally { busy=false; }
+    }
+
+    private boolean mayTake(VolumeAccess ctx,Flight ticket) {
+        if (!ctx.live() || !CarryRack.available(ctx.player()) || ctx.world().noSave || ctx.grid().noSave
+                || ticket==null || ticket!=airborne || stage!=Stage.HELD || !ctx.rig().id().equals(op.rig)
+                || rack.get(ctx.player().getUUID())!=null) return false;
+        var level=ctx.world();
+        return level.isPositionEntityTicking(op.source) && level.mayInteract(ctx.player(),op.source)
+                && level.isEmptyBlock(op.source);
+    }
+
+    boolean intercept(VolumeAccess ctx, Flight ticket, java.util.function.BooleanSupplier visible) {
+        if (busy || !mayTake(ctx,ticket) || !visible.getAsBoolean()) return false;
+        busy=true;
+        try {
+            if (!ctx.permits(op.target,VolumeActionEvent.Operation.INTERCEPT) || !mayTake(ctx,ticket)
+                    || !visible.getAsBoolean()) return false;
+            rack.take(ctx,op.id,cargo,op.source);
+            airborne=null;
+            record(ctx,Stage.CARRIED);
+            return true;
+        } finally { busy=false; }
     }
 
     void release(Flight ticket) {
@@ -386,6 +425,7 @@ final class GrowthLedger {
         tag.putString("Stage",stage.name());
         if (stock.size()!=0) tag.put("Stock",stock.save());
         if (toStock) tag.putBoolean("ToStock",true);
+        if (!rack.isEmpty()) tag.put("Carried",rack.save());
         // Missing Permanent means "all old reservations are permanent". Preserve the exact
         // legacy ledger until the two sets differ, including an explicitly empty subset.
         if (tissue.size()!=0) tag.put("Tissue",tissue.save());
@@ -411,6 +451,7 @@ final class GrowthLedger {
         initial = false;
         stock = tag.contains("Stock") ? StormReserve.read(tag.getCompound("Stock"),rig==null ? null : rig.id())
                 : new StormReserve();
+        rack = CarryRack.read(tag);
         toStock = tag.getBoolean("ToStock");
         if (tag.isEmpty()) return;
         java.util.function.Predicate<BlockPos> inside = rig==null ? p -> Workshop.contains(p,true) : rig::contains;
@@ -439,6 +480,7 @@ final class GrowthLedger {
         require(tag.contains("Source",Tag.TAG_LONG) && tag.contains("Target",Tag.TAG_LONG), "吸附坐标缺失");
         op = new Transfer(tag.getUUID("Operation"),tag.getUUID("Owner"),tag.getUUID("Rig"),
                 BlockPos.of(tag.getLong("Source")),BlockPos.of(tag.getLong("Target")),block);
+        require(stage==Stage.CARRIED || !rack.contains(op.id),"同一材料不能同时属于手持和转移记录");
         if (pending()) {
             cargo = tag.contains("Cargo") ? BlockCargo.read(tag.getCompound("Cargo")) : BlockCargo.legacy(block);
             require(cargo.state().is(block),"台账材料与载荷不一致");

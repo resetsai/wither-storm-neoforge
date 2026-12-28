@@ -10,7 +10,7 @@ import net.neoforged.bus.api.ICancellableEvent;
 
 /** Optional protection hook. Fired before a mutation, with addresses in BOTH worlds. */
 public final class VolumeActionEvent extends Event implements ICancellableEvent {
-    public enum Operation { USE, PLACE, BREAK, OPEN, KEEP_OPEN, ABSORB }
+    public enum Operation { USE, PLACE, BREAK, OPEN, KEEP_OPEN, ABSORB, INTERCEPT }
     public final Operation operation;
     public final UUID structure;
     public final ServerPlayer player;

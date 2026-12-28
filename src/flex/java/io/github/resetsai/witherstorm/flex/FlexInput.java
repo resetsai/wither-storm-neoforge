@@ -33,6 +33,7 @@ public final class FlexInput {
         owner = null;
         waitForRelease = false;
         MiningPacket.clear();
+        CarryOverlay.clear();
     }
 
     @SubscribeEvent
@@ -46,6 +47,12 @@ public final class FlexInput {
             return;
         }
         var view = Replica.get(mc.level);
+        if (event.isUseItem() && CarryOverlay.use(mc,view,++sequence)) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            if (mining!=null) cancel(mc,view);
+            return;
+        }
         if (view == null) return;
         var vehicle = CartAim.client(mc.player, view, mc.getTimer().getGameTimeDeltaPartialTick(false));
         if (vehicle != null) {
@@ -88,6 +95,7 @@ public final class FlexInput {
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.screen != null || mc.options.hideGui || mc.player.isSpectator()) return;
         var view = Replica.get(mc.level);
+        CarryOverlay.draw(mc,view,event.getGuiGraphics());
         if (view == null || view.grid.cells.surface() == view.grid.cells) return;
         var hit = Aim.pick(mc.player,view.grid);
         if (hit == null || !view.grid.cells.coated(hit.pos()) || !view.grid.cells.getBlockState(hit.pos()).hasBlockEntity()) return;
@@ -107,6 +115,7 @@ public final class FlexInput {
     @SubscribeEvent
     public static void continued(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
+        CarryOverlay.tick(mc);
         if (!mc.isPaused()) Replica.tick();
         var view = mc.level == null ? null : Replica.get(mc.level);
         if (!mc.isPaused()) MiningPacket.tick(view);

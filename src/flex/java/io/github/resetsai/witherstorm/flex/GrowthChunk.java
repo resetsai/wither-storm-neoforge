@@ -83,7 +83,7 @@ final class GrowthChunk {
         verify(tag,p,expected,null);
     }
 
-    private static void verify(CompoundTag tag, BlockPos p, BlockState expected, BlockCargo cargo) {
+    static void verify(CompoundTag tag, BlockPos p, BlockState expected, BlockCargo cargo) {
         require(tag.contains("xPos",Tag.TAG_INT) && tag.contains("zPos",Tag.TAG_INT)
                 && tag.getInt("xPos") == p.getX() >> 4 && tag.getInt("zPos") == p.getZ() >> 4
                 && BuiltInRegistries.CHUNK_STATUS.getKey(ChunkStatus.FULL).toString().equals(tag.getString("Status")),
