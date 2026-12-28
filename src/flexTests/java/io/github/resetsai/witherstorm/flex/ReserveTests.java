@@ -131,7 +131,7 @@ public final class ReserveTests {
     }
     @GameTest(template="joint",timeoutTicks=550)
     public static void swallowMovingContainer(GameTestHelper h) {
-        new StormIntakeTests.Test(h,307) {
+        new StormIntakeTests.Test(h,448) {
             CompoundTag expected;
             int baseline;
             @Override boolean step(VolumeAccess ctx,int frame) {

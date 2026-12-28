@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -18,6 +19,9 @@ import net.minecraft.world.phys.AABB;
 
 /** Separate coordinates per test. GameTestServer does not create datapack dimensions. */
 abstract class RigFixture {
+    // Two tests sharing a site can otherwise both install the room and tear down
+    // each other's force-loaded chunks. Claim it before either test touches the world.
+    private static final HashMap<BlockPos,String> ACTIVE=new HashMap<>();
     final GameTestHelper h;
     final ServerLevel world, grid;
     final BlockPos anchor, origin;
@@ -40,6 +44,11 @@ abstract class RigFixture {
     }
 
     void run(int limit) {
+        String owner=ACTIVE.putIfAbsent(origin,getClass().getName());
+        if (owner!=null) {
+            h.fail("Fixture already active at "+origin.toShortString()+" by "+owner);
+            return;
+        }
         int base = anchor.getX() >> 4;
         for (int x = base-1; x <= base+(arm ? 4 : 1); x++) for (int z = arm ? 1 : 3; z <= (arm ? 7 : 5); z++) {
             if (world.setChunkForced(x,z,true)) loaded.add(new ChunkPos(x,z));
@@ -90,6 +99,7 @@ abstract class RigFixture {
 
     private void finish() {
         done = true;
+        ACTIVE.remove(origin);
         cleanup();
         if (installed) {
             for (var p : BlockPos.betweenClosed(origin.offset(Workshop.MIN),origin.offset(Workshop.max(arm)))) {
