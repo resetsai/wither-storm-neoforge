@@ -17,11 +17,18 @@ import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @EventBusSubscriber(modid = "witherstorm")
 public final class FlexEvents {
     @EventBusSubscriber(modid = "witherstorm")
     public static final class ModEvents {
+        @SubscribeEvent
+        public static void registerPayloads(RegisterPayloadHandlersEvent event) {
+            event.registrar("flex1").playToClient(FramePacket.TYPE, FramePacket.CODEC,
+                    (packet, ctx) -> Replica.receive(ctx.player().level(), packet));
+        }
+
         @SubscribeEvent
         public static void register(RegisterTicketControllersEvent event) {
             event.register(GridLease.CONTROLLER);

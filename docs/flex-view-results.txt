@@ -1,0 +1,65 @@
+MC 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / flex-view.txt / 1280x720 / 无装饰
+[showcase] 8 /flex build 80 99 160
+FLEX_INSTALL id=3f0e22b4-728a-471e-a466-69e95ea78ddf dim=witherstorm:workshop origin=12, 110, 0
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=10 r=1 cell=8, 1, 4 face=east surface=(88.93792695503609, 100.44716976998366, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=20 r=1 cell=8, 1, 4 face=east surface=(88.93792658225522, 100.4471723909079, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=30 r=1 cell=8, 1, 4 face=east surface=(88.93792663464751, 100.44717199209023, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=40 r=1 cell=8, 1, 4 face=east surface=(88.93792654068304, 100.44717268442677, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=50 r=1 cell=8, 1, 4 face=east surface=(88.93792650252529, 100.4471730091374, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=60 r=1 cell=8, 1, 4 face=east surface=(88.93792650069042, 100.44717302358518, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=80 r=1 cell=8, 1, 4 face=east surface=(88.93792677206568, 100.4471710057294, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=90 r=1 cell=8, 1, 4 face=east surface=(88.93792634321576, 100.44717424530847, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=100 r=1 cell=8, 1, 4 face=east surface=(88.93792676228725, 100.44717108057928, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=120 r=1 cell=8, 1, 4 face=east surface=(88.93792674723547, 100.4471711809797, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=130 r=1 cell=8, 1, 4 face=east surface=(88.9379268420413, 100.44717050866379, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=140 r=1 cell=8, 1, 4 face=east surface=(88.937926915063, 100.44716998068567, 164.5) gap=false seamHidden=true
+[showcase] 12 shot gallery
+[showcase] 13 /flex bend -32
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=150 r=1 cell=8, 1, 4 face=east surface=(88.93792671819504, 100.44717139981992, 164.5) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=170 r=1 cell=8, 1, 4 face=east surface=(88.55681149746628, 100.44564884747079, 165.41352041912168) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=180 r=1 cell=8, 1, 4 face=east surface=(88.3232322777468, 100.44457864751185, 165.83297825536846) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=200 r=1 cell=8, 1, 4 face=east surface=(88.06917903041715, 100.44330364999487, 166.21798934415767) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=210 r=1 cell=8, 1, 4 face=east surface=(88.06917912906165, 100.44330213454822, 166.21798985042594) gap=false seamHidden=true
+[showcase] 15 shot curve
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=220 r=1 cell=8, 1, 4 face=east surface=(88.06917859101887, 100.44329775917035, 166.21799202460363) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=230 r=1 cell=8, 1, 4 face=east surface=(88.06917742496334, 100.44330606291071, 166.21799194367532) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=240 r=1 cell=8, 1, 4 face=east surface=(88.06917849778205, 100.4433068778592, 166.2179895046293) gap=false seamHidden=true
+[showcase] 18 shot top
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=250 r=1 cell=8, 1, 4 face=east surface=(88.06918096845178, 100.44329547589423, 166.21798812859132) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=260 r=1 cell=8, 1, 4 face=east surface=(88.06918009399095, 100.4432933196438, 166.2179904084968) gap=false seamHidden=true
+[showcase] 22 shot corridor
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=280 r=3 cell=8, 1, 4 face=east surface=(88.06917950920813, 100.443303827032, 166.2179883485332) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=300 r=6 cell=8, 1, 4 face=east surface=(88.06918053988267, 100.4432937225627, 166.21798944862195) gap=false seamHidden=true
+[showcase] 25 shot active
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=310 r=6 cell=8, 1, 4 face=east surface=(88.06917902715952, 100.44330972548035, 166.21798745611113) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=320 r=6 cell=8, 1, 4 face=east surface=(88.069177584622, 100.44330912614231, 166.21799073168626) gap=false seamHidden=true
+[showcase] 29 shot sealed
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=330 r=6 cell=8, 1, 4 face=east surface=(88.06918051112021, 100.44330184848167, 166.2179871315407) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=340 r=7 cell=8, 1, 4 face=east surface=(88.06917908988943, 100.44330011620862, 166.21799052150502) gap=true seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=350 r=7 cell=8, 1, 4 face=east surface=(88.0691795615439, 100.44330209850504, 166.2179886800829) gap=true seamHidden=true
+[showcase] 32 shot opened
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=360 r=8 cell=8, 1, 4 face=east surface=(88.06917821713786, 100.44330154577047, 166.21799170909213) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=370 r=8 cell=8, 1, 4 face=east surface=(88.06917725589828, 100.44329464615284, 166.21799556553125) gap=false seamHidden=true
+[showcase] 35 shot resealed
+[showcase] 37 /flex bend 29
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=390 r=8 cell=8, 1, 4 face=east surface=(88.25951023629992, 100.44424823282753, 165.9314715763516) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=410 r=8 cell=8, 1, 4 face=east surface=(88.71170776874251, 100.44635179219358, 165.08224782436133) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=420 r=8 cell=8, 1, 4 face=east surface=(88.8929581610809, 100.44703024146655, 164.6270756619351) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=430 r=8 cell=8, 1, 4 face=east surface=(89.04172668963383, 100.4474539745053, 164.15484360606266) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=440 r=8 cell=8, 1, 4 face=east surface=(89.15631000056815, 100.44756290275085, 163.6682233742521) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=460 r=8 cell=8, 1, 4 face=east surface=(89.27586526486415, 100.44695900499151, 162.7162381150393) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=480 r=8 cell=8, 1, 4 face=east surface=(89.27585035310513, 100.44696038651118, 162.71504702794283) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=490 r=8 cell=8, 1, 4 face=east surface=(89.27585006916443, 100.4469610285718, 162.71504307110195) gap=false seamHidden=true
+[showcase] 39 shot right
+[showcase] 40 /flex pitch 5
+[showcase] 41 /flex shift 2
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=510 r=8 cell=8, 1, 4 face=east surface=(89.24085149128659, 100.61670589707953, 162.99331526965045) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=520 r=8 cell=8, 1, 4 face=east surface=(89.21146925433014, 100.74239296826421, 163.5011082634541) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=540 r=8 cell=8, 1, 4 face=east surface=(89.21148054893291, 100.74232599196513, 164.501094133167) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=550 r=8 cell=8, 1, 4 face=east surface=(89.21108696641193, 100.7432407095311, 164.73553301872354) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=560 r=8 cell=8, 1, 4 face=east surface=(89.21107755796633, 100.7432938599431, 164.73571012148784) gap=false seamHidden=true
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=570 r=8 cell=8, 1, 4 face=east surface=(89.21107763582741, 100.74329320103226, 164.735709649024) gap=false seamHidden=true
+[showcase] 43 shot raised
+FLEX_VIEW id=3f0e22b4-728a-471e-a466-69e95ea78ddf v=580 r=8 cell=8, 1, 4 face=east surface=(89.21107810804754, 100.74329059882446, 164.7357105468023) gap=false seamHidden=true
+FLEX_RELEASE id=3f0e22b4-728a-471e-a466-69e95ea78ddf pose=585 ticketsRemoved=2 handles=0
+BUILD SUCCESSFUL in 1m 13s

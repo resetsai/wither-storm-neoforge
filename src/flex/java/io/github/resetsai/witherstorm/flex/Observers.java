@@ -1,0 +1,43 @@
+package io.github.resetsai.witherstorm.flex;
+
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** One shared diff per tick. New/reconnected clients get a baseline immediately. */
+final class Observers {
+    private final Set<ServerPlayer> watching = new HashSet<>();
+    private CellGrid previous;
+    private long revision;
+
+    void publish(FlexRig rig, ServerLevel world) {
+        FramePacket initial = null, delta = null;
+        watching.removeIf(p -> p.isRemoved() || p.serverLevel() != world || p.hasDisconnected());
+        for (ServerPlayer p : world.players()) {
+            if (p.distanceToSqr(Vec3.atCenterOf(rig.anchor())) > 128*128) {
+                if (watching.remove(p)) PacketDistributor.sendToPlayer(p, FramePacket.hide(rig.id(),rig.version()));
+                continue;
+            }
+            if (watching.add(p) || rig.version() % 100 == 0 || previous == null) {
+                if (initial == null) initial = FramePacket.between(rig,null,-1);
+                PacketDistributor.sendToPlayer(p, initial);
+            } else {
+                if (delta == null) delta = FramePacket.between(rig,previous,revision);
+                PacketDistributor.sendToPlayer(p, delta);
+            }
+        }
+        previous = rig.projected().cells;
+        revision = rig.revision();
+    }
+
+    void reset(FlexRig rig) {
+        var hide = FramePacket.hide(rig.id(), rig.version());
+        for (var player : watching)
+            if (!player.isRemoved() && !player.hasDisconnected()) PacketDistributor.sendToPlayer(player, hide);
+        watching.clear();
+        previous = null;
+    }
+}

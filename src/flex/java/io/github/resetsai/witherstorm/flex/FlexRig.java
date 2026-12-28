@@ -19,6 +19,7 @@ final class FlexRig extends SavedData {
     private final UUID id;
     private final BlockPos anchor;
     private final BlockPos origin;
+    private final Observers observers = new Observers();
     private long version;
     private boolean installed, sleeping;
     // A one-shot, in-memory capability. A deserialized record is never authorized to rebuild a machine.
@@ -131,6 +132,7 @@ final class FlexRig extends SavedData {
 
     /** Called on explicit sleep, observation range exit, dimension loss and server shutdown. */
     void release() {
+        observers.reset(this);
         pose = null;
         projected = null;
         waiting = 0;
@@ -193,6 +195,7 @@ final class FlexRig extends SavedData {
         projected = new ProjectedGrid(current, accepted);
         version++;
         setDirty();
+        observers.publish(this, world);
     }
 
     void fail(RuntimeException ex) {

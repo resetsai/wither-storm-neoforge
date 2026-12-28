@@ -41,3 +41,36 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 [Facet](../src/flex/java/io/github/resetsai/witherstorm/flex/Facet.java) 沿整格面和四面体分界切开局部多边形。[ProjectedGrid](../src/flex/java/io/github/resetsai/witherstorm/flex/ProjectedGrid.java) 从候选格的变形三角面挑选最近命中，用重心坐标还原原始面上的落点。选取与碰撞分别使用方块的原版形状。格缓存只有公开的方块状态。这个小型原型每刻扫描固定的 1056 个地址，变化时重建缓存。扩大规模之前要改为分区增量。
 
 [15 项 GameTest 的相关记录](flex-lattice-results.txt)覆盖单向和反向弯曲的双层机房。±24° 的示意机器弦中偏差与离线程序相符。已知格内最大反解误差低于 2×10⁻¹⁵ 格。45° 超限和 180° 翻转均回退。组合俯仰、偏航、伸长和远坐标下，薄片切出 60 个三角面，重心误差低于 7×10⁻⁹ 格。实机三段运动另查了 201 次当前箱子位置和 70 次旧位置，均符合预期。此处射线起点由测试直接给出，尚不代表玩家与服务端达成一致。
+
+## M1.3 · 绘制与同步
+
+在空旷的主世界飞到预定位置外侧，保证模拟距离覆盖整个区域。例如在创造模式飞到 `99 107 178`，等待区块加载，依次执行下列命令。装配和每次运动后先用 `/flex status` 确认状态。需要管理员权限。测试世界的种子为 1，其他世界要另选空地。
+
+```mcfunction
+/flex build 80 99 160
+/flex status
+/flex bend -32
+/flex bend 29
+/flex pitch 5
+/flex shift 2
+/flex sleep
+/flex wake
+```
+
+[Observers](../src/flex/java/io/github/resetsai/witherstorm/flex/Observers.java) 在半径 128 格内发送首帧，此后只发三个姿态、基点、伸长、版本和变更格。每 100 个姿态版本刷新全量。客户端丢失基线时停绘并等下一次全量。包不携带物品或方块实体 NBT。专用服内的编码测试把 201 帧写入缓冲再读回，含 22 次差分，载荷共 31,205 字节，未计协议头、网络压缩和定期刷新。
+
+[FlexRenderer](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRenderer.java) 对真实方块的烘焙模型按四面体分界切面，复用同一局部顶点并插值 UV。箱体用客户端模型单独烘焙。渲染、选取分别保留模型表面与原版轮廓形状。两者使用相同局部原点、格索引和姿态。帧间绘制用相邻版本插值。模型更新或材料改变时清缓存。不附加装饰，也没有单独的外壳。体积随动的依据来自三段 Sable 物理采样。此阶段未实现通用方块实体渲染器、透明排序、动态箱盖与主世界光照传播。
+
+### 实机截图
+
+将 [flex-view.txt](flex-view.txt) 放到 `run/flex-showcase/director.txt`，运行 `JAVA_TOOL_OPTIONS=-Dwitherstorm.viewProbe=true ./gradlew -Pflex -PsableLab -Pshowcase runClient`。首次运行时用 `renderDistance:6` 可看到下方海面。仅限专用实验世界。脚本用命令替换电源、拆墙和补墙，此处没有使用玩家挖掘。引擎输出 PNG，仓库保存 JPEG 副本。
+
+| 外部俯视 | 内部通电 |
+| --- | --- |
+| ![俯视](media/flex/top.jpg) | ![内部](media/flex/active.jpg) |
+
+| 原有墙体 | 拆除四格 | 补回 |
+| --- | --- | --- |
+| ![墙](media/flex/sealed.jpg) | ![透过破口看到箱子](media/flex/opened.jpg) | ![复原](media/flex/resealed.jpg) |
+
+[视图采样](flex-view-results.txt)记录同一只箱子局部东面的世界坐标、开口与姿态版本。测试射线从舱内固定局部点打向箱子。每份抽查都检查 X=3→4 地板接缝被邻格剔除。该抽查不验证玩家的触及距离。

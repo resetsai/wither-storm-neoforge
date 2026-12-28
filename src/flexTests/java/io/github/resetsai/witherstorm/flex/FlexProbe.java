@@ -1,11 +1,13 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -16,6 +18,7 @@ import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 
 /** The integrated and dedicated fixtures use exactly the same server assertions. No player emulation. */
 final class FlexProbe {
@@ -31,6 +34,9 @@ final class FlexProbe {
     private ChestBlockEntity initialChest;
     private Vec3 straight;
     private int hits, staleChecks;
+    private CellGrid previous, decoded;
+    private long revision = -1;
+    private int bytes, deltas;
 
     FlexProbe(ServerLevel world, ServerLevel grid, FlexRig rig, boolean reopen) {
         this.world = world;
@@ -82,6 +88,7 @@ final class FlexProbe {
         }
         double yaw = rig.pose().yaw();
         var projection = rig.projected();
+        checkCodec(rig);
         var target = projection.map.project(new Vec3(8.5, 1.5, 4.5));
         if (t == 1) straight = target;
         var actual = projection.pick(target.add(0, 2, 0), target);
@@ -128,8 +135,30 @@ final class FlexProbe {
         if (t != 201) return false;
         require(received == 3 && !lit && yaw < -22, "machine or pose lost on resume");
         require(hits == 201 && staleChecks > 8, "insufficient mapped samples");
+        require(deltas > 0, "missing block deltas");
+        LogUtils.getLogger().info("FLEX_CODEC samples={} bytes={} deltas={}", hits, bytes, deltas);
         LogUtils.getLogger().info("FLEX_PROOF_OK id={} edges={} range={}..{} received={} released=true version={} hits={} staleChecks={}",
             id, edges, minYaw, maxYaw, received, rig.version(), hits, staleChecks);
         return true;
+    }
+
+    // Integrated clients may bypass serialization. Force real encode/decode in both test modes.
+    private void checkCodec(FlexRig rig) {
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), grid.registryAccess(), ConnectionType.NEOFORGE);
+        try {
+            var packet = FramePacket.between(rig, previous, revision);
+            FramePacket.CODEC.encode(buffer, packet);
+            bytes += buffer.readableBytes();
+            var frame = FramePacket.CODEC.decode(buffer);
+            require(!buffer.isReadable() && frame.id().equals(id) && frame.version() == rig.version()
+                    && frame.baseRevision() == revision && frame.revision() == rig.revision(), "bad frame header");
+            if (previous != null && frame.changes().length > 0) deltas++;
+            decoded = frame.apply(decoded);
+            previous = rig.projected().cells;
+            revision = rig.revision();
+            for (int i = 0; i < CellGrid.SIZE; i++) require(decoded.state(i) == previous.state(i), "stale replica");
+        } finally {
+            buffer.release();
+        }
     }
 }
