@@ -315,8 +315,11 @@ final class GrowthLedger {
     CompoundTag save() {
         var tag = new CompoundTag();
         tag.putString("Stage",stage.name());
-        tag.put("Tissue",tissue.save());
-        tag.putLongArray("Permanent",permanent.stream().mapToLong(BlockPos::asLong).sorted().toArray());
+        // Missing Permanent means "all old reservations are permanent". Preserve the exact
+        // legacy ledger until the two sets differ, including an explicitly empty subset.
+        if (tissue.size()!=0) tag.put("Tissue",tissue.save());
+        if (!permanent.equals(reserved))
+            tag.putLongArray("Permanent",permanent.stream().mapToLong(BlockPos::asLong).sorted().toArray());
         tag.putLongArray("Reserved",reserved.stream().mapToLong(BlockPos::asLong).sorted().toArray());
         tag.putLongArray("Grown",grown.stream().mapToLong(BlockPos::asLong).sorted().toArray());
         if (op != null) {
