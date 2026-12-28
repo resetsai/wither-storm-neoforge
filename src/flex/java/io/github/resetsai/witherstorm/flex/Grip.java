@@ -120,6 +120,7 @@ final class Grip {
 
     void release() {
         if (!holding()) throw new IllegalStateException("没有夹持掉落物");
+        if (usable(held)) held.setOnGround(false);
         stop("主动释放", velocity);
     }
 

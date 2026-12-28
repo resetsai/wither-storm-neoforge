@@ -311,6 +311,7 @@ final class FlexRig extends SavedData {
     }
 
     private void publish(ServerLevel world,CellGrid previous,CellGrid current) {
+        DeckItems.move(world, recent.peekFirst(), projected, grip);
         grip.tick(this, world);
         if (previous != current) recent.clear();
         recent.addFirst(projected);
