@@ -25,7 +25,7 @@ import org.joml.Matrix4f;
 public final class StormLightView {
     private static final VertexFormat FORMAT=DefaultVertexFormat.POSITION_TEX;
     private static ShaderInstance shader;
-    private static VertexBuffer mesh;
+    private static VertexBuffer[] meshes;
     private static Bridge bridge;
     private static boolean bridgeFailed;
     private static boolean failed;
@@ -50,16 +50,21 @@ public final class StormLightView {
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { release(); }
 
     static void release() {
-        var previous=mesh;
+        var previous=meshes;
         var fallback=bridge;
-        mesh=null;
+        meshes=null;
         bridge=null;
         if (previous==null && fallback==null) return;
         Runnable task=()->{
-            if (previous!=null) previous.close();
-            if (fallback!=null) fallback.close();
-            int remaining=(previous!=null && !previous.isInvalid()?1:0)
-                    +(fallback!=null && !fallback.batch.isInvalid()?1:0);
+            int remaining=0;
+            if (previous!=null) for (var mesh:previous) if (mesh!=null) {
+                mesh.close();
+                if (!mesh.isInvalid()) remaining++;
+            }
+            if (fallback!=null) {
+                fallback.close();
+                if (!fallback.batch.isInvalid()) remaining++;
+            }
             LogUtils.getLogger().debug("STORM_LIGHT_CLOSED custom={} stock={} remaining={}",
                     previous!=null,fallback!=null,remaining);
         };
@@ -67,11 +72,11 @@ public final class StormLightView {
         else RenderSystem.recordRenderCall(task::run);
     }
 
-    private static VertexBuffer upload() {
+    private static VertexBuffer upload(StormMouth mouth) {
         var buffer=new VertexBuffer(VertexBuffer.Usage.STATIC);
-        try (var bytes=new ByteBufferBuilder(StormLightShape.VERTICES*FORMAT.getVertexSize())) {
+        try (var bytes=new ByteBufferBuilder(StormLightShape.vertices(mouth)*FORMAT.getVertexSize())) {
             var out=new BufferBuilder(bytes,VertexFormat.Mode.QUADS,FORMAT);
-            StormLightShape.bake((x,y,t,layer,radius)->out.addVertex(x,y,t).setUv(layer,radius));
+            StormLightShape.bake(mouth,(x,y,t,layer,radius)->out.addVertex(x,y,t).setUv(layer,radius));
             buffer.bind();
             buffer.upload(out.buildOrThrow());
             return buffer;
@@ -88,20 +93,27 @@ public final class StormLightView {
         final Matrix4f identity=new Matrix4f();
         final ByteBufferBuilder scratch=new ByteBufferBuilder(3*StormLightRings.MAX_VERTICES*16);
         final VertexBuffer batch=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+        final StormBulk writer=new StormBulk(8192);
+        boolean bulk;
         BufferBuilder output;
         boolean logged;
 
         @Override public void vertex(float x,float y,float z,int color) {
-            output.addVertex(x,y,z).setColor(color);
+            if (bulk) writer.vertex(x,y,z,color);
+            else output.addVertex(x,y,z).setColor(color);
         }
 
         void collect(StormLightShape beam,RenderLevelStageEvent event,float length) {
-            if (output==null) output=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+            if (output==null) {
+                output=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+                bulk=writer.begin(output);
+            }
             rings.draw(beam,event.getProjectionMatrix(),length,this);
         }
 
         void submit(RenderLevelStageEvent event) {
             if (output==null) return;
+            if (bulk) writer.end();
             var stock=GameRenderer.getPositionColorShader();
             if (stock==null) throw new IllegalStateException("Missing position_color shader");
             batch.bind();
@@ -115,17 +127,19 @@ public final class StormLightView {
         }
 
         @Override public void close() {
+            writer.close();
             batch.close();
             scratch.close();
         }
     }
 
     private static void prepareLight() {
-        if (mesh==null) mesh=upload();
-        mesh.bind();
+        if (meshes==null) meshes=new VertexBuffer[3];
         float optics=switch (System.getProperty("witherstorm.optics","ORCHID")) {
             case "VIOLET" -> 0;
             case "UMBRA" -> 2;
+            case "RIMLESS" -> 3;
+            case "FULL" -> 4;
             default -> 1;
         };
         shader.safeGetUniform("Optics").set(optics);
@@ -160,16 +174,22 @@ public final class StormLightView {
                         origin.getX()-camera.x,origin.getY()-camera.y,origin.getZ()-camera.z,surge);
                 if (light==null) continue;
                 float length=(float)Math.max(reach,segment);
+                if (!light.visible(event.getProjectionMatrix(),length)) continue;
                 if (pack) {
                     bridge.collect(light,event,length);
                     continue;
                 }
+                var mesh=meshes[i];
+                if (mesh==null) mesh=meshes[i]=upload(light.mouth());
+                mesh.bind();
                 float stop=light.length()/length;
                 shader.safeGetUniform("Beam").set(length,light.aperture(),light.spread()/stop,paid?stop:-stop);
                 shader.safeGetUniform("Flow").set(light.power(),light.phase(),light.turns(),light.boost());
                 mesh.drawWithShader(light.modelView(),event.getProjectionMatrix(),shader);
             }
             if (pack) bridge.submit(event);
+        } catch (StormBulk.FailedBatch partial) {
+            release(); // Do not replay a partially written batch.
         } catch (RuntimeException error) {
             if (pack) bridgeFailed=true;
             else failed=true;

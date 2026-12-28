@@ -53,41 +53,68 @@ float spark(float angle,float along,float phase,float skin) {
     return mark*smoothstep(.86,.95,n)*(1.0-smoothstep(.09,.31,spread));
 }
 
+vec3 hue(int band) {
+    if (band==0) return vec3(.32,.14,.53);
+    if (band==1) return vec3(.55,.078,.79);
+    if (band==2) return vec3(.85,.21,.97);
+    return vec3(1.,.79,.99);
+}
+
 void main() {
     float phase=Flow.y;
     float t=tube.z;
     float alpha;
     vec3 color;
-    if (layer>=5) {
-        float r=length(tube.xy);
-        if (layer==5) r=mix(r,max(abs(tube.x),abs(tube.y)),.8);
-        float edge=1.0-smoothstep(.03,1.0,r);
+    if (layer>=7) {
+        // These are exact front-facing material spans, never a decal covering the black frame.
+        int band=layer-7;
+        float r=max(abs(tube.x),abs(tube.y));
+        float scatter=.5+.5*cos(r*24.+3.*phase);
+        float thread=crest(8.*(tube.x+tube.y)+2.*phase);
+        color=hue(band);
+        if (band==0) {
+            alpha=.066+.060*thread;
+        } else if (band==1) {
+            alpha=.42+.10*thread;
+        } else if (band==2) {
+            alpha=.49+.10*scatter;
+        } else {
+            alpha=.39+.12*Flow.w;
+            color=mix(color,vec3(1.,.94,1.),1.-smoothstep(.0,.48,r));
+        }
+    } else if (layer==6) {
+        float edge=1.0-smoothstep(.03,1.0,length(tube.xy));
         color=mix(ROSE,vec3(1.0,.87,1.0),.48+.50*edge);
-        // No endpoint disk is submitted to the rasterizer without payment.
-        alpha=edge*(layer==5 ? .32+.17*Flow.w : .49);
+        alpha=.49*edge;
     } else {
         float skin=float(layer);
         float bound=abs(Beam.w);
         float boost=Flow.w*(1.0-smoothstep(.89*bound,bound,t));
-        float angle=atan(tube.y,tube.x+1e-8);
-        float along=log(1.0+12.0*t)*(TAU*Flow.z/log(13.0));
-        float n=angle+.41*skin+.079*sin(2.0*angle+phase+.24*along);
-        float fluting=crest(5.0*n+phase-.18*along);
-        float ribs=crest(11.0*n-2.0*phase+.20*along);
-        // Direction of travel is negative t: into the aperture.
-        float rolling=crest(along+7.0*phase+1.15*sin(3.0*n+phase)+.44*skin);
-        float knot=crest(.48*along+5.0*phase+1.6*skin);
-        float detail=1.0-smoothstep(.4,2.1,fwidth(along));
-        float weight=mix(.22,.27*fluting+.52*rolling+.33*knot*ribs,detail);
-        float line=pow(max(.0,ribs),6.0)*(.62*rolling+.38*knot)*detail;
-        float grain=layer==1 || layer==3 ? spark(n,along,phase,skin) : 0.0;
+        // Detailed fibres travel on the two interior skins. Other layers
+        // supply body, occlusion and rim. No ray-march or per-frame textures.
+        float rolling=.31,weight=.26,line=0.,grain=0.;
+        if (layer==1 || layer==3 || Optics>3.5) {
+            float angle=atan(tube.y,tube.x+1e-8);
+            float along=log(1.0+12.0*t)*(TAU*Flow.z/log(13.0));
+            float n=angle+.41*skin+.079*sin(2.0*angle+phase+.24*along);
+            float fluting=crest(5.0*n+phase-.18*along);
+            float ribs=crest(11.0*n-2.0*phase+.20*along);
+            rolling=crest(along+7.0*phase+1.15*sin(3.0*n+phase)+.44*skin);
+            float knot=crest(.48*along+5.0*phase+1.6*skin);
+            float detail=1.0-smoothstep(.4,2.1,fwidth(along));
+            weight=mix(.22,.27*fluting+.52*rolling+.33*knot*ribs,detail);
+            float rr=ribs*ribs;
+            line=rr*rr*rr*(.62*rolling+.38*knot)*detail;
+            if (layer==1 || layer==3) grain=spark(n,along,phase,skin);
+        }
         float focus=1.0-smoothstep(.007,.15,t);
 
-        float chord=pathLength(t,tube.xy,shell,normalize(alongView));
+        vec3 v=normalize(alongView);
+        float chord=pathLength(t,tube.xy,shell,v);
         float body=1.0-exp(-1.32*chord);
         float rim=layer==0 ? 1.0-smoothstep(.02,.31,chord) : 0.0;
         bool violet=Optics<.5;
-        bool dim=Optics>1.5;
+        bool dim=Optics>1.5 && Optics<2.5;
         vec3 col=violet ? vec3(.38,.025,.78) : dim ? vec3(.22,.024,.52) : vec3(.49,.048,.81);
         vec3 edge=dim ? vec3(.65,.39,.99) : vec3(.56,.36,1.0);
         color=mix(col,ROSE,clamp(.19*weight+.10*boost+(1.0-shell)*(violet?.15:.40)+.26*focus,.0,1.0));
@@ -97,17 +124,15 @@ void main() {
         float opacity=dim ? .116 : violet ? .072 : .090;
         alpha=body*(opacity+.122*weight+.095*boost*(.4+weight)+.058*focus);
         if (layer==0) alpha+=.04+rim*(violet?.15:dim?.38:.28);
-        alpha+=.34*line+.84*grain;
-        {
-            // Light emerges gradually from the square glass without a hard near cap.
-            float h=t*Beam.x/Beam.y;
-            float on=smoothstep(.03+.079*skin,1.43+.32*skin,h);
-            float pearl=1.0-smoothstep(.04,1.95,h);
-            float front=1.0-smoothstep(.09,.66,length(normalize(alongView).xy));
-            color=mix(color,vec3(1.0,.76,1.0),.88*pearl);
-            alpha*=mix(on,0.0,front*(.21+.23*line));
-            alpha+=.082*pearl*smoothstep(.0,.32,h)*(1.0-.64*front);
-        }
+        alpha+=.43*line+.84*grain;
+        float h=t*Beam.x/Beam.y;
+        float on=smoothstep(.0,1.28+.22*skin,h);
+        float pearl=1.0-smoothstep(.05,3.8,h);
+        float front=1.0-smoothstep(.09,.66,length(v.xy));
+        color=mix(color,hue(layer),.90*pearl);
+        // Keep the obsidian rim transparent. Let its own bright pores show.
+        float source=layer==0?.021:layer==1?.132:layer==2?.172:.137;
+        alpha=mix(source*pearl,alpha,on)*(1.-front*(.28+.18*line));
         alpha*=1.0-smoothstep(.66,1.0,t);
         alpha*=.50+.50*smoothstep(0.0,Beam.y*2.7,length(toEye));
     }

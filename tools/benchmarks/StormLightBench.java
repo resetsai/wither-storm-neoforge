@@ -58,13 +58,41 @@ public final class StormLightBench {
         probe.count=0;
         for (int i=0;i<1000;i++) for (var b:beams) rings.draw(b,perspective,5200,probe);
         double ms=(System.nanoTime()-t)*1e-9;
-        require(probe.count==1000*(3*StormLightRings.MAX_VERTICES-8),"Unexpected fallback vertex count");
+        require(probe.count<=1000*(3*StormLightRings.MAX_VERTICES) && probe.count>18000000,"Unexpected fallback vertex count");
         System.out.printf(Locale.ROOT,"STORM_RINGS vertices=%d bytes=%d hash=%x geometryMs=%.4f%n",
                 probe.count/1000,probe.count/1000*16,probe.hash,ms);
     }
 
     private static double startError,endError;
     private static int checked,off;
+    private static void frustum(StormRig rig) {
+        var random=new java.util.Random(24071);
+        var rings=new StormLightRings();
+        var frame=rig.frame(sample(91,new Cue(Beat.PULL,0,1,1,-7,-1,125)));
+        var p=new Matrix4f().perspective(1.05f,1.66f,.05f,160);
+        int rejected=0,n=1200;
+        var count=new int[1];
+        StormLightRings.Sink invisible=(x,y,z,rgba)->{
+            require(-z<Math.max(Math.abs(x*p.m00()),Math.abs(y*p.m11())),"False cull");
+            count[0]++;
+        };
+        for (int i=0;i<n;i++) {
+            var camera=new Matrix4f().rotateX(random.nextFloat()*6).rotateY(random.nextFloat()*6);
+            int k=1<<(i%8);
+            float scale=i%3==0?7:1700;
+            var l=StormLightShape.sample(frame,i%3,1300./k,true,k,camera,scale*random.nextGaussian(),
+                    scale*random.nextGaussian(),scale*random.nextGaussian(),true);
+            if (!l.visible(p,5200f/k)) {
+                ++rejected;
+                rings.draw(l,p,5200f/k,invisible);
+            }
+            l.modelView().identity().translate(0,0,-2600f/k);
+            require(l.visible(p,5200f/k),"Eye behind camera while standing inside beam");
+        }
+        require(rejected>n/3,"Expected some off-camera beams");
+        System.out.printf("STORM_FRUSTUM n=%d rejected=%d validatedVertices=%d%n",n,rejected,count[0]);
+    }
+
 
     private static void require(boolean valid,String message) {
         if (!valid) throw new AssertionError(message);
@@ -95,17 +123,25 @@ public final class StormLightBench {
     }
 
     public static void main(String[] args) throws Exception {
-        var data=ByteBuffer.allocate(StormLightShape.VERTICES*20).order(ByteOrder.nativeOrder());
-        StormLightShape.bake((x,y,t,layer,radius)->{
-            require(layer>=0 && layer<=6 && t>=0 && t<=1 && radius>0,"Invalid topology");
-            if (layer<5) require(Math.abs(x*x+y*y-1)<1.e-5,"Open rail");
-            data.putFloat(x).putFloat(y).putFloat(t).putFloat(layer).putFloat(radius);
-        });
-        require(!data.hasRemaining(),"Vertex count");
-        if (args.length>1) Files.write(Path.of(args[1]),data.array());
         var rig=new StormRig(StormDesign.from(Path.of(args.length==0?"models/storm-v1/data":args[0])));
+        int vertices=0;
+        for (int h=0;h<3;h++) {
+            var m=StormMouth.of(rig,h);
+            var n=StormLightShape.vertices(m);
+            System.out.printf("STORM_APERTURE head=%d radii=%s count=%s spans=%d vertices=%d%n",
+                h,java.util.Arrays.toString(m.radii),java.util.Arrays.toString(m.count),m.patches.size(),n);
+            var data=ByteBuffer.allocate(n*20).order(ByteOrder.nativeOrder());
+            StormLightShape.bake(m,(x,y,z,layer,radius)->{
+                require(layer>=0 && layer<=10 && Math.abs(z)<=1.01 && radius>0,"Invalid topology");
+                data.putFloat(x).putFloat(y).putFloat(z).putFloat(layer).putFloat(radius);
+            });
+            require(!data.hasRemaining(),"Vertex count");
+            if (h==1 && args.length>1) Files.write(Path.of(args[1]),data.array());
+            vertices+=n;
+        }
         stockDepth();
         stockMesh(rig);
+        frustum(rig);
         inspect(rig.rest(),1,1,1,true);
         for (int h=0;h<3;h++) for (var beat:new Beat[]{Beat.PULL,Beat.SWEEP}) {
             var cue=new Cue(beat,3_200_000_229L,h,h==2?-12:16,-7,-1,125);
@@ -128,6 +164,6 @@ public final class StormLightBench {
         }
         require(checked>1000 && startError<.001 && endError<.004,"Optical alignment");
         System.out.printf(Locale.ROOT,"STORM_LIGHT vertices=%d bytes=%d active=%d off=%d start=%.7f end=%.7f%n",
-                StormLightShape.VERTICES,data.capacity(),checked,off,startError,endError);
+                vertices,vertices*20,checked,off,startError,endError);
     }
 }

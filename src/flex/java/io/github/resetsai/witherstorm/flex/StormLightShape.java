@@ -8,13 +8,36 @@ import org.joml.Quaterniond;
 
 /** A single optical frame. Coordinates are camera-relative world blocks, distances along +Z. */
 record StormLightShape(Matrix4f modelView,float length,float aperture,float spread,boolean contact,
-                       float power,float phase,float turns,float boost) {
-    private static final int SIDES=24;
-    private static final float[] SKINS={1f,.91f,.76f,.55f,.29f};
-    private static final float[] STOPS={0,.125f,.25f,.5f,1};
-    static final int VERTICES=4*(SKINS.length*(STOPS.length-1)*SIDES+2);
+                       float power,float phase,float turns,float boost,StormMouth mouth) {
+    private static final int SIDES=StormMouth.SIDES;
+    static int vertices(StormMouth m) { return 4*(5*4*SIDES+1+m.patches.size()); }
 
     static final double REACH=5200.;
+    // Bound the full beam in clip X/Y, never against the normal far plane. Both
+    // the square source and circular end fit a linearly widening box; a linear
+    // plane has its maximum at one of the two ends. Keep the beam when in doubt.
+    boolean visible(Matrix4fc projection,float extent) {
+        float near=1.6f*aperture+.72f;
+        float far=near+.26f*extent;
+        for (int p=0;p<4;p++) {
+            int row=p>>1;
+            int sign=(p&1)==0 ? -1:1;
+            float a=projection.m03()+sign*projection.get(0,row);
+            float b=projection.m13()+sign*projection.get(1,row);
+            float c=projection.m23()+sign*projection.get(2,row);
+            float d=projection.m33()+sign*projection.get(3,row);
+            var m=modelView;
+            float x=a*m.m00()+b*m.m01()+c*m.m02();
+            float y=a*m.m10()+b*m.m11()+c*m.m12();
+            float z=a*m.m20()+b*m.m21()+c*m.m22();
+            float w=a*m.m30()+b*m.m31()+c*m.m32()+d;
+            float center=w+Math.abs(z)*(aperture+.1f);
+            float xy=Math.abs(x)+Math.abs(y);
+            if (center+near*xy<-.05f && center+z*extent+far*xy<-.05f) return false;
+        }
+        return true;
+    }
+
 
     /** Intensity is independent of permission. A hurt eye can fade completely. */
     static double intensity(double charge,int head) {
@@ -37,46 +60,52 @@ record StormLightShape(Matrix4f modelView,float length,float aperture,float spre
                 .mul(view.orientation(mount.group(),1)).mul(mount.basis()).normalize());
         var matrix=new Matrix4f(camera).translate((float)(x+eye.x/divisor),
                 (float)(y+eye.y/divisor),(float)(z+eye.z/divisor)).rotate(rotation);
-        // Original glass windows have half-widths 16, 18, 16. Only the aperture
-        // changes scale. The remote hit was measured in world coordinates.
-        double aperture=(head==1 ? 18.:16.)*(.62+.14*power+.06*boost)/divisor;
+        var mouth=StormMouth.of(view.rig(),head);
+        double aperture=mouth.radii[0]/divisor;
         double spread=length*(.112+.024*power+.014*boost);
         double waves=Math.clamp(1.16*Math.log1p(REACH*.15/(aperture*divisor)),.15,8);
         // Clock harmonics have integer frequencies. A large server clock still
         // has continuous sub-tick motion after narrowing to shader floats.
         double phase=(pose.clock()%320)*(Math.PI/160)+head*2.33;
         return new StormLightShape(matrix,(float)length,(float)aperture,(float)spread,contact,
-                (float)power,(float)phase,(float)waves,(float)boost);
+                (float)power,(float)phase,(float)waves,(float)boost,mouth);
     }
 
     @FunctionalInterface interface Writer {
         void vertex(float x,float y,float t,float layer,float radius);
     }
 
-    /** One immutable mesh, outside inward. Each rail has a vertex at the depth split. */
-    static void bake(Writer out) {
-        for (int j=0;j<SKINS.length;j++) {
+    // One static eye surface plus five rails per head. The vertex shader receives
+    // actual SVOL-derived source points in eye coordinates divided by the outer radius.
+    static void bake(StormMouth m,Writer out) {
+        for (var patch:m.patches) {
+            float layer=7+patch.band();
+            write(out,m,patch.a(),layer,1);
+            write(out,m,patch.b(),layer,1);
+            write(out,m,patch.c(),layer,1);
+            write(out,m,patch.d(),layer,1);
+        }
+        for (int j=0;j<5;j++) {
+            float r=m.ratio(j);
             for (int i=0;i<SIDES;i++) {
-                double a=(2*Math.PI/SIDES)*i,b=(2*Math.PI/SIDES)*((i+1)%SIDES);
-                float ax=(float)Math.cos(a),ay=(float)Math.sin(a);
-                float bx=(float)Math.cos(b),by=(float)Math.sin(b);
-                for (int k=0;k<STOPS.length-1;k++) {
-                    out.vertex(ax,ay,STOPS[k],j,SKINS[j]);
-                    out.vertex(bx,by,STOPS[k],j,SKINS[j]);
-                    out.vertex(bx,by,STOPS[k+1],j,SKINS[j]);
-                    out.vertex(ax,ay,STOPS[k+1],j,SKINS[j]);
+                var a=m.ray[j][i];
+                var b=m.ray[j][(i+1)%SIDES];
+                for (int k=0;k<4;k++) {
+                    float code=j+.125f*k;
+                    write(out,m,a,code,r);
+                    write(out,m,b,code,r);
+                    write(out,m,b,code+.125f,r);
+                    write(out,m,a,code+.125f,r);
                 }
             }
         }
-        // Thin light on the aperture and an optional impact flare on the near side of the hit.
-        disk(out,5,0,1.18f);
-        disk(out,6,1,.43f);
+        out.vertex(-1,-1,1,6,1);
+        out.vertex(1,-1,1,6,1);
+        out.vertex(1,1,1,6,1);
+        out.vertex(-1,1,1,6,1);
     }
-
-    private static void disk(Writer out,int layer,int t,float width) {
-        out.vertex(-1,-1,t,layer,width);
-        out.vertex(1,-1,t,layer,width);
-        out.vertex(1,1,t,layer,width);
-        out.vertex(-1,1,t,layer,width);
+    private static void write(Writer out,StormMouth m,StormMouth.Point p,float code,float ratio) {
+        float inv=1/m.radii[0];
+        out.vertex(p.x()*inv,p.y()*inv,p.z()*inv,code,ratio);
     }
 }
