@@ -21,23 +21,26 @@ final class Replica {
     final ProjectedGrid previous;
     final FramePacket.Cargo cargo, priorCargo;
 
-    private Replica(Level world, FramePacket packet, Replica before) {
+    private Replica(Level world, FramePacket packet, Replica before, Lattice map) {
         this.world = world;
         id = packet.id();
         version = packet.version();
         revision = packet.revision();
         received = clientTicks;
         boolean continuous = before != null && version == before.version+1;
+        // A fresh baseline can restore a different neck pose without intermediate material sweeps.
+        if (continuous && packet.layout()==GridLayout.BODY)
+            continuous=before.grid.map.withinStep(map,.22+1e-8) && before.grid.map.safeTo(map);
         pose = packet.pose();
         leftStretch = packet.leftStretch();
         // SweepGuard can keep a pose stationary while the local client catches up.
         // Consume time for such a frame, but do not spend a physical displacement.
-        window = before == null ? RideHistory.Window.first(version)
+        window = !continuous ? RideHistory.Window.first(version)
                 : before.window.next(version,leftStretch!=before.leftStretch || !pose.equals(before.pose));
         var cells = before == null ? null : before.grid.cells;
         // A periodic full baseline must not force a static model rebuild.
         if (before == null || revision != before.revision) cells = packet.apply(cells);
-        grid = new ProjectedGrid(cells, packet.map());
+        grid = new ProjectedGrid(cells,map);
         previous = continuous ? before.grid : grid;
         cargo = packet.cargo();
         priorCargo = continuous && cargo != null && before.cargo != null && cargo.id().equals(before.cargo.id())
@@ -60,7 +63,15 @@ final class Replica {
         if (before!=null && !before.grid.cells.matches(packet.layout())) before = null;
         if (packet.baseRevision()>=0 && (before==null || packet.baseRevision()!=before.revision))
             return null; // Ignore deltas until next full baseline. Never render stale occupancy.
-        return new Replica(world,packet,before);
+        if (packet.layout()==GridLayout.BODY && before!=null && packet.revision()<before.revision) return old;
+        Lattice map;
+        try {
+            map=packet.map();
+        } catch (IllegalStateException unsafe) {
+            if (packet.layout()!=GridLayout.BODY) throw unsafe;
+            return null;
+        }
+        return new Replica(world,packet,before,map);
     }
 
     static Replica get(Level world) {

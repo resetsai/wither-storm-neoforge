@@ -30,6 +30,8 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
     // 0/1 and 3/5/9 keep their exact flex7 wire values. An old reader rejects 0x89
     // before consuming any rotations, rather than treating a two-sided chart as one long arm.
     private static final int TWIN_CONTROLS = 0x89;
+    // BODY has nine controls, one unit scale and five angles. Existing headers stay byte-exact.
+    private static final int BODY_CONTROLS = 0xc9;
     // Keep ownership independent of the block type, including mask-only deltas.
     private static final int COVER = 1 << 29;
 
@@ -54,13 +56,14 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
     }
 
     static FramePacket between(FlexRig rig, CellGrid old, long previous) {
-        return between(rig.id(),rig.version(),previous,rig.revision(),GridLayout.of(rig.arm()),rig.pose(),
+        return between(rig.id(),rig.version(),previous,rig.revision(),rig.layout(),rig.pose(),
                 rig.pose().stretch(),rig.grip.cargo(),old,rig.projected().cells);
     }
 
     static FramePacket between(UUID id,long version,long previous,long revision,GridLayout layout,
                                PoseSample pose,double leftStretch,Cargo cargo,CellGrid old,CellGrid current) {
         if (!current.matches(layout) || pose==null) throw new IllegalArgumentException("Incompatible volume");
+        if ((previous<0 || old!=current) && !layout.validMaterials(current)) throw new IllegalArgumentException("Material outside body");
         if (previous<0 || old!=null && !old.matches(layout)) old = null; // A layout change always requires a full baseline.
         if (old == current)
             return new FramePacket(id,version,previous,revision,layout,pose,leftStretch,cargo,NONE,List.of());
@@ -71,6 +74,8 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
             var state = current.state(i);
             boolean coated = current.coated(i);
             if (state == (old == null ? air : old.state(i)) && coated == (old != null && old.coated(i))) continue;
+            // Some dimensions use noncanonical air in the empty part of the rectangular chart.
+            if (layout==GridLayout.BODY && state.isAir() && !layout.containsIndex(i)) continue;
             scratch[size++] = i;
             scratch[size++] = Block.getId(state) | (coated ? COVER : 0);
         }
@@ -89,6 +94,7 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
         } else states = old.copyStates();
         var coat = baseRevision < 0 ? new java.util.BitSet() : old.copyCover();
         for (int j = 0; j < changes.length; j += 2) {
+            if (!layout.containsIndex(changes[j])) throw new IllegalArgumentException("Invalid material address");
             states[changes[j]] = Block.stateById(changes[j+1] & ~COVER);
             coat.set(changes[j], (changes[j+1] & COVER) != 0);
         }
@@ -112,10 +118,15 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
         b.writeVarLong(revision);
         b.writeBoolean(layout!=GridLayout.ROOM);
         b.writeVec3(pose.start());
-        b.writeByte(layout==GridLayout.TWIN ? TWIN_CONTROLS : pose.controls().size());
+        b.writeByte(layout==GridLayout.BODY ? BODY_CONTROLS :
+                layout==GridLayout.TWIN ? TWIN_CONTROLS : pose.controls().size());
         for (var q : pose.controls()) rotation(b,q);
         b.writeDouble(pose.stretch());
         if (layout==GridLayout.TWIN) b.writeDouble(leftStretch);
+        if (layout==GridLayout.BODY) {
+            var a=pose.angles();
+            b.writeDouble(a.yaw()).writeDouble(a.pitch()).writeDouble(a.roll()).writeDouble(a.upper()).writeDouble(a.lower());
+        }
         b.writeBoolean(cargo != null);
         if (cargo != null) {
             b.writeVarInt(cargo.entity);
@@ -137,15 +148,20 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
         if (kind>1) throw new DecoderException("Invalid volume header");
         var start = b.readVec3();
         int n = b.readUnsignedByte();
-        var layout = kind==0 ? GridLayout.ROOM : n==TWIN_CONTROLS ? GridLayout.TWIN : GridLayout.ARM;
-        if (layout==GridLayout.TWIN) n = 9;
+        var layout = kind==0 ? GridLayout.ROOM : n==TWIN_CONTROLS ? GridLayout.TWIN :
+                n==BODY_CONTROLS ? GridLayout.BODY : GridLayout.ARM;
+        if (layout==GridLayout.TWIN || layout==GridLayout.BODY) n = 9;
         if (!PoseSample.validCount(n) || layout==GridLayout.ROOM && n!=3)
             throw new DecoderException("Invalid control count");
+        if (layout==GridLayout.BODY && b.readableBytes()<n*32+48+3) throw new DecoderException("Truncated body frame");
         var controls = new ArrayList<Quaterniondc>(n);
         for (int i = 0; i < n; i++) controls.add(rotation(b));
         PoseSample pose;
         try {
-            pose = new PoseSample(start,controls,b.readDouble());
+            double stretch=b.readDouble();
+            var angles=layout==GridLayout.BODY ? new BodyAngles(b.readDouble(),b.readDouble(),b.readDouble(),
+                    b.readDouble(),b.readDouble()) : BodyAngles.REST;
+            pose = new PoseSample(start,controls,stretch,angles);
         } catch (IllegalArgumentException ex) {
             throw new DecoderException("Invalid volume pose",ex);
         }
@@ -166,7 +182,7 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
             int index = b.readVarInt(), state = b.readVarInt();
             int raw = state & ~COVER;
             var block = Block.stateById(raw);
-            if (index <= last || index >= layout.size() || raw < 0 || raw >= COVER || Block.getId(block) != raw
+            if (index <= last || !layout.containsIndex(index) || raw < 0 || raw >= COVER || Block.getId(block) != raw
                     || raw != state && (!BlockCargo.supports(block.getBlock()) || !block.getFluidState().isEmpty()))
                 throw new DecoderException("Invalid volume entry");
             changes[j] = last = index;
