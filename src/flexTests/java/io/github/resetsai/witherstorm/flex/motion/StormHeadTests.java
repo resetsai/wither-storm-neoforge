@@ -363,6 +363,12 @@ public final class StormHeadTests {
         var ready=sample(863,cue);
         require(ready.head(0).gape()>.75 && ready.head(1).gape()>.40 && ready.head(1).pitch()<0,
                 "western lunge lacks anticipation or neighbouring jaw closes too soon");
+        for (int i=0;i<3;i++) {
+            var bite=new Cue(Beat.BITE,0,i,6,9,2,824);
+            double closed=i==1?.012:.075;
+            for (int t=65;t<=68;t++) require(Math.abs(sample(t,bite).head(i).gape()-closed)<1e-10,
+                    "jaw did not stop at contact");
+        }
         var lift=sample(926,cue).head(0);
         require(lift.gape()>.38 && lift.power()==0,"no passive jaw recovery");
     }

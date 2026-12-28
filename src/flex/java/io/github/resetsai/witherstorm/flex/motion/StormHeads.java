@@ -129,19 +129,22 @@ final class StormHeads {
                 }
                 if (lead) {
                     if (bite) {
+                        // The side teeth project onto each other well before
+                        // physical contact. Keep a little dark space on closure.
+                        double stop=centre?.012:.075;
                         // Close once along a single C2 arc. Avoid blending the closing
                         // jaw twice, which used to spend its speed before contact.
                         double windup=west?13:centre?15:16;
                         jaw=mix(jaw,.115,arc(t,0,windup,windup+3,34));
                         if (t<=51) jaw=mix(jaw,1,ease((t-windup)/(west?25:centre?31:34)));
-                        else if (t<65) jaw=mix(1,.012,ease((t-51)/14));
-                        else jaw=mix(jaw,.012,arc(t,51,65,79,114));
+                        else if (t<65) jaw=mix(1,stop,ease((t-51)/14));
+                        else jaw=mix(jaw,stop,arc(t,51,65,79,114));
                         // A late secondary lift and a smaller settling bite.
                         double snap=arc(t,33,61,65,84), lift=arc(t,63,86,88,114);
                         y+=hand*(5*load-6.8*snap+3.9*lift);
-                        p+=1.2*load-9*snap+2.5*lift;
+                        p+=1.2*load-(centre?9:5)*snap+2.5*lift;
                         r+=hand*(2*load-3.1*snap);
-                        jaw=mix(jaw,centre?.34:.44,arc(t,74,west?91:97,99,118));
+                        jaw=mix(jaw,centre?.34:.44,arc(t,centre?74:68,west?88:97,99,118));
                         eye+=.34*arc(t,14,44,53,79);
                         power=arc(t,60,65,69,75);
                     } else {

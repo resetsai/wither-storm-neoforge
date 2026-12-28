@@ -383,7 +383,7 @@ public final class StormTeeth {
         void run(boolean quick) {
             measure(rig.rest(),true);
             var cue=new Cue(Beat.BITE,0,index,-11,8,-1,4123);
-            for (double target:new double[]{.012,.25,.5,.75,1}) {
+            for (double target:new double[]{index==1?.012:.075,.25,.5,.75,1}) {
                 double start=51,end=65;
                 for (int i=0;i<54;i++) {
                     double t=.5*(start+end);
