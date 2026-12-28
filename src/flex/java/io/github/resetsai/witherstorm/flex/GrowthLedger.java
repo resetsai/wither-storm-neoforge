@@ -27,7 +27,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 
 /** One in-flight block per rig. No inventory or entity represents an escrowed block. */
 final class GrowthLedger {
-    private enum Stage { EMPTY, PREPARED, HELD, INSTALLING, DONE, CANCELED, REFUNDING, REFUNDED }
+    private enum Stage { EMPTY, PREPARED, HELD, INSTALLING, DONE, CANCELED, REFUNDING, REFUNDED, STORED }
 
     private record Transfer(UUID id, UUID owner, UUID rig, BlockPos source, BlockPos target, Block material) {}
     interface Checkpoint { void persist(VolumeAccess ctx, GrowthLedger ledger); }
@@ -37,6 +37,10 @@ final class GrowthLedger {
     private final Set<BlockPos> permanent = new HashSet<>();
     final TissueBook tissue = new TissueBook();
     private boolean initial = true;
+    private StormReserve stock = new StormReserve();
+    private boolean toStock;
+
+    StormReserve stock() { return stock; }
     private final Set<BlockPos> grown = new HashSet<>();
     private Transfer op;
     private BlockCargo cargo; // Only while pending. Terminal receipts retain no inventory data.
@@ -145,7 +149,11 @@ final class GrowthLedger {
     String coat(VolumeAccess ctx, BlockPos source) { return transfer(ctx,source,true,null); }
 
     Flight beginFlight(VolumeAccess ctx, BlockPos source, Consumer<BlockPos> check) {
-        transfer(ctx,source,true,java.util.Objects.requireNonNull(check));
+        return beginFlight(ctx,source,false,check);
+    }
+
+    Flight beginFlight(VolumeAccess ctx, BlockPos source, boolean store,Consumer<BlockPos> check) {
+        transfer(ctx,source,true,java.util.Objects.requireNonNull(check),store);
         return airborne;
     }
 
@@ -166,6 +174,10 @@ final class GrowthLedger {
     }
 
     private String transfer(VolumeAccess ctx, BlockPos source, boolean coat, Consumer<BlockPos> flight) {
+        return transfer(ctx,source,coat,flight,false);
+    }
+
+    private String transfer(VolumeAccess ctx, BlockPos source, boolean coat, Consumer<BlockPos> flight,boolean store) {
         require(!busy && !pending(), "已有未结转移，请先恢复");
         busy = true;
         try {
@@ -192,6 +204,7 @@ final class GrowthLedger {
             op = new Transfer(UUID.randomUUID(),ctx.player().getUUID(),ctx.rig().id(),
                     source.immutable(),local,material);
             cargo = selected;
+            toStock = store;
             record(ctx, Stage.PREPARED);
             GrowthRules.source(ctx,source,selected,flight != null);
             require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
@@ -237,6 +250,14 @@ final class GrowthLedger {
         require(ctx.permits(op.target,VolumeActionEvent.Operation.ABSORB), "权限已变化，材料仍在暂存");
         canInstall(ctx);
         if (check != null) check.run();
+        if (toStock) {
+            // The ingress is a real, accessible empty cell; no material is placed at it.
+            // The old HELD payload and the new reserve commit share the same saved root.
+            require(stage==Stage.HELD && ctx.player().isCreative(),"入仓操作或权限已变更");
+            stock.add(cargo,op.rig,StormReserve.directory(ctx.world(),op.rig));
+            record(ctx,Stage.STORED);
+            return stock.status();
+        }
         record(ctx,Stage.INSTALLING);
         canInstall(ctx);
         if (check != null) check.run();
@@ -336,6 +357,7 @@ final class GrowthLedger {
         if (!pending()) {
             cargo = null;
             receipt = null;
+            toStock = false;
         }
         ctx.rig().setDirty();
         checkpoint.persist(ctx,this);
@@ -362,6 +384,8 @@ final class GrowthLedger {
     CompoundTag save() {
         var tag = new CompoundTag();
         tag.putString("Stage",stage.name());
+        if (stock.size()!=0) tag.put("Stock",stock.save());
+        if (toStock) tag.putBoolean("ToStock",true);
         // Missing Permanent means "all old reservations are permanent". Preserve the exact
         // legacy ledger until the two sets differ, including an explicitly empty subset.
         if (tissue.size()!=0) tag.put("Tissue",tissue.save());
@@ -385,6 +409,9 @@ final class GrowthLedger {
 
     void read(CompoundTag tag, FlexRig rig) {
         initial = false;
+        stock = tag.contains("Stock") ? StormReserve.read(tag.getCompound("Stock"),rig==null ? null : rig.id())
+                : new StormReserve();
+        toStock = tag.getBoolean("ToStock");
         if (tag.isEmpty()) return;
         java.util.function.Predicate<BlockPos> inside = rig==null ? p -> Workshop.contains(p,true) : rig::contains;
         tissue.read(tag.getCompound("Tissue"),inside);
@@ -403,7 +430,9 @@ final class GrowthLedger {
         } else permanent.addAll(reserved); // Old saves cannot distinguish construction and reservations.
         for (long p : tag.getLongArray("Grown")) grown.add(BlockPos.of(p));
         stage = Stage.valueOf(tag.getString("Stage"));
+        require(!toStock || stage==Stage.HELD || stage==Stage.PREPARED || stage==Stage.REFUNDING,"入仓凭据阶段错误");
         if (stage == Stage.EMPTY) return;
+        require(stage!=Stage.STORED || stock.size()!=0,"缺失已吞入物料");
         var block = BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(tag.getString("Material")))
                 .filter(BlockCargo::supports)
                 .orElseThrow(() -> new IllegalArgumentException("未知吸附材料"));

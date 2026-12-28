@@ -71,6 +71,10 @@ public final class FlexEvents {
         for (String action : new String[]{"absorb","coat"})
             command.then(literal(action).then(argument("source", BlockPosArgument.blockPos()).executes(c ->
                     material(c.getSource(),action,BlockPosArgument.getLoadedBlockPos(c,"source"),null))));
+        command.then(literal("swallow").then(argument("from",BlockPosArgument.blockPos()).then(argument("to",BlockPosArgument.blockPos())
+                .executes(c -> material(c.getSource(),"swallow",BlockPosArgument.getLoadedBlockPos(c,"from"),
+                        BlockPosArgument.getLoadedBlockPos(c,"to"))))));
+        command.then(literal("stock").executes(c -> material(c.getSource(),"stock",null,null)));
         command.then(literal("intake")
                 .then(literal("stop").executes(c -> material(c.getSource(),"intake-stop",null,null)))
                 .then(literal("status").executes(c -> material(c.getSource(),"intake-status",null,null)))
@@ -147,6 +151,8 @@ public final class FlexEvents {
         try {
             var ctx = new VolumeAccess(rig,world,world.getServer().getLevel(Workshop.KEY),src.getPlayerOrException());
             String result = switch (action) {
+                case "swallow" -> rig.intake.start(ctx,a,b,true);
+                case "stock" -> rig.growth.stock().status();
                 case "intake" -> rig.intake.start(ctx,a,b);
                 case "intake-stop" -> rig.intake.stop();
                 case "intake-status" -> rig.intake.status();

@@ -22,6 +22,7 @@ final class StormIntake {
     private UUID rig;
     private List<Sample> column;
     private int consumed, ticks;
+    private boolean toStock;
     private String state = "空闲";
     private GrowthLedger.Flight flight;
     private IntakeDisplay preview;
@@ -36,6 +37,10 @@ final class StormIntake {
     }
 
     String start(VolumeAccess ctx, BlockPos from, BlockPos to) {
+        return start(ctx,from,to,false);
+    }
+
+    String start(VolumeAccess ctx, BlockPos from, BlockPos to,boolean store) {
         require(owner == null,"已有吸入任务");
         drive(ctx);
         long dx = Math.abs((long)from.getX()-to.getX()), dy = Math.abs((long)from.getY()-to.getY());
@@ -58,6 +63,7 @@ final class StormIntake {
         rig = ctx.rig().id();
         column = List.copyOf(samples);
         consumed = 0;
+        toStock = store;
         try {
             launch(ctx);
             return status();
@@ -99,7 +105,7 @@ final class StormIntake {
         check(ctx);
         var sample = column.get(consumed);
         point = Vec3.atCenterOf(sample.pos);
-        flight = ledger.beginFlight(ctx,sample.pos,target -> {
+        flight = ledger.beginFlight(ctx,sample.pos,toStock,target -> {
             check(ctx);
             require(GrowthRules.current(ctx) == ctx.rig().projected().cells,"工作区已改变，请等待同步");
             path(ctx,ctx.rig().projected(),ctx.center(target),sample.pos);
@@ -108,7 +114,7 @@ final class StormIntake {
         ticks = 0;
         check(ctx);
         previous = ctx.rig().projected();
-        var display = new IntakeDisplay(ctx.world(),flight.state(),point);
+        var display = new IntakeDisplay(ctx.world(),point);
         preview = display;
         if (!ctx.world().addFreshEntity(display) || preview != display || !display.isAlive()) {
             display.discard();
@@ -178,7 +184,7 @@ final class StormIntake {
         ledger.arrive(ctx,flight,() -> check(ctx));
         LogUtils.getLogger().info("FLEX_INTAKE_ARRIVE rig={} operation={} ticks={} at={}",rig,flight.id(),ticks,point);
         flight = null;
-        if (consumed == column.size()) finish("完成 " + consumed + " 格");
+        if (consumed == column.size()) finish((toStock ? "吞入 " : "完成 ") + consumed + " 格");
     }
 
     String stop() { return owner == null ? status() : finish("手动停止或结构释放"); }

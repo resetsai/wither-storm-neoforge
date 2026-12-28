@@ -1,0 +1,5 @@
+[18:45:10] [Server thread/INFO] [io.gi.re.wi.fl.ReserveTests$2/]: RESERVE_FLIGHT moving=true ticks=35 orientation=WEST slot26=17 stage=STORED exact=true shellDelta=0 replay=0
+[18:45:27] [Server thread/INFO] [io.gi.re.wi.fl.ReserveTests$1/]: RESERVE_ARCHIVE units=129 exact=0,1,63,64,65,112,127,128 sealed=2 tail=1 gzipHeader=375 wrongOwner=blocked missing=blocked failedWrite=unchanged
+[18:45:42] [Server thread/INFO] [io.gi.re.wi.fl.ReserveTests/]: RESERVE_PALETTE units=1000015 variants=4 gzip=151 oneMillionNs=12780923 overflow=blocked
+[18:45:46] [Server thread/INFO] [io.gi.re.wi.fl.ReserveTests$3/]: RESERVE_RECOVERY HELD=blockedAfterRevocation refund=once load=STORED recovered=1 replay=0
+[18:46:10] [Server thread/INFO] [minecraft/GameTestServer]: All 196 required tests passed :)
