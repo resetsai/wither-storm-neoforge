@@ -1,0 +1,75 @@
+# 隔离整合客户端。A 实爆，B 首次冷重载与旧版通行，C 同一 A 备份重新打开、候选 2 通行。
+# A
+[21:33:26] TNT_PRIMED tooth0 at=2, -582, 999 dim=witherstorm:body_v1 seed=1 fuse=80 drops=true decay=false original=Block{minecraft:sea_lantern}
+[21:33:31] STORM_SCAR_SYNC revision=1 sections=2 holes=100 pending=0
+[21:33:31] STORM_SCAR_VIEW revision=1 holes=100 exact=100 hidden=106 emitted=172 overflow=false stock=true
+[21:33:31] TNT_RESULT tooth0 original=2, -582, 998 at=2, -582, 998 blast=(2.5523567367173814, -581.9387499988079, 999.4900000095367) distance=0.49000000953674316 candidates=441 removed={granite=6, sea_lantern=100} other=0 drops={granite=6, prismarine_crystals=258} sourceDelta=direct targetNow=Block{minecraft:air} ledgerSame=true tntAge=80 localNow=Block{minecraft:air}
+[21:33:33] STORM_SENSE sample=1516 side=server stage=33bf4ff6-7421-4fdf-a021-565bf9a22fca t=1516 revision=1466 solid=2868 hash=412501629 front=0 deck=17 lip=(82.0, 142.0, 1152.0)
+[21:33:34] STORM_SENSE sample=1516 side=client stage=33bf4ff6-7421-4fdf-a021-565bf9a22fca t=1516 revision=1466 solid=2868 hash=412501629 front=0 deck=17 lip=(82.0, 142.0, 1152.0)
+[21:33:59] 2, -577, 982 has the following block data: [{count: 7, Slot: 0b, id: "minecraft:gold_ingot"}]
+[21:34:05] 2, -577, 982 has the following block data: []
+[21:34:05] 2, -578, 982 has the following block data: [{count: 7, Slot: 0b, id: "minecraft:gold_ingot"}]
+# B
+[21:36:57] STORM_SCAR_SYNC revision=1 sections=2 holes=100 pending=0
+[21:36:57] STORM_SCAR_VIEW revision=1 holes=100 exact=100 hidden=106 emitted=172 overflow=false stock=true
+[21:37:23] STORM_SENSE sample=3264 side=server stage=33bf4ff6-7421-4fdf-a021-565bf9a22fca t=3264 revision=3143 solid=2868 hash=412501629 front=0 deck=17 lip=(82.0, 142.0, 1152.0)
+[21:37:23] STORM_SENSE sample=3264 side=client stage=33bf4ff6-7421-4fdf-a021-565bf9a22fca t=3264 revision=3143 solid=2868 hash=412501629 front=0 deck=17 lip=(82.0, 142.0, 1152.0)
+[21:37:24] 2, -578, 982 has the following block data: [{count: 7, Slot: 0b, id: "minecraft:gold_ingot"}]
+[21:37:24] 2, -577, 982 has the following block data: []
+[21:37:29] TRACE tick=68 forward=true ct=3387 cx=81.5 cy=137.0 cz=1162.5 cg=true climbC=false st=3389 sx=81.5 sy=137.45 sz=1162.5 sg=false climbS=false
+[21:38:19] FLEX_CORRECT v=4389 start=(81.5, 137.89999997615814, 1157.7948426934408) requested=(0.0, -0.07840000152589255, -0.13745895861984536)
+[21:38:20] FLEX_CORRECT v=4395 start=(81.5, 137.89999997615814, 1157.2447522268944) requested=(0.0, -0.07840000152589255, -0.12382007501332737)
+[21:38:20] TRACE tick=68 forward=true ct=4401 cx=81.5 cy=137.0 cz=1157.0556494618263 cg=true climbC=false st=4400 sx=81.5 sy=137.0 sz=1157.0556494618263 sg=true climbS=false
+[21:38:21] FLEX_CORRECT v=4412 start=(81.5, 137.89999997615814, 1156.300000011921) requested=(0.0, -0.07840000152589255, 0.0)
+[21:38:22] VIEW T4WalkInside fps=4 pos=(81.5, 138.62000012397766, 1156.300000011921) yaw=-180.0 pitch=19.0
+[21:38:51] STORM_SCAR_SYNC revision=2 sections=0 holes=0 pending=0
+[21:38:51] STORM_SCAR_VIEW revision=2 holes=0 exact=0 hidden=0 emitted=0 overflow=false stock=true
+[21:38:55] 2, -578, 982 has the following block data: [{count: 7, Slot: 0b, id: "minecraft:gold_ingot"}]
+[21:38:55] 2, -577, 982 has the following block data: []
+[21:38:59] TRACE tick=68 forward=true ct=5175 cx=81.5 cy=137.0 cz=1159.300000011921 cg=true climbC=false st=5175 sx=81.5 sy=137.0 sz=1159.300000011921 sg=true climbS=false
+[21:39:00] VIEW T4Wall fps=5 pos=(81.5, 138.62000012397766, 1159.300000011921) yaw=180.0 pitch=19.0
+[21:39:15] FLEX_CORRECT v=5489 start=(82.5, 142.89999997615814, 1155.5) requested=(0.0, -0.07840000152589255, 0.0)
+[21:39:15] FLEX_CORRECT v=5493 start=(82.5, 142.89999997615814, 1155.5) requested=(0.0, -0.07840000152589255, 0.0)
+[21:39:17] FLEX_CORRECT v=5532 start=(82.5, 143.83749997615814, 1150.147265684364) requested=(0.0, -0.07840000152589255, -0.13745904767074535)
+[21:39:18] TRACE tick=48 forward=false ct=5554 cx=82.5 cy=142.9375 cz=1150.147265684364 cg=true climbC=false st=5558 sx=82.5 sy=142.9375 sz=1150.147265684364 sg=true climbS=false
+[21:39:19] STORM_SENSE sample=5584 side=server stage=33bf4ff6-7421-4fdf-a021-565bf9a22fca t=5584 revision=5387 solid=3020 hash=771561934 front=17 deck=17 lip=(82.0, 142.0, 1152.0)
+[21:39:19] STORM_SENSE sample=5584 side=client stage=33bf4ff6-7421-4fdf-a021-565bf9a22fca t=5584 revision=5387 solid=3020 hash=771561934 front=17 deck=17 lip=(82.0, 142.0, 1152.0)
+[21:39:22] STORM_SENSE sample=5649 side=server stage=33bf4ff6-7421-4fdf-a021-565bf9a22fca t=5649 revision=5611 solid=3020 hash=421163214 front=17 deck=17 lip=(82.0, 142.0, 1152.0)
+[21:39:23] STORM_SENSE sample=5649 side=client stage=33bf4ff6-7421-4fdf-a021-565bf9a22fca t=5648 revision=5611 solid=3020 hash=421163214 front=17 deck=17 lip=(82.0, 142.0, 1152.0)
+[21:39:24] 2, -578, 982 has the following block data: [{count: 7, Slot: 0b, id: "minecraft:gold_ingot"}]
+[21:39:24] 2, -577, 982 has the following block data: []
+# C
+[21:44:10] STORM_SCAR_SYNC revision=1 sections=2 holes=100 pending=0
+[21:44:10] STORM_SCAR_VIEW revision=1 holes=100 exact=100 hidden=106 emitted=172 overflow=false stock=true
+[21:44:32] 2, -578, 982 has the following block data: [{count: 7, Slot: 0b, id: "minecraft:gold_ingot"}]
+[21:44:32] 2, -577, 982 has the following block data: []
+[21:44:37] TRACE tick=68 forward=true ct=3219 cx=81.5 cy=137.0 cz=1156.300000011921 cg=true climbC=false st=3225 sx=81.5 sy=137.0 sz=1156.300000011921 sg=true climbS=false
+[21:44:39] VIEW T5WalkInside fps=2 pos=(81.5, 138.62000012397766, 1156.300000011921) yaw=180.0 pitch=19.0
+[21:44:41] STALL requested=6 elapsed=6 ms=178
+[21:44:43] STALL requested=9 elapsed=9 ms=427
+[21:44:43] FLEX_CORRECT v=3335 start=(81.5, 137.89999997615814, 1156.300000011921) requested=(0.0, -0.07840000152589255, 0.0)
+[21:44:44] STALL requested=12 elapsed=12 ms=560
+[21:44:44] FLEX_CORRECT v=3360 start=(81.5, 137.89999997615814, 1156.300000011921) requested=(0.0, -0.07840000152589255, 0.0)
+[21:44:50] STORM_SCAR_SYNC revision=2 sections=0 holes=0 pending=0
+[21:44:50] STORM_SCAR_VIEW revision=2 holes=0 exact=0 hidden=0 emitted=0 overflow=false stock=true
+[21:44:54] 2, -578, 982 has the following block data: [{count: 7, Slot: 0b, id: "minecraft:gold_ingot"}]
+[21:44:54] 2, -577, 982 has the following block data: []
+[21:44:59] TRACE tick=68 forward=true ct=3647 cx=81.5 cy=137.0 cz=1159.300000011921 cg=true climbC=false st=3649 sx=81.5 sy=137.0 sz=1159.300000011921 sg=true climbS=false
+[21:45:00] VIEW T5Wall fps=3 pos=(81.5, 138.62000012397766, 1159.300000011921) yaw=180.0 pitch=19.0
+[21:45:18] TRACE tick=48 forward=false ct=4040 cx=82.5 cy=142.9375 cz=1149.675560551377 cg=true climbC=false st=4041 sx=82.5 sy=142.9375 sz=1149.675560551377 sg=true climbS=false
+[21:45:20] FLEX_CORRECT v=4053 start=(82.5, 143.83749997615814, 1149.675560551377) requested=(0.0, -0.07840000152589255, 0.0)
+[21:45:24] 2, -578, 982 has the following block data: [{count: 7, Slot: 0b, id: "minecraft:gold_ingot"}]
+[21:45:24] 2, -577, 982 has the following block data: []
+[21:45:24] FLOOR_ACTOR t=4170 age=8 pos=(80.5, 142.0, 1153.5) grounded=true rider=(80.5, 142.875, 1153.5)
+[21:45:40] FLOOR_ACTOR t=4446 age=284 pos=(80.5, 142.0, 1153.5) grounded=true rider=(80.5, 142.875, 1153.5)
+[21:45:40] STORM_SUPPORT_INVALID tick=4448 revision=4077
+[21:45:40] FLOOR_ACTOR t=4450 age=288 pos=(80.5, 141.91, 1153.5) grounded=false rider=(80.5, 142.875, 1153.5)
+[21:45:44] FLOOR_ACTOR t=4510 age=348 pos=(80.5, 136.5099999999998, 1153.5) grounded=false rider=(80.5, 137.4749999999998, 1153.5)
+# 离线重建对照
+SCAR_INDEX detail=OVERVIEW total=519620 sections=2 holes=108 removed=88 added=124 us=35291
+SCAR_INDEX detail=STANDARD total=719493 sections=2 holes=108 removed=88 added=124 us=1590
+SCAR_INDEX detail=FINE total=1312515 sections=2 holes=108 removed=88 added=124 us=1371
+SCAR_COORD maxDouble=0.000000002572 maxFloat=0.000004299
+# 单独 GameTest。仅 StormFixtureTests / MovementValidationTests / LatticeTests / VerticalRideTests。
+========= 11 GAME TESTS COMPLETE IN 8.785 s ======================
+All 11 required tests passed :)
