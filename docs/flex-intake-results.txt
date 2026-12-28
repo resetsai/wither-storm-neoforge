@@ -1,0 +1,11 @@
+Minecraft 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTestServer
+2026-12-28 · -Pflex -PsableLab · StormIntakeTests 4 + GrowthTests 7 · 隔离副本两核筛选
+FLEX_INTAKE_TEST path=blocked snapshot=HELD refund=1 replay=0 grid=0 displays=0
+FLEX_INTAKE_TEST forbidden=op,mode,bounds,unloaded,neighbor,chest,breakVeto debits=0
+FLEX_INTAKE_TEST disconnect,demote,stop,watchdog held=4 returned=4 displays=0
+FLEX_INTAKE_ARRIVE rig=ba7f9800-0d0a-48f3-b49d-3d985d869a7e operation=747aafe5-6734-496b-b705-4bf9789c8ce9 ticks=36 at=(16119.398682397747, 154.49861606012777, 69.12429115835138)
+FLEX_INTAKE_TEST lateVeto=1 sourceTickingLost=1 refunds=2 displays=0
+FLEX_INTAKE_ARRIVE rig=ba7f9800-0d0a-48f3-b49d-3d985d869a7e operation=9582108a-fcc0-4143-a3dd-79974c05816e ticks=48 at=(16127.35029527049, 154.49783323255045, 68.7533043947536)
+FLEX_INTAKE_TEST moving=2 visibleTicks=84 maxStep=0.280000000000581 targetShift=0.38910341205429994 source=0 grid=2 drops=0 displays=0
+All 11 required tests passed :)
+BUILD SUCCESSFUL in 38s

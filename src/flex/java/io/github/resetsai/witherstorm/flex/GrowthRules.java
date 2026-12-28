@@ -50,6 +50,10 @@ final class GrowthRules {
     }
 
     static void source(VolumeAccess ctx, BlockPos pos, Block material) {
+        source(ctx,pos,material,false);
+    }
+
+    static void source(VolumeAccess ctx, BlockPos pos, Block material, boolean enrolled) {
         sourceAccess(ctx,pos);
         var world = ctx.world();
         var state = world.getBlockState(pos);
@@ -58,7 +62,13 @@ final class GrowthRules {
         sourceNeighbors(ctx,pos);
         var player = ctx.player();
         Vec3 eye = player.getEyePosition();
-        Vec3 end = eye.add(player.getViewVector(1).scale(Math.min(32, player.blockInteractionRange())));
+        // Only a previously aimed and explicitly enrolled column may track a point off the crosshair.
+        Vec3 end = enrolled ? Vec3.atCenterOf(pos)
+                : eye.add(player.getViewVector(1).scale(Math.min(32, player.blockInteractionRange())));
+        var path = new AABB(eye,end);
+        require((!enrolled || eye.distanceToSqr(end) <= 32*32)
+                && world.hasChunksAt(BlockPos.containing(path.minX,path.minY,path.minZ),
+                        BlockPos.containing(path.maxX,path.maxY,path.maxZ)), "材料视线未加载或越界");
         var hit = world.clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,player));
         require(hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos)
                 && ctx.rig().projected().pick(eye,hit.getLocation()) == null
@@ -113,8 +123,12 @@ final class GrowthRules {
     }
 
     static boolean unoccupied(VolumeAccess ctx, AABB volume) {
+        return unoccupied(ctx,volume,null);
+    }
+
+    static boolean unoccupied(VolumeAccess ctx, AABB volume, Entity preview) {
         var world = ctx.world();
-        if (!world.getEntities((Entity)null,volume,e -> !e.isSpectator()).isEmpty()
+        if (!world.getEntities(preview,volume,e -> !e.isSpectator()).isEmpty()
                 || ctx.player().getBoundingBox().intersects(volume)) return false;
         for (var other : SubLevelContainer.getContainer(world).getAllSubLevels()) {
             var box = other.boundingBox();

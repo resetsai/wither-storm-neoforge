@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -31,6 +32,9 @@ final class GrowthLedger {
     private Transfer op;
     private Stage stage = Stage.EMPTY;
     private boolean busy;
+    // A transient claim prevents manual delivery during flight. A restart restores plain HELD.
+    record Flight(UUID id, BlockPos source, BlockPos target, Block material) {}
+    private Flight airborne;
 
     GrowthLedger() { this(GrowthLedger::flush); }
     GrowthLedger(Checkpoint checkpoint) { this.checkpoint = checkpoint; }
@@ -66,17 +70,38 @@ final class GrowthLedger {
                 center.x,center.y,center.z,reason == null ? "净空通过，执行时另验来源和权限" : reason);
     }
 
-    String absorb(VolumeAccess ctx, BlockPos source) { return transfer(ctx,source,false); }
+    String absorb(VolumeAccess ctx, BlockPos source) { return transfer(ctx,source,false,null); }
 
-    String coat(VolumeAccess ctx, BlockPos source) { return transfer(ctx,source,true); }
+    String coat(VolumeAccess ctx, BlockPos source) { return transfer(ctx,source,true,null); }
 
-    private String transfer(VolumeAccess ctx, BlockPos source, boolean coat) {
+    Flight beginFlight(VolumeAccess ctx, BlockPos source, Consumer<BlockPos> check) {
+        transfer(ctx,source,true,java.util.Objects.requireNonNull(check));
+        return airborne;
+    }
+
+    void release(Flight ticket) {
+        if (airborne == ticket) airborne = null;
+    }
+
+    String arrive(VolumeAccess ctx, Flight ticket, Runnable check) {
+        require(!busy && ticket != null && airborne == ticket && stage == Stage.HELD
+                && ticket.id.equals(op.id), "飞行凭据已过期");
+        busy = true;
+        try {
+            return install(ctx,check);
+        } finally {
+            airborne = null;
+            busy = false;
+        }
+    }
+
+    private String transfer(VolumeAccess ctx, BlockPos source, boolean coat, Consumer<BlockPos> flight) {
         require(!busy && !pending(), "已有未结转移，请先恢复");
         busy = true;
         try {
             GrowthRules.sourceAccess(ctx,source);
             var material = ctx.world().getBlockState(source).getBlock();
-            GrowthRules.source(ctx,source,material);
+            GrowthRules.source(ctx,source,material,flight != null);
             BlockPos local;
             if (coat) {
                 var site = CoatSite.nearest(ctx,grown);
@@ -87,16 +112,20 @@ final class GrowthLedger {
             require(ctx.permits(local,VolumeActionEvent.Operation.ABSORB), "目标禁止吸附");
             require(!NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(ctx.world(),source,
                     material.defaultBlockState(),ctx.player())).isCanceled(), "来源拒绝移除");
-            GrowthRules.source(ctx,source,material);
+            GrowthRules.source(ctx,source,material,flight != null);
             require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
+            if (flight != null) flight.accept(local);
             op = new Transfer(UUID.randomUUID(),ctx.player().getUUID(),ctx.rig().id(),
                     source.immutable(),local,material);
             record(ctx, Stage.PREPARED);
-            GrowthRules.source(ctx,source,material);
+            GrowthRules.source(ctx,source,material,flight != null);
             require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
+            if (flight != null) flight.accept(local);
             require(ctx.world().removeBlock(source,false) && ctx.world().isEmptyBlock(source), "来源移除失败，暂停核账");
             record(ctx, Stage.HELD);
-            return install(ctx);
+            if (flight == null) return install(ctx,null);
+            airborne = new Flight(op.id,op.source,op.target,op.material);
+            return status();
         } finally {
             busy = false;
         }
@@ -125,12 +154,14 @@ final class GrowthLedger {
                 "来源、目标或支撑已变化，材料仍在暂存");
     }
 
-    private String install(VolumeAccess ctx) {
+    private String install(VolumeAccess ctx, Runnable check) {
         canInstall(ctx);
         require(ctx.permits(op.target,VolumeActionEvent.Operation.ABSORB), "权限已变化，材料仍在暂存");
         canInstall(ctx);
+        if (check != null) check.run();
         record(ctx,Stage.INSTALLING);
         canInstall(ctx);
+        if (check != null) check.run();
         var at = ctx.address(op.target);
         require(ctx.grid().setBlockAndUpdate(at,op.material.defaultBlockState())
                 && ctx.grid().getBlockState(at) == op.material.defaultBlockState(), "写入结果不明确，暂停核账");
@@ -144,7 +175,7 @@ final class GrowthLedger {
 
     /** Return a debited block only before the first delivery intent, and only to its own address. */
     String refund(VolumeAccess ctx) {
-        require(!busy && stage == Stage.HELD, "只有 HELD 暂存材料可以原位退还");
+        require(!busy && airborne == null && stage == Stage.HELD, "只有 HELD 暂存材料可以原位退还");
         busy = true;
         try {
             verify(ctx);
@@ -179,7 +210,7 @@ final class GrowthLedger {
     }
 
     String recover(VolumeAccess ctx) {
-        require(!busy,"正在搬运");
+        require(!busy && airborne == null,"正在搬运");
         if (!pending()) return status();
         busy = true;
         try {
@@ -191,7 +222,7 @@ final class GrowthLedger {
                 record(ctx,Stage.CANCELED);
                 return status();
             }
-            if (stage == Stage.HELD) return install(ctx);
+            if (stage == Stage.HELD) return install(ctx,null);
             // After a refund intent the source might already have been mined. Never place it again.
             if (stage == Stage.REFUNDING) return refunded(ctx);
             // The target may have been placed and subsequently mined. Never replay a write here.

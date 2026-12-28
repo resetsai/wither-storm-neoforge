@@ -36,6 +36,7 @@ final class FlexRig extends SavedData {
     private final boolean arm;
     final PulseCore core = new PulseCore();
     final GrowthLedger growth = new GrowthLedger();
+    final StormIntake intake = new StormIntake(growth);
     final Grip grip = new Grip();
     private ArmAction action;
     private Connectivity links;
@@ -348,6 +349,7 @@ final class FlexRig extends SavedData {
 
     /** Called on explicit sleep, observation range exit, dimension loss and server shutdown. */
     void release() {
+        intake.stop();
         stopAction();
         guide.stop();
         grip.clear();
@@ -521,6 +523,7 @@ final class FlexRig extends SavedData {
         version++;
         setDirty();
         observers.publish(this, world);
+        intake.tick(this, world, lease.grid);
         LooseDrops.tick(this, world, lease.grid);
         actions.expire(world);
     }
