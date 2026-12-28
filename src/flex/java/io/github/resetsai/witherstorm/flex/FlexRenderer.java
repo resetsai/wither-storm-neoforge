@@ -1,9 +1,12 @@
 package io.github.resetsai.witherstorm.flex;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +18,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,6 +32,7 @@ import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.PistonType;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -40,6 +45,8 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 /** Client-only mesh, sourced from baked block models. No client world blocks or ghost inventories. */
 @EventBusSubscriber(modid = "witherstorm", value = Dist.CLIENT)
 public final class FlexRenderer {
+    private static final boolean FULL_DETAIL = Boolean.getBoolean("witherstorm.fullDetail");
+    private static Boolean far;
     private static Mesh cached;
 
     @EventBusSubscriber(modid = "witherstorm", value = Dist.CLIENT)
@@ -47,12 +54,14 @@ public final class FlexRenderer {
         @SubscribeEvent
         public static void models(ModelEvent.BakingCompleted event) {
             cached = null;
+            far = null;
         }
     }
 
     @SubscribeEvent
     public static void leave(ClientPlayerNetworkEvent.LoggingOut event) {
         cached = null;
+        far = null;
         Replica.clear();
     }
 
@@ -64,6 +73,7 @@ public final class FlexRenderer {
         var view = Replica.get(mc.level);
         if (view == null) {
             cached = null;
+            far = null;
             return;
         }
         var cells = view.grid.cells;
@@ -74,10 +84,18 @@ public final class FlexRenderer {
         var matrix = event.getPoseStack().last();
         var blocks = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
         var chests = RenderType.entityCutoutNoCull(Sheets.CHEST_SHEET);
-        cached.prepare(map, eye);
-        cached.draw(mc, matrix, cached.faces, buffers.getBuffer(blocks), eye);
+        double distance2 = cached.prepare(map, eye);
+        boolean distant = event.getProjectionMatrix().m23() != 0 && SurfaceLod.far(Boolean.TRUE.equals(far), distance2);
+        int skipped = cached.draw(mc, matrix, cached.faces, buffers.getBuffer(blocks), eye, distant && !FULL_DETAIL);
         buffers.endBatch(blocks);
-        cached.draw(mc, matrix, cached.chests, buffers.getBuffer(chests), eye);
+        cached.draw(mc, matrix, cached.chests, buffers.getBuffer(chests), eye, false);
+        if (far == null || far != distant) {
+            far = distant;
+            int total = cached.faces.size() + cached.chests.size();
+            LogUtils.getLogger().debug("FLEX_LOD band={} fullDetail={} distance={} triangles={} eligible={} skipped={} submitted={}",
+                    distant ? "far" : "near", FULL_DETAIL, Math.sqrt(distance2), total, cached.eligible.cardinality(),
+                    skipped, total-skipped);
+        }
         buffers.endBatch(chests);
         MiningOverlay.draw(view, matrix, buffers, cached.faces, cached.chests, cached.local, cached.world);
         if (mc.options.hideGui || mc.screen != null || mc.player == null || mc.player.isSpectator()) return;
@@ -113,11 +131,14 @@ public final class FlexRenderer {
         private final Map<Vec3,Integer> ids = new HashMap<>();
         private final List<Vec3> local = new ArrayList<>();
         private final Vec3[] world;
+        private final BitSet eligible = new BitSet();
+        private final Map<SpriteContents,Boolean> opaque = new HashMap<>();
 
         Mesh(Minecraft mc, CellGrid cells) {
             this.cells = cells;
             lighting = new FlexLighting(cells);
             RandomSource random = RandomSource.create();
+            var seal = new SurfaceLod.Seal(cells);
             for (var cell : cells.occupied()) {
                 var state = cell.state();
                 var pos = cell.pos();
@@ -127,8 +148,12 @@ public final class FlexRenderer {
                 }
                 if (cells.getBlockEntity(pos) instanceof PistonMovingBlockEntity part)
                     piston(mc,random,pos,part);
-                else model(mc,random,pos,state,Vec3.ZERO,true);
+                else model(mc,random,pos,state,Vec3.ZERO,true,seal.candidate(pos) ? seal : null);
             }
+            var closed = seal.finish();
+            for (int i = eligible.nextSetBit(0); i >= 0; i = eligible.nextSetBit(i+1))
+                if (!closed.contains(faces.get(i).source)) eligible.clear(i);
+            opaque.clear();
             world = new Vec3[local.size()];
             ids.clear();
         }
@@ -139,16 +164,17 @@ public final class FlexRenderer {
             if (state.is(Blocks.PISTON_HEAD))
                 state = state.setValue(PistonHeadBlock.SHORT,part.getProgress(1) <= .5f);
             else if (part.isSourcePiston() && !part.isExtending() && state.getBlock() instanceof PistonBaseBlock) {
-                model(mc,random,pos,state.setValue(PistonBaseBlock.EXTENDED,true),Vec3.ZERO,true);
+                model(mc,random,pos,state.setValue(PistonBaseBlock.EXTENDED,true),Vec3.ZERO,true,null);
                 state = Blocks.PISTON_HEAD.defaultBlockState()
                         .setValue(PistonHeadBlock.TYPE,state.is(Blocks.STICKY_PISTON) ? PistonType.STICKY : PistonType.DEFAULT)
                         .setValue(PistonHeadBlock.FACING,part.getDirection())
                         .setValue(PistonHeadBlock.SHORT,part.getProgress(1) >= .5f);
             }
-            model(mc,random,pos,state,offset,false);
+            model(mc,random,pos,state,offset,false,null);
         }
 
-        private void model(Minecraft mc, RandomSource random, BlockPos pos, BlockState state, Vec3 offset, boolean cull) {
+        private void model(Minecraft mc, RandomSource random, BlockPos pos, BlockState state, Vec3 offset,
+                           boolean cull, SurfaceLod.Seal seal) {
             if (state.getRenderShape() != RenderShape.MODEL) return;
             var model = mc.getBlockRenderer().getBlockModel(state);
             int light = state.getLightEmission(cells,pos);
@@ -158,12 +184,13 @@ public final class FlexRenderer {
                 random.setSeed(state.getSeed(pos));
                 for (var quad : model.getQuads(state,dir,random, ModelData.EMPTY,null)) {
                     int tint = quad.isTinted() ? mc.getBlockColors().getColor(state,null,null,quad.getTintIndex()) : -1;
-                    addBaked(quad, pos, tint, light, offset);
+                    addBaked(quad, pos, tint, light, offset, dir, seal);
                 }
             }
         }
 
-        private void addBaked(BakedQuad quad, BlockPos pos, int tint, int light, Vec3 shift) {
+        private void addBaked(BakedQuad quad, BlockPos pos, int tint, int light, Vec3 shift,
+                              Direction dir, SurfaceLod.Seal seal) {
             var packed = quad.getVertices();
             int stride = packed.length / 4;
             if (stride < 6) return;
@@ -174,7 +201,46 @@ public final class FlexRenderer {
                         Float.intBitsToFloat(packed[offset+1]),Float.intBitsToFloat(packed[offset+2]));
                 q[i] = new Texel(localPos, Float.intBitsToFloat(packed[offset+4]),Float.intBitsToFloat(packed[offset+5]));
             }
+            boolean unit = seal != null && dir != null && quad.getDirection() == dir && unitFace(quad,q,pos,dir);
+            int from = faces.size();
             quad(q, faces, tint, light, pos);
+            if (unit && faces.size() == from+2) {
+                seal.cover(pos,dir);
+                eligible.set(from,faces.size());
+            }
+        }
+
+        private boolean unitFace(BakedQuad quad, Texel[] q, BlockPos pos, Direction dir) {
+            var sprite = quad.getSprite();
+            for (var corner : q) {
+                if (!(corner.u >= sprite.getU0() && corner.u <= sprite.getU1()
+                        && corner.v >= sprite.getV0() && corner.v <= sprite.getV1())) return false;
+            }
+            // The fourth emitted UV is extrapolated from 0,1,3. Require an ordinary parallelogram.
+            if (q[2].u != q[1].u-q[0].u+q[3].u || q[2].v != q[1].v-q[0].v+q[3].v) return false;
+            if (!opaque.computeIfAbsent(sprite.contents(), Mesh::fullyOpaque)) return false;
+            if (!SurfaceLod.unitFace(pos,dir,SurfaceLod.snap(q[0].p),SurfaceLod.snap(q[1].p),
+                    SurfaceLod.snap(q[2].p),SurfaceLod.snap(q[3].p))) return false;
+            // Cut the same exact square in both tiers, including rotated pillar models.
+            for (int i = 0; i < 4; i++) {
+                Vec3 p = SurfaceLod.snap(q[i].p);
+                if (p != q[i].p) q[i] = new Texel(p,q[i].u,q[i].v);
+            }
+            return true;
+        }
+
+        // Scan the whole sheet once per sprite per mesh, including all animation frames.
+        private static boolean fullyOpaque(SpriteContents sprite) {
+            var image = sprite.getOriginalImage();
+            if (image == null || image.format() != NativeImage.Format.RGBA
+                    || (long) image.getWidth()*image.getHeight() > 1_048_576) return false;
+            try {
+                for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++)
+                    if ((image.getPixelRGBA(x,y) >>> 24) != 255) return false;
+                return true;
+            } catch (IllegalStateException unavailable) {
+                return false; // A renderer may have released CPU pixels after uploading the sprite.
+            }
         }
 
         /** Bake chest model parts into the same lattice as the surrounding wall. Never read its items. */
@@ -250,28 +316,50 @@ public final class FlexRenderer {
                     Math.max(light,sample.block()),sample.sky());
         }
 
-        void prepare(Lattice map, Vec3 eye) {
-            for (int i = 0; i < local.size(); i++) world[i] = map.project(local.get(i)).subtract(eye);
+        /** The bounds follow the same interpolated positions as the rendered faces, even on edits. */
+        double prepare(Lattice map, Vec3 eye) {
+            double x0 = Double.MAX_VALUE, y0 = x0, z0 = x0;
+            double x1 = -x0, y1 = -x0, z1 = -x0;
+            for (int i = 0; i < local.size(); i++) {
+                Vec3 p = world[i] = map.project(local.get(i)).subtract(eye);
+                x0 = Math.min(x0,p.x); x1 = Math.max(x1,p.x);
+                y0 = Math.min(y0,p.y); y1 = Math.max(y1,p.y);
+                z0 = Math.min(z0,p.z); z1 = Math.max(z1,p.z);
+            }
+            return local.isEmpty() ? 0 : new AABB(x0,y0,z0,x1,y1,z1).distanceToSqr(Vec3.ZERO);
         }
 
-        void draw(Minecraft mc, PoseStack.Pose matrix, List<Tri> tris, VertexConsumer out, Vec3 eye) {
+        int draw(Minecraft mc, PoseStack.Pose matrix, List<Tri> tris, VertexConsumer out, Vec3 eye, boolean distant) {
             BlockPos last = null;
-            int light = 0;
-            for (Tri tri : tris) {
+            Vec3 sample = null;
+            int light = 0, skipped = 0;
+            for (int i = 0; i < tris.size(); i++) {
+                Tri tri = tris.get(i);
                 var a = world[tri.a.index];
                 var b = world[tri.b.index];
                 var c = world[tri.c.index];
                 if (last != tri.source) {
-                    light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(a.add(eye)));
+                    sample = a;
                     last = tri.source;
                 }
-                var normal = b.subtract(a).cross(c.subtract(a)).normalize();
+                var cross = b.subtract(a).cross(c.subtract(a));
+                if (distant && eligible.get(i) && SurfaceLod.hidden(a,cross)) {
+                    skipped++;
+                    continue;
+                }
+                // Sample the original first corner even when its triangle was skipped.
+                if (sample != null) {
+                    light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(sample.add(eye)));
+                    sample = null;
+                }
+                var normal = cross.normalize();
                 vertex(matrix, out, a, tri.a, light, normal);
                 vertex(matrix, out, b, tri.b, light, normal);
                 vertex(matrix, out, c, tri.c, light, normal);
                 // Entity render types use QUADS. A repeated last vertex emits one real triangle.
                 vertex(matrix, out, c, tri.c, light, normal);
             }
+            return skipped;
         }
     }
 
