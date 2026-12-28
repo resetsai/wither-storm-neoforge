@@ -67,7 +67,7 @@ final class TendrilJournal {
         var cargo = BlockCargo.read(tag.getCompound("Cargo"));
         var result = new TendrilCut.Receipt(tag.getUUID("Id"),tag.getInt("Group"),tag.getUUID("Operator"),
                 BlockPos.of(tag.getLong("Source")),cargo);
-        require(encode(result).equals(tag) && TendrilCut.group(result.group()) && BeamExcavation.natural(cargo.state()),
+        require(encode(result).equals(tag) && TendrilCut.source(result.group()) && BeamExcavation.natural(cargo.state()),
                 "触手收据材料、版本或归属不符");
         return result;
     }

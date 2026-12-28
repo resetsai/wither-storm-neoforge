@@ -3,6 +3,7 @@ package io.github.resetsai.witherstorm.flex;
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import com.mojang.logging.LogUtils;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -10,6 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -35,12 +37,14 @@ final class TendrilCut {
         final BoundingBox area;
         final long opened;
         final int duration;
+        final BooleanSupplier sight;
         final Set<BlockPos> removed = new HashSet<>();
         long tick = Long.MIN_VALUE;
         boolean[] sealed;
         Vec3[] last;
 
-        Permit(ServerPlayer owner,BoundingBox area,int duration) {
+        Permit(ServerPlayer owner,BoundingBox area,int duration,BooleanSupplier sight) {
+            this.sight=sight;
             this.duration = duration;
             this.owner = owner;
             this.area = area;
@@ -64,6 +68,7 @@ final class TendrilCut {
     }
 
     static boolean group(int index) { return index>=2 && index<=9 || index>=16 && index<=20; }
+    static boolean source(int g) { return group(g) || g==10 || g==12 || g==14; }
     boolean active(int group) { return permits.containsKey(group); }
     String status() { return "触手拆取授权 " + permits.size() + " 条"; }
     String stop(int group) { permits.remove(group); return status(); }
@@ -85,13 +90,24 @@ final class TendrilCut {
     }
 
     String start(ServerPlayer operator,int group,BlockPos a,BlockPos b,int duration) {
+        require(group(group),"只能授权一条指定的触手");
+        return authorize(operator,group,a,b,duration,()->true);
+    }
+
+    /** Light may debit only the named surface cell. Recheck the full sight line after event listeners. */
+    void aperture(ServerPlayer operator,int head,BlockPos target,BooleanSupplier clear) {
+        require(head>=0 && head<3,"光束头号越界");
+        authorize(operator,10+2*head,target,target,2,Objects.requireNonNull(clear));
+    }
+
+    private String authorize(ServerPlayer operator,int group,BlockPos a,BlockPos b,int duration,BooleanSupplier clear) {
         var world = operator.serverLevel();
         require(duration>=1 && duration<=TICKS,"触手授权时长越界");
-        require(!busy && group(group),"只能授权一条指定的触手");
+        require(!busy && source(group),"授权通道正在使用或部位无效");
         require(Math.abs((long)a.getX()-b.getX())<=32 && Math.abs((long)a.getY()-b.getY())<=32
                 && Math.abs((long)a.getZ()-b.getZ())<=32,"触手授权区域每轴最多 33 格");
         var area = BoundingBox.fromCorners(a,b);
-        var permit = new Permit(operator,area,duration);
+        var permit = new Permit(operator,area,duration,clear);
         require(allowed(world,permit),"需要目标附近的主世界创造管理员");
         require(!active(group) || !allowed(world,permits.get(group)),"请先停止该触手的旧授权");
         require(TendrilTrace.loaded(world,a) && TendrilTrace.loaded(world,b),"授权目标未加载或越界");
@@ -132,6 +148,29 @@ final class TendrilCut {
 
     /** One call per active group per server tick. Point order must remain stable for the whole permit. */
     List<Receipt> tick(ServerLevel world,int group,List<Sweep> points) {
+        if (busy || !active(group)) return List.of();
+        return tickPaths(world,group,points==null || points.size()>POINTS ? null :
+                points.stream().map(Collections::singletonList).toList());
+    }
+
+    private static boolean continuous(List<Sweep> path,Vec3 last) {
+        for (var sweep:path) {
+            if (!TendrilTrace.valid(sweep) || last!=null && !last.equals(sweep.from())) return false;
+            last=sweep.to();
+        }
+        return true;
+    }
+
+    private static TendrilTrace first(ServerLevel world,List<Sweep> path) {
+        for (var sweep:path) {
+            var hit=TendrilTrace.first(world,sweep);
+            if (hit!=null) return hit;
+        }
+        return null;
+    }
+
+    /** Stable material lanes. Subdivision may vary by tick. All lanes share the segment budget. */
+    List<Receipt> tickPaths(ServerLevel world,int group,List<List<Sweep>> points) {
         Permit permit = permits.get(group);
         if (permit==null || busy) return List.of();
         long now = world.getGameTime();
@@ -142,6 +181,14 @@ final class TendrilCut {
         if (permit.tick==now) return List.of();
         busy = true;
         try {
+            int remaining=POINTS;
+            for (var path:points) {
+                if (path==null || path.isEmpty() || path.size()>remaining) {
+                    stop(group);
+                    return List.of();
+                }
+                remaining-=path.size();
+            }
             if (permit.last==null) {
                 permit.last = new Vec3[points.size()];
                 permit.sealed = new boolean[points.size()];
@@ -155,14 +202,13 @@ final class TendrilCut {
             boolean live = false;
             for (int i=0;i<points.size();i++) {
                 if (permit.sealed[i]) continue;
-                Sweep sweep = points.get(i);
-                if (!TendrilTrace.valid(sweep) || permit.last[i]!=null
-                        && !permit.last[i].equals(sweep.from())) {
+                var path = points.get(i);
+                if (!continuous(path,permit.last[i])) {
                     permit.sealed[i] = true;
                     continue;
                 }
-                permit.last[i] = sweep.to();
-                var hit = TendrilTrace.first(world,sweep);
+                permit.last[i] = path.getLast().to();
+                var hit = first(world,path);
                 if (hit==null) {
                     live = true;
                     continue;
@@ -178,10 +224,11 @@ final class TendrilCut {
             }
             if (candidate>=0) {
                 attempted = now;
-                var sweep = points.get(candidate);
-                var receipt = debit(world,group,permit,sweep,contact);
+                var path = List.copyOf(points.get(candidate));
+                var receipt = debit(world,group,permit,path,contact);
                 if (receipt!=null) {
-                    if (current(world,group,permit) && TendrilTrace.first(world,sweep)==null) {
+                    // A second wall anywhere on this path must seal the lane after debit.
+                    if (current(world,group,permit) && first(world,path)==null) {
                         permit.sealed[candidate] = false;
                         live = true;
                     }
@@ -201,13 +248,13 @@ final class TendrilCut {
         }
     }
 
-    private boolean clear(ServerLevel world,int group,Permit permit,Sweep sweep,TendrilTrace hit,BlockState expected) {
+    private boolean clear(ServerLevel world,int group,Permit permit,List<Sweep> path,TendrilTrace hit,BlockState expected) {
         var p = hit.pos();
         var owner = permit.owner;
         if (!current(world,group,permit) || !permit.area.isInside(p)
                 || TendrilTrace.occupied(world,new AABB(p).deflate(1e-7)) || permit.removed.contains(p)
                 || world.captureBlockSnapshots || world.restoringBlockSnapshots || !world.capturedBlockSnapshots.isEmpty()
-                || !hit.equals(TendrilTrace.first(world,sweep)) || !world.mayInteract(owner,p)
+                || !hit.equals(first(world,path)) || !world.mayInteract(owner,p)
                 || owner.blockActionRestricted(world,p,owner.gameMode.getGameModeForPlayer())
                 || world.getBlockState(p)!=expected || !BeamExcavation.natural(expected)
                 || expected.hasBlockEntity() || world.getBlockEntity(p)!=null) return false;
@@ -218,19 +265,19 @@ final class TendrilCut {
             if (!neighbor.getFluidState().isEmpty() || !neighbor.isAir()
                     && (side==hit.face() || !BeamExcavation.natural(neighbor))) return false;
         }
-        return current(world,group,permit);
+        return current(world,group,permit) && permit.sight.getAsBoolean();
     }
 
-    private Receipt debit(ServerLevel world,int group,Permit permit,Sweep sweep,TendrilTrace hit) {
+    private Receipt debit(ServerLevel world,int group,Permit permit,List<Sweep> path,TendrilTrace hit) {
         var journal = new TendrilJournal(world,rig);
         var p = hit.pos();
         if (journal.pending()!=null || !TendrilTrace.loaded(world,p)) return null;
         var state = world.getBlockState(p);
-        if (!clear(world,group,permit,sweep,hit,state)) return null;
+        if (!clear(world,group,permit,path,hit,state)) return null;
         var cargo = BlockCargo.capture(world,p);
         var owner = permit.owner;
         if (CommonHooks.fireBlockBreak(world,owner.gameMode.getGameModeForPlayer(),owner,p,state).isCanceled()
-                || !clear(world,group,permit,sweep,hit,state) || !cargo.matches(world,p)) return null;
+                || !clear(world,group,permit,path,hit,state) || !cargo.matches(world,p)) return null;
         var receipt = new Receipt(UUID.randomUUID(),group,permit.owner.getUUID(),p,cargo);
         journal.prepare(receipt);
         cargo.remove(world,p);

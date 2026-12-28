@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -36,7 +38,10 @@ final class CarryRack {
     }
 
     void take(VolumeAccess ctx, UUID id, BlockCargo cargo,BlockPos source) {
-        var player=ctx.player();
+        take(ctx.player(),id,cargo,source);
+    }
+
+    void take(ServerPlayer player,UUID id,BlockCargo cargo,BlockPos source) {
         require(available(player) && !held.containsKey(player.getUUID())
                 && !contains(id),"手中已有材料或材料已被取走");
         held.put(player.getUUID(),new Parcel(id,cargo,source.immutable(),null));
@@ -59,19 +64,31 @@ final class CarryRack {
     // Only the server computes the placement surface. Reject a stale proposal even if a different
     // surface has just become reachable in the same direction.
     boolean place(VolumeAccess ctx,UUID id,BlockPos faceBlock,net.minecraft.core.Direction side,Runnable persist) {
-        var player=ctx.player();
+        return deliver(ctx.player(),id,() -> {
+            var hit=aimed(ctx);
+            return hit!=null && hit.getBlockPos().equals(faceBlock) && hit.getDirection()==side ? hit : null;
+        },target -> {
+            var scene=ctx.rig().projected();
+            if (scene==null) return true;
+            var volume=new AABB(target).deflate(1e-5);
+            return scene.parts.stream().noneMatch(cell -> cell.bounds().intersects(volume));
+        },persist);
+    }
+
+    boolean place(ServerPlayer player,UUID id,BlockHitResult hit,Predicate<BlockPos> clear,Runnable persist) {
+        return deliver(player,id,() -> hit,clear,persist);
+    }
+
+    private boolean deliver(ServerPlayer player,UUID id,Supplier<BlockHitResult> surface,
+                            Predicate<BlockPos> clear,Runnable persist) {
         var key=player.getUUID();
         var p=get(key);
         if (!available(player) || p==null || !p.id.equals(id)) return false;
         require(p.intent==null,"上次交付结果待核对，禁止重复放置");
-        var hit=aimed(ctx);
-        if (hit==null || !hit.getBlockPos().equals(faceBlock) || hit.getDirection()!=side) return false;
+        var hit=surface.get();
+        if (hit==null) return false;
         var target=CargoPlacement.preflight(player,hit,p.cargo);
-        var scene=ctx.rig().projected();
-        if (scene!=null) {
-            var volume=new AABB(target).deflate(1e-5);
-            if (scene.parts.stream().anyMatch(cell -> cell.bounds().intersects(volume))) return false;
-        }
+        if (!clear.test(target) || get(key)!=p || !available(player)) return false;
         // Persist intent before invoking arbitrary block or mod callbacks. An ambiguous cancellation
         // leaves this intent locked. Only a verified no-write outcome may restore the old parcel.
         held.put(key,p.placing(target));
