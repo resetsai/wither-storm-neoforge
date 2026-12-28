@@ -55,3 +55,24 @@ GameTest 在专用服务器中执行。客户端显示和实际多人连接需�
 | ![回望梯墙](media/cart/cartlane.jpg) | ![转向](media/cart/cartentry.jpg) | ![驶至另一轨](media/cart/cartexit.jpg) |
 
 [记录](flex-cart-results.txt)中车从工坊 `(16.5,111.0625,2.5)` 驶至 `(21.5,111.0625,5.51)`，11 份红石粉不变。首次准备机位时传送到了外壳内部，后续采用旁观视角。早期没有范围的选车命令选到了其他维度的车，已将复验脚本限定在工坊轨道附近。这次客户端录制未验证骑乘或跨维度开车厢。
+
+## 生存铺轨、平移中存取和跨进程恢复
+
+[首轮脚本](flex-cart-play.txt) · [实测记录](flex-cart-play-results.txt) · [重开脚本](flex-cart-open.txt) · [新进程记录](flex-cart-open-results.txt)
+
+两次实际客户端运行，Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7。第一次在[大臂性能采样](flex-performance.md)的访客退出后原地继续。复验脚本省去采样，直接装配同尺寸长臂，随后保留附着、摆动、库存、指令和按键。开发脚本会改写测试角色的快捷栏。只在一次性 Showcase 存档运行。第二次须完全退出，再按[重开步骤](flex.md#m2-综合验收)加载第一轮存档。
+
+1. 先完成[侧面单格附着](flex-growth-save.md)。角色进入生存模式，沿局部 X=4、5、6，Y=1、Z=2 铺三格铁轨，右击放下一辆运输矿车。铁轨 8→5，车物品 1→0。第 19 次现场检查证实菜单打开。用原版槽位快捷转移放入七块圆石。
+2. 保持车厢打开，执行 `/flex sway 8` 和 `/flex travel 4 2 -4`。基座从 (80,118,160) 到 (84,120,156)。第 20 次检查偏航 6.28°，上升期间该刻的原版着地标记为否，菜单继续有效。第 21 次偏航 −2.06°，恢复着地。取回后背包第 8 槽有七块圆石。用钻石斧拆车，工坊掉落回到主世界，背包只多出一辆车。
+3. 把这辆车重新放上原轨道，存入刚取回的七块圆石。记下真实实体的 UUID 和第 0 槽，退出。新进程从同一结构版本 10205 恢复四张票。车辆 UUID 的四个整数和货物槽逐项相同。独立检查主世界材料来源为空气、工坊花岗岩存在。拿回七块圆石并拆车后再次核对，玩家共有五个铁轨、一辆运输矿车、一把斧、七块圆石。
+4. 该场景的车随平台移动，轨道上的相对位置不变。沿轨道自行滑动的车厢由 `cartMovingMenu` 验证。两次实机运行均没有记录 `FLEX_CORRECT`。
+
+| 铺轨 | 放车 | 移动中 | 收车 |
+| --- | --- | --- | --- |
+| ![三格铁轨](media/cartplay/cartlined.jpg) | ![原版车](media/cartplay/cartdeployed.jpg) | ![七块圆石](media/cartplay/cartshipping.jpg) | ![回到物品栏](media/cartplay/cartrecovered.jpg) |
+
+| 再装货 | 重开同一车 | 取出 | 拆车 |
+| --- | --- | --- | --- |
+| ![存档前](media/cartplay/cartsave.jpg) | ![重开](media/cartplay/cartloaded.jpg) | ![背包七块](media/cartplay/cartretrieved.jpg) | ![拆车](media/cartplay/cartfinish.jpg) |
+
+[第一次取出](media/cartplay/cartwithdraw.jpg) · [第二次开箱前](media/cartplay/cartback.jpg)

@@ -1,0 +1,39 @@
+origin 84 120 156
+hud on
+fov 76
+wait 70
+audit
+/flex status
+/flex growth
+/execute in witherstorm:workshop as @e[type=chest_minecart,x=16,y=111,z=2,distance=..3] run data get entity @s Items
+/execute in witherstorm:workshop as @e[type=chest_minecart,x=16,y=111,z=2,distance=..3] run data get entity @s UUID
+/execute in witherstorm:workshop if block 31 111 0 granite in minecraft:overworld if block 101 120 156 air run flex status
+inspect 88 121 158
+/gamerule sendCommandFeedback false
+select 7
+track 4.5 1.42 2.5
+wait 22
+shot cartback
+audit
+use
+wait 31
+inspect 88 121 158
+shot cartloaded
+take
+wait 18
+inspect 88 121 158
+shot cartretrieved
+close
+wait 12
+audit
+select 3
+wait 26
+attack
+wait 66
+audit
+inspect 88 121 158
+shot cartfinish
+wait 27
+inspect 88 121 158
+track off
+quit

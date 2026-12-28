@@ -1,0 +1,28 @@
+# 存档完全关闭后，新进程重新打开同一辆运输矿车并取回货物。
+[showcase] reopening Showcase-66352f5b-56da-4e65-b311-7149ec31a8a4
+FLEX_WAKE id=530865fb-335d-4e90-805d-2bdd9256b097 origin=12, 110, 0 pose=10205 tickets=4 wait=20 mass=517/308/168 controls=3
+FLEX_AUDIT step=1 id=530865fb-335d-4e90-805d-2bdd9256b097 v=10384 angle=-5.577134253791896 player=Dev feet=(88.48889448909226, 121.0000337036141, 159.50713007408893) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+FLEX_STATE step=1 status=530865fb-335d-4e90-805d-2bdd9256b097 · 工作区 12, 110, 0 · v10384 · 运行 · 4 张票 · 实测偏航 -5.58° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 84.00 120.00 156.00 · 剩余 0.00 格 · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(127.93061497939739, 120.49741749904965, 161.13841354822378) growth=历史附着 1 格，禁生长 3 格 · DONE 72856197-e4bc-40e3-9d03-88d475285561 minecraft:granite 101, 120, 156 → 19, 1, 0
+[System] [CHAT] 530865fb-335d-4e90-805d-2bdd9256b097 · 工作区 12, 110, 0 · v10386 · 运行 · 4 张票 · 实测偏航 -5.16° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 84.00 120.00 156.00 · 剩余 0.00 格 · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[System] [CHAT] Minecart with Chest has the following entity data: [{count: 7, Slot: 0b, id: "minecraft:cobblestone"}]
+[System] [CHAT] Minecart with Chest has the following entity data: [I; 457835560, 1632847965, -1250750452, -546057210]
+[showcase] 10 /execute in witherstorm:workshop if block 31 111 0 granite in minecraft:overworld if block 101 120 156 air run flex status
+[System] [CHAT] 530865fb-335d-4e90-805d-2bdd9256b097 · 工作区 12, 110, 0 · v10402 · 运行 · 4 张票 · 实测偏航 -1.13° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 84.00 120.00 156.00 · 剩余 0.00 格 · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[showcase] INSPECT at=(88.49469974346401, 121.00010167898229, 159.48306043161787) pos=88, 121, 158 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=5 minecraft:rail/0 3=1 minecraft:diamond_axe/0
+[showcase] 16 shot cartback
+FLEX_AUDIT step=2 id=530865fb-335d-4e90-805d-2bdd9256b097 v=10450 angle=7.996350507857666 player=Dev feet=(88.50213205570046, 121.00043093008125, 159.44973197558264) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+FLEX_STATE step=2 status=530865fb-335d-4e90-805d-2bdd9256b097 · 工作区 12, 110, 0 · v10450 · 运行 · 4 张票 · 实测偏航 8.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 84.00 120.00 156.00 · 剩余 0.00 格 · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(127.85730602003026, 120.49668493980869, 155.9345115419232) growth=历史附着 1 格，禁生长 3 格 · DONE 72856197-e4bc-40e3-9d03-88d475285561 minecraft:granite 101, 120, 156 → 19, 1, 0
+[showcase] INSPECT at=(88.4960778063321, 121.00016937715414, 159.47523327863559) pos=88, 121, 158 state=Block{minecraft:air} menu=io.github.resetsai.witherstorm.flex.CartActions$1 inv= 0=5 minecraft:rail/0 3=1 minecraft:diamond_axe/0
+[showcase] 21 shot cartloaded
+[showcase] INSPECT at=(88.48873908622828, 121.00003241439292, 159.5064396172182) pos=88, 121, 158 state=Block{minecraft:air} menu=io.github.resetsai.witherstorm.flex.CartActions$1 inv= 0=5 minecraft:rail/0 3=1 minecraft:diamond_axe/0 8=7 minecraft:cobblestone/0
+[showcase] 25 shot cartretrieved
+FLEX_AUDIT step=3 id=530865fb-335d-4e90-805d-2bdd9256b097 v=10546 angle=-7.862092692633178 player=Dev feet=(88.48696861217965, 121.00000685430356, 159.51454633576353) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+FLEX_STATE step=3 status=530865fb-335d-4e90-805d-2bdd9256b097 · 工作区 12, 110, 0 · v10546 · 运行 · 4 张票 · 实测偏航 -7.86° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 84.00 120.00 156.00 · 剩余 0.00 格 · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(127.86207236825841, 120.49671488824596, 162.0137628845691) growth=历史附着 1 格，禁生长 3 格 · DONE 72856197-e4bc-40e3-9d03-88d475285561 minecraft:granite 101, 120, 156 → 19, 1, 0
+FLEX_LOOSE rig=530865fb-335d-4e90-805d-2bdd9256b097 item=87d2ce14-c894-44c6-adc2-ef0246b4a6fe count=1 destination=(89.26158568180288, 121.00011632803867, 159.17411338280735)
+FLEX_AUDIT step=4 id=530865fb-335d-4e90-805d-2bdd9256b097 v=10653 angle=5.632928687085686 player=Dev feet=(88.49987956722484, 121.0003365414728, 159.4589459515553) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 2
+FLEX_STATE step=4 status=530865fb-335d-4e90-805d-2bdd9256b097 · 工作区 12, 110, 0 · v10653 · 运行 · 4 张票 · 实测偏航 5.63° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 84.00 120.00 156.00 · 剩余 0.00 格 · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(127.92921946156929, 120.49741532278705, 156.84020819984923) growth=历史附着 1 格，禁生长 3 格 · DONE 72856197-e4bc-40e3-9d03-88d475285561 minecraft:granite 101, 120, 156 → 19, 1, 0
+[showcase] 35 shot cartfinish
+[showcase] INSPECT at=(88.49949336479929, 121.00032003007998, 159.46061212150877) pos=88, 121, 158 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=5 minecraft:rail/0 1=1 minecraft:chest_minecart/0 3=1 minecraft:diamond_axe/0 8=7 minecraft:cobblestone/0
+[showcase] INSPECT at=(88.49320315106827, 121.0000546371471, 159.4880833849766) pos=88, 121, 158 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=5 minecraft:rail/0 1=1 minecraft:chest_minecart/0 3=1 minecraft:diamond_axe/0 8=7 minecraft:cobblestone/0
+FLEX_RELEASE id=530865fb-335d-4e90-805d-2bdd9256b097 pose=10708 ticketsRemoved=4 handles=0
+BUILD SUCCESSFUL in 1m 35s

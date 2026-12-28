@@ -34,3 +34,14 @@ FLEX_GROWTH_DISK firstTransferUs=139498 source=air target=granite ledger=disk ba
 [GrowthChunkTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/GrowthChunkTests.java) 中的单区块检查覆盖保存事件、保留待保存标志、回读内容及异常输入。原路径比较和默认登记表故障注入只用于一次性隔离测试环境。生产日志的 `FLEX_GROWTH_CHUNK` 包含区块坐标以及序列化和存储回读的微秒耗时。
 
 `flushWorker()` 仍会等待同一维度已经在队列内的写入并刷新区域文件。同步登记表、磁盘负载或其他模组的保存事件依旧可能使单次命令超过 50 ms。上述数据不能用作真实集成服的耗时承诺。这里未模拟断电或存储硬件失败。
+
+## 集成服务器上的定向写入
+
+在 989 格长臂上执行[生存运输脚本](flex-cart-play.txt)开头的附着操作。[时间与回读记录](flex-coat-live-results.txt)来自 `-Pflex -Pshowcase`，真实的主世界和 `witherstorm:workshop`。附着前使用 `/flex coat-preview`，提示目标仍为局部 (19,1,0)。消耗主世界 (101,120,156) 的花岗岩，状态从 PREPARED 依次变为 HELD、INSTALLING、DONE，材料数变为 990。
+
+| 区块 | 序列化 | 写入及读回 | NBT 复核 |
+| --- | ---: | ---: | --- |
+| 主世界 [6,9] | 1.145 ms | 10.762 ms | 通过 |
+| 工坊 [1,0] | 2.284 ms | 5.421 ms | 通过 |
+
+区块操作共 19.612 ms，不含台账写入与其他逻辑。四个阶段均在 16:18:31 内完成，未复现上次全量保存约 11 秒的停顿。此处日志时间仅精确到秒，不能由此认定整个操作在一刻内完成。
