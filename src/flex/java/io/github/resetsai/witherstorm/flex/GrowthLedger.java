@@ -14,6 +14,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -137,7 +138,6 @@ final class GrowthLedger {
     }
 
     private String finish(VolumeAccess ctx) {
-        grown.add(op.target);
         record(ctx,Stage.DONE);
         return status();
     }
@@ -204,17 +204,21 @@ final class GrowthLedger {
     }
 
     private void record(VolumeAccess ctx, Stage next) {
+        // Never expose an advanced receipt (even to an ordinary autosave) before its block is verified.
+        if (next == Stage.HELD) GrowthChunk.confirm(ctx.world(),op.source,Blocks.AIR.defaultBlockState());
+        if (next == Stage.REFUNDED) GrowthChunk.confirm(ctx.world(),op.source,op.material.defaultBlockState());
+        if (next == Stage.DONE) {
+            GrowthChunk.confirm(ctx.grid(),ctx.address(op.target),op.material.defaultBlockState());
+            grown.add(op.target);
+        }
         stage = next;
         ctx.rig().setDirty();
         checkpoint.persist(ctx,this);
         LogUtils.getLogger().info("FLEX_GROWTH rig={} actor={} {}", op.rig,op.owner,status());
     }
 
-    // Only the two touched dimensions are flushed. A chunk mutation precedes its receipt.
     // NeoForge's SavedData worker logs write failures rather than throwing, so verify the NBT.
     private static void flush(VolumeAccess ctx, GrowthLedger ledger) {
-        if (ledger.stage == Stage.HELD || ledger.stage == Stage.REFUNDED) ctx.world().getChunkSource().save(true);
-        if (ledger.stage == Stage.DONE) ctx.grid().getChunkSource().save(true);
         var storage = ctx.world().getDataStorage();
         storage.save();
         IOUtilities.waitUntilIOWorkerComplete();

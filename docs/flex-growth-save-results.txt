@@ -1,0 +1,32 @@
+Minecraft 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21 · 2 个逻辑 CPU
+以下为隔离测试服日志摘录。用末地夹具模拟工作区。测试服仅启用了增长相关用例。
+
+每轮额外标记 20 个区块待保存，交替调用单区块方法 (direct=true) 与原生维度保存 (direct=false)。
+elapsedUs 为本次方法调用的微秒数，saves 为主世界区块保存事件次数，dirtyOf20 为上述 20 个区块中仍标记为待保存的数量。
+
+第一轮 · 单区块验证及基准
+[15:59:25] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=0 direct=true elapsedUs=12262 saves=1 dirtyOf20=20
+[15:59:26] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=1 direct=false elapsedUs=1479242 saves=783 dirtyOf20=0
+[15:59:26] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=2 direct=true elapsedUs=7255 saves=1 dirtyOf20=20
+[15:59:26] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=3 direct=false elapsedUs=24388 saves=20 dirtyOf20=0
+[15:59:26] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=4 direct=true elapsedUs=9616 saves=1 dirtyOf20=20
+[15:59:26] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=5 direct=false elapsedUs=33328 saves=20 dirtyOf20=0
+[15:59:27] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$1/]: FLEX_GROWTH_IO saves=1 retainedDirty=true main=true hook=roundTrip readback=granite/air/andesite rejected=state,pos,section,unloaded firstUs=5306
+[15:59:29] [Server thread/INFO] [minecraft/GameTestServer]: All 9 required tests passed :)
+
+第二轮 · 追加默认 SavedData 的完整转移和人为移除截面的异常验证
+[16:00:22] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=0 direct=true elapsedUs=9176 saves=1 dirtyOf20=20
+[16:00:23] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=1 direct=false elapsedUs=605785 saves=362 dirtyOf20=0
+[16:00:23] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=2 direct=true elapsedUs=5967 saves=1 dirtyOf20=20
+[16:00:23] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=3 direct=false elapsedUs=34874 saves=20 dirtyOf20=0
+[16:00:23] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=4 direct=true elapsedUs=6089 saves=1 dirtyOf20=20
+[16:00:23] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$2/]: FLEX_GROWTH_COST pass=5 direct=false elapsedUs=49236 saves=20 dirtyOf20=0
+[16:00:26] [Server thread/INFO] [io.gi.re.wi.fl.GrowthChunkTests$1/]: FLEX_GROWTH_IO saves=1 retainedDirty=true main=true hook=roundTrip readback=granite/air/andesite rejected=state,pos,section,unloaded firstUs=6428
+[16:00:31] [Server thread/DEBUG] [io.gi.re.wi.fl.GrowthChunk/]: FLEX_GROWTH_CHUNK dim=minecraft:overworld chunk=[586, 4] encodeUs=2297 ioUs=27468 checked=true
+[16:00:31] [Server thread/DEBUG] [io.gi.re.wi.fl.GrowthChunk/]: FLEX_GROWTH_CHUNK dim=minecraft:the_end chunk=[638, 5] encodeUs=1038 ioUs=10711 checked=true
+[16:00:31] [Server thread/DEBUG] [io.gi.re.wi.fl.GrowthChunk/]: FLEX_GROWTH_CHUNK dim=minecraft:overworld chunk=[586, 4] encodeUs=957 ioUs=21064 checked=true
+[16:00:31] [Server thread/ERROR] [io.gi.re.wi.fl.GrowthChunk/]: FLEX_GROWTH_CHUNK failed dim=minecraft:the_end pos=BlockPos{x=10216, y=176, z=83}
+[16:00:31] [Server thread/DEBUG] [io.gi.re.wi.fl.GrowthChunk/]: FLEX_GROWTH_CHUNK dim=minecraft:the_end chunk=[638, 5] encodeUs=810 ioUs=12605 checked=true
+[16:00:31] [Server thread/ERROR] [io.gi.re.wi.fl.GrowthChunk/]: FLEX_GROWTH_CHUNK failed dim=minecraft:overworld pos=BlockPos{x=9385, y=155, z=64}
+[16:00:31] [Server thread/INFO] [io.gi.re.wi.fl.GrowthTests$8/]: FLEX_GROWTH_DISK firstTransferUs=139498 source=air target=granite ledger=disk badDelivery=INSTALLING resumed=done badDebit=PREPARED replay=0
+[16:00:34] [Server thread/INFO] [minecraft/GameTestServer]: All 10 required tests passed :)
