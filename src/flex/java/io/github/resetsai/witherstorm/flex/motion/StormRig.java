@@ -166,7 +166,9 @@ public final class StormRig {
                 var u=up[(f-10)/2];
                 double height=(x-h.eye.x())*u.x()+(y-h.eye.y())*u.y()+(z-h.eye.z())*u.z();
                 double lag=h.open ? .20*(height+126) : .30*(height+112);
-                return new Skin(f,2,turn((depth-cheek-lag)/(h.open?132:84)));
+                // Spread the deeper side-jaw excursion over the rear mandible;
+                // the front lip still reaches its full rotation.
+                return new Skin(f,2,turn((depth-cheek-lag)/(h.open?132:96)));
             }
             return new Skin(f,0,turn((depth-h.rootDepth)/(cheek-h.rootDepth)));
         }

@@ -19,9 +19,9 @@ public final class StormAimTests {
     }
 
     private static void current(StormRig rig) {
-        int n=0;
+        int n=0,outside=0;
         double max=0;
-        for (int i=0;i<3;i++) for (int k=0;k<200;k+=3) {
+        for (int i=0;i<3;i++) for (int k=0;k<240;k+=3) {
             var frame=rig.frame(sample(k,new Cue(Beat.MOVE,0,i,12,-8,-1,18)));
             var h=frame.action().head(i);
             for (double range:new double[]{.02,.5,25,48*32,300*64,1_000_000}) {
@@ -29,7 +29,11 @@ public final class StormAimTests {
                 var a=StormAim.solve(frame,i,p);
                 var actual=StormAim.measure(frame,i,p);
                 max=Math.max(max,Math.max(Math.abs(h.yaw()-a.yaw()),Math.abs(h.pitch()-a.pitch())));
-                require(a.reachable() && Math.abs(a.range()-range)<1e-8 && actual.within(1e-8)
+                // A wider idle turn can look beyond the range held steadily during PULL.
+                // Invert every ray, but never authorize a lock outside the steering stops.
+                boolean inside=Math.abs(h.yaw())<=18 && Math.abs(h.pitch())<=12;
+                if (!inside) outside++;
+                require(a.reachable()==inside && Math.abs(a.range()-range)<1e-8 && actual.within(1e-8)
                         && Math.abs(actual.distance()-range)<1e-8,"pivot inversion");
                 n++;
             }
@@ -39,7 +43,8 @@ public final class StormAimTests {
                     "behind plane");
         }
         require(max<1e-9,"offset error "+max);
-        System.out.printf("CURRENT inversions=%d maxAngle=%.4g%n",n,max);
+        require(outside>0 && n-outside>=1206,"missing inside/outside coverage");
+        System.out.printf("CURRENT inversions=%d outside=%d maxAngle=%.4g%n",n,outside,max);
     }
 
     private static void sweep(StormRig rig) {

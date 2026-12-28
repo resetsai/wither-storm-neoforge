@@ -171,6 +171,25 @@ public final class StormHeadTests {
             return min;
         }
 
+        void watch() {
+            var lower=marker(floor,h.open()?48:28,h.open()?-159:-60,-17);
+            var upper=marker(roof,h.open()?46:42,h.open()?-64:-55,-14);
+            double min=999,max=-999;
+            int wide=0,samples=0;
+            for (int t=0;t<24000;t+=13) {
+                var frame=rig.frame(sample(t,idle()));
+                var delta=upper.at(frame,new Vector3d()).sub(lower.at(frame,new Vector3d()));
+                var up=h.basis().transform(new Vector3d(0,1,0));
+                frame.orientation(group,1).transform(up);
+                double separation=delta.dot(up);
+                min=Math.min(min,separation); max=Math.max(max,separation);
+                if (separation>55) wide++;
+                samples++;
+            }
+            System.out.printf("WATCH_LIP g=%d lip=%.2f..%.2f wide=%d/%d%n",group,min,max,wide,samples);
+            if (!baseline) require(min<35 && max>80 && wide>samples/5,"inactive idle jaw");
+        }
+
         void bite() {
             var lower=marker(floor,h.open()?48:28,h.open()?-159:-60,-17);
             var upper=marker(roof,h.open()?46:42,h.open()?-64:-55,-14);
@@ -233,7 +252,9 @@ public final class StormHeadTests {
         int frames=0;
         for (var beat:Beat.values()) for (int j=0;j<12;j++) {
             var cue=new Cue(beat,j/3*141,j%3,j%2==0?18:-18,j%4==0 || j%4==1?-12:12,10+j%6,239*j);
-            for (int k=0;k<Math.max(duration(beat),1);k+=beat==Beat.SWEEP?2:7) {
+            boolean idle=beat==Beat.IDLE;
+            if (idle && j>0) continue;
+            for (int k=0;k<(idle?134000:duration(beat));k+=idle?12:beat==Beat.SWEEP?2:7) {
                 var pose=rig.frame(sample(cue.start()+k,cue));
                 frames++;
                 for (int i=0;i<3;i++) {
@@ -306,6 +327,7 @@ public final class StormHeadTests {
             if (!baseline) require(face.optical,"optical origin inside glass or floating");
         }
         for (var face:heads) face.bite();
+        for (var face:heads) face.watch();
         lanes(heads);
     }
 }

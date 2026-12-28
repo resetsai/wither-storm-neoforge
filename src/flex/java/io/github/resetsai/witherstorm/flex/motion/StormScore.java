@@ -126,6 +126,7 @@ public final class StormScore {
             dx=body.dx(); dy=body.dy(); dz=body.dz();
             yaw=body.yaw(); pitch=body.pitch(); roll=body.roll();
             for (int i=0;i<3;i++) heads[i]=StormHeads.sample(i,clock,cue,age,hand,accent);
+            StormHeads.coordinate(heads,cue,age);
         }
 
         public double clock() { return clock; }

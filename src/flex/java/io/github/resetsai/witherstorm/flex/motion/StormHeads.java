@@ -8,6 +8,25 @@ import static io.github.resetsai.witherstorm.flex.motion.StormScore.*;
 final class StormHeads {
     private StormHeads() {}
 
+    // The east cheek sits closer to the centre than the west. When they
+    // turn towards each other they'll share a glance rather than cross
+    // noses. During a task the follower yields to the appointed eye.
+    static void coordinate(Head[] heads,Cue cue,double age) {
+        Head c=heads[1], e=heads[2];
+        double excess=c.yaw()-e.yaw()-10;
+        if (excess<=0) return;
+        double give=excess-6.5*Math.tanh(excess/6.5);
+        double n=duration(cue.beat());
+        double lead=cue.lead()==0 || cue.beat()==Beat.IDLE ? 0 : arc(age,0,38,n-37,n);
+        double share=mix(.48,cue.lead()==1?0:1,lead);
+        heads[1]=turn(c,-give*share);
+        heads[2]=turn(e,give*(1-share));
+    }
+
+    private static Head turn(Head h,double delta) {
+        return new Head(h.yaw()+delta,h.pitch(),h.roll(),h.gape(),h.charge(),h.power());
+    }
+
     static Head sample(int i,double clock,Cue cue,double age,double hand,double accent) {
         boolean centre=i==1, west=i==0;
         double side=i-1;
@@ -15,35 +34,38 @@ final class StormHeads {
         double y=3.3*wave(h,187+i*17,phase)+1.4*wave(h,93+i*8,.6);
         double p=2.2*wave(h,153+i*14,1.3)+.88*wave(h,72+i*9,phase);
         double r=1.6*wave(h,161+i*7,1.9)+.8*wave(h,115,phase);
-        double jaw=(centre?.45:.173)+.084*wave(h,138+i*13,1)+.035*wave(h,71+i*9,phase);
+        double jaw=(centre?.37:.125)+.071*wave(h,138+i*13,1)+.035*wave(h,71+i*9,phase);
         double eye=.094+.026*wave(h,92+i*9,.4), power=0;
 
         // Centre initiates a look. The flank mounts only pick up a fraction
         // of the signal, then make their own decisions on different schedules.
         var pulse=StormRhythm.sample(clock-(centre?0:west?17:31),cue);
         double glance=pulse.glance(), check=pulse.nod();
-        y+=(centre?10.3:2.4)*glance;
-        p+=(centre?5.4:1.75)*check-(centre?6.6:west?2.3:4.7);
-        r-=(centre?3.9:1.2)*glance;
+        y+=(centre?13.9:1.75)*glance;
+        p+=(centre?8.7:2.6)*check-(centre?5.9:west?2.4:4.3);
+        r-=(centre?5.8:1.6)*glance;
         eye+=.062*glance*glance;
 
-        // A short probe to the west, deliberate low search to the east.
-        // Leave genuine holds between the initial fix, check and release.
-        double cycle=west?199:centre?317:347;
+        // The side jaws open after the eyes catch something, then settle
+        // before the return glance. Keep a quiet interval at either end of
+        // each hash window, even while the sign and amplitude are changing.
+        double cycle=west?283:centre?337:379;
         double schedule=clock+(west?39:centre?198:120);
         long step=(long)Math.floor(schedule/cycle);
         long key=step*97+i*23+307;
-        double v=(schedule-cycle*step)/cycle-.098*noise(key);
+        double v=(schedule-cycle*step)/cycle-.066*noise(key);
         double sense=(west?-1:1)*(noise(key+1)<.27?-1:1);
-        double fix=arc(v,.025,west?.205:.26,west?.28:.39,.57);
-        double recheck=arc(v,.41,.62,.666,.867);
-        double laden=arc(v,.069,.286,.41,.627);
-        double drain=arc(v,.354,.583,.654,.81);
-        double size=.63+.37*noise(key+2);
-        y+=size*sense*(centre?5.4:west?11:8.7)*(fix-(.29+.48*noise(key+3))*recheck);
-        p+=size*((west?3.9:centre?-4.1:-7.9)*laden+(west?-5.1:2.1)*drain);
-        r+=sense*size*(-4.9*laden+2.35*drain);
-        jaw+=size*((centre?.115:.312)*laden+.128*recheck);
+        double fix=arc(v,.012,west?.25:.264,west?.312:.379,.574);
+        double recheck=arc(v,.486,.675,.712,.92);
+        double laden=arc(v,.061,.282,.414,.633);
+        double drain=arc(v,.398,.624,.679,.836);
+        double size=.79+.21*noise(key+2);
+        y+=size*sense*(centre?8.2:west?21.4:20.9)*(fix-(.41+.36*noise(key+3))*recheck);
+        p+=size*((west?9.8:centre?-7.7:-11.8)*laden+(west?-11.6:centre?7:10.2)*drain);
+        r+=sense*size*(-8.4*laden+5.25*drain);
+        double inhale=arc(v,west?.106:.132,.313,.39,.584);
+        jaw=mix(jaw,(centre?.68:.82)+.16*noise(key+4),inhale);
+        jaw=mix(jaw,.46+.15*noise(key+5),recheck*(centre?.47:.79));
         eye+=.102*fix+.045*recheck;
 
         boolean lead=i==cue.lead();
@@ -58,7 +80,7 @@ final class StormHeads {
                 y+=hand*accent*weight*(12*near-10*far)+.48*aim*weight*settle;
                 p+=weight*(-5*near+4*far+.61*elevation*settle);
                 r+=hand*weight*(-4*near+3*far);
-                eye+=.21*weight*(near+far); jaw+=.14*weight*far;
+                eye+=.21*weight*(near+far); jaw=mix(jaw,.92,.79*weight*far);
             }
             case PULL, SWEEP, BITE -> {
                 boolean bite=cue.beat()==Beat.BITE, sweep=cue.beat()==Beat.SWEEP;
@@ -99,7 +121,10 @@ final class StormHeads {
                         power=sweep ? arc(t,83,95,149,161) : arc(t,68,76,116,128);
                     }
                 } else {
-                    jaw=mix(jaw,.16+.22*weight,attention)+.14*laden*hold;
+                    double open=bite ? arc(t,26,63,70,102) : sweep ?
+                            arc(t,32,89,116,166) : arc(t,36,82,89,140);
+                    jaw=mix(jaw,.13,attention*(1-open));
+                    jaw=mix(jaw,.57+.48*weight,open);
                     eye+=.28*weight*hold;
                 }
             }

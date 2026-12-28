@@ -22,13 +22,15 @@ public final class StormScoreTests {
     private static void watch() {
         for (int i=0;i<3;i++) {
             double lo=180,hi=-180,min=1,max=0,pitch=0,speed=0,acc=0;
-            double prior=0;
+            double prior=0, lowPitch=90,highPitch=-90,lowRoll=90,highRoll=-90;
             int down=0, open=0;
             Head old=null;
             for (int t=0;t<24000;t++) {
                 Head h=sample(t,idle()).head(i);
                 lo=Math.min(lo,h.yaw()); hi=Math.max(hi,h.yaw());
                 min=Math.min(min,h.gape()); max=Math.max(max,h.gape());
+                lowPitch=Math.min(lowPitch,h.pitch()); highPitch=Math.max(highPitch,h.pitch());
+                lowRoll=Math.min(lowRoll,h.roll()); highRoll=Math.max(highRoll,h.roll());
                 pitch+=h.pitch();
                 if (h.pitch()<-5) down++;
                 if (h.gape()>.36) open++;
@@ -43,7 +45,9 @@ public final class StormScoreTests {
             }
             System.out.printf("WATCH head=%d yaw=%.2f..%.2f pitch=%.3f jaw=%.3f..%.3f low=%d open=%d yawSpeed=%.3f yawAccel=%.3f%n",
                     i,lo,hi,pitch/24000,min,max,down,open,speed,acc);
-            require(hi-lo>20 && down>500 && open>700 && speed<.95 && acc<.12,"idle silhouette");
+            System.out.printf("ORBIT head=%d pitch=%.2f..%.2f roll=%.2f..%.2f%n",i,lowPitch,highPitch,lowRoll,highRoll);
+            require(hi-lo>40 && highPitch-lowPitch>20 && highRoll-lowRoll>19
+                    && down>500 && open>700 && speed<.95 && acc<.12,"idle silhouette");
             var shot=new Cue(Beat.PULL,0,i,18,-12,-1,15);
             var hurt=new Cue(Beat.HURT,84,i,0,0,i*2+10,9);
             for (int t=84;t<=130;t++) {
