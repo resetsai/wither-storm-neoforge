@@ -6,7 +6,7 @@
 
 使用 JDK 21、Git 和仓库内的 Gradle Wrapper。静态几何验证使用 Python 3.10 或更高版本，无第三方依赖。首次构建需要联网下载 Minecraft、NeoForge 和 Sable 等依赖。具体版本见 [gradle.properties](gradle.properties) 及 [Sable 锁定脚本](gradle/sable-lab.gradle)。Windows 将 `./gradlew` 换为 `.\gradlew.bat`。
 
-在工程根目录运行 `./gradlew build` 和 `./gradlew runClient`。默认产物在 `build/blocks/libs/`。安装和建造试验台见 [README](README.md)。不要把实验版或开发存档当作常规发行包。
+当前主线在 `feat/flexible-volume`。从[整模快速试玩](README.md#快速试玩)开始，使用 `./gradlew -Pflex build` 和 `./gradlew -Pflex runClient`。产物在 `build/flex/libs/`。无 `-Pflex` 的常规构建保留 0.3.0 双 Plot 试验台，产物在 `build/blocks/libs/`。不要把实验版或开发存档当作常规发行包。
 
 ## 从 Issue 到 Pull Request
 
@@ -20,6 +20,8 @@
 | 改动 | 命令或场景 | 报告内容 |
 | --- | --- | --- |
 | 文档和配置 | `git diff --check`，打开相对链接，核查表单和工作流 | 路径有效、版本与测试结果一致 |
+| 原稿与柔性主线 | `python3 -B tools/bind_storm.py`、`./gradlew -Pflex build` 和 `./gradlew -Pflex -PsableLab runGameTestServer` | 模型来源、绑定、实际构建、用例和未通过项。使用独立测试世界 |
+| 主世界与本体往返 | 按 [M6.5b](ROADMAP.md#m6--创造模式的自主本体) 交叉验证服务器与客户端 | 部位、原格、比例、姿态、世界身份、落脚或操作结果、库存、票据及释放。单机与独立服分开 |
 | 全体积几何 | `python3 tools/check_flex_grid.py` 和 `python3 tools/check_flexible_room.py` | 直线、双向弯曲、伸长预算、翻转、双向遮挡、开孔与复原 |
 | 常规代码、依赖和构建 | `./gradlew build` | 构建结果及普通 JAR 的内容。确认未混入实验入口或测试维度 |
 | 服务器、交互和运动 | `./gradlew -PsableLab runGameTestServer` | 用例名、通过数、失败日志和反例。测试使用 `run/gametest-blocks`，勿放个人存档 |
@@ -34,6 +36,6 @@ cp -i docs/grid-probe-director.txt run/grid-probe/director.txt
 ./gradlew -PsableLab -Pshowcase -PgridProbe runClient
 ```
 
-[柔性构建](docs/flex.md) 需额外运行 `./gradlew -Pflex build` 和 `./gradlew -Pflex -PsableLab runGameTestServer`。使用新建的专用测试存档。
+[柔性构建](docs/flex.md)的实机证据要区分 1∶1、缩比预览和工程臂。注明版本、是否启用全身逐格、光影包、游戏刻速、录像帧率和授权范围。开火、改地形和恢复命令仅在明确可改动的测试区域验证。
 
 [GitHub Actions](.github/workflows/build.yml) 在推送和 PR 时执行几何试算、常规构建及柔性构建。在 Actions 页面手动运行工作流可额外启动专用 GameTest。客户端和多人路线需要另附证据。尚未跑过的场景请明确标为未验证。日志摘录应去掉个人路径、服务器地址、令牌等无关信息。
