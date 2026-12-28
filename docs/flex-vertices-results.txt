@@ -1,0 +1,26 @@
+[16:22:59] [pool-2-thread-1/INFO] [EARLYDISPLAY/]: GL info: llvmpipe (LLVM 19.1.7, 256 bits) GL version 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1, Mesa
+[16:23:07] [pool-5-thread-1/DEBUG] [io.ne.ut.in.PlatformDependent0/]: Java version: 21
+[16:24:00] [Render thread/WARN] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH no structure for straight
+[16:24:02] [Render thread/DEBUG] [io.gi.re.wi.fl.FlexRenderer/]: FLEX_LOD band=near fullDetail=false distance=34.48187926456176 triangles=5246 eligible=4164 skipped=0 submitted=5246
+[16:24:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH_VERIFY phase=bent version=176 far=false triangles=5246 vertices=20984 lids=1 hole=true stress=21000 diff=0 tip=(41.45954910699575, 4.520375956178867, -11.85931411213025)
+[16:24:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=bent path=baseline warmup=128 samples=256 vertices=20984 wallUs=859.40/3419.31/9663.91 cpuUs=837.82/2053.87/3059.85
+[16:24:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=bent path=packed warmup=128 samples=256 vertices=20984 wallUs=362.00/883.23/2353.54 cpuUs=353.93/714.79/1220.45
+[16:24:14] [Render thread/DEBUG] [io.gi.re.wi.fl.FlexRenderer/]: FLEX_LOD band=far fullDetail=false distance=63.86314417429885 triangles=5246 eligible=4164 skipped=2134 submitted=3112
+[16:24:17] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH_VERIFY phase=far version=309 far=true triangles=5246 vertices=12448 lids=1 hole=true stress=21000 diff=0 tip=(41.45955122899022, 4.520527286210111, -11.859249508006286)
+[16:24:17] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=far path=baseline warmup=128 samples=256 vertices=12448 wallUs=234.09/365.28/747.83 cpuUs=234.12/362.33/413.82
+[16:24:17] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=far path=packed warmup=128 samples=256 vertices=12448 wallUs=182.66/326.04/5213.66 cpuUs=182.70/295.87/376.87
+[16:24:20] [Render thread/DEBUG] [io.gi.re.wi.fl.FlexRenderer/]: FLEX_LOD band=near fullDetail=false distance=34.34587831867153 triangles=5246 eligible=4164 skipped=0 submitted=5246
+[16:24:30] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH_VERIFY phase=straight2 version=582 far=false triangles=5246 vertices=20984 lids=1 hole=true stress=21000 diff=0 tip=(43.999999946295006, -0.0021528094715534962, -2.248228415169251E-5)
+[16:24:31] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=straight2 path=baseline warmup=128 samples=256 vertices=20984 wallUs=597.65/1306.33/2602.49 cpuUs=591.32/1255.44/2230.63
+[16:24:31] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=straight2 path=packed warmup=128 samples=256 vertices=20984 wallUs=495.14/807.70/1337.77 cpuUs=493.58/799.05/1338.87
+[16:24:32] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH_VERIFY phase=straight3 version=620 far=false triangles=5246 vertices=20984 lids=1 hole=true stress=21000 diff=0 tip=(43.99999994629472, -0.002152809471468231, -2.476768813153285E-5)
+[16:24:33] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=straight3 path=baseline warmup=128 samples=256 vertices=20984 wallUs=450.97/593.64/817.56 cpuUs=448.94/576.74/602.33
+[16:24:33] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=straight3 path=packed warmup=128 samples=256 vertices=20984 wallUs=373.49/479.34/524.37 cpuUs=371.23/475.15/516.06
+[16:24:43] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH_VERIFY phase=bent2 version=829 far=false triangles=5246 vertices=20984 lids=1 hole=true stress=21000 diff=0 tip=(41.45954991350882, 4.520543604239293, -11.859245887914284)
+[16:24:43] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=bent2 path=baseline warmup=128 samples=256 vertices=20984 wallUs=493.17/601.01/685.27 cpuUs=494.34/584.65/629.33
+[16:24:43] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=bent2 path=packed warmup=128 samples=256 vertices=20984 wallUs=404.65/508.05/598.17 cpuUs=404.12/475.79/598.03
+[16:24:45] [Render thread/DEBUG] [io.gi.re.wi.fl.FlexRenderer/]: FLEX_LOD band=far fullDetail=false distance=63.863143999839245 triangles=5246 eligible=4164 skipped=2134 submitted=3112
+[16:24:47] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH_VERIFY phase=far2 version=919 far=true triangles=5246 vertices=12448 lids=1 hole=true stress=21000 diff=0 tip=(41.45955131625175, 4.52052615580898, -11.859249878968853)
+[16:24:47] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=far2 path=baseline warmup=128 samples=256 vertices=12448 wallUs=221.60/383.47/760.84 cpuUs=221.83/345.86/599.81
+[16:24:47] [Render thread/INFO] [io.gi.re.wi.fl.PerfVertices/]: FLEX_MESH phase=far2 path=packed warmup=128 samples=256 vertices=12448 wallUs=178.53/273.29/532.69 cpuUs=178.93/270.51/533.54
+BUILD SUCCESSFUL in 2m 9s

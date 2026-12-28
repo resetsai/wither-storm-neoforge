@@ -41,6 +41,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import org.joml.Vector3f;
 
 /** Client-only mesh, sourced from baked block models. No client world blocks or ghost inventories. */
 @EventBusSubscriber(modid = "witherstorm", value = Dist.CLIENT)
@@ -128,7 +129,7 @@ public final class FlexRenderer {
     record Tri(Corner a, Corner b, Corner c, BlockPos source) {}
 
     /** Geometry topology and texture coordinates are reused until a block changes. */
-    private static final class Mesh {
+    static final class Mesh {
         final CellGrid cells;
         final FlexLighting lighting;
         final List<Tri> faces = new ArrayList<>(), chests = new ArrayList<>();
@@ -136,11 +137,16 @@ public final class FlexRenderer {
         private final List<LidPart> lids = new ArrayList<>();
         private Map<Vec3,Integer> partIds = ids;
         private final List<Vec3> local = new ArrayList<>();
-        private final Vec3[] world;
-        private final BitSet eligible = new BitSet();
+        final Vec3[] world;
+        final BitSet eligible = new BitSet();
         private final Map<SpriteContents,Boolean> opaque = new HashMap<>();
 
         Mesh(Minecraft mc, CellGrid cells) {
+            this(mc,cells,p -> true);
+        }
+
+        /** Bake only the specified window. Retain the halo for face culling, lighting and shape queries. */
+        Mesh(Minecraft mc, CellGrid cells, java.util.function.Predicate<BlockPos> visible) {
             this.cells = cells;
             lighting = new FlexLighting(cells);
             RandomSource random = RandomSource.create();
@@ -148,6 +154,7 @@ public final class FlexRenderer {
             for (var cell : cells.occupied()) {
                 var state = cell.state();
                 var pos = cell.pos();
+                if (!visible.test(pos)) continue;
                 if (state.getBlock() instanceof ChestBlock) {
                     chest(mc, cell);
                     continue;
@@ -371,6 +378,8 @@ public final class FlexRenderer {
             BlockPos last = null;
             Vec3 sample = null;
             int light = 0, skipped = 0;
+            var point = new Vector3f();
+            var direction = new Vector3f();
             for (int i = 0; i < tris.size(); i++) {
                 Tri tri = tris.get(i);
                 var a = world[tri.a.index];
@@ -391,20 +400,23 @@ public final class FlexRenderer {
                     sample = null;
                 }
                 var normal = cross.normalize();
-                vertex(matrix, out, a, tri.a, light, normal);
-                vertex(matrix, out, b, tri.b, light, normal);
-                vertex(matrix, out, c, tri.c, light, normal);
-                // Entity render types use QUADS. A repeated last vertex emits one real triangle.
-                vertex(matrix, out, c, tri.c, light, normal);
+                // Each *deformed triangle* has one normal, even on an originally flat unit face.
+                matrix.transformNormal((float)normal.x,(float)normal.y,(float)normal.z,direction);
+                vertex(matrix,out,point,a,tri.a,light,direction,1);
+                vertex(matrix,out,point,b,tri.b,light,direction,1);
+                // The fourth vertex in the entity QUAD is a byte-for-byte repeat of the third.
+                vertex(matrix,out,point,c,tri.c,light,direction,2);
             }
             return skipped;
         }
     }
 
-    private static void vertex(PoseStack.Pose pose, VertexConsumer out, Vec3 p, Corner uv, int ambient, Vec3 normal) {
+    private static void vertex(PoseStack.Pose pose, VertexConsumer out, Vector3f point, Vec3 p, Corner uv,
+                               int ambient, Vector3f n, int copies) {
+        pose.pose().transformPosition((float)p.x,(float)p.y,(float)p.z,point);
         int light = LightTexture.pack(Math.max(uv.block,LightTexture.block(ambient)),Math.min(uv.sky,LightTexture.sky(ambient)));
-        out.addVertex(pose, (float)p.x, (float)p.y, (float)p.z)
-                .setColor(uv.color | 0xFF000000).setUv(uv.u, uv.v).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(light).setNormal(pose, (float)normal.x, (float)normal.y, (float)normal.z);
+        for (int i = 0; i < copies; i++)
+            out.addVertex(point.x,point.y,point.z,uv.color | 0xFF000000,uv.u,uv.v,OverlayTexture.NO_OVERLAY,
+                    light,n.x,n.y,n.z);
     }
 }

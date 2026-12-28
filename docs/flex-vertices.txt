@@ -1,0 +1,37 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 4400
+/weather clear
+origin 80 118 160
+cam 34 19 39 21 1 3
+wait 60
+/flex arm 80 118 160
+wait 245
+/flex bend 32
+/flex pitch 12
+wait 150
+/flexmesh bent
+wait 30
+cam 22 20 69 22 2 3
+wait 50
+/flexmesh far
+wait 40
+/flex bend 0
+/flex pitch 0
+cam 34 19 39 21 1 3
+wait 210
+/flexmesh straight2
+wait 30
+/flexmesh straight3
+wait 25
+/flex bend 32
+/flex pitch 12
+wait 170
+/flexmesh bent2
+wait 30
+cam 22 20 69 22 2 3
+wait 50
+/flexmesh far2
+wait 35
+quit
