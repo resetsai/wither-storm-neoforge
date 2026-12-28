@@ -88,6 +88,7 @@ public final class StormView {
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
         StormExactRenderer.invalidate();
+        StormShotView.clear();
         StormPipeline.reload();
         StormShadow.reload();
         StormFixtureView.clear();
@@ -114,10 +115,17 @@ public final class StormView {
         if (packet==null || !packet.id().equals(state.id()) || packet.epoch()!=state.epoch() || !packet.origin().equals(state.origin()) || state.divisor()!=1)
             StormSupport.clearClient();
         if (state.mode()==StormPacket.Mode.STOP) { clear(); return; }
+        if (packet!=null && (packet.mode()!=state.mode() || !packet.origin().equals(state.origin())
+                || state.divisor()!=packet.divisor())) StormShotView.clear();
         level=world;
         packet=state;
         received=world.getGameTime();
         if (mesh==null && baking==null && !failed) bake(StormPipeline.basic());
+    }
+
+    static void receiveShot(Level world,StormShotPacket value) {
+        if (world==level && packet!=null && packet.mode()==StormPacket.Mode.LIVE)
+            StormShotView.offer(value,world.getGameTime());
     }
 
     static void receiveSupport(Level world,StormSupportPacket value) {
@@ -148,6 +156,7 @@ public final class StormView {
         StormScarView.clear();
         StormFixtureView.clear();
         StormRuler.clear();
+        StormShotView.clear();
         StormLightView.release();
         StormWindowView.clear();
         baking=null;
@@ -211,6 +220,7 @@ public final class StormView {
             StormScarView.render(mc,event,packet,view);
             StormFixtureView.render(mc,event,packet,view);
             StormWindowView.render(mc,event,packet,view);
+            StormShotView.render(event,level.getGameTime());
             StormLightView.render(event,packet,view);
             StormRuler.project(event,packet,mesh.rig.design().volume());
             if (lastStock==null || lastStock!=compat) {
