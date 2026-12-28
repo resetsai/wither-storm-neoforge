@@ -1,0 +1,120 @@
+# plate1
+[showcase] creating Showcase-05d51530-bba4-4e13-bc78-df9857b67992
+[showcase] 11 /flex build 80 118 160
+FLEX_AUDIT step=1 id=84776792-8382-4589-8a02-d05a6904fa65 v=144 angle=-0.0 player=Dev feet=(86.42000020950174, 118.99918117053879, 163.50000000000003) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 0, 3
+FLEX_PLACE v=146 local=8, 1, 3 item=Block{minecraft:redstone_lamp}[lit=false] remaining=0
+FLEX_PAD step=2 plate=Block{minecraft:air} next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=1
+FLEX_AUDIT step=2 id=84776792-8382-4589-8a02-d05a6904fa65 v=188 angle=-0.0 player=Dev feet=(86.42000073341114, 118.9991774335903, 163.50000000000003) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 0, 3
+FLEX_PLACE v=190 local=7, 1, 3 item=Block{minecraft:stone_pressure_plate}[powered=false] remaining=0
+FLEX_PAD step=3 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=3 id=84776792-8382-4589-8a02-d05a6904fa65 v=212 angle=-0.0 player=Dev feet=(86.42000148556396, 118.9991709280265, 163.50000000000003) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 1, 3
+[showcase] 33 shot p1placed
+[showcase] 34 trace on
+[showcase] 37 walkEast 87.26 35
+FLEX_PAD step=4 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=4 id=84776792-8382-4589-8a02-d05a6904fa65 v=260 angle=-0.0 player=Dev feet=(87.70024416066884, 119.5944054246658, 163.50000000000003) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 40 /flex bend 25
+FLEX_PAD step=5 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=5 id=84776792-8382-4589-8a02-d05a6904fa65 v=323 angle=4.088217971683599 player=Dev feet=(87.70024416066884, 118.99898622869814, 163.50000000000003) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 43 shot p1held
+[showcase] 46 walkWest 86.55 50
+[showcase] 48 trace off
+FLEX_PAD step=6 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=6 id=84776792-8382-4589-8a02-d05a6904fa65 v=413 angle=24.999991089757323 player=Dev feet=(86.25466417970688, 118.99931547188933, 162.87261426357128) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 1, 3
+[showcase] 52 shot p1released
+FLEX_BREAK v=439 local=7, 1, 3 material=Block{minecraft:stone_pressure_plate}[powered=false] drops=1 damage=1
+FLEX_PAD step=7 plate=Block{minecraft:air} next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=1
+FLEX_AUDIT step=7 id=84776792-8382-4589-8a02-d05a6904fa65 v=483 angle=25.0000404896277 player=Dev feet=(86.25466382053064, 118.99931858780984, 162.87261356051425) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 0, 3
+[showcase] INSPECT at=(86.25466382053064, 118.99931858780984, 162.87261356051425) pos=86, 119, 163 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:stone_pressure_plate/0 2=1 minecraft:diamond_pickaxe/1
+[showcase] 62 shot p1return
+[showcase] 64 /flex bend 0
+FLEX_PAD step=8 plate=Block{minecraft:air} next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=1
+FLEX_AUDIT step=8 id=84776792-8382-4589-8a02-d05a6904fa65 v=1056 angle=8.881726274076742E-5 player=Dev feet=(86.42000025856655, 118.99917561390153, 163.49999758998894) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 0, 3
+FLEX_PLACE v=1061 local=7, 1, 3 item=Block{minecraft:stone_pressure_plate}[powered=false] remaining=0
+FLEX_PAD step=9 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=9 id=84776792-8382-4589-8a02-d05a6904fa65 v=1088 angle=-0.0 player=Dev feet=(86.4199998407689, 118.99916986239931, 163.5000080564659) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 1, 3
+[showcase] 76 shot p2placed
+[showcase] 77 trace on
+[showcase] 80 walkEast 86.99 35
+FLEX_CONTACT tick=36 v=1131 ground=true below=true fall=0.0 dy=-0.0784000015258789 gap=0.0 nearest=0.0 age=0 cell=6, 0, 3
+FLEX_CONTACT tick=40 v=1134 ground=true below=true fall=0.0 dy=-0.0784000015258789 gap=0.0 nearest=0.0 age=0 cell=6, 0, 3
+FLEX_CONTACT tick=44 v=1140 ground=true below=true fall=0.0 dy=-0.0784000015258789 gap=0.0 nearest=0.0 age=0 cell=6, 0, 3
+FLEX_PAD step=10 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=10 id=84776792-8382-4589-8a02-d05a6904fa65 v=1142 angle=-0.0 player=Dev feet=(87.27716929241566, 118.99899700429324, 163.5000080564659) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+FLEX_CONTACT tick=48 v=1142 ground=true below=true fall=0.0 dy=-0.0784000015258789 gap=0.0 nearest=0.0 age=0 cell=6, 0, 3
+[showcase] 83 shot p2stand
+FLEX_CONTACT tick=52 v=1147 ground=true below=true fall=0.0 dy=-0.0784000015258789 gap=0.0 nearest=0.0 age=0 cell=6, 0, 3
+[showcase] 84 /flex bend 25
+FLEX_PAD step=11 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=11 id=84776792-8382-4589-8a02-d05a6904fa65 v=1247 angle=24.9999910776823 player=Dev feet=(87.32717305466514, 118.99895050147819, 162.52026714565164) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 87 shot p2held
+FLEX_PAD step=12 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=12 id=84776792-8382-4589-8a02-d05a6904fa65 v=1290 angle=24.99999108321867 player=Dev feet=(87.32717307938849, 118.99895015858408, 162.5202672074543) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 91 shot p2lamp
+[showcase] 92 trace off
+[showcase] 96 /flex bend 0
+FLEX_PAD step=13 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=13 id=84776792-8382-4589-8a02-d05a6904fa65 v=1710 angle=1.0635527808840078E-4 player=Dev feet=(86.42000026838362, 118.99916745509427, 163.49999759109377) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 1, 3
+[showcase] 104 shot p3placed
+[showcase] 105 trace on
+[showcase] 108 walkEast 87.12 35
+FLEX_PAD step=14 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=14 id=84776792-8382-4589-8a02-d05a6904fa65 v=1765 angle=1.063552780883852E-4 player=Dev feet=(87.49275176545001, 118.99894688880006, 163.49999322557804) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 111 shot p3stand
+[showcase] 112 /flex bend 25
+FLEX_PAD step=15 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=15 id=84776792-8382-4589-8a02-d05a6904fa65 v=1889 angle=24.99998774353837 player=Dev feet=(87.54232451638241, 118.99887918304029, 162.4600967477388) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 115 shot p3held
+FLEX_PAD step=16 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=16 id=84776792-8382-4589-8a02-d05a6904fa65 v=1944 angle=24.99998774353959 player=Dev feet=(87.54232449290221, 118.99887953245543, 162.4600966817107) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 119 shot p3lamp
+[showcase] 120 trace off
+FLEX_PAD step=17 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=17 id=84776792-8382-4589-8a02-d05a6904fa65 v=2116 angle=24.999987736881277 player=Dev feet=(87.5423240460729, 118.99887918331908, 162.46009690268) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] INSPECT at=(87.5423240460729, 118.99887918331908, 162.46009690268) pos=87, 119, 162 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 2=1 minecraft:diamond_pickaxe/1
+[showcase] 125 shot p3save
+ThreadedAnvilChunkStorage (workshop): All chunks are saved
+# plate2
+[showcase] reopening Showcase-05d51530-bba4-4e13-bc78-df9857b67992
+FLEX_PAD step=1 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=1 id=84776792-8382-4589-8a02-d05a6904fa65 v=2366 angle=25.00004901827092 player=Dev feet=(87.54232467650642, 118.99887771167796, 162.46009562191597) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] INSPECT at=(87.54232467650642, 118.99887771167796, 162.46009562191597) pos=87, 119, 162 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 2=1 minecraft:diamond_pickaxe/1
+[showcase] 9 shot p4restore
+[showcase] 10 trace on
+[showcase] 13 walkWest 86.55 50
+[showcase] 15 trace off
+FLEX_PAD step=2 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=2 id=84776792-8382-4589-8a02-d05a6904fa65 v=2471 angle=25.000049018262608 player=Dev feet=(86.28747743183874, 118.99925215689663, 162.7488960331831) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 1, 3
+[showcase] 19 shot p4released
+[showcase] 21 /flex bend 0
+FLEX_PAD step=3 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=3 id=84776792-8382-4589-8a02-d05a6904fa65 v=2663 angle=8.891756874106522E-5 player=Dev feet=(86.41999944071311, 118.99916724393775, 163.50000489676327) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 1, 3
+[showcase] 29 shot p4plate
+[showcase] 30 trace on
+[showcase] 33 walkEast 86.99 35
+FLEX_CONTACT tick=44 v=2713 ground=true below=false fall=0.0 dy=-0.0 gap=0.0 nearest=0.0 age=0 cell=6, 0, 3
+FLEX_PAD step=4 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=4 id=84776792-8382-4589-8a02-d05a6904fa65 v=2716 angle=5.251786723226014E-6 player=Dev feet=(87.27716894772617, 118.99899305170224, 163.50000481291676) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+FLEX_CONTACT tick=48 v=2718 ground=true below=true fall=0.0 dy=-0.0784000015258789 gap=-9.416680768481456E-10 nearest=1.2003908977931133E-10 age=1 cell=6, 0, 3
+[showcase] 36 shot p4stand
+FLEX_CONTACT tick=52 v=2722 ground=true below=true fall=0.0 dy=-0.0784000015258789 gap=-6.018865406076657E-10 nearest=5.330775820766576E-10 age=1 cell=6, 0, 3
+[showcase] 37 /flex bend 25
+FLEX_CONTACT tick=56 v=2725 ground=true below=false fall=0.0 dy=-0.0784000015258789 gap=0.0 nearest=0.0 age=0 cell=6, 0, 3
+FLEX_CONTACT tick=60 v=2729 ground=true below=false fall=0.0 dy=-0.0784000015258789 gap=0.0 nearest=0.0 age=0 cell=6, 0, 3
+FLEX_PAD step=5 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=5 id=84776792-8382-4589-8a02-d05a6904fa65 v=2835 angle=24.999989386647183 player=Dev feet=(87.3271737894397, 118.99894682427956, 162.52027613594242) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 40 shot p4held
+FLEX_PAD step=6 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:redstone_lamp}[lit=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=6 id=84776792-8382-4589-8a02-d05a6904fa65 v=2894 angle=24.999989386647748 player=Dev feet=(87.3271737894397, 118.99894682427956, 162.52027613594242) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 44 shot p4lamp
+[showcase] 47 walkWest 86.55 50
+[showcase] 49 trace off
+FLEX_PAD step=7 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=7 id=84776792-8382-4589-8a02-d05a6904fa65 v=2989 angle=24.999989386647467 player=Dev feet=(86.28138824213102, 118.99925211799837, 162.75585714678286) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 1, 3
+[showcase] 53 shot p4leave
+FLEX_BREAK v=3020 local=7, 1, 3 material=Block{minecraft:stone_pressure_plate}[powered=false] drops=1 damage=2
+FLEX_PAD step=8 plate=Block{minecraft:air} next=Block{minecraft:redstone_lamp}[lit=false] base=Block{minecraft:deepslate_tiles} strength=0 held=1
+FLEX_AUDIT step=8 id=84776792-8382-4589-8a02-d05a6904fa65 v=3064 angle=25.0000404896277 player=Dev feet=(86.28138794532971, 118.9992544271961, 162.75585649989836) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 0, 3
+[showcase] 62 shot p4return
+[showcase] INSPECT at=(86.28138762945615, 118.99925692861581, 162.7558569740443) pos=86, 119, 163 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:stone_pressure_plate/0 2=1 minecraft:diamond_pickaxe/2
+ThreadedAnvilChunkStorage (workshop): All chunks are saved

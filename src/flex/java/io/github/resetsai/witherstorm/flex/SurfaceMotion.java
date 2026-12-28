@@ -185,6 +185,12 @@ final class SurfaceMotion {
         return dy;
     }
 
+    Support supportAtCentre(AABB body, double below, double above) {
+        var mid = body.getCenter();
+        var line = new AABB(mid.x-.00001,body.minY,mid.z-.00001,mid.x+.00001,body.maxY,mid.z+.00001);
+        return support(line,below,above);
+    }
+
     static Vec3 carry(ProjectedGrid previous, ProjectedGrid current, AABB body) {
         if (previous == current || !previous.bounds.intersects(body.inflate(.03))) return Vec3.ZERO;
         var before = new SurfaceMotion(previous);
@@ -192,9 +198,7 @@ final class SurfaceMotion {
         if (anchor == null || current.cells.getBlockState(anchor.cell()).isAir()) return Vec3.ZERO;
         // Anchor horizontal motion at the material below the foot centre. A highest corner can change
         // on every pitch reversal, which otherwise produces a long-term lateral drift on a wide deck.
-        var mid = body.getCenter();
-        var line = new AABB(mid.x-.00001,body.minY,mid.z-.00001,mid.x+.00001,body.maxY,mid.z+.00001);
-        var center = before.support(line,.18,.025);
+        var center = before.supportAtCentre(body,.18,.025);
         if (center != null && !current.cells.getBlockState(center.cell()).isAir()) anchor = center;
         var delta = current.map.project(anchor.local()).subtract(anchor.point());
         if (delta.lengthSqr() > 2.25) return Vec3.ZERO;

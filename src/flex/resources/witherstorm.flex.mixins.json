@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "io.github.resetsai.witherstorm.flex.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["EntityMovement", "Climbing", "SneakEdge", "ServerMovement", "FurnaceData"],
+  "mixins": ["EntityMovement", "Climbing", "SneakEdge", "ServerMovement", "FurnaceData", "StonePlate"],
   "injectors": {"defaultRequire": 1}
 }

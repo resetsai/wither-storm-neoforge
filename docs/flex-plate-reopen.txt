@@ -1,0 +1,64 @@
+origin 80 118 160
+wait 125
+hud on
+track 8.5 1.74 3.5
+fov 73
+wait 25
+audit
+inspect 87 119 162
+shot p4restore
+trace on
+track 5 2.4 3.5
+wait 8
+walkWest 86.55 50
+wait 40
+trace off
+track 7.5 1.03 3.5
+wait 12
+audit
+shot p4released
+track off
+/flex bend 0
+wait 130
+feet 86.42 119.06 163.5 -90 21
+wait 15
+fov 73
+track 7.5 1.03 3.5
+wait 15
+audit
+shot p4plate
+trace on
+track 8.5 1.5 3.5
+wait 5
+walkEast 86.99 35
+wait 21
+audit
+shot p4stand
+/flex bend 25
+wait 105
+audit
+shot p4held
+track 8.5 1.96 3.5
+wait 46
+audit
+shot p4lamp
+track 5 2.4 3.5
+wait 8
+walkWest 86.55 50
+wait 40
+trace off
+track 7.5 1.03 3.5
+wait 12
+audit
+shot p4leave
+select 2
+wait 12
+dig on
+wait 4
+dig off
+wait 35
+audit
+inspect 86 119 163
+shot p4return
+track off
+quit

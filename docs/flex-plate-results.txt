@@ -1,0 +1,10 @@
+# 未接入压力板的独立工作区对照
+FLEX_PLATE_BASE ticks=25 signal=0 lamp=false gridPlayers=0
+# gtjoined8
+FLEX_PLATE_SLEEP sleep=0 wake=15 released=0 restored=0 lamp=false
+FLEX_PLATE_BUILD placed=1 wood=blocked support=blocked minedTicks=2 drops=1 damage=1
+FLEX_PLATE_EDGE x=7.030/7.277/7.030 power=0/15/0 yaw=24.99948400827456
+FLEX_PLATE_WORLD ordinary=0/15/0 storage=15/0
+FLEX_PLATE_BEND first=11 overlap=16..19 left=57 off=71 yaw=26.000577151238673 gridPlayers=0
+FLEX_PLATE_WALK enter=11 inputs=10/10 drift=0.0021147185832227767 yaw=24.998221241943057 end=0
+All 101 required tests passed :)

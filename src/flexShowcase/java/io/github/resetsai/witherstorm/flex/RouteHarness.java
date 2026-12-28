@@ -97,6 +97,15 @@ public final class RouteHarness {
                 if (grid.getBlockState(rig.origin().offset(9,i,2)).is(Blocks.DEEPSLATE_BRICKS)) wall++;
             }
             var hit = Aim.pick(p,rig.projected());
+            if (!rig.arm()) {
+                var pad = rig.origin().offset(7,1,3);
+                var plate = grid.getBlockState(pad);
+                var bulb = grid.getBlockState(pad.east());
+                if (plate.is(Blocks.STONE_PRESSURE_PLATE) || bulb.is(Blocks.REDSTONE_LAMP))
+                    LogUtils.getLogger().info("FLEX_PAD step={} plate={} next={} base={} strength={} held={}",
+                            n,plate,bulb,grid.getBlockState(pad.below()),grid.getBestNeighborSignal(pad.east()),
+                            p.getInventory().countItem(Items.STONE_PRESSURE_PLATE));
+            }
             LogUtils.getLogger().info("FLEX_AUDIT step={} id={} v={} angle={} player={} feet={} ground={} wall={} "
                             +"cargo={} chest={} diamonds={} bricks={} menu={} aim={}",n,rig.id(),rig.version(),
                     rig.pose().yaw(),p.getGameProfile().getName(),p.position(),p.onGround(),wall,cargo,chest,

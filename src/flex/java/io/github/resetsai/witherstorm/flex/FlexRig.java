@@ -23,6 +23,7 @@ final class FlexRig extends SavedData {
     final BeaconGuide guide = new BeaconGuide();
     private final BlockPos origin;
     private final Observers observers = new Observers();
+    private final PlateContacts plates = new PlateContacts();
     final Interactions actions = new Interactions();
     final Landings landings = new Landings();
     private long version;
@@ -306,6 +307,7 @@ final class FlexRig extends SavedData {
         guide.stop();
         grip.clear();
         actions.release();
+        plates.release(this);
         observers.reset(this);
         pose = null;
         projected = null;
@@ -350,6 +352,7 @@ final class FlexRig extends SavedData {
             setDirty();
             LogUtils.getLogger().info("FLEX_INSTALL id={} dim={} origin={}", id, grid.dimension().location(), origin.toShortString());
         }
+        plates.tick(this,world,grid);
         var previous = projected == null ? null : projected.cells;
         var current = CellGrid.capture(grid, origin, previous, arm);
         if (current != previous) {

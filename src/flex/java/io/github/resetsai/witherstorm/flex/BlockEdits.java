@@ -35,7 +35,8 @@ final class BlockEdits {
             Blocks.REDSTONE_WALL_TORCH,Blocks.HOPPER,Blocks.CHEST,Blocks.POLISHED_DEEPSLATE,Blocks.AMETHYST_BLOCK,
             Blocks.PURPUR_BLOCK,Blocks.SEA_LANTERN,Blocks.CRYING_OBSIDIAN,Blocks.DEEPSLATE,Blocks.OBSIDIAN,
             Blocks.POLISHED_BLACKSTONE_BRICKS,Blocks.CHISELED_POLISHED_BLACKSTONE,Blocks.DEEPSLATE_BRICKS,
-            Blocks.DEEPSLATE_TILES,Blocks.PISTON,Blocks.STICKY_PISTON,Blocks.OAK_DOOR,Blocks.FURNACE);
+            Blocks.DEEPSLATE_TILES,Blocks.PISTON,Blocks.STICKY_PISTON,Blocks.OAK_DOOR,Blocks.FURNACE,
+            Blocks.STONE_PRESSURE_PLATE);
 
     static boolean ordinary(Block block) {
         return block.getClass() == Block.class && BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("minecraft")
@@ -59,6 +60,8 @@ final class BlockEdits {
                 || !ctx.rig().projected().cells.getBlockState(local).isAir() || !input.canPlace()) return false;
         var next = blockItem.getBlock().getStateForPlacement(input);
         if (next == null || !next.canSurvive(grid,at)
+                || next.is(Blocks.STONE_PRESSURE_PLATE) && (!ctx.rig().contains(local.below())
+                        || !grid.getBlockState(at.below()).isCollisionShapeFullBlock(grid,at.below()))
                 || next.getBlock() instanceof PistonBaseBlock && !PistonLimits.fits(ctx.rig(), local,
                         next.getValue(PistonBaseBlock.FACING), next.is(Blocks.STICKY_PISTON))
                 || !next.getCollisionShape(grid,at).isEmpty() && !MechanismPlacement.clear(ctx,local)
@@ -87,7 +90,7 @@ final class BlockEdits {
         // Post the same cancellable event here, without leaking a foreign block into the player's level.
         if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(grid,at,state,player)).isCanceled()
                 || !PairedAccess.canBreak(ctx,hit,state) || !RailPlacement.canBreak(ctx,hit.pos(),state)
-                || grid.getBlockState(at) != state
+                || grid.getBlockState(at) != state || grid.getBlockState(at.above()).is(Blocks.STONE_PRESSURE_PLATE)
                 || grid.getBlockState(at.above()).getBlock() instanceof DoorBlock && !(block instanceof DoorBlock)
                 || player.getMainHandItem() != tool) return false;
         var entity = grid.getBlockEntity(at);
