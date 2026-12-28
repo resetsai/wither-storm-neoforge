@@ -1,0 +1,28 @@
+# 同一集成服务器的两台真实开发客户端。由访客开箱，主机留在生存视角看箱盖。
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(114.0, 135.37999999523163, 199.0)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(106.5, 64.0, 183.5)
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(114.0, 135.37999999523163, 199.0)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(100.5, 126.0, 186.5)
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.84999996198216, 118.99818501880246, 164.49999999999676)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(88.49999992294501, 118.99874532628135, 162.79999999999438)
+[showcase] 65 shot lidclosed
+[showcase] 66 peer use
+FLEX_OPEN v=4367 local=8, 1, 4 menu=OptionalInt[1] slots=27
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.84999993799092, 118.9981878894475, 164.49999999999898)
+FLEX_PAIR guest=true menu=io.github.resetsai.witherstorm.flex.FlexMenus$2 valid=true diamonds=0 at=(88.4999998831665, 118.99874689671097, 162.80000000002852)
+[showcase] 69 shot lidopen
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.60016228138372, 118.99788503362565, 165.25482379978374)
+FLEX_PAIR guest=true menu=io.github.resetsai.witherstorm.flex.FlexMenus$2 valid=true diamonds=0 at=(88.50319739034367, 118.9987741561908, 163.27516765110178)
+[showcase] 73 shot lidbend
+[showcase] 74 peer close
+FLEX_PAIR storage=0
+FLEX_PAIR guest=false menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(90.60016109654126, 118.99788503089924, 165.25482806175273)
+FLEX_PAIR guest=true menu=net.minecraft.world.inventory.InventoryMenu valid=true diamonds=0 at=(88.5031973378897, 118.99877415619265, 163.27516891936182)
+[showcase] 77 shot lidrest
+[showcase] 81 peer quit
+BUILD SUCCESSFUL in 5m 17s
