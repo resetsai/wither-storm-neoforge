@@ -28,6 +28,7 @@ final class StormShot {
     private Vec3 position,impact;
     private int age;
     private boolean exploded;
+    private int steps=LIMIT;
 
     UUID id() { return id; }
     int lead() { return lead; }
@@ -51,6 +52,17 @@ final class StormShot {
                 || !(origin.distanceToSqr(Vec3.atCenterOf(target))<=400*400)
                 || !valid(owner.serverLevel(),owner,target)) return null;
         return new StormShot(owner,stage,epoch,lead,origin,direction,target,armed);
+    }
+
+    /** Snapshot aim only. Air is a valid aim point. No event, explosion or direct damage. */
+    static StormShot launchDry(ServerPlayer owner,UUID stage,long epoch,int lead,Vec3 origin,
+                               Vec3 direction,BlockPos aim) {
+        var shot=launch(owner,stage,epoch,lead,origin,direction,aim,false,false);
+        if (shot==null) return null;
+        double distance=Vec3.atCenterOf(aim).subtract(origin).dot(shot.velocity)/SPEED;
+        if (!(distance>0 && distance<=LIMIT*SPEED)) return null;
+        shot.steps=Math.min(LIMIT,1+(int)Math.floor(distance/SPEED));
+        return shot;
     }
 
     private StormShot(ServerPlayer owner,UUID stage,long epoch,int lead,Vec3 origin,Vec3 direction,
@@ -86,7 +98,7 @@ final class StormShot {
         if (state!=State.FLYING) return false;
         long now=world.getGameTime();
         if (world!=level || !this.stage.equals(stage) || this.epoch!=epoch
-                || !valid(world,owner,target) || level.getBlockState(target)!=expected
+                || !valid(world,owner,target) || armed && level.getBlockState(target)!=expected
                 || (age==0 ? now<start || now>start+1 : now<last || now>last+1)) {
             cancel();
             return false;
@@ -102,7 +114,7 @@ final class StormShot {
         var previous=position;
         position=position.add(velocity.scale(contact.fraction()));
         if (contact==StormShotSweep.CLEAR) {
-            if (age>=LIMIT) state=State.EXPIRED;
+            if (age>=steps) state=State.EXPIRED;
             return state==State.FLYING;
         }
         state=State.HIT;

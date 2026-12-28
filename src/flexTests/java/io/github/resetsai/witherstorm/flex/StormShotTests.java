@@ -125,6 +125,10 @@ public final class StormShotTests {
         var pig=EntityType.PIG.create(level);
         try {
             h.assertTrue(level.getBlockState(SITE).isAir(),"Occupied test site");
+            var miss=StormShot.launchDry(op,stage,1,1,AIM.add(0,0,-12),DIR,SITE);
+            h.assertTrue(miss!=null && !miss.tick(level,stage,1)
+                    && miss.state()==StormShot.State.EXPIRED && miss.impact()==null
+                    && miss.position().equals(AIM.add(0,0,4)),"Air rehearsal overran its target");
             level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
             controls(h);
             var dry=fire(h,false);
@@ -132,6 +136,10 @@ public final class StormShotTests {
                     && dry.impact().distanceTo(AIM.add(0,0,-.5))<1e-8 && starts==0,"Rehearsal");
             pig.setPos(AIM.add(2,0,-4));
             h.assertTrue(level.addFreshEntity(pig),"Pig excluded");
+            var seen=StormShot.launchDry(op,stage,1,1,AIM.add(0,0,-22),DIR,SITE.north(4));
+            h.assertTrue(seen!=null && !seen.tick(level,stage,1)
+                    && seen.state()==StormShot.State.HIT && seen.impact().z<AIM.z-4
+                    && !seen.exploded() && impacts==0,"Dry pig aim emitted damage event");
             var before=fire(h,true);
             h.assertTrue(!before.exploded() && before.impact().z<AIM.z-4 && starts==0,"Pig before wall");
             pig.setPos(AIM.add(2,0,4));
