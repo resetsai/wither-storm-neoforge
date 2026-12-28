@@ -1,0 +1,126 @@
+[a1]
+JAW_ARM n=40 conservativeViewGap=174.83
+JAW_VIEW n=40 clock=72 h=0 yaw=2.02 pitch=-5.82 gape=0.3012 eye=740/740 at=364.2,226.7 cosine=0.8351 tooth=1956/1956 pxGap=15.13 cross=0/0 adjacent=0 depth=Infinity shellFront=277/24449,0/7244 armFront=0/707 armDepth=559.74
+JAW_VIEW n=40 clock=72 h=2 yaw=5.98 pitch=-4.91 gape=0.3156 eye=776/776 at=970.2,289.0 cosine=0.8135 tooth=2209/2209 pxGap=10.44 cross=0/0 adjacent=0 depth=Infinity shellFront=93/20634,0/4973 armFront=0/3261 armDepth=331.26
+JAW_VIEW n=320 clock=863 h=0 yaw=8.88 pitch=15.16 gape=0.7536 eye=690/690 at=763.5,134.3 cosine=0.7356 tooth=2372/2372 pxGap=35.69 cross=0/0 adjacent=0 depth=Infinity shellFront=340/29799,0/10109 armFront=0/0 armDepth=Infinity
+JAW_VIEW n=320 clock=863 h=1 yaw=3.54 pitch=2.12 gape=0.5323 eye=493/493 at=1027.9,343.2 cosine=0.4962 tooth=5145/5145 pxGap=2.00 cross=0/0 adjacent=0 depth=Infinity shellFront=70/19903,0/984 armFront=0/11086 armDepth=457.39
+JAW_VIEW n=480 clock=495 h=0 yaw=-4.16 pitch=-0.27 gape=0.2123 eye=130/130 at=393.8,278.5 cosine=0.6055 tooth=477/477 pxGap=7.07 cross=0/0 adjacent=0 depth=Infinity shellFront=311/9282,0/2615 armFront=0/484 armDepth=522.50
+JAW_VIEW n=620 clock=635 h=1 yaw=8.02 pitch=0.43 gape=0.4061 eye=306/306 at=686.0,335.3 cosine=0.9848 tooth=1354/1354 pxGap=2.00 cross=0/0 adjacent=0 depth=Infinity shellFront=0/4429,0/3748 armFront=0/0 armDepth=Infinity
+JAW_SHELL g=10 seamFaces=203894 cells=14542927 boundary=1012417 movable=473702
+JAW_INSIDE g=10 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=10 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=10 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=10 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=11 seamFaces=0 cells=1307173 boundary=208001 movable=208001
+JAW_INSIDE g=11 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=11 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=11 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=11 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=12 seamFaces=103976 cells=16561676 boundary=987734 movable=565236
+JAW_INSIDE g=12 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=12 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=12 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=12 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=13 seamFaces=0 cells=1440686 boundary=260755 movable=260755
+JAW_INSIDE g=13 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=13 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=13 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=13 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=14 seamFaces=259547 cells=14543803 boundary=994755 movable=434987
+JAW_INSIDE g=14 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=14 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=14 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=14 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=15 seamFaces=0 cells=1307139 boundary=204616 movable=204616
+JAW_INSIDE g=15 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=15 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=15 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=15 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_MIN h=0 n=316 gap=3.445317
+JAW_GAP h=1 n=320 gape=0.53225 lowerBound=4.584000
+JAW_MIN h=1 n=414 gap=4.519849
+JAW_MIN h=2 n=409 gap=3.670221
+[a2]
+JAW_ARM n=40 conservativeViewGap=173.64
+JAW_VIEW n=40 clock=72 h=0 yaw=-17.47 pitch=4.55 gape=0.8624 eye=469/469 at=319.6,214.1 cosine=0.5321 tooth=2443/2443 pxGap=41.34 cross=0/0 adjacent=0 depth=Infinity shellFront=276/29859,0/9529 armFront=0/1152 armDepth=515.79
+JAW_VIEW n=40 clock=72 h=2 yaw=-0.41 pitch=-7.65 gape=0.4192 eye=838/838 at=951.7,292.3 cosine=0.8843 tooth=2370/2370 pxGap=2.00 cross=0/0 adjacent=0 depth=Infinity shellFront=93/18653,0/7259 armFront=0/3864 armDepth=336.48
+JAW_VIEW n=320 clock=863 h=0 yaw=8.18 pitch=15.20 gape=0.6514 eye=686/686 at=761.9,134.4 cosine=0.7429 tooth=2449/2449 pxGap=35.00 cross=0/0 adjacent=0 depth=Infinity shellFront=340/29736,0/10353 armFront=0/0 armDepth=Infinity
+JAW_VIEW n=320 clock=863 h=1 yaw=3.12 pitch=3.41 gape=0.2510 eye=500/500 at=1027.0,339.7 cosine=0.5001 tooth=4585/4585 pxGap=2.00 cross=0/0 adjacent=0 depth=Infinity shellFront=70/19920,0/899 armFront=0/11245 armDepth=462.90
+JAW_VIEW n=480 clock=495 h=0 yaw=-4.05 pitch=0.97 gape=0.1921 eye=129/129 at=393.6,276.8 cosine=0.5988 tooth=473/473 pxGap=7.62 cross=0/0 adjacent=0 depth=Infinity shellFront=311/9367,0/2717 armFront=0/458 armDepth=523.24
+JAW_VIEW n=620 clock=635 h=1 yaw=11.86 pitch=-1.67 gape=0.3334 eye=302/302 at=692.0,338.6 cosine=0.9774 tooth=1408/1408 pxGap=1.41 cross=0/0 adjacent=0 depth=Infinity shellFront=0/4707,0/3769 armFront=0/0 armDepth=Infinity
+JAW_SHELL g=10 seamFaces=203894 cells=14542927 boundary=1012417 movable=473702
+JAW_INSIDE g=10 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=10 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=10 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=10 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=11 seamFaces=0 cells=1307173 boundary=208001 movable=208001
+JAW_INSIDE g=11 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=11 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=11 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=11 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=12 seamFaces=103976 cells=16561676 boundary=987734 movable=565236
+JAW_INSIDE g=12 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=12 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=12 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=12 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=13 seamFaces=0 cells=1440686 boundary=260755 movable=260755
+JAW_INSIDE g=13 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=13 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=13 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=13 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=14 seamFaces=259547 cells=14543803 boundary=994755 movable=434987
+JAW_INSIDE g=14 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=14 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=14 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=14 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=15 seamFaces=0 cells=1307139 boundary=204616 movable=204616
+JAW_INSIDE g=15 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=15 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=15 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=15 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_MIN h=0 n=388 gap=3.373107
+JAW_GAP h=1 n=320 gape=0.25095 lowerBound=4.336368
+JAW_MIN h=1 n=328 gap=4.288253
+JAW_MIN h=2 n=281 gap=3.033135
+[m3]
+JAW_ARM n=40 conservativeViewGap=173.45
+JAW_VIEW n=40 clock=72 h=0 yaw=-11.75 pitch=-0.64 gape=0.5697 eye=554/554 at=331.6,223.3 cosine=0.6441 tooth=2256/2256 pxGap=31.06 cross=0/0 adjacent=0 depth=Infinity shellFront=276/28644,0/8403 armFront=0/784 armDepth=525.69
+JAW_VIEW n=40 clock=72 h=2 yaw=0.45 pitch=-7.18 gape=0.7137 eye=830/830 at=954.4,291.5 cosine=0.8756 tooth=2623/2623 pxGap=3.00 cross=0/0 adjacent=0 depth=Infinity shellFront=93/18806,0/8965 armFront=0/4702 armDepth=317.11
+JAW_VIEW n=320 clock=863 h=0 yaw=1.72 pitch=5.23 gape=0.8219 eye=809/809 at=754.4,164.1 cosine=0.8636 tooth=2683/2683 pxGap=23.09 cross=0/0 adjacent=0 depth=Infinity shellFront=340/26344,0/11494 armFront=0/0 armDepth=Infinity
+JAW_VIEW n=320 clock=863 h=1 yaw=7.78 pitch=-5.84 gape=0.4759 eye=432/432 at=1033.9,364.7 cosine=0.4365 tooth=4556/4556 pxGap=4.00 cross=0/0 adjacent=0 depth=Infinity shellFront=70/19206,0/973 armFront=0/10112 armDepth=446.41
+JAW_VIEW n=480 clock=495 h=0 yaw=8.90 pitch=-3.09 gape=0.2088 eye=163/163 at=407.4,275.3 cosine=0.7765 tooth=485/485 pxGap=8.94 cross=0/0 adjacent=0 depth=Infinity shellFront=311/8797,0/2298 armFront=0/454 armDepth=505.60
+JAW_VIEW n=620 clock=635 h=1 yaw=-7.06 pitch=-13.82 gape=0.4538 eye=296/296 at=663.2,358.1 cosine=0.9748 tooth=1393/1449 pxGap=1.00 cross=70/70 adjacent=70 depth=35.03 shellFront=0/5065,0/5102 armFront=0/219 armDepth=634.00
+JAW_SHELL g=10 seamFaces=203894 cells=14542927 boundary=1012417 movable=473702
+JAW_INSIDE g=10 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=10 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=10 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=10 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=11 seamFaces=0 cells=1307173 boundary=208001 movable=208001
+JAW_INSIDE g=11 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=11 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=11 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=11 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=12 seamFaces=103976 cells=16561676 boundary=987734 movable=565236
+JAW_INSIDE g=12 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=12 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=12 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=12 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=13 seamFaces=0 cells=1440686 boundary=260755 movable=260755
+JAW_INSIDE g=13 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=13 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=13 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=13 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=14 seamFaces=259547 cells=14543803 boundary=994755 movable=434987
+JAW_INSIDE g=14 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=14 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=14 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=14 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_SHELL g=15 seamFaces=0 cells=1307139 boundary=204616 movable=204616
+JAW_INSIDE g=15 n=40 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=15 n=320 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=15 n=480 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_INSIDE g=15 n=620 strictVertices=0 maxShift=0.000 witness=0,0,0
+JAW_MIN h=0 n=362 gap=3.255528
+JAW_GAP h=1 n=320 gape=0.47588 lowerBound=4.534163
+JAW_MIN h=1 n=281 gap=4.389715
+JAW_MIN h=2 n=281 gap=3.172495
