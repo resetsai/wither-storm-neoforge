@@ -1,29 +1,52 @@
 package io.github.resetsai.witherstorm.flex;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.nbt.CompoundTag;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 
-/** A snapshot of the three measured control frames. Never retain a live Sable pose. */
-record PoseSample(Vec3 start, Quaterniondc base, Quaterniondc middle, Quaterniondc end, double stretch) {
+/** Standalone orientations of an adaptively subdivided Sable chain, in root-to-tip order. */
+record PoseSample(Vec3 start, List<Quaterniondc> controls, double stretch) {
     PoseSample {
-        base = new Quaterniond(base).normalize();
-        middle = new Quaterniond(middle).normalize();
-        end = new Quaterniond(end).normalize();
-        if (!Double.isFinite(start.lengthSqr()) || !base.isFinite() || !middle.isFinite()
-                || !end.isFinite() || !Double.isFinite(stretch) || stretch <= 0)
+        if (!Double.isFinite(start.lengthSqr()) || !validCount(controls.size())
+                || !Double.isFinite(stretch) || stretch <= 0)
             throw new IllegalArgumentException("Invalid control pose");
+        var copy = new ArrayList<Quaterniondc>(controls.size());
+        for (var input : controls) {
+            var q = new Quaterniond(input).normalize();
+            if (!q.isFinite()) throw new IllegalArgumentException("Invalid control frame");
+            copy.add(q);
+        }
+        controls = List.copyOf(copy);
+    }
+
+    PoseSample(Vec3 start, Quaterniondc base, Quaterniondc middle, Quaterniondc end, double stretch) {
+        this(start,List.of(base,middle,end),stretch);
+    }
+
+    static boolean validCount(int n) { return n == 3 || n == 5 || n == 9; }
+    Quaterniondc base() { return controls.getFirst(); }
+    Quaterniondc middle() { return controls.get(controls.size()/2); }
+    Quaterniondc end() { return controls.getLast(); }
+
+    // The small padding outside [0,1] continues the nearest arc for growth and model overhang.
+    Quaterniond sample(double u) {
+        int last = controls.size()-1;
+        double index = u*last;
+        int i = Math.clamp((int)Math.floor(index),0,last-1);
+        return new Quaterniond(controls.get(i)).slerp(controls.get(i+1),index-i);
     }
 
     boolean straight() {
-        // Absolute dot identifies equivalent q and -q. Allow half a degree of solver deflection.
-        return Math.abs(base.dot(middle)) > .99999048 && Math.abs(base.dot(end)) > .99999048;
+        for (var q : controls) if (Math.abs(base().dot(q)) <= .99999048) return false;
+        return true;
     }
 
     double yaw() {
-        var axis = end.transform(new Vector3d(1, 0, 0));
+        var axis = end().transform(new Vector3d(1, 0, 0));
         return Math.toDegrees(Math.atan2(-axis.z, axis.x));
     }
 
@@ -32,16 +55,21 @@ record PoseSample(Vec3 start, Quaterniondc base, Quaterniondc middle, Quaternion
         tag.putDouble("X",start.x);
         tag.putDouble("Y",start.y);
         tag.putDouble("Z",start.z);
-        put(tag,"A",base);
-        put(tag,"B",middle);
-        put(tag,"C",end);
+        tag.putInt("Frames",controls.size());
+        for (int i = 0; i < controls.size(); i++) put(tag,"K"+i,controls.get(i));
         tag.putDouble("Scale",stretch);
         return tag;
     }
 
     static PoseSample read(CompoundTag tag) {
-        return new PoseSample(new Vec3(tag.getDouble("X"),tag.getDouble("Y"),tag.getDouble("Z")),
-                get(tag,"A"),get(tag,"B"),get(tag,"C"),tag.getDouble("Scale"));
+        var start = new Vec3(tag.getDouble("X"),tag.getDouble("Y"),tag.getDouble("Z"));
+        if (!tag.contains("Frames")) // Early three-frame save
+            return new PoseSample(start,get(tag,"A"),get(tag,"B"),get(tag,"C"),tag.getDouble("Scale"));
+        int n = tag.getInt("Frames");
+        if (!validCount(n)) throw new IllegalArgumentException("Invalid stored control count");
+        var frames = new ArrayList<Quaterniondc>(n);
+        for (int i = 0; i < n; i++) frames.add(get(tag,"K"+i));
+        return new PoseSample(start,frames,tag.getDouble("Scale"));
     }
 
     private static void put(CompoundTag tag, String prefix, Quaterniondc q) {
@@ -57,10 +85,12 @@ record PoseSample(Vec3 start, Quaterniondc base, Quaterniondc middle, Quaternion
     }
 
     PoseSample interpolate(PoseSample other, double alpha) {
-        return new PoseSample(start.lerp(other.start, alpha),
-                new Quaterniond(base).slerp(other.base, alpha),
-                new Quaterniond(middle).slerp(other.middle, alpha),
-                new Quaterniond(end).slerp(other.end, alpha),
-                stretch + (other.stretch - stretch) * alpha);
+        int n = Math.max(controls.size(),other.controls.size());
+        var frames = new ArrayList<Quaterniondc>(n);
+        for (int i = 0; i < n; i++) {
+            double u = (double)i/(n-1);
+            frames.add(sample(u).slerp(other.sample(u),alpha));
+        }
+        return new PoseSample(start.lerp(other.start,alpha), frames, stretch + (other.stretch-stretch)*alpha);
     }
 }

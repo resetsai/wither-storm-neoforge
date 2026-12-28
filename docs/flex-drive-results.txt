@@ -1,0 +1,25 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTest 隔离末地 · 3/5/9 段物理控制与行波
+FLEX_WALK_VALIDATED traces=3 oldRejected=3 supported=accepted history=4
+FLEX_CONTROLS_CODEC legacy=3 active=3,5,9 sections=50
+FLEX_LIGHT source=15 adjacent=14 far=9 wall=0 glass=9 sky=15 slab=0 samples=3600
+MECH_OVERHANG directions=6 sweep=ok support=ok progressOnly=ok remove=ok
+FLEX_WALK_BLOCKED corner=blocked wall=blocked gap=blocked air=blocked rise=blocked
+FLEX_LIGHT_AO clear=1.0 corner=0.40000004 middle=0.75 diagonal=0/13
+FLEX_WAKE id=c08c4b6d-cb6a-4e0e-a919-c593205bf04d origin=9340, 176, 80 pose=0 tickets=4 wait=1 mass=514/307/168 controls=3
+FLEX_SHELL blocks=3 light=0/6/14 stoneDrops=3 placed=3 woodDrops=0
+FLEX_GRIP_LIFT ticks=12 rise=0.833153633831472 velocity=(-0.008203298993976205, 0.16979088853824464, 0.0) peakLoad=0.16617836883234546 count=5
+NATIVE_PATTERN moving=false grid=minecraft:the_end yawDelta=0.0 turn4=0.0 turn8=0.0 matched=18 rejected=8 overworldMatches=0
+NATIVE_PATTERN moving=true grid=minecraft:the_end yawDelta=9.507091054563658 turn4=1.1333413239379109 turn8=1.1334213023831743 matched=18 rejected=8 overworldMatches=0
+MECH_PISTON static+turn yaw=13.689311935407067 lanes=3->4,7->8 lid=open/blocked/open endpoints=ok movingSamples=32 collisionMismatches=0
+FLEX_REWEIGH id=c08c4b6d-cb6a-4e0e-a919-c593205bf04d origin=9340, 176, 80 pose=85 tickets=4 wait=1 mass=514/307/168 controls=5
+BUILD_RAIL moving=true builtYaw=22.49093805011315 rideDelta=12.001598318832928 crossings=2 corner=NW reload=ok power=off/on/off detector=off/on/off veto=ok support=protected drops=1+1+1
+BUILD_RAIL moving=false builtYaw=-0.0 rideDelta=0.0 crossings=2 corner=NW reload=ok power=off/on/off detector=off/on/off veto=ok support=protected drops=1+1+1
+FLEX_REWEIGH id=c08c4b6d-cb6a-4e0e-a919-c593205bf04d origin=9340, 176, 80 pose=216 tickets=4 wait=1 mass=514/307/168 controls=9
+FLEX_REWEIGH id=c08c4b6d-cb6a-4e0e-a919-c593205bf04d origin=9340, 176, 80 pose=440 tickets=4 wait=1 mass=514/307/168 controls=5
+FLEX_REWEIGH id=c08c4b6d-cb6a-4e0e-a919-c593205bf04d origin=9340, 176, 80 pose=561 tickets=4 wait=1 mass=514/307/168 controls=3
+FLEX_REWEIGH id=c08c4b6d-cb6a-4e0e-a919-c593205bf04d origin=9340, 176, 80 pose=624 tickets=4 wait=1 mass=514/307/168 controls=9
+FLEX_WAKE id=c08c4b6d-cb6a-4e0e-a919-c593205bf04d origin=9340, 176, 80 pose=975 tickets=4 wait=1 mass=514/307/168 controls=9
+FLEX_REWEIGH id=c08c4b6d-cb6a-4e0e-a919-c593205bf04d origin=9340, 176, 80 pose=1449 tickets=4 wait=1 mass=514/307/168 controls=3
+FLEX_CONTROLS counts=[3, 5, 9, 5, 3, 9, 3] samples=[3, 5, 9, 3] ticks=1480 peakStep=0.20395225880859869 z=-15.726799110366784..15.944896187994331 bow=5.024279815548212 chest=3 resumed=true
+All 50 required tests passed :)
+BUILD SUCCESSFUL in 38s

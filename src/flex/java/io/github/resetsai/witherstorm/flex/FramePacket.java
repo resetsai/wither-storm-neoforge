@@ -79,9 +79,8 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
         b.writeVarLong(revision);
         b.writeBoolean(arm);
         b.writeVec3(pose.start());
-        rotation(b,pose.base());
-        rotation(b,pose.middle());
-        rotation(b,pose.end());
+        b.writeByte(pose.controls().size());
+        for (var q : pose.controls()) rotation(b,q);
         b.writeDouble(pose.stretch());
         b.writeBoolean(cargo != null);
         if (cargo != null) {
@@ -101,7 +100,12 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
         if (!b.readBoolean()) return hide(id,version);
         long old = b.readVarLong()-1, revision = b.readVarLong();
         boolean arm = b.readBoolean();
-        var pose = new PoseSample(b.readVec3(),rotation(b),rotation(b),rotation(b),b.readDouble());
+        var start = b.readVec3();
+        int n = b.readUnsignedByte();
+        if (!PoseSample.validCount(n) || !arm && n != 3) throw new DecoderException("Invalid control count");
+        var controls = new ArrayList<Quaterniondc>(n);
+        for (int i = 0; i < n; i++) controls.add(rotation(b));
+        var pose = new PoseSample(start,controls,b.readDouble());
         Cargo cargo = null;
         if (b.readBoolean()) {
             cargo = new Cargo(b.readVarInt(),b.readUUID(),b.readVec3());

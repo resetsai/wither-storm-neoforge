@@ -25,7 +25,7 @@ public final class FlexEvents {
     public static final class ModEvents {
         @SubscribeEvent
         public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-            event.registrar("flex6")
+            event.registrar("flex7")
                     .playToClient(LandingPacket.TYPE, LandingPacket.CODEC,
                             (packet, ctx) -> Replica.landing(ctx.player().level(),packet.waiting()))
                     .playToClient(FramePacket.TYPE, FramePacket.CODEC,
@@ -76,6 +76,8 @@ public final class FlexEvents {
                 edit(c.getSource(),"extend",null,getInteger(c,"value")))));
         for (String action : new String[]{"status", "sleep", "wake", "grip", "drop"})
             command.then(literal(action).executes(c -> edit(c.getSource(), action, null, 0)));
+        command.then(literal("wave").then(argument("value",integer(0,22)).executes(c ->
+                edit(c.getSource(),"wave",null,getInteger(c,"value")))));
         command.then(literal("sway").then(argument("value",integer(0,120)).executes(c ->
                 edit(c.getSource(),"sway",null,getInteger(c,"value")))));
         for (String action : new String[]{"bend", "pitch", "shift"}) {

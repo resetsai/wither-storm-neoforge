@@ -32,6 +32,8 @@ final class FlexRig extends SavedData {
     private boolean fresh;
     private int bend, pitch, shift, sway;
     private double phase;
+    private int wave;
+    private double amplitude, wavePhase;
     private int extend;
     private double stretch = 1;
     private double angle, inclination, offset;
@@ -90,6 +92,9 @@ final class FlexRig extends SavedData {
         rig.pitch = Mth.clamp(tag.getInt("Pitch"), -pitch, pitch);
         rig.shift = Mth.clamp(tag.getInt("Shift"), -3, 3);
         rig.sway = Mth.clamp(tag.getInt("Sway"),0,yaw);
+        rig.wave = rig.arm ? Mth.clamp(tag.getInt("Wave"),0,22) : 0;
+        rig.amplitude = rig.arm ? Mth.clamp(tag.getDouble("Amplitude"),0,22) : 0;
+        rig.wavePhase = tag.getDouble("WavePhase");
         rig.phase = tag.getDouble("Phase");
         if (!Double.isFinite(rig.phase)) rig.phase = 0;
         rig.angle = Mth.clamp(tag.getDouble("Angle"), -yaw, yaw);
@@ -100,7 +105,7 @@ final class FlexRig extends SavedData {
             if (rig.lastSafe.start().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(rig.anchor)) > 64
                     || !Lattice.workshop(rig.lastSafe,rig.arm).safe()) throw new IllegalArgumentException("Invalid stored reference pose");
         }
-        if (!rig.installed || !Double.isFinite(rig.angle + rig.inclination + rig.offset + rig.stretch)) {
+        if (!rig.installed || !Double.isFinite(rig.angle + rig.inclination + rig.offset + rig.stretch + rig.amplitude + rig.wavePhase)) {
             rig.sleeping = true;
             rig.error = "未完成装配或存储异常，保留原始区块";
         }
@@ -124,6 +129,9 @@ final class FlexRig extends SavedData {
         tag.putInt("Pitch", pitch);
         tag.putInt("Shift", shift);
         tag.putInt("Sway",sway);
+        tag.putInt("Wave",wave);
+        tag.putDouble("Amplitude",amplitude);
+        tag.putDouble("WavePhase",wavePhase);
         tag.putDouble("Phase",phase);
         tag.putDouble("Angle", angle);
         tag.putDouble("Inclination", inclination);
@@ -140,10 +148,12 @@ final class FlexRig extends SavedData {
     BlockPos origin() { return origin; }
     long version() { return version; }
     PoseSample pose() { return pose; }
+    int controlCount() { return motor == null ? 0 : motor.count(); }
     ProjectedGrid projected() { return projected; }
     long revision() { return revision; }
     boolean active() { return !sleeping && projected != null && lease != null && links != null && (motor != null || !links.driveable()); }
     boolean ownsResources() { return lease != null || motor != null; }
+    double waveAmplitude() { return amplitude; }
     Object activation() { return lease; }
     String obstacle() { return obstacle; }
     boolean canRestore() { return installed && !sleeping && error == null; }
@@ -160,11 +170,16 @@ final class FlexRig extends SavedData {
             case "pitch" -> maxPitch();
             default -> Integer.MAX_VALUE;
         }) throw new IllegalStateException("当前结构角度上限为偏航 " + maxYaw() + "°、俯仰 " + maxPitch() + "°");
-        if (action.equals("bend") || action.equals("sway") || action.equals("pitch")) extend = 0;
+        if (action.equals("bend") || action.equals("sway") || action.equals("pitch")) extend = wave = 0;
         switch (action) {
             case "extend" -> {
                 extend = Mth.clamp(n,0,12);
-                if (extend > 0) sway = pitch = bend = 0;
+                if (extend > 0) wave = sway = pitch = bend = 0;
+            }
+            case "wave" -> {
+                if (!arm) throw new IllegalStateException("行波仅用于长臂");
+                wave = Mth.clamp(n,0,22);
+                extend = sway = pitch = bend = 0;
             }
             case "bend" -> {
                 sway = 0;
@@ -263,24 +278,38 @@ final class FlexRig extends SavedData {
             publish(world,previous,current);
             return;
         }
-        if (motor == null) {
-            motor = new SableMotor(world, anchor, angle, inclination, offset, arm, links);
-            LogUtils.getLogger().info("FLEX_{} id={} origin={} pose={} tickets={} wait={} mass={}/{}/{}",
-                    previous == null ? "WAKE" : "REWEIGH",id,origin.toShortString(),version,lease.size(),waiting,
-                    links.sectionMass(0),links.sectionMass(1),links.sectionMass(2));
-        }
         // Uncoil first. A new bend takes priority and retracts the existing material before turning.
         boolean retracted = stretch <= 1.000001;
-        if (sway > 0 && retracted) phase = (phase+Math.min(.035,(arm ? .36 : .75)/sway)) % (Math.PI*2);
+        boolean canTurn = retracted && amplitude == 0;
+        if (sway > 0 && canTurn) phase = (phase+Math.min(.035,(arm ? .36 : .75)/sway)) % (Math.PI*2);
         double speed = arm ? .38 : .8;
-        double destination = retracted ? (sway == 0 ? bend : sway*Math.sin(phase)) : 0;
+        double destination = canTurn ? (sway == 0 ? bend : sway*Math.sin(phase)) : 0;
         angle += Mth.clamp(destination - angle, -speed, speed);
-        inclination += Mth.clamp((retracted ? pitch : 0) - inclination, -.35, .35);
+        inclination += Mth.clamp((canTurn ? pitch : 0) - inclination, -.35, .35);
         offset += Mth.clamp(shift - offset, -.05, .05);
-        if (extend == 0 || lastSafe != null && Math.abs(angle) < .01 && Math.abs(inclination) < .01
-                && lastSafe.straight())
+        boolean centered = angle == 0 && inclination == 0;
+        double goal = centered && retracted ? wave : 0;
+        amplitude += Mth.clamp(goal-amplitude,-.13,.13);
+        if (amplitude > 0) {
+            double progress = goal == amplitude ? .17 : .06;
+            wavePhase = (wavePhase+Math.min(.025,progress/amplitude)) % (Math.PI*2);
+        } else wavePhase = 0;
+        if (extend == 0 || lastSafe != null && centered && amplitude == 0 && lastSafe.straight())
             stretch += Mth.clamp((1+.01*extend) - stretch,-.0025,.0025);
-        var proposed = motor.advance(angle, inclination, offset, stretch);
+        var target = new DriveShape(angle,inclination,amplitude,wavePhase);
+        int prior = motor != null ? motor.count() : lastSafe == null ? 3 : lastSafe.controls().size();
+        int n = target.resolution(arm,grip.holding(),prior);
+        if (motor != null && n != motor.count()) {
+            motor.close();
+            motor = null;
+        }
+        if (motor == null) {
+            motor = new SableMotor(world, anchor, target, offset, arm, n, links);
+            LogUtils.getLogger().info("FLEX_{} id={} origin={} pose={} tickets={} wait={} mass={}/{}/{} controls={}",
+                    previous == null ? "WAKE" : "REWEIGH",id,origin.toShortString(),version,lease.size(),waiting,
+                    links.sectionMass(0),links.sectionMass(1),links.sectionMass(2),n);
+        }
+        var proposed = motor.advance(target, offset, stretch);
         var candidate = Lattice.workshop(proposed,arm);
         if (from == null) Lattice.accept(null,candidate);
         else {
@@ -305,7 +334,7 @@ final class FlexRig extends SavedData {
             obstacle = denied;
             projected = from;
             pose = lastSafe;
-            if (++blockedTicks == 4 && denied.equals("形变预算")) sway = bend = pitch = 0;
+            if (++blockedTicks == 4 && denied.equals("形变预算")) wave = sway = bend = pitch = 0;
         }
         publish(world,previous,current);
     }
@@ -332,7 +361,7 @@ final class FlexRig extends SavedData {
         return String.format(Locale.ROOT, "%s · 工作区 %s · v%d · %s · %d 张票 · 实测偏航 %.2f°",
                 id, origin.toShortString(), version, error != null ? error : active() ? "运行" : sleeping ? "休眠" : "等待区块",
                 lease == null ? 0 : lease.size(), pose != null ? pose.yaw() : 0.0)
-                + (pose == null ? "" : String.format(Locale.ROOT," · 长度 %.1f%%",pose.stretch()*100))
+                + (pose == null ? "" : String.format(Locale.ROOT," · 长度 %.1f%% · %d 个物理控制段 · %d 个姿态样本 · 行波 %.1f°",pose.stretch()*100,controlCount(),pose.controls().size(),amplitude))
                 + (obstacle == null ? "" : " · 受阻 " + obstacle)
                 + (links == null ? "" : " · " + links.status()) + (arm ? " · " + grip.status() : "");
     }

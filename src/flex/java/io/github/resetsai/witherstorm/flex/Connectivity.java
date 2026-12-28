@@ -26,6 +26,7 @@ final class Connectivity {
     private final HashSet<BlockPos> bearings = new HashSet<>();
     private final HashMap<BlockPos, BlockPos> owners = new HashMap<>();
     private final int[] sectionMass = new int[3];
+    private final int[] fineMass = new int[5], contactMass = new int[9];
     private final BlockPos root;
     private final boolean connected;
     private int components;
@@ -62,7 +63,14 @@ final class Connectivity {
         connected = root != null && root.equals(anchor(arm ? 43 : 11));
         int step = arm ? 15 : 4;
         for (var cell : occupied) {
-            if (rooted(cell)) sectionMass[Math.clamp(cell.getX() / step, 0, 2)]++;
+            if (rooted(cell)) {
+                sectionMass[Math.clamp(cell.getX() / step, 0, 2)]++;
+                if (arm) {
+                    int column = Math.clamp(cell.getX(),0,43);
+                    fineMass[column*fineMass.length/44]++;
+                    contactMass[column*contactMass.length/44]++;
+                }
+            }
         }
     }
 
@@ -100,6 +108,14 @@ final class Connectivity {
     int supports() { return bearings.size(); }
     int components() { return components; }
     int sectionMass(int section) { return sectionMass[section]; }
+    int controlMass(int n,int index) {
+        return switch (n) {
+            case 3 -> sectionMass[index];
+            case 5 -> fineMass[index];
+            case 9 -> contactMass[index];
+            default -> throw new IllegalArgumentException("Invalid control count");
+        };
+    }
     int rootMass() { return sectionMass[0] + sectionMass[1] + sectionMass[2]; }
     BlockPos owner(BlockPos local) { return owners.get(local); }
     boolean rooted(BlockPos local) { return root != null && root.equals(owner(local)); }

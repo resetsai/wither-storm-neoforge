@@ -53,9 +53,7 @@ final class Lattice {
         Vec3[] steps = new Vec3[n-1];
         Quaterniond previous = null;
         for (int i = 0; i < n; i++) {
-            double u = (i + first) * 2.0 / length;
-            Quaterniond q = u < 1 ? new Quaterniond(pose.base()).slerp(pose.middle(), u)
-                    : new Quaterniond(pose.middle()).slerp(pose.end(), u-1);
+            Quaterniond q = pose.sample((i+first)/(double)length);
             up[i] = axis(q, 0, 1, 0);
             side[i] = axis(q, 0, 0, 1);
             if (previous != null) {
