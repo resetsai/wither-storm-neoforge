@@ -1,0 +1,54 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+origin 80 118 160
+cam 34 19 39 21 1 3
+wait 60
+/flex arm 80 118 160
+wait 105
+fov 43
+wait 8
+/gamerule sendCommandFeedback true
+/execute in witherstorm:workshop run fill 14 111 2 21 111 2 minecraft:rail[shape=east_west]
+/execute in witherstorm:workshop run fill 21 111 3 21 111 5 minecraft:rail[shape=north_south]
+/execute in witherstorm:workshop if block 21 111 2 minecraft:rail[shape=south_west] run flex status
+/execute in witherstorm:workshop run setblock 21 111 6 minecraft:polished_deepslate
+/execute in witherstorm:workshop run summon minecraft:minecart 14.5 111.0625 2.5
+wait 25
+cam 10.64 3.2 3.78 4.5 1.65 2.50
+fov 44
+wait 10
+shot cartempty
+/execute in witherstorm:workshop run summon minecraft:chest_minecart 16.5 111.0625 2.5 {Items:[{Slot:0b,id:"minecraft:redstone",count:11}]}
+wait 22
+shot cartpair
+/gamemode spectator
+/flex bend 70
+wait 260
+cam 9.86 3.18 2.45 4.7 1.53 2.2
+fov 57
+wait 26
+shot cartlane
+audit
+cam 10.83 3.86 1.39 9.7 1.5 3.52
+fov 71
+wait 12
+/execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data get entity @s Items
+/execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data get entity @s Pos
+/execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data merge entity @s {Motion:[0.35d,0d,0d]}
+wait 12
+shot cartentry
+wait 7
+shot cartexit
+wait 8
+shot cartemerge
+wait 12
+shot cartfinal
+/execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data get entity @s Pos
+/execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data get entity @s Items
+audit
+wait 10
+quit

@@ -1,0 +1,20 @@
+Minecraft 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
+集成服，工坊 16 111 2 半径 10 格内的唯一运输矿车
+[showcase] 99 shot cartempty
+[showcase] 124 shot cartlane
+[showcase] 141 /execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data get entity @s Items
+[System] [CHAT] Minecart with Chest has the following entity data: [{count: 11, Slot: 0b, id: "minecraft:redstone"}]
+[showcase] 142 /execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data get entity @s Pos
+[System] [CHAT] Minecart with Chest has the following entity data: [16.5d, 111.0625d, 2.5d]
+[showcase] 143 /execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data merge entity @s {Motion:[0.35d,0d,0d]}
+[System] [CHAT] Modified entity data of Minecart with Chest
+[showcase] 145 shot cartentry
+[showcase] 147 shot cartexit
+[showcase] 152 /execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data get entity @s Pos
+[System] [CHAT] Minecart with Chest has the following entity data: [21.5d, 111.0625d, 5.509999990463257d]
+[showcase] 153 /execute in witherstorm:workshop positioned 16 111 2 as @e[type=minecraft:chest_minecart,distance=..10,limit=1] run data get entity @s Items
+[System] [CHAT] Minecart with Chest has the following entity data: [{count: 11, Slot: 0b, id: "minecraft:redstone"}]
+FLEX_STATE step=21 status=79b135e4-a969-4b80-8b84-4e559aae1076 · 工作区 12, 110, 0 · v2284 · 运行 · 4 张票 · 实测偏航 70.00° · 长度 100.0% · 5 个物理控制段 · 5 个姿态样本 · 行波 0.0° · 质量 1000，承重格 965，根部质量 1000，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(113.84246640708363, 118.27090364700112, 139.30420485086333) growth=历史附着 0 格，禁生长 0 格
+GameTest 末地
+FLEX_CART age=19 yaw=13.692356442906254 plain=1 chest=1 hopper=0 curve=ok cargo=11
+All 58 required tests passed :)

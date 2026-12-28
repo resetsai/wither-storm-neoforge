@@ -18,6 +18,7 @@ final class Observers {
     }
 
     private final Set<ServerPlayer> watching = new HashSet<>();
+    private final CartBroadcast carts = new CartBroadcast();
     private CellGrid previous;
     private long revision;
 
@@ -39,6 +40,7 @@ final class Observers {
         }
         previous = rig.projected().cells;
         revision = rig.revision();
+        carts.publish(rig,world,watching);
     }
 
     void reset(FlexRig rig) {
@@ -46,6 +48,7 @@ final class Observers {
         for (var player : watching)
             if (!player.isRemoved() && !player.hasDisconnected()) send(player, hide);
         watching.clear();
+        carts.reset();
         previous = null;
     }
 }
