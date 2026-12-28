@@ -1,0 +1,120 @@
+# NeoForge 21.1.269, Sable 2.0.7, JDK 21, -Pflex runServer, 同一台隔离服、同一世界，无在线玩家。
+# 每次先按序列出实际控制台输入，再列日志。两个进程之间没有装配或重新投料。
+
+# serv4
+> list
+> flex status
+> forceload query
+> forceload add 64 96 143 191
+> forceload query 80 160
+> flex wake
+> flex status
+> execute in witherstorm:workshop run data get block 15 111 4 Items
+> execute in witherstorm:workshop run data get block 16 111 4 Items
+> execute in witherstorm:workshop run data get block 17 111 4 Items
+> execute in witherstorm:workshop run data get block 18 111 4 Items
+> execute in witherstorm:workshop run data get block 19 111 4 Items
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=false]
+> flex bend 46
+> execute in witherstorm:workshop run setblock 15 111 1 minecraft:lever[face=floor,facing=west,powered=true]
+> flex status
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=true]
+> execute in witherstorm:workshop run setblock 15 111 1 minecraft:lever[face=floor,facing=west,powered=false]
+> flex twist 16
+> flex status
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=false]
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+> save-all flush
+> stop
+FLEX_AUDIT_PREFLIGHT actualGameDirectory=true bind=loopback port=39362 auth=true whitelist=true udp=false world=flex-audit
+[17:29:58] Starting Minecraft server on 127.0.0.1:39362
+[17:29:58] Preparing level "flex-audit"
+[17:30:00] Done (1.383s)! For help, type "help"
+[17:30:01] Failed to request yggdrasil public key
+[17:30:12] There are 0 of a max of 2 players online:
+[17:30:12] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1620 · 休眠 · 0 张票 · 实测偏航 0.00° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:30:12] No force loaded chunks were found in Overworld
+[17:30:13] Marked 30 chunks in Overworld from [4, 6] to [8, 11] to be force loaded
+[17:30:19] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1620 · 等待区块 · 0 张票 · 实测偏航 0.00° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:30:20] FLEX_WAKE id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=1620 tickets=4 wait=8 mass=514/307/168 controls=9
+[17:30:29] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1811 · 运行 · 4 张票 · 实测偏航 -0.09° · 长度 100.0% · 9 个物理控制段 · 9 个姿态样本 · 行波 18.0° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:30:29] 15, 111, 4 has the following block data: []
+[17:30:29] 16, 111, 4 has the following block data: []
+[17:30:29] 17, 111, 4 has the following block data: []
+[17:30:29] 18, 111, 4 has the following block data: []
+[17:30:29] 19, 111, 4 has the following block data: []
+[17:30:29] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[17:30:29] Test passed
+[17:30:29] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1811 · 运行 · 4 张票 · 实测偏航 -0.09° · 长度 100.0% · 9 个物理控制段 · 9 个姿态样本 · 行波 18.0° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:30:29] Changed the block at 15, 111, 1
+[17:30:36] FLEX_REWEIGH id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=1949 tickets=4 wait=8 mass=514/307/168 controls=3
+[17:30:37] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1968 · 运行 · 4 张票 · 实测偏航 6.11° · 长度 100.0% · 3 个物理控制段 · 9 个姿态样本 · 行波 0.0° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:30:37] Test passed
+[17:30:37] Changed the block at 15, 111, 1
+[17:30:37] 扭转期间请关闭行波与摆动，偏航限 ±32°，俯仰限 ±12°。请等各轴回到范围内再试
+[17:30:41] FLEX_REWEIGH id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=2034 tickets=4 wait=8 mass=514/307/168 controls=5
+[17:30:45] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v2126 · 运行 · 4 张票 · 实测偏航 46.00° · 长度 100.0% · 5 个物理控制段 · 5 个姿态样本 · 行波 0.0° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:30:45] Test passed
+[17:30:45] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[17:30:45] ThreadedAnvilChunkStorage: All dimensions are saved
+[17:30:45] Saved the game
+[17:30:45] FLEX_RELEASE id=166e8361-130c-4888-9b24-01e9adc1c24f pose=2127 ticketsRemoved=4 handles=0
+[17:30:45] Stopping server
+[17:30:45] ThreadedAnvilChunkStorage: All dimensions are saved
+BUILD SUCCESSFUL in 1m 10s
+
+# serv5
+> list
+> flex status
+> forceload query 80 160
+> execute in witherstorm:workshop run data get block 15 111 4 Items
+> execute in witherstorm:workshop run data get block 16 111 4 Items
+> execute in witherstorm:workshop run data get block 17 111 4 Items
+> execute in witherstorm:workshop run data get block 18 111 4 Items
+> execute in witherstorm:workshop run data get block 19 111 4 Items
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=false]
+> flex bend 22
+> flex status
+> flex twist 16
+> flex status
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+> flex sleep
+> forceload remove 64 96 143 191
+> forceload query
+> flex status
+> save-all flush
+> stop
+FLEX_AUDIT_PREFLIGHT actualGameDirectory=true bind=loopback port=39362 auth=true whitelist=true udp=false world=flex-audit
+[17:33:40] Starting Minecraft server on 127.0.0.1:39362
+[17:33:40] Preparing level "flex-audit"
+[17:33:41] Failed to request yggdrasil public key
+[17:33:42] Done (2.257s)! For help, type "help"
+[17:33:43] FLEX_WAKE id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=2127 tickets=4 wait=11 mass=514/307/168 controls=5
+[17:34:03] There are 0 of a max of 2 players online:
+[17:34:03] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v2526 · 运行 · 4 张票 · 实测偏航 46.00° · 长度 100.0% · 5 个物理控制段 · 5 个姿态样本 · 行波 0.0° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:34:03] 15, 111, 4 has the following block data: []
+[17:34:03] 16, 111, 4 has the following block data: []
+[17:34:03] 17, 111, 4 has the following block data: []
+[17:34:03] 18, 111, 4 has the following block data: []
+[17:34:03] 19, 111, 4 has the following block data: []
+[17:34:03] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[17:34:03] Test passed
+[17:34:03] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v2526 · 运行 · 4 张票 · 实测偏航 46.00° · 长度 100.0% · 5 个物理控制段 · 5 个姿态样本 · 行波 0.0° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:34:06] FLEX_REWEIGH id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=2583 tickets=4 wait=11 mass=514/307/168 controls=3
+[17:34:27] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v3001 · 运行 · 4 张票 · 实测偏航 22.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:34:27] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v3001 · 运行 · 4 张票 · 实测偏航 22.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 实测扭转 -0.02°，目标 16° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:34:27] FLEX_REWEIGH id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=3001 tickets=4 wait=11 mass=514/307/168 controls=5
+[17:34:40] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v3268 · 运行 · 4 张票 · 实测偏航 22.00° · 长度 100.0% · 5 个物理控制段 · 5 个姿态样本 · 行波 0.0° · 实测扭转 15.90°，目标 16° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:34:40] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[17:34:40] FLEX_RELEASE id=166e8361-130c-4888-9b24-01e9adc1c24f pose=3268 ticketsRemoved=4 handles=0
+[17:34:40] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v3268 · 休眠 · 0 张票 · 实测偏航 0.00° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:34:40] Unmarked 30 chunks in Overworld from [4, 6] to [8, 11] for force loading
+[17:34:40] No force loaded chunks were found in Overworld
+[17:34:40] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v3268 · 休眠 · 0 张票 · 实测偏航 0.00° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭
+[17:34:41] ThreadedAnvilChunkStorage: All dimensions are saved
+[17:34:41] Saved the game
+[17:34:41] Stopping server
+[17:34:41] ThreadedAnvilChunkStorage: All dimensions are saved
+BUILD SUCCESSFUL in 1m 38s

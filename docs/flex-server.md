@@ -2,6 +2,16 @@
 
 **同一个隔离专用服完成了两次启动和正常停服。** [控制台记录](flex-server-results.txt)中，989 格长臂重开后沿用同一 UUID、工坊原点和姿态版本。五个漏斗均空，箱内仍有三颗钻石。两次都没有玩家在线。服主明确接受许可并只授权这一个测试实例，许可文件仅写在该实例的 `run/flex-server` 目录。
 
+另见[旧登记保护与同服更新](flex-migration.md)。在这两次启动之后，同世界又完成两次新构建的进程级恢复。
+
+## 本地开发服的监听设置
+
+ModDevGradle 2.0.152 的 `RunGameTask.exec()` 在 `doFirst` 之后用 `gameDirectory` 重设工作目录。只检查 `JavaExec.workingDir` 会验证错误的配置。开发 JVM 缺省的 `online-mode` 是 false。一轮准备试验由此启动了默认新世界，短时监听所有接口的 25565 端口。发现后已停服，日志无玩家接入，未加载目标旧档。这次失败不计入上面的同世界复测。
+
+[开发服预检](../gradle/flex-server.gradle)直接读取任务的 `gameDirectory`。首次运行 `-Pflex runServer` 时，缺失配置会以仅回环、在线认证、白名单、关闭远程控制和查询的设置创建，本机测试的全新 Sable 配置同时关闭额外 UDP。预检不写 EULA，不改已有配置。旧配置的空监听地址、通配地址及关闭在线认证都会在启动前报错。已有 Sable 配置请按下表核对。普通发布 JAR、GameTest 和集成服不执行这段 Gradle 代码。
+
+使用不启动任何 Minecraft 进程的临时 Gradle 任务复查过新目录、通配地址和显式关闭认证三组配置。只有新目录通过，另外两组保持原文件逐字节不变。随后用真实任务的最终目录和本机 TCP 监听再做了一轮交叉核对。测试服停止后，两个涉及的端口都没有监听。
+
 ## 专用服实测
 
 使用与下方普通包相同的独立源码快照，通过 NeoForge 的 `-Pflex runServer` 开发类路径启动。[build.gradle](../build.gradle) 已指定 `--nogui` 和独立工作目录。两个 JVM 先后加载同一份全新测试世界 `flex-audit`，都在控制台执行 `save-all flush`、`stop`，两次进程退出码均为 0。最终服务器已关闭。

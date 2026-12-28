@@ -38,6 +38,7 @@ if (legacy) {
     if (lab) sourceSets.main.java.srcDir("src/legacy/lab")
 }
 if (createLab) apply from: "gradle/create-lab.gradle"
+if (flex && !createLab) apply from: "gradle/flex-server.gradle"
 if (!legacy || lab) apply from: "gradle/sable-lab.gradle"
 if (lab) {
     sourceSets.main.java.srcDir("src/sableLab/java")

@@ -1,0 +1,11 @@
+# migration-old
+MIGRATE_BASE unsupported=null mappingOverwritten=true plotsUnchanged=true wrongOrigin=0, 0, 0
+# migration-guard
+MIGRATE_GUARD type=future cachedNull=true denied=true unchanged=true
+MIGRATE_GUARD type=wrongOrigin cachedNull=true denied=true unchanged=true
+MIGRATE_GUARD type=truncated cachedNull=true denied=true unchanged=true
+# gtjoined9
+MIGRATE_FILES isolated=true unknown=preserved wrongAddress=rejected valid=reopened
+MIGRATE_V1 arm=false version=921 yaw=14.997149796657634 chest=7+3 sameBlockEntity=true savedTwice=true
+MIGRATE_V1 arm=true version=921 yaw=14.996757377670672 chest=7+3 sameBlockEntity=true savedTwice=true
+All 104 required tests passed :)

@@ -1,0 +1,39 @@
+// RunGameTask.exec() resets workingDir from gameDirectory after doFirst.
+// Read the same directory the child JVM will use. Never modify an existing
+// configuration or accept the EULA for someone running a checkout.
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
+
+tasks.matching { it.name == "runServer" }.configureEach {
+    doFirst { task ->
+        def directory = task.gameDirectory.get().asFile.toPath()
+        def settings = directory.resolve("server.properties")
+        if (Files.notExists(settings, LinkOption.NOFOLLOW_LINKS)) {
+            Files.createDirectories(directory)
+            Files.writeString(settings, """server-ip=127.0.0.1
+online-mode=true
+enforce-secure-profile=true
+white-list=true
+enable-query=false
+enable-rcon=false
+enable-status=false
+""", StandardOpenOption.CREATE_NEW)
+        }
+        def props = new Properties()
+        settings.toFile().withInputStream { stream -> props.load(stream) }
+        def host = props.getProperty("server-ip", "").trim()
+        // In the development JVM, missing online-mode defaults to false.
+        if (host in ["", "0.0.0.0", "::", "[::]"] || !props.getProperty("online-mode", "false").equalsIgnoreCase("true"))
+            throw new GradleException("请在 ${settings} 明确指定开发服监听地址（本机用 127.0.0.1）和 online-mode=true。未启动服务。")
+        if (host in ["127.0.0.1", "::1", "[::1]", "localhost"]) {
+            def sable = directory.resolve("config/sable-common.toml")
+            if (Files.notExists(sable, LinkOption.NOFOLLOW_LINKS)) {
+                Files.createDirectories(sable.parent)
+                Files.writeString(sable, "disable_udp_pipeline = true\nattempt_udp_networking = false\n", StandardOpenOption.CREATE_NEW)
+            }
+        }
+        task.logger.lifecycle("Flexible development server preflight: gameDirectory={} bind={} online-mode=true",
+                directory, host)
+    }
+}

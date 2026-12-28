@@ -1,6 +1,9 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -10,6 +13,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
 /** Server-owned registry for the first single assembly. Persistent addresses, disposable runtime. */
@@ -75,7 +79,7 @@ final class FlexRig extends SavedData {
     static FlexRig build(ServerLevel world, BlockPos anchor, boolean arm) {
         if (world.getServer().overworld() != world || world.getServer().getLevel(Workshop.KEY) == null)
             throw new IllegalStateException("请在主世界创建，确认工作区维度可用");
-        if (find(world) != null) throw new IllegalStateException("已有结构，不能覆盖原有方块");
+        requireVacant(find(world),world.getServer().getWorldPath(LevelResource.ROOT).resolve("data"));
         Workshop.requireClear(world, anchor, arm);
         var rig = new FlexRig(UUID.randomUUID(), anchor, Workshop.ORIGIN, arm);
         world.getDataStorage().set(FILE, rig);
@@ -83,8 +87,17 @@ final class FlexRig extends SavedData {
         return rig;
     }
 
+    static void requireVacant(FlexRig current, Path directory) {
+        if (current != null) throw new IllegalStateException("已有结构，不能覆盖原有方块");
+        // DimensionDataStorage also caches null after a failed read. Only a proven
+        // absence permits a new registration, before any tickets or blocks are touched.
+        if (!Files.notExists(directory.resolve(FILE+".dat"), LinkOption.NOFOLLOW_LINKS))
+            throw new IllegalStateException("结构登记文件已存在或无法访问，拒绝覆盖。请停服备份并核对版本及日志");
+    }
+
     static FlexRig read(CompoundTag tag, HolderLookup.Provider access) {
-        if (tag.getInt("Format") != 1 || !tag.hasUUID("Id") || !tag.contains("Origin") || !tag.contains("Anchor"))
+        if (!tag.contains("Format",Tag.TAG_INT) || tag.getInt("Format") != 1 || !tag.hasUUID("Id")
+                || !tag.contains("Origin",Tag.TAG_LONG) || !tag.contains("Anchor",Tag.TAG_LONG))
             throw new IllegalArgumentException("Invalid flexible structure header");
         var rig = new FlexRig(tag.getUUID("Id"), BlockPos.of(tag.getLong("Anchor")), BlockPos.of(tag.getLong("Origin")),tag.getBoolean("Arm"));
         rig.travel.read(tag);
