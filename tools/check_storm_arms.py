@@ -26,7 +26,9 @@ def main():
     parser.add_argument("--reject-fold", action="store_true", help="fail on an inverted sample")
     parser.add_argument("--lanes", action="store_true", help="survey offset cues and resample tight crossings")
     parser.add_argument("--strict", action="store_true", help="fail on either inversion or overlap")
+    parser.add_argument("--grips", action="store_true", help="also check all thirteen grip surfaces in every detail tier")
     args = parser.parse_args()
+    grips = vars(args).pop("grips")
     pkg = "io.github.resetsai.witherstorm.flex"
     package = Path("java", *pkg.split("."))
     directory = root / "src/flex" / package
@@ -34,6 +36,8 @@ def main():
                for n in ("StormFrame", "StormRig", "StormDesign", "StormScore", "ArmPath", "ArmReach")]
     sources += [directory / "volume" / f"{n}.java" for n in ("StormVolume", "SvolMetadata", "SvolIndex")]
     sources.append(root / "tools/StormArmAudit.java")
+    if grips:
+        sources.extend([directory / "skin/VolumeSurface.java", root / "tools/benchmarks/StormGripSurface.java"])
     libraries = [dependency("org.joml", "joml", "1.10.5"), dependency("com.google.code.gson", "gson", "2.10.1")]
     with tempfile.TemporaryDirectory(prefix="storm-arms-") as out:
         subprocess.run(["javac", "--release", "21", "-Xlint:all", "-sourcepath", root / "src/flex/java", "-cp", os.pathsep.join(libraries),
@@ -42,6 +46,8 @@ def main():
         options = ["--" + name.replace("_", "-") for name, enabled in vars(args).items() if enabled is True]
         subprocess.run(["java", "-Xmx512m", "-cp", cp, pkg + ".motion.StormArmAudit", args.data, *options],
                        check=True)
+        if grips:
+            subprocess.run(["java", "-Xmx512m", "-cp", cp, pkg + ".motion.StormGripSurface", args.data], check=True)
 
 
 if __name__ == "__main__":

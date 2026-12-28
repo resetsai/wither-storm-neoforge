@@ -138,6 +138,54 @@ public final class VolumeSurface {
         }
         // 18 x 18 x 18 in the authored internal chamber.
         refine(new int[]{-9,378,-9,9,396,9},4,true);
+
+        // A tip can meet one world block even at 1:1. Keep the original cells and bindings
+        // around all thirteen material endpoints, independently of camera distance and tier.
+        int first=windows.size();
+        for (var arm:rig.arms()) {
+            var p=model.groups().get(arm.group()).path().getLast();
+            int r=(int)Math.ceil(arm.radius(arm.last())*2)+2;
+            int[] region={p.x()-r,p.y()-r,p.z()-r,p.x()+r+1,p.y()+r+1,p.z()+r+1};
+            // The final span of each hanging arm is thinner than a distant voxel.
+            // Carry the transition back along its actual tangent, out of the contact view.
+            if (arm.group()<10) {
+                var a=arm.point(arm.last()-1);
+                var b=arm.point(arm.last());
+                double u=Math.min(1,((arm.group()<4?8:3)*arm.radius(arm.last())+8)/arm.segment(arm.last()));
+                for (int d=0;d<3;d++) {
+                    int q=(int)Math.floor(b.get(d)+u*(a.get(d)-b.get(d)));
+                    region[d]=Math.min(region[d],q-r);
+                    region[d+3]=Math.max(region[d+3],q+r+1);
+                }
+            }
+            for (int d=0;d<3;d++) {
+                // Leave room for the original one-cell air halo at the model boundary.
+                region[d]=Math.max(region[d],axes[d].edge[1]);
+                region[d+3]=Math.min(region[d+3],axes[d].edge[axes[d].centers.length-1]);
+            }
+            refine(region,0,true);
+            mergeTips(first);
+        }
+    }
+
+    // Neighbouring wrists can share coarse cells. Share a raster and halo too, but keep
+    // the masks separate so a gap between the tips retains its original coarse samples.
+    private void mergeTips(int first) {
+        var b=windows.removeLast();
+        for (int i=first;i<windows.size();) {
+            var a=windows.get(i);
+            if (a.x1()<b.x0() || b.x1()<a.x0() || a.y1()<b.y0() || b.y1()<a.y0()
+                    || a.z1()<b.z0() || b.z1()<a.z0()) {
+                i++;
+                continue;
+            }
+            b=new Bounds(Math.min(a.x0(),b.x0()),Math.min(a.y0(),b.y0()),Math.min(a.z0(),b.z0()),
+                    Math.max(a.x1(),b.x1()),Math.max(a.y1(),b.y1()),Math.max(a.z1(),b.z1()));
+            if (b.volume()>24000000) throw new IllegalStateException("Model needs new tip windows");
+            windows.remove(i);
+            i=first;
+        }
+        windows.add(b);
     }
 
     private void refine(int[] p,int padding,boolean full) {
