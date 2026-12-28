@@ -9,9 +9,11 @@ final class StormHeart {
     private static final float[] WIDTH={9.8f,7.8f,6.1f,4.9f,3.9f,3.1f,2.45f,1.95f,1.55f,1.23f,1,.80f,.58f};
     private static final float[] OPACITY={.019f,.027f,.043f,.061f,.085f,.115f,.135f,.16f,.19f,.32f,.58f,.78f,.89f};
     private static final int[] TINT={0x9817fc,0xac15ff,0xd229ff,0xdf35ff,0xfa44ff,0xff51f4,0xff5bec,
-            0xff6cee,0xff81f4,0xffabfa,0xffdeff,0xfff0ff,0xfff8ff};
+            0xff6cee,0xff81f4,0xf7a2ff,0xfad3ff,0xfde9ff,0xfff0ff};
     private static final float[] STOPS={0,.0007f,.002f,.006f,.015f,.033f,.072f,.14f,.28f,.48f,.72f,.91f,1};
     static final int MAX_VERTICES=4*(STOPS.length-1)*SIDES*WIDTH.length;
+    private final int[] rgba=new int[2*SIDES];
+    private final float[] depth=new float[SIDES];
     private final Vector3f[] rings=new Vector3f[SIDES*2];
     private final float[] x=new float[SIDES],y=new float[SIDES];
     StormHeart() {
@@ -43,12 +45,21 @@ final class StormHeart {
         float strength=smooth((beam.power()-.10f)*1.95f);
         if (strength<=.001f) return;
         for (int layer=0;layer<WIDTH.length;layer++) {
-            float ratio=WIDTH[layer];
+            float ratio=WIDTH[layer]*(.692f+.296f*smooth((WIDTH[layer]-1.05f)/5.5f));
             float visibility=along>0 && along<length
                     ?.025f+.975f*smooth((radius/here-.64f)/(ratio*1.35f+.5f)):1;
             float weight=visibility*strength*OPACITY[layer];
             if (weight<.002f) continue;
-            int first=0,second=SIDES,prev=0;
+            // The optical chord vanishes at tangency. Sampling that factor
+            // around each shell suppresses visible concentric steps.
+            double station=ratio*here;
+            for (int i=0;i<SIDES;i++) {
+                double d=p*x[i]+q*y[i];
+                double length2=p*p+q*q+station*(station+2*d);
+                float factor=(float)Math.min(1,Math.abs(d+station)/Math.sqrt(Math.max(length2,1.e-6)));
+                depth[i]=factor*(.44f+.56f*factor);
+            }
+            int first=0,second=SIDES;
             for (float t:STOPS) {
                 float z=t*length;
                 float r=ratio*(start+z*slope);
@@ -56,21 +67,21 @@ final class StormHeart {
                 float fade=1-smooth((t-.72f)/.28f);
                 float flow=.94f+.06f*(float)Math.sin(beam.phase()*6+Math.log1p(t*30)*4+layer*.21);
                 float intensity=weight*rise*fade*flow;
-                int color=TINT[layer]|Math.clamp(Math.round(255*intensity),0,255)<<24;
+
                 for (int i=0;i<SIDES;i++) {
+                    rgba[first+i]=TINT[layer]|Math.clamp(Math.round(255*intensity*depth[i]),0,255)<<24;
                     var v=rings[first+i].set(x[i]*r,y[i]*r,z);
                     StormDepth.project(project,m.transformPosition(v));
                 }
-                if (t>0 && ((color|prev)>>>24)>0) for (int i=0;i<SIDES;i++) {
+                if (t>0) for (int i=0;i<SIDES;i++) {
                     int j=(i+1)%SIDES;
-                    point(writer,rings[second+i],prev);
-                    point(writer,rings[second+j],prev);
-                    point(writer,rings[first+j],color);
-                    point(writer,rings[first+i],color);
+                    point(writer,rings[second+i],rgba[second+i]);
+                    point(writer,rings[second+j],rgba[second+j]);
+                    point(writer,rings[first+j],rgba[first+j]);
+                    point(writer,rings[first+i],rgba[first+i]);
                 }
                 second=first;
                 first=SIDES-first;
-                prev=color;
             }
         }
     }

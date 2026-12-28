@@ -93,6 +93,47 @@ public final class StormLightBench {
                 probe.count/1000,probe.count/1000*16,probe.hash,ms);
     }
 
+    // Track the two centre vertices of every tapered stroke in the actual
+    // stock path. A wrapped stroke may travel outward only while invisible.
+    private static void streams(StormRig rig) {
+        var shell=new StormLightRings();
+        var p=new Matrix4f();
+        var f=rig.frame(sample(91,new Cue(Beat.PULL,0,1,1,-7,-1,125)));
+        var beam=StormLightShape.sample(f,1,5200,false,1,p,0,0,0,false);
+        var vertices=new float[StormLightRings.MAX_VERTICES];
+        var alpha=new int[vertices.length];
+        var cursor=new int[1];
+        var previous=new float[53];
+        var prior=new int[53];
+        int moving=0,wrapped=0;
+        for (int tick=0;tick<=320;tick++) {
+            cursor[0]=0;
+            var pulse=new StormLightShape(p,5200,beam.aperture(),beam.spread(),false,beam.power(),
+                    (float)(tick*Math.PI/160),beam.turns(),0,beam.mouth());
+            shell.draw(pulse,p,5200,(x,y,z,rgba)->{
+                vertices[cursor[0]]=z;
+                alpha[cursor[0]++]=rgba>>>24;
+            });
+            for (int i=0;i<53;i++) {
+                int start=cursor[0]-8*(53-i);
+                float mid=vertices[start+2];
+                int level=alpha[start+2];
+                require(mid>=0 && mid<=5200 && alpha[start]==0 && alpha[start+7]==0,"Invalid stroke");
+                if (tick>0 && mid>previous[i]) {
+                    require(level<=4 && prior[i]<=4,"Visible wrap");
+                    wrapped++;
+                } else if (tick>0 && level>5 && prior[i]>5) {
+                    require(mid<previous[i],"Outward stroke");
+                    moving++;
+                }
+                previous[i]=mid;
+                prior[i]=level;
+            }
+        }
+        require(moving>15000 && wrapped>=104 && wrapped<=106,"Incomplete flow cycle");
+        System.out.printf("STORM_INFLOW activeSteps=%d invisibleWraps=%d%n",moving,wrapped);
+    }
+
     private static void frustum(StormRig rig) {
         var random=new java.util.Random(24071);
         var rings=new StormLightRings();
@@ -170,6 +211,7 @@ public final class StormLightBench {
         stockDepth();
         stockMesh(rig);
         narrow(rig);
+        streams(rig);
         frustum(rig);
         inspect(rig.rest(),1,1,1,true);
         for (int h=0;h<3;h++) for (var beat:new Beat[]{Beat.PULL,Beat.SWEEP}) {

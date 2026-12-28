@@ -93,7 +93,7 @@ void main() {
         float boost=Flow.w*(1.0-smoothstep(.89*bound,bound,t));
         // Detailed fibres travel on the two interior skins. Other layers
         // supply body, occlusion and rim. No ray-march or per-frame textures.
-        float rolling=.31,weight=.26,line=0.,grain=0.;
+        float rolling=.31,weight=.26,line=0.,grain=0.,needle=0.;
         if (layer==1 || layer==3 || Optics>3.5) {
             float angle=atan(tube.y,tube.x+1e-8);
             float along=log(1.0+12.0*t)*(TAU*Flow.z/log(13.0));
@@ -106,6 +106,18 @@ void main() {
             weight=mix(.22,.27*fluting+.52*rolling+.33*knot*ribs,detail);
             float rr=ribs*ribs;
             line=rr*rr*rr*(.62*rolling+.38*knot)*detail;
+            if (Bright>.5) {
+                // Inward motion in log distance keeps apparent motion
+                // readable both near the eye and far from the emitter.
+                float thread=crest(27.0*n+phase-.044*along);
+                float lanes=crest(19.0*n-.078*along-2.0*phase);
+                float slip=crest(2.4*along+phase*(layer==1?21.0:29.0)+5.0*n);
+                float resolution=1.0-smoothstep(.52,2.1,fwidth(n)*23.);
+                thread*=thread; thread*=thread; thread*=thread;
+                lanes*=lanes; lanes*=lanes; lanes*=lanes;
+                slip*=slip; slip*=slip;
+                needle=detail*resolution*(thread*(.22+.78*rolling)+lanes*slip*.8);
+            }
             if (layer==1 || layer==3) grain=spark(n,along,phase,skin);
         }
         float focus=1.0-smoothstep(.007,.15,t);
@@ -136,7 +148,17 @@ void main() {
         alpha=mix(source*pearl,alpha,on)*(1.-front*(.28+.18*line));
         alpha*=1.0-smoothstep(.66,1.0,t);
         alpha*=.50+.50*smoothstep(0.0,Beam.y*2.7,length(toEye));
-        if (Bright>.5) alpha=.155*alpha+.133*grain+.060*line;
+        if (Bright>.5) {
+            // Restore the middle field more than the rim. Optical depth
+            // composes across both sides of each translucent layer.
+            float band=layer==0?.33:layer==1?.58:layer==2?.70:layer==3?.62:.44;
+            float medium=1.-pow(max(.002,1.-alpha),band);
+            vec3 tint=mix(vec3(.47,.043,.92),vec3(.79,.115,.96),.67*rolling+.33*focus);
+            color=mix(color,tint,.37*on);
+            color=mix(color,vec3(.77,.44,1.),min(.95,1.5*needle+.6*grain));
+            alpha=medium+(.275*grain+.132*line+.24*needle)*on*(1.-.75*front)
+                    *(1.-smoothstep(.72,1.,t));
+        }
     }
     fragColor=vec4(color,clamp(alpha*Flow.x,0.0,1.0));
 }

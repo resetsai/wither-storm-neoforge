@@ -8,8 +8,9 @@ final class StormLightRings {
     static final int SIDES=StormMouth.SIDES;
     private static final float[] STOPS={0,.008f,.016f,.033f,.061f,.11f,.175f,.275f,.48f,.72f,1};
     private static final int[] ROOT={0x502580,0x8c15ca,0xd837f8,0xffcbff};
+    private static final float[] FIELD={.31f,.68f,.78f,.69f,.56f};
     private static final float[] LIGHT={.08f,.48f,.53f,.41f};
-    private static final int FIBRES=17;
+    private static final int FIBRES=53;
     static final int MAX_VERTICES=4*(SIDES*5*(STOPS.length+1)+4096+2*FIBRES+1);
 
     interface Sink { void vertex(float x,float y,float z,int color); }
@@ -50,6 +51,10 @@ final class StormLightRings {
         var m=beam.mouth();
         boolean rim=!"RIMLESS".equals(System.getProperty("witherstorm.optics"));
         boolean broad="BROAD".equals(System.getProperty("witherstorm.optics"));
+        var camera=beam.modelView();
+        float px=camera.m30()*camera.m00()+camera.m31()*camera.m01()+camera.m32()*camera.m02();
+        float py=camera.m30()*camera.m10()+camera.m31()*camera.m11()+camera.m32()*camera.m12();
+        float range=Math.max(.001f,(float)Math.hypot(px,py));
         float aperture=beam.aperture(),slope=beam.spread()/beam.length();
         float scale=aperture/m.radii[0];
         for (var patch:m.patches) {
@@ -90,9 +95,18 @@ final class StormLightRings {
                     float pulse=.5f+.5f*(float)Math.cos(flow+(src.y()*1.3f+src.x()*.72f)/norm);
                     float rib=.5f+.5f*(float)Math.sin(i*(float)(6*Math.PI/SIDES)+beam.phase());
                     float alpha=beam.power()*fade*(.031f+.046f*rib+.122f*pulse*pulse+.067f*lift);
-                    if (!broad) alpha*=.165f;
+                    if (!broad) {
+                        float facing=Math.min(1,Math.abs((px*src.x()+py*src.y())/norm+aperture*m.ratio(layer))/range);
+                        float lamina=FIELD[layer]*(.27f+.73f*facing);
+                        // Optical depth and two-sided coverage both contribute.
+                        alpha*=lamina*(1+.5f*(1-lamina)*alpha);
+                    }
                     int r=(int)(98+20*layer+24*pulse);
                     int g=(int)(18+30*pulse+(layer==0?47:0));
+                    if (!broad && layer>0) {
+                        r=(int)(r*.8f+31+14*rib);
+                        g+=9;
+                    }
                     rgba[k]=slot==0 ? tint(ROOT[Math.min(3,layer)],beam.power()*(layer==0?.014f:.128f))
                         : tint(r,g,251,alpha);
                 }
@@ -116,21 +130,30 @@ final class StormLightRings {
     // Narrow, pointed ribbons with distinct inward velocities. Zero opacity at
     // both ends of a cycle avoids pop-in at the far and near apertures.
     private void fibres(StormLightShape beam,Matrix4fc p,Sink sink,float length) {
-        for (int i=0;i<FIBRES;i++) {
+        String style=System.getProperty("witherstorm.optics");
+        int count="BROAD".equals(style)?17:FIBRES;
+        for (int i=0;i<count;i++) {
+            boolean trace=i>=17;
+            boolean mote=i>=35;
             double phase=beam.phase();
             double q=i*.61803398875-(1+i%3)*phase/(Math.PI*2);
             q-=Math.floor(q);
             float alpha=(float)Math.sin(q*Math.PI)*.34f*beam.power();
             float t=(float)(.029+.76*q*q),span=.012f+.19f*t;
+            if (trace) {
+                t=(float)(.002+.81*q*q);
+                span=mote?.00055f+.018f*t:.004f+.138f*t;
+                alpha*=mote?1.16f:.72f;
+            }
             double theta=i*2.4006+.5*Math.sin(phase+i);
             float x=(float)Math.cos(theta),y=(float)Math.sin(theta);
             float depth=.31f+.16f*(i%4);
             for (int j=0;j<8;j++) {
                 int k=j/4+((j%4)>=2 ? 1:0);
-                float z=(t+(k-1)*span)*length;
+                float z=Math.max(0,t+(k-1)*span)*length;
                 float r=beam.aperture()+beam.spread()*z/beam.length();
-                float w=r*(j%4==0 || j%4==3?-.012f:.012f);
-                point(beam,p,sink,r*x*depth+w*y,r*y*depth-w*x,z,tint(255,172,255,k==1?alpha:0));
+                float w=r*(j%4==0 || j%4==3?-1:1)*(trace?.007f:.012f);
+                point(beam,p,sink,r*x*depth+w*y,r*y*depth-w*x,z,tint(trace?189:255,trace?120:172,255,k==1?alpha:0));
             }
         }
     }
