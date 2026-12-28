@@ -32,7 +32,10 @@ public final class FlexBodies {
             return Vec3.ZERO;
         if (!(e instanceof Player || e instanceof ItemEntity || e instanceof ExperienceOrb) || vanilla.lengthSqr() == 0)
             return vanilla;
-        var grid = view(e);
+        return collide(e,vanilla,view(e));
+    }
+
+    static Vec3 collide(Entity e, Vec3 vanilla, ProjectedGrid grid) {
         if (grid == null || !grid.bounds.intersects(e.getBoundingBox().expandTowards(vanilla).inflate(.01))) return vanilla;
         var body = e.getBoundingBox();
         var motion = new SurfaceMotion(grid);
@@ -108,23 +111,51 @@ public final class FlexBodies {
         if (!p.level().isClientSide || !p.isLocalPlayer()) return;
         var now = Replica.get(p.level());
         var previous = Replica.consumePrevious(now);
-        if (now == null || p.noPhysics || p.isSpectator() || p.isPassenger()
+        if (now != null) carry(p,previous,now.grid,now.version);
+    }
+
+    static void carry(Player p, ProjectedGrid previous, ProjectedGrid current, long version) {
+        if (p.noPhysics || p.isSpectator() || p.isPassenger()
                 || p.getAbilities().flying || p.getDeltaMovement().y > .05) return;
         var box = p.getBoundingBox();
-        Vec3 shift = previous != null && p.onGround() ? SurfaceMotion.carry(previous,now.grid,box) : Vec3.ZERO;
-        if (shift.lengthSqr() < 1e-16) shift = new Vec3(0,new SurfaceMotion(now.grid).footLift(box),0);
-        if (PROFILE_RIDE && now.grid.bounds.intersects(box.inflate(.5))) {
+        Vec3 shift = previous != null && p.onGround() ? SurfaceMotion.carry(previous,current,box) : Vec3.ZERO;
+        if (shift.lengthSqr() < 1e-16) shift = new Vec3(0,new SurfaceMotion(current).footLift(box),0);
+        if (shift.lengthSqr() < 1e-16 && !p.onGround() && p.getDeltaMovement().y <= 0)
+            shift = catchLanding(previous,current,box);
+        if (PROFILE_RIDE && current.bounds.intersects(box.inflate(.5))) {
             var raw = box.move(shift);
             var mid = raw.getCenter();
             var center = new AABB(mid.x-.00001,raw.minY,mid.z-.00001,mid.x+.00001,raw.maxY,mid.z+.00001);
-            var foot = new SurfaceMotion(now.grid).support(center,.35,.35);
+            var foot = new SurfaceMotion(current).support(center,.35,.35);
             com.mojang.logging.LogUtils.getLogger().info("FLEX_RIDE_DETAIL ver={} previous={} grounded={} feet={} slide={} local={}",
-                    now.version, previous != null, p.onGround(), p.position(), shift,foot == null ? null : foot.local());
+                    version, previous != null, p.onGround(), p.position(), shift,foot == null ? null : foot.local());
         }
         if (shift.lengthSqr() < 1e-16) return;
         var terrain = Entity.collideBoundingBox(p,shift,box,p.level(),p.level().getEntityCollisions(p,box.expandTowards(shift)));
         if (shift.distanceToSqr(terrain) > 1e-10) return;
         p.setPos(p.position().add(shift));
+    }
+
+    // A falling player can be above the old deck and below a newer, batched deck. Only
+    // follow a top face that rose through the foot rectangle on the same material snapshot.
+    private static Vec3 catchLanding(ProjectedGrid previous, ProjectedGrid current, AABB body) {
+        if (previous == null || previous == current || previous.cells != current.cells) return Vec3.ZERO;
+        var after = new SurfaceMotion(current);
+        if (!after.intersects(body.deflate(1e-5))) return Vec3.ZERO;
+        var hit = after.support(body,0,1.5);
+        if (hit == null) return Vec3.ZERO;
+        var prior = previous.map.project(hit.local());
+        if (prior.y > body.minY + 1e-5 || prior.distanceToSqr(hit.point()) > 2.25) return Vec3.ZERO;
+        // A pitch change can move the highest corner outside the old footprint. Require
+        // actual support from this cell under both footprints and sweep the entire body.
+        var before = new SurfaceMotion(previous);
+        var floor = before.support(body,1.5,1e-5);
+        if (floor == null || !floor.cell().equals(hit.cell()) || before.intersects(body.deflate(1e-5)))
+            return Vec3.ZERO;
+        var lift = new Vec3(0,hit.point().y-body.minY,0);
+        if (lift.y < .22 || after.intersects(body.move(lift).deflate(1e-5))
+                || SweepGuard.hits(previous,current,body.deflate(.003),lift)) return Vec3.ZERO;
+        return lift;
     }
 
     private FlexBodies() {}
