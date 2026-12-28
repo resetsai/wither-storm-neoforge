@@ -21,6 +21,7 @@ final class StormVolley {
     private final BlockPos target;
     private final BlockState expected;
     private final boolean armed;
+    private final StormHunt hunt;
     private final StormPacket stage;
     final StormScore.Cue cue;
     private StormShot shot;
@@ -29,11 +30,12 @@ final class StormVolley {
     private boolean done;
 
     private StormVolley(ServerPlayer owner,BlockPos target,BlockState expected,boolean armed,
-                        StormPacket state,StormScore.Cue cue) {
+                        StormPacket state,StormScore.Cue cue,StormHunt hunt) {
         this.owner=owner;
         this.target=target.immutable();
         this.expected=expected;
         this.armed=armed;
+        this.hunt=hunt;
         this.stage=state;
         this.cue=cue;
         this.last=state.serverTime();
@@ -55,8 +57,19 @@ final class StormVolley {
         var cue=StormDischarge.plan(frame.rig(),head,p,stage.serverTime(),
                 stage.id().getLeastSignificantBits()+stage.serverTime());
         require(cue!=null,"瞄准受限，请将靶格放在选中头的口前 160 至 384 格、偏航 ±18°、俯仰 ±12° 内");
-        var request=new StormVolley(owner,target,block,armed,stage,cue);
+        var request=new StormVolley(owner,target,block,armed,stage,cue,null);
         require(request.valid(world),"请在靶格 96 格内使用拥有建造权限的创造管理员");
+        return request;
+    }
+
+    /** Snapshot the observed point once. The live subject only grants permission to finish aiming. */
+    static StormVolley hunt(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center) {
+        var world=owner.serverLevel();
+        require(stage.mode()==StormPacket.Mode.LIVE && stage.divisor()==1
+                && world.getGameTime()==stage.serverTime(),"仅在 1∶1 自由动作中索敌");
+        var hunt=StormHunt.search(owner,stage,frame,head,center);
+        var request=new StormVolley(owner,hunt.aim(),world.getBlockState(hunt.aim()),false,stage,hunt.cue(),hunt);
+        require(request.valid(world),"请在目标 96 格内使用拥有建造权限的创造管理员");
         return request;
     }
 
@@ -95,6 +108,10 @@ final class StormVolley {
                 || current.divisor()!=1 || current.mode()!=StormPacket.Mode.LIVE || !cue.equals(current.cue())
                 || !valid(world))
             return cancel(world,audience,"已取消，靶格、时钟、动作或授权已改变");
+        // Revoke on every accepted tick, including the instant of release. Once in flight this
+        // is an inert rehearsal with no steering, target lookup, terrain change or entity damage.
+        if (hunt!=null && shot==null && !StormHunt.eligible(world,hunt.center(),hunt.subject()))
+            return cancel(world,audience,"已取消，目标离场、名单或观察半径已改变");
         if (tick==last) return true;
         last=tick;
         long age=tick-stage.serverTime();
@@ -107,8 +124,10 @@ final class StormVolley {
             if (!StormDischarge.aligned(frame,cue,p) || !StormDischarge.outlet(frame,cue.lead()))
                 return cancel(world,audience,"口腔受阻或靶线偏离，取消发射");
             Vec3 from=origin.add(vec(StormDischarge.mouth(frame,cue.lead())));
-            shot=StormShot.launch(owner,stage.id(),stage.epoch(),cue.lead(),from,
-                    vec(frame.forward(cue.lead())),target,armed,false);
+            var axis=vec(frame.forward(cue.lead()));
+            shot=hunt==null
+                    ? StormShot.launch(owner,stage.id(),stage.epoch(),cue.lead(),from,axis,target,armed,false)
+                    : StormShot.launchDry(owner,stage.id(),stage.epoch(),cue.lead(),from,axis,target);
             if (shot==null) return cancel(world,audience,"飞行授权失效，取消发射");
             StormShotLink.publish(world,shot,audience);
             previous=frame;

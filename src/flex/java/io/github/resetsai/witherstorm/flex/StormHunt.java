@@ -1,0 +1,76 @@
+package io.github.resetsai.witherstorm.flex;
+
+import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
+
+import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.StormDischarge;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormScore;
+import java.util.ArrayList;
+import java.util.Comparator;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Bounded, one-shot search around an observed point. The operator is never the target filter. */
+record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cue cue) {
+    private static final int CANDIDATES=64;
+    private static final int ATTEMPTS=8;
+
+    static boolean eligible(ServerLevel world,BlockPos center,LivingEntity subject) {
+        double radius=StormStage.huntRange(world);
+        return radius>0 && subject.level()==world && world.getEntity(subject.getUUID())==subject
+                && StormStage.canTarget(world,subject)
+                && subject.getBoundingBox().getCenter().distanceToSqr(Vec3.atCenterOf(center))<=radius*radius
+                && TendrilTrace.loaded(world,subject.blockPosition());
+    }
+
+    private record Interest(LivingEntity subject,double score) {}
+
+    private static double score(LivingEntity e,Vec3 center,double radius) {
+        var at=e.getBoundingBox().getCenter();
+        var velocity=new Vec3(e.getX()-e.xo,e.getY()-e.yo,e.getZ()-e.zo);
+        double speed=Math.min(1,velocity.length()/.35);
+        double distance=at.distanceTo(center);
+        double approach=distance<.1 ? 0 : Math.clamp(velocity.dot(center.subtract(at))/(distance*.24),-1,1);
+        int age=e.tickCount-e.getLastHurtMobTimestamp();
+        double threat=e.getLastHurtMob()!=null && age>=0 && age<80 ? 1-age/80.:0;
+        return .43*(1-distance/radius)+.26*speed+.09*approach+.22*threat;
+    }
+
+    static StormHunt search(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center) {
+        var world=owner.serverLevel();
+        var eye=Vec3.atCenterOf(center);
+        double radius=StormStage.huntRange(world);
+        require(radius>0 && radius<=96 && owner.distanceToSqr(eye)<=96.*96 && TendrilTrace.loaded(world,center),
+                "请将观察点放在附近 96 格内的已激活主世界");
+        var seen=new ArrayList<LivingEntity>();
+        var region=AABB.ofSize(eye,2*radius,2*radius,2*radius);
+        world.getEntities(EntityTypeTest.forClass(LivingEntity.class),region,e->true,seen,CANDIDATES+1);
+        require(seen.size()<=CANDIDATES,"区域内生命过多，请缩小观察半径");
+        var ranked=new ArrayList<Interest>();
+        for (var subject:seen) {
+            if (!eligible(world,center,subject)) continue;
+            double interest=score(subject,eye,radius);
+            if (Double.isFinite(interest)) ranked.add(new Interest(subject,interest));
+        }
+        ranked.sort(Comparator.comparingDouble(Interest::score).reversed().thenComparing(e->e.subject.getUUID()));
+        for (int i=0;i<Math.min(ATTEMPTS,ranked.size());i++) {
+            var subject=ranked.get(i).subject;
+            var aim=BlockPos.containing(subject.getBoundingBox().getCenter());
+            if (!TendrilTrace.loaded(world,aim) || owner.distanceToSqr(Vec3.atCenterOf(aim))>96.*96
+                    || !world.mayInteract(owner,aim)) continue;
+            var cue=StormDischarge.plan(frame.rig(),head,StormPacket.target(aim,stage.origin(),1),
+                    stage.serverTime(),stage.id().getLeastSignificantBits()+stage.serverTime());
+            if (cue==null) continue;
+            LogUtils.getLogger().info("STORM_HUNT subject={} type={} eligible={} score={} aim={}",
+                    subject.getUUID(),subject.getType(),ranked.size(),ranked.get(i).score,aim.toShortString());
+            return new StormHunt(center.immutable(),subject,aim,cue);
+        }
+        throw new IllegalStateException("当前观察区没有符合名单且能从口中瞄准的目标");
+    }
+}
