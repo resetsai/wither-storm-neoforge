@@ -4,14 +4,15 @@ import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
-import org.joml.Vector3dc;
+import org.joml.Quaterniond;
 
 /** A single optical frame. Coordinates are camera-relative world blocks, distances along +Z. */
 record StormLightShape(Matrix4f modelView,float length,float aperture,float spread,boolean contact,
                        float power,float phase,float turns,float boost) {
     private static final int SIDES=24;
     private static final float[] SKINS={1f,.91f,.76f,.55f,.29f};
-    static final int VERTICES=4*(SKINS.length*2*SIDES+2);
+    private static final float[] STOPS={0,.125f,.25f,.5f,1};
+    static final int VERTICES=4*(SKINS.length*(STOPS.length-1)*SIDES+2);
 
     static final double REACH=5200.;
 
@@ -30,8 +31,10 @@ record StormLightShape(Matrix4f modelView,float length,float aperture,float spre
         if (!(power>0)) return null;
         double boost=surge?state.power():0;
         var eye=view.eye(head);
-        Vector3dc axis=view.forward(head);
-        var rotation=new Quaternionf().rotationTo(0,0,1,(float)axis.x(),(float)axis.y(),(float)axis.z());
+        // Preserve the eye plane's roll as well as its forward direction.
+        var mount=view.rig().head(head);
+        var rotation=new Quaternionf(new Quaterniond(view.rotation())
+                .mul(view.orientation(mount.group(),1)).mul(mount.basis()).normalize());
         var matrix=new Matrix4f(camera).translate((float)(x+eye.x/divisor),
                 (float)(y+eye.y/divisor),(float)(z+eye.z/divisor)).rotate(rotation);
         // Original glass windows have half-widths 16, 18, 16. Only the aperture
@@ -57,11 +60,11 @@ record StormLightShape(Matrix4f modelView,float length,float aperture,float spre
                 double a=(2*Math.PI/SIDES)*i,b=(2*Math.PI/SIDES)*((i+1)%SIDES);
                 float ax=(float)Math.cos(a),ay=(float)Math.sin(a);
                 float bx=(float)Math.cos(b),by=(float)Math.sin(b);
-                for (int k=0;k<2;k++) {
-                    out.vertex(ax,ay,.5f*k,j,SKINS[j]);
-                    out.vertex(bx,by,.5f*k,j,SKINS[j]);
-                    out.vertex(bx,by,.5f*(k+1),j,SKINS[j]);
-                    out.vertex(ax,ay,.5f*(k+1),j,SKINS[j]);
+                for (int k=0;k<STOPS.length-1;k++) {
+                    out.vertex(ax,ay,STOPS[k],j,SKINS[j]);
+                    out.vertex(bx,by,STOPS[k],j,SKINS[j]);
+                    out.vertex(bx,by,STOPS[k+1],j,SKINS[j]);
+                    out.vertex(ax,ay,STOPS[k+1],j,SKINS[j]);
                 }
             }
         }

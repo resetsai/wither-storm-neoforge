@@ -18,6 +18,14 @@ void main() {
     float t=Position.z;
     if (layer==6) t=abs(Beam.w);
     vec2 radial=Position.xy*UV0.y;
+    // The first two stations blend a square footprint into the circular body.
+    float throat=min(.22,2.7*Beam.y/Beam.x);
+    if (layer<5 && t<.5) {
+        t*=4.0*throat;
+        float m=max(abs(Position.x),abs(Position.y));
+        float square=1.05/max(.5,m);
+        radial*=mix(square,1.0,smoothstep(.0,throat,t));
+    }
     float split=.65*ProjMat[3][2]/(1.0+ProjMat[2][2]);
     // Split each generator where the opaque body's depth mapping changes. This
     // matters for long beams with one end close to the camera and one beyond fog.
@@ -26,7 +34,7 @@ void main() {
         float b=-(ModelViewMat*vec4(radial*Beam.z,Beam.x,0.0)).z;
         if (abs(b)>.00001) {
             float cut=(split-a)/b;
-            if (cut>0.0 && cut<1.0) t=cut;
+            if (cut>throat && cut<1.0) t=cut;
         }
     }
     vec3 local=vec3(radial*(Beam.y+Beam.z*t),Beam.x*t);

@@ -60,6 +60,7 @@ void main() {
     vec3 color;
     if (layer>=5) {
         float r=length(tube.xy);
+        if (layer==5) r=mix(r,max(abs(tube.x),abs(tube.y)),.8);
         float edge=1.0-smoothstep(.03,1.0,r);
         color=mix(ROSE,vec3(1.0,.87,1.0),.48+.50*edge);
         // No endpoint disk is submitted to the rasterizer without payment.
@@ -97,6 +98,16 @@ void main() {
         alpha=body*(opacity+.122*weight+.095*boost*(.4+weight)+.058*focus);
         if (layer==0) alpha+=.04+rim*(violet?.15:dim?.38:.28);
         alpha+=.34*line+.84*grain;
+        {
+            // Light emerges gradually from the square glass without a hard near cap.
+            float h=t*Beam.x/Beam.y;
+            float on=smoothstep(.03+.079*skin,1.43+.32*skin,h);
+            float pearl=1.0-smoothstep(.04,1.95,h);
+            float front=1.0-smoothstep(.09,.66,length(normalize(alongView).xy));
+            color=mix(color,vec3(1.0,.76,1.0),.88*pearl);
+            alpha*=mix(on,0.0,front*(.21+.23*line));
+            alpha+=.082*pearl*smoothstep(.0,.32,h)*(1.0-.64*front);
+        }
         alpha*=1.0-smoothstep(.66,1.0,t);
         alpha*=.50+.50*smoothstep(0.0,Beam.y*2.7,length(toEye));
     }
