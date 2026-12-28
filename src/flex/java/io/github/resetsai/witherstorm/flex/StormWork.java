@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,7 +26,8 @@ final class StormWork {
     private final FlowBroadcast broadcast=new FlowBroadcast();
     private final StormContact[] contacts=new StormContact[21];
     private final ServerPlayer[] controllers=new ServerPlayer[21];
-    final StormBeam beam=new StormBeam();
+    final StormBeam beam;
+    private final BiFunction<ServerLevel,UUID,ServerPlayer> session;
     private ArmDirector director;
     private boolean recover=true,busy;
     private StormFrame accepted;
@@ -34,9 +36,16 @@ final class StormWork {
     private int divisor;
 
     StormWork(UUID id) {
+        this(id,(world,key)->world.getServer().getPlayerList().getPlayer(key));
+    }
+
+    // The operator of a running order must be the same connection at every gate.
+    StormWork(UUID id,BiFunction<ServerLevel,UUID,ServerPlayer> session) {
         this.id=id;
+        this.session=session;
         supply=new StageSupply(id);
-        cut=new TendrilCut(id);
+        cut=new TendrilCut(id,session);
+        beam=new StormBeam(session);
     }
 
     private Vector3d model(Vec3 v) {
@@ -78,13 +87,14 @@ final class StormWork {
         }
     }
 
-    private static boolean present(ServerLevel world,ServerPlayer player) {
+    private boolean present(ServerLevel world,ServerPlayer player) {
         return player!=null && !player.isRemoved() && player.serverLevel()==world && player.isCreative()
                 && player.isAlive() && !player.hasDisconnected() && player.hasPermissions(2)
-                && world.getServer().getPlayerList().getPlayer(player.getUUID())==player;
+                && player.mayBuild() && session.apply(world,player.getUUID())==player;
     }
 
     void tick(ServerLevel world,StormPacket state,io.github.resetsai.witherstorm.flex.motion.StormRig rig) {
+        require(!busy && id.equals(state.id()) && state.serverTime()==world.getGameTime(),"整模姿态与世界时钟不同步");
         if (tick==state.serverTime()) return;
         busy=true;
         try {
@@ -138,6 +148,7 @@ final class StormWork {
 
     String aim(ServerPlayer owner,int g,Vec3 target) {
         validArm(g);
+        require(present(owner.serverLevel(),owner),"操作者不可用");
         var position=model(target);
         require(FlowPath.valid(target) && position.lengthSquared()<=8192.*8192.,"目标不在整模坐标范围内");
         // Retargeting must not carry a previous player's dig authorization along.
