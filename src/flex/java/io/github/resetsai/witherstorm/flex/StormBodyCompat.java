@@ -143,7 +143,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
             RenderSystem.disableBlend();
             for (int j=0;j<cache.length;j++) {
                 var page=cache[j];
-                if (page==null || !pages[j].visible(frame,viewer,clip)) continue;
+                if (page==null || !StormView.visible(pages[j],frame,viewer,clip,j)) continue;
                 int family=pages[j].family();
                 frame.palette(family,controls);
                 var pose=frame.action();

@@ -44,6 +44,15 @@ public final class StormView {
     private static long received;
     private static boolean failed;
     private static int frames;
+    static boolean reference;
+    static int submitted,batches;
+    static boolean visible(SurfacePages.Page page,StormFrame frame,org.joml.Vector3dc viewer,
+                           Matrix4f clip,int slot) {
+        if ((!reference || !SurfacePages.dynamic(slot)) && !page.visible(frame,viewer,clip)) return false;
+        submitted+=page.count();
+        batches++;
+        return true;
+    }
     private StormView() {}
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
@@ -136,6 +145,7 @@ public final class StormView {
             double partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
             var view=packet.render(mesh.rig,level.getGameTime()-received,partial);
             StormScarView.update(mesh);
+            submitted=batches=0;
             try {
                 mesh.draw(mc,event,packet,view);
             } catch (RuntimeException error) {
@@ -288,7 +298,7 @@ public final class StormView {
                 RenderSystem.disableBlend();
                 RenderSystem.setShaderTexture(0,TextureAtlas.LOCATION_BLOCKS);
                 int family=-1;
-                for (int i=0;i<gpu.length;i++) if (gpu[i]!=null && pages[i].visible(view,viewer,clip)) {
+                for (int i=0;i<gpu.length;i++) if (gpu[i]!=null && visible(pages[i],view,viewer,clip,i)) {
                     if (family!=pages[i].family()) {
                         family=pages[i].family();
                         view.palette(family,controls);

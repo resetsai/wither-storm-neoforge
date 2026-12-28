@@ -1,0 +1,61 @@
+origin 80 720 160
+hud off
+/forceload add 80 160
+/forceload add 82 1158
+/execute in witherstorm:body_v1 run forceload add -7 986 11 1004
+cam -10 -577 1010 2.5 -582 998
+wait 240
+/flex storm bind
+/time set 6000
+/weather clear
+fov 48
+lens 150 -510 3300 0 -305 610
+wait 88
+/stormsense
+lens 150 -510 3300 0 -305 610
+wait 12
+/stormcost RefWide
+wait 10
+awaitRig
+shot RefWide
+/stormcost CutWide
+wait 10
+awaitRig
+shot CutWide
+lens 2.5 -577 1013 2.5 -582 998
+wait 12
+/stormcost RefLip
+wait 10
+awaitRig
+shot RefLip
+/stormcost CutLip
+wait 10
+awaitRig
+shot CutLip
+lens 1.5 -581.38 996.3 1.5 -581 1020
+wait 12
+/stormcost RefHole
+wait 10
+awaitRig
+shot RefHole
+/stormcost CutHole
+wait 10
+awaitRig
+shot CutHole
+lens 454 -200 1243 -800 440 1280
+wait 12
+/stormcost RefTurn
+wait 10
+awaitRig
+shot RefTurn
+/stormcost CutTurn
+wait 10
+awaitRig
+shot CutTurn
+lens 2.5 -577 1013 2.5 -582 998
+wait 80
+shot ReLip
+/execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
+/forceload remove 80 160
+/forceload remove 82 1158
+quit
