@@ -141,6 +141,8 @@ public final class PulseCoreTests {
                 var tip = map.project(42.5, 1, 3.875);
                 if (age == 1) {
                     h.assertTrue(!rig.core.enabled() && grid.getBlockState(at).is(node), "Initial core changed");
+                    // Occupy the first slot deliberately. Delivery must work with a nonempty destination.
+                    ((Container) grid.getBlockEntity(box)).setItem(0, new ItemStack(Items.COPPER_INGOT));
                     rig.setCore(true);
                     rig.setTarget("bend", 32);
                     miner.setItemInHand(InteractionHand.MAIN_HAND, pick);
@@ -179,7 +181,13 @@ public final class PulseCoreTests {
                         h.assertTrue(lease == rig.activation() && keeper.containerMenu instanceof ChestMenu
                                 && keeper.containerMenu.stillValid(keeper), "Core loss invalidated an open menu");
                         if (pause < 48) return false;
-                        h.assertTrue(keeper.containerMenu.getSlot(0).getItem().is(Items.DIAMOND), "Hopper line stopped");
+                        var output = ((ChestMenu) keeper.containerMenu).getContainer();
+                        h.assertTrue(output == grid.getBlockEntity(box) && output.countItem(Items.DIAMOND) == 1
+                                && output.countItem(Items.COPPER_INGOT) == 1, "Missing delivery or overwritten cargo");
+                        for (int x = 3; x <= 7; x++) {
+                            var hopper = (Container) grid.getBlockEntity(origin.offset(x, 1, 4));
+                            h.assertTrue(hopper.countItem(Items.DIAMOND) == 0, "Diamond left in hopper " + x);
+                        }
                         keeper.closeContainer();
                         var saved = rig.save(new CompoundTag(), world.registryAccess());
                         rig.release();
@@ -222,6 +230,9 @@ public final class PulseCoreTests {
             @Override void cleanup() {
                 if (keeper.containerMenu != keeper.inventoryMenu) keeper.closeContainer();
                 if (held != null) held.discard();
+                // Remove the test ladders before their supporting wall can shed drops into the next run.
+                if (age > 0) for (int y = 1; y <= 6; y++) for (int z = 2; z <= 3; z++)
+                    grid.removeBlock(origin.offset(1, y, z), false);
             }
         }.run(590);
     }
