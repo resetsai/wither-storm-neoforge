@@ -1,0 +1,24 @@
+origin 88.19 123 167
+/gamerule sendCommandFeedback true
+cam 22 40 14 22 1 -7
+fov 54
+wait 40
+audit
+shot travelreopened
+/flex status
+/flex growth
+/execute in witherstorm:workshop if block 31 111 0 granite in minecraft:overworld if block 101 120 156 air run flex status
+/clear @s minecraft:cobblestone 0
+wait 320
+audit
+origin 99.19 125 163
+cam 22 42 13 22 1 -7
+wait 15
+shot travelend
+/flex status
+/flex growth
+audit
+/flex coat-preview
+/flex refund
+/flex travel 31 9 10
+/flex status

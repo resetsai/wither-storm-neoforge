@@ -10,7 +10,6 @@ import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import org.joml.Quaterniondc;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
@@ -19,22 +18,20 @@ import org.joml.Vector3d;
 /** Owns transient solver handles only. No Plot, player collision, inventory or block copies. */
 final class SableMotor implements AutoCloseable {
     private final SubLevelPhysicsSystem system;
-    private final BlockPos anchor;
     private final double halfLength;
     private final BoxPhysicsObject[] bodies;
     private final GenericConstraintHandle[] joints;
     private PoseSample filtered;
 
-    SableMotor(ServerLevel level, BlockPos anchor, DriveShape target, double shift, boolean arm, int n, Connectivity links) {
+    SableMotor(ServerLevel level, Vec3 base, DriveShape target, double shift, boolean arm, int n, Connectivity links) {
         if (!PoseSample.validCount(n) || !arm && n != 3 || !links.driveable())
             throw new IllegalArgumentException("Invalid control layout");
         bodies = new BoxPhysicsObject[n];
         joints = new GenericConstraintHandle[n];
         halfLength = (arm ? 44.0 : 12.0)/(2*n);
-        this.anchor = anchor;
         system = SubLevelContainer.getContainer(level).physicsSystem();
         // Pre-align all pivots on restoration. Never snap a bent assembly through its straight pose.
-        Vector3d pivot = home(shift);
+        Vector3d pivot = home(base,shift);
         Quaterniond rotation = new Quaterniond();
         try {
             for (int i = 0; i < bodies.length; i++) {
@@ -49,7 +46,7 @@ final class SableMotor implements AutoCloseable {
                 bodies[i] = body;
                 // The first joint ties the base to the world, all others join adjacent controls.
                 var joint = joints[i] = system.getPipeline().addConstraint(i == 0 ? null : bodies[i-1], body,
-                        new GenericConstraintConfiguration(i == 0 ? home(shift) : new Vector3d(halfLength, 0, 0),
+                        new GenericConstraintConfiguration(i == 0 ? home(base,shift) : new Vector3d(halfLength, 0, 0),
                                 new Vector3d(-halfLength, 0, 0), relative, new Quaterniond(),
                                 EnumSet.allOf(ConstraintJointAxis.class)));
                 if (i > 0) joint.setContactsEnabled(false);
@@ -70,14 +67,14 @@ final class SableMotor implements AutoCloseable {
         return true;
     }
 
-    private Vector3d home(double shift) {
-        return new Vector3d(anchor.getX(), anchor.getY() + .5, anchor.getZ() + 3 + shift);
+    private static Vector3d home(Vec3 base, double shift) {
+        return new Vector3d(base.x, base.y + .5, base.z + 3 + shift);
     }
 
-    PoseSample advance(DriveShape target, double shift, double stretch) {
+    PoseSample advance(Vec3 base, DriveShape target, double shift, double stretch) {
         for (int i = 0; i < bodies.length; i++) {
             if (!joints[i].isValid() || bodies[i].isRemoved()) throw new IllegalStateException("失去运动控制点 " + i);
-            if (i == 0) joints[i].setFrame1(home(shift), new Quaterniond());
+            if (i == 0) joints[i].setFrame1(home(base,shift), new Quaterniond());
             else joints[i].setFrame1(new Vector3d(halfLength, 0, 0), target.relative(i,bodies.length));
             bodies[i].wakeUp();
             bodies[i].updatePose();

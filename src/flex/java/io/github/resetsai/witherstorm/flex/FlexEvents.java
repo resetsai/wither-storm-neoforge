@@ -75,11 +75,16 @@ public final class FlexEvents {
             command.then(literal(action).executes(c -> material(c.getSource(),action,null,null)));
         command.then(literal("extend").then(argument("value",integer(0,12)).executes(c ->
                 edit(c.getSource(),"extend",null,getInteger(c,"value")))));
-        for (String action : new String[]{"status", "sleep", "wake", "grip", "drop"})
+        for (String action : new String[]{"status", "sleep", "wake", "grip", "drop", "halt"})
             command.then(literal(action).executes(c -> edit(c.getSource(), action, null, 0)));
         command.then(literal("core")
                 .then(literal("on").executes(c -> edit(c.getSource(),"core",null,1)))
                 .then(literal("off").executes(c -> edit(c.getSource(),"core",null,0))));
+        int limit = TravelPlan.RANGE;
+        command.then(literal("travel").then(argument("dx",integer(-limit,limit))
+                .then(argument("dy",integer(-limit,limit)).then(argument("dz",integer(-limit,limit))
+                        .executes(c -> edit(c.getSource(),"travel",new BlockPos(getInteger(c,"dx"),
+                                getInteger(c,"dy"),getInteger(c,"dz")),0))))));
         command.then(literal("wave").then(argument("value",integer(0,22)).executes(c ->
                 edit(c.getSource(),"wave",null,getInteger(c,"value")))));
         command.then(literal("sway").then(argument("value",integer(0,120)).executes(c ->
@@ -117,13 +122,16 @@ public final class FlexEvents {
     private static int edit(CommandSourceStack src, String action, BlockPos anchor, int value) throws CommandSyntaxException {
         try {
             var world = src.getLevel();
-            var rig = anchor == null ? FlexRig.find(world) : FlexRig.build(world, anchor,action.equals("arm"));
+            var rig = action.equals("build") || action.equals("arm")
+                    ? FlexRig.build(world,anchor,action.equals("arm")) : FlexRig.find(world);
             if (rig == null) throw new IllegalStateException("请在主世界使用 /flex build 创建结构");
             switch (action) {
                 case "build", "arm", "status" -> {}
                 case "grip" -> rig.grip.take(rig,world);
                 case "core" -> rig.setCore(value != 0);
                 case "drop" -> rig.grip.release();
+                case "travel" -> rig.travel(anchor);
+                case "halt" -> rig.halt();
                 case "sleep" -> rig.sleep();
                 case "wake" -> rig.resume();
                 default -> rig.setTarget(action, value);

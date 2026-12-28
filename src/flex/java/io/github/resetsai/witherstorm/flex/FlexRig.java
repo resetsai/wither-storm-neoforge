@@ -9,6 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
 
 /** Server-owned registry for the first single assembly. Persistent addresses, disposable runtime. */
 final class FlexRig extends SavedData {
@@ -17,7 +18,7 @@ final class FlexRig extends SavedData {
         throw new UnsupportedOperationException("Use build");
     }, FlexRig::read);
     private final UUID id;
-    private final BlockPos anchor;
+    private final TravelPlan travel;
     private final BlockPos origin;
     private final Observers observers = new Observers();
     final Interactions actions = new Interactions();
@@ -55,7 +56,7 @@ final class FlexRig extends SavedData {
     FlexRig(UUID id, BlockPos anchor, BlockPos origin, boolean arm) {
         this.arm = arm;
         this.id = id;
-        this.anchor = anchor.immutable();
+        travel = new TravelPlan(anchor);
         this.origin = origin.immutable();
         this.fresh = true;
     }
@@ -81,6 +82,7 @@ final class FlexRig extends SavedData {
         if (tag.getInt("Format") != 1 || !tag.hasUUID("Id") || !tag.contains("Origin") || !tag.contains("Anchor"))
             throw new IllegalArgumentException("Invalid flexible structure header");
         var rig = new FlexRig(tag.getUUID("Id"), BlockPos.of(tag.getLong("Anchor")), BlockPos.of(tag.getLong("Origin")),tag.getBoolean("Arm"));
+        rig.travel.read(tag);
         rig.core.read(tag,rig.arm);
         rig.growth.read(tag.getCompound("Growth"));
         rig.extend = Mth.clamp(tag.getInt("Extend"),0,12);
@@ -105,7 +107,7 @@ final class FlexRig extends SavedData {
         rig.offset = Mth.clamp(tag.getDouble("Offset"), -3, 3);
         if (tag.contains("SafePose")) {
             rig.lastSafe = PoseSample.read(tag.getCompound("SafePose"));
-            if (rig.lastSafe.start().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(rig.anchor)) > 64
+            if (rig.lastSafe.start().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(rig.anchor())) > 64
                     || !Lattice.workshop(rig.lastSafe,rig.arm).safe()) throw new IllegalArgumentException("Invalid stored reference pose");
         }
         if (!rig.installed || !Double.isFinite(rig.angle + rig.inclination + rig.offset + rig.stretch + rig.amplitude + rig.wavePhase)) {
@@ -123,7 +125,7 @@ final class FlexRig extends SavedData {
         tag.put("Growth",growth.save());
         tag.putInt("Extend",extend);
         tag.putDouble("Stretch",stretch);
-        tag.putLong("Anchor", anchor.asLong());
+        travel.save(tag);
         tag.putLong("Origin", origin.asLong());
         tag.putBoolean("Installed", installed);
         tag.putBoolean("Sleeping", sleeping);
@@ -148,7 +150,9 @@ final class FlexRig extends SavedData {
     boolean arm() { return arm; }
     boolean contains(BlockPos p) { return Workshop.contains(p,arm); }
     Connectivity connectivity() { return links; }
-    BlockPos anchor() { return anchor; }
+    BlockPos anchor() { return travel.anchor(); }
+    Vec3 base() { return travel.base(); }
+    Vec3 goal() { return travel.goal(); }
     BlockPos origin() { return origin; }
     long version() { return version; }
     PoseSample pose() { return pose; }
@@ -164,6 +168,24 @@ final class FlexRig extends SavedData {
 
     private int maxYaw() { return arm ? 120 : 32; }
     private int maxPitch() { return arm ? 42 : 14; }
+
+    void travel(BlockPos relative) {
+        if (!active()) throw new IllegalStateException("当前结构尚未就绪或已休眠");
+        String cause = core.denial(projected.cells,links);
+        if (cause != null) throw new IllegalStateException(cause);
+        if (!links.driveable()) throw new IllegalStateException("承重断开");
+        travel.travel(relative,obstacle == null ? null : measuredBase());
+        setDirty();
+    }
+
+    void halt() {
+        travel.halt(obstacle == null ? null : measuredBase());
+        setDirty();
+    }
+
+    private Vec3 measuredBase() {
+        return lastSafe == null ? travel.base() : lastSafe.start().subtract(0,.5,3+offset);
+    }
 
     void setCore(boolean on) {
         core.configure(arm,on);
@@ -249,6 +271,7 @@ final class FlexRig extends SavedData {
 
     void tick(ServerLevel world, ServerLevel grid) {
         if (sleeping) return;
+        var anchor = anchor();
         if (grid == null || !world.isPositionEntityTicking(anchor) || !world.isPositionEntityTicking(anchor.east(12))) {
             release();
             return;
@@ -321,12 +344,13 @@ final class FlexRig extends SavedData {
             motor = null;
         }
         if (motor == null) {
-            motor = new SableMotor(world, anchor, target, offset, arm, n, links);
+            motor = new SableMotor(world, travel.base(), target, offset, arm, n, links);
             LogUtils.getLogger().info("FLEX_{} id={} origin={} pose={} tickets={} wait={} mass={}/{}/{} controls={}",
                     previous == null ? "WAKE" : "REWEIGH",id,origin.toShortString(),version,lease.size(),waiting,
                     links.sectionMass(0),links.sectionMass(1),links.sectionMass(2),n);
         }
-        var proposed = motor.advance(target, offset, stretch);
+        var nextBase = travel.preview(measuredBase());
+        var proposed = motor.advance(nextBase, target, offset, stretch);
         var candidate = Lattice.workshop(proposed,arm);
         if (from == null) Lattice.accept(null,candidate);
         else {
@@ -339,6 +363,8 @@ final class FlexRig extends SavedData {
         var next = new ProjectedGrid(current,candidate);
         String denied = from == null ? null : SweepGuard.obstacle(world,from,next);
         if (denied == null) {
+            // The drive setpoint follows accepted sweeps only. A blocked trip accrues no backlog.
+            travel.accept(nextBase);
             projected = next;
             pose = lastSafe = proposed;
             if (obstacle != null) LogUtils.getLogger().info("FLEX_CLEAR id={} v={}",id,version);
@@ -381,6 +407,7 @@ final class FlexRig extends SavedData {
                 id, origin.toShortString(), version, error != null ? error : active() ? "运行" : sleeping ? "休眠" : "等待区块",
                 lease == null ? 0 : lease.size(), pose != null ? pose.yaw() : 0.0)
                 + (pose == null ? "" : String.format(Locale.ROOT," · 长度 %.1f%% · %d 个物理控制段 · %d 个姿态样本 · 行波 %.1f°",pose.stretch()*100,controlCount(),pose.controls().size(),amplitude))
+                + travel.status()
                 + (obstacle == null ? "" : " · 受阻 " + obstacle)
                 + (links == null ? "" : " · " + links.status()) + (arm ? " · " + grip.status() + " · " + core.status(projected,links) : "");
     }
