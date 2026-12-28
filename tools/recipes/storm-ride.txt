@@ -1,0 +1,54 @@
+origin 80 720 160
+hud off
+fov 73
+cam 2.5 -575 1003 2.5 -579 998
+wait 90
+/flex storm bind
+wait 65
+feet 80.5 142.45 1162.5 180 38
+wait 24
+trace on
+forward on
+wait 39
+forward off
+wait 48
+trace off
+turn 0 42
+forward on
+wait 40
+forward off
+wait 34
+feet 82.4 142.1 1153.5 180 38
+wait 24
+trace on
+wait 16
+wait 16
+wait 17
+trace off
+/time query gametime
+cam 20 -499 982 19 -511 980
+until 4240
+/flex storm idle
+wait 50
+/stormsense
+until 4452
+/stormfoot
+trace on
+wait 20
+wait 30
+wait 34
+wait 12
+forward on
+wait 10
+forward off
+wait 12
+jump on
+wait 3
+jump off
+wait 30
+trace off
+cam 2.5 -575 1003 2.5 -579 998
+/flex storm bind
+wait 35
+/stormsense
+quit

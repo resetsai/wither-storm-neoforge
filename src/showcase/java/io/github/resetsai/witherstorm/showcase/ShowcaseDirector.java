@@ -55,6 +55,7 @@ public final class ShowcaseDirector {
     public static int audit;
     public static boolean volumeReady;
     private static int awaitingVolume;
+    private static long until;
     private static volatile int serverClock;
 
     @SubscribeEvent
@@ -134,6 +135,9 @@ public final class ShowcaseDirector {
             lens.setOldPosAndRot();
             lens.yHeadRotO=lens.getYHeadRot();
         }
+        // This gates the script on the local game clock. Confirm the actual
+        // server tick separately for each landing, especially after a stall.
+        if (mc.level.getGameTime()<until) return;
         if (awaitingVolume > 0) {
             if (!volumeReady) {
                 if (--awaitingVolume == 0) {
@@ -344,6 +348,7 @@ public final class ShowcaseDirector {
                             player.position(),p.toShortString(),player.level().getBlockState(p),
                             player.containerMenu.getClass().getName(),b);
                 });
+                case "until" -> until=Long.parseLong(args[1]);
                 case "wait" -> delay = Integer.parseInt(args[1]);
                 case "awaitRig" -> awaitingVolume = 1200;
                 case "stall" -> {

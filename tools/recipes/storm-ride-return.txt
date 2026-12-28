@@ -1,0 +1,15 @@
+origin 80 720 160
+hud off
+cam 2.5 -575 1003 2.5 -579 998
+wait 140
+/stormsense
+/execute in witherstorm:body_v1 if block 2 -582 998 minecraft:air run say RIDE_HOLE
+/execute in witherstorm:body_v1 run fill 1 -584 996 3 -579 998 minecraft:sea_lantern replace minecraft:air
+wait 45
+/stormsense
+/execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
+/forceload remove 82 1158
+/forceload remove 80 160
+wait 190
+/stormsense
+quit

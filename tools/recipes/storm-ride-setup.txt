@@ -1,0 +1,18 @@
+origin 80 720 160
+hud off
+/time set 3000
+/forceload add 80 160
+/forceload add 82 1158
+/execute in witherstorm:body_v1 run forceload add -7 986 11 1004
+cam 2.5 -578 1009 2.5 -582 998
+wait 345
+/flex storm show 80 720 160 1
+/flex storm bind
+wait 110
+/fill 80 141 1159 84 141 1165 minecraft:granite keep
+/execute in witherstorm:body_v1 run fill 1 -584 996 3 -579 998 air replace minecraft:sea_lantern
+cam 2.5 -575 1003 2.5 -579 998
+wait 50
+/stormsense
+until 2480
+quit
