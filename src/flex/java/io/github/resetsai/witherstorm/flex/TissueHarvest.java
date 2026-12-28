@@ -30,14 +30,15 @@ final class TissueHarvest {
         var tool = player.getMainHandItem();
         var old = tool.copy();
         var book = ctx.rig().growth.tissue;
-        if (!ctx.live() || !book.assimilated(local) || !book.matches(local,state)
+        if (!ctx.live() || !book.owns(ctx.rig(),local,state)
                 || !tool.isEmpty() && !tool.getItem().canAttackBlock(state,grid,at,player)
-                || !player.isCreative() && !state.canHarvestBlock(grid,at,player)
-                || !ctx.permits(local,VolumeActionEvent.Operation.BREAK)) return false;
+                || !player.isCreative() && !state.canHarvestBlock(grid,at,player)) return false;
         var silk = grid.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SILK_TOUCH);
         boolean exact = EnchantmentHelper.getItemEnchantmentLevel(silk,tool)>0;
         var cargo = BlockCargo.capture(grid,at);
-        if (cargo.state()!=state || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(grid,at,state,player)).isCanceled()
+        if (cargo.state()!=state || !ctx.permits(local,VolumeActionEvent.Operation.BREAK)
+                || !book.owns(ctx.rig(),local,state) || !cargo.matches(grid,at)
+                || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(grid,at,state,player)).isCanceled()
                 || !valid(ctx,hit,cargo,tool,old)) return false;
         var reward = exact ? cargo.silk(grid.registryAccess()) : new ItemStack(ShellBlocks.STORM.get());
         var exit = hit.world().add(player.getEyePosition().subtract(hit.world()).normalize().scale(.32));
@@ -74,7 +75,7 @@ final class TissueHarvest {
         var grid = ctx.grid();
         var at = ctx.address(local);
         var book = ctx.rig().growth.tissue;
-        if (!ctx.live() || !book.assimilated(local) || !book.matches(local,cargo.state())
+        if (!ctx.live() || !book.owns(ctx.rig(),local,cargo.state())
                 || player.getMainHandItem()!=tool || !ItemStack.matches(tool,old)
                 || !grid.mayInteract(player,at) || !ctx.world().mayInteract(player,BlockPos.containing(ctx.center(local)))
                 || !cargo.matches(grid,at) || !RailPlacement.canBreak(ctx,local,cargo.state())

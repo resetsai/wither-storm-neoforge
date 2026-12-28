@@ -65,6 +65,7 @@ final class GrowthRefund {
                 && changes.getFirst().getState().is(Blocks.AIR) && world.getBlockState(p) == state,
                 "退还快照不明确，暂停核账");
         var prior = changes.getFirst();
+        var shell = world.getBlockEntity(p);
         boolean accepted = false;
         try {
             var toward = ctx.player().getEyePosition().subtract(Vec3.atCenterOf(p));
@@ -75,11 +76,12 @@ final class GrowthRefund {
             } catch (IllegalStateException denied) {
                 return denied.getMessage();
             }
-            require(cargo.emptyShell(world,p), "退还过程中来源改变，暂停核账");
+            require(world.hasChunkAt(p) && world.getBlockEntity(p)==shell && cargo.emptyShell(world,p),
+                    "退还过程中来源改变，暂停核账");
             accepted = true;
         } finally {
             if (!accepted) {
-                require(cargo.emptyShell(world,p),
+                require(world.hasChunkAt(p) && world.getBlockEntity(p)==shell && cargo.emptyShell(world,p),
                         "退还过程中来源改变，暂停核账");
                 world.restoringBlockSnapshots = true;
                 try {

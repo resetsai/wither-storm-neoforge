@@ -4,6 +4,7 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.common.NeoForge;
@@ -38,6 +40,9 @@ final class GrowthLedger {
     private final Set<BlockPos> grown = new HashSet<>();
     private Transfer op;
     private BlockCargo cargo; // Only while pending. Terminal receipts retain no inventory data.
+    // A save callback can replace a container with a byte-identical one. A retry in the
+    // same process may acknowledge only the instance observed before that save.
+    private WeakReference<BlockEntity> receipt;
     private Stage stage = Stage.EMPTY;
     private boolean busy;
     // A transient claim prevents manual delivery during flight. A restart restores plain HELD.
@@ -63,8 +68,7 @@ final class GrowthLedger {
     }
 
     void reconcile(FlexRig rig,CellGrid cells) {
-        if (rig.projected()!=null && rig.projected().cells==cells) return;
-        if (tissue.reconcile(cells)) rig.setDirty();
+        if (tissue.reconcile(rig,cells,rig.projected()==null || rig.projected().cells!=cells)) rig.setDirty();
     }
 
     WoundFront front(FlexRig rig,BlockPos local) {
@@ -167,6 +171,7 @@ final class GrowthLedger {
         try {
             GrowthRules.sourceAccess(ctx,source);
             var material = ctx.world().getBlockState(source).getBlock();
+            var sourceBox = ctx.world().getBlockEntity(source);
             var selected = flight == null ? BlockCargo.legacy(material) : BlockCargo.capture(ctx.world(),source);
             GrowthRules.source(ctx,source,selected,flight != null);
             BlockPos local;
@@ -182,6 +187,8 @@ final class GrowthLedger {
             GrowthRules.source(ctx,source,selected,flight != null);
             require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
             if (flight != null) flight.accept(local);
+            require(ctx.world().hasChunkAt(source) && ctx.world().getBlockEntity(source)==sourceBox,
+                    "来源容器已替换，停止吸附");
             op = new Transfer(UUID.randomUUID(),ctx.player().getUUID(),ctx.rig().id(),
                     source.immutable(),local,material);
             cargo = selected;
@@ -189,6 +196,8 @@ final class GrowthLedger {
             GrowthRules.source(ctx,source,selected,flight != null);
             require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
             if (flight != null) flight.accept(local);
+            require(ctx.world().hasChunkAt(source) && ctx.world().getBlockEntity(source)==sourceBox,
+                    "来源容器已替换，停止吸附");
             cargo.remove(ctx.world(),source);
             record(ctx, Stage.HELD);
             if (flight == null) return install(ctx,null);
@@ -301,17 +310,33 @@ final class GrowthLedger {
         }
     }
 
+    private void confirmCargo(ServerLevel level,BlockPos at) {
+        if (cargo.state().hasBlockEntity()) {
+            var chunk = level.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
+            var current = chunk==null ? null : chunk.getBlockEntity(at);
+            require(current!=null && !current.isRemoved() && (receipt==null || receipt.get()==current),
+                    "交付容器身份不明，暂停核账");
+            receipt = new WeakReference<>(current);
+            GrowthChunk.confirm(level,at,cargo);
+            require(level.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4)==chunk
+                    && chunk.getBlockEntity(at)==current && !current.isRemoved(),"保存时交付容器已替换，暂停核账");
+        } else GrowthChunk.confirm(level,at,cargo);
+    }
+
     private void record(VolumeAccess ctx, Stage next) {
         // Never expose an advanced receipt (even to an ordinary autosave) before its block is verified.
         if (next == Stage.HELD) GrowthChunk.confirm(ctx.world(),op.source,Blocks.AIR.defaultBlockState());
-        if (next == Stage.REFUNDED) GrowthChunk.confirm(ctx.world(),op.source,cargo);
+        if (next == Stage.REFUNDED) confirmCargo(ctx.world(),op.source);
         if (next == Stage.DONE) {
-            GrowthChunk.confirm(ctx.grid(),ctx.address(op.target),cargo);
+            confirmCargo(ctx.grid(),ctx.address(op.target));
             tissue.assimilate(ctx.rig(),op.target,cargo.state());
             grown.add(op.target);
         }
         stage = next;
-        if (!pending()) cargo = null;
+        if (!pending()) {
+            cargo = null;
+            receipt = null;
+        }
         ctx.rig().setDirty();
         checkpoint.persist(ctx,this);
         LogUtils.getLogger().info("FLEX_GROWTH rig={} actor={} {}", op.rig,op.owner,status());
@@ -368,6 +393,7 @@ final class GrowthLedger {
         grown.clear();
         op = null;
         cargo = null;
+        receipt = null;
         require(tag.contains("Reserved",Tag.TAG_LONG_ARRAY) && tag.contains("Grown",Tag.TAG_LONG_ARRAY),
                 "吸附记录缺失");
         for (long p : tag.getLongArray("Reserved")) reserved.add(BlockPos.of(p));

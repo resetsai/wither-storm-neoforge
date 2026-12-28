@@ -65,7 +65,8 @@ final class PairedAccess {
             if (companion != state.setValue(DoorBlock.HALF, half)
                     || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(ctx.grid(), at, companion, ctx.player())).isCanceled()
                     || !ctx.live() || ctx.grid().getBlockState(at) != companion) return false;
-        } else if (!companion.is(Blocks.CHEST) || companion.getValue(ChestBlock.TYPE) == ChestType.SINGLE
+        } else if (ctx.rig().growth.tissue.assimilated(local) || ctx.rig().growth.tissue.assimilated(other)
+                || !companion.is(Blocks.CHEST) || companion.getValue(ChestBlock.TYPE) == ChestType.SINGLE
                 || companion.getValue(ChestBlock.FACING) != state.getValue(ChestBlock.FACING)
                 || !other.relative(ChestBlock.getConnectedDirection(companion)).equals(local)
                 || !(ctx.grid().getBlockEntity(at) instanceof ChestBlockEntity)) return false;

@@ -44,7 +44,7 @@ final class MechanismPlacement {
             if (!clear(ctx, p)) return null;
             return new Extra(p, old, state.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), null);
         }
-        if (!old.is(Blocks.CHEST) || old.getValue(ChestBlock.TYPE) != ChestType.SINGLE
+        if (ctx.rig().growth.tissue.assimilated(p) || !old.is(Blocks.CHEST) || old.getValue(ChestBlock.TYPE) != ChestType.SINGLE
                 || state.getValue(ChestBlock.FACING) != old.getValue(ChestBlock.FACING)
                 || !(ctx.grid().getBlockEntity(ctx.address(p)) instanceof ChestBlockEntity box)
                 || !box.canOpen(ctx.player())) return null;
@@ -85,7 +85,8 @@ final class MechanismPlacement {
                     : EventHooks.onBlockPlace(player, changes.getFirst(), hit.face())) return false;
             if (!ctx.live() || grid.getBlockState(at) != next || player.getItemInHand(hand) != item
                     || item.getCount() != count || item.isEmpty() || !item.isComponentsPatchEmpty()
-                    || paired && (grid.getBlockState(extra) != other.after || grid.getBlockEntity(extra) != other.existing))
+                    || paired && (ctx.rig().growth.tissue.assimilated(other.local)
+                            || grid.getBlockState(extra) != other.after || grid.getBlockEntity(extra) != other.existing))
                 return false;
             accepted = true;
         } finally {

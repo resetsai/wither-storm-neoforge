@@ -9,6 +9,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Derived from a single material snapshot. Ownership labels are local component representatives,
@@ -35,17 +36,21 @@ final class Connectivity {
         return new Connectivity(grid, arm);
     }
 
+    static boolean structural(CellGrid grid,BlockPos p,BlockState state) {
+        var block = state.getBlock();
+        return !state.hasBlockEntity() && state.getFluidState().isEmpty() && !state.isSignalSource()
+                && !state.is(Blocks.REDSTONE_LAMP) && state.isCollisionShapeFullBlock(grid,p)
+                && (MATERIALS.contains(block) || BlockEdits.ordinary(block)
+                || ShellBlocks.isShell(block) || BlockCargo.supports(block));
+    }
+
     private Connectivity(CellGrid grid, boolean arm) {
         var occupied = new HashSet<BlockPos>();
         for (var cell : grid.occupied()) {
             var state = cell.state();
             if (state.getBlock() instanceof LiquidBlock) continue;
             occupied.add(cell.pos());
-            if (!state.hasBlockEntity() && state.getFluidState().isEmpty() && !state.isSignalSource()
-                    && !state.is(Blocks.REDSTONE_LAMP) && state.isCollisionShapeFullBlock(grid, cell.pos())
-                    && (MATERIALS.contains(state.getBlock()) || BlockEdits.ordinary(state.getBlock())
-                    || ShellBlocks.isShell(state.getBlock())))
-                bearings.add(cell.pos());
+            if (structural(grid,cell.pos(),state)) bearings.add(cell.pos());
         }
 
         // First partition structural material. Only face-connected load paths transmit forces.

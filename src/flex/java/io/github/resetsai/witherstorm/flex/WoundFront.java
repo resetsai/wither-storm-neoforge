@@ -1,13 +1,10 @@
 package io.github.resetsai.witherstorm.flex;
 
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * One local decision against one immutable material snapshot. The direction points from
@@ -67,7 +64,7 @@ record WoundFront(Optional<Direction> source, Reason reason) {
                 if (denied == Reason.NO_FACE) denied = Reason.GLASS_FACE;
                 continue;
             }
-            if (isDamaged.test(next) || !material(state)) continue;
+            if (isDamaged.test(next) || !Connectivity.structural(cells,next,state)) continue;
             if (protectedCell.test(next)) {
                 if (denied != Reason.DISCONNECTED) denied = Reason.PROTECTED_FACE;
                 continue;
@@ -76,18 +73,5 @@ record WoundFront(Optional<Direction> source, Reason reason) {
             denied = Reason.DISCONNECTED;
         }
         return blocked(denied);
-    }
-
-    // Full construction blocks with specialised vanilla classes in the body and gallery.
-    private static final Set<Block> SPECIAL = Set.of(Blocks.DEEPSLATE, Blocks.DEEPSLATE_TILES,
-            Blocks.POLISHED_DEEPSLATE, Blocks.DEEPSLATE_BRICKS, Blocks.POLISHED_BLACKSTONE_BRICKS,
-            Blocks.CHISELED_POLISHED_BLACKSTONE, Blocks.AMETHYST_BLOCK, Blocks.PURPUR_BLOCK,
-            Blocks.SEA_LANTERN, Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN, Blocks.BLACKSTONE,
-            Blocks.POLISHED_BASALT, Blocks.SMOOTH_BASALT, Blocks.PEARLESCENT_FROGLIGHT);
-
-    private static boolean material(BlockState state) {
-        var block = state.getBlock();
-        return !state.hasBlockEntity() && !state.isSignalSource() && state.getFluidState().isEmpty()
-                && (BlockEdits.ordinary(block) || SPECIAL.contains(block) || ShellBlocks.isShell(block));
     }
 }

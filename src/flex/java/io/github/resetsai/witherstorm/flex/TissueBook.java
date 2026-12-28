@@ -2,6 +2,7 @@ package io.github.resetsai.witherstorm.flex;
 
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -18,14 +19,37 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /** Local provenance, independent of material, inventories and the history of growth sites. */
 final class TissueBook {
     private final Map<BlockPos,BlockState> intact = new HashMap<>();
     private final Set<BlockPos> wounds = new HashSet<>();
     private final Set<BlockPos> coat = new HashSet<>();
+    // A type, a position and even identical saved NBT do not prove that the loaded box is ours.
+    // No strong references to chunks or inventories. Null entries await the first post-load binding.
+    private record Live(WeakReference<LevelChunk> chunk,WeakReference<BlockEntity> box) {
+        Live(LevelChunk chunk,BlockEntity box) { this(new WeakReference<>(chunk),new WeakReference<>(box)); }
+    }
+    private final Map<BlockPos,Live> containers = new HashMap<>();
+    // A waterlogged box cannot carry a dry shell on the wire. Retain ownership and deny
+    // both harvesting modes until dry, without changing the saved dry palette.
+    private final Set<BlockPos> wet = new HashSet<>();
     private Set<BlockPos> snapshot = Set.of();
+
+    private void refresh() {
+        if (wet.isEmpty()) snapshot = Set.copyOf(coat);
+        else {
+            var visible = new HashSet<>(coat);
+            visible.removeAll(wet);
+            snapshot = Set.copyOf(visible);
+        }
+    }
 
     int size() { return intact.size()+wounds.size(); }
     boolean registered(BlockPos p) { return intact.containsKey(p) || damaged(p); }
@@ -47,35 +71,106 @@ final class TissueBook {
         require(rig.contains(p) && !p.equals(PulseCore.SOCKET) && BlockCargo.supports(state.getBlock()),
                 "不能登记同化材料");
         p = p.immutable();
+        if (state.hasBlockEntity()) {
+            var at = rig.origin().offset(p);
+            var chunk = loaded(rig,at);
+            var box = container(chunk,at,state);
+            require(box!=null,"同化容器身份不明确");
+            containers.put(p,new Live(chunk,box));
+        } else containers.remove(p);
         wounds.remove(p);
         intact.put(p,state);
-        if (coat.add(p)) snapshot = Set.copyOf(coat);
+        wet.remove(p);
+        coat.add(p);
+        refresh();
     }
 
     boolean damage(BlockPos p) {
         if (intact.remove(p)==null) return false;
-        if (coat.remove(p)) snapshot = Set.copyOf(coat);
+        containers.remove(p);
+        wet.remove(p);
+        if (coat.remove(p)) refresh();
         wounds.add(p.immutable());
         return true;
     }
 
-    boolean matches(BlockPos p,BlockState actual) {
-        // Opening a barrel is transient. A different direction or block is a replacement.
-        return intact.get(p) == (actual.is(Blocks.BARREL) ? actual.setValue(BarrelBlock.OPEN,false) : actual);
+    private static LevelChunk loaded(FlexRig rig,BlockPos at) {
+        return rig.activation() instanceof GridLease lease
+                ? lease.grid.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4) : null;
     }
 
-    boolean reconcile(CellGrid cells) {
+    private static BlockEntity container(LevelChunk chunk,BlockPos at,BlockState state) {
+        if (chunk==null || !state.hasBlockEntity() || chunk.getBlockState(at)!=state) return null;
+        var entity = chunk.getBlockEntity(at); // CHECK, never create a missing replacement
+        return entity!=null && !entity.isRemoved() && entity.getBlockState()==state
+                && entity.getClass()==(state.is(Blocks.CHEST) ? ChestBlockEntity.class : BarrelBlockEntity.class)
+                ? entity : null;
+    }
+
+    boolean owns(FlexRig rig,BlockPos p,BlockState state) {
+        if (!assimilated(p) || !state.getFluidState().isEmpty() || !matches(p,state)) return false;
+        if (!state.hasBlockEntity()) return true;
+        var live = containers.get(p);
+        var at = rig.origin().offset(p);
+        var chunk = loaded(rig,at);
+        var entity = container(chunk,at,state);
+        return live!=null && entity!=null && live.chunk.get()==chunk && live.box.get()==entity;
+    }
+
+    private static BlockState stable(BlockState actual) {
+        if (actual.is(Blocks.CHEST)) return actual.setValue(ChestBlock.WATERLOGGED,false);
+        return actual.is(Blocks.BARREL) ? actual.setValue(BarrelBlock.OPEN,false) : actual;
+    }
+
+    boolean matches(BlockPos p,BlockState actual) {
+        return intact.get(p)==stable(actual);
+    }
+
+    boolean reconcile(FlexRig rig,CellGrid cells,boolean changedCells) {
+        if (!changedCells && containers.isEmpty()) return false;
         boolean changed = false;
-        for (var it = intact.keySet().iterator();it.hasNext();) {
-            var p = it.next();
-            if (!matches(p,cells.getBlockState(p))) {
+        // CellGrid is shared between ticks with equal block states. Only live container identities
+        // need a check on those ticks. Never serialize or hash an inventory as part of this scan.
+        for (var it = containers.entrySet().iterator();it.hasNext();) {
+            var entry = it.next();
+            var p = entry.getKey();
+            var live = entry.getValue();
+            var at = rig.origin().offset(p);
+            var chunk = loaded(rig,at);
+            var state = cells.getBlockState(p);
+            var entity = container(chunk,at,state);
+            boolean bound = live!=null && live.chunk.get()==chunk;
+            if (entity==null || !state.is(intact.get(p).getBlock())
+                    || (bound ? live.box.get()!=entity : !matches(p,state))) {
                 it.remove();
-                wounds.add(p);
+                intact.remove(p);
+                wet.remove(p);
                 coat.remove(p);
+                wounds.add(p);
+                changed = true;
+                continue;
+            }
+            changed |= state.getFluidState().isEmpty() ? wet.remove(p) : wet.add(p);
+            if (!bound) {
+                entry.setValue(new Live(chunk,entity));
+            } else if (!matches(p,state)) {
+                // In-place rotation and pairing retain ownership. Unsafe states remain unharvestable.
+                intact.put(p,stable(state));
                 changed = true;
             }
         }
-        if (changed) snapshot = Set.copyOf(coat);
+        if (changedCells) {
+            for (var it = intact.keySet().iterator();it.hasNext();) {
+                var p = it.next();
+                if (!matches(p,cells.getBlockState(p))) {
+                    it.remove();
+                    wounds.add(p);
+                    coat.remove(p);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) refresh();
         return changed;
     }
 
@@ -104,6 +199,8 @@ final class TissueBook {
         intact.clear();
         wounds.clear();
         coat.clear();
+        containers.clear();
+        wet.clear();
         snapshot = Set.of();
         if (tag.isEmpty()) return;
         require(tag.contains("Intact",Tag.TAG_LIST) && tag.contains("Damage",Tag.TAG_LONG_ARRAY)
@@ -129,9 +226,10 @@ final class TissueBook {
             var p = BlockPos.of(key);
             require(intact.containsKey(p) && BlockCargo.supports(intact.get(p).getBlock()) && coat.add(p),
                     "同化位置不明确");
+            if (intact.get(p).hasBlockEntity()) containers.put(p,null);
         }
         for (var e : intact.entrySet())
             require(!e.getValue().hasBlockEntity() || coat.contains(e.getKey()),"设备未登记为同化材料");
-        snapshot = Set.copyOf(coat);
+        refresh();
     }
 }

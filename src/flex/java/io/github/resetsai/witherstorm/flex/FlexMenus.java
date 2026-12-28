@@ -35,6 +35,9 @@ final class FlexMenus {
             // The same furnace switches LIT while its viewers are still using it.
             if (box instanceof FurnaceBlockEntity) return live.is(Blocks.FURNACE)
                     && live.getValue(AbstractFurnaceBlock.FACING) == state.getValue(AbstractFurnaceBlock.FACING);
+            var book = ctx.rig().growth.tissue;
+            if (book.assimilated(local) && (!book.owns(ctx.rig(),local,state)
+                    || state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE)) return false;
             return live.is(Blocks.CHEST) && live.getValue(ChestBlock.TYPE) == state.getValue(ChestBlock.TYPE)
                     && live.getValue(ChestBlock.FACING) == state.getValue(ChestBlock.FACING)
                     && !ChestBlock.isChestBlockedAt(ctx.grid(), at);
@@ -73,7 +76,8 @@ final class FlexMenus {
         final Container contents;
         if (chest && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
             var mate = local.relative(ChestBlock.getConnectedDirection(state));
-            if (!ctx.permits(mate, VolumeActionEvent.Operation.USE) || !ctx.permits(mate, VolumeActionEvent.Operation.OPEN)
+            if (ctx.rig().growth.tissue.assimilated(local) || ctx.rig().growth.tissue.assimilated(mate)
+                    || !ctx.permits(mate, VolumeActionEvent.Operation.USE) || !ctx.permits(mate, VolumeActionEvent.Operation.OPEN)
                     || !ctx.live())
                 return false;
             var partner = ctx.grid().getBlockState(ctx.address(mate));
