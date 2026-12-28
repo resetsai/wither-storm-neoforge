@@ -1,0 +1,272 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.logging.LogUtils;
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.connection.ConnectionType;
+
+@GameTestHolder("witherstorm")
+@PrefixGameTestTemplate(false)
+public final class FlowFlightTests {
+    private static final UUID ID = UUID.fromString("6d10d272-70e0-4993-b347-71cb4eac117d");
+    private static final Vec3 CENTER = new Vec3(96.25,132.75,-160.5);
+    private static final long NOW = 60_000;
+    private static final double R = FlowPath.DEFAULT_RADIUS;
+
+    private static FlowPath.Unit unit(int i) {
+        double angle = .349*i;
+        var source = new Vec3(Math.floor(CENTER.x+50*Math.cos(angle))+.5,78.5+(i%13),
+                Math.floor(CENTER.z+50*Math.sin(angle))+.5);
+        var origin = i%5==1 ? CENTER.add(2.07,0,-1.23):CENTER;
+        return new FlowPath.Unit(new UUID(81173L*i+1,17401L*i+3),NOW-800-(i%800),source,origin);
+    }
+
+    private static final class Wire implements AutoCloseable {
+        final RegistryFriendlyByteBuf b;
+        final GameTestHelper h;
+        int bytes;
+        Wire(GameTestHelper h) {
+            this.h = h;
+            b = new RegistryFriendlyByteBuf(Unpooled.buffer(),h.getLevel().registryAccess(),ConnectionType.NEOFORGE);
+        }
+        @Override public void close() { b.release(); }
+        FlowPacket copy(FlowPacket p) {
+            b.clear();
+            FlowPacket.CODEC.encode(b,p);
+            bytes = b.readableBytes();
+            var decoded = FlowPacket.CODEC.decode(b);
+            h.assertTrue(decoded.equals(p) && !b.isReadable(),"Lossy anchor");
+            return decoded;
+        }
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void continuousPath(GameTestHelper h) {
+        double min = Double.MAX_VALUE, max = 0, speed = 0, clearance = Double.MAX_VALUE;
+        int front = 0;
+        var body = new AABB(CENTER.add(-44,-12,-10),CENTER.add(38,13,10));
+        for (int i=0;i<64;i++) {
+            var unit = unit(i);
+            int enter = FlowPath.ingress(unit,CENTER,R);
+            var prior = unit.source();
+            for (int t=0;t<=enter+1050;t++) {
+                var point = FlowPath.sample(unit,CENTER,R,unit.born()+t);
+                h.assertTrue(point.id().equals(unit.id()) && point.size()==1 && point.bounds().getXsize()>.99999,
+                        "Changed shape");
+                if (t==0) h.assertTrue(point.center().equals(unit.source()),"Missing extraction");
+                if (t<=10) h.assertTrue(point.center().subtract(unit.source()).horizontalDistance()==0
+                        && point.center().y>=prior.y,"Sideways extraction");
+                speed = Math.max(speed,point.center().distanceTo(prior));
+                prior = point.center();
+                if (t<enter) continue;
+                h.assertTrue(!point.bounds().intersects(body),"Ring hits default body "+point);
+                var local = point.center().subtract(CENTER);
+                double radius = local.horizontalDistance();
+                min = Math.min(min,radius);
+                max = Math.max(max,radius);
+                if (local.z<0 && Math.abs(local.x)<16) {
+                    front++;
+                    clearance = Math.min(clearance,Math.abs(local.y));
+                }
+            }
+        }
+        h.assertTrue(speed<1 && min>45 && max>68 && front>1000 && clearance>=15.9,"Bad flight profile "+speed);
+        var saved = unit(3);
+        var earlier = FlowPath.sample(saved,CENTER,R,NOW);
+        var shifted = FlowPath.sample(saved,CENTER.add(123,0,50),R,NOW);
+        h.assertTrue(earlier.center().add(123,0,50).distanceTo(shifted.center())<1e-8,"Launch bearing jumped");
+        h.assertTrue(FlowPath.sample(saved,CENTER,76,NOW).center().distanceTo(CENTER)>72,"Radius not applied");
+        LogUtils.getLogger().info("AIR_PATH units=64 min={} max={} step={} front={} clearance={}",
+                min,max,speed,front,clearance);
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void displayedRay(GameTestHelper h) {
+        var a = unit(1);
+        var view = new FlowReplica();
+        var shown = new HashMap<UUID,Vec3>();
+        try (var wire = new Wire(h)) {
+            var full = new FlowPacket(ID,1,NOW,-1,1,CENTER,R,List.of(a),List.of());
+            var moved = CENTER.add(.08,.02,-.03);
+            var delta = new FlowPacket(ID,2,NOW+1,1,1,moved,R,List.of(),List.of());
+            h.assertTrue(view.accept(wire.copy(full),0) && view.accept(wire.copy(delta),1),"No ray baseline");
+            var before = FlowPath.sample(a,CENTER,R,NOW).center();
+            var after = FlowPath.sample(a,moved,R,NOW+1).center();
+            for (double fraction : new double[]{0,.25,.5,.75,1}) {
+                h.assertTrue(view.draw(1,fraction,shown::put)==1,"Lost cube");
+                var center = shown.get(a.id());
+                var start = center.add(0,0,-2);
+                var end = center.add(0,0,2);
+                var hit = view.hit(start,end,1);
+                h.assertTrue(center.distanceTo(before.lerp(after,fraction))<1e-8 && hit!=null && hit.id().equals(a.id())
+                        && hit.center().equals(center) && Math.abs(hit.distance()-1.5)<1e-8,"Image and ray disagree");
+                h.assertTrue(view.hit(start.add(.51,0,0),end.add(.51,0,0),1)==null,"Excessive hit width");
+            }
+            var inside = FlowPath.pick(List.of(a),moved,R,NOW+1,after,after.add(0,0,1));
+            h.assertTrue(inside!=null && inside.distance()==0,"Inside ray");
+            view.draw(2,.1,shown::put);
+            h.assertTrue(shown.get(a.id()).distanceTo(after)<1e-8,"Replayed prior segment");
+            var near = new FlowPath.Unit(new UUID(0,1),NOW,after,CENTER);
+            var far = new FlowPath.Unit(new UUID(0,2),NOW,after.add(0,0,2),CENTER);
+            var hit = FlowPath.pick(List.of(far,near),CENTER,R,NOW,after.add(0,0,-2),after.add(0,0,4));
+            h.assertTrue(hit!=null && hit.id().equals(near.id()),"Not the nearest real unit");
+            h.assertTrue(!view.accept(full,2) && !view.visible(1+FlowReplica.TIMEOUT+1),"Old or expired sample");
+            LogUtils.getLogger().info("AIR_PICK samples=5 edge=0.51 inside=0 closest=ok stale=hidden");
+        }
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void observers(GameTestHelper h) {
+        var world = h.getLevel();
+        var primary = PlayerFixture.make(world,"FlowA");
+        var late = PlayerFixture.make(world,"FlowB");
+        var observers = List.of(primary,late);
+        primary.setPos(CENTER);
+        late.setPos(CENTER.add(500,0,0));
+        var pending = new IdentityHashMap<ServerPlayer,FlowPacket>();
+        var units = new ArrayList<>(List.of(unit(1),unit(2)));
+        var view = new FlowReplica();
+        var missed = new FlowReplica();
+        try (var wire = new Wire(h)) {
+            var feed = new FlowBroadcast((p,packet) -> pending.put(p,wire.copy(packet)));
+            feed.publish(world,ID,CENTER,R,NOW,units,observers);
+            var full = pending.remove(primary);
+            h.assertTrue(full.base()<0 && pending.isEmpty() && view.accept(full,NOW) && missed.accept(full,NOW),
+                    "Cold delivery");
+            late.setPos(CENTER);
+            units.removeFirst();
+            units.add(unit(3));
+            feed.publish(world,ID,CENTER,R,NOW+1,units,observers);
+            var update = pending.remove(primary);
+            h.assertTrue(pending.remove(late).base()<0 && update.added().size()==1 && update.removed().size()==1
+                    && view.accept(update,NOW+1),"Incomplete handoff");
+            var shown = new HashMap<UUID,Vec3>();
+            h.assertTrue(view.draw(NOW+1,1,shown::put)==2 && !shown.containsKey(unit(1).id())
+                    && shown.containsKey(unit(3).id()),"Ghost material");
+            late.setPos(CENTER.add(500,0,0));
+            feed.publish(world,ID,CENTER,R,NOW+2,units,observers);
+            var anchor = pending.remove(primary);
+            h.assertTrue(pending.remove(late).center()==null && !missed.accept(anchor,NOW+2)
+                    && !missed.visible(NOW+2) && view.accept(anchor,NOW+2),"Stale or distant roster");
+            long t = NOW+FlowBroadcast.BASELINE_INTERVAL;
+            feed.publish(world,ID,CENTER,R,t,units,observers);
+            var replacement = pending.remove(primary);
+            h.assertTrue(missed.accept(replacement,t) && missed.visible(t) && !missed.accept(update,t),"No repair");
+            feed.reset();
+            h.assertTrue(missed.accept(pending.remove(primary),t) && !missed.visible(t),"Reset failed");
+            feed.publish(world,ID,CENTER,R,t+1,units,observers);
+            h.assertTrue(missed.accept(pending.remove(primary),t+1) && missed.visible(t+1),"No reconnect");
+            feed.publish(world,ID,CENTER,R,t+2,List.of(unit(1),unit(1)),observers);
+            h.assertTrue(pending.remove(primary).center()==null,"Duplicate source still shown");
+            LogUtils.getLogger().info("AIR_WATCH late=full changed=1+1 far=hide missing=hidden baseline={} restart=ok duplicate=hidden",
+                    FlowBroadcast.BASELINE_INTERVAL);
+        }
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void protocol(GameTestHelper h) {
+        try (var wire = new Wire(h)) {
+            var a = new FlowPath.Unit(new UUID(33,22),150,new Vec3(-7823.5,3034.5,221.5),CENTER);
+            var b = new FlowPath.Unit(new UUID(55,44),101,new Vec3(.000001,3333.7,-8.12345));
+            var c = new FlowPath.Unit(new UUID(66,77),150,new Vec3(-2,2000,5),CENTER.add(-.01,2,7));
+            var full = new FlowPacket(ID,2,NOW,-1,1,CENTER,R,List.of(a,b,c),List.of());
+            wire.copy(full);
+            wire.b.readerIndex(0);
+            wire.b.writerIndex(wire.bytes-1);
+            boolean shortPacket = false, overlap = false, oversized = false;
+            try { FlowPacket.CODEC.decode(wire.b); }
+            catch (DecoderException malformed) { shortPacket = true; }
+            try { new FlowPacket(ID,3,NOW+1,1,3,CENTER,R,List.of(a),List.of(a.id())); }
+            catch (DecoderException malformed) { overlap = true; }
+            wire.b.clear();
+            wire.b.writeUUID(ID).writeVarLong(2).writeVarLong(NOW).writeBoolean(true);
+            wire.b.writeVarLong(0).writeVarLong(1);
+            wire.b.writeVec3(CENTER);
+            wire.b.writeDouble(R);
+            wire.b.writeVarInt(FlowPacket.LIMIT+1).writeVarInt(0);
+            try { FlowPacket.CODEC.decode(wire.b); }
+            catch (DecoderException malformed) { oversized = true; }
+            h.assertTrue(shortPacket && overlap && oversized,"Weak packet validation");
+            LogUtils.getLogger().info("AIR_CODEC high=3034.5 exact=3 truncated=rejected overlap=rejected oversized=rejected");
+        }
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint",timeoutTicks=300)
+    public static void samplingBudget(GameTestHelper h) {
+        int[] counts = {24,128,1024,4096,FlowPacket.LIMIT};
+        for (int j=0;j<counts.length;j++) {
+            int n = counts[j];
+            h.runAfterDelay(3*j+1,() -> {
+                profile(h,n);
+                if (n==FlowPacket.LIMIT) h.succeed();
+            });
+        }
+    }
+
+    private static void profile(GameTestHelper h,int n) {
+        var clock = ManagementFactory.getThreadMXBean();
+        var cpu = clock.isCurrentThreadCpuTimeSupported() && clock.isThreadCpuTimeEnabled();
+        java.util.function.LongSupplier time = cpu ? clock::getCurrentThreadCpuTime : System::nanoTime;
+        var observer = PlayerFixture.make(h.getLevel(),"AirObserver");
+        observer.setPos(CENTER);
+        var clients = List.of(observer);
+        var units = new ArrayList<FlowPath.Unit>(n);
+        for (int i=0;i<n;i++) units.add(unit(i));
+        var display = new FlowReplica();
+        var sums = new double[2];
+        FlowReplica.Sink checksum = (id,pos) -> sums[1]+=pos.y;
+        long[] server = new long[48], client = new long[48];
+        try (var wire = new Wire(h)) {
+            var feed = new FlowBroadcast((p,packet) -> {
+                h.assertTrue(display.accept(wire.copy(packet),packet.tick()),"Lost frame");
+            });
+            feed.publish(h.getLevel(),ID,CENTER,R,NOW,units,clients);
+            int cold = wire.bytes;
+            for (int t=1;t<=64;t++) {
+                long before = time.getAsLong();
+                for (var unit : units) sums[0]+=FlowPath.sample(unit,CENTER,R,NOW+t).center().y;
+                feed.publish(h.getLevel(),ID,CENTER,R,NOW+t,units,clients);
+                long after = time.getAsLong();
+                int shown = display.draw(NOW+t,1,checksum);
+                long rendered = time.getAsLong();
+                h.assertTrue(shown==n && wire.bytes<100,"Unexpected steady payload");
+                if (t>16) {
+                    server[t-17] = after-before;
+                    client[t-17] = rendered-after;
+                }
+            }
+            int steady = wire.bytes;
+            h.assertTrue(Math.abs(sums[0]-sums[1])<1e-5,"Server and client disagree");
+            units.removeLast();
+            units.add(unit(n+1));
+            feed.publish(h.getLevel(),ID,CENTER,R,NOW+65,units,clients);
+            int changed = wire.bytes;
+            h.assertTrue(changed>steady && changed<200 && cold<1_048_576,"Unbounded delta");
+            Arrays.sort(server);
+            Arrays.sort(client);
+            LogUtils.getLogger().info("AIR_LOAD n={} cold={} steady={} change={} clock={} serverNsP50={} serverNsP95={} clientNsP50={} clientNsP95={}",
+                    n,cold,steady,changed,cpu ? "cpu" : "wall",server[23],server[45],client[23],client[45]);
+            feed.reset();
+            h.assertTrue(!display.visible(NOW+65),"Leftover geometry");
+        }
+    }
+}

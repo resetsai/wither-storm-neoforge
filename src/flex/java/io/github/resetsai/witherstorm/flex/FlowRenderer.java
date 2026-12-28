@@ -1,0 +1,96 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/** One axis-aligned STORM cube for each server-approved unit, using the same centers as client picking. */
+@EventBusSubscriber(modid="witherstorm",value=Dist.CLIENT)
+public final class FlowRenderer {
+    private static final int[][] SIDES = {{0,4,6,2},{1,3,7,5},{0,1,5,4},{2,6,7,3},{0,2,3,1},{4,5,7,6}};
+    private static final int[] SHADE = {171,171,134,255,207,207};
+    private static final ResourceLocation[] STORM = {
+            ResourceLocation.fromNamespaceAndPath("witherstorm","block/storm_block"),
+            ResourceLocation.fromNamespaceAndPath("witherstorm","block/storm_block_2"),
+            ResourceLocation.fromNamespaceAndPath("witherstorm","block/storm_block_3")
+    };
+
+    @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { FlowReplica.clear(); }
+
+    @SubscribeEvent public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof Level level && level.isClientSide) FlowReplica.clear();
+    }
+
+    @SubscribeEvent public static void render(RenderLevelStageEvent event) {
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        var mc = Minecraft.getInstance();
+        var view = FlowReplica.view(mc.level);
+        if (view==null) return;
+        var buffers = mc.renderBuffers().bufferSource();
+        var layer = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
+        var draw = new Draw(event,buffers.getBuffer(layer),mc);
+        view.draw(mc.level.getGameTime(),event.getPartialTick().getGameTimeDeltaPartialTick(false),draw);
+        buffers.endBatch(layer);
+    }
+
+    private static final class Draw implements FlowReplica.Sink {
+        final VertexConsumer out;
+        final Matrix4f matrix;
+        final Frustum frustum;
+        final Vec3 eye;
+        final TextureAtlasSprite[] icons = new TextureAtlasSprite[STORM.length];
+        final Vector3f[] corner = new Vector3f[8];
+        final int light = LightTexture.pack(4,15);
+
+        Draw(RenderLevelStageEvent event,VertexConsumer out,Minecraft mc) {
+            this.out = out;
+            matrix = event.getPoseStack().last().pose();
+            frustum = event.getFrustum();
+            eye = event.getCamera().getPosition();
+            var atlas = mc.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
+            for (int i=0;i<icons.length;i++) icons[i] = atlas.apply(STORM[i]);
+            for (int i=0;i<8;i++) corner[i] = new Vector3f();
+        }
+
+        @Override public void cube(UUID id,Vec3 center) {
+            if (!frustum.isVisible(AABB.ofSize(center,1,1,1))) return;
+            var icon = icons[Math.floorMod(id.hashCode(),icons.length)];
+            float x = (float)(center.x-eye.x), y = (float)(center.y-eye.y), z = (float)(center.z-eye.z);
+            for (int i=0;i<8;i++) matrix.transformPosition(x+((i&1)==0 ? -.5f:.5f),
+                    y+((i&2)==0 ? -.5f:.5f),z+((i&4)==0 ? -.5f:.5f),corner[i]);
+            if (Math.abs(x)>.5f) face(icon,x>0 ? 0:1,x>0 ? -1:1,0,0);
+            if (Math.abs(y)>.5f) face(icon,y>0 ? 2:3,0,y>0 ? -1:1,0);
+            if (Math.abs(z)>.5f) face(icon,z>0 ? 4:5,0,0,z>0 ? -1:1);
+        }
+
+        private void face(TextureAtlasSprite icon,int side,float nx,float ny,float nz) {
+            int color = 0xff000000|SHADE[side]*0x010101;
+            for (int i : SIDES[side]) {
+                var p = corner[i];
+                float u = (i&(nx==0 ? 1:4))==0 ? icon.getU0():icon.getU1();
+                float v = (i&(ny==0 ? 2:4))==0 ? icon.getV1():icon.getV0();
+                out.addVertex(p.x,p.y,p.z,color,u,v,OverlayTexture.NO_OVERLAY,light,nx,ny,nz);
+            }
+        }
+    }
+
+    private FlowRenderer() {}
+}
