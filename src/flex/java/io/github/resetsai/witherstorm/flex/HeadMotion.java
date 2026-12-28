@@ -20,7 +20,7 @@ final class HeadMotion {
             if (chargeTicks<8 || chargeTicks>60 || stableTicks<4 || stableTicks>12
                     || sustainTicks<18 || sustainTicks>24 || hitWindow<sustainTicks || hitWindow>48
                     || !(yaw>0 && yaw<=26 && pitch>0 && pitch<=12 && roll>=0 && roll<=6
-                    && upper>0 && upper<=11 && lower>0 && lower<=28))
+                    && upper>0 && upper<=12 && lower>0 && lower<=28))
                 throw new IllegalArgumentException("Invalid head motion timing or envelope");
         }
     }
@@ -30,6 +30,8 @@ final class HeadMotion {
         final double rate,blend;
         double drive,first,value,speed;
         Axis(double rate,double blend) { this.rate=rate; this.blend=blend; }
+        void seed(double angle) { drive=first=value=angle; speed=0; }
+        void copy(Axis src) { drive=src.drive; first=src.first; value=src.value; speed=src.speed; }
         double move(double goal) {
             drive+=Math.clamp(goal-drive,-rate,rate);
             first+=blend*(drive-first);
@@ -57,6 +59,45 @@ final class HeadMotion {
     HeadMotion(Tuning tuning) { cfg=Objects.requireNonNull(tuning); }
     /** Presentation state only. Fire and power are one-use tokens returned by fresh step calls. */
     Pose pose() { return pose; }
+
+    /** Independent proposal. A rejected whole-body sweep must not consume any channel time. */
+    HeadMotion fork() {
+        var next=new HeadMotion(cfg);
+        next.yaw.copy(yaw); next.pitch.copy(pitch); next.roll.copy(roll);
+        next.upper.copy(upper); next.lower.copy(lower); next.glow.copy(glow);
+        next.pose=pose; next.last=last;
+        next.charge=charge; next.alignedTicks=alignedTicks; next.flight=flight; next.age=age;
+        next.started=started; next.fired=fired; next.gripped=gripped;
+        next.confirmed=confirmed; next.injured=injured; next.reaction=reaction;
+        next.anchorYaw=anchorYaw; next.anchorPitch=anchorPitch; next.side=side;
+        return next;
+    }
+
+    void loseSight() { alignedTicks=0; }
+
+    /** Restore angles only, never a charged or firing state. */
+    static HeadMotion settling(Tuning cfg,double y,double p,double r,double u,double l) {
+        var head=new HeadMotion(cfg);
+        head.yaw.seed(y); head.pitch.seed(p); head.roll.seed(r);
+        head.upper.seed(u); head.lower.seed(l);
+        head.pose=new Pose(y,p,r,u,l,0,false,0,Phase.SETTLE);
+        head.react(Phase.SETTLE);
+        return head;
+    }
+
+    /** Use the attack axes for idle too, so acquisition starts with the current velocity. */
+    Pose idle(long tick,long clock) {
+        if (started || reaction!=null) throw new IllegalStateException("Head has not settled");
+        last=tick;
+        double breath=Math.sin(clock*.039);
+        double turn=.29*Math.sin(clock*.024)+.085*Math.sin(clock*.052+.4);
+        double lift=.21+.135*breath+.055*Math.sin(clock*.016+.8);
+        double lean=.24*Math.sin(clock*.024-.9);
+        double gape=.026+.014*breath;
+        return pose=new Pose(yaw.move(cfg.yaw*turn),pitch.move(cfg.pitch*lift),roll.move(cfg.roll*lean),
+                upper.move(cfg.upper*gape),lower.move(cfg.lower*gape),glow.move(.065+.025*breath),
+                false,0,Phase.REST);
+    }
 
     private void react(Phase kind) {
         reaction=kind;
