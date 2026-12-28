@@ -1,0 +1,5 @@
+# NeoForge 21.1.269 与 Sable 2.0.7。两个 GameTest 均使用真实工坊夹具中的原版运输矿车。
+CART_MENU veto=2 users=2 deposit=11 withdraw=11 travel=1.0450633696236764 sleep=closed
+CART_RECOVER adjacent=2 broken=1 remaining=1 gold=18 recovered=1 tick=49
+All 79 required tests passed :)
+BUILD SUCCESSFUL in 1m 22s

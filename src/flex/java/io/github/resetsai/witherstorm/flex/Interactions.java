@@ -58,6 +58,19 @@ final class Interactions {
         rig.actions.handle(context,packet);
     }
 
+    boolean cart(VolumeAccess ctx, CartIntent intent) {
+        var player = ctx.player();
+        if (!ctx.live() || player.containerMenu != player.inventoryMenu || player.isUsingItem()) return false;
+        var stream = sessions.computeIfAbsent(player, k -> new Session());
+        if (intent.sequence() <= stream.sequence) return false;
+        stream.sequence = intent.sequence();
+        long tick = ctx.world().getGameTime();
+        if (stream.lastPacket == tick || tick - stream.lastUse < 3) return false;
+        stream.lastPacket = stream.lastUse = tick;
+        stream.reset();
+        return CartActions.interact(ctx, intent);
+    }
+
     boolean handle(VolumeAccess context, ActionPacket packet) {
         var player = context.player();
         var rig = context.rig();
@@ -88,7 +101,8 @@ final class Interactions {
             return false;
         }
         var hit = Aim.pick(player,rig.projected());
-        if (!packet.matches(rig.id(),rig.version(),rig.revision(),hit) || !context.permits(packet.local(),VolumeActionEvent.Operation.USE)) {
+        if (!packet.matches(rig.id(),rig.version(),rig.revision(),hit) || CartActions.blocks(context)
+                || !context.permits(packet.local(),VolumeActionEvent.Operation.USE)) {
             stream.reset();
             return false;
         }
@@ -139,6 +153,7 @@ final class Interactions {
         var player = ctx.player();
         var held = player.getItemInHand(hand);
         if (!held.isEmpty() && player.getCooldowns().isOnCooldown(held.getItem())) return false;
+        if (CartActions.supported(held) && RailPlacement.supported(state.getBlock())) return CartActions.place(ctx, hit, hand);
         if (!player.isSecondaryUseActive() || held.isEmpty()) {
             if (held.isEmpty() && state.getBlock() instanceof DoorBlock)
                 return PairedAccess.door(ctx,hit,state);

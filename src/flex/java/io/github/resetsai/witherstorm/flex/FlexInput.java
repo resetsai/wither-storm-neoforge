@@ -47,6 +47,18 @@ public final class FlexInput {
         }
         var view = Replica.get(mc.level);
         if (view == null) return;
+        var vehicle = CartAim.client(mc.player, view, mc.getTimer().getGameTimeDeltaPartialTick(false));
+        if (vehicle != null) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            if (mc.gameMode != null) mc.gameMode.stopDestroyBlock();
+            if (mining != null) cancel(mc, view);
+            PacketDistributor.sendToServer(new CartIntent(view.id, view.version, view.revision, ++sequence,
+                    vehicle.car().id(), event.isAttack()));
+            if (event.isAttack()) waitForRelease = true;
+            mc.player.swing(InteractionHand.MAIN_HAND);
+            return;
+        }
         var hit = Aim.pick(mc.player,view.grid);
         if (hit == null && (mining == null || !event.isAttack())) return;
         event.setCanceled(true);
@@ -62,7 +74,8 @@ public final class FlexInput {
             mine(mc,view,hit);
         } else {
             if (mining != null) cancel(mc, view);
-            var hand = mc.player.getMainHandItem().isEmpty() && mc.player.getOffhandItem().getItem() instanceof BlockItem
+            var hand = mc.player.getMainHandItem().isEmpty() && (mc.player.getOffhandItem().getItem() instanceof BlockItem
+                    || CartActions.supported(mc.player.getOffhandItem()))
                     ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
             send(view,hit,ActionPacket.Kind.USE,hand);
             mc.player.swing(hand);
@@ -79,6 +92,10 @@ public final class FlexInput {
         if (mining == null) return;
         if (mc.player == null || view == null || mc.screen != null || !mc.options.keyAttack.isDown()
                 || mc.player.isSpectator() || mc.player.isUsingItem()) {
+            cancel(mc, view);
+            return;
+        }
+        if (CartAim.client(mc.player, view, mc.getTimer().getGameTimeDeltaPartialTick(false)) != null) {
             cancel(mc, view);
             return;
         }
