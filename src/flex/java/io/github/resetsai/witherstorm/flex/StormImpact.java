@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -51,15 +52,20 @@ final class StormImpact {
                 || state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.GRANITE));
     }
 
-    static int apply(ServerLevel level,ServerPlayer owner,BlockHitResult hit,BlockState expected,
-                     Vec3 velocity,BooleanSupplier still) {
-        BlockPos target=hit.getBlockPos();
-        Vec3 at=hit.getLocation();
+    /** Event context only. The block assembly is never represented by this projectile. */
+    static WitherSkull contact(ServerLevel level,ServerPlayer owner,HitResult hit,Vec3 velocity) {
         var skull=new WitherSkull(EntityType.WITHER_SKULL,level);
         skull.setOwner(owner);
-        skull.setPos(at);
+        skull.setPos(hit.getLocation());
         skull.setDeltaMovement(velocity);
-        if (!ordinary(expected) || EventHooks.onProjectileImpact(skull,hit)) return -1;
+        return EventHooks.onProjectileImpact(skull,hit) || skull.isRemoved() ? null : skull;
+    }
+
+    static int apply(ServerLevel level,ServerPlayer owner,BlockHitResult hit,BlockState expected,
+                     WitherSkull skull,BooleanSupplier still) {
+        BlockPos target=hit.getBlockPos();
+        Vec3 at=hit.getLocation();
+        if (!ordinary(expected)) return -1;
         var guard=new Guard(level,owner,skull,target);
         if (!guard.allowed() || !still.getAsBoolean()) return -1;
         var event=new Burst(guard,at);

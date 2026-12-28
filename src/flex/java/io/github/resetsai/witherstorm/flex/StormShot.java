@@ -111,9 +111,11 @@ final class StormShot {
         String reason="rehearsal";
         if (armed) {
             reason="blocked";
-            if (contact.fraction()>0 && hit instanceof BlockHitResult block
+            var projectile=StormImpact.contact(level,owner,hit,velocity);
+            if (projectile==null) reason="cancelled";
+            else if (contact.fraction()>0 && hit instanceof BlockHitResult block
                     && target.equals(block.getBlockPos()) && contact.state()==expected) {
-                var outcome=StormImpact.apply(level,owner,block,expected,velocity,()->{
+                var outcome=StormImpact.apply(level,owner,block,expected,projectile,()->{
                     if (!valid(level,owner,target) || level.getBlockState(target)!=expected) return false;
                     var check=StormShotSweep.scan(level,previous,velocity,RADIUS,target);
                     return check.fraction()==contact.fraction() && check.hit() instanceof BlockHitResult again

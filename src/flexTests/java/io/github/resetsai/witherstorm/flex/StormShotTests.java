@@ -1,0 +1,166 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.logging.LogUtils;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder("witherstorm")
+@PrefixGameTestTemplate(false)
+public final class StormShotTests {
+    private static final BlockPos SITE=new BlockPos(52904,215,136);
+    private static final Vec3 AIM=Vec3.atCenterOf(SITE),DIR=new Vec3(0,0,1);
+    private final UUID stage=UUID.randomUUID();
+    private ServerLevel level;
+    private ServerPlayer op;
+    private int veto,starts,detonations,impacts;
+    @SubscribeEvent public void onStart(ExplosionEvent.Start e) {
+        if (e.getExplosion().getIndirectSourceEntity()==op) {
+            starts++;
+            if (veto==2) e.setCanceled(true);
+        }
+    }
+    @SubscribeEvent public void onHit(ProjectileImpactEvent e) {
+        if (e.getProjectile().getOwner()==op) {
+            impacts++;
+            if (veto==1) e.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent public void onDetonate(ExplosionEvent.Detonate e) {
+        if (e.getExplosion().getIndirectSourceEntity()==op) {
+            detonations++;
+            if (veto==3) e.getAffectedBlocks().remove(SITE);
+        }
+    }
+    @SubscribeEvent public void onBreak(BlockEvent.BreakEvent e) {
+        if (e.getPlayer()==op && veto==4) e.setCanceled(true);
+    }
+
+    private StormShot fire(GameTestHelper h,boolean armed) {
+        var shot=StormShot.launch(op,stage,1,AIM.add(0,0,-22),DIR,SITE,armed,false);
+        h.assertTrue(shot!=null,"Missing flight");
+        h.assertTrue(!shot.tick(level,stage,1),"Shot passed first impact");
+        h.assertTrue(!shot.tick(level,stage,1),"Terminal flight replayed");
+        return shot;
+    }
+
+    private void controls(GameTestHelper h) {
+        var start=AIM.add(0,0,-22);
+        var cold=AIM.add(0,0,320);
+        var unknown=BlockPos.containing(cold);
+        h.assertTrue(!level.hasChunkAt(unknown),"Cold control already loaded");
+        var unloaded=StormShot.launch(op,stage,1,cold,DIR.reverse(),SITE,true,false);
+        h.assertTrue(unloaded!=null && !unloaded.tick(level,stage,1)
+                && unloaded.state()==StormShot.State.CANCELLED && !level.hasChunkAt(unknown),"Crossed or loaded cold span");
+        h.assertTrue(StormShot.launch(op,stage,1,start,DIR,SITE,true,true)==null,"Unapproved fire");
+        var wrong=StormShot.launch(op,stage,1,start,DIR,SITE,true,false);
+        h.assertTrue(!wrong.tick(level,stage,2) && wrong.state()==StormShot.State.CANCELLED,"Stale epoch");
+        var moved=StormShot.launch(op,stage,1,start,DIR,SITE,true,false);
+        level.setBlock(SITE,Blocks.COBBLESTONE.defaultBlockState(),18);
+        h.assertTrue(!moved.tick(level,stage,1) && moved.state()==StormShot.State.CANCELLED,"Target changed");
+        level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
+        var halted=StormShot.launch(op,stage,1,start,DIR,SITE,true,false);
+        halted.cancel();
+        h.assertTrue(!halted.tick(level,stage,1) && halted.state()==StormShot.State.CANCELLED,"Cancelled order");
+        var farther=StormShot.launch(op,stage,1,start.add(0,0,-14),DIR,SITE,true,false);
+        h.assertTrue(farther.tick(level,stage,1) && farther.tick(level,stage,1)
+                && farther.age()==1 && farther.position().equals(start.add(0,0,2)),"Double flight");
+        farther.cancel();
+        var side=SITE.north(3).east(8);
+        var wing=StormShot.launch(op,stage,1,start,DIR,SITE,true,false);
+        level.setBlock(side,Blocks.STONE_SLAB.defaultBlockState(),18);
+        try {
+            h.assertTrue(!wing.tick(level,stage,1) && !wing.exploded() && wing.impact()!=null
+                    && wing.impact().x==side.getX() && wing.impact().z==side.getZ(),"Late wing-tip slab");
+        } finally {
+            level.setBlock(side,Blocks.AIR.defaultBlockState(),18);
+        }
+        var rule=level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING);
+        boolean previous=rule.get();
+        try {
+            rule.set(false,level.getServer());
+            h.assertTrue(!fire(h,true).exploded() && level.getBlockState(SITE).is(Blocks.STONE),"mobGriefing");
+        } finally {
+            rule.set(previous,level.getServer());
+        }
+        level.setBlock(SITE,Blocks.OBSIDIAN.defaultBlockState(),18);
+        h.assertTrue(!fire(h,true).exploded() && level.getBlockState(SITE).is(Blocks.OBSIDIAN),"Obsidian");
+        level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
+        h.assertTrue(impacts==3 && starts==0,"Unwanted start");
+        impacts=0;
+    }
+
+    private void run(GameTestHelper h) {
+        level=h.getLevel();
+        h.assertTrue(level.getServer() instanceof GameTestServer,"Dedicated GameTest only");
+        for (int x=-2;x<=2;x++) for (int z=-3;z<=2;z++)
+            level.getChunk((SITE.getX()>>4)+x,(SITE.getZ()>>4)+z);
+        op=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"StormPilot")) {
+            @Override protected int getPermissionLevel() { return 2; }
+        };
+        op.setPos(AIM.add(30,0,0));
+        op.setGameMode(GameType.CREATIVE);
+        level.addNewPlayer(op);
+        NeoForge.EVENT_BUS.register(this);
+        var pig=EntityType.PIG.create(level);
+        try {
+            h.assertTrue(level.getBlockState(SITE).isAir(),"Occupied test site");
+            level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
+            controls(h);
+            var dry=fire(h,false);
+            h.assertTrue(!dry.exploded() && dry.state()==StormShot.State.HIT
+                    && dry.impact().distanceTo(AIM.add(0,0,-.5))<1e-8 && starts==0,"Rehearsal");
+            pig.setPos(AIM.add(2,0,-4));
+            h.assertTrue(level.addFreshEntity(pig),"Pig excluded");
+            var before=fire(h,true);
+            h.assertTrue(!before.exploded() && before.impact().z<AIM.z-4 && starts==0,"Pig before wall");
+            pig.setPos(AIM.add(2,0,4));
+            op.setPos(AIM.add(-3,0,-6));
+            var ownerHit=fire(h,true);
+            h.assertTrue(!ownerHit.exploded() && ownerHit.impact().z<AIM.z-6 && starts==0,"Creative contact");
+            op.setPos(AIM.add(30,0,0));
+            for (veto=1;veto<=4;veto++) {
+                var denied=fire(h,true);
+                h.assertTrue(!denied.exploded() && level.getBlockState(SITE).is(Blocks.STONE),"Veto "+veto);
+            }
+            veto=0;
+            var live=fire(h,true);
+            LogUtils.getLogger().info("SHOT_TEST hit={} impact={} impacts={} starts={} det={} exploded={} cell={}",
+                    live.state(),live.impact(),impacts,starts,detonations,live.exploded(),level.getBlockState(SITE));
+            h.assertTrue(live.exploded() && level.getBlockState(SITE).isAir() && pig.getHealth()==pig.getMaxHealth(),
+                    "Wall before pig");
+            h.assertTrue(impacts==7 && starts==4 && detonations==3,"Events or duplicate");
+        } finally {
+            pig.discard();
+            NeoForge.EVENT_BUS.unregister(this);
+            level.removePlayerImmediately(op,Entity.RemovalReason.DISCARDED);
+            level.setBlock(SITE,Blocks.AIR.defaultBlockState(),18);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void originalImpact(GameTestHelper h) {
+        new StormShotTests().run(h);
+    }
+}
