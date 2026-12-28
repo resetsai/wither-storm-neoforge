@@ -10,6 +10,8 @@ import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.skin.VolumeSurface;
+import io.github.resetsai.witherstorm.flex.skin.SurfacePages;
+import org.joml.Vector3d;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.Util;
@@ -105,17 +107,20 @@ public final class StormView {
     }
 
     /** Platform-independent CPU work until the completed buffers are uploaded on the render thread. */
-    private static final class Bake implements AutoCloseable,VolumeSurface.Sink {
+    private static final class Bake implements AutoCloseable,SurfacePages.Writer {
         final StormRig rig;
-        final ByteBufferBuilder[] memory=new ByteBufferBuilder[21];
-        final BufferBuilder[] batches=new BufferBuilder[21];
+        final ByteBufferBuilder[] memory=new ByteBufferBuilder[SurfacePages.COUNT];
+        final BufferBuilder[] batches=new BufferBuilder[SurfacePages.COUNT];
+        final SurfacePages.Page[] pages;
 
         Bake(StormRig rig) {
             this.rig=rig;
             long time=System.nanoTime();
             try {
                 var detail=VolumeSurface.Detail.valueOf(System.getProperty("witherstorm.detail","STANDARD"));
-                var stats=new VolumeSurface(rig,detail).bake(this);
+                var partition=new SurfacePages(rig,this);
+                var stats=new VolumeSurface(rig,detail).bake(partition);
+                pages=partition.finish();
                 LogUtils.getLogger().info("STORM_SURFACE tier={} boxes={} samples={} occupied={} faces={} lit={} bytes={} ms={}",
                         detail,rig.design().volume().boxCount(),stats.samples(),stats.filled(),stats.faces(),stats.luminous(),
                         (long)stats.faces()*4*FORMAT.getVertexSize(),(System.nanoTime()-time)/1000000);
@@ -123,7 +128,7 @@ public final class StormView {
         }
         @Override public void vertex(int batch,int x,int y,int z,int axis,int sign,int state,int ao,int group,StormRig.Skin skin) {
             if (memory[batch]==null) {
-                memory[batch]=new ByteBufferBuilder(262144);
+                memory[batch]=new ByteBufferBuilder(65536);
                 batches[batch]=new BufferBuilder(memory[batch],VertexFormat.Mode.QUADS,FORMAT);
             }
             batches[batch].addVertex(x,y,z).setUv(skin.first(),(float)skin.mix())
@@ -136,13 +141,15 @@ public final class StormView {
 
     private static final class Mesh implements AutoCloseable {
         final StormRig rig;
-        final VertexBuffer[] gpu=new VertexBuffer[21];
+        final VertexBuffer[] gpu=new VertexBuffer[SurfacePages.COUNT];
+        final SurfacePages.Page[] pages;
         final float[] controls=new float[StormRig.CAPACITY*16];
         final float[] colors=new float[7*16],sprites=new float[7*16];
         boolean atlas;
 
         Mesh(Bake source) {
             rig=source.rig;
+            pages=source.pages;
             try {
                 for (int i=0;i<gpu.length;i++) if (source.batches[i]!=null) {
                     var v=gpu[i]=new VertexBuffer(VertexBuffer.Usage.STATIC);
@@ -183,6 +190,9 @@ public final class StormView {
                             (float)(pos.getZ()-camera.z+d.z()/state.divisor()))
                     .scale(1f/state.divisor()).rotate(new Quaternionf(view.rotation()));
             var projection=event.getProjectionMatrix();
+            var clip=new Matrix4f(projection).mul(matrix);
+            var viewer=view.toLocal(new Vector3d(camera.x-pos.getX(),camera.y-pos.getY(),camera.z-pos.getZ())
+                    .mul(state.divisor()));
             shader.safeGetUniform("Sprites").set(sprites);
             shader.safeGetUniform("Pigment").set(colors);
             var pose=view.action();
@@ -195,9 +205,13 @@ public final class StormView {
                 RenderSystem.enableCull();
                 RenderSystem.disableBlend();
                 RenderSystem.setShaderTexture(0,TextureAtlas.LOCATION_BLOCKS);
-                for (int i=0;i<gpu.length;i++) if (gpu[i]!=null) {
-                    view.palette(i,controls);
-                    shader.safeGetUniform("Frames").set(controls);
+                int family=-1;
+                for (int i=0;i<gpu.length;i++) if (gpu[i]!=null && pages[i].visible(view,viewer,clip)) {
+                    if (family!=pages[i].family()) {
+                        family=pages[i].family();
+                        view.palette(family,controls);
+                        shader.safeGetUniform("Frames").set(controls);
+                    }
                     gpu[i].bind();
                     gpu[i].drawWithShader(matrix,projection,shader);
                 }

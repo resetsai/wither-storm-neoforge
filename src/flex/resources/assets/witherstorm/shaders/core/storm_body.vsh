@@ -25,15 +25,21 @@ vec3 rotateBy(vec4 q,vec3 p) {
 }
 
 void main() {
-    int index=int(UV0.x+.5);
-    mat4 a=Frames[index], b=Frames[index+1];
-    float w=UV0.y;
-    vec4 q=normalize(mix(a[0],dot(a[0],b[0])<0.0 ? -b[0]:b[0],w));
-    vec3 rest=mix(a[1].xyz,b[1].xyz,w);
-    vec3 next=mix(a[2].xyz,b[2].xyz,w);
-    vec3 p=rotateBy(q,Position-rest)+next;
-    // Ensure a point at a stationary interface agrees exactly even between separate draw calls.
-    if (q.w==1.0 && all(equal(q.xyz,vec3(0.0))) && all(equal(rest,next))) p=Position;
+    int family=int(Color.b*255.0+.5);
+    vec3 p=Position;
+    skinNormal=Normal;
+    if (family>=2) {
+        int index=int(UV0.x+.5);
+        mat4 a=Frames[index], b=Frames[index+1];
+        float w=UV0.y;
+        vec4 q=normalize(mix(a[0],dot(a[0],b[0])<0.0 ? -b[0]:b[0],w));
+        vec3 rest=mix(a[1].xyz,b[1].xyz,w);
+        vec3 next=mix(a[2].xyz,b[2].xyz,w);
+        // Keep exactly matching positions where a deformed batch meets a stationary root.
+        if (q.w!=1.0 || any(notEqual(q.xyz,vec3(0.0))) || any(notEqual(rest,next)))
+            p=rotateBy(q,Position-rest)+next;
+        skinNormal=rotateBy(q,Normal);
+    }
     vec4 pos=ModelViewMat*vec4(p,1.0);
     gl_Position=ProjMat*pos;
     // Keep vanilla depth at nearby terrain. Beyond 65% of its far plane compress only this mesh's
@@ -46,11 +52,9 @@ void main() {
     localPos=Position;
     toEye=-pos.xyz;
     surface=abs(Normal.x)>.5 ? Position.zy : (abs(Normal.y)>.5 ? Position.xz : Position.xy);
-    skinNormal=rotateBy(q,Normal);
     viewNormal=normalize(mat3(ModelViewMat)*skinNormal);
     ambient=Color.g;
     state=int(Color.r*255.0+.5);
     paint=Pigment[state/4][state%4];
-    int group=int(Color.b*255.0+.5);
-    hot=group>=10 && group<16 ? Radiance[(group-10)/2]:0.0;
+    hot=family>=10 && family<16 ? Radiance[(family-10)/2]:0.0;
 }

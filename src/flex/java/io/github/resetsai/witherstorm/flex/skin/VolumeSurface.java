@@ -57,7 +57,7 @@ public final class VolumeSurface {
         stride=new int[]{1,nx,nx*ny};
         grid=new short[Math.multiplyExact(stride[2],nz)];
         model.forEach(this::fill);
-        features();
+        features(detail);
     }
 
     private void fill(int x,int y,int z,int X,int Y,int Z,int state,int group) {
@@ -96,12 +96,12 @@ public final class VolumeSurface {
         rig.design().volume().forEach(window,this::fill);
         int[] mx=mapAxis(parent,0),my=mapAxis(parent,1),mz=mapAxis(parent,2);
         for (int z=0;z<nz;z++) for (int y=0;y<ny;y++) {
-            boolean end=z==0 || z==nz-1 || y==0 || y==ny-1;
             int base=mz[z]+my[y], row=z*stride[2]+y*nx;
-            for (int x=0;x<nx;x+=end ? 1:nx-1) {
+            for (int x=0;x<nx;x++) {
                 short m=parent.grid[base+mx[x]];
-                if (m<0) throw new IllegalStateException("Overlapping full-resolution regions");
-                grid[row+x]=m;
+                if (m>=0) grid[row+x]=(short)~m;
+                else if (x==0 || x==nx-1 || y==0 || y==ny-1 || z==0 || z==nz-1)
+                    throw new IllegalStateException("Overlapping full-resolution regions");
             }
         }
     }
@@ -112,7 +112,7 @@ public final class VolumeSurface {
         return map;
     }
 
-    private void features() {
+    private void features(Detail detail) {
         var model=rig.design().volume();
         // Locate glass, enamel and its calcite roots from the signed source, not a second model.
         for (int g=10;g<16;g+=2) {
@@ -126,27 +126,40 @@ public final class VolumeSurface {
                 range[4]=Math.max(range[4],Y);
                 range[5]=Math.max(range[5],Z);
             });
-            refine(range,10);
+            refine(range,10,detail==Detail.FINE);
+            if (detail!=Detail.FINE) {
+                for (int j=g;j<g+2;j++) model.forGroup(j,(x,y,z,X,Y,Z,state,group)->{
+                    if (state!=6 && (state<14 || state>17)) return;
+                    // Keep the entire air channel near each tooth, including the last molar.
+                    int margin=state==6 || state==17 ? 6:2;
+                    mask(x-margin,y-margin,z-margin,X+margin,Y+margin,Z+margin);
+                });
+            }
         }
         // 18 x 18 x 18 in the authored internal chamber.
-        refine(new int[]{-9,378,-9,9,396,9},4);
+        refine(new int[]{-9,378,-9,9,396,9},4,true);
     }
 
-    private void refine(int[] p,int padding) {
-        int[] lower=new int[3],upper=new int[3];
+    private void refine(int[] p,int padding,boolean full) {
         for (int i=0;i<3;i++) {
             int a=axes[i].at(p[i]-padding),b=axes[i].at(p[i+3]+padding-1)+1;
             if (a<1 || b>axes[i].centers.length-1 || b<=a) throw new IllegalStateException("Invalid window");
-            lower[i]=a; upper[i]=b;
             p[i]=axes[i].edge[a];
             p[i+3]=axes[i].edge[b];
         }
         var bounds=new Bounds(p[0],p[1],p[2],p[3],p[4],p[5]);
         if (bounds.volume()>24000000) throw new IllegalStateException("Model needs new feature windows");
         windows.add(bounds);
-        for (int z=lower[2];z<upper[2];z++) for (int y=lower[1];y<upper[1];y++) {
-            int base=z*stride[2]+y*nx;
-            Arrays.fill(grid,base+lower[0],base+upper[0],(short)-1);
+        if (full) mask(p[0],p[1],p[2],p[3],p[4],p[5]);
+    }
+
+    private void mask(int x,int y,int z,int X,int Y,int Z) {
+        int a=axes[0].at(x),b=axes[0].at(X-1)+1;
+        int c=axes[1].at(y),d=axes[1].at(Y-1)+1;
+        int e=axes[2].at(z),f=axes[2].at(Z-1)+1;
+        for (int k=e;k<f;k++) for (int j=c;j<d;j++) {
+            int base=k*stride[2]+j*nx;
+            Arrays.fill(grid,base+a,base+b,(short)-1);
         }
     }
 
@@ -165,16 +178,13 @@ public final class VolumeSurface {
             for (int x=1;x<nx-1;x++) {
                 int i=base+x;
                 int value=grid[i];
-                if (value<=0) {
-                    if (nativePitch && (x==1 || y==1 || z==1 || x==nx-2 || y==ny-2 || z==nz-2)) {
-                        for (int ax=0;ax<3;ax++) {
-                            int pos=ax==0?x:ax==1?y:z;
-                            for (int sign=-1;sign<=1;sign+=2) {
-                                if (pos!=(sign<0?1:axes[ax].centers.length-2)) continue;
-                                int halo=grid[i+sign*stride[ax]];
-                                if (halo>0) face.write(x+(ax==0?sign:0),y+(ax==1?sign:0),z+(ax==2?sign:0),
-                                        i,ax,-sign,halo);
-                            }
+                if (value<0) continue;
+                if (value==0) {
+                    if (nativePitch) for (int ax=0;ax<3;ax++) {
+                        for (int sign=-1;sign<=1;sign+=2) {
+                            int halo=~grid[i+sign*stride[ax]];
+                            if (halo>0) face.write(x+(ax==0?sign:0),y+(ax==1?sign:0),z+(ax==2?sign:0),
+                                    i,ax,-sign,halo);
                         }
                     }
                     continue;
@@ -182,10 +192,15 @@ public final class VolumeSurface {
                 out.filled++;
                 for (int ax=0;ax<3;ax++) for (int sign=-1;sign<=1;sign+=2) {
                     int outside=i+stride[ax]*sign;
-                    if (grid[outside]==0) face.write(x,y,z,outside,ax,sign,value);
+                    if (empty(outside)) face.write(x,y,z,outside,ax,sign,value);
                 }
             }
         }
+    }
+
+    private boolean empty(int slot) {
+        int m=grid[slot];
+        return m==0 || nativePitch && m==-1;
     }
 
     private static final class Output {
@@ -207,6 +222,7 @@ public final class VolumeSurface {
         for (int i=0;i<8;i++) {
             int dx=i&1,dy=i>>1&1,dz=i>>2;
             int value=grid[p-dx-dy*nx-dz*stride[2]];
+            if (nativePitch && value<0) value=~value;
             if (value!=0) g=StormRig.common(g,value>0 ? value&31:rig.design().volume().groupAt(x-dx,y-dy,z-dz));
             if (g==0) break;
         }
@@ -259,8 +275,8 @@ public final class VolumeSurface {
                 int a=c==1 || c==2?1:0,b=c>=2?1:0;
                 vtx[u]=coord[u]+a;vtx[v]=coord[v]+b;
                 int du=(a*2-1)*stride[u],dv=(b*2-1)*stride[v];
-                int sides=(grid[outside+du]==0?0:1)+(grid[outside+dv]==0?0:1);
-                int ao=sides==2?3:sides+(grid[outside+du+dv]==0?0:1);
+                int sides=(empty(outside+du)?0:1)+(empty(outside+dv)?0:1);
+                int ao=sides==2?3:sides+(empty(outside+du+dv)?0:1);
                 light[c]=255-ao*39;
                 for (int d=0;d<3;d++) pos[c][d]=axes[d].edge[vtx[d]];
                 corner[c]=vtx[0]+vtx[1]*nx+vtx[2]*stride[2];
