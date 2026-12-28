@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -31,7 +33,7 @@ public final class GrowthTests {
     private static final BlockPos TIP = new BlockPos(12, 0, 2);
 
     private abstract static class Test extends RigFixture {
-        final BlockPos source;
+        BlockPos source;
         final BlockPos target = origin.offset(TIP);
         final ServerPlayer player;
         boolean operator = true;
@@ -58,6 +60,17 @@ public final class GrowthTests {
         void point() {
             var center = Vec3.atCenterOf(source);
             PlayerFixture.look(player, center.add(0,0,-3), center);
+        }
+
+        void offer(VolumeAccess ctx, BlockPos local) {
+            var site = CoatSite.at(rig,local);
+            var center = ctx.center(local);
+            var outward = center.subtract(ctx.center(local.relative(site.inward()))).normalize();
+            var eye = center.add(outward.scale(6));
+            source = BlockPos.containing(eye.add(0,2.5,0));
+            h.assertTrue(world.isPositionEntityTicking(source) && world.isEmptyBlock(source), "bad test donor site");
+            world.setBlockAndUpdate(source,Blocks.GRANITE.defaultBlockState());
+            PlayerFixture.look(player,eye,Vec3.atCenterOf(source));
         }
 
         void checkpoint(VolumeAccess ctx, GrowthLedger ledger) {
@@ -268,5 +281,132 @@ public final class GrowthTests {
                 return true;
             }
         }.run(370);
+    }
+
+    @GameTest(template = "joint", timeoutTicks = 500)
+    public static void coatBentArm(GameTestHelper h) {
+        new Test(h,79,true) {
+            final BlockPos[] targets = {new BlockPos(19,1,0), new BlockPos(27,1,0),
+                    new BlockPos(36,0,5), new BlockPos(40,1,5)};
+            int frame;
+            @Override boolean sample() {
+                if (++frame == 1) rig.setTarget("bend",45);
+                if (frame < 90) return false;
+                h.assertTrue(Math.abs(rig.pose().yaw()) > 25, "arm did not bend");
+                var ctx = access(player);
+                int i = frame - 90;
+                if (i < targets.length) {
+                    var p = targets[i];
+                    offer(ctx,p);
+                    h.assertTrue(grid.isEmptyBlock(ctx.address(p)), "site not originally empty " + p);
+                    ledger.coat(ctx,source);
+                    h.assertTrue(world.isEmptyBlock(source) && grid.getBlockState(ctx.address(p)).is(Blocks.GRANITE),
+                            "wrong surface " + p + " " + ledger.status());
+                    restart();
+                    return false;
+                }
+                var cells = rig.projected().cells;
+                for (var p : targets) h.assertTrue(cells.getBlockState(p).is(Blocks.GRANITE)
+                        && rig.connectivity().controlled(p), "coat did not join the live shell");
+                for (int x = 12; x < 44; x++) for (int z = 2; z <= 3; z++)
+                    h.assertTrue(cells.getBlockState(new BlockPos(x,1,z)).isAir(), "filled a walkway");
+                var first = targets[0];
+                grid.removeBlock(ctx.address(first),false);
+                offer(ctx,first);
+                deny(() -> ledger.coat(ctx,source));
+                h.assertTrue(grid.isEmptyBlock(ctx.address(first)) && world.getBlockState(source).is(Blocks.GRANITE),
+                        "refilled an old coat after reload");
+                h.assertTrue(grid.isEmptyBlock(origin.offset(44,0,2)), "coat extended the end");
+                LogUtils.getLogger().info("FLEX_COAT_ARM yaw={} sides=4 projected=4 corridor=clear oldHole=preserved",
+                        rig.pose().yaw());
+                return true;
+            }
+        }.run(470);
+    }
+
+    @GameTest(template = "joint", timeoutTicks = 500)
+    public static void coatRoomGuard(GameTestHelper h) {
+        new Test(h,80) {
+            @Override boolean sample() {
+                var ctx = access(player);
+                var rear = new BlockPos(-1,2,1);
+                var second = new BlockPos(-1,2,4);
+                var at = ctx.address(rear);
+                var backing = at.east();
+                var wall = grid.getBlockState(backing);
+                var chest = grid.getBlockEntity(origin.offset(8,1,4));
+                offer(ctx,rear);
+                h.assertTrue(GrowthRules.candidate(ctx,rear,java.util.Set.of(),java.util.Set.of()), "bad rear panel");
+                operator = false;
+                deny(() -> ledger.coat(ctx,source));
+                operator = true;
+                var veto = new Veto(rig.id());
+                NeoForge.EVENT_BUS.register(veto);
+                try { deny(() -> ledger.coat(ctx,source)); }
+                finally { NeoForge.EVENT_BUS.unregister(veto); }
+                h.assertTrue(veto.calls == 1, "missing coat permission event");
+
+                // Protected air, an adjacent service space and a protected original backing.
+                for (var protectedPos : new BlockPos[]{rear,rear.above().south(),rear.east()}) {
+                    var probe = new GrowthLedger(this::checkpoint);
+                    probe.reserve(rig,protectedPos,protectedPos);
+                    var saved = probe.save();
+                    var copy = new GrowthLedger(this::checkpoint);
+                    copy.read(saved);
+                    deny(() -> copy.coat(ctx,source));
+                }
+                grid.removeBlock(backing,false);
+                deny(() -> ledger.coat(ctx,source));
+                grid.setBlockAndUpdate(backing,wall);
+                grid.setBlockAndUpdate(at.above(),Blocks.CHEST.defaultBlockState());
+                deny(() -> ledger.coat(ctx,source));
+                grid.removeBlock(at.above(),false);
+                var piston = at.east(5);
+                var west = Blocks.STICKY_PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING,Direction.WEST);
+                grid.setBlockAndUpdate(piston,west);
+                deny(() -> ledger.coat(ctx,source));
+                grid.removeBlock(piston,false);
+
+                var center = BlockPos.containing(ctx.center(rear));
+                for (var screen : new BlockPos[]{center,center.west(3),center.south(6)}) {
+                    world.setBlockAndUpdate(screen,screen.equals(center.south(6)) ? west : Blocks.OBSIDIAN.defaultBlockState());
+                    try { deny(() -> ledger.coat(ctx,source)); }
+                    finally { world.removeBlock(screen,false); }
+                }
+                h.assertTrue(grid.isEmptyBlock(at) && grid.isEmptyBlock(ctx.address(second))
+                        && world.getBlockState(source).is(Blocks.GRANITE), "refusal redirected or removed donor");
+
+                // A failed receipt must not make recovery substitute a different panel.
+                fault = "PREPARED";
+                try { ledger.coat(ctx,source); h.fail("missed PREPARED"); }
+                catch (Interrupted expected) { fault = null; }
+                restart();
+                ledger.recover(ctx);
+                h.assertTrue(world.getBlockState(source).is(Blocks.GRANITE) && grid.isEmptyBlock(at), "lost prepared donor");
+                fault = "HELD";
+                try { ledger.coat(ctx,source); h.fail("missed HELD"); }
+                catch (Interrupted expected) { fault = null; }
+                restart();
+                grid.setBlockAndUpdate(piston,west);
+                deny(() -> ledger.recover(ctx));
+                h.assertTrue(world.isEmptyBlock(source) && grid.isEmptyBlock(at) && grid.isEmptyBlock(ctx.address(second)),
+                        "held material duplicated or redirected");
+                grid.removeBlock(piston,false);
+                ledger.recover(ctx);
+                restart();
+                ledger.recover(ctx);
+                h.assertTrue(world.isEmptyBlock(source) && grid.getBlockState(at).is(Blocks.GRANITE), "failed recovery");
+
+                offer(ctx,second);
+                ledger.coat(ctx,source);
+                h.assertTrue(grid.getBlockState(ctx.address(second)).is(Blocks.GRANITE) && world.isEmptyBlock(source)
+                        && grid.getBlockState(backing) == wall && chest != null
+                        && grid.getBlockEntity(origin.offset(8,1,4)) == chest && grid.isEmptyBlock(target),
+                        "room changed outside rear slots");
+                LogUtils.getLogger().info("FLEX_COAT_ROOM rear=2 veto=blocked protected=blocked pistons=blocked "
+                        + "occlusion=blocked prepared=canceled held=resumed chest=preserved");
+                return true;
+            }
+        }.run(470);
     }
 }

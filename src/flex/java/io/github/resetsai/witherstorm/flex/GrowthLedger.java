@@ -54,24 +54,30 @@ final class GrowthLedger {
         return stage == Stage.PREPARED || stage == Stage.HELD || stage == Stage.INSTALLING;
     }
 
-    String absorb(VolumeAccess ctx, BlockPos source) {
+    String absorb(VolumeAccess ctx, BlockPos source) { return transfer(ctx,source,false); }
+
+    String coat(VolumeAccess ctx, BlockPos source) { return transfer(ctx,source,true); }
+
+    private String transfer(VolumeAccess ctx, BlockPos source, boolean coat) {
         require(!busy && !pending(), "已有未结转移，请先恢复");
         busy = true;
         try {
             GrowthRules.sourceAccess(ctx,source);
             var material = ctx.world().getBlockState(source).getBlock();
             GrowthRules.source(ctx,source,material);
-            BlockPos local = next(ctx);
+            BlockPos local = coat ? CoatSite.nearest(ctx,grown) : next(ctx);
+            if (coat) require(GrowthRules.candidate(ctx,local,reserved,grown),
+                    "最近的外表面 " + local.toShortString() + " 不可见、被保护或不安全");
             require(ctx.permits(local,VolumeActionEvent.Operation.ABSORB), "目标禁止吸附");
             require(!NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(ctx.world(),source,
                     material.defaultBlockState(),ctx.player())).isCanceled(), "来源拒绝移除");
             GrowthRules.source(ctx,source,material);
-            require(GrowthRules.candidate(ctx,local,reserved,grown), "末端已变化");
+            require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
             op = new Transfer(UUID.randomUUID(),ctx.player().getUUID(),ctx.rig().id(),
                     source.immutable(),local,material);
             record(ctx, Stage.PREPARED);
             GrowthRules.source(ctx,source,material);
-            require(GrowthRules.candidate(ctx,local,reserved,grown), "末端已变化");
+            require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
             require(ctx.world().removeBlock(source,false) && ctx.world().isEmptyBlock(source), "来源移除失败，暂停核账");
             record(ctx, Stage.HELD);
             return install(ctx);

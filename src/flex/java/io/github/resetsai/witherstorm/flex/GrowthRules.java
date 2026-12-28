@@ -21,6 +21,10 @@ final class GrowthRules {
     static int last(FlexRig rig) { return rig.arm() ? 47 : 14; }
 
     static boolean slot(FlexRig rig, BlockPos p) {
+        return tail(rig,p) || CoatSite.at(rig,p) != null;
+    }
+
+    private static boolean tail(FlexRig rig, BlockPos p) {
         return p.getY() == 0 && p.getZ() >= 2 && p.getZ() <= 3
                 && p.getX() >= first(rig) && p.getX() <= last(rig);
     }
@@ -66,11 +70,13 @@ final class GrowthRules {
                 && Aim.clear(player,eye,hit.getLocation().lerp(eye,1e-4),true), "请直接瞄准来源方块");
     }
 
-    // Only the two designated end rows are eligible. Never build on a disconnected fragment,
-    // a player bridge, or in a gap with an existing cell farther along the same row.
     static boolean candidate(VolumeAccess ctx, BlockPos local, Set<BlockPos> reserved, Set<BlockPos> grown) {
-        if (!slot(ctx.rig(),local) || !ctx.rig().contains(local)
-                || reserved.contains(local) || reserved.contains(local.west()) || grown.contains(local)) return false;
+        if (!ctx.rig().contains(local) || reserved.contains(local) || grown.contains(local)) return false;
+        var site = CoatSite.at(ctx.rig(),local);
+        if (site != null) return site.allowed(ctx,reserved,grown) && clear(ctx,local);
+
+        // Only append to a designated end row, never to a player bridge or an interior gap.
+        if (!tail(ctx.rig(),local) || reserved.contains(local.west())) return false;
         var grid = ctx.grid();
         for (int x = first(ctx.rig()); x <= last(ctx.rig()); x++) {
             var p = new BlockPos(x,0,local.getZ());
@@ -81,12 +87,15 @@ final class GrowthRules {
                         || !MATERIALS.contains(grid.getBlockState(at).getBlock())) return false;
             } else if (!grid.isEmptyBlock(at)) return false;
         }
-        var at = ctx.address(local);
         for (var direction : new Direction[]{Direction.UP,Direction.DOWN,Direction.SOUTH,Direction.NORTH}) {
             var p = local.relative(direction);
             if (!grid.isEmptyBlock(ctx.address(p)) && (!grown.contains(p) || reserved.contains(p))) return false;
         }
-        if (!attached(ctx,local.west()) || !grid.getEntities((Entity)null,new AABB(at)).isEmpty()) return false;
+        return attached(ctx,current(ctx),local.west()) && clear(ctx,local);
+    }
+
+    private static boolean clear(VolumeAccess ctx, BlockPos local) {
+        if (!ctx.grid().getEntities((Entity)null,new AABB(ctx.address(local))).isEmpty()) return false;
         var world = ctx.world();
         AABB volume = ctx.rig().projected().bounds(local).deflate(1e-6);
         if (volume.getCenter().distanceToSqr(ctx.player().getEyePosition()) > 32*32) return false;
@@ -104,17 +113,21 @@ final class GrowthRules {
         return true;
     }
 
-    private static boolean attached(VolumeAccess ctx, BlockPos start) {
+    static CellGrid current(VolumeAccess ctx) {
         // Re-read live material so a same-tick edit cannot leave a stale load path.
         var rig = ctx.rig();
         var low = ctx.address(Workshop.MIN);
         var high = ctx.address(Workshop.max(rig.arm()));
         for (int x = low.getX() >> 4; x <= high.getX() >> 4; x++)
             for (int z = low.getZ() >> 4; z <= high.getZ() >> 4; z++)
-                if (!ctx.grid().hasChunk(x,z)) return false;
-        var old = rig.projected().cells;
-        var snapshot = CellGrid.capture(ctx.grid(),rig.origin(),old,rig.arm());
-        var links = snapshot == old ? rig.connectivity() : Connectivity.analyze(snapshot,rig.arm());
+                if (!ctx.grid().hasChunk(x,z)) return null;
+        return CellGrid.capture(ctx.grid(),rig.origin(),rig.projected().cells,rig.arm());
+    }
+
+    static boolean attached(VolumeAccess ctx, CellGrid snapshot, BlockPos start) {
+        if (snapshot == null) return false;
+        var rig = ctx.rig();
+        var links = snapshot == rig.projected().cells ? rig.connectivity() : Connectivity.analyze(snapshot,rig.arm());
         return links.controlled(start);
     }
 

@@ -65,8 +65,9 @@ public final class FlexEvents {
         for (String action : new String[]{"build","arm"})
             command.then(literal(action).then(argument("anchor", BlockPosArgument.blockPos()).executes(c ->
                     edit(c.getSource(), action, BlockPosArgument.getLoadedBlockPos(c,"anchor"), 0))));
-        command.then(literal("absorb").then(argument("source", BlockPosArgument.blockPos()).executes(c ->
-                material(c.getSource(),"absorb",BlockPosArgument.getLoadedBlockPos(c,"source"),null))));
+        for (String action : new String[]{"absorb","coat"})
+            command.then(literal(action).then(argument("source", BlockPosArgument.blockPos()).executes(c ->
+                    material(c.getSource(),action,BlockPosArgument.getLoadedBlockPos(c,"source"),null))));
         command.then(literal("reserve").then(argument("from",BlockPosArgument.blockPos())
                 .then(argument("to",BlockPosArgument.blockPos()).executes(c -> material(c.getSource(),"reserve",
                         BlockPosArgument.getBlockPos(c,"from"),BlockPosArgument.getBlockPos(c,"to"))))));
@@ -99,6 +100,7 @@ public final class FlexEvents {
             var ctx = new VolumeAccess(rig,world,world.getServer().getLevel(Workshop.KEY),src.getPlayerOrException());
             String result = switch (action) {
                 case "absorb" -> rig.growth.absorb(ctx,a);
+                case "coat" -> rig.growth.coat(ctx,a);
                 case "reserve" -> rig.growth.reserve(rig,a,b);
                 case "recover" -> rig.growth.recover(ctx);
                 default -> rig.growth.status();
