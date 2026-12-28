@@ -1,0 +1,96 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.level.BlockEvent;
+
+/** Harvest an explicitly assimilated cell, bypassing all normal loot and inventory scatter. */
+final class TissueHarvest {
+    private TissueHarvest() {}
+
+    static boolean destroy(VolumeAccess ctx,ProjectedGrid.Hit hit,BlockState state) {
+        var player = ctx.player();
+        var local = hit.pos();
+        var grid = ctx.grid();
+        var at = ctx.address(local);
+        var tool = player.getMainHandItem();
+        var old = tool.copy();
+        var book = ctx.rig().growth.tissue;
+        if (!ctx.live() || !book.assimilated(local) || !book.matches(local,state)
+                || !tool.isEmpty() && !tool.getItem().canAttackBlock(state,grid,at,player)
+                || !player.isCreative() && !state.canHarvestBlock(grid,at,player)
+                || !ctx.permits(local,VolumeActionEvent.Operation.BREAK)) return false;
+        var silk = grid.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SILK_TOUCH);
+        boolean exact = EnchantmentHelper.getItemEnchantmentLevel(silk,tool)>0;
+        var cargo = BlockCargo.capture(grid,at);
+        if (cargo.state()!=state || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(grid,at,state,player)).isCanceled()
+                || !valid(ctx,hit,cargo,tool,old)) return false;
+        var reward = exact ? cargo.silk(grid.registryAccess()) : new ItemStack(ShellBlocks.STORM.get());
+        var exit = hit.world().add(player.getEyePosition().subtract(hit.world()).normalize().scale(.32));
+        var world = ctx.world();
+        var p = BlockPos.containing(exit);
+        if (!world.isPositionEntityTicking(p) || !world.hasChunkAt(p) || !world.getWorldBorder().isWithinBounds(p))
+            return false;
+        var item = new Output(world,exit,reward.copy());
+        try {
+            if (!world.noCollision(item,item.getBoundingBox()) || !world.addFreshEntity(item)
+                    || !item.isAlive() || world.getEntity(item.getUUID())!=item || !item.position().equals(exit)
+                    || !ItemStack.matches(reward,item.getItem()) || !valid(ctx,hit,cargo,tool,old)) return false;
+            cargo.remove(grid,at);
+            item.committed = true;
+            item.setDefaultPickUpDelay();
+        } finally {
+            if (!item.committed) item.discard();
+        }
+        ctx.rig().growth.protect(local);
+        ctx.rig().setDirty();
+        if (!player.isCreative()) {
+            tool.mineBlock(grid,state,at,player);
+            if (tool.isEmpty() && !old.isEmpty()) EventHooks.onPlayerDestroyItem(player,old,InteractionHand.MAIN_HAND);
+        }
+        grid.gameEvent(GameEvent.BLOCK_DESTROY,at,GameEvent.Context.of(player,state));
+        LogUtils.getLogger().info("FLEX_TISSUE_HARVEST rig={} local={} silk={} output={} drops=1",
+                ctx.rig().id(),local.toShortString(),exact,reward.getItem());
+        return true;
+    }
+
+    private static boolean valid(VolumeAccess ctx,ProjectedGrid.Hit hit,BlockCargo cargo,ItemStack tool,ItemStack old) {
+        var player = ctx.player();
+        var local = hit.pos();
+        var grid = ctx.grid();
+        var at = ctx.address(local);
+        var book = ctx.rig().growth.tissue;
+        if (!ctx.live() || !book.assimilated(local) || !book.matches(local,cargo.state())
+                || player.getMainHandItem()!=tool || !ItemStack.matches(tool,old)
+                || !grid.mayInteract(player,at) || !ctx.world().mayInteract(player,BlockPos.containing(ctx.center(local)))
+                || !cargo.matches(grid,at) || !RailPlacement.canBreak(ctx,local,cargo.state())
+                || grid.getBlockState(at.above()).is(Blocks.STONE_PRESSURE_PLATE)
+                || grid.getBlockState(at.above()).getBlock() instanceof DoorBlock
+                || GrowthRules.current(ctx)!=ctx.rig().projected().cells) return false;
+        var aim = Aim.pick(player,ctx.rig().projected());
+        return aim!=null && aim.pos().equals(local) && aim.world().distanceToSqr(hit.world()) < 1e-6;
+    }
+
+    private static final class Output extends ItemEntity {
+        private boolean committed;
+        Output(ServerLevel world,Vec3 at,ItemStack stack) {
+            super(world,at.x,at.y,at.z,stack,0,0,0);
+            setNeverPickUp();
+        }
+        @Override public boolean shouldBeSaved() { return committed && super.shouldBeSaved(); }
+    }
+}

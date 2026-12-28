@@ -105,7 +105,7 @@ final class FlexRig extends SavedData {
         var rig = new FlexRig(tag.getUUID("Id"), BlockPos.of(tag.getLong("Anchor")), BlockPos.of(tag.getLong("Origin")),tag.getBoolean("Arm"));
         rig.travel.read(tag);
         rig.core.read(tag,rig.arm);
-        rig.growth.read(tag.getCompound("Growth"));
+        rig.growth.read(tag.getCompound("Growth"),rig);
         rig.extend = Mth.clamp(tag.getInt("Extend"),0,12);
         rig.stretch = Mth.clamp(tag.getDouble("Stretch"),1,1.12);
         rig.fresh = false;
@@ -396,6 +396,7 @@ final class FlexRig extends SavedData {
             if (!fresh) throw new IllegalStateException("拒绝重建丢失的机器");
             fresh = false;
             Workshop.install(grid, origin, arm);
+            growth.registerArm(this,grid);
             installed = true;
             setDirty();
             LogUtils.getLogger().info("FLEX_INSTALL id={} dim={} origin={}", id, grid.dimension().location(), origin.toShortString());
@@ -404,6 +405,7 @@ final class FlexRig extends SavedData {
         plates.tick(this,world,grid);
         var previous = projected == null ? null : projected.cells;
         var current = CellGrid.capture(grid, origin, previous, arm);
+        growth.reconcile(this,current);
         PoseSample reweigh = null;
         if (current != previous) {
             revision++;

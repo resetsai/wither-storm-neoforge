@@ -80,6 +80,13 @@ final class BlockEdits {
     }
 
     static boolean destroy(VolumeAccess ctx, ProjectedGrid.Hit hit, BlockState state) {
+        if (ctx.rig().growth.tissue.assimilated(hit.pos())) {
+            if (!ctx.rig().growth.harvest(ctx,hit,state)) return false;
+            ctx.world().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,ShellBlocks.STORM.get().defaultBlockState()),
+                    hit.world().x,hit.world().y,hit.world().z,16,.22,.22,.22,.06);
+            sound(ctx,hit.world(),state.getSoundType().getBreakSound());
+            return true;
+        }
         var player = ctx.player();
         var grid = ctx.grid();
         var at = ctx.address(hit.pos());

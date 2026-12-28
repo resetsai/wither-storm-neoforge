@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,7 +29,11 @@ final class GrowthLedger {
     private record Transfer(UUID id, UUID owner, UUID rig, BlockPos source, BlockPos target, Block material) {}
     interface Checkpoint { void persist(VolumeAccess ctx, GrowthLedger ledger); }
     private final Checkpoint checkpoint;
+    // Ordinary growth respects every player edit. Wound repair respects explicit reservations.
     private final Set<BlockPos> reserved = new HashSet<>();
+    private final Set<BlockPos> permanent = new HashSet<>();
+    final TissueBook tissue = new TissueBook();
+    private boolean initial = true;
     private final Set<BlockPos> grown = new HashSet<>();
     private Transfer op;
     private BlockCargo cargo; // Only while pending. Terminal receipts retain no inventory data.
@@ -43,11 +48,48 @@ final class GrowthLedger {
 
     void protect(BlockPos local) {
         reserved.add(local.immutable());
+        tissue.damage(local);
+    }
+
+    void registerArm(FlexRig rig,ServerLevel grid) {
+        require(initial,"不能从既有建筑反推原生组织");
+        initial = false;
+        if (!rig.arm()) return;
+        Armature.plan((p,symbol) -> {
+            if (symbol!='P') tissue.register(rig,p,grid.getBlockState(rig.origin().offset(p)));
+        });
+        rig.setDirty();
+    }
+
+    void reconcile(FlexRig rig,CellGrid cells) {
+        if (rig.projected()!=null && rig.projected().cells==cells) return;
+        if (tissue.reconcile(cells)) rig.setDirty();
+    }
+
+    WoundFront front(FlexRig rig,BlockPos local) {
+        return WoundFront.inspect(rig.projected().cells,local,tissue::registered,tissue::damaged,
+                permanent::contains,rig.connectivity()::rooted);
+    }
+
+    boolean harvest(VolumeAccess ctx,ProjectedGrid.Hit hit,BlockState state) {
+        if (busy || pending()) return false;
+        busy = true;
+        try {
+            return TissueHarvest.destroy(ctx,hit,state);
+        } catch (IllegalStateException unavailable) {
+            LogUtils.getLogger().debug("FLEX_TISSUE_DENY {}",unavailable.getMessage());
+            return false;
+        } finally {
+            busy = false;
+        }
     }
 
     String reserve(FlexRig rig, BlockPos a, BlockPos b) {
         require(!busy && rig.contains(a) && rig.contains(b), "预留区域越界或正在搬运");
-        for (var p : BlockPos.betweenClosed(a,b)) protect(p);
+        for (var p : BlockPos.betweenClosed(a,b)) {
+            permanent.add(p.immutable());
+            reserved.add(p.immutable());
+        }
         rig.setDirty();
         return status();
     }
@@ -243,6 +285,7 @@ final class GrowthLedger {
         if (next == Stage.REFUNDED) GrowthChunk.confirm(ctx.world(),op.source,cargo);
         if (next == Stage.DONE) {
             GrowthChunk.confirm(ctx.grid(),ctx.address(op.target),cargo);
+            tissue.assimilate(ctx.rig(),op.target,cargo.state());
             grown.add(op.target);
         }
         stage = next;
@@ -272,6 +315,8 @@ final class GrowthLedger {
     CompoundTag save() {
         var tag = new CompoundTag();
         tag.putString("Stage",stage.name());
+        tag.put("Tissue",tissue.save());
+        tag.putLongArray("Permanent",permanent.stream().mapToLong(BlockPos::asLong).sorted().toArray());
         tag.putLongArray("Reserved",reserved.stream().mapToLong(BlockPos::asLong).sorted().toArray());
         tag.putLongArray("Grown",grown.stream().mapToLong(BlockPos::asLong).sorted().toArray());
         if (op != null) {
@@ -286,11 +331,25 @@ final class GrowthLedger {
         return tag;
     }
 
-    void read(CompoundTag tag) {
+    void read(CompoundTag tag) { read(tag,null); }
+
+    void read(CompoundTag tag, FlexRig rig) {
+        initial = false;
         if (tag.isEmpty()) return;
+        java.util.function.Predicate<BlockPos> inside = rig==null ? p -> Workshop.contains(p,true) : rig::contains;
+        tissue.read(tag.getCompound("Tissue"),inside);
+        reserved.clear();
+        permanent.clear();
+        grown.clear();
+        op = null;
+        cargo = null;
         require(tag.contains("Reserved",Tag.TAG_LONG_ARRAY) && tag.contains("Grown",Tag.TAG_LONG_ARRAY),
                 "吸附记录缺失");
         for (long p : tag.getLongArray("Reserved")) reserved.add(BlockPos.of(p));
+        if (tag.contains("Permanent",Tag.TAG_LONG_ARRAY)) {
+            for (long p : tag.getLongArray("Permanent")) permanent.add(BlockPos.of(p));
+            require(reserved.containsAll(permanent),"预留记录不一致");
+        } else permanent.addAll(reserved); // Old saves cannot distinguish construction and reservations.
         for (long p : tag.getLongArray("Grown")) grown.add(BlockPos.of(p));
         stage = Stage.valueOf(tag.getString("Stage"));
         if (stage == Stage.EMPTY) return;

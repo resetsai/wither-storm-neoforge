@@ -1,0 +1,9 @@
+Minecraft 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTestServer
+2026-12-28 · -Pflex -PsableLab · TissueTests、WoundFrontTests、GrowthTests、BlockCargoTests、StormIntakeTests · 隔离副本两核筛选
+FLEX_TISSUE_TEST fresh=753 excludedCore=true damage=detected glass=blocked playerStone=untouched removedCover=ready reserved=blocked reload=ok legacy=unclaimed
+FLEX_TISSUE_HARVEST rig=dc4561a5-84a3-4452-8800-4755eab4e410 local=19, 1, 0 silk=false output=witherstorm:storm_block drops=1
+FLEX_TISSUE_TEST creative=true silk=false veto=break,spawn history=1 covered=0 damaged=1 dropped=witherstorm:storm_block currentContents=0
+FLEX_TISSUE_HARVEST rig=a2893e27-809e-4f8a-a87e-96d53f20e825 local=19, 1, 0 silk=true output=minecraft:chest drops=1
+FLEX_TISSUE_TEST creative=true silk=true veto=break,spawn history=1 covered=0 damaged=1 dropped=minecraft:chest currentContents=3
+All 19 required tests passed :)
+BUILD SUCCESSFUL in 1m 40s
