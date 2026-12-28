@@ -75,6 +75,7 @@ public final class StormView {
         if (baking!=null) baking.thenAccept(Bake::close);
         if (mesh!=null) mesh.close();
         mesh=null;
+        StormRuler.clear();
         baking=null;
         level=null;
         packet=null;
@@ -94,12 +95,13 @@ public final class StormView {
                 baking=null;
                 try (var source=ready.join()) { mesh=new Mesh(source); }
             }
-            double tick=packet.serverTime()+Math.clamp(level.getGameTime()-received,0L,40L)+
-                    event.getPartialTick().getGameTimeDeltaPartialTick(false);
-            var view=packet.mode()==StormPacket.Mode.BIND ? mesh.rig.rest():mesh.rig.frame(packet.sample(tick));
+            double partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
+            var view=packet.render(mesh.rig,level.getGameTime()-received,partial);
             mesh.draw(mc,event,packet,view);
+            StormLightView.render(event,packet,view);
+            StormRuler.project(event,packet,mesh.rig.design().volume());
             if (frames++==0) LogUtils.getLogger().info("STORM_VIEW_READY mode={} origin={} divisor={} time={}",
-                    packet.mode(),packet.origin().toShortString(),packet.divisor(),tick);
+                    packet.mode(),packet.origin().toShortString(),packet.divisor(),packet.serverTime());
         } catch (RuntimeException error) {
             failed=true;
             LogUtils.getLogger().error("Block volume display stopped",error);

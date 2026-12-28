@@ -38,6 +38,21 @@ final class CarryRack {
     }
 
     void take(VolumeAccess ctx, UUID id, BlockCargo cargo,BlockPos source) {
+        // A VolumeActionEvent listener can change ownership or sight during the
+        // legacy claim. Repeat the cross-source check after that listener returns.
+        var stage=StormStage.hand(ctx.world());
+        if (stage!=null) {
+            var player=ctx.player();
+            stage.supply().load(ctx.world());
+            var target=ctx.rig().intake.target();
+            double d=target==null?Double.POSITIVE_INFINITY:target.distance(player,ctx.rig().projected());
+            var eye=player.getEyePosition();
+            require(stage.supply().carrying(player.getUUID())==null && Double.isFinite(d)
+                    && target.id().equals(id)
+                    && (!stage.live() || !CarryNet.nearer(stage.supply().pick(player),d))
+                    && stage.visible().test(eye,eye.add(player.getViewVector(1).normalize().scale(Math.sqrt(d)))),
+                    "飞行材料的归属或遮挡已改变");
+        }
         take(ctx.player(),id,cargo,source);
     }
 
@@ -49,14 +64,17 @@ final class CarryRack {
 
     /** Never guess the face behind a newly placed block or the body. */
     static BlockHitResult aimed(VolumeAccess ctx) {
-        var player=ctx.player();
+        return aimed(ctx.player(),ctx.rig().projected());
+    }
+
+    static BlockHitResult aimed(ServerPlayer player,ProjectedGrid grid) {
+        var world=player.serverLevel();
         Vec3 eye=player.getEyePosition();
         Vec3 end=eye.add(player.getViewVector(1).scale(Math.min(32,player.blockInteractionRange())));
-        if (!ctx.world().hasChunksAt(BlockPos.containing(new AABB(eye,end).getMinPosition()),
+        if (!world.hasChunksAt(BlockPos.containing(new AABB(eye,end).getMinPosition()),
                 BlockPos.containing(new AABB(eye,end).getMaxPosition()))) return null;
-        var hit=ctx.world().clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,player));
+        var hit=world.clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,player));
         if (hit.getType()!=HitResult.Type.BLOCK) return null;
-        var grid=ctx.rig().projected();
         if (grid!=null && grid.pick(eye,hit.getLocation())!=null) return null;
         return hit;
     }

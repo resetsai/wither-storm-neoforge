@@ -1,0 +1,195 @@
+package io.github.resetsai.witherstorm.flex;
+
+import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
+
+import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.ArmDirector;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormSpatial;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+
+/** Runtime services for one saved stage ID. An order cannot survive a change of binding. */
+final class StormWork {
+    private final UUID id;
+    private final StageSupply supply;
+    private final CarryNet hands=new CarryNet();
+    private final TendrilCut cut;
+    private final FlowBroadcast broadcast=new FlowBroadcast();
+    private final StormContact[] contacts=new StormContact[21];
+    private final ServerPlayer[] controllers=new ServerPlayer[21];
+    final StormBeam beam=new StormBeam();
+    private ArmDirector director;
+    private boolean recover=true,busy;
+    private StormFrame accepted;
+    private long tick=Long.MIN_VALUE;
+    private Vec3 anchor;
+    private int divisor;
+
+    StormWork(UUID id) {
+        this.id=id;
+        supply=new StageSupply(id);
+        cut=new TendrilCut(id);
+    }
+
+    private Vector3d model(Vec3 v) {
+        return new Vector3d(v.x-anchor.x,v.y-anchor.y,v.z-anchor.z).mul(divisor);
+    }
+    private double radius() { return 3000./divisor; }
+
+    StageHand hand(boolean visible) {
+        return new StageHand(id,supply,hands,visible && accepted!=null,
+                (a,b)->!visible || accepted!=null && StormSpatial.ray(accepted,model(a),model(b)).clear(),
+                pos->!visible || accepted!=null && StormSpatial.box(accepted,model(Vec3.atLowerCornerOf(pos)),
+                        model(Vec3.atLowerCornerOf(pos).add(1,1,1))).clear());
+    }
+
+    boolean busy() { return busy; }
+    void reset() {
+        beam.reset();
+        cut.stop();
+        Arrays.fill(contacts,null);
+        Arrays.fill(controllers,null);
+        broadcast.reset();
+        director=null;
+        accepted=null;
+        recover=true;
+        tick=Long.MIN_VALUE;
+    }
+    StormPaths paths() { return StormPaths.capture(director); }
+
+    private void receive(ServerLevel world,List<TendrilCut.Receipt> receipts) {
+        for (var held:receipts) {
+            boolean ok=supply.receive(world,held,anchor,radius());
+            LogUtils.getLogger().info("STORM_SUPPLY receipt={} group={} pos={} accepted={} {}",
+                    held.id(),held.group(),held.source().toShortString(),ok,supply.status());
+            if (!ok) {
+                recover=true;
+                cut.stop();
+                beam.reset();
+            }
+        }
+    }
+
+    private static boolean present(ServerLevel world,ServerPlayer player) {
+        return player!=null && !player.isRemoved() && player.serverLevel()==world && player.isCreative()
+                && player.isAlive() && !player.hasDisconnected() && player.hasPermissions(2)
+                && world.getServer().getPlayerList().getPlayer(player.getUUID())==player;
+    }
+
+    void tick(ServerLevel world,StormPacket state,io.github.resetsai.witherstorm.flex.motion.StormRig rig) {
+        if (tick==state.serverTime()) return;
+        busy=true;
+        try {
+            if (tick!=Long.MIN_VALUE && tick+1!=state.serverTime()) reset();
+            tick=state.serverTime();
+            anchor=Vec3.atLowerCornerOf(state.origin());
+            divisor=state.divisor();
+            var before=accepted;
+            if (director==null) director=new ArmDirector(rig);
+            for (int i=0;i<controllers.length;i++)
+                if (controllers[i]!=null && !present(world,controllers[i])) release(i);
+            accepted=state.mode()==StormPacket.Mode.BIND ? rig.rest():director.update(state.sample(rig,tick));
+            if (world.noSave) {
+                cut.stop();
+                beam.reset();
+                broadcast.reset();
+                return;
+            }
+            if (recover) {
+                supply.recover(world,anchor,radius());
+                recover=false;
+            }
+            supply.tick(world,anchor,radius());
+            receive(world,beam.update(world,accepted,state,cut));
+            for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
+                var contact=contacts[g];
+                if (before==null) cut.stop(g);
+                if (cut.active(g)) receive(world,cut.tickPaths(world,g,contact.paths(before,accepted)));
+                if (!cut.active(g)) contacts[g]=null;
+            }
+            broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
+        } finally { busy=false; }
+    }
+
+    StormFrame frame() {
+        require(accepted!=null && director!=null,"等待原稿姿态就绪");
+        return accepted;
+    }
+
+    private void validArm(int g) {
+        frame();
+        require(TendrilCut.group(g),"触手组号为 2 至 9、16 至 20");
+    }
+
+    void ready(ServerLevel world) {
+        frame();
+        require(!world.noSave,"世界停止保存期间暂停拆取");
+        supply.recover(world,anchor,radius());
+        require(cut.pending(world)==null,"上笔材料未交付，请检查原区块或稍后重试");
+    }
+
+    String aim(ServerPlayer owner,int g,Vec3 target) {
+        validArm(g);
+        var position=model(target);
+        require(FlowPath.valid(target) && position.lengthSquared()<=8192.*8192.,"目标不在整模坐标范围内");
+        // Retargeting must not carry a previous player's dig authorization along.
+        stop(g);
+        director.set(g,position);
+        controllers[g]=owner;
+        return "已提交 "+g+" 号臂目标，未授权拆取";
+    }
+
+    String release(int g) {
+        if (g<0) {
+            Arrays.fill(controllers,null);
+            Arrays.fill(contacts,null);
+            if (director!=null) director.clear();
+            beam.reset();
+            cut.stop();
+            return "已下令全部收回并停止拆取";
+        }
+        validArm(g);
+        controllers[g]=null;
+        director.clear(g);
+        stop(g);
+        return "正在收回 "+g+" 号臂，已停止该臂拆取";
+    }
+
+    String dig(ServerPlayer owner,int g,BlockPos a,BlockPos b) {
+        validArm(g);
+        require(director.target(g)!=null && controllers[g]==owner,"请先由同一玩家指定这条触手的目标");
+        var contact=new StormContact(accepted,anchor,divisor,g,a,b);
+        String result=cut.start(owner,g,a,b);
+        contacts[g]=contact;
+        return result+" · 仅限真实扫过的天然格";
+    }
+
+    String stop(int g) {
+        validArm(g);
+        contacts[g]=null;
+        return cut.stop(g);
+    }
+
+    String arm(int g) {
+        validArm(g);
+        var tip=StormContact.tip(accepted,anchor,divisor,g);
+        var state=director.result(g);
+        var reason=director.reason(g);
+        return String.format(Locale.ROOT,"%d 号臂 · 实材尖端 %.3f %.3f %.3f · %s%s%s%s",g,tip.x,tip.y,tip.z,
+                state==null?"自由":state.phase().name(),state==null?"":String.format(Locale.ROOT,
+                        " · 偏差 %.4f 格",state.error()/divisor),cut.active(g)?" · 可拆取":"",
+                reason.isEmpty()?"":" · "+reason);
+    }
+
+    String status() {
+        return cut.status()+" · "+(beam.armed()?"单格光束待执行":"光束未授权")+" · "+supply.status();
+    }
+}

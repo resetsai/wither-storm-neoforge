@@ -8,7 +8,16 @@ import static net.minecraft.commands.Commands.literal;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
-import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
+
+import io.github.resetsai.witherstorm.flex.motion.StormAim;
+import java.io.IOException;
+import java.nio.file.Files;
+import net.minecraft.SharedConstants;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.IOUtilities;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import io.github.resetsai.witherstorm.flex.motion.StormScore.Beat;
 import io.github.resetsai.witherstorm.flex.motion.StormScore.Cue;
@@ -38,8 +47,40 @@ final class StormStage extends SavedData {
     private StormPacket.Mode mode=StormPacket.Mode.STOP;
     private Cue prior=StormScore.idle(),cue=StormScore.idle();
     private final Set<ServerPlayer> watching=new HashSet<>();
-    private boolean refresh;
-    private StormFrame frame;
+    private boolean refresh,streamed;
+    private StormWork work;
+    private BlockPos focus;
+
+    private StormWork work() {
+        if (work==null) work=new StormWork(id);
+        return work;
+    }
+
+    static StageHand hand(ServerLevel world) {
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        return stage==null?null:stage.work().hand(stage.mode!=StormPacket.Mode.STOP);
+    }
+
+    private void reset() {
+        focus=null;
+        if (work!=null) work.reset();
+    }
+
+    // SavedData writes asynchronously. A new stage must be recoverable before taking a block.
+    private void durable(ServerLevel world) {
+        require(!world.noSave,"世界停止保存期间暂停拆取");
+        var storage=world.getDataStorage();
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        try {
+            var data=storage.readTagFromDisk(FILE,null,
+                    SharedConstants.getCurrentVersion().getDataVersion().getVersion()).getCompound("data");
+            require(data.hasUUID("Id") && data.getUUID("Id").equals(id)
+                    && data.equals(save(new CompoundTag(),world.registryAccess())),"整模标识或绑定未持久化，暂停拆取");
+        } catch (IOException e) {
+            throw new IllegalStateException("无法核验整模标识，暂停拆取",e);
+        }
+    }
 
     private static StormStage read(CompoundTag tag,HolderLookup.Provider access) {
         var stage=new StormStage();
@@ -64,7 +105,11 @@ final class StormStage extends SavedData {
     }
 
     private StormPacket packet(long tick) {
-        return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue);
+        return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,StormPaths.EMPTY,null);
+    }
+    private StormPacket display(long tick) {
+        if (mode==StormPacket.Mode.BIND || mode==StormPacket.Mode.STOP) return packet(tick);
+        return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,work().paths(),work().beam.light());
     }
     private void changed() {
         refresh=true;
@@ -79,9 +124,8 @@ final class StormStage extends SavedData {
             if (!asset.isDone()) return;
             var rig=asset.join();
             long time=world.getGameTime();
-            var state=stage.packet(time);
-            stage.frame=stage.mode==StormPacket.Mode.BIND ? rig.rest():rig.frame(state.sample(time));
-            stage.publish(world,state);
+            stage.work().tick(world,stage.packet(time),rig);
+            stage.publish(world,stage.display(time));
         } catch (RuntimeException error) {
             LogUtils.getLogger().error("Stopping volume presentation",error);
             stage.stop(world);
@@ -90,9 +134,9 @@ final class StormStage extends SavedData {
 
     private void stop(ServerLevel world) {
         mode=StormPacket.Mode.STOP;
+        reset();
         changed();
         publish(world,packet(world.getGameTime()));
-        frame=null;
     }
 
     private boolean near(ServerPlayer player) {
@@ -103,69 +147,162 @@ final class StormStage extends SavedData {
         watching.removeIf(p->p.hasDisconnected() || p.isRemoved() || p.serverLevel()!=world);
         for (var player:world.players()) {
             if (near(player)) {
-                if (watching.add(player) || refresh || state.serverTime()%20==0)
+                if (watching.add(player) || refresh || state.liveUpdates() || streamed || state.serverTime()%20==0)
                     PacketDistributor.sendToPlayer(player,state);
             } else if (watching.remove(player)) {
                 PacketDistributor.sendToPlayer(player,new StormPacket(id,state.serverTime(),origin,divisor,
                         StormPacket.Mode.STOP,epoch,prior,cue));
             }
         }
+        streamed=state.liveUpdates();
         refresh=false;
+    }
+
+    private static ServerPlayer operator(CommandSourceStack src) throws CommandSyntaxException {
+        var player=src.getPlayerOrException();
+        require(player.isCreative() && player.serverLevel()==player.serverLevel().getServer().overworld()
+                && src.hasPermission(2) && player.hasPermissions(2),"请用主世界创造模式管理员操作");
+        return player;
+    }
+
+    private void prior(long time) {
+        prior=focus==null?packet(time).current(time):packet(time).aimed(work().frame().rig(),time);
+        focus=null;
+        if (work!=null) work.beam.reset();
+    }
+
+    private void transition(long time) {
+        require(mode!=StormPacket.Mode.LIVE || cue.start()<=0 || time-cue.start()>=StormScore.INTERRUPT_TICKS,
+                "当前动作还在过渡，稍后可切换");
+    }
+
+    private static StormStage select(ServerLevel world,BlockPos pos) {
+        var storage=world.getDataStorage();
+        var stage=storage.get(FACTORY,FILE);
+        if (pos!=null) {
+            require(pos.getY()>=-2032 && pos.getY()<=2031 && world.hasChunkAt(pos)
+                    && world.getWorldBorder().isWithinBounds(pos),"原点区块未载入或坐标越界，原点 Y 要在 −2032 到 2031");
+            if (stage==null) {
+                var old=world.getServer().getWorldPath(LevelResource.ROOT).resolve("data/"+FILE+".dat");
+                require(Files.notExists(old),"整模档案未正确读取，已保留原档");
+                stage=new StormStage();
+                storage.set(FILE,stage);
+            }
+        }
+        require(stage!=null && (pos!=null || stage.mode!=StormPacket.Mode.STOP),
+                "请先用 /flex storm show 放置整模");
+        require(stage.work==null || !stage.work.busy(),"正在提交上一刻的材料");
+        return stage;
+    }
+
+    private static int success(CommandSourceStack src,String cmd,long time,String message) {
+        src.sendSuccess(()->Component.literal(message),false);
+        LogUtils.getLogger().info("STORM_STAGE t={} op={} {}",time,cmd,message);
+        return 1;
+    }
+
+    private static int fail(CommandSourceStack src,RuntimeException e) {
+        src.sendFailure(Component.literal(e.getMessage()==null?"当前动作不可用":e.getMessage()));
+        return 0;
     }
 
     private static int run(CommandSourceStack src,BlockPos pos,int scale,String cmd,Beat beat,int lead,int yaw,int pitch,int hit)
             throws CommandSyntaxException {
-        var player=src.getPlayerOrException();
+        try {
+            var world=operator(src).serverLevel();
+            var stage=select(world,pos);
+            long time=world.getGameTime();
+            if (pos!=null) {
+                stage.reset();
+                stage.mode=StormPacket.Mode.LIVE;
+                stage.origin=pos.immutable();
+                stage.divisor=scale;
+                stage.cue=stage.prior=StormScore.idle();
+                stage.epoch=time;
+                StormAssets.load();
+                stage.changed();
+            } else if ("stop".equals(cmd)) stage.stop(world);
+            else if ("bind".equals(cmd) || "demo".equals(cmd)) {
+                stage.reset();
+                stage.mode="demo".equals(cmd)?StormPacket.Mode.DEMO:StormPacket.Mode.BIND;
+                stage.epoch=time;
+                stage.cue=stage.prior=StormScore.idle();
+                stage.changed();
+            } else if (beat!=null) {
+                if (beat!=Beat.HURT) stage.transition(time);
+                stage.prior(time);
+                stage.cue=new Cue(beat,time,lead,yaw,pitch,hit,stage.id.getLeastSignificantBits()+time);
+                stage.mode=StormPacket.Mode.LIVE;
+                stage.changed();
+            }
+            if ("measure".equals(cmd)) {
+                var volume=stage.work().frame().rig().design().volume();
+                var bounds=volume.bounds();
+                String sizes=String.format(Locale.ROOT,
+                        "原稿 %d × %d × %d · Y %d 至 %d · %d 非空气格 · 1/%d · 绑定高度 %.3f 世界格",
+                        bounds.x1()-bounds.x0(),bounds.y1()-bounds.y0(),bounds.z1()-bounds.z0(),
+                        bounds.y0(),bounds.y1()-1,volume.blockCount(),stage.divisor,
+                        (bounds.y1()-bounds.y0())/(double)stage.divisor);
+                return success(src,cmd,time,sizes);
+            }
+            String info="整模 "+stage.mode+" · "+stage.packet(time).current(time).beat()+" · 1/"+stage.divisor+
+                    " · 原点 "+stage.origin.toShortString()+" · "+stage.work().status();
+            return success(src,cmd,time,info);
+        } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
+    }
+
+    private String strike(ServerPlayer player,int head,BlockPos pos,long time) {
+        transition(time);
         var world=player.serverLevel();
-        if (!player.isCreative() || world!=world.getServer().overworld() || !src.hasPermission(2)) {
-            src.sendFailure(Component.literal("请用主世界创造模式管理员操作"));
-            return 0;
-        }
-        var storage=world.getDataStorage();
-        var stage=storage.get(FACTORY,FILE);
-        if (pos!=null && stage==null) {
-            stage=new StormStage();
-            storage.set(FILE,stage);
-        }
-        if (stage==null || pos==null && stage.mode==StormPacket.Mode.STOP) {
-            src.sendFailure(Component.literal("请先用 /flex storm show 放置整模预览"));
-            return 0;
-        }
-        long time=world.getGameTime();
-        if (pos!=null) {
-            if (pos.getY() < -2032 || pos.getY()>2031 || !world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)) {
-                src.sendFailure(Component.literal("原点区块未载入或坐标越界，原点 Y 要在 −2032 到 2031"));
-                return 0;
-            }
-            stage.mode=StormPacket.Mode.LIVE;
-            stage.origin=pos.immutable();
-            stage.divisor=scale;
-            stage.cue=stage.prior=StormScore.idle();
-            stage.epoch=time;
-            StormAssets.load();
-            stage.changed();
-        } else if ("stop".equals(cmd)) stage.stop(world);
-        else if ("bind".equals(cmd) || "demo".equals(cmd)) {
-            stage.mode="demo".equals(cmd)?StormPacket.Mode.DEMO:StormPacket.Mode.BIND;
-            stage.epoch=time;
-            stage.cue=stage.prior=StormScore.idle();
-            stage.changed();
-        } else if (beat!=null) {
-            if (stage.mode==StormPacket.Mode.LIVE && time-stage.cue.start()<StormScore.INTERRUPT_TICKS
-                    && stage.cue.start()>0 && beat!=Beat.HURT) {
-                src.sendFailure(Component.literal("当前动作还在过渡，稍后可切换"));
-                return 0;
-            }
-            stage.prior=stage.packet(time).current(time);
-            stage.cue=new Cue(beat,time,lead,yaw,pitch,hit,stage.id.getLeastSignificantBits()+time);
-            stage.mode=StormPacket.Mode.LIVE;
-            stage.changed();
-        }
-        String info="整模预览 "+stage.mode+" · "+stage.packet(time).current(time).beat()+" · 1/"+stage.divisor+
-                " · 原点 "+stage.origin.toShortString()+" · 只排练动作，未授权拆方块";
-        src.sendSuccess(()->Component.literal(info),false);
-        LogUtils.getLogger().info("STORM_STAGE t={} op={} {}",time,cmd,info);
-        return 1;
+        var w=work();
+        require(!w.beam.armed(),"上一次光束尚未结算");
+        var frame=w.frame();
+        var target=StormPacket.target(pos,origin,divisor);
+        var plan=StormAim.plan(frame,head,target,time,id.getLeastSignificantBits()+time);
+        require(plan.reachable(),plan.reason());
+        require(frame.eye(plan.head()).distance(target)<StormRay.MAX*divisor,"超出光束射程");
+        durable(world);
+        w.ready(world);
+        var outgoing=packet(time).aimed(frame.rig(),time);
+        w.beam.arm(player,pos,plan.cue());
+        prior=outgoing;
+        cue=plan.cue();
+        focus=pos.immutable();
+        changed();
+        return "授权 "+plan.head()+" 号头瞄准 "+pos.toShortString()+" · 仅拆取这一格，遮挡即停";
+    }
+
+    private static int order(CommandSourceStack src,String cmd,int g,Vec3 target,BlockPos a,BlockPos b)
+            throws CommandSyntaxException {
+        try {
+            var owner=operator(src);
+            var world=owner.serverLevel();
+            var stage=select(world,null);
+            long time=world.getGameTime();
+            require(stage.mode==StormPacket.Mode.LIVE,"请先用 /flex storm idle 切回自由动作");
+            var work=stage.work();
+            String result=switch (cmd) {
+                case "reach" -> work.aim(owner,g,target);
+                case "arm" -> work.arm(g);
+                case "release" -> {
+                    if (g<0 && stage.focus!=null) {
+                        stage.prior(time);
+                        stage.cue=new Cue(Beat.IDLE,time,1,0,0,-1,time);
+                    }
+                    yield work.release(g);
+                }
+                case "dig" -> {
+                    stage.durable(world);
+                    work.ready(world);
+                    yield work.dig(owner,g,a,b);
+                }
+                case "halt" -> work.stop(g);
+                case "strike" -> stage.strike(owner,g,a,time);
+                default -> throw new IllegalArgumentException("未知动作");
+            };
+            stage.refresh=true;
+            return success(src,cmd,time,result);
+        } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> command() {
@@ -174,7 +311,7 @@ final class StormStage extends SavedData {
                 .executes(c->run(c.getSource(),BlockPosArgument.getBlockPos(c,"origin"),1,"show",null,0,0,0,-1))
                 .then(argument("divisor",integer(1,128)).executes(c->run(c.getSource(),
                         BlockPosArgument.getBlockPos(c,"origin"),getInteger(c,"divisor"),"show",null,0,0,0,-1)))));
-        for (String cmd:new String[]{"bind","stop","demo","status"})
+        for (String cmd:new String[]{"bind","stop","demo","status","measure"})
             root.then(literal(cmd).executes(c->run(c.getSource(),null,0,cmd,null,0,0,0,-1)));
         for (var b:Beat.values()) {
             var name=b.name().toLowerCase(Locale.ROOT);
@@ -188,6 +325,22 @@ final class StormStage extends SavedData {
                                 getInteger(c,"yaw"),getInteger(c,"pitch"),-1)))));
             root.then(beat);
         }
+        root.then(literal("reach").then(argument("group",integer(2,20))
+                .then(argument("point",Vec3Argument.vec3()).executes(c->order(c.getSource(),"reach",
+                        getInteger(c,"group"),Vec3Argument.getVec3(c,"point"),null,null)))));
+        for (String op:new String[]{"arm","halt","release"}) {
+            var action=literal(op).then(argument("group",integer(2,20)).executes(c->
+                    order(c.getSource(),op,getInteger(c,"group"),null,null,null)));
+            if (op.equals("release")) action.executes(c->order(c.getSource(),op,-1,null,null,null));
+            root.then(action);
+        }
+        root.then(literal("dig").then(argument("group",integer(2,20))
+                .then(argument("from",BlockPosArgument.blockPos()).then(argument("to",BlockPosArgument.blockPos())
+                    .executes(c->order(c.getSource(),"dig",getInteger(c,"group"),null,
+                            BlockPosArgument.getBlockPos(c,"from"),BlockPosArgument.getBlockPos(c,"to")))))));
+        root.then(literal("strike").then(argument("head",integer(-1,2))
+                .then(argument("cell",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"strike",
+                        getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"cell"),null)))));
         return root;
     }
 }

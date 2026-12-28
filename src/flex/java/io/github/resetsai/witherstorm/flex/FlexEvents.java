@@ -28,8 +28,8 @@ public final class FlexEvents {
     public static final class ModEvents {
         @SubscribeEvent
         public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-            BeamLink.register(event.registrar("flex9"));
-            event.registrar("flex9")
+            BeamLink.register(event.registrar("flex10"));
+            event.registrar("flex10")
                     .playToClient(StormPacket.TYPE,StormPacket.CODEC,
                             (packet,ctx)->StormView.receive(ctx.player().level(),packet))
                     .playToClient(FlowPacket.TYPE,FlowPacket.CODEC,
@@ -53,14 +53,13 @@ public final class FlexEvents {
         var world = event.getServer().overworld();
         StormStage.update(world);
         var rig = FlexRig.find(world);
-        if (rig == null) return;
-        try {
-            rig.tick(world, event.getServer().getLevel(Workshop.KEY));
+        if (rig!=null) try {
+            rig.tick(world,event.getServer().getLevel(Workshop.KEY));
             rig.landings.update(rig);
-            rig.hands.publish(rig,world);
         } catch (RuntimeException ex) {
             rig.fail(ex);
         }
+        CarryNet.publish(world,rig);
     }
 
     @SubscribeEvent
