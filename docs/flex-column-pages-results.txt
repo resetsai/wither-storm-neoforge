@@ -1,0 +1,7 @@
+# ../../scratch/column-pages/pages2
+FLEX_PAGES_REUSE rings=3000 reads=1440/0/576/1440 parts=10/0/4/1 bytes=[1490, 39, 619, 184, 1490, 39, 39, 619] unaligned=14
+FLEX_PAGES_ORDER late=ignored dropped=hidden full=restored leave=0 other=5
+FLEX_PAGES_SEAM cuts=1535,1536 restored=2 faces=10244 litCorners=40976 bounds=0..2999
+FLEX_PAGES_REAL local=16,0,2 chart=1536,0,2 parts=10/1/1 face=hidden/exposed/hidden chest=3
+All 4 required tests passed :)
+BUILD SUCCESSFUL in 1m 7s
