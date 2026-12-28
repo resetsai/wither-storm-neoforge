@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex.skin;
 
 import io.github.resetsai.witherstorm.flex.motion.StormRig;
+import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.util.ArrayList;
 import java.util.Arrays;
 
@@ -41,6 +42,7 @@ public final class VolumeSurface {
 
     public VolumeSurface(StormRig rig,Detail detail) {
         this.rig=rig;
+        nativePitch=false;
         var model=rig.design().volume();
         var box=model.bounds();
         int q=switch (detail) { case OVERVIEW -> 24; case STANDARD -> 16; case FINE -> 12; };
@@ -55,9 +57,7 @@ public final class VolumeSurface {
         stride=new int[]{1,nx,nx*ny};
         grid=new short[Math.multiplyExact(stride[2],nz)];
         model.forEach(this::fill);
-        // Keep the real glass layers covering an eye. Include a block only where its actual box
-        // intersects the output cell. Sample teeth at their centres to retain the gaps.
-        for (int g=10;g<16;g++) model.forGroup(g,this::light);
+        features();
     }
 
     private void fill(int x,int y,int z,int X,int Y,int Z,int state,int group) {
@@ -73,70 +73,225 @@ public final class VolumeSurface {
         }
     }
 
-    private void light(int x,int y,int z,int X,int Y,int Z,int state,int group) {
-        if (state!=14 && state!=15) return;
-        int a=axes[0].at(x),b=axes[0].at(X-1);
-        int c=axes[1].at(y),d=axes[1].at(Y-1);
-        int e=axes[2].at(z),f=axes[2].at(Z-1);
-        for (int k=e;k<=f;k++) for (int j=c;j<=d;j++) {
-            int base=k*stride[2]+j*nx;
-            for (int i=a;i<=b;i++) {
-                int p=base+i,value=grid[p];
-                if (value!=0 && (value&31)!=group || (value>>>5)==15 && state==14) continue;
-                grid[p]=(short)(state<<5|group);
+    // A negative entry is owned by a finer window. Omit both sides of the coarse interface.
+    // The finer window has a halo copied from the outside so it can emit either orientation.
+    private final ArrayList<Bounds> windows=new ArrayList<>(4);
+    private final boolean nativePitch;
+
+    private static Axis regular(int start,int end) {
+        var edge=new int[end-start+3];
+        for (int i=0;i<edge.length;i++) edge[i]=i+start-1;
+        return new Axis(edge,Arrays.copyOf(edge,edge.length-1));
+    }
+
+    private VolumeSurface(VolumeSurface parent,Bounds window) {
+        rig=parent.rig;
+        nativePitch=true;
+        axes=new Axis[]{regular(window.x0(),window.x1()),regular(window.y0(),window.y1()),regular(window.z0(),window.z1())};
+        nx=axes[0].centers.length;
+        ny=axes[1].centers.length;
+        nz=axes[2].centers.length;
+        stride=new int[]{1,nx,nx*ny};
+        grid=new short[Math.multiplyExact(stride[2],nz)];
+        rig.design().volume().forEach(window,this::fill);
+        int[] mx=mapAxis(parent,0),my=mapAxis(parent,1),mz=mapAxis(parent,2);
+        for (int z=0;z<nz;z++) for (int y=0;y<ny;y++) {
+            boolean end=z==0 || z==nz-1 || y==0 || y==ny-1;
+            int base=mz[z]+my[y], row=z*stride[2]+y*nx;
+            for (int x=0;x<nx;x+=end ? 1:nx-1) {
+                short m=parent.grid[base+mx[x]];
+                if (m<0) throw new IllegalStateException("Overlapping full-resolution regions");
+                grid[row+x]=m;
             }
         }
     }
 
-    private int incident(int p,int group) {
-        int g=group;
-        for (int i=0;i<8;i++) {
-            int value=grid[p-(i&1)-(i>>1&1)*nx-(i>>2)*stride[2]];
-            if (value!=0) g=StormRig.common(g,value&31);
-            if (g==0) break;
+    private int[] mapAxis(VolumeSurface parent,int d) {
+        int[] edge=axes[d].centers,map=new int[edge.length];
+        for (int j=0;j<map.length;j++) map[j]=parent.axes[d].at(edge[j])*parent.stride[d];
+        return map;
+    }
+
+    private void features() {
+        var model=rig.design().volume();
+        // Locate glass, enamel and its calcite roots from the signed source, not a second model.
+        for (int g=10;g<16;g+=2) {
+            int[] range={9999,9999,9999,-9999,-9999,-9999};
+            for (int j=g;j<g+2;j++) model.forGroup(j,(x,y,z,X,Y,Z,state,group)->{
+                if (state!=6 && (state<14 || state>17)) return;
+                range[0]=Math.min(range[0],x);
+                range[1]=Math.min(range[1],y);
+                range[2]=Math.min(range[2],z);
+                range[3]=Math.max(range[3],X);
+                range[4]=Math.max(range[4],Y);
+                range[5]=Math.max(range[5],Z);
+            });
+            refine(range,10);
         }
-        return g;
+        // 18 x 18 x 18 in the authored internal chamber.
+        refine(new int[]{-9,378,-9,9,396,9},4);
+    }
+
+    private void refine(int[] p,int padding) {
+        int[] lower=new int[3],upper=new int[3];
+        for (int i=0;i<3;i++) {
+            int a=axes[i].at(p[i]-padding),b=axes[i].at(p[i+3]+padding-1)+1;
+            if (a<1 || b>axes[i].centers.length-1 || b<=a) throw new IllegalStateException("Invalid window");
+            lower[i]=a; upper[i]=b;
+            p[i]=axes[i].edge[a];
+            p[i+3]=axes[i].edge[b];
+        }
+        var bounds=new Bounds(p[0],p[1],p[2],p[3],p[4],p[5]);
+        if (bounds.volume()>24000000) throw new IllegalStateException("Model needs new feature windows");
+        windows.add(bounds);
+        for (int z=lower[2];z<upper[2];z++) for (int y=lower[1];y<upper[1];y++) {
+            int base=z*stride[2]+y*nx;
+            Arrays.fill(grid,base+lower[0],base+upper[0],(short)-1);
+        }
     }
 
     public Summary bake(Sink sink) {
-        int filled=0,faces=0,lum=0;
-        var batches=new int[21];
-        var coord=new int[3];
-        var vtx=new int[3];
+        var output=new Output(sink);
+        raster(output);
+        for (Bounds window:windows) new VolumeSurface(this,window).raster(output);
+        return new Summary(output.samples,output.filled,output.faces,output.lit,output.batches);
+    }
+
+    private void raster(Output out) {
+        out.samples+=grid.length;
+        var face=new Face(out);
         for (int z=1;z<nz-1;z++) for (int y=1;y<ny-1;y++) {
             int base=z*stride[2]+y*nx;
             for (int x=1;x<nx-1;x++) {
                 int i=base+x;
                 int value=grid[i];
-                if (value==0) continue;
-                filled++;
-                int state=value>>>5,group=value&31;
-                int family=StormRig.family(group);
-                coord[0]=x;coord[1]=y;coord[2]=z;
+                if (value<=0) {
+                    if (nativePitch && (x==1 || y==1 || z==1 || x==nx-2 || y==ny-2 || z==nz-2)) {
+                        for (int ax=0;ax<3;ax++) {
+                            int pos=ax==0?x:ax==1?y:z;
+                            for (int sign=-1;sign<=1;sign+=2) {
+                                if (pos!=(sign<0?1:axes[ax].centers.length-2)) continue;
+                                int halo=grid[i+sign*stride[ax]];
+                                if (halo>0) face.write(x+(ax==0?sign:0),y+(ax==1?sign:0),z+(ax==2?sign:0),
+                                        i,ax,-sign,halo);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                out.filled++;
                 for (int ax=0;ax<3;ax++) for (int sign=-1;sign<=1;sign+=2) {
                     int outside=i+stride[ax]*sign;
-                    if (grid[outside]!=0) continue;
-                    faces++;batches[family]++;
-                    if (state>=14 && state<=17) lum++;
-                    if (sink==null) continue;
-                    int u=(ax+(sign>0 ? 1:2))%3;
-                    int v=3-u-ax;
-                    vtx[ax]=coord[ax]+(sign>0 ? 1:0);
-                    for (int c=0;c<4;c++) {
-                        int a=c==1 || c==2?1:0,b=c>=2?1:0;
-                        vtx[u]=coord[u]+a;vtx[v]=coord[v]+b;
-                        int du=(a*2-1)*stride[u],dv=(b*2-1)*stride[v];
-                        int sides=(grid[outside+du]==0?0:1)+(grid[outside+dv]==0?0:1);
-                        int ao=sides==2?3:sides+(grid[outside+du+dv]==0?0:1);
-                        int vx=axes[0].edge[vtx[0]],vy=axes[1].edge[vtx[1]],vz=axes[2].edge[vtx[2]];
-                        int common=family==0 ? 0 : incident(vtx[0]+vtx[1]*nx+vtx[2]*stride[2],group);
-                        var skin=rig.bind(common,vx,vy,vz);
-                        if (skin.group()!=0 && skin.group()!=family) throw new IllegalStateException("Split interface");
-                        sink.vertex(family,vx,vy,vz,ax,sign,state,255-ao*39,group,skin);
-                    }
+                    if (grid[outside]==0) face.write(x,y,z,outside,ax,sign,value);
                 }
             }
         }
-        return new Summary(grid.length,filled,faces,lum,batches);
+    }
+
+    private static final class Output {
+        final Sink sink;
+        final int[] batches=new int[21];
+        int samples,filled,faces,lit;
+
+        Output(Sink sink) { this.sink=sink; }
+
+        void count(int family,int state,int count) {
+            faces+=count; batches[family]+=count;
+            if (state>=14 && state<=17) lit+=count;
+        }
+    }
+
+    // At a coarse/fine corner use the material of the exact last voxel inside a fine window.
+    private int incident(int p,int group,int x,int y,int z) {
+        int g=group;
+        for (int i=0;i<8;i++) {
+            int dx=i&1,dy=i>>1&1,dz=i>>2;
+            int value=grid[p-dx-dy*nx-dz*stride[2]];
+            if (value!=0) g=StormRig.common(g,value>0 ? value&31:rig.design().volume().groupAt(x-dx,y-dy,z-dz));
+            if (g==0) break;
+        }
+        return g;
+    }
+
+    private int materialGroup(int x,int y,int z) {
+        int m=grid[axes[0].at(x)+nx*axes[1].at(y)+stride[2]*axes[2].at(z)];
+        return m<0 ? rig.design().volume().groupAt(x,y,z):m==0?-1:m&31;
+    }
+
+    private final class Face {
+        final Output out;
+        final int[] coord=new int[3],vtx=new int[3],corner=new int[4],light=new int[4],parts=new int[4];
+        final int[][] pos=new int[4][3];
+        int family,state,axis,sign,owner;
+
+        Face(Output out) { this.out=out; }
+
+        void vertex(int x,int y,int z,int ao,int common) {
+            var skin=rig.surface(owner,common,x,y,z);
+            if (skin.group()!=0 && skin.group()!=family) throw new IllegalStateException("Split interface");
+            out.sink.vertex(family,x,y,z,axis,sign,state,ao,owner,skin);
+        }
+
+        void coarseCorner(int k) {
+            int[] p=pos[k];
+            vertex(p[0],p[1],p[2],light[k],family==0?0:incident(corner[k],owner,p[0],p[1],p[2]));
+        }
+
+        void step(int k,int j) {
+            int n=(k+1)&3;
+            if (j==0 || j==parts[k]) { coarseCorner(j==0?k:n); return; }
+            int[] a=pos[k],b=pos[n];
+            int x=a[0]+(b[0]-a[0])*j/parts[k],y=a[1]+(b[1]-a[1])*j/parts[k],z=a[2]+(b[2]-a[2])*j/parts[k];
+            int common=owner;
+            for (int i=0;i<8 && common!=0;i++)
+                common=StormRig.common(common,materialGroup(x-(i&1),y-(i>>1&1),z-(i>>2)));
+            vertex(x,y,z,light[k]+(light[n]-light[k])*j/parts[k],common);
+        }
+
+        void write(int x,int y,int z,int outside,int ax,int direction,int value) {
+            state=value>>>5; owner=value&31; family=StormRig.family(owner);
+            axis=ax; sign=direction;
+            coord[0]=x;coord[1]=y;coord[2]=z;
+            int u=(ax+(sign>0 ? 1:2))%3;
+            int v=3-u-ax;
+            vtx[ax]=coord[ax]+(sign>0 ? 1:0);
+            for (int c=0;c<4;c++) {
+                int a=c==1 || c==2?1:0,b=c>=2?1:0;
+                vtx[u]=coord[u]+a;vtx[v]=coord[v]+b;
+                int du=(a*2-1)*stride[u],dv=(b*2-1)*stride[v];
+                int sides=(grid[outside+du]==0?0:1)+(grid[outside+dv]==0?0:1);
+                int ao=sides==2?3:sides+(grid[outside+du+dv]==0?0:1);
+                light[c]=255-ao*39;
+                for (int d=0;d<3;d++) pos[c][d]=axes[d].edge[vtx[d]];
+                corner[c]=vtx[0]+vtx[1]*nx+vtx[2]*stride[2];
+            }
+            int segments=4;
+            if (!nativePitch) for (int c=0;c<4;c++) {
+                int j=(c+1)&3, moving=(c&1)==0?u:v,other=(c&1)==0?v:u;
+                int p=Math.min(corner[c],corner[j]);
+                // A long edge shared with a fine window needs exactly the same moving vertices.
+                boolean split=grid[p]<0 || grid[p-stride[ax]]<0 || grid[p-stride[other]]<0
+                        || grid[p-stride[ax]-stride[other]]<0;
+                parts[c]=split?Math.abs(pos[c][moving]-pos[j][moving]):1;
+                segments+=parts[c]-1;
+            }
+            if (segments==4) {
+                out.count(family,state,1);
+                if (out.sink!=null) for (int c=0;c<4;c++) coarseCorner(c);
+            } else {
+                // QUADS with a degenerate second triangle let the coarse side meet a unit edge
+                // without geometric T-junctions even on a flexing cheek or jaw.
+                out.count(family,state,segments);
+                if (out.sink==null) return;
+                int cx=(pos[0][0]+pos[2][0])>>1,cy=(pos[0][1]+pos[2][1])>>1,cz=(pos[0][2]+pos[2][2])>>1;
+                int middle=(light[0]+light[1]+light[2]+light[3])>>2;
+                for (int c=0;c<4;c++) for (int j=0;j<parts[c];j++) {
+                    vertex(cx,cy,cz,middle,owner);
+                    step(c,j);
+                    step(c,j+1);
+                    vertex(cx,cy,cz,middle,owner);
+                }
+            }
+        }
     }
 }

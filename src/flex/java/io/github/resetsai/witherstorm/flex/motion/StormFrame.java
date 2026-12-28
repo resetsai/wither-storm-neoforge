@@ -52,9 +52,23 @@ public final class StormFrame {
         var jaw=new Quaterniond(q).mul(h.basis()).rotateX(Math.toRadians(angle)).mul(inv).normalize();
         var retraction=h.open()? -10*(1-gape):0;
         var shift=new Vector3d(hinge).fma(retraction,q.transform(new Vector3d(h.forward())));
-        knots[h.group()]=knots[h.group()+1]=new Knot[]{
-                new Knot(h.pivot(),h.pivot(),new Quaterniond()),new Knot(h.pivot(),h.pivot(),q),
-                new Knot(h.hinge(),hinge,q),new Knot(h.hinge(),shift,jaw)};
+        var table=new Knot[h.open()?4:4+2*StormRig.MOLAR_LEVELS];
+        knots[h.group()]=knots[h.group()+1]=table;
+        table[0]=new Knot(h.pivot(),h.pivot(),new Quaterniond());
+        table[1]=new Knot(h.pivot(),h.pivot(),q);
+        table[2]=new Knot(h.hinge(),hinge,q);
+        table[3]=new Knot(h.hinge(),shift,jaw);
+        if (!h.open()) {
+            // Keep each point's original neck interpolation. Forcing the rear tooth
+            // onto the fully turned jaw instead would pull it away from its own gum.
+            var down=h.basis().transform(new Vector3d(0,-1,0));
+            var moved=q.transform(new Vector3d(down));
+            for (int k=1;k<=StormRig.MOLAR_LEVELS;k++) {
+                double d=.30*k*gape;
+                table[2+2*k]=new Knot(h.pivot(),new Vector3d(h.pivot()).fma(d,down),table[0].rotation);
+                table[3+2*k]=new Knot(h.pivot(),new Vector3d(h.pivot()).fma(d,moved),q);
+            }
+        }
     }
 
     private void arm(ArmPath a,Control control) {
@@ -93,6 +107,17 @@ public final class StormFrame {
                 previous=newTransport.mul(previous).mul(oldTransport.conjugate()).normalize();
                 rotation=new Quaterniond().rotationAxis(rolls[i],current.x,current.y,current.z).mul(previous).normalize();
                 if (rotation.dot(table[i-1].rotation)<0) rotation.set(-rotation.x,-rotation.y,-rotation.z,-rotation.w);
+                // A short, thick section can fold even when the centreline is clear.
+                // Bound the change of transported orientation per radius. Keep the
+                // unconstrained parallel transport as the reference for the next slice.
+                var prev=table[i-1].rotation;
+                double length=a.segment(i), width=Math.max(a.radius(i-1),a.radius(i));
+                double angle=2*Math.acos(Math.min(1,prev.dot(rotation)));
+                double rate=angle*width/length;
+                if (rate>.20) {
+                    double t=(.20+.075*Math.tanh((rate-.20)/.075))/rate;
+                    prev.slerp(rotation,t,rotation);
+                }
             }
             table[i]=new Knot(a.point(i),next[i],rotation);
             if (i>=a.root()) {

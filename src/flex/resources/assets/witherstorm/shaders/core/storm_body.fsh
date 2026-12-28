@@ -34,14 +34,24 @@ void main() {
     vec4 tile=Sprites[state/4][state%4];
     float footprint=max(fwidth(surface).x,fwidth(surface).y);
     float detail=1.0-smoothstep(.15,1.1,footprint);
-    if (detail>.001 && paint.a<.6) {
+    vec3 blockTex=paint.rgb;
+    if (detail>.001) {
         vec2 uv=mix(tile.xy,tile.zw,.015+.97*fract(vec2(surface.x,-surface.y)));
-        vec3 tex=textureLod(Sampler0,uv,clamp(log2(max(.001,footprint*16.0)),0.0,3.0)).rgb;
-        albedo=mix(albedo,(tex*.69+dye*.31)*(cool+vec3(key*.65)),detail*.83);
+        blockTex=textureLod(Sampler0,uv,clamp(log2(max(.001,footprint*16.0)),0.0,3.0)).rgb;
+        albedo=mix(albedo,(blockTex*.72+dye*.28)*(cool+vec3(key*.65)),detail*.83);
     }
     vec3 color=ambient*(albedo+vec3(.048,.039,.096)*rim*rim);
     if (state==14 || state==15 || state==16) {
-        color=paint.rgb*1.17+vec3(.08,.14,.12)+vec3(.14,.46,.26)*hot;
+        // The window and the recessed lamp are separate materials in the supplied volume.
+        float pane=state==15 ? 1.0:.52;
+        color=paint.rgb*(.97+.16*pane)+vec3(.04,.087,.078)*pane+vec3(.17,.48,.28)*hot;
+        color*=mix(.78,1.0,ambient);
+        color=mix(color,color*(.72+.48*max(blockTex.r,blockTex.b)),detail*.84);
+    } else if (state==17) {
+        // Preserve the silhouette of neighbouring enamel. Full white erased the occluded rims.
+        vec3 tooth=mix(paint.rgb,blockTex*.88+paint.rgb*.12,detail);
+        float edgeLight=.71+.22*key+.07*max(n.z,0.0);
+        color=tooth*edgeLight*(.49+.51*ambient)+vec3(.024,.012,.042);
     } else if (paint.a>.4) {
         color=mix(color,paint.rgb*1.17,min(1.0,paint.a+.33));
     } else {

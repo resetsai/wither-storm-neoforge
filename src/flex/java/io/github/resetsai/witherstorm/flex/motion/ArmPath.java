@@ -117,10 +117,10 @@ public final class ArmPath {
             }
             a=b;
         }
-        if (!Double.isFinite(best)) s=rawS;
-        // The shared parent contacts are certified in nearest-chord space.
-        double blend=smooth((rawS-arm.root())/.05);
-        return rawS+(s-rawS)*blend;
+        // A nearest-chord switch at an inside elbow can straddle the movable root.
+        // Keep the continuous bisector chart all the way through the joint. The SVOL
+        // parent contact vertices are checked against this same chart by StormArmAudit.
+        return Double.isFinite(best)?s:rawS;
     }
 
     public double station(double s) {

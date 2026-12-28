@@ -1,5 +1,7 @@
 package io.github.resetsai.witherstorm.flex.motion;
 
+import io.github.resetsai.witherstorm.flex.volume.StormVolume;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import org.joml.Quaterniond;
@@ -28,6 +30,10 @@ public final class StormRig {
         }
     }
 
+    // A lower rear molar can touch the cheek at a point or edge, with no common
+    // material face. Its displacement fades by one level per grid step.
+    static final int MOLAR_LEVELS=9;
+    private final StormVolume.Point[][] molars=new StormVolume.Point[3][];
     private final StormDesign design;
     private final ArmPath[] paths=new ArmPath[21];
     private final Mount[] heads=new Mount[3];
@@ -52,8 +58,60 @@ public final class StormRig {
             up[(h.index()-10)/2]=basis.transform(new Vector3d(0,1,0));
             var pivot=new Vector3d(origin).fma(-182,forward);
             var hinge=basis.transform(new Vector3d(0,h.open()?-72:-65,h.hinge())).add(origin);
-            heads[(h.index()-10)/2]=new Mount(h.index(),origin,basis,forward,pivot,hinge,h.neck(),h.hinge(),h.open());
+            int index=(h.index()-10)/2;
+            heads[index]=new Mount(h.index(),origin,basis,forward,pivot,hinge,h.neck(),h.hinge(),h.open());
+            if (!h.open()) molars[index]=contacts(design.volume(),heads[index]);
         }
+    }
+
+    private static StormVolume.Point[] contacts(StormVolume volume,Mount head) {
+        var anchors=new HashSet<StormVolume.Point>();
+        int enamel=volume.palette().indexOf("minecraft:sea_lantern");
+        int cheek=volume.palette().indexOf("minecraft:obsidian");
+        var inverse=head.basis().conjugate(new Quaterniond());
+        volume.forGroup(head.group()+1,(x,y,z,X,Y,Z,state,group)->{
+            if (state!=enamel) return;
+            var halo=new StormVolume.Bounds(x-1,y-1,z-1,X+1,Y+1,Z+1);
+            volume.forGroup(head.group(),halo,(a,b,c,A,B,C,material,other)->{
+                if (material!=cheek) return;
+                int i=Math.max(x,a),j=Math.max(y,b),k=Math.max(z,c);
+                int u=Math.min(X,A),v=Math.min(Y,B),w=Math.min(Z,C);
+                if (i>u || j>v || k>w || (i==u?1:0)+(j==v?1:0)+(k==w?1:0)<2) return;
+                for (int p=i;p<=u;p++) for (int q=j;q<=v;q++) for (int r=k;r<=w;r++) {
+                    var local=inverse.transform(new Vector3d(p,q,r).sub(head.eye()));
+                    // The authored last side teeth are centred at (±76, -65.5, -150).
+                    if (Math.abs(Math.abs(local.x)-76)<=6 && Math.abs(local.y+60)<=1
+                            && Math.abs(local.z+150)<=8 && !sharedFace(volume,group,p,q,r))
+                        anchors.add(new StormVolume.Point(p,q,r));
+                }
+            });
+        });
+        return anchors.toArray(StormVolume.Point[]::new);
+    }
+
+    private static boolean sharedFace(StormVolume volume,int jaw,int x,int y,int z) {
+        int upper=0,lower=0;
+        for (int i=0;i<8;i++) {
+            int g=volume.groupAt(x-(i&1),y-(i>>1&1),z-(i>>2));
+            if (g==jaw) lower|=1<<i;
+            if (g==jaw-1) upper|=1<<i;
+        }
+        for (int i=0;i<8;i++) if ((lower&(1<<i))!=0)
+            for (int d=1;d<=4;d*=2) if ((upper&(1<<(i^d)))!=0) return true;
+        return false;
+    }
+
+    /** Bind a surface corner with its actual owning cell, preserving all face-connected seams. */
+    public Skin surface(int ownerGroup,int common,int x,int y,int z) {
+        var skin=bind(common,x,y,z);
+        if ((ownerGroup!=11 && ownerGroup!=15) || skin.first()!=0 || skin.group()!=ownerGroup-1) return skin;
+        int distance=MOLAR_LEVELS;
+        for (var p:molars[(ownerGroup-11)/2]) {
+            int d=Math.max(Math.abs(x-p.x()),Math.max(Math.abs(y-p.y()),Math.abs(z-p.z())));
+            distance=Math.min(distance,d);
+        }
+        if (distance==MOLAR_LEVELS || (common!=ownerGroup && distance!=0)) return skin;
+        return new Skin(skin.group(),2+2*(MOLAR_LEVELS-distance),skin.mix());
     }
 
     public StormDesign design() { return design; }
