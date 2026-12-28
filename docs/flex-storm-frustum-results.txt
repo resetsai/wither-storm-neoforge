@@ -1,0 +1,22 @@
+STORM_FRUSTUM_VERIFIED detail=OVERVIEW vertices=55892528
+STORM_FRUSTUM pose=BIND camera=wide scale=1 faces=547477/547477 dynamic=299099/299099 batches=72
+STORM_FRUSTUM pose=BIND camera=mouth scale=1 faces=301311/419000 dynamic=181410/299099 batches=29
+STORM_FRUSTUM pose=BIND camera=inside scale=1 faces=49163/309885 dynamic=38377/299099 batches=5
+STORM_FRUSTUM pose=BIND camera=inward scale=1 faces=296563/422510 dynamic=173152/299099 batches=26
+STORM_FRUSTUM pose=BIND camera=heart scale=1 faces=199284/468037 dynamic=30346/299099 batches=13
+STORM_FRUSTUM pose=BIND camera=side scale=1 faces=414388/499213 dynamic=214274/299099 batches=49
+STORM_FRUSTUM pose=BIND camera=turn scale=1 faces=282996/451690 dynamic=130405/299099 batches=19
+STORM_FRUSTUM pose=BIND camera=away scale=1 faces=0/299099 dynamic=0/299099 batches=0
+STORM_FRUSTUM pose=BIND camera=above scale=1 faces=409467/434538 dynamic=274028/299099 batches=70
+STORM_FRUSTUM pose=SWEEP camera=wide scale=1 faces=504153/529224 dynamic=274028/299099 batches=71
+STORM_FRUSTUM pose=SWEEP camera=mouth scale=1 faces=311404/419577 dynamic=190926/299099 batches=31
+STORM_FRUSTUM pose=SWEEP camera=inside scale=1 faces=38377/299099 dynamic=38377/299099 batches=1
+STORM_FRUSTUM pose=SWEEP camera=inward scale=1 faces=294008/422510 dynamic=170597/299099 batches=26
+STORM_FRUSTUM pose=SWEEP camera=heart scale=1 faces=192040/468037 dynamic=23102/299099 batches=12
+STORM_FRUSTUM pose=SWEEP camera=side scale=1 faces=402640/499213 dynamic=202526/299099 batches=48
+STORM_FRUSTUM pose=SWEEP camera=turn scale=1 faces=289962/451690 dynamic=137371/299099 batches=18
+STORM_FRUSTUM pose=SWEEP camera=away scale=1 faces=0/299099 dynamic=0/299099 batches=0
+STORM_FRUSTUM pose=SWEEP camera=above scale=1 faces=408183/432659 dynamic=274623/299099 batches=68
+STORM_FRUSTUM_VERIFIED detail=STANDARD vertices=66222844
+STORM_FRUSTUM_VERIFIED detail=FINE vertices=104057844
+STORM_FRUSTUM_TOTAL pages=5932 vertices=226173216

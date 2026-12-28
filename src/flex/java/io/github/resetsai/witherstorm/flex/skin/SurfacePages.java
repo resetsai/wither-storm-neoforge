@@ -13,12 +13,15 @@ import org.joml.Vector4f;
  */
 public final class SurfacePages implements VolumeSurface.Sink {
     // Deforming families + (static, three heads and three jaws) x directions x plane bands.
-    private static final int BASE=21,BANDS=2;
+    private static final int BASE=21*4,BANDS=2;
     public static final int COUNT=BASE+7*6*BANDS;
+    public static boolean dynamic(int slot) { return slot<BASE; }
     @FunctionalInterface public interface Writer {
         void vertex(int slot,int x,int y,int z,int axis,int sign,int state,int ao,int owner,StormRig.Skin skin);
     }
     private final Writer sink;
+    private final StormRig rig;
+    private StormFrame rest;
     private final Page[] pages=new Page[COUNT];
     private final int[][] coords=new int[4][3];
     private final int[] light=new int[4];
@@ -28,6 +31,7 @@ public final class SurfacePages implements VolumeSurface.Sink {
 
     public SurfacePages(StormRig rig,Writer sink) {
         this.sink=sink;
+        this.rig=rig;
         for (int i=0;i<3;i++) {
             var eye=rig.head(i).eye();
             for (int j=1+2*i;j<=2+2*i;j++) {
@@ -57,25 +61,76 @@ public final class SurfacePages implements VolumeSurface.Sink {
         else if ((family==10 || family==12 || family==14) && skin.group()==family && skin.mix()==1
                 && (skin.first()==0 || skin.first()==2) && skin.equals(skins[0]) && skin.equals(skins[1])
                 && skin.equals(skins[2])) rigid=family-9+skin.first()/2;
-        int slot=rigid<0 ? family : BASE+((rigid*3+axis)*2+(sign>0 ? 1:0))*BANDS+(plane<pivot[rigid][axis]?0:1);
+        int band=family>=2 && family<=9 ? skins[0].first()/12 : 0;
+        int slot=rigid<0 ? family*4+band : BASE+((rigid*3+axis)*2+(sign>0 ? 1:0))*BANDS+(plane<pivot[rigid][axis]?0:1);
         var page=pages[slot];
         if (page==null) page=pages[slot]=new Page(family,rigid<0?null:skin,axis,sign);
         page.count++;
         for (int i=0;i<4;i++) {
             var pos=coords[i];
-            page.extend(pos);
+            if (page.skin==null) {
+                if (rest==null) rest=rig.rest();
+                page.reach.include(rest,family,skins[i],pos);
+            } else page.extend(pos);
             if (sink!=null) sink.vertex(slot,pos[0],pos[1],pos[2],axis,sign,state,light[i],owner,skins[i]);
+        }
+    }
+
+    // One ball per used knot. Any skinned vertex is the sum of an interpolated
+    // knot and a rotated residual of fixed length. Updating the knots therefore
+    // bounds all poses, including rigid crossovers within an otherwise flexing page.
+    private static final class Reach {
+        private final double[] radii=new double[StormRig.CAPACITY];
+        private int last=-1;
+
+        void include(StormFrame bind,int family,StormRig.Skin k,int[] xyz) {
+            int i=k.first();
+            double w=(float)k.mix();
+            var a=bind.station(family,i);
+            var b=bind.station(family,i+1);
+            double x=xyz[0]-a.x()-(b.x()-a.x())*w;
+            double y=xyz[1]-a.y()-(b.y()-a.y())*w;
+            double z=xyz[2]-a.z()-(b.z()-a.z())*w;
+            double radius=1+Math.sqrt(x*x+y*y+z*z);
+            if (w!=1) radii[i]=Math.max(radii[i],radius);
+            if (w!=0) radii[i+1]=Math.max(radii[i+1],radius);
+            last=Math.max(last,w==0?i:i+1);
+        }
+
+        boolean visible(StormFrame frame,int family,Matrix4fc m) {
+            if (m==null || last<0) return true;
+            // Each radius is in pre-model-view units. Bound the changes in
+            // w +/- x and w +/- y by |rowW| + max(|rowX|, |rowY|).
+            double extent=length(m.m03(),m.m13(),m.m23())+
+                    Math.max(length(m.m00(),m.m10(),m.m20()),length(m.m01(),m.m11(),m.m21()));
+            if (!Double.isFinite(extent) || extent>256 || Math.abs(m.m30())>65536
+                    || Math.abs(m.m31())>65536 || Math.abs(m.m33())>65536) return true;
+            int common=31;
+            for (int j=0;j<=last;j++) if (radii[j]!=0) {
+                var p=frame.station(family,j);
+                double x=m.m00()*p.x()+m.m10()*p.y()+m.m20()*p.z()+m.m30();
+                double y=m.m01()*p.x()+m.m11()*p.y()+m.m21()*p.z()+m.m31();
+                double w=m.m03()*p.x()+m.m13()*p.y()+m.m23()*p.z()+m.m33()+1+radii[j]*extent;
+                common&=(x< -w?1:0)|(x>w?2:0)|(y< -w?4:0)|(y>w?8:0)|(w<0?16:0);
+                if (common==0) return true;
+            }
+            return false;
+        }
+        private static double length(double x,double y,double z) {
+            return Math.sqrt(x*x+y*y+z*z);
         }
     }
 
     public static final class Page {
         private final int family,axis,sign;
         private final StormRig.Skin skin;
+        private final Reach reach;
         private final int[] lo={Integer.MAX_VALUE,Integer.MAX_VALUE,Integer.MAX_VALUE};
         private final int[] hi={Integer.MIN_VALUE,Integer.MIN_VALUE,Integer.MIN_VALUE};
         private int count;
         Page(int family,StormRig.Skin skin,int axis,int sign) {
             this.family=family;this.skin=skin;this.axis=axis;this.sign=sign;
+            reach=skin==null ? new Reach():null;
         }
         public int family() { return family; }
         public int count() { return count; }
@@ -89,7 +144,7 @@ public final class SurfacePages implements VolumeSurface.Sink {
 
         /** Camera in model space after undoing the global transform. Omits vanilla's far plane. */
         public boolean visible(StormFrame frame,Vector3dc camera,Matrix4fc clip) {
-            if (skin==null) return true;
+            if (skin==null) return reach.visible(frame,family,clip);
             var anchor=frame.deform(skin,new Vector3d());
             var rotation=frame.orientation(family,skin.first()+1);
             var local=rotation.transformInverse(new Vector3d(camera).sub(anchor));
