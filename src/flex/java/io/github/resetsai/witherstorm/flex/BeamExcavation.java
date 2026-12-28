@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -132,7 +133,16 @@ final class BeamExcavation {
         return true;
     }
 
-    private static boolean natural(BlockState state) {
+    static boolean delivered(ServerPlayer operator,ItemEntity item) {
+        if (!(item instanceof Material part) || !part.committed || part.arrival<0
+                || !operator.getUUID().equals(part.operator)) return false;
+        var world = operator.serverLevel();
+        return authorized(operator,world) && part.valid(world) && world.isPositionEntityTicking(part.blockPosition())
+                && world.getGameTime() < part.arrival+48 && part.expires>=world.getGameTime()
+                && part.getBoundingBox().getCenter().distanceToSqr(part.mouth)<=.32*.32;
+    }
+
+    static boolean natural(BlockState state) {
         return SURFACE.contains(state.getBlock()) && state==state.getBlock().defaultBlockState();
     }
 
@@ -171,7 +181,7 @@ final class BeamExcavation {
         if (out.distanceToSqr(mouth)>RANGE*RANGE
                 || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(world,p,state,owner)).isCanceled()
                 || !visible(world,mouth,hit,state)) return;
-        var item = new Material(world,out,state,now);
+        var item = new Material(world,out,state,now,owner.getUUID());
         // Stage a non-pickable item first. A veto or event-side change leaves the block intact.
         try {
             if (!world.addFreshEntity(item) || !item.valid(world)
@@ -195,12 +205,15 @@ final class BeamExcavation {
     private static final class Material extends ItemEntity {
         private final Block material;
         private final long born;
+        private final UUID operator;
+        private Vec3 mouth;
         private long arrival = -1, expires;
         private boolean committed, released;
 
-        Material(ServerLevel world,Vec3 center,BlockState state,long now) {
+        Material(ServerLevel world,Vec3 center,BlockState state,long now,UUID operator) {
             super(world,center.x,center.y-.125,center.z,new ItemStack(state.getBlock()),0,0,0);
             material = state.getBlock();
+            this.operator = operator;
             born = now;
             expires = now+3;
             setNeverPickUp(); // Also prevents vanilla merging while under control.
@@ -224,6 +237,7 @@ final class BeamExcavation {
             for (var p : BlockPos.betweenClosed(BlockPos.containing(sweep.minX,sweep.minY,sweep.minZ),
                     BlockPos.containing(sweep.maxX,sweep.maxY,sweep.maxZ)))
                 if (!world.isEmptyBlock(p) || !world.getFluidState(p).isEmpty()) return false;
+            this.mouth = mouth;
             if (arrival<0 && now>born && distance<=.32) arrival = now;
             expires = now+3;
             setOnGround(false);

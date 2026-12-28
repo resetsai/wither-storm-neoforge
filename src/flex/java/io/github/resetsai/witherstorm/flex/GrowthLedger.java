@@ -15,6 +15,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -69,6 +70,27 @@ final class GrowthLedger {
     WoundFront front(FlexRig rig,BlockPos local) {
         return WoundFront.inspect(rig.projected().cells,local,tissue::registered,tissue::damaged,
                 permanent::contains,rig.connectivity()::rooted);
+    }
+
+    /** Only the actual arrival from this operator's live beam can pay for a repair. */
+    boolean heal(VolumeAccess ctx,ItemEntity item) {
+        if (busy || pending() || !ctx.live() || !BeamExcavation.delivered(ctx.player(),item)) return false;
+        busy = true;
+        try {
+            var installed = TissueRepair.install(this,ctx,item);
+            if (installed == null) return false;
+            var target = installed.local();
+            GrowthChunk.confirm(ctx.grid(),ctx.address(target),installed.state());
+            tissue.assimilate(ctx.rig(),target,installed.state());
+            grown.add(target);
+            ctx.rig().setDirty();
+            checkpoint.persist(ctx,this);
+            LogUtils.getLogger().info("FLEX_TISSUE_REPAIR rig={} item={} target={} block={}",
+                    ctx.rig().id(),item.getUUID(),target.toShortString(),installed.state().getBlock());
+            return true;
+        } finally {
+            busy = false;
+        }
     }
 
     boolean harvest(VolumeAccess ctx,ProjectedGrid.Hit hit,BlockState state) {

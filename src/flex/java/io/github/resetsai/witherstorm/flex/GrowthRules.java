@@ -104,6 +104,10 @@ final class GrowthRules {
     }
 
     static boolean clear(VolumeAccess ctx, BlockPos local) {
+        return clear(ctx,local,null);
+    }
+
+    static boolean clear(VolumeAccess ctx, BlockPos local, Entity consumed) {
         if (!ctx.grid().getEntities((Entity)null,new AABB(ctx.address(local))).isEmpty()) return false;
         var world = ctx.world();
         AABB volume = ctx.rig().projected().bounds(local).deflate(1e-6);
@@ -113,7 +117,7 @@ final class GrowthRules {
             if (!world.isInWorldBounds(p) || !world.isPositionEntityTicking(p)
                     || !world.mayInteract(ctx.player(),p) || !world.isEmptyBlock(p)) return false;
         }
-        return world.noCollision(volume) && unoccupied(ctx,volume);
+        return world.noCollision(volume) && unoccupied(ctx,volume,consumed);
     }
 
     static boolean unoccupied(VolumeAccess ctx, AABB volume) {

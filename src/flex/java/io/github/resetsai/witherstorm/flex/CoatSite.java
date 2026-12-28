@@ -108,7 +108,7 @@ record CoatSite(BlockPos target, Direction inward, String panel) {
 
     // The overworld also permits sticky branches. Bound the head plus every pushed block
     // without assuming a straight train or probing unloaded chunks.
-    private static boolean clearOfWorldPistons(VolumeAccess ctx, AABB bounds) {
+    static boolean clearOfWorldPistons(VolumeAccess ctx, AABB bounds) {
         var world = ctx.world();
         var margin = bounds.inflate(PistonStructureResolver.MAX_PUSH_DEPTH+1);
         var lo = BlockPos.containing(margin.minX,margin.minY,margin.minZ);

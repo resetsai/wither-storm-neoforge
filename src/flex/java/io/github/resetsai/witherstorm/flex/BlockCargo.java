@@ -47,6 +47,7 @@ final class BlockCargo {
 
     static boolean supports(Block block) {
         return GrowthRules.MATERIALS.contains(block) || AXIAL.contains(block)
+                || BeamExcavation.natural(block.defaultBlockState())
                 || block == Blocks.CHEST || block == Blocks.BARREL;
     }
 
