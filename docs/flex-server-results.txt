@@ -1,0 +1,161 @@
+M5.3 · NeoForge 开发专用服 · -Pflex runServer --nogui · JDK 21 · 同一测试世界两次独立进程
+摘录保留原始时间。> 标记本次实际控制台输入，按批列在响应前。省略日志前缀、重复报错、堆栈及状态行的抓取字段。
+server-ip=127.0.0.1  server-port=39362  online-mode=true  enable-rcon=false  enable-query=false
+disable_udp_pipeline = true  attempt_udp_networking = false
+首轮本地 TCP 监听核验（ss 仅查询本测试端口）
+LISTEN 0      0      127.0.0.1:39362 0.0.0.0:*
+
+一 · 空白世界装配、运动、休眠和唤醒
+NeoForge 21.1.269 (neoforge)
+Sable 2.0.7 (sable)
+Wither Storm 0.4.0-alpha.1 (witherstorm)
+[15:15:26] No key layers in MapLike[{}]
+[15:15:27] Starting minecraft server version 1.21.1
+[15:15:27] Starting Minecraft server on 127.0.0.1:39362
+[15:15:28] Preparing level "flex-audit"
+[15:15:28] Failed to apply tag physics properties. Unknown block: create:flywheel
+[15:15:29] Done (1.050s)! For help, type "help"
+[15:15:31] Failed to request yggdrasil public key
+> list
+> forceload add 64 96 143 191
+[15:15:39] There are 0 of a max of 2 players online:
+[15:15:40] Marked 30 chunks in Overworld from [4, 6] to [8, 11] to be force loaded
+> forceload query 80 160
+> flex arm 80 118 160
+[15:15:48] Chunk at [5, 10] in Overworld is marked for force loading
+[15:15:48] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v0 · 等待区块 · 0 张票 · 实测偏航 0.00°
+[15:15:49] FLEX_INSTALL id=166e8361-130c-4888-9b24-01e9adc1c24f dim=witherstorm:workshop origin=12, 110, 0
+[15:15:49] FLEX_WAKE id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=0 tickets=4 wait=10 mass=514/307/168 controls=3
+> flex status
+> execute in witherstorm:workshop run data get block 15 111 4
+> execute in witherstorm:workshop run data get block 20 111 4
+> flex bend 70
+> execute in witherstorm:workshop run item replace block 15 111 4 container.0 with minecraft:diamond 3
+> execute in witherstorm:workshop run data get block 15 111 4 Items
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+[15:16:03] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v282 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 段 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:03] 15, 111, 4 has the following block data: {TransferCooldown: 0, x: 15, y: 111, Items: [], z: 4, id: "minecraft:hopper"}
+[15:16:03] 20, 111, 4 has the following block data: {x: 20, y: 111, Items: [], z: 4, id: "minecraft:chest"}
+[15:16:03] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v282 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 段 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:03] Replaced a slot at 15, 111, 4 with [Diamond]
+[15:16:03] 15, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[15:16:03] 20, 111, 4 has the following block data: []
+[15:16:07] FLEX_REWEIGH id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=366 tickets=4 wait=10 mass=514/307/168 controls=5
+> flex status
+> execute in witherstorm:workshop run data get block 15 111 4 Items
+> execute in witherstorm:workshop run data get block 16 111 4 Items
+> execute in witherstorm:workshop run data get block 17 111 4 Items
+> execute in witherstorm:workshop run data get block 18 111 4 Items
+> execute in witherstorm:workshop run data get block 19 111 4 Items
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=false]
+> execute in witherstorm:workshop run setblock 15 111 1 minecraft:lever[face=floor,facing=west,powered=true]
+[15:16:11] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v434 · 运行 · 4 张票 · 实测偏航 57.08° · 长度 100.0% · 5 段 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:11] 15, 111, 4 has the following block data: []
+[15:16:11] 16, 111, 4 has the following block data: []
+[15:16:11] 17, 111, 4 has the following block data: []
+[15:16:11] 18, 111, 4 has the following block data: []
+[15:16:11] 19, 111, 4 has the following block data: []
+[15:16:11] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[15:16:11] Test passed
+[15:16:11] Changed the block at 15, 111, 1
+> flex status
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=true]
+> flex wave 18
+> execute in witherstorm:workshop run setblock 15 111 1 minecraft:lever[face=floor,facing=west,powered=false]
+[15:16:17] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v564 · 运行 · 4 张票 · 实测偏航 70.00° · 长度 100.0% · 5 段 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:17] Test passed
+[15:16:17] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v564 · 运行 · 4 张票 · 实测偏航 70.00° · 长度 100.0% · 5 段 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:17] Changed the block at 15, 111, 1
+[15:16:23] FLEX_REWEIGH id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=685 tickets=4 wait=10 mass=514/307/168 controls=3
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=false]
+> flex status
+[15:16:25] Test passed
+[15:16:25] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v721 · 运行 · 4 张票 · 实测偏航 11.07° · 长度 100.0% · 5 段 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:26] FLEX_REWEIGH id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=748 tickets=4 wait=10 mass=514/307/168 controls=9
+> flex status
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+> flex sleep
+> flex status
+[15:16:36] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v946 · 运行 · 4 张票 · 实测偏航 -0.08° · 长度 100.0% · 9 段 · 行波 18.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:36] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[15:16:36] FLEX_RELEASE id=166e8361-130c-4888-9b24-01e9adc1c24f pose=946 ticketsRemoved=4 handles=0
+[15:16:36] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v946 · 休眠 · 0 张票 · 实测偏航 0.00° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:36] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v946 · 休眠 · 0 张票 · 实测偏航 0.00° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+> flex wake
+[15:16:43] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v946 · 等待区块 · 0 张票 · 实测偏航 0.00° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:43] FLEX_WAKE id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=946 tickets=4 wait=4 mass=514/307/168 controls=9
+> flex status
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+> save-all flush
+> stop
+[15:16:51] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1098 · 运行 · 4 张票 · 实测偏航 -0.07° · 长度 100.0% · 9 段 · 行波 18.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:16:51] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[15:16:51] ThreadedAnvilChunkStorage: All dimensions are saved
+[15:16:51] Saved the game
+[15:16:51] FLEX_RELEASE id=166e8361-130c-4888-9b24-01e9adc1c24f pose=1099 ticketsRemoved=4 handles=0
+[15:16:51] Stopping server
+[15:16:54] ThreadedAnvilChunkStorage: All dimensions are saved
+BUILD SUCCESSFUL in 1m 54s
+
+二 · 同一世界重开，核对库存和控制状态，清理并停服
+NeoForge 21.1.269 (neoforge)
+Sable 2.0.7 (sable)
+Wither Storm 0.4.0-alpha.1 (witherstorm)
+[15:17:46] Failed to request yggdrasil public key
+[15:17:51] Starting minecraft server version 1.21.1
+[15:17:51] Starting Minecraft server on 127.0.0.1:39362
+[15:17:51] Preparing level "flex-audit"
+[15:17:52] Failed to apply tag physics properties. Unknown block: create:flywheel
+[15:17:53] Done (1.511s)! For help, type "help"
+[15:17:54] FLEX_WAKE id=166e8361-130c-4888-9b24-01e9adc1c24f origin=12, 110, 0 pose=1099 tickets=4 wait=6 mass=514/307/168 controls=9
+> list
+> forceload query 80 160
+> flex status
+> execute in witherstorm:workshop run data get block 15 111 4 Items
+> execute in witherstorm:workshop run data get block 16 111 4 Items
+> execute in witherstorm:workshop run data get block 17 111 4 Items
+> execute in witherstorm:workshop run data get block 18 111 4 Items
+> execute in witherstorm:workshop run data get block 19 111 4 Items
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=false]
+> execute in witherstorm:workshop run setblock 15 111 1 minecraft:lever[face=floor,facing=west,powered=true]
+[15:18:06] There are 0 of a max of 2 players online:
+[15:18:06] Chunk at [5, 10] in Overworld is marked for force loading
+[15:18:06] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1334 · 运行 · 4 张票 · 实测偏航 0.01° · 长度 100.0% · 9 段 · 行波 18.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:18:06] 15, 111, 4 has the following block data: []
+[15:18:06] 16, 111, 4 has the following block data: []
+[15:18:06] 17, 111, 4 has the following block data: []
+[15:18:06] 18, 111, 4 has the following block data: []
+[15:18:06] 19, 111, 4 has the following block data: []
+[15:18:06] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[15:18:06] Test passed
+[15:18:06] Changed the block at 15, 111, 1
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=true]
+> execute in witherstorm:workshop run setblock 15 111 1 minecraft:lever[face=floor,facing=west,powered=false]
+> flex status
+[15:18:13] Test passed
+[15:18:13] Changed the block at 15, 111, 1
+[15:18:13] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1475 · 运行 · 4 张票 · 实测偏航 0.10° · 长度 100.0% · 9 段 · 行波 18.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+> execute in witherstorm:workshop if block 20 111 1 minecraft:redstone_lamp[lit=false]
+> execute in witherstorm:workshop run data get block 20 111 4 Items
+> flex sleep
+> forceload remove 64 96 143 191
+> forceload query
+> flex status
+[15:18:20] Test passed
+[15:18:20] 20, 111, 4 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:diamond"}]
+[15:18:20] FLEX_RELEASE id=166e8361-130c-4888-9b24-01e9adc1c24f pose=1620 ticketsRemoved=4 handles=0
+[15:18:20] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1620 · 休眠 · 0 张票 · 实测偏航 0.00° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+[15:18:20] Unmarked 30 chunks in Overworld from [4, 6] to [8, 11] for force loading
+[15:18:20] No force loaded chunks were found in Overworld
+[15:18:20] 166e8361-130c-4888-9b24-01e9adc1c24f · 工作区 12, 110, 0 · v1620 · 休眠 · 0 张票 · 实测偏航 0.00° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通
+> save-all flush
+> stop
+[15:18:26] ThreadedAnvilChunkStorage: All dimensions are saved
+[15:18:26] Saved the game
+[15:18:26] Stopping server
+[15:18:26] ThreadedAnvilChunkStorage: All dimensions are saved
+BUILD SUCCESSFUL in 1m 24s
+
+第二次停服后对同一测试端口的 TCP 监听核验无输出。
