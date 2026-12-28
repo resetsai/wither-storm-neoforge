@@ -32,7 +32,7 @@ final class ProjectedGrid {
         this.parts = List.copyOf(list);
     }
 
-    private AABB bounds(BlockPos p) {
+    AABB bounds(BlockPos p) {
         double x0 = Double.MAX_VALUE, y0 = x0, z0 = x0;
         double x1 = -x0, y1 = -x0, z1 = -x0;
         for (int i = 0; i < 8; i++) {

@@ -74,3 +74,33 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 | ![墙](media/flex/sealed.jpg) | ![透过破口看到箱子](media/flex/opened.jpg) | ![复原](media/flex/resealed.jpg) |
 
 [视图采样](flex-view-results.txt)记录同一只箱子局部东面的世界坐标、开口与姿态版本。测试射线从舱内固定局部点打向箱子。每份抽查都检查 X=3→4 地板接缝被邻格剔除。该抽查不验证玩家的触及距离。
+
+## M2.1 · 准星、挖掘、放置
+
+[FlexInput](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexInput.java) 对每个按键在最新完整姿态上做一次拾取。浅蓝轮廓沿同一格的原版轮廓边切段并随渲染姿势移动。优先比较观察世界内的地形和可选实体。击中投影会拦截原版点击，按住挖掘时锁定最初的格和材料，挖穿后必须松开再点。普通的原版交互仍然用于没有投影的地方。
+
+[Interactions](../src/flex/java/io/github/resetsai/witherstorm/flex/Interactions.java) 从服务端玩家眼位按当前射程重新选最近面。请求只带结构 UUID、姿态号、材料版本、递增序号、意图、手、局部格与面。姿态最多容忍落后 8 个版本，区内只要发生材料变更就会保守拒绝旧请求。必须重新命中同一格同一面。服务端检查两端的世界边界、区块更新、建造权限、模式、工具和冷却。活跃按键每服务器刻最多累计一次进度。丢失连续输入、换工具、换目标均会重置。
+
+[BlockEdits](../src/flex/java/io/github/resetsai/witherstorm/flex/BlockEdits.java) 借助实际逻辑层的放置上下文、方块快照和 NeoForge 放置/破坏事件操作原区块。放置朝向经局部基变换。普通方块只接受原版单格物品，并显式允许试验舱材料、梯子、拉杆、中继器、红石线、单箱和漏斗等。拒绝特殊组件、双箱合并和无法验证的物品。放置有碰撞的方块会保守检查整个格的包围盒。挖掘时走原方块采集、工具磨损和掉落回调，将本次新产生的邻近物品与经验转移到命中点外侧。没有直接给玩家补物品。每个改动有包含两个空间位置的可取消 [VolumeActionEvent](../src/flex/java/io/github/resetsai/witherstorm/flex/VolumeActionEvent.java)。尚未验证第三方领地模组，也没有支持任意模组的物品使用逻辑。
+
+使用 [flex-interact.txt](flex-interact.txt) 重跑。与 M1.3 一样拷到 director.txt，执行 `./gradlew -Pflex -Pshowcase runClient`。首次测试在两个维度的同一视线位置分别放了金块和墙，生存玩家站在独立石台上操作。关掉交互时外墙还在而钻石镐已磨损。接入后[同轮服务端记录](flex-interact-results.txt)显示墙砖库存 2→3→2，拉杆 2→1→2，金块完整。弯曲后再次挖掘，同一方向击中了局部 X=7 的另一格。此轮站在地形上，移动支撑另测。
+
+| 准星命中 | 拆除后看见金块 | 拉杆通电 | 补墙 |
+| --- | --- | --- | --- |
+| ![命中](media/interact/beforewall.jpg) | ![挖开](media/interact/brokenwall.jpg) | ![拉杆](media/interact/leverpowered.jpg) | ![补墙](media/interact/wallback.jpg) |
+
+[弯曲后](media/interact/bentwall.jpg) · [再次开孔](media/interact/benthole.jpg)
+
+## M2.2 · 同一只箱子
+
+[FlexMenus](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexMenus.java) 为本次操作创建原版单箱或漏斗的菜单，槽位直接绑定原方块实体。仅此菜单的 `stillValid` 会验证真实实例、当前租约、打开者、权限、可见性、锁和投影表面距离。没有覆盖全局原版菜单。远离、断线、离开观察维度、箱盖受阻、替换同格方块实体或释放租约都会使旧菜单失效。睡眠再唤醒不能复活旧菜单。
+
+[单机脚本](flex-menu.txt)让三颗钻石通过漏斗进入箱子。生存客户端在石台上打开箱子，弯曲 −10° 后用原版快捷转移，远离后菜单关闭。回到近处、休眠和唤醒后再打开，背包始终只有三颗。见[这一轮的服务端记录](flex-menu-results.txt)。
+
+| 打开 | 弯曲后 | 提取 | 离开 |
+| --- | --- | --- | --- |
+| ![开启](media/menu/chestopen.jpg) | ![弯曲](media/menu/chestmoved.jpg) | ![取走](media/menu/chesttake.jpg) | ![失效](media/menu/chestaway.jpg) |
+
+[瞄准箱子](media/menu/chestaim.jpg) · [唤醒后再次打开](media/menu/chestwake.jpg)
+
+[InteractionTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/InteractionTests.java)独立测试了两位服务端模拟玩家打开同一方块实体，在弯曲时先后提交同一槽位的快捷转移，存回、远离、跨维度、断线、用相同资料重连、替换同格箱子及休眠。物品总量始终为三。另有地形遮挡、超距、错误面、错误材料版、未来姿态、无权建造、过旧姿态、重复序号、旧位置和空洞共十种拒绝，另有一次有效对照。原版槽位点击经过服务器收包处理。模拟玩家没有实际网络连接，操作包先编码、解码再送入同一处理函数。见[专用测试日志](flex-access-results.txt)。

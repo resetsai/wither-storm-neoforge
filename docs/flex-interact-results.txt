@@ -1,0 +1,36 @@
+MC 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / 生存输入 / flex-interact.txt
+[showcase] 8 /flex build 80 99 160
+FLEX_WAKE id=fb1cad9f-b159-483f-8736-96a2a1bafafe origin=12, 110, 0 pose=0 tickets=2 wait=11
+[showcase] 20 shot beforewall
+[showcase] INSPECT at=(88.5, 100.0, 167.34) pos=88, 101, 163 state=Block{minecraft:gold_block} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:diamond_pickaxe/0 1=2 minecraft:lever/0 2=2 minecraft:deepslate_bricks/0
+[showcase] 22 dig on
+FLEX_BREAK v=185 local=8, 2, 5 material=Block{minecraft:deepslate_bricks} drops=1 damage=1
+[showcase] 24 dig off
+[showcase] 26 shot brokenwall
+[showcase] INSPECT at=(88.5, 100.0, 167.34) pos=88, 101, 163 state=Block{minecraft:gold_block} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:diamond_pickaxe/1 1=2 minecraft:lever/0 2=3 minecraft:deepslate_bricks/0
+[showcase] 31 use
+FLEX_PLACE v=248 local=8, 2, 5 item=Block{minecraft:lever}[face=floor,facing=north,powered=false] remaining=1
+[showcase] 33 shot leverplaced
+[showcase] INSPECT at=(88.5, 100.0, 167.34) pos=88, 101, 163 state=Block{minecraft:gold_block} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:diamond_pickaxe/1 1=1 minecraft:lever/0 2=3 minecraft:deepslate_bricks/0
+[showcase] 35 use
+FLEX_SWITCH id=fb1cad9f-b159-483f-8736-96a2a1bafafe version=276 at=8, 2, 5 ok=true
+[showcase] 37 shot leverpowered
+[showcase] INSPECT at=(88.5, 100.0, 167.34) pos=88, 101, 163 state=Block{minecraft:gold_block} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:diamond_pickaxe/1 1=1 minecraft:lever/0 2=3 minecraft:deepslate_bricks/0
+[showcase] 39 dig on
+FLEX_BREAK v=313 local=8, 2, 5 material=Block{minecraft:lever}[face=floor,facing=north,powered=true] drops=1 damage=0
+[showcase] 41 dig off
+[showcase] 44 use
+FLEX_PLACE v=346 local=8, 2, 5 item=Block{minecraft:deepslate_bricks} remaining=2
+[showcase] 46 shot wallback
+[showcase] INSPECT at=(88.5, 100.0, 167.34) pos=88, 101, 163 state=Block{minecraft:gold_block} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:diamond_pickaxe/1 1=2 minecraft:lever/0 2=2 minecraft:deepslate_bricks/0
+[showcase] 49 /flex bend 18
+[showcase] 54 shot bentwall
+[showcase] INSPECT at=(88.5, 100.0, 167.34) pos=88, 101, 163 state=Block{minecraft:gold_block} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:diamond_pickaxe/1 1=2 minecraft:lever/0 2=2 minecraft:deepslate_bricks/0
+[showcase] 56 dig on
+FLEX_BREAK v=473 local=7, 2, 5 material=Block{minecraft:deepslate_bricks} drops=1 damage=2
+[showcase] 58 dig off
+[showcase] 60 shot benthole
+[showcase] INSPECT at=(88.5, 100.0, 167.34) pos=88, 101, 163 state=Block{minecraft:gold_block} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:diamond_pickaxe/2 1=2 minecraft:lever/0 2=2 minecraft:deepslate_bricks/0
+[showcase] 62 /flex status
+FLEX_RELEASE id=fb1cad9f-b159-483f-8736-96a2a1bafafe pose=522 ticketsRemoved=2 handles=0
+BUILD SUCCESSFUL in 1m 7s

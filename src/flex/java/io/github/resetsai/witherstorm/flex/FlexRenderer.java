@@ -73,6 +73,25 @@ public final class FlexRenderer {
         buffers.endBatch(blocks);
         cached.draw(mc, matrix, cached.chests, buffers.getBuffer(chests), eye);
         buffers.endBatch(chests);
+        if (mc.options.hideGui || mc.screen != null || mc.player == null || mc.player.isSpectator()) return;
+        var hit = Aim.pick(mc.player,view.grid);
+        if (hit == null) return;
+        var local = hit.pos();
+        var shape = cells.getBlockState(local).getShape(cells,local).move(local.getX(),local.getY(),local.getZ());
+        var lines = buffers.getBuffer(RenderType.lines());
+        shape.forAllEdges((x,y,z,ex,ey,ez) -> Facet.edge(new Vec3(x,y,z),new Vec3(ex,ey,ez),(a,b) -> {
+            var p = map.project(a).subtract(eye).scale(.999);
+            var q = map.project(b).subtract(eye).scale(.999);
+            var axis = q.subtract(p).normalize();
+            outline(matrix,lines,p,axis);
+            outline(matrix,lines,q,axis);
+        }));
+        buffers.endBatch(RenderType.lines());
+    }
+
+    private static void outline(PoseStack.Pose matrix, VertexConsumer out, Vec3 p, Vec3 axis) {
+        out.addVertex(matrix,(float)p.x,(float)p.y,(float)p.z).setColor(160,239,255,225)
+                .setNormal(matrix,(float)axis.x,(float)axis.y,(float)axis.z);
     }
 
     private record Texel(Vec3 p, float u, float v) {}

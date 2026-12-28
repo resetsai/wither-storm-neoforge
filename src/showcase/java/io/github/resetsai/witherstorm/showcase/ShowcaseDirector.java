@@ -175,7 +175,41 @@ public final class ShowcaseDirector {
                     }
                 }
                 case "attack" -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
+                case "select" -> mc.player.getInventory().selected = Integer.parseInt(args[1]);
+                case "dig" -> {
+                    boolean down = args[1].equals("on");
+                    mc.options.keyAttack.setDown(down);
+                    if (down) net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
+                }
+                case "jump" -> mc.options.keyJump.setDown(args[1].equals("on"));
+                case "sneak" -> mc.options.keyShift.setDown(args[1].equals("on"));
+                case "take" -> {
+                    if (mc.gameMode != null && mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu) {
+                        for (var slot : menu.slots) {
+                            if (slot.container != mc.player.getInventory() && slot.hasItem()) {
+                                mc.gameMode.handleInventoryMouseClick(menu.containerId, slot.index, 0,
+                                        net.minecraft.world.inventory.ClickType.QUICK_MOVE, mc.player);
+                                break;
+                            }
+                        }
+                    }
+                }
                 case "hud" -> mc.options.hideGui = !args[1].equals("on");
+                case "inspect" -> server.execute(() -> {
+                    var player = server.getPlayerList().getPlayer(id);
+                    if (player == null) return;
+                    var inv = player.getInventory();
+                    var b = new StringBuilder();
+                    for (int i = 0; i < inv.getContainerSize(); i++) {
+                        var stack = inv.getItem(i);
+                        if (!stack.isEmpty()) b.append(" ").append(i).append("=").append(stack)
+                                .append("/").append(stack.getDamageValue());
+                    }
+                    var p = new BlockPos(Integer.parseInt(args[1]),Integer.parseInt(args[2]),Integer.parseInt(args[3]));
+                    LOG.info("[showcase] INSPECT at={} pos={} state={} menu={} inv={}",
+                            player.position(),p.toShortString(),player.level().getBlockState(p),
+                            player.containerMenu.getClass().getName(),b);
+                });
                 case "wait" -> delay = Integer.parseInt(args[1]);
                 case "shot" -> {
                     if (!args[1].matches("[a-zA-Z0-9_-]+")) throw new IllegalArgumentException("Expected filename stem");

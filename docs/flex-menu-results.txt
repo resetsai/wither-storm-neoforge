@@ -1,0 +1,33 @@
+MC 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / 生存输入 / flex-menu.txt
+[showcase] 8 /flex build 80 99 160
+FLEX_WAKE id=0792d65a-18de-4e12-8a65-2f701bb86a3e origin=12, 110, 0 pose=0 tickets=2 wait=13
+[showcase] 18 shot chestaim
+[showcase] 19 use
+FLEX_OPEN v=193 local=8, 1, 4 menu=OptionalInt[1]
+[showcase] 21 shot chestopen
+[showcase] INSPECT at=(92.36, 100.0, 164.5) pos=92, 99, 164 state=Block{minecraft:stone} menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 inv=
+[showcase] 23 /flex bend -10
+[showcase] INSPECT at=(92.36, 100.0, 164.5) pos=92, 99, 164 state=Block{minecraft:stone} menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 inv=
+[showcase] 26 shot chestmoved
+[showcase] 27 take
+[showcase] INSPECT at=(92.36, 100.0, 164.5) pos=92, 99, 164 state=Block{minecraft:stone} menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 inv= 8=3 minecraft:diamond/0
+[showcase] 30 shot chesttake
+[showcase] 33 shot chestaway
+[showcase] INSPECT at=(98.5, 100.0, 164.5) pos=92, 99, 164 state=Block{minecraft:stone} menu=net.minecraft.world.inventory.InventoryMenu inv= 8=3 minecraft:diamond/0
+[showcase] 35 /flex bend 0
+[showcase] 39 use
+FLEX_OPEN v=373 local=8, 1, 4 menu=OptionalInt[2]
+[showcase] 41 shot chestempty
+[showcase] INSPECT at=(92.36, 100.0, 164.5) pos=92, 99, 164 state=Block{minecraft:stone} menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 inv= 8=3 minecraft:diamond/0
+[showcase] 43 /flex sleep
+FLEX_RELEASE id=0792d65a-18de-4e12-8a65-2f701bb86a3e pose=395 ticketsRemoved=2 handles=0
+[showcase] INSPECT at=(92.36, 100.0, 164.5) pos=92, 99, 164 state=Block{minecraft:stone} menu=net.minecraft.world.inventory.InventoryMenu inv= 8=3 minecraft:diamond/0
+[showcase] 46 shot chestsleep
+[showcase] 47 /flex wake
+FLEX_WAKE id=0792d65a-18de-4e12-8a65-2f701bb86a3e origin=12, 110, 0 pose=395 tickets=2 wait=14
+[showcase] 49 use
+FLEX_OPEN v=455 local=8, 1, 4 menu=OptionalInt[3]
+[showcase] INSPECT at=(92.36, 100.0, 164.5) pos=92, 99, 164 state=Block{minecraft:stone} menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 inv= 8=3 minecraft:diamond/0
+[showcase] 52 shot chestwake
+FLEX_RELEASE id=0792d65a-18de-4e12-8a65-2f701bb86a3e pose=496 ticketsRemoved=2 handles=0
+BUILD SUCCESSFUL in 1m 7s

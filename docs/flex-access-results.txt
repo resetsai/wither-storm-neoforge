@@ -1,0 +1,12 @@
+MC 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / GameTestServer / 两个服务端模拟玩家
+FLEX_OPEN v=12 local=8, 1, 4 menu=OptionalInt[1]
+FLEX_OPEN v=1 local=8, 1, 4 menu=OptionalInt[1]
+FLEX_OPEN v=1 local=8, 1, 4 menu=OptionalInt[1]
+FLEX_OPEN v=13 local=8, 1, 4 menu=OptionalInt[2]
+FLEX_OPEN v=13 local=8, 1, 4 menu=OptionalInt[2]
+FLEX_OPEN v=13 local=8, 1, 4 menu=OptionalInt[1]
+FLEX_OPEN v=19 local=8, 1, 4 menu=OptionalInt[3]
+FLEX_MENU_OK users=2 actualSameBE=true transferred=3 staleClick=denied range=closed dimension=closed disconnect=closed rejoin=ok replacement=closed sleep=closed
+FLEX_AIM_OK denied=10 accepted=1 background=clear
+All 17 required tests passed :)
+BUILD SUCCESSFUL in 21s

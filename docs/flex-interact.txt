@@ -1,0 +1,63 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule keepInventory true
+/time set 3000
+origin 80 99 160
+cam 19 9 18 6 2 3
+wait 60
+/flex build 80 99 160
+wait 115
+/fill 85 99 166 91 99 169 stone
+/setblock 88 101 163 gold_block
+/item replace entity @s hotbar.0 with diamond_pickaxe
+/item replace entity @s hotbar.1 with lever 2
+/item replace entity @s hotbar.2 with deepslate_bricks 2
+feet 88.5 100 167.34 180 5
+/gamemode survival
+hud on
+fov 69
+wait 14
+shot beforewall
+inspect 88 101 163
+dig on
+wait 29
+dig off
+wait 15
+shot brokenwall
+inspect 88 101 163
+feet 88.5 100 167.34 180 19
+select 1
+wait 8
+use
+wait 14
+shot leverplaced
+inspect 88 101 163
+use
+wait 8
+shot leverpowered
+inspect 88 101 163
+dig on
+wait 24
+dig off
+wait 12
+select 2
+use
+wait 10
+shot wallback
+inspect 88 101 163
+/execute in witherstorm:workshop run data get block 20 111 4
+/flex bend 18
+wait 50
+feet 88.5 100 167.34 180 1
+select 0
+wait 10
+shot bentwall
+inspect 88 101 163
+dig on
+wait 29
+dig off
+wait 15
+shot benthole
+inspect 88 101 163
+/flex status
+quit

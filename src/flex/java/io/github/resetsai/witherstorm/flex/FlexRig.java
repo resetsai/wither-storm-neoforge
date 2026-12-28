@@ -20,6 +20,7 @@ final class FlexRig extends SavedData {
     private final BlockPos anchor;
     private final BlockPos origin;
     private final Observers observers = new Observers();
+    final Interactions actions = new Interactions();
     private long version;
     private boolean installed, sleeping;
     // A one-shot, in-memory capability. A deserialized record is never authorized to rebuild a machine.
@@ -105,6 +106,7 @@ final class FlexRig extends SavedData {
     long revision() { return revision; }
     boolean active() { return !sleeping && projected != null && motor != null && lease != null; }
     boolean ownsResources() { return lease != null || motor != null; }
+    Object activation() { return lease; }
 
     void setTarget(String action, int n) {
         if (!active()) throw new IllegalStateException("当前结构尚未就绪或已休眠");
@@ -132,6 +134,7 @@ final class FlexRig extends SavedData {
 
     /** Called on explicit sleep, observation range exit, dimension loss and server shutdown. */
     void release() {
+        actions.release();
         observers.reset(this);
         pose = null;
         projected = null;
@@ -196,6 +199,7 @@ final class FlexRig extends SavedData {
         version++;
         setDirty();
         observers.publish(this, world);
+        actions.expire(world);
     }
 
     void fail(RuntimeException ex) {

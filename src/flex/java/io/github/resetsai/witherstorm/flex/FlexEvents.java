@@ -25,8 +25,11 @@ public final class FlexEvents {
     public static final class ModEvents {
         @SubscribeEvent
         public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-            event.registrar("flex1").playToClient(FramePacket.TYPE, FramePacket.CODEC,
-                    (packet, ctx) -> Replica.receive(ctx.player().level(), packet));
+            event.registrar("flex2")
+                    .playToClient(FramePacket.TYPE, FramePacket.CODEC,
+                            (packet, ctx) -> Replica.receive(ctx.player().level(), packet))
+                    .playToServer(ActionPacket.TYPE, ActionPacket.CODEC,
+                            (packet, ctx) -> Interactions.receive((net.minecraft.server.level.ServerPlayer) ctx.player(), packet));
         }
 
         @SubscribeEvent

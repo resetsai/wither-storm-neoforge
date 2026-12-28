@@ -52,6 +52,24 @@ record Facet(Vec3 a, Vec3 b, Vec3 c) {
         };
     }
 
+    static void edge(Vec3 from, Vec3 to, java.util.function.BiConsumer<Vec3,Vec3> consumer) {
+        var cuts = new java.util.TreeSet<Double>();
+        for (int i = 0; i < 6; i++) {
+            double a = coordinate(from,i), b = coordinate(to,i);
+            for (int k = Mth.floor(Math.min(a,b))+1; k < Math.max(a,b); k++) {
+                double f = (k-a)/(b-a);
+                if (f > EPS && f < 1-EPS) cuts.add(f);
+            }
+        }
+        Vec3 start = from;
+        for (double f : cuts) {
+            Vec3 end = from.lerp(to,f);
+            consumer.accept(start,end);
+            start = end;
+        }
+        consumer.accept(start,to);
+    }
+
     private static void partition(List<Vec3> input, int start, List<Facet> result) {
         for (int axis = start; axis < 6; axis++) {
             double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;

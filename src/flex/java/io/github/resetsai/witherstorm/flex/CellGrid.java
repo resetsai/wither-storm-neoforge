@@ -82,6 +82,14 @@ final class CellGrid implements BlockGetter {
         return next == null ? last : new CellGrid(Workshop.MIN, Workshop.MAX, next);
     }
 
+    boolean current(ServerLevel level, BlockPos origin) {
+        int index = 0;
+        for (var p : BlockPos.betweenClosed(origin.offset(min),origin.offset(max))) {
+            if (level.getBlockState(p) != states[index++]) return false;
+        }
+        return true;
+    }
+
     List<Cell> occupied() { return occupied; }
     BlockState[] copyStates() { return Arrays.copyOf(states,states.length); }
     BlockState state(int index) { return states[index]; }
