@@ -1,0 +1,21 @@
+GameTestServer / NeoForge 21.1.269 / Minecraft 1.21.1 / Sable 2.0.7
+FLEX_SECTION_FRONT cells=64 pages=8 decisions=32000 repairs=16 reloads=10 order=6 maxAffected=7
+FLEX_SECTION_COORD samples=1452 column=3000 pages=188 negativeY=true reload=ok
+All 2 required tests passed :)
+BUILD SUCCESSFUL in 52s
+
+JDK 21 / SerialGC / 768 MiB / two logical CPUs
+SECTION_EDGES palette=4096 replacement=9999 aliases=refused malformed=refused unknown=closed append=ok
+SECTION_SIZE name=compact registered=3000 pages=8 wounds=30 ready=3 oldHeap=164721 indexedHeap=14280 imageBytes=5428 roundTripNs=1106851
+SECTION_EDIT name=compact fullReads=2970 dirtyReads=375 oldNs=8294 dirtyNs=6185 directNs=148 oldAlloc=0 dirtyAlloc=0 directAlloc=228
+SECTION_PICK name=compact oldNs=1674 indexedNs=104 safeScanNs=144 oldAlloc=1768 indexedAlloc=56 safeScanAlloc=72
+SECTION_SIZE name=column registered=3000 pages=188 wounds=30 ready=3 oldHeap=186032 indexedHeap=164776 imageBytes=21234 roundTripNs=8511270
+SECTION_EDIT name=column fullReads=2970 dirtyReads=16 oldNs=12248 dirtyNs=3291 directNs=101 oldAlloc=0 dirtyAlloc=24 directAlloc=68
+SECTION_PICK name=column oldNs=506 indexedNs=128 safeScanNs=224 oldAlloc=1704 indexedAlloc=56 safeScanAlloc=72
+SECTION_SIZE name=million registered=1000000 pages=512 wounds=10000 ready=1000 oldHeap=88073312 indexedHeap=1160944 imageBytes=554980 roundTripNs=366812086
+SECTION_EDIT name=million fullReads=990000 dirtyReads=4096 oldNs=42943614 dirtyNs=23057 directNs=90 oldAlloc=0 dirtyAlloc=0 directAlloc=260
+SECTION_PICK name=million oldNs=656115 indexedNs=2969 safeScanNs=10705 oldAlloc=529664 indexedAlloc=56 safeScanAlloc=72
+SECTION_SIZE name=aligned registered=1048576 pages=256 wounds=10485 ready=1048 oldHeap=75276024 indexedHeap=750008 imageBytes=236528 roundTripNs=225087973
+SECTION_EDIT name=aligned fullReads=1038091 dirtyReads=4096 oldNs=24009812 dirtyNs=21584 directNs=58 oldAlloc=0 dirtyAlloc=0 directAlloc=240
+SECTION_PICK name=aligned oldNs=947228 indexedNs=2458 safeScanNs=11812 oldAlloc=552544 indexedAlloc=56 safeScanAlloc=72
+SECTION_OK checksum=-281557
