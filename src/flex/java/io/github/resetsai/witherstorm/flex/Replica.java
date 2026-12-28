@@ -6,6 +6,7 @@ import net.minecraft.world.level.Level;
 /** Only client payloads populate this view, including on an integrated server. */
 final class Replica {
     private static Replica current;
+    private static Replica carried;
     final Level world;
     final UUID id;
     final long version, revision, received;
@@ -49,7 +50,15 @@ final class Replica {
         return current != null && current.world == world && world.getGameTime()-current.received < 30 ? current : null;
     }
 
-    static void clear() { current = null; }
+    static void clear() { current = carried = null; }
+
+    static ProjectedGrid consumePrevious(Replica view) {
+        var old = carried;
+        carried = view;
+        if (view == null || view == old || old == null || old.world != view.world || !old.id.equals(view.id)
+                || view.version <= old.version || view.version-old.version > 6) return null;
+        return old.grid;
+    }
 
     Lattice renderMap(double partial) {
         if (pose == prior) return grid.map;

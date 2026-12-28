@@ -1,0 +1,62 @@
+MC 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / 生存客户端 / flex-ride.txt
+[showcase] 8 /flex build 80 99 160
+FLEX_WAKE id=257c9226-9275-4648-a04e-fec172165e6c origin=12, 110, 0 pose=0 tickets=2 wait=22
+[showcase] 10 feet 90.5 100.15 162.8 90 12
+[showcase] 14 trace on
+[showcase] TRACE tick=0 forward=false ct=341 cx=90.5000001946481 cy=99.99659240577637 cz=162.8 cg=true climbC=false st=342 sx=90.5 sy=99.99659580176677 sz=162.8 sg=true climbS=false
+[showcase] 16 shot ridestart
+[showcase] 17 /flex shift 2
+[showcase] TRACE tick=28 forward=false ct=369 cx=90.50000023514256 cy=99.99659174932779 cz=162.8 cg=true climbC=false st=369 sx=90.50000003366094 sy=99.9965952705418 sz=162.8 sg=true climbS=false
+[showcase] TRACE tick=44 forward=false ct=384 cx=90.50048034913894 cy=99.99660297753121 cz=163.66794475866124 cg=true climbC=false st=385 sx=90.50048034913894 sy=99.99660297753121 sz=163.66794475866124 sg=true climbS=false
+[showcase] TRACE tick=52 forward=false ct=392 cx=90.50048102184792 cy=99.99659890522315 cz=164.01795071137283 cg=true climbC=false st=393 sx=90.50048102184792 sy=99.99659890522315 sz=164.01795071137283 sg=true climbS=false
+[showcase] TRACE tick=64 forward=false ct=404 cx=90.50048071172573 cy=99.99659786874739 cz=164.66794745002662 cg=true climbC=false st=405 sx=90.50048091043983 sy=99.99660104632558 sz=164.61795760421532 sg=true climbS=false
+[showcase] TRACE tick=80 forward=false ct=421 cx=90.50000724233074 cy=99.99659534549149 cz=164.7999778054882 cg=true climbC=false st=421 sx=90.50000564179254 sy=99.99659440826434 sz=164.79992751204782 sg=true climbS=false
+[showcase] 19 shot rideshift
+[showcase] 20 /flex bend -24
+[showcase] TRACE tick=120 forward=false ct=461 cx=90.40171625247905 cy=99.9958908326247 cz=166.35593596969062 cg=true climbC=false st=462 sx=90.40171625247905 sy=99.9958908326247 sz=166.35593596969062 sg=true climbS=false
+[showcase] TRACE tick=144 forward=false ct=485 cx=90.33332571123354 cy=99.99537147528648 cz=166.71939588834587 cg=true climbC=false st=485 sx=90.33334121216718 sy=99.99537524895673 sz=166.71932044176265 sg=true climbS=false
+[showcase] 22 shot rideright
+[showcase] 23 /flex pitch 5
+[showcase] TRACE tick=196 forward=false ct=537 cx=90.28706306534063 cy=100.42311512091389 cz=166.70668891982316 cg=true climbC=false st=537 sx=90.28705620491999 sy=100.42318585717764 sz=166.70668265202391 sg=true climbS=false
+[showcase] 25 shot ridepitch
+[showcase] TRACE tick=208 forward=false ct=549 cx=90.28706317048042 cy=100.42311656209374 cz=166.7066882660502 cg=true climbC=false st=549 sx=90.28706332562683 sy=100.4231149002313 sz=166.70668778161703 sg=true climbS=false
+[showcase] 26 jump on
+[showcase] TRACE tick=212 forward=false ct=553 cx=90.28706388705443 cy=101.42444449379605 cz=166.70668785203932 cg=false climbC=false st=553 sx=90.28706388705443 sy=101.42444449379605 sz=166.70668785203932 sg=false climbS=false
+[showcase] TRACE tick=216 forward=false ct=557 cx=90.28706388705443 cy=101.59986778974815 cz=166.70668785203932 cg=false climbC=false st=557 sx=90.28706388705443 sy=101.67531185493763 sz=166.70668785203932 sg=false climbS=false
+[showcase] 28 jump off
+[showcase] TRACE tick=220 forward=false ct=560 cx=90.28706388705443 cy=100.5444053552231 cz=166.70668785203932 cg=false climbC=false st=561 sx=90.28706388705443 sy=100.5444053552231 sz=166.70668785203932 sg=false climbS=false
+[showcase] TRACE tick=224 forward=false ct=564 cx=90.28706416241765 cy=100.42311384603126 cz=166.70668765391272 cg=true climbC=false st=565 sx=90.28706388705443 sy=100.42311604102149 sz=166.70668785203932 sg=true climbS=false
+[showcase] TRACE tick=228 forward=false ct=568 cx=90.28706466819506 cy=100.42311329027477 cz=166.70668528089254 cg=true climbC=false st=569 sx=90.28706388705443 sy=100.42311604102149 sz=166.70668785203932 sg=true climbS=false
+[showcase] TRACE tick=240 forward=false ct=580 cx=90.28706502621071 cy=100.42310945539172 cz=166.70668535416735 cg=true climbC=false st=581 sx=90.28706388705443 sy=100.42311604102149 sz=166.70668785203932 sg=true climbS=false
+[showcase] 30 /flex bend 24
+[showcase] TRACE tick=268 forward=false ct=609 cx=90.43452214886233 cy=100.42240111324018 cz=165.67774298650914 cg=true climbC=false st=609 sx=90.43452214886233 sy=100.42240111324018 sz=165.67774298650914 sg=true climbS=false
+[showcase] TRACE tick=320 forward=false ct=661 cx=90.15030163779726 cy=100.42080565818578 cz=162.91742579085277 cg=true climbC=false st=661 sx=90.15030163779726 sy=100.42080565818578 sz=162.91742579085277 sg=true climbS=false
+[showcase] 32 shot rideleft
+[showcase] 33 /flex pitch 0
+[showcase] 34 /flex shift 0
+[showcase] 35 /flex bend 0
+[showcase] TRACE tick=364 forward=false ct=705 cx=90.3487008347722 cy=99.99629311566527 cz=162.82432881337039 cg=true climbC=false st=705 sx=90.322200514026 sy=99.99658196101392 sz=162.79904769665802 sg=true climbS=false
+[showcase] TRACE tick=392 forward=false ct=733 cx=90.5002290613756 cy=99.99658567380439 cz=162.80810957596452 cg=true climbC=false st=733 sx=90.5002290613756 sy=99.99658567380439 sz=162.80810957596452 sg=false climbS=false
+[showcase] TRACE tick=420 forward=false ct=761 cx=90.50001014917682 cy=99.9965867212815 cz=162.8000009518912 cg=true climbC=false st=761 sx=90.50001049650365 sy=99.99658601341054 sz=162.80001403794844 sg=true climbS=false
+[showcase] 37 shot rideend
+[showcase] 38 trace off
+[showcase] TRACE tick=432 forward=false ct=773 cx=90.50001037541935 cy=99.99658299361938 cz=162.80000420760814 cg=true climbC=false st=773 sx=90.50001049650365 sy=99.99658601341054 sz=162.80001403794844 sg=true climbS=false
+[showcase] INSPECT at=(90.50001026260803, 99.99658316971758, 162.7999940804688) pos=80, 99, 160 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv=
+[showcase] 42 feet 90.5 100.15 162.5 0 90
+[showcase] 43 trace on
+[showcase] TRACE tick=0 forward=false ct=793 cx=90.49999943803844 cy=99.99658757799132 cz=162.4999897166171 cg=true climbC=false st=794 sx=90.5 sy=99.99658344188708 sz=162.5 sg=true climbS=false
+[showcase] 45 shot footbefore
+[showcase] 46 dig on
+[showcase] TRACE tick=28 forward=false ct=822 cx=90.50000014132144 cy=99.99658249076197 cz=162.50000160040952 cg=true climbC=false st=822 sx=90.49999970633455 sy=99.99658323496061 sz=162.49999469881962 sg=true climbS=false
+[showcase] TRACE tick=44 forward=false ct=838 cx=90.49999982133511 cy=99.9965845186667 cz=162.49999720304118 cg=true climbC=false st=839 sx=90.50000011859004 sy=99.99658390187527 sz=162.50000241838174 sg=true climbS=false
+FLEX_BREAK v=609 local=10, 0, 2 material=Block{minecraft:deepslate_tiles} drops=1 damage=1
+[showcase] TRACE tick=52 forward=false ct=846 cx=90.49999936293163 cy=98.40398265435412 cz=162.4999912948523 cg=false climbC=false st=846 sx=90.49999936293163 sy=98.40398265435412 sz=162.4999912948523 sg=false climbS=false
+[showcase] 48 dig off
+[showcase] TRACE tick=64 forward=false ct=858 cx=90.49999936293163 cy=97.0 cz=162.4999912948523 cg=true climbC=false st=858 sx=90.49999936293163 sy=97.0 sz=162.4999912948523 sg=true climbS=false
+[showcase] TRACE tick=80 forward=false ct=873 cx=90.49999936293163 cy=97.0 cz=162.4999912948523 cg=true climbC=false st=874 sx=90.49999936293163 sy=97.0 sz=162.4999912948523 sg=true climbS=false
+[showcase] 50 shot footafter
+[showcase] 53 shot footunder
+[showcase] INSPECT at=(90.49999936293163, 97.0, 162.4999912948523) pos=90, 96, 162 state=Block{minecraft:gold_block} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:diamond_pickaxe/1 1=1 minecraft:deepslate_tiles/0
+[showcase] 55 trace off
+FLEX_RELEASE id=257c9226-9275-4648-a04e-fec172165e6c pose=672 ticketsRemoved=2 handles=0
+BUILD SUCCESSFUL in 1m 16s

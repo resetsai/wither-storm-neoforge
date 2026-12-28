@@ -1,0 +1,29 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule keepInventory true
+/time set 3000
+origin 80 99 160
+cam 19 9 18 6 2 3
+wait 60
+/flex build 80 99 160
+wait 105
+feet 90.5 100.15 162.8 90 5
+/gamemode survival
+hud on
+fov 73
+trace on
+wait 24
+shot walkstart
+forward on
+wait 18
+shot walkinner
+wait 16
+shot walkwall
+wait 28
+shot walkclimb
+walkWest 81.1 80
+wait 10
+shot walkroof
+trace off
+inspect 80 99 160
+quit

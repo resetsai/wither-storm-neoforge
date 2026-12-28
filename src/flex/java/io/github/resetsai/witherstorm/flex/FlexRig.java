@@ -31,6 +31,7 @@ final class FlexRig extends SavedData {
     private SableMotor motor;
     private PoseSample pose;
     private ProjectedGrid projected;
+    final java.util.Deque<ProjectedGrid> recent = new java.util.ArrayDeque<>();
     private long revision;
     private String error;
     private int waiting;
@@ -138,6 +139,7 @@ final class FlexRig extends SavedData {
         observers.reset(this);
         pose = null;
         projected = null;
+        recent.clear();
         waiting = 0;
         if (!ownsResources()) return;
         int tickets = lease == null ? 0 : lease.size();
@@ -196,6 +198,9 @@ final class FlexRig extends SavedData {
         var current = CellGrid.capture(grid, origin, previous);
         if (current != previous) revision++;
         projected = new ProjectedGrid(current, accepted);
+        if (previous != current) recent.clear();
+        recent.addFirst(projected);
+        if (recent.size() > 4) recent.removeLast();
         version++;
         setDirty();
         observers.publish(this, world);

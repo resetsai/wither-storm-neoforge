@@ -104,3 +104,26 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 [瞄准箱子](media/menu/chestaim.jpg) · [唤醒后再次打开](media/menu/chestwake.jpg)
 
 [InteractionTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/InteractionTests.java)独立测试了两位服务端模拟玩家打开同一方块实体，在弯曲时先后提交同一槽位的快捷转移，存回、远离、跨维度、断线、用相同资料重连、替换同格箱子及休眠。物品总量始终为三。另有地形遮挡、超距、错误面、错误材料版、未来姿态、无权建造、过旧姿态、重复序号、旧位置和空洞共十种拒绝，另有一次有效对照。原版槽位点击经过服务器收包处理。模拟玩家没有实际网络连接，操作包先编码、解码再送入同一处理函数。见[专用测试日志](flex-access-results.txt)。
+
+## M2.3 · 行走、攀爬、随动
+
+[FlexBodies](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexBodies.java) 只在柔性构建中接入移动。沿用玩家的直立包围盒以及原版先 Y 后两个水平轴的碰撞顺序。每条轴扫动时，先剔除不相关的格，再把真实碰撞面三角形裁到玩家在另外两轴的矩形内，计算能走的最近距离。不能使用选取形状代替碰撞面。可跨越的台阶允许试探抬脚、横移和落地，同时复查主世界天花板。倾斜梯子逐步向外让出很小距离再贴回梯面。
+
+[SurfaceMotion](../src/flex/java/io/github/resetsai/witherstorm/flex/SurfaceMotion.java) 用脚底范围最高点决定落脚高度，用脚底中心附近的局部材料点作水平随动。脚底中心悬空时使用仍有支撑的边缘。玩家起跳、飞行、失去接触、失去材料或姿态不连续时不延续附着。只有本地玩家消费一次姿态差，服务器检查正常移动包。服务器保留四份最近姿态，材料改变时清掉旧几何。没有关闭原版的飞行和地形碰撞检查，只有真实接触才提供额外的支撑和攀爬判断。
+
+### 实机复现
+
+下面均在专用测试存档中使用 `./gradlew -Pflex -Pshowcase runClient`。输入由 Showcase 客户端按键和鼠标映射驱动。通过脚本设置初始位置、清空预装梯子、配置物品和控制姿态。两个脚本来自两次独立运行。日志同一行的 `ct`、`st` 分别为客户端与服务器游戏时间，异步采样可能相差数刻。
+
+1. [搭梯路线](flex-ladder.txt)先删除原有两列梯子，给生存玩家六个梯子。玩家从 X=90.5 走到 X≈82.73，朝竖壁逐格右键，服务端记录六次成功扣料。持续向前，双端都检测到攀爬。抵达 X≈80.75、Y≈106 的顶面。[日志](flex-ladder-results.txt)中途没有传送。
+2. [随动与开洞路线](flex-ride.txt)让玩家站在延伸端。依次侧移 2 格、向一侧弯曲 24°、抬升 5°、起跳、反向弯曲并收回。最后回到初始平台，实测水平偏差约 0.000012 格。重新放到指定测试格，挖掉脚下的砖，落到金块顶面 Y=97。[日志](flex-ride-results.txt)含挖掘、掉落和最终坐标。
+
+| 从外端出发 | 清空预装梯子 | 第三格 | 第六格 | 登顶回望 |
+| --- | --- | --- | --- | --- |
+| ![出发](media/support/ladderstart.jpg) | ![墙](media/support/ladderwall.jpg) | ![三格](media/support/rung3.jpg) | ![完成](media/support/rung6.jpg) | ![屋顶](media/support/ladderdown.jpg) |
+
+| 初始 | 一侧弯曲 | 反向弯曲 | 复位 | 穿过破口后仰望 |
+| --- | --- | --- | --- | --- |
+| ![出发](media/support/ridestart.jpg) | ![向右](media/support/rideright.jpg) | ![向左](media/support/rideleft.jpg) | ![复位](media/support/rideend.jpg) | ![下方](media/support/footunder.jpg) |
+
+初始对照从 Y≈100 掉到地形 Y=69。加入碰撞后首轮碰到微倾梯面的格边，卡在 Y≈100.2。单纯取脚下最高角作水平锚点也使回程横向漂移约 0.45 格。以上复现采用修正后的实现。数值只代表该场景。当前对物品与经验球提供静态碰撞，尚未验证它们能随平台全程移动。

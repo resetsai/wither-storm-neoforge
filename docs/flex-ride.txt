@@ -1,0 +1,56 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule keepInventory true
+/time set 3000
+origin 80 99 160
+cam 19 9 18 6 2 3
+wait 60
+/flex build 80 99 160
+wait 110
+feet 90.5 100.15 162.8 90 12
+/gamemode survival
+hud on
+fov 73
+trace on
+wait 18
+shot ridestart
+/flex shift 2
+wait 60
+shot rideshift
+/flex bend -24
+wait 52
+shot rideright
+/flex pitch 5
+wait 44
+shot ridepitch
+jump on
+wait 2
+jump off
+wait 30
+/flex bend 24
+wait 85
+shot rideleft
+/flex pitch 0
+/flex shift 0
+/flex bend 0
+wait 70
+shot rideend
+trace off
+inspect 80 99 160
+/setblock 90 96 162 gold_block
+/item replace entity @s hotbar.0 with diamond_pickaxe
+feet 90.5 100.15 162.5 0 90
+trace on
+wait 18
+shot footbefore
+dig on
+wait 30
+dig off
+wait 15
+shot footafter
+turn 90 -82
+wait 6
+shot footunder
+inspect 90 96 162
+trace off
+quit

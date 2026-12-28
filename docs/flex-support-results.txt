@@ -1,0 +1,4 @@
+MC 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / GameTestServer / SupportTests
+FLEX_SWEEP_OK steps=80 wall=5.2 ceiling=1.2 hole=fall carry=(0.0, 0.0, 0.04999999999999982) maxStep=0.038234100753046424 drift=2.4688038446727543E-7
+All 18 required tests passed :)
+BUILD SUCCESSFUL in 18s

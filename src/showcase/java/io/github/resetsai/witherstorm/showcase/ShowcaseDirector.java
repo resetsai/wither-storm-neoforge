@@ -42,6 +42,8 @@ public final class ShowcaseDirector {
     private static boolean started, setupQueued, tracing, backedUp;
     private static int cursor, delay, traceTick;
     private static volatile Vec3 root;
+    private static int walkLeft;
+    private static double walkEnd;
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
@@ -92,7 +94,19 @@ public final class ShowcaseDirector {
         if (server == null || server.isPublished() || !WORLD.equals(server.getWorldData().getLevelName())
                 || mc.level == null || mc.player == null) return;
         UUID id = mc.player.getUUID();
+        if (mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen) {
+            LOG.error("[showcase] player died in test world {} at {}",WORLD,mc.player.position());
+            mc.stop();
+            return;
+        }
         if (tracing && traceTick++ % 4 == 0) trace(mc, server, id, traceTick - 1);
+        if (walkLeft > 0) {
+            if (mc.player.getX() > walkEnd && --walkLeft > 0) return;
+            mc.options.keyUp.setDown(false);
+            if (walkLeft <= 0) LOG.error("[showcase] walk timeout at {}",mc.player.position());
+            walkLeft = 0;
+            delay = 7;
+        }
         if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen)) return;
         if (!setupQueued) {
             setupQueued = true;
@@ -141,6 +155,26 @@ public final class ShowcaseDirector {
                     });
                 }
                 case "fov" -> mc.options.fov().set(Integer.parseInt(args[1]));
+                case "turn" -> {
+                    mc.player.setYRot(Float.parseFloat(args[1]));
+                    mc.player.setYHeadRot(mc.player.getYRot());
+                    mc.player.setXRot(Float.parseFloat(args[2]));
+                }
+                case "back" -> mc.options.keyDown.setDown(args[1].equals("on"));
+                case "walkWest" -> {
+                    walkEnd = Double.parseDouble(args[1]);
+                    walkLeft = Integer.parseInt(args[2]);
+                    mc.options.keyUp.setDown(true);
+                }
+                case "look" -> {
+                    var target = root.add(Double.parseDouble(args[1]),Double.parseDouble(args[2]),Double.parseDouble(args[3]));
+                    var delta = target.subtract(mc.player.getEyePosition());
+                    mc.player.setYRot((float)Math.toDegrees(Math.atan2(-delta.x,delta.z)));
+                    mc.player.setYHeadRot(mc.player.getYRot());
+                    mc.player.setXRot((float)Math.toDegrees(-Math.atan2(delta.y,delta.horizontalDistance())));
+                }
+                case "left" -> mc.options.keyLeft.setDown(args[1].equals("on"));
+                case "right" -> mc.options.keyRight.setDown(args[1].equals("on"));
                 case "feet" -> {
                     double x = Double.parseDouble(args[1]);
                     double y = Double.parseDouble(args[2]);

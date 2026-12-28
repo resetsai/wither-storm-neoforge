@@ -197,6 +197,8 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_name               : mod_name,
             mod_license            : mod_license,
             mod_version            : project.version.toString(),
+            demoCommand            : flex ? '/flex build' : '/blockrig build',
+            flexMixin              : flex ? '[[mixins]]\nconfig="witherstorm.flex.mixins.json"' : '',
             jointLabMixin          : lab && !legacy ? '[[mixins]]\nconfig="witherstorm.joint-lab.mixins.json"' : '',
     ]
     inputs.properties replaceProperties

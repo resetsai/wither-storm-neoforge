@@ -1,0 +1,37 @@
+MC 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / 生存客户端 / flex-ladder.txt
+[showcase] 8 /flex build 80 99 160
+FLEX_WAKE id=e445dcc5-7ee9-4152-a4a6-cd4b9140a468 origin=12, 110, 0 pose=0 tickets=2 wait=30
+[showcase] TRACE tick=0 forward=false ct=350 cx=90.50000012616712 cy=99.99659257374016 cz=162.5 cg=true climbC=false st=350 sx=90.5 sy=99.99659471019915 sz=162.5 sg=true climbS=false
+[showcase] 18 shot ladderstart
+[showcase] 19 walkWest 83.1 80
+[showcase] TRACE tick=40 forward=true ct=390 cx=87.73752030532192 cy=99.99782594956805 cz=162.5 cg=true climbC=false st=390 sx=87.73752030532192 sy=99.99782594956805 sz=162.5 sg=true climbS=false
+[showcase] TRACE tick=68 forward=false ct=418 cx=82.735951578904 cy=99.99976906606362 cz=162.5 cg=true climbC=false st=418 sx=82.735951578904 sy=99.99976906606362 sz=162.5 sg=true climbS=false
+[showcase] 20 shot ladderwall
+FLEX_PLACE v=192 local=1, 1, 2 item=Block{minecraft:ladder}[facing=east,waterlogged=false] remaining=5
+[showcase] 25 shot rung1
+FLEX_PLACE v=215 local=1, 2, 2 item=Block{minecraft:ladder}[facing=east,waterlogged=false] remaining=4
+[showcase] 30 shot rung2
+FLEX_PLACE v=239 local=1, 3, 2 item=Block{minecraft:ladder}[facing=east,waterlogged=false] remaining=3
+[showcase] 35 shot rung3
+FLEX_PLACE v=263 local=1, 4, 2 item=Block{minecraft:ladder}[facing=east,waterlogged=false] remaining=2
+[showcase] 40 shot rung4
+FLEX_PLACE v=287 local=1, 5, 2 item=Block{minecraft:ladder}[facing=east,waterlogged=false] remaining=1
+[showcase] 45 shot rung5
+FLEX_PLACE v=311 local=1, 6, 2 item=Block{minecraft:ladder}[facing=east,waterlogged=false] remaining=0
+[showcase] 50 shot rung6
+[showcase] INSPECT at=(82.73282906463041, 99.99977015145345, 162.5) pos=80, 99, 160 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv=
+[showcase] 53 walkWest 81.1 120
+[showcase] TRACE tick=228 forward=true ct=578 cx=82.3025975055311 cy=99.99993270973924 cz=162.5 cg=true climbC=false st=578 sx=82.3025975055311 sy=99.99993270973924 sz=162.5 sg=true climbS=false
+[showcase] TRACE tick=232 forward=true ct=582 cx=81.60053793415315 cy=100.00019586515921 cz=162.5 cg=true climbC=true st=582 sx=81.60053793415315 sy=100.00019586515921 sz=162.5 sg=true climbS=true
+[showcase] TRACE tick=240 forward=true ct=590 cx=81.48866948729753 cy=100.82343820255555 cz=162.5 cg=false climbC=true st=590 sx=81.48866948729753 sy=100.82343820255555 sz=162.5 sg=false climbS=true
+[showcase] TRACE tick=256 forward=true ct=606 cx=81.48937219484857 cy=102.70503823917674 cz=162.5 cg=false climbC=true st=606 sx=81.48937219484857 sy=102.70503823917674 sz=162.5 sg=false climbS=true
+[showcase] TRACE tick=272 forward=true ct=622 cx=81.48993305305923 cy=104.58663827579794 cz=162.5 cg=false climbC=true st=622 sx=81.48993305305923 sy=104.58663827579794 sz=162.5 sg=false climbS=true
+[showcase] TRACE tick=284 forward=true ct=634 cx=81.48993413443603 cy=105.99783830326383 cz=162.5 cg=false climbC=true st=634 sx=81.48993139852539 sy=105.88023830097501 sz=162.5 sg=false climbS=true
+[showcase] TRACE tick=288 forward=true ct=638 cx=81.3107946186634 cy=106.00030512343945 cz=162.5 cg=true climbC=false st=638 sx=81.3107946186634 sy=106.00030512343945 sz=162.5 sg=true climbS=false
+[showcase] TRACE tick=296 forward=false ct=646 cx=80.74781101365743 cy=106.00051444782584 cz=162.5 cg=true climbC=false st=646 sx=80.74781101365743 sy=106.00051444782584 sz=162.5 sg=true climbS=false
+[showcase] TRACE tick=308 forward=false ct=658 cx=80.74781339213123 cy=106.00051501349525 cz=162.5 cg=true climbC=false st=659 sx=80.74781101365743 sy=106.00051444782584 sz=162.5 sg=true climbS=false
+[showcase] 56 shot ladderroof
+[showcase] 59 shot ladderdown
+[showcase] INSPECT at=(80.74781138559952, 106.00051453653133, 162.5) pos=80, 99, 160 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv=
+FLEX_RELEASE id=e445dcc5-7ee9-4152-a4a6-cd4b9140a468 pose=453 ticketsRemoved=2 handles=0
+BUILD SUCCESSFUL in 1m 6s
