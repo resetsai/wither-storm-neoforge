@@ -139,14 +139,23 @@ final class StormStage extends SavedData {
         publish(world,packet(world.getGameTime()));
     }
 
-    private boolean near(ServerPlayer player) {
-        double range=Math.min(8192,6600.0/divisor+320);
-        return mode!=StormPacket.Mode.STOP && player.distanceToSqr(origin.getX(),origin.getY(),origin.getZ())<=range*range;
+    // Keep the existing outer cutoff. Crossing it again by one block must
+    // not trigger another asynchronous volume bake and full GPU upload.
+    static boolean near(StormPacket.Mode mode,int divisor,double distanceSquared,boolean retaining) {
+        double leave=Math.min(8192,6600.0/divisor+320);
+        double range=retaining?leave:leave-Math.clamp(600./divisor,16.,192.);
+        return mode!=StormPacket.Mode.STOP && distanceSquared<=range*range;
+    }
+
+    private static boolean present(ServerLevel world,ServerPlayer player) {
+        return player.serverLevel()==world && !player.isRemoved() && !player.hasDisconnected();
     }
     private void publish(ServerLevel world,StormPacket state) {
-        watching.removeIf(p->p.hasDisconnected() || p.isRemoved() || p.serverLevel()!=world);
+        watching.removeIf(p->!present(world,p));
         for (var player:world.players()) {
-            if (near(player)) {
+            if (!present(world,player)) continue;
+            double distance=player.distanceToSqr(origin.getX(),origin.getY(),origin.getZ());
+            if (near(mode,divisor,distance,watching.contains(player))) {
                 if (watching.add(player) || refresh || state.liveUpdates() || streamed || state.serverTime()%20==0)
                     PacketDistributor.sendToPlayer(player,state);
             } else if (watching.remove(player)) {

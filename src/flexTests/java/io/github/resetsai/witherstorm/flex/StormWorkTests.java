@@ -27,6 +27,34 @@ public final class StormWorkTests {
     private static final int SCALE=32;
     private static final StormScore.Cue IDLE=StormScore.idle();
 
+    @GameTest(template="joint")
+    public static void stageAudienceBoundary(GameTestHelper h) {
+        var mode=StormPacket.Mode.LIVE;
+        h.assertTrue(StormStage.near(mode,1,6728.*6728,false)
+                && !StormStage.near(mode,1,6729.*6729,false)
+                && StormStage.near(mode,1,6920.*6920,true)
+                && !StormStage.near(mode,1,6921.*6921,true),"Changed original-scale cutoff");
+        for (int divisor=1;divisor<=128;divisor++) {
+            double outer=6600./divisor+320;
+            boolean retained=true;
+            int starts=0,stops=0;
+            for (int t=0;t<400;t++) {
+                double d=outer+(t%2==0?1:-1);
+                boolean visible=StormStage.near(mode,divisor,d*d,retained);
+                if (visible && !retained) starts++;
+                if (!visible && retained) stops++;
+                retained=visible;
+            }
+            h.assertTrue(starts==0 && stops==1,"Audience thrashing at scale "+divisor);
+            double entered=outer-192;
+            h.assertTrue(StormStage.near(mode,divisor,entered*entered,false)
+                    && StormStage.near(StormPacket.Mode.BIND,divisor,outer*outer,true)
+                    && !StormStage.near(StormPacket.Mode.STOP,divisor,0,true),
+                    "Entry/stop failed at scale "+divisor);
+        }
+        h.succeed();
+    }
+
     private abstract static class Test extends StormIntakeTests.Test {
         final UUID id=UUID.randomUUID();
         final StormRig model=StormAssets.load().join();
