@@ -8,10 +8,10 @@ import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 
 /**
- * One continuous piecewise-affine volume. Each integer cross section is planar, so all of its
+ * The base span of one piecewise-affine volume. Each integer cross section here is planar. Its
  * vertices can be shared implicitly as center + up*y + side*z. No block type enters this map.
  */
-final class Lattice {
+sealed class Lattice permits BodyLattice {
     private static final double EPS = 1e-8;
     private static final double MIN_SQUARED = .8 * .8, MAX_SQUARED = 1.2 * 1.2;
     // Applied only to the sufficient corner certificate. Marginal cases use the original full scan.
@@ -34,8 +34,8 @@ final class Lattice {
     }
 
     static Lattice accept(Lattice previous, Lattice proposed) {
-        if (proposed.safe) return proposed;
-        if (previous != null && previous.safe) return previous;
+        if (proposed.safe()) return proposed;
+        if (previous != null && previous.safe()) return previous;
         throw new IllegalStateException("缺少安全的初始姿势");
     }
 
@@ -91,7 +91,7 @@ final class Lattice {
     }
 
     /** Interpolate the actual shared vertices. This is the path checked by safeTo and SweepGuard. */
-    private Lattice(Lattice a, Lattice b, double t) {
+    Lattice(Lattice a, Lattice b, double t) {
         first = a.first;
         low = a.low;
         high = a.high;
@@ -110,12 +110,14 @@ final class Lattice {
     }
 
     Lattice between(Lattice other, double t) {
+        if (getClass() != other.getClass()) throw new IllegalArgumentException("Incompatible lattice charts");
         if (t <= 0) return this;
         if (t >= 1 || this == other) return other;
         return new Lattice(this,other,t);
     }
 
     boolean withinStep(Lattice other, double limit) {
+        if (getClass() != other.getClass()) return false;
         // On each integer X plane displacement is affine. The norm is largest at a corner.
         for (int i = low.getX()-first; i <= high.getX()+1-first; i++) {
             for (int y : new int[]{low.getY(),high.getY()+1}) for (int z : new int[]{low.getZ(),high.getZ()+1}) {
@@ -129,7 +131,7 @@ final class Lattice {
      * The endpoint coefficients and upper norm bound were already tested. Certify the mixed one.
      * Positive symmetric parts in one common frame also remain positive by convexity. */
     boolean safeTo(Lattice other) {
-        if (!safe || !other.safe || !low.equals(other.low) || !high.equals(other.high)
+        if (getClass() != other.getClass() || !safe || !other.safe || !low.equals(other.low) || !high.equals(other.high)
                 || y0 != other.y0 || z0 != other.z0) return false;
         if (this == other) return true;
         return (bounded && other.bounded && transition(other,true)) || transition(other,false);
@@ -165,7 +167,7 @@ final class Lattice {
         return true;
     }
 
-    private static Vec3 axis(Quaterniondc q, double x, double y, double z) {
+    static Vec3 axis(Quaterniondc q, double x, double y, double z) {
         Vector3d v = q.transform(new Vector3d(x,y,z));
         return new Vec3(v.x,v.y,v.z);
     }
@@ -236,7 +238,7 @@ final class Lattice {
         return valid;
     }
 
-    private static boolean positive(double x, double y, double z, double xy, double xz, double yz, double guard) {
+    static boolean positive(double x, double y, double z, double xy, double xz, double yz, double guard) {
         x -= guard;
         y -= guard;
         z -= guard;

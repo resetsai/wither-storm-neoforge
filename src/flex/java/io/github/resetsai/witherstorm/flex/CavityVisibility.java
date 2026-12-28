@@ -112,6 +112,8 @@ final class CavityVisibility {
     int camera(Lattice map, Vec3 eye, double distanceSquared) {
         if (!map.safe() || !Double.isFinite(distanceSquared) || !Double.isFinite(eye.lengthSqr())) return ALL;
         if (distanceSquared>.04) return OUTSIDE;
+        // BODY has non-planar X sections. A nearby eye cannot use the planar-slab shortcut.
+        if (map instanceof BodyLattice) return ALL;
         if (last!=null) {
             var point = map.inverseInCell(eye,last);
             if (point!=null) return classify(last,point);
