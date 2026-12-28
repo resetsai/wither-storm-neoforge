@@ -1,0 +1,84 @@
+origin 80 810 160
+hud off
+/time set 6500
+/difficulty normal
+cam 0 -532 0 0 -532 1
+wait 66
+/flex storm show 80 810 160 1
+cam 70 -536 1107 42 -540 1180
+wait 85
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+wait 330
+lens 142 -528 1157 40 -537 1111
+fov 68
+wait 17
+/stormconfig status
+/stormconfig range 36
+/summon minecraft:pig 122.5 270 1340.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntPig"]}
+/flex storm hunt 1 122 270 1340
+wait 27
+/summon minecraft:spider 138.5 270 1340.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntSpider"]}
+/flex storm hunt 1 122 270 1340
+wait 35
+/stormconfig type deny minecraft:spider
+wait 60
+/flex storm hunt 1 122 270 1340
+wait 25
+/stormconfig type allow minecraft:pig
+/flex storm hunt 1 122 270 1340
+wait 114
+/data get entity @e[tag=huntPig,limit=1] Health
+/data get entity @e[tag=huntSpider,limit=1] Health
+/flex storm hunt 1 122 270 1340
+wait 42
+/tp @e[tag=huntPig,limit=1] 143.5 270 1340.5
+wait 60
+/flex storm hunt 1 122 270 1340
+wait 50
+/stormconfig range 8
+wait 54
+/flex storm hunt 1 122 270 1340
+wait 24
+/stormconfig reset
+/flex storm hunt 1 122 270 1340
+wait 110
+/data get entity @e[tag=huntSpider,limit=1] Health
+/stormconfig reset
+/stormconfig range 36
+/flex storm hunt 1 122 270 1340
+wait 45
+/stormconfig type deny minecraft:spider
+wait 40
+/flex storm hunt 1 122 270 1340
+wait 22
+/stormconfig range 8
+/stormconfig mode all
+/stormconfig type allow minecraft:wolf
+/summon minecraft:wolf 122.5 270 1340.5 {Owner:[I;0,0,0,1],NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntWolf"]}
+wait 10
+/data get entity @e[tag=huntWolf,limit=1] Owner
+/flex storm hunt 1 122 270 1340
+wait 48
+/stormconfig manager 00000000-0000-0000-0000-000000000001
+wait 42
+/flex storm hunt 1 122 270 1340
+wait 24
+/stormconfig manager 00000000-0000-0000-0000-000000000002
+/flex storm hunt 1 122 270 1340
+wait 42
+/data modify entity @e[tag=huntWolf,limit=1] Owner set value [I;0,0,0,2]
+wait 52
+/flex storm hunt 1 122 270 1340
+wait 20
+/data get entity @e[tag=huntWolf,limit=1] Health
+/stormconfig revoke
+/flex storm hunt 1 122 270 1340
+wait 105
+/data get entity @e[tag=huntWolf,limit=1] Health
+/stormconfig reset
+/flex storm stop
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+wait 20
+quit
