@@ -1,0 +1,25 @@
+FACE_COUNT id=shell boxes=193627 cells=3813087011 X=8694643 Y=8922336 Z=10843565 raw=792624200 exposed=28460544 throughGlass=0 glassSeams=0 glassAware=28460544 restOnly=13556680 fixedInset=16908008
+FACE_COUNT id=sanctum boxes=21530 cells=127521707 X=1219660 Y=1275010 Z=1116196 raw=40924616 exposed=3610866 throughGlass=17820 glassSeams=0 glassAware=3628686 restOnly=1846941 fixedInset=2396942
+FACE_COUNT id=arm_w boxes=79809 cells=81907659 X=709082 Y=815149 Z=988109 raw=94791258 exposed=2512340 throughGlass=0 glassSeams=0 glassAware=2512340 restOnly=1670755 fixedInset=2512340
+FACE_COUNT id=arm_e boxes=173312 cells=136180233 X=1625750 Y=1667540 Z=1300614 raw=187973200 exposed=4593904 throughGlass=0 glassSeams=0 glassAware=4593904 restOnly=3045984 fixedInset=4593904
+FACE_COUNT id=whip_1 boxes=51035 cells=17573271 X=239606 Y=250388 Z=329135 raw=29372818 exposed=819129 throughGlass=0 glassSeams=0 glassAware=819129 restOnly=581107 fixedInset=819129
+FACE_COUNT id=whip_2 boxes=22129 cells=8725447 X=103139 Y=133411 Z=156138 raw=13868334 exposed=392688 throughGlass=0 glassSeams=0 glassAware=392688 restOnly=259587 fixedInset=392688
+FACE_COUNT id=whip_3 boxes=24501 cells=11021310 X=142963 Y=143813 Z=182793 raw=17033184 exposed=469569 throughGlass=0 glassSeams=0 glassAware=469569 restOnly=306852 fixedInset=469569
+FACE_COUNT id=whip_4 boxes=40631 cells=16338406 X=228025 Y=145013 Z=240503 raw=26468618 exposed=613541 throughGlass=0 glassSeams=0 glassAware=613541 restOnly=399809 fixedInset=613541
+FACE_COUNT id=whip_5 boxes=35465 cells=11386735 X=144288 Y=201160 Z=215673 raw=20135092 exposed=561121 throughGlass=0 glassSeams=0 glassAware=561121 restOnly=407212 fixedInset=561121
+FACE_COUNT id=whip_6 boxes=37123 cells=14245350 X=195574 Y=244969 Z=257392 raw=24195162 exposed=697935 throughGlass=0 glassSeams=0 glassAware=697935 restOnly=485974 fixedInset=697935
+FACE_COUNT id=head_west boxes=139596 cells=14542927 X=144092 Y=158474 Z=82308 raw=41937564 exposed=384874 throughGlass=1663 glassSeams=1434 glassAware=387971 restOnly=296138 fixedInset=384874
+FACE_COUNT id=jaw_west boxes=18957 cells=1307173 X=32461 Y=61280 Z=17393 raw=3801000 exposed=111134 throughGlass=0 glassSeams=0 glassAware=111134 restOnly=91635 fixedInset=111134
+FACE_COUNT id=head_middle boxes=888 cells=16561676 X=142434 Y=178027 Z=67449 raw=3621674 exposed=387910 throughGlass=1584 glassSeams=1536 glassAware=391030 restOnly=156459 fixedInset=387910
+FACE_COUNT id=jaw_middle boxes=1415 cells=1440686 X=23844 Y=61268 Z=53438 raw=1195986 exposed=138550 throughGlass=0 glassSeams=0 glassAware=138550 restOnly=60027 fixedInset=138550
+FACE_COUNT id=head_east boxes=115953 cells=14543803 X=117069 Y=122885 Z=63327 raw=40786012 exposed=303281 throughGlass=1595 glassSeams=1346 glassAware=306222 restOnly=225041 fixedInset=303281
+FACE_COUNT id=jaw_east boxes=13646 cells=1307139 X=30184 Y=61169 Z=15519 raw=3527136 exposed=106872 throughGlass=0 glassSeams=0 glassAware=106872 restOnly=84855 fixedInset=106872
+FACE_COUNT id=inner_01 boxes=1223 cells=1463011 X=35922 Y=30297 Z=52876 raw=1404630 exposed=119095 throughGlass=0 glassSeams=0 glassAware=119095 restOnly=61202 fixedInset=119095
+FACE_COUNT id=inner_02 boxes=1137 cells=1131478 X=29598 Y=26143 Z=43162 raw=1115870 exposed=98903 throughGlass=0 glassSeams=0 glassAware=98903 restOnly=47684 fixedInset=98903
+FACE_COUNT id=inner_03 boxes=855 cells=740755 X=21700 Y=20331 Z=31962 raw=793294 exposed=73993 throughGlass=0 glassSeams=0 glassAware=73993 restOnly=37874 fixedInset=73993
+FACE_COUNT id=inner_04 boxes=1021 cells=706302 X=21666 Y=20383 Z=29882 raw=848622 exposed=71931 throughGlass=0 glassSeams=0 glassAware=71931 restOnly=34835 fixedInset=71931
+FACE_COUNT id=inner_05 boxes=2213 cells=1805576 X=50572 Y=41892 Z=64426 raw=1788256 exposed=156890 throughGlass=0 glassSeams=0 glassAware=156890 restOnly=73807 fixedInset=156890
+FACE_COUNT id=ALL boxes=976066 cells=4293537655 X=13952272 Y=14580938 Z=16151860 raw=1348206526 exposed=44685070 throughGlass=22662 glassSeams=4316 glassAware=44712048 restOnly=23730458 fixedInset=31918610
+FACE_TIME loadMs=616.9 countMs=2804.6
+FACE_STATIC_BANDS [3398254, 1551759, 1457028, 3507262, 1703741, 3274253, 78142, 5141210, 5187001, 845850, 2109845, 3817065]
+FACE_CHECK cells=4293537655 X=13952272 Y=14580938 Z=16151860 planeBytes=3201984
