@@ -1,0 +1,11 @@
+STORM_RENDER mode=AUTO sodium=true iris=true activeOrUnknown=true vertexLimit=16384 path=position_color fallback=false
+STORM_SURFACE tier=STANDARD boxes=976066 samples=52139975 occupied=5142265 faces=719493 lit=57424 bytes=126630768 ms=10875
+STORM_VIEW_SWAP previous=null stock=true dual=true frame=0 age=20
+STORM_RENDER mode=AUTO sodium=true iris=true activeOrUnknown=false vertexLimit=16384 path=authored fallback=false
+STORM_VIEW_SWAP previous=true stock=false dual=true frame=6 age=0
+STORM_RENDER mode=AUTO sodium=true iris=true activeOrUnknown=true vertexLimit=16384 path=position_color fallback=false
+STORM_VIEW_SWAP previous=false stock=true dual=true frame=43 age=2
+STORM_MESH_CLOSED stock=true vbos=34 remaining=0
+STORM_MESH_CLOSED stock=false vbos=108 remaining=0
+STORM_MESH_CLOSED stock=true vbos=2 remaining=0
+STORM_MESH_CLOSED stock=false vbos=2 remaining=0

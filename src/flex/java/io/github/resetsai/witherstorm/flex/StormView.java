@@ -44,6 +44,7 @@ public final class StormView {
     private static long received;
     private static boolean failed;
     private static int frames;
+    private static Boolean lastStock;
     static boolean reference;
     static int submitted,batches;
     static boolean visible(SurfacePages.Page page,StormFrame frame,org.joml.Vector3dc viewer,
@@ -54,6 +55,11 @@ public final class StormView {
         return true;
     }
     private StormView() {}
+
+    // Never submit an authored shader while Iris may be rendering a pack.
+    static boolean stock() {
+        return StormPipeline.basic() || shader==null && net.neoforged.fml.ModList.get().isLoaded("iris");
+    }
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
         StormPipeline.reload();
@@ -121,6 +127,7 @@ public final class StormView {
         packet=null;
         failed=false;
         frames=0;
+        lastStock=null;
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
@@ -141,7 +148,7 @@ public final class StormView {
         if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || StormPipeline.shadow()) return;
         var mc=Minecraft.getInstance();
         if (level!=mc.level || level.getGameTime()-received>360) { clear(); return; }
-        boolean compat=StormPipeline.basic();
+        boolean compat=stock();
         if (shader==null && !compat) return;
         try {
             if (mesh==null) {
@@ -151,7 +158,7 @@ public final class StormView {
                 baking=null;
                 try (var source=ready.join()) { mesh=new Mesh(source); }
             }
-            if ((mesh.compat!=null)!=compat) {
+            if (!mesh.supports(compat)) {
                 mesh.close();
                 mesh=null;
                 bake(compat);
@@ -166,16 +173,25 @@ public final class StormView {
             } catch (RuntimeException error) {
                 if (compat) throw error;
                 StormPipeline.fallback(error);
-                mesh.close();
-                mesh=null;
-                bake(true);
-                return;
+                if (mesh.compat==null) {
+                    mesh.close();
+                    mesh=null;
+                    bake(true);
+                    return;
+                }
+                compat=true;
+                mesh.draw(mc,event,packet,view);
             }
             StormScarView.render(mc,event,packet,view);
             StormFixtureView.render(mc,event,packet,view);
             StormWindowView.render(mc,event,packet,view);
             StormLightView.render(event,packet,view);
             StormRuler.project(event,packet,mesh.rig.design().volume());
+            if (lastStock==null || lastStock!=compat) {
+                LogUtils.getLogger().info("STORM_VIEW_SWAP previous={} stock={} dual={} frame={} age={}",
+                        lastStock,compat,mesh.dual(),frames,level.getGameTime()-received);
+                lastStock=compat;
+            }
             if (frames++==0) LogUtils.getLogger().info("STORM_VIEW_READY mode={} origin={} divisor={} time={}",
                     packet.mode(),packet.origin().toShortString(),packet.divisor(),packet.serverTime());
         } catch (RuntimeException error) {
@@ -191,12 +207,16 @@ public final class StormView {
         final BufferBuilder[] batches=new BufferBuilder[SurfacePages.COUNT];
         final SurfacePages.Page[] pages;
         final StormBodyCompat compat;
+        final boolean authored;
         final StormScarIndex scars;
 
         Bake(StormRig rig,java.util.function.Consumer<VolumeSurface.Sink> draw) {
             this.rig=rig;
             scars=null;
-            compat=StormPipeline.basic()?new StormBodyCompat(rig):null;
+            boolean dual=net.neoforged.fml.ModList.get().isLoaded("iris");
+            boolean stock=stock();
+            authored=dual || !stock;
+            compat=dual || stock ? new StormBodyCompat(rig):null;
             try {
                 var partition=new SurfacePages(rig,this);
                 draw.accept(partition);
@@ -206,7 +226,9 @@ public final class StormView {
 
         Bake(StormRig rig,boolean stock) {
             this.rig=rig;
-            compat=stock?new StormBodyCompat(rig):null;
+            boolean dual=net.neoforged.fml.ModList.get().isLoaded("iris");
+            authored=dual || !stock;
+            compat=dual || stock ? new StormBodyCompat(rig):null;
             long time=System.nanoTime();
             try {
                 var detail=VolumeSurface.Detail.valueOf(System.getProperty("witherstorm.detail","STANDARD"));
@@ -217,14 +239,14 @@ public final class StormView {
                 pages=partition.finish();
                 LogUtils.getLogger().info("STORM_SURFACE tier={} boxes={} samples={} occupied={} faces={} lit={} bytes={} ms={}",
                         detail,rig.design().volume().boxCount(),stats.samples(),stats.filled(),stats.faces(),stats.luminous(),
-                        (long)stats.faces()*4*(stock?16:FORMAT.getVertexSize()),(System.nanoTime()-time)/1000000);
+                        (long)stats.faces()*4*((compat!=null?16:0)+(authored?FORMAT.getVertexSize():0)),(System.nanoTime()-time)/1000000);
             } catch (RuntimeException | Error failure) { close(); throw failure; }
         }
         @Override public void vertex(int batch,int x,int y,int z,int axis,int sign,int state,int ao,int group,StormRig.Skin skin) {
             if (scars!=null) scars.vertex(batch,x,y,z,axis,sign);
             if (compat!=null) {
                 compat.vertex(batch,x,y,z,axis,sign,state,ao,group,skin);
-                return;
+                if (!authored) return;
             }
             if (memory[batch]==null) {
                 memory[batch]=new ByteBufferBuilder(65536);
@@ -243,6 +265,7 @@ public final class StormView {
         final VertexBuffer[] gpu=new VertexBuffer[SurfacePages.COUNT];
         final SurfacePages.Page[] pages;
         final StormBodyCompat compat;
+        final boolean authored;
         final StormScarIndex scars;
         final float[] controls=new float[StormRig.CAPACITY*16];
         final float[] colors=new float[7*16],sprites=new float[7*16];
@@ -252,6 +275,7 @@ public final class StormView {
             rig=source.rig;
             pages=source.pages;
             compat=source.compat;
+            authored=source.authored;
             scars=source.scars;
             try {
                 for (int i=0;i<gpu.length;i++) if (source.batches[i]!=null) {
@@ -262,6 +286,9 @@ public final class StormView {
             } catch (RuntimeException | Error failure) { close();throw failure; }
             finally { VertexBuffer.unbind(); }
         }
+
+        boolean supports(boolean basic) { return basic ? compat!=null : authored; }
+        boolean dual() { return authored && compat!=null; }
 
         void sprites(Minecraft mc) {
             var palette=rig.design().volume().palette();
@@ -283,7 +310,8 @@ public final class StormView {
             atlas=true;
         }
         void draw(Minecraft mc,RenderLevelStageEvent event,StormPacket state,StormFrame view) {
-            if (compat==null && !atlas) sprites(mc);
+            boolean stock=stock();
+            if (!stock && !atlas) sprites(mc);
             var camera=event.getCamera().getPosition();
             var pos=state.origin();
             var d=view.offset();
@@ -296,7 +324,7 @@ public final class StormView {
             var clip=new Matrix4f(projection).mul(matrix);
             var viewer=view.toLocal(new Vector3d(camera.x-pos.getX(),camera.y-pos.getY(),camera.z-pos.getZ())
                     .mul(state.divisor()));
-            if (compat!=null) {
+            if (stock) {
                 compat.draw(pages,view,viewer,clip,matrix,new Matrix4f(projection),controls);
                 return;
             }
@@ -330,7 +358,7 @@ public final class StormView {
         @Override public void close() {
             if (compat!=null) {
                 compat.close();
-                return;
+                if (!authored) return;
             }
             int count=0,remaining=0;
             for (var v:gpu) if (v!=null) {

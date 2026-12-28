@@ -94,7 +94,7 @@ final class StormScarView {
                 if (next[i]!=null) removed+=next[i].cardinality();
                 if (Objects.equals(parent==mesh?hidden[i]:null,next[i])) continue;
                 if (mesh.compat!=null) mesh.compat.hide(i,next[i]);
-                else mask(mesh.gpu[i],mesh.pages[i].count(),next[i]);
+                if (mesh.authored) mask(mesh.gpu[i],mesh.pages[i].count(),next[i]);
             }
         } catch (RuntimeException | Error failure) {
             if (replacement!=null) replacement.close();
@@ -107,7 +107,7 @@ final class StormScarView {
         edits=rejected || accepted==0?null:plan.edits();
         applied=packet;
         LogUtils.getLogger().info("STORM_SCAR_VIEW revision={} holes={} exact={} hidden={} emitted={} overflow={} stock={}",
-                packet.revision(),air.length,rejected?0:accepted,removed,emitted[0],rejected,mesh.compat!=null);
+                packet.revision(),air.length,rejected?0:accepted,removed,emitted[0],rejected,StormView.stock());
     }
 
     static void render(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
