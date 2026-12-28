@@ -89,7 +89,9 @@ public final class FlexRenderer {
         var blocks = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
         var chests = RenderType.entityCutoutNoCull(Sheets.CHEST_SHEET);
         double distance2 = cached.prepare(map, eye, LidPacket.visible(view), partial);
-        boolean distant = event.getProjectionMatrix().m23() != 0 && SurfaceLod.far(Boolean.TRUE.equals(far), distance2);
+        boolean perspective = event.getProjectionMatrix().m23() != 0;
+        cached.selectArea(map,eye,distance2,perspective && !FULL_DETAIL);
+        boolean distant = perspective && SurfaceLod.far(Boolean.TRUE.equals(far), distance2);
         int skipped = cached.draw(mc, matrix, cached.faces, buffers.getBuffer(blocks), eye, distant && !FULL_DETAIL);
         buffers.endBatch(blocks);
         cached.draw(mc, matrix, cached.chests, buffers.getBuffer(chests), eye, false);
@@ -139,6 +141,9 @@ public final class FlexRenderer {
         private final List<Vec3> local = new ArrayList<>();
         final Vec3[] world;
         final BitSet eligible = new BitSet();
+        private final CavityVisibility cavities;
+        private final int[] areas;
+        private int cameraArea = CavityVisibility.ALL;
         private final Map<SpriteContents,Boolean> opaque = new HashMap<>();
 
         Mesh(Minecraft mc, CellGrid cells) {
@@ -166,6 +171,16 @@ public final class FlexRenderer {
             var closed = seal.finish();
             for (int i = eligible.nextSetBit(0); i >= 0; i = eligible.nextSetBit(i+1))
                 if (!closed.contains(faces.get(i).source)) eligible.clear(i);
+            cavities = CavityVisibility.bake(cells,closed);
+            areas = cavities == null ? null : new int[faces.size()];
+            if (cavities != null) {
+                for (int i = eligible.nextSetBit(0); i >= 0; i = eligible.nextSetBit(i+1)) {
+                    var t = faces.get(i);
+                    var a = local.get(t.a.index);
+                    var n = local.get(t.b.index).subtract(a).cross(local.get(t.c.index).subtract(a));
+                    areas[i] = cavities.face(t.source,Direction.getNearest(n.x,n.y,n.z));
+                }
+            }
             opaque.clear();
             world = new Vec3[local.size()];
             ids.clear();
@@ -374,7 +389,12 @@ public final class FlexRenderer {
             return local.isEmpty() ? 0 : new AABB(x0,y0,z0,x1,y1,z1).distanceToSqr(Vec3.ZERO);
         }
 
+        void selectArea(Lattice map, Vec3 eye, double distanceSquared, boolean enabled) {
+            cameraArea = enabled && cavities != null ? cavities.camera(map,eye,distanceSquared) : CavityVisibility.ALL;
+        }
+
         int draw(Minecraft mc, PoseStack.Pose matrix, List<Tri> tris, VertexConsumer out, Vec3 eye, boolean distant) {
+            boolean filter = cameraArea != CavityVisibility.ALL && tris == faces;
             BlockPos last = null;
             Vec3 sample = null;
             int light = 0, skipped = 0;
@@ -388,6 +408,10 @@ public final class FlexRenderer {
                 if (last != tri.source) {
                     sample = a;
                     last = tri.source;
+                }
+                if (filter && areas[i] > 0 && areas[i] != cameraArea) {
+                    skipped++;
+                    continue;
                 }
                 var cross = b.subtract(a).cross(c.subtract(a));
                 if (distant && eligible.get(i) && SurfaceLod.hidden(a,cross)) {

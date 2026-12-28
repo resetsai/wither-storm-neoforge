@@ -1,0 +1,13 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/time set 3000
+origin 80 118 160
+cam 22 17 20 22 1 3
+wait 125
+/flex arm 80 118 160
+wait 170
+/flex bend 50
+wait 190
+/flexcavity
+wait 40
+quit
