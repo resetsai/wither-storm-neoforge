@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.mixin.FurnaceData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.CompoundContainer;
@@ -8,12 +9,15 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.inventory.HopperMenu;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -28,6 +32,9 @@ final class FlexMenus {
                     || !box.canOpen(ctx.player())) return false;
             var live = ctx.grid().getBlockState(at);
             if (box instanceof HopperBlockEntity) return live.is(Blocks.HOPPER);
+            // The same furnace switches LIT while its viewers are still using it.
+            if (box instanceof FurnaceBlockEntity) return live.is(Blocks.FURNACE)
+                    && live.getValue(AbstractFurnaceBlock.FACING) == state.getValue(AbstractFurnaceBlock.FACING);
             return live.is(Blocks.CHEST) && live.getValue(ChestBlock.TYPE) == state.getValue(ChestBlock.TYPE)
                     && live.getValue(ChestBlock.FACING) == state.getValue(ChestBlock.FACING)
                     && !ChestBlock.isChestBlockedAt(ctx.grid(), at);
@@ -59,7 +66,8 @@ final class FlexMenus {
         if (!ctx.permits(local, VolumeActionEvent.Operation.OPEN) || !ctx.live()
                 || !(ctx.grid().getBlockEntity(ctx.address(local)) instanceof BaseContainerBlockEntity box)) return false;
         boolean chest = box instanceof ChestBlockEntity && state.is(Blocks.CHEST);
-        if (!chest && !(box instanceof HopperBlockEntity && state.is(Blocks.HOPPER))) return false;
+        boolean furnace = box instanceof FurnaceBlockEntity && state.is(Blocks.FURNACE);
+        if (!chest && !furnace && !(box instanceof HopperBlockEntity && state.is(Blocks.HOPPER))) return false;
 
         Part other = null;
         final Container contents;
@@ -89,6 +97,11 @@ final class FlexMenus {
                 : other.box.hasCustomName() ? other.box.getDisplayName() : Component.translatable("container.chestDouble");
         var result = player.openMenu(new SimpleMenuProvider((id, inventory, user) -> {
             if (!binding.valid(user, true)) return null;
+            // Keep FurnaceResultSlot bound to the real BE. Vanilla awards recipes and XP in the
+            // extracting player's level and clears the pending recipe counts exactly there.
+            if (furnace) return new FurnaceMenu(id, inventory, contents, ((FurnaceData) box).witherstorm$furnaceData()) {
+                @Override public boolean stillValid(Player p) { return binding.valid(p, false); }
+            };
             if (chest) return new ChestMenu(rows == 3 ? MenuType.GENERIC_9x3 : MenuType.GENERIC_9x6,
                     id, inventory, contents, rows) {
                 @Override public boolean stillValid(Player p) { return binding.valid(p, false); }

@@ -142,7 +142,7 @@ final class Interactions {
         if (!player.isSecondaryUseActive() || held.isEmpty()) {
             if (held.isEmpty() && state.getBlock() instanceof DoorBlock)
                 return PairedAccess.door(ctx,hit,state);
-            if (state.is(Blocks.CHEST) || state.is(Blocks.HOPPER))
+            if (state.is(Blocks.CHEST) || state.is(Blocks.HOPPER) || state.is(Blocks.FURNACE))
                 return FlexMenus.open(ctx,hit,state);
             if (state.is(Blocks.LEVER) || state.is(Blocks.REPEATER) || state.is(Blocks.COMPARATOR)) {
                 boolean result = state.useWithoutItem(ctx.grid(),player,ctx.localHit(hit)).consumesAction();
