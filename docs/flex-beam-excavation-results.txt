@@ -1,0 +1,32 @@
+Minecraft 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTestServer
+2026-12-28 · -Pflex -PsableLab · BeamExcavationTests 2 · 隔离副本两核筛选
+FLEX_BEAM_CUT id=7c105c8f-0fb5-45ea-b4d6-6b41f0f9bb08 n=1 tick=0 source=19461, 161, 71 material=Block{minecraft:stone}
+FLEX_BEAM_END cut=0 arrived=0
+FLEX_BEAM_END cut=0 arrived=0
+FLEX_BEAM_CUT id=f08589b4-4034-4234-b861-d9e54b87a0fc n=2 tick=3 source=19461, 161, 72 material=Block{minecraft:stone}
+FLEX_BEAM_CUT id=53780c7f-7f38-4894-a221-d8507ad10eab n=1 tick=0 source=19557, 161, 71 material=Block{minecraft:stone}
+FLEX_BEAM_END cut=1 arrived=0
+FLEX_BEAM_CUT id=9970aa4e-1e6a-4bb1-bf00-9f8f5870c94d n=3 tick=6 source=19461, 161, 73 material=Block{minecraft:stone}
+FLEX_BEAM_CUT id=cb67e940-99a8-4423-8f4a-9a1fe9aa66d4 n=1 tick=0 source=19557, 161, 71 material=Block{minecraft:clay}
+FLEX_BEAM_CUT id=13c81331-3863-475e-9936-8863b9cbbf55 n=4 tick=9 source=19461, 161, 74 material=Block{minecraft:stone}
+FLEX_BEAM_CUT id=2f92f899-32f5-4c68-b0d0-04a1a8aaf3a1 n=5 tick=12 source=19461, 161, 75 material=Block{minecraft:stone}
+FLEX_BEAM_END cut=1 arrived=0
+FLEX_BEAM_TEST veto=break,spawn,changedSource protected=glass,chest5,furnace,occlusion,range,bounds,unloaded revoked=1 obstructed=1 looseItems=2
+FLEX_BEAM_CUT id=1957e707-f988-4b1e-8a7b-4bb8e284eeff n=1 tick=0 source=19557, 161, 71 material=Block{minecraft:calcite}
+FLEX_BEAM_CUT id=7fe2fe43-e1eb-440d-8492-633a4666c730 n=6 tick=15 source=19461, 161, 76 material=Block{minecraft:stone}
+FLEX_BEAM_CUT id=a59e3904-0680-4f5d-9dc9-1bf74f375377 n=7 tick=18 source=19461, 161, 77 material=Block{minecraft:stone}
+FLEX_BEAM_ARRIVE id=7c105c8f-0fb5-45ea-b4d6-6b41f0f9bb08 elapsed=19 distance=0.28212688451981704
+FLEX_BEAM_TEST exact48=accepted loaded49=refused watchdog=unlocked
+FLEX_BEAM_END cut=1 arrived=0
+FLEX_BEAM_CUT id=7c48ed72-8e5e-498e-909a-cec9bf84585a n=8 tick=21 source=19461, 161, 78 material=Block{minecraft:stone}
+FLEX_BEAM_ARRIVE id=f08589b4-4034-4234-b861-d9e54b87a0fc elapsed=21 distance=0.19795734838720097
+FLEX_BEAM_ARRIVE id=9970aa4e-1e6a-4bb1-bf00-9f8f5870c94d elapsed=22 distance=0.304660644259197
+FLEX_BEAM_ARRIVE id=13c81331-3863-475e-9936-8863b9cbbf55 elapsed=24 distance=0.2126425066477131
+FLEX_BEAM_ARRIVE id=2f92f899-32f5-4c68-b0d0-04a1a8aaf3a1 elapsed=26 distance=0.1562835910163034
+FLEX_BEAM_ARRIVE id=7fe2fe43-e1eb-440d-8492-633a4666c730 elapsed=27 distance=0.2246371922967124
+FLEX_BEAM_ARRIVE id=a59e3904-0680-4f5d-9dc9-1bf74f375377 elapsed=29 distance=0.1634385617919705
+FLEX_BEAM_ARRIVE id=7c48ed72-8e5e-498e-909a-cec9bf84585a elapsed=30 distance=0.2310624566235164
+FLEX_BEAM_END cut=8 arrived=8
+FLEX_BEAM_TEST cuts=8 period=3 intactNeighbors=16 actualItems=8 arrivals=8 afterRay=7 maxStep=0.6500000000001178 mouthShift=0.33854947306708955 unlocked=8
+All 2 required tests passed :)
+BUILD SUCCESSFUL in 26s
