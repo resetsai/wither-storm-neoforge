@@ -1,0 +1,162 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 140 160
+cam 13 6 22 0 0 0
+fov 53
+wait 60
+/columnprobe verify
+wait 120
+/columnview 0 hold
+cam 2 0 6 0 0 0
+fov 49
+wait 32
+shot cvreopen
+/columnview 0 move
+wait 134
+shot cvopenmove
+/columnview -1476 hold
+wait 9
+/columnview -1348 hold
+wait 9
+/columnview -1220 hold
+wait 9
+/columnview -1092 hold
+wait 9
+/columnview -964 hold
+wait 9
+/columnview -836 hold
+wait 9
+/columnview -708 hold
+wait 9
+/columnview -580 hold
+wait 9
+/columnview -452 hold
+wait 9
+/columnview -324 hold
+wait 9
+/columnview -196 hold
+wait 9
+/columnview -68 hold
+wait 9
+/columnview 60 hold
+wait 9
+/columnview 188 hold
+wait 9
+/columnview 316 hold
+wait 9
+/columnview 444 hold
+wait 9
+/columnview 572 hold
+wait 9
+/columnview 700 hold
+wait 9
+/columnview 828 hold
+wait 9
+/columnview 956 hold
+wait 9
+/columnview 1084 hold
+wait 9
+/columnview 1212 hold
+wait 9
+/columnview 1340 hold
+wait 9
+/columnview 1468 hold
+wait 9
+/columnview 0 hold
+wait 15
+/columnprobe patch
+wait 30
+shot cvrepaired
+/columnview 0 move
+wait 130
+/columnview -1476 hold
+wait 9
+/columnview -1348 hold
+wait 9
+/columnview -1220 hold
+wait 9
+/columnview -1092 hold
+wait 9
+/columnview -964 hold
+wait 9
+/columnview -836 hold
+wait 9
+/columnview -708 hold
+wait 9
+/columnview -580 hold
+wait 9
+/columnview -452 hold
+wait 9
+/columnview -324 hold
+wait 9
+/columnview -196 hold
+wait 9
+/columnview -68 hold
+wait 9
+/columnview 60 hold
+wait 9
+/columnview 188 hold
+wait 9
+/columnview 316 hold
+wait 9
+/columnview 444 hold
+wait 9
+/columnview 572 hold
+wait 9
+/columnview 700 hold
+wait 9
+/columnview 828 hold
+wait 9
+/columnview 956 hold
+wait 9
+/columnview 1084 hold
+wait 9
+/columnview 1212 hold
+wait 9
+/columnview 1340 hold
+wait 9
+/columnview 1468 hold
+wait 9
+/columnview 1499 hold
+cam 9.5 7 11 0 -3 0
+fov 63
+wait 24
+shot cvtip2
+/columnview -1500 hold
+cam 6 6 9 0 3 0
+wait 20
+shot cvbase2
+/columnview 1499 hold
+cam 9.5 7 11 0 -3 0
+fov 56
+wait 70
+/columnview 750 move
+cam 12.5 12 3 0 0 0
+fov 58
+wait 115
+/columnview 0 move
+cam 6 3 14 0 0 0
+fov 55
+wait 130
+/columnview 0 hold
+cam 1.45 .12 5.17 0 0 .45
+fov 48
+wait 41
+/columnprobe cut
+wait 44
+/columnview 0 move
+wait 116
+/columnprobe patch
+wait 62
+/columnview -1500 hold
+cam 6 6 9 0 3 0
+fov 63
+wait 71
+/columnprobe release
+wait 18
+quit

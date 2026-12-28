@@ -1,0 +1,223 @@
+[showcase] creating Showcase-f4f8b8fa-5632-4d0b-af5d-ca3d623dcc5f
+FLEX_COLUMN_BEGIN action=install x=48 z=32 y=-1500..1499
+FLEX_COLUMN_OK action=install blocks=24000 plate=20812 vein=3000 node=188 hole=false tickets=4 ticks=91 slices=65 hash=e14b2179
+FLEX_COLUMN_CHART length=3000 controls=9 path=both samples=81000 error=1.4149034741634677E-12 detA=0.9980828754931417 detB=0.9981279394194982 checkUs=72090
+FLEX_COLUMN_VIEW y=0 move=false blocks=24000 draw=-64..63 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_BEGIN action=cut x=48 z=32 y=-1500..1499
+FLEX_COLUMN_OK action=cut blocks=23999 plate=20811 vein=3000 node=188 hole=true tickets=4 ticks=1 slices=0 hash=7117fff8
+FLEX_COLUMN_VIEW y=0 move=false blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_VIEW y=1 move=false blocks=23999 draw=-63..64 cached=1279 triangles=4100 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=0 move=false blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_VIEW y=-1500 move=false blocks=23999 draw=-1500..-1437 cached=640 triangles=2064 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1499 move=false blocks=23999 draw=1435..1499 cached=648 triangles=2096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=750 move=true blocks=23999 draw=686..813 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=0 move=true blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_VIEW y=-64 move=false blocks=23999 draw=-128..-1 cached=1279 triangles=4098 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=64 move=false blocks=23999 draw=0..127 cached=1279 triangles=4098 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=0 move=false blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_RELEASE reason=command tickets=0
+ThreadedAnvilChunkStorage (height_probe): All chunks are saved
+[showcase] reopening Showcase-f4f8b8fa-5632-4d0b-af5d-ca3d623dcc5f
+FLEX_COLUMN_BEGIN action=verify x=48 z=32 y=-1500..1499
+FLEX_COLUMN_OK action=verify blocks=23999 plate=20811 vein=3000 node=188 hole=true tickets=4 ticks=9 slices=0 hash=7117fff8
+FLEX_COLUMN_CHART length=3000 controls=9 path=both samples=81000 error=1.4149034741634677E-12 detA=0.9980828754931417 detB=0.9981279394194982 checkUs=101560
+FLEX_COLUMN_MOTION t=0 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_VIEW y=0 move=false blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_MOTION t=0 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_VIEW y=0 move=true blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_MOTION t=5 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=10 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=15 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=20 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=25 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=30 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=35 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=40 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=45 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=50 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=55 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=60 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=65 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=70 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=75 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=80 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=85 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=90 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=95 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=100 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=105 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=110 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=115 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=120 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=125 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=130 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=135 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=140 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_VIEW y=-1476 move=false blocks=23999 draw=-1500..-1413 cached=832 triangles=2832 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-1348 move=false blocks=23999 draw=-1412..-1285 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-1220 move=false blocks=23999 draw=-1284..-1157 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-1092 move=false blocks=23999 draw=-1156..-1029 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-964 move=false blocks=23999 draw=-1028..-901 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-836 move=false blocks=23999 draw=-900..-773 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-708 move=false blocks=23999 draw=-772..-645 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-580 move=false blocks=23999 draw=-644..-517 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-452 move=false blocks=23999 draw=-516..-389 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-324 move=false blocks=23999 draw=-388..-261 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-196 move=false blocks=23999 draw=-260..-133 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-68 move=false blocks=23999 draw=-132..-5 cached=1279 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=60 move=false blocks=23999 draw=-4..123 cached=1279 triangles=4100 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=188 move=false blocks=23999 draw=124..251 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=316 move=false blocks=23999 draw=252..379 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=444 move=false blocks=23999 draw=380..507 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=572 move=false blocks=23999 draw=508..635 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=700 move=false blocks=23999 draw=636..763 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=828 move=false blocks=23999 draw=764..891 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=956 move=false blocks=23999 draw=892..1019 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1084 move=false blocks=23999 draw=1020..1147 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1212 move=false blocks=23999 draw=1148..1275 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1340 move=false blocks=23999 draw=1276..1403 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1468 move=false blocks=23999 draw=1404..1499 cached=896 triangles=3088 hole=false hitDz=1
+FLEX_COLUMN_MOTION t=0 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_VIEW y=0 move=false blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_BEGIN action=patch x=48 z=32 y=-1500..1499
+FLEX_COLUMN_OK action=patch blocks=24000 plate=20812 vein=3000 node=188 hole=false tickets=4 ticks=1 slices=0 hash=e14b2179
+FLEX_COLUMN_MOTION t=0 blocks=24000 hole=false hitDz=1 sweepDz=-0.782555429104359
+FLEX_COLUMN_VIEW y=0 move=false blocks=24000 draw=-64..63 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_MOTION t=0 blocks=24000 hole=false hitDz=1 sweepDz=-0.782555429104359
+FLEX_COLUMN_VIEW y=0 move=true blocks=24000 draw=-64..63 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_MOTION t=5 blocks=24000 hole=false hitDz=1 sweepDz=-0.7831204578977538
+FLEX_COLUMN_MOTION t=10 blocks=24000 hole=false hitDz=1 sweepDz=-0.7847247379510858
+FLEX_COLUMN_MOTION t=15 blocks=24000 hole=false hitDz=1 sweepDz=-0.7873946185706506
+FLEX_COLUMN_MOTION t=20 blocks=24000 hole=false hitDz=1 sweepDz=-0.790770415858447
+FLEX_COLUMN_MOTION t=25 blocks=24000 hole=false hitDz=1 sweepDz=-0.7948855666877086
+FLEX_COLUMN_MOTION t=30 blocks=24000 hole=false hitDz=1 sweepDz=-0.79944885725111
+FLEX_COLUMN_MOTION t=35 blocks=24000 hole=false hitDz=1 sweepDz=-0.8040184120190657
+FLEX_COLUMN_MOTION t=40 blocks=24000 hole=false hitDz=1 sweepDz=-0.8085594451753613
+FLEX_COLUMN_MOTION t=45 blocks=24000 hole=false hitDz=1 sweepDz=-0.8125413556929937
+FLEX_COLUMN_MOTION t=50 blocks=24000 hole=false hitDz=1 sweepDz=-0.8158433282753172
+FLEX_COLUMN_MOTION t=55 blocks=24000 hole=false hitDz=1 sweepDz=-0.8182615618304472
+FLEX_COLUMN_MOTION t=60 blocks=24000 hole=false hitDz=1 sweepDz=-0.8196637250372087
+FLEX_COLUMN_MOTION t=65 blocks=24000 hole=false hitDz=1 sweepDz=-0.8182084572792419
+FLEX_COLUMN_MOTION t=70 blocks=24000 hole=false hitDz=1 sweepDz=-0.8158189240236076
+FLEX_COLUMN_MOTION t=75 blocks=24000 hole=false hitDz=1 sweepDz=-0.8124487958048365
+FLEX_COLUMN_MOTION t=80 blocks=24000 hole=false hitDz=1 sweepDz=-0.8083961452386017
+FLEX_COLUMN_MOTION t=85 blocks=24000 hole=false hitDz=1 sweepDz=-0.8038751892543146
+FLEX_COLUMN_MOTION t=90 blocks=24000 hole=false hitDz=1 sweepDz=-0.7992650214355961
+FLEX_COLUMN_MOTION t=95 blocks=24000 hole=false hitDz=1 sweepDz=-0.7947482681276421
+FLEX_COLUMN_MOTION t=100 blocks=24000 hole=false hitDz=1 sweepDz=-0.7907177364886424
+FLEX_COLUMN_MOTION t=105 blocks=24000 hole=false hitDz=1 sweepDz=-0.7874166356234786
+FLEX_COLUMN_MOTION t=110 blocks=24000 hole=false hitDz=1 sweepDz=-0.7848219972653321
+FLEX_COLUMN_MOTION t=115 blocks=24000 hole=false hitDz=1 sweepDz=-0.7832125482656043
+FLEX_COLUMN_MOTION t=120 blocks=24000 hole=false hitDz=1 sweepDz=-0.7826760254215475
+FLEX_COLUMN_MOTION t=125 blocks=24000 hole=false hitDz=1 sweepDz=-0.7832431751201789
+FLEX_COLUMN_MOTION t=130 blocks=24000 hole=false hitDz=1 sweepDz=-0.7848304583532277
+FLEX_COLUMN_VIEW y=-1476 move=false blocks=24000 draw=-1500..-1413 cached=832 triangles=2832 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-1348 move=false blocks=24000 draw=-1412..-1285 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-1220 move=false blocks=24000 draw=-1284..-1157 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-1092 move=false blocks=24000 draw=-1156..-1029 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-964 move=false blocks=24000 draw=-1028..-901 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-836 move=false blocks=24000 draw=-900..-773 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-708 move=false blocks=24000 draw=-772..-645 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-580 move=false blocks=24000 draw=-644..-517 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-452 move=false blocks=24000 draw=-516..-389 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-324 move=false blocks=24000 draw=-388..-261 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-196 move=false blocks=24000 draw=-260..-133 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-68 move=false blocks=24000 draw=-132..-5 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=60 move=false blocks=24000 draw=-4..123 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=188 move=false blocks=24000 draw=124..251 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=316 move=false blocks=24000 draw=252..379 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=444 move=false blocks=24000 draw=380..507 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=572 move=false blocks=24000 draw=508..635 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=700 move=false blocks=24000 draw=636..763 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=828 move=false blocks=24000 draw=764..891 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=956 move=false blocks=24000 draw=892..1019 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1084 move=false blocks=24000 draw=1020..1147 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1212 move=false blocks=24000 draw=1148..1275 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1340 move=false blocks=24000 draw=1276..1403 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1468 move=false blocks=24000 draw=1404..1499 cached=896 triangles=3088 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1499 move=false blocks=24000 draw=1435..1499 cached=648 triangles=2096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=-1500 move=false blocks=24000 draw=-1500..-1437 cached=640 triangles=2064 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=1499 move=false blocks=24000 draw=1435..1499 cached=648 triangles=2096 hole=false hitDz=1
+FLEX_COLUMN_VIEW y=750 move=true blocks=24000 draw=686..813 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_MOTION t=0 blocks=24000 hole=false hitDz=1 sweepDz=-0.782555429104359
+FLEX_COLUMN_VIEW y=0 move=true blocks=24000 draw=-64..63 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_MOTION t=5 blocks=24000 hole=false hitDz=1 sweepDz=-0.7832268401374725
+FLEX_COLUMN_MOTION t=10 blocks=24000 hole=false hitDz=1 sweepDz=-0.7848540784256595
+FLEX_COLUMN_MOTION t=15 blocks=24000 hole=false hitDz=1 sweepDz=-0.7875426314158913
+FLEX_COLUMN_MOTION t=20 blocks=24000 hole=false hitDz=1 sweepDz=-0.7909686228718771
+FLEX_COLUMN_MOTION t=25 blocks=24000 hole=false hitDz=1 sweepDz=-0.7950764788234217
+FLEX_COLUMN_MOTION t=30 blocks=24000 hole=false hitDz=1 sweepDz=-0.7994304413925248
+FLEX_COLUMN_MOTION t=35 blocks=24000 hole=false hitDz=1 sweepDz=-0.8043306347205648
+FLEX_COLUMN_MOTION t=40 blocks=24000 hole=false hitDz=1 sweepDz=-0.808901447271928
+FLEX_COLUMN_MOTION t=45 blocks=24000 hole=false hitDz=1 sweepDz=-0.8125562565524334
+FLEX_COLUMN_MOTION t=50 blocks=24000 hole=false hitDz=1 sweepDz=-0.8159711199760276
+FLEX_COLUMN_MOTION t=55 blocks=24000 hole=false hitDz=1 sweepDz=-0.8182771070970327
+FLEX_COLUMN_MOTION t=60 blocks=24000 hole=false hitDz=1 sweepDz=-0.8196568400579336
+FLEX_COLUMN_MOTION t=65 blocks=24000 hole=false hitDz=1 sweepDz=-0.8182005474182827
+FLEX_COLUMN_MOTION t=70 blocks=24000 hole=false hitDz=1 sweepDz=-0.8156302288331663
+FLEX_COLUMN_MOTION t=75 blocks=24000 hole=false hitDz=1 sweepDz=-0.8123440476778216
+FLEX_COLUMN_MOTION t=80 blocks=24000 hole=false hitDz=1 sweepDz=-0.808292864011178
+FLEX_COLUMN_MOTION t=85 blocks=24000 hole=false hitDz=1 sweepDz=-0.8039118821933711
+FLEX_COLUMN_MOTION t=90 blocks=24000 hole=false hitDz=1 sweepDz=-0.7989902273593037
+FLEX_COLUMN_MOTION t=95 blocks=24000 hole=false hitDz=1 sweepDz=-0.7946452837188063
+FLEX_COLUMN_MOTION t=100 blocks=24000 hole=false hitDz=1 sweepDz=-0.7905529928344004
+FLEX_COLUMN_MOTION t=105 blocks=24000 hole=false hitDz=1 sweepDz=-0.7873924018136313
+FLEX_COLUMN_MOTION t=110 blocks=24000 hole=false hitDz=1 sweepDz=-0.7846887876032653
+FLEX_COLUMN_MOTION t=115 blocks=24000 hole=false hitDz=1 sweepDz=-0.7831744044065658
+FLEX_COLUMN_MOTION t=120 blocks=24000 hole=false hitDz=1 sweepDz=-0.7826760254884935
+FLEX_COLUMN_MOTION t=125 blocks=24000 hole=false hitDz=1 sweepDz=-0.7832655627035732
+FLEX_COLUMN_MOTION t=130 blocks=24000 hole=false hitDz=1 sweepDz=-0.784976668042165
+FLEX_COLUMN_MOTION t=135 blocks=24000 hole=false hitDz=1 sweepDz=-0.7874530917722398
+FLEX_COLUMN_MOTION t=140 blocks=24000 hole=false hitDz=1 sweepDz=-0.7911274373071135
+FLEX_COLUMN_MOTION t=0 blocks=24000 hole=false hitDz=1 sweepDz=-0.782555429104359
+FLEX_COLUMN_VIEW y=0 move=false blocks=24000 draw=-64..63 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_BEGIN action=cut x=48 z=32 y=-1500..1499
+FLEX_COLUMN_OK action=cut blocks=23999 plate=20811 vein=3000 node=188 hole=true tickets=4 ticks=1 slices=0 hash=7117fff8
+FLEX_COLUMN_MOTION t=0 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_VIEW y=0 move=false blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_MOTION t=0 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_VIEW y=0 move=true blocks=23999 draw=-64..63 cached=1279 triangles=4100 hole=true hitDz=-1
+FLEX_COLUMN_MOTION t=5 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=10 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=15 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=20 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=25 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=30 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=35 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=40 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=45 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=50 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=55 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=60 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=65 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=70 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=75 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=80 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=85 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=90 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=95 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=100 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=105 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=110 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=115 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_MOTION t=120 blocks=23999 hole=true hitDz=-1 sweepDz=-2.35
+FLEX_COLUMN_BEGIN action=patch x=48 z=32 y=-1500..1499
+FLEX_COLUMN_OK action=patch blocks=24000 plate=20812 vein=3000 node=188 hole=false tickets=4 ticks=1 slices=0 hash=e14b2179
+FLEX_COLUMN_MOTION t=0 blocks=24000 hole=false hitDz=1 sweepDz=-0.782555429104359
+FLEX_COLUMN_VIEW y=0 move=true blocks=24000 draw=-64..63 cached=1280 triangles=4096 hole=false hitDz=1
+FLEX_COLUMN_MOTION t=5 blocks=24000 hole=false hitDz=1 sweepDz=-0.7831383118413342
+FLEX_COLUMN_MOTION t=10 blocks=24000 hole=false hitDz=1 sweepDz=-0.7847332543713383
+FLEX_COLUMN_MOTION t=15 blocks=24000 hole=false hitDz=1 sweepDz=-0.7873457156504959
+FLEX_COLUMN_MOTION t=20 blocks=24000 hole=false hitDz=1 sweepDz=-0.7909533148421883
+FLEX_COLUMN_MOTION t=25 blocks=24000 hole=false hitDz=1 sweepDz=-0.7948855749462651
+FLEX_COLUMN_MOTION t=30 blocks=24000 hole=false hitDz=1 sweepDz=-0.7993383522857513
+FLEX_COLUMN_MOTION t=35 blocks=24000 hole=false hitDz=1 sweepDz=-0.8041103266367768
+FLEX_COLUMN_MOTION t=40 blocks=24000 hole=false hitDz=1 sweepDz=-0.8092235908282515
+FLEX_COLUMN_MOTION t=45 blocks=24000 hole=false hitDz=1 sweepDz=-0.8124816715977161
+FLEX_COLUMN_MOTION t=50 blocks=24000 hole=false hitDz=1 sweepDz=-0.816108495055301
+FLEX_COLUMN_MOTION t=55 blocks=24000 hole=false hitDz=1 sweepDz=-0.8182615648015581
+FLEX_COLUMN_MOTION t=60 blocks=24000 hole=false hitDz=1 sweepDz=-0.8196393161987419
+FLEX_COLUMN_MOTION t=65 blocks=24000 hole=false hitDz=1 sweepDz=-0.8182320768253755
+FLEX_COLUMN_VIEW y=-1500 move=false blocks=24000 draw=-1500..-1437 cached=640 triangles=2064 hole=false hitDz=1
+FLEX_COLUMN_RELEASE reason=command tickets=0
+ThreadedAnvilChunkStorage (height_probe): All chunks are saved

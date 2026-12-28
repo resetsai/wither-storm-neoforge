@@ -1,0 +1,67 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 140 160
+cam 13 6 22 0 0 0
+fov 53
+wait 60
+/columnprobe install
+wait 260
+/columnview 0 hold
+wait 42
+shot cvspan
+cam 2 0 6 0 0 0
+fov 49
+wait 23
+shot cvsolid
+/columnprobe cut
+wait 32
+shot cvhole
+cam .65 .38 4.65 0 0 1.1
+fov 48
+wait 25
+shot cvhole2
+/columnview 1 hold
+wait 26
+shot cvshift
+/columnview 0 hold
+wait 23
+shot cvreturn
+cam 13.5 9 10 0 1 0
+fov 61
+/columnview -1500 hold
+wait 32
+shot cvlower
+cam 9.5 7 11 0 -3 0
+/columnview 1499 hold
+wait 32
+shot cvupper
+cam 12.5 12 3 0 0 0
+fov 58
+/columnview 750 move
+wait 32
+shot cvhalfA
+wait 76
+shot cvhalfB
+cam 5 4 17 0 0 0
+/columnview 0 move
+wait 24
+shot cvmove1
+wait 98
+shot cvmove2
+/columnview -64 hold
+wait 18
+/columnview 64 hold
+wait 18
+/columnview 0 hold
+cam 2 0 6 0 0 0
+fov 49
+wait 18
+shot cvcutclose
+/columnprobe release
+wait 20
+quit
