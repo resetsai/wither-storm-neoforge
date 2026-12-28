@@ -1,0 +1,8 @@
+# gate-base
+GATE_BASE opened=true off=true playerOverlap=true guard=玩家占用
+# gtjoined11
+GATE_EDGES hinge=held reversal=ok wake=held/closed world=open/closed
+GATE_CROSS iron=false plate=false first=14 padOff=0 held=33 closed=89 yaw=15.289716631708602 veto=3 drop=1
+GATE_CROSS iron=true plate=true first=26 padOff=46 held=25 closed=84 yaw=15.288051922330066 veto=2 drop=1
+GATE_CROSS iron=false plate=true first=26 padOff=46 held=25 closed=84 yaw=15.289358249151102 veto=3 drop=1
+All 109 required tests passed :)

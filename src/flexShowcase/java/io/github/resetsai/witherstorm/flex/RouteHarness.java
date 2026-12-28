@@ -101,6 +101,26 @@ public final class RouteHarness {
                 var pad = rig.origin().offset(7,1,3);
                 var plate = grid.getBlockState(pad);
                 var bulb = grid.getBlockState(pad.east());
+                if (bulb.is(Blocks.IRON_DOOR) || bulb.is(Blocks.OAK_DOOR)) {
+                    var local = new BlockPos(8,1,3);
+                    var upper = grid.getBlockState(pad.east().above());
+                    var expected = bulb.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+                    var body = p.getBoundingBox();
+                    var surface = new SurfaceMotion(rig.projected());
+                    var support = surface.supportAtCentre(body,.06,.06);
+                    var point = support == null ? null : support.local();
+                    LogUtils.getLogger().info("FLEX_GATE step={} v={} clientV={} pair={} replicated={} feet={} "
+                                    +"occupied={} intersect={} blocked={} doors={} survival={} grid={}",
+                            n,rig.version(),view == null ? -1 : view.version,upper==expected,
+                            view != null && rig.id().equals(view.id) && view.grid.cells.getBlockState(local)==bulb
+                                    && view.grid.cells.getBlockState(local.above())==upper,
+                            point,DoorSafety.occupied(rig,server.overworld(),local,bulb,false),
+                            surface.intersects(body.deflate(.005)),rig.obstacle(),
+                            p.getInventory().countItem(bulb.getBlock().asItem()),
+                            p.gameMode.getGameModeForPlayer()==net.minecraft.world.level.GameType.SURVIVAL,
+                            grid.dimension().location());
+                }
                 if (plate.is(Blocks.STONE_PRESSURE_PLATE) || bulb.is(Blocks.REDSTONE_LAMP))
                     LogUtils.getLogger().info("FLEX_PAD step={} plate={} next={} base={} strength={} held={}",
                             n,plate,bulb,grid.getBlockState(pad.below()),grid.getBestNeighborSignal(pad.east()),

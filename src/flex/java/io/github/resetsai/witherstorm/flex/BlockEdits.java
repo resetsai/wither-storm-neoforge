@@ -35,7 +35,7 @@ final class BlockEdits {
             Blocks.REDSTONE_WALL_TORCH,Blocks.HOPPER,Blocks.CHEST,Blocks.POLISHED_DEEPSLATE,Blocks.AMETHYST_BLOCK,
             Blocks.PURPUR_BLOCK,Blocks.SEA_LANTERN,Blocks.CRYING_OBSIDIAN,Blocks.DEEPSLATE,Blocks.OBSIDIAN,
             Blocks.POLISHED_BLACKSTONE_BRICKS,Blocks.CHISELED_POLISHED_BLACKSTONE,Blocks.DEEPSLATE_BRICKS,
-            Blocks.DEEPSLATE_TILES,Blocks.PISTON,Blocks.STICKY_PISTON,Blocks.OAK_DOOR,Blocks.FURNACE,
+            Blocks.DEEPSLATE_TILES,Blocks.PISTON,Blocks.STICKY_PISTON,Blocks.OAK_DOOR,Blocks.IRON_DOOR,Blocks.FURNACE,
             Blocks.STONE_PRESSURE_PLATE);
 
     static boolean ordinary(Block block) {
@@ -50,7 +50,8 @@ final class BlockEdits {
         var grid = ctx.grid();
         var item = player.getItemInHand(hand);
         if (item.isEmpty() || !(item.getItem() instanceof BlockItem blockItem)
-                || blockItem.getClass() != BlockItem.class && !(item.is(Items.OAK_DOOR) && blockItem instanceof DoubleHighBlockItem)
+                || blockItem.getClass() != BlockItem.class && !((item.is(Items.OAK_DOOR) || item.is(Items.IRON_DOOR))
+                    && blockItem instanceof DoubleHighBlockItem)
                 || !item.isComponentsPatchEmpty() || !item.isItemEnabled(grid.enabledFeatures())
                 || !supported(blockItem.getBlock()) && !RailPlacement.supported(blockItem.getBlock())) return false;
         var input = new LocalPlacement(player,grid,hand,ctx.localHit(hit),ctx.rig().projected().map,hit.pos());
@@ -116,7 +117,7 @@ final class BlockEdits {
             if (moved instanceof ItemEntity item) drops += item.getItem().getCount();
         }
         ctx.rig().growth.protect(hit.pos());
-        if (state.is(Blocks.OAK_DOOR)) ctx.rig().growth.protect(PairedAccess.doorPartner(hit.pos(),state));
+        if (DoorSafety.supported(state)) ctx.rig().growth.protect(PairedAccess.doorPartner(hit.pos(),state));
         ctx.rig().setDirty();
         ctx.world().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,state),
                 contact.x,contact.y,contact.z,16,.22,.22,.22,.06);

@@ -1,0 +1,68 @@
+# gate-client-2
+[showcase] creating Showcase-51dc394c-eae6-488f-b086-1fa828c71085
+[showcase] 11 /flex build 80 118 160
+FLEX_WAKE id=9f697a6b-5c55-4c66-abe9-ad029806d533 origin=12, 110, 0 pose=0 tickets=2 wait=71 mass=112/76/46 controls=3
+FLEX_AUDIT step=1 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=115 angle=-0.0 player=Dev feet=(104.0, 131.37999999523163, 187.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 16 feet 86.38 119.06 163.58 -90 21
+FLEX_AUDIT step=2 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=370 angle=-0.0 player=Dev feet=(86.37999983958741, 118.99919130649131, 163.58) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 0, 3
+[showcase] INSPECT at=(86.37999983958741, 118.99919130649131, 163.58) pos=88, 119, 163 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:iron_door/0 1=1 minecraft:stone_pressure_plate/0
+[showcase] 27 use
+FLEX_PLACE v=381 local=8, 1, 3 item=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=false,powered=false] remaining=0
+FLEX_GATE step=3 v=427 clientV=426 pair=true replicated=true feet=(6.379892119549149, 0.9999999999999847, 3.580009000000018) occupied=false intersect=false blocked=null doors=0 survival=true grid=witherstorm:workshop
+FLEX_AUDIT step=3 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=427 angle=-0.0 player=Dev feet=(86.38000178814652, 118.99916885880401, 163.58) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 0, 3
+[showcase] 33 use
+FLEX_PLACE v=427 local=7, 1, 3 item=Block{minecraft:stone_pressure_plate}[powered=false] remaining=0
+FLEX_GATE step=4 v=451 clientV=450 pair=true replicated=true feet=(6.379892336243849, 0.9999999999999898, 3.580009000000018) occupied=false intersect=false blocked=null doors=0 survival=true grid=witherstorm:workshop
+FLEX_PAD step=4 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=false,powered=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=4 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=451 angle=-0.0 player=Dev feet=(86.38000258102095, 118.99916965663013, 163.58) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 1, 3
+[showcase] INSPECT at=(86.38000258102095, 118.99916965663013, 163.58) pos=88, 119, 163 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv=
+[showcase] 39 shot gate1built
+[showcase] 43 walkEast 86.99 40
+[showcase] TRACE tick=20 forward=true ct=852 cx=87.00689955291456 cy=118.99904063709755 cz=163.5821234026173 cg=true climbC=false st=851 sx=86.81022761037732 sy=118.99908091724947 sz=163.58157845871364 sg=true climbS=false
+FLEX_GATE step=5 v=533 clientV=533 pair=true replicated=true feet=(7.237042932146938, 0.999999999999992, 3.5821324026173045) occupied=false intersect=false blocked=null doors=0 survival=true grid=witherstorm:workshop
+FLEX_PAD step=5 plate=Block{minecraft:stone_pressure_plate}[powered=true] next=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=true,powered=true] base=Block{minecraft:deepslate_tiles} strength=15 held=0
+FLEX_AUDIT step=5 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=533 angle=-0.0 player=Dev feet=(87.23715892038855, 118.99899611685186, 163.5821234026173) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 48 shot gate2pressed
+[showcase] 51 /flex bend 16
+[showcase] 52 walkEast 87.90 40
+FLEX_BLOCKED id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=577 reason=等待乘员同步 at=(80.00000098042256, 118.50034721106687, 163.00180663858382)
+[showcase] TRACE tick=92 forward=true ct=923 cx=87.89152788345947 cy=118.99892741655403 cz=163.36824417249545 cg=true climbC=false st=924 sx=87.89152788345947 sy=118.99892741655403 sz=163.36824417249545 sg=true climbS=false
+FLEX_CLEAR id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=579
+FLEX_BLOCKED id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=589 reason=等待乘员同步 at=(79.99998619711188, 118.50034548440956, 163.00179017257847)
+FLEX_CLEAR id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=593
+FLEX_BLOCKED id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=594 reason=等待乘员同步 at=(79.99999311616861, 118.5003442051611, 163.00091406900006)
+FLEX_GATE step=6 v=597 clientV=597 pair=true replicated=true feet=(8.29205705644195, 1.0000000000000002, 3.6686259516326047) occupied=true intersect=false blocked=等待乘员同步 doors=0 survival=true grid=witherstorm:workshop
+FLEX_PAD step=6 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=true,powered=true] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=6 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=597 angle=14.845556321712213 player=Dev feet=(88.36857772980012, 118.99883539902355, 162.91370465262125) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_CLEAR id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=597
+FLEX_GATE step=7 v=646 clientV=646 pair=true replicated=true feet=(8.303754221420148, 1.0000000000000082, 3.6117738764961436) occupied=true intersect=false blocked=null doors=0 survival=true grid=witherstorm:workshop
+FLEX_PAD step=7 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=true,powered=true] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=7 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=646 angle=15.999869455441342 player=Dev feet=(88.37198048760206, 118.99881640594865, 162.79741958003407) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_GATE step=8 v=671 clientV=670 pair=true replicated=true feet=(8.303754221408065, 1.0000000000000049, 3.6117738768727405) occupied=true intersect=false blocked=null doors=0 survival=true grid=witherstorm:workshop
+FLEX_PAD step=8 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=true,powered=true] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=8 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=671 angle=15.999869455442022 player=Dev feet=(88.37198048760206, 118.99881640594865, 162.79741958003407) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 60 shot gate3held
+FLEX_GATE step=9 v=697 clientV=696 pair=true replicated=true feet=(8.303754221474543, 0.9999999999999972, 3.611773875305297) occupied=true intersect=false blocked=null doors=0 survival=true grid=witherstorm:workshop
+FLEX_PAD step=9 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=true,powered=true] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=9 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=697 angle=15.999869455441805 player=Dev feet=(88.37198048760206, 118.99881640594865, 162.79741958003407) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=7, 1, 3
+[showcase] 64 shot gate4plate
+[showcase] 67 walkEast 89.34 50
+[showcase] TRACE tick=236 forward=true ct=1066 cx=88.61528896910292 cy=118.99874503654976 cz=162.7421453952359 cg=true climbC=false st=1067 sx=88.37198048760206 sy=118.99881640594865 sz=162.79741958003407 sg=true climbS=false
+[showcase] TRACE tick=240 forward=true ct=1070 cx=89.3885047932791 cy=118.99851593669835 cz=162.56646371293562 cg=true climbC=false st=1072 sx=89.3885047932791 sy=118.99851593669835 sz=162.56646371293562 sg=true climbS=false
+FLEX_GATE step=10 v=764 clientV=764 pair=true replicated=true feet=(9.571011789813168, 0.9999999999999893, 3.5958010258222477) occupied=false intersect=false blocked=null doors=0 survival=true grid=witherstorm:workshop
+FLEX_PAD step=10 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=false,powered=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=10 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=764 angle=15.999869455442578 player=Dev feet=(89.62841565451507, 118.99844305670123, 162.51543737637724) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] INSPECT at=(89.62841565451507, 118.99844305670123, 162.51543737637724) pos=88, 119, 163 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv=
+FLEX_GATE step=11 v=803 clientV=802 pair=true replicated=true feet=(9.571011789772546, 1.0000000000000013, 3.5958010261996494) occupied=false intersect=false blocked=null doors=0 survival=true grid=witherstorm:workshop
+FLEX_PAD step=11 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=false,powered=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=11 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=803 angle=15.999869455442022 player=Dev feet=(89.62841565451507, 118.99844305670123, 162.51543737637724) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 75 shot gate5reset
+[showcase] 80 walkEast 90.36 45
+[showcase] TRACE tick=24 forward=true ct=1383 cx=90.23950467547371 cy=118.99825353623247 cz=162.3755023279727 cg=true climbC=false st=1378 sx=90.23950467547371 sy=118.99825353623247 sz=162.3755023279727 sg=true climbS=false
+FLEX_GATE step=12 v=1099 clientV=1098 pair=true replicated=true feet=(10.628260830884164, 0.9999999999999906, 3.6097806432739934) occupied=false intersect=false blocked=null doors=0 survival=true grid=witherstorm:workshop
+FLEX_PAD step=12 plate=Block{minecraft:stone_pressure_plate}[powered=false] next=Block{minecraft:iron_door}[facing=east,half=lower,hinge=left,open=false,powered=false] base=Block{minecraft:deepslate_tiles} strength=0 held=0
+FLEX_AUDIT step=12 id=9f697a6b-5c55-4c66-abe9-ad029806d533 v=1099 angle=15.999869455441681 player=Dev feet=(90.67410033737646, 118.99811404601603, 162.27942226258224) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=8, 1, 3
+[showcase] 87 shot gate6deck
+[showcase] 89 quit
+ThreadedAnvilChunkStorage: All dimensions are saved
+BUILD SUCCESSFUL in 2m 11s

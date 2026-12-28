@@ -28,6 +28,7 @@ final class FlexRig extends SavedData {
     private final BlockPos origin;
     private final Observers observers = new Observers();
     private final PlateContacts plates = new PlateContacts();
+    final DoorSafety doors = new DoorSafety();
     final Interactions actions = new Interactions();
     final Landings landings = new Landings();
     private long version;
@@ -321,6 +322,7 @@ final class FlexRig extends SavedData {
         grip.clear();
         actions.release();
         plates.release(this);
+        doors.release(this);
         observers.reset(this);
         pose = null;
         projected = null;
@@ -365,6 +367,7 @@ final class FlexRig extends SavedData {
             setDirty();
             LogUtils.getLogger().info("FLEX_INSTALL id={} dim={} origin={}", id, grid.dimension().location(), origin.toShortString());
         }
+        doors.tick(this,grid);
         plates.tick(this,world,grid);
         var previous = projected == null ? null : projected.cells;
         var current = CellGrid.capture(grid, origin, previous, arm);

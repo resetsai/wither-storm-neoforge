@@ -39,6 +39,7 @@ final class PairedAccess {
         if (ctx.grid().getBlockState(ctx.address(local)) != state || ctx.grid().getBlockState(ctx.address(other)) != partner
                 || ctx.rig().projected().cells.getBlockState(other) != partner
                 || !visible(ctx, local, other, hit.local().add(0, lower ? 1 : -1, 0), true)) return false;
+        if (DoorSafety.occupied(ctx.rig(),ctx.world(),local,state,!state.getValue(DoorBlock.OPEN))) return false;
         // One vanilla use updates the other half, emits game events and preserves redstone behaviour.
         boolean used = state.useWithoutItem(ctx.grid(), ctx.player(), ctx.localHit(hit)).consumesAction();
         if (used) LogUtils.getLogger().debug("FLEX_DOOR v={} local={} open={}", ctx.rig().version(),
@@ -51,7 +52,7 @@ final class PairedAccess {
     }
 
     static boolean canBreak(VolumeAccess ctx, ProjectedGrid.Hit hit, BlockState state) {
-        boolean door = state.is(Blocks.OAK_DOOR);
+        boolean door = DoorSafety.supported(state);
         if (!door && !(state.is(Blocks.CHEST) && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE)) return true;
         var local = hit.pos();
         var other = door ? doorPartner(local, state) : local.relative(ChestBlock.getConnectedDirection(state));

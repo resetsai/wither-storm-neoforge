@@ -30,7 +30,7 @@ final class MechanismPlacement {
     }
 
     private static Extra partner(VolumeAccess ctx, BlockPos local, BlockState state) {
-        boolean door = state.is(Blocks.OAK_DOOR);
+        boolean door = DoorSafety.supported(state);
         var p = door ? local.above() : local.relative(ChestBlock.getConnectedDirection(state));
         if (!ctx.permits(p, VolumeActionEvent.Operation.PLACE) || !ctx.live()) return null;
         var eye = ctx.player().getEyePosition();
@@ -58,7 +58,7 @@ final class MechanismPlacement {
         var player = ctx.player();
         var item = player.getItemInHand(hand);
         int count = item.getCount();
-        boolean paired = next.is(Blocks.OAK_DOOR) || next.is(Blocks.CHEST) && next.getValue(ChestBlock.TYPE) != ChestType.SINGLE;
+        boolean paired = DoorSafety.supported(next) || next.is(Blocks.CHEST) && next.getValue(ChestBlock.TYPE) != ChestType.SINGLE;
         var other = paired ? partner(ctx, local, next) : null;
         if (paired && other == null || !ctx.live() || player.getItemInHand(hand) != item
                 || !grid.isEmptyBlock(at) || grid.getBlockEntity(at) != null
@@ -107,7 +107,7 @@ final class MechanismPlacement {
         }
         var old = changes.getFirst().getState();
         // Both door halves already exist. Calling DoorBlock.setPlacedBy would write the upper half twice.
-        if (!next.is(Blocks.OAK_DOOR)) next.getBlock().setPlacedBy(grid, at, next, player, item);
+        if (!DoorSafety.supported(next)) next.getBlock().setPlacedBy(grid, at, next, player, item);
         next.onPlace(grid, at, old, false);
         grid.markAndNotifyBlock(at, grid.getChunkAt(at), old, next, Block.UPDATE_ALL, 512);
         if (paired) {

@@ -1,0 +1,89 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 118 160
+cam 24 15 27 6 1 3
+wait 60
+/flex build 80 118 160
+wait 180
+audit
+wait 180
+/gamemode survival
+feet 86.38 119.06 163.58 -90 21
+wait 20
+hud on
+fov 73
+/item replace entity @s hotbar.0 with minecraft:iron_door
+/item replace entity @s hotbar.1 with minecraft:stone_pressure_plate
+select 0
+track 8.5 .996 3.25
+wait 16
+audit
+inspect 88 119 163
+use
+wait 16
+select 1
+track 7.5 .996 3.42
+wait 14
+audit
+use
+wait 15
+audit
+inspect 88 119 163
+track 8.1 1.24 3.5
+wait 22
+shot gate1built
+trace on
+track 10.1 2.26 3.60
+wait 8
+walkEast 86.99 40
+wait 18
+audit
+track 8.65 1.65 3.25
+wait 12
+shot gate2pressed
+track 10.1 2.31 3.63
+wait 8
+/flex bend 16
+walkEast 87.90 40
+wait 6
+audit
+wait 47
+audit
+track 8.9 1.43 3.07
+wait 16
+audit
+shot gate3held
+track 7.5 1.03 3.5
+wait 12
+audit
+shot gate4plate
+track 11.6 2.23 3.64
+wait 12
+walkEast 89.34 50
+wait 30
+audit
+trace off
+track 8.13 1.74 3.50
+wait 21
+inspect 88 119 163
+audit
+shot gate5reset
+track off
+trace on
+track 11.6 2.26 3.64
+wait 12
+walkEast 90.36 45
+wait 14
+trace off
+fov 68
+track 6.8 1.65 3.1
+wait 24
+audit
+shot gate6deck
+track off
+quit
