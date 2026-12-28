@@ -22,8 +22,9 @@ public final class StormPatch {
     }
 
     /** The same 18 cubed clip covers face visibility, vertex binding and ambient occlusion. */
-    public static Bounds halo(Section section) {
-        var b=section.bounds();
+    public static Bounds halo(Section section) { return halo(section.bounds()); }
+
+    public static Bounds halo(Bounds b) {
         return new Bounds(b.x0()-1,b.y0()-1,b.z0()-1,b.x1()+1,b.y1()+1,b.z1()+1);
     }
 
@@ -33,10 +34,15 @@ public final class StormPatch {
 
     /** The window may be captured on the server thread and baked on a worker. */
     public static Summary bake(StormRig rig,StormEditsWindow view,Section section,VolumeSurface.Sink sink) {
-        if (rig.design().volume()!=view.volume() || !halo(section).equals(view.bounds()))
+        return bake(rig,view,section.bounds(),sink);
+    }
+
+    /** Exact native tile with a one-cell halo. Only these owners may be omitted from the parent mesh. */
+    public static Summary bake(StormRig rig,StormEditsWindow view,Bounds owners,VolumeSurface.Sink sink) {
+        if (rig.design().volume()!=view.volume() || !halo(owners).equals(view.bounds()))
             throw new IllegalArgumentException("Wrong volume or section window");
         if (!view.complete()) return new Summary(view.revision(),false,0,0,0);
-        return new StormPatch(rig,view,sink).emit(section.bounds());
+        return new StormPatch(rig,view,sink).emit(owners);
     }
 
     /** Use this same owner-specific binding for a future edited-cell spatial query. */

@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex.motion;
 
+import io.github.resetsai.witherstorm.flex.skin.StormPatch;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.util.Arrays;
@@ -37,13 +38,41 @@ public final class StormSpatial {
         return query(frame,min,max,true,MAX_REGIONS,MAX_CELLS);
     }
 
+    public static Result ray(StormFrame frame,Vector3dc from,Vector3dc to,StormSpatialOpening opening) {
+        return query(frame,from,to,false,MAX_REGIONS,MAX_CELLS,opening);
+    }
+
+    public static Result box(StormFrame frame,Vector3dc min,Vector3dc max,StormSpatialOpening opening) {
+        return query(frame,min,max,true,MAX_REGIONS,MAX_CELLS,opening);
+    }
+
+    /** Long line-of-sight test. The hand reach cap is unchanged. Query budgets still apply. */
+    public static Result beam(StormFrame frame,Vector3dc from,Vector3dc to) {
+        return beam(frame,from,to,null);
+    }
+
+    public static Result beam(StormFrame frame,Vector3dc from,Vector3dc to,StormSpatialOpening opening) {
+        return query(frame,from,to,false,MAX_REGIONS,MAX_CELLS,opening,6144.*128);
+    }
+
     // A caller sharing work across probes may reduce, never raise, the hard limits.
     static Result query(StormFrame frame,Vector3dc a,Vector3dc b,boolean box,int regions,int cells) {
+        return query(frame,a,b,box,regions,cells,null);
+    }
+
+    private static Result query(StormFrame frame,Vector3dc a,Vector3dc b,boolean box,int regions,int cells,
+                                StormSpatialOpening opening) {
+        return query(frame,a,b,box,regions,cells,opening,256);
+    }
+
+    private static Result query(StormFrame frame,Vector3dc a,Vector3dc b,boolean box,int regions,int cells,
+                                StormSpatialOpening opening,double reach) {
         if (frame==null || !valid(a) || !valid(b) || regions<0 || cells<0) return UNKNOWN;
         if (box) {
             for (int i=0;i<3;i++) if (b.get(i)<a.get(i) || b.get(i)-a.get(i)>64) return UNKNOWN;
-        } else if (a.distanceSquared(b)>256.*256) return UNKNOWN;
-        return new Query(frame,a,b,box).run(Math.min(regions,MAX_REGIONS),Math.min(cells,MAX_CELLS));
+        } else if (a.distanceSquared(b)>reach*reach) return UNKNOWN;
+        if (opening!=null && frame.rig().design().volume()!=opening.view.volume()) return UNKNOWN;
+        return new Query(frame,a,b,box,opening).run(Math.min(regions,MAX_REGIONS),Math.min(cells,MAX_CELLS));
     }
 
     private static boolean valid(Vector3dc p) {
@@ -59,6 +88,7 @@ public final class StormSpatial {
 
     private static final class Query {
         final StormFrame frame;
+        final StormSpatialOpening opening;
         final StormVolume volume;
         final StormSpatialBounds work;
         final PriorityQueue<Region> queue=new PriorityQueue<>(Comparator.comparingDouble(Region::entry));
@@ -78,8 +108,9 @@ public final class StormSpatial {
             return list;
         }
 
-        Query(StormFrame frame,Vector3dc a,Vector3dc b,boolean box) {
+        Query(StormFrame frame,Vector3dc a,Vector3dc b,boolean box,StormSpatialOpening opening) {
             this.frame=frame;
+            this.opening=opening!=null && opening.empty()?opening:null;
             volume=frame.rig().design().volume();
             work=new StormSpatialBounds(frame);
             this.box=box;
@@ -118,7 +149,7 @@ public final class StormSpatial {
                         volume.forGroup(r.group,p,this::occupied);
                     } else if (size==1) {
                         if (--cells<0) throw STOP;
-                        test(r);
+                        if (opening==null || x!=opening.x || y!=opening.y || z!=opening.z) test(r);
                         if (hit!=null && (box || hit.inside)) break;
                     } else {
                         int i=dx==size?(x+X)>>1:X,j=dx<size && dy==size?(y+Y)>>1:Y;
@@ -180,7 +211,9 @@ public final class StormSpatial {
 
         void project(Region r) {
             int g=r.group,x=r.bounds.x0(),y=r.bounds.y0(),z=r.bounds.z0();
-            if (g>=2) {
+            boolean adjacent=opening!=null && Math.abs(x-opening.x)<=1 && Math.abs(y-opening.y)<=1
+                    && Math.abs(z-opening.z)<=1;
+            if (g>=2 && !adjacent) {
                 Arrays.fill(common,g);
                 var halo=new Bounds(x-1,y-1,z-1,x+2,y+2,z+2);
                 volume.forEach(halo,(i,j,k,I,J,K,state,other)->{
@@ -195,7 +228,8 @@ public final class StormSpatial {
             for (int i=0;i<8;i++) {
                 int X=x+(i&1),Y=y+(i>>1&1),Z=z+(i>>2);
                 var point=corners[i].set(X,Y,Z);
-                if (g>=2) frame.deform(frame.rig().surface(g,common[i],X,Y,Z),point);
+                if (g>=2) frame.deform(adjacent?StormPatch.corner(frame.rig(),opening.view,g,X,Y,Z)
+                        :frame.rig().surface(g,common[i],X,Y,Z),point);
                 frame.transform(point);
                 if (!point.isFinite()) throw STOP;
             }
@@ -271,7 +305,7 @@ public final class StormSpatial {
             // can lose a grazing edge when both plane distances are tiny.
             double near=Math.fma(first,d1-d0,d0),far=Math.fma(last,d1-d0,d0);
             if (near>EPS && far>EPS || near<-EPS && far<-EPS) return null;
-            double t=Math.abs(d0-d1)<EPS ? first : Math.clamp(d0/(d0-d1),first,last);
+            double t=Math.abs(d0-d1)<EPS ? first : Math.max(first,Math.min(last,d0/(d0-d1)));
             return u.set(a).fma(t,delta);
         }
 
