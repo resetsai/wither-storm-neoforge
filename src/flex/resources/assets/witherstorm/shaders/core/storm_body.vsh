@@ -9,6 +9,10 @@ uniform mat4 ProjMat;
 uniform mat4 Frames[48];
 uniform mat4 Pigment[7];
 uniform vec4 Radiance;
+uniform vec4 Weather;
+uniform vec4 ShellRotation;
+out vec4 daylight;
+out vec2 bounce;
 
 out vec3 localPos;
 out vec3 toEye;
@@ -57,4 +61,31 @@ void main() {
     state=int(Color.r*255.0+.5);
     paint=Pigment[state/4][state%4];
     hot=family>=10 && family<16 ? Radiance[(family-10)/2]:0.0;
+    daylight=vec4(0.0);
+    bounce=vec2(0.0);
+    if (Weather.x>=0.0) {
+        // Absolute sky directions. The normal already includes the local bone rotation.
+        vec3 n=rotateBy(ShellRotation,skinNormal);
+        float key=max(0.0,dot(n,normalize(vec3(-.60,.82,.39))));
+        float edge=max(0.0,dot(n,normalize(vec3(.41,.19,-.82))));
+        // Large falloff over the gathering mass, with a warmer pool on the front-left.
+        float crown=smoothstep(-650.0,1200.0,p.y-.30*p.x);
+        float shelf=smoothstep(-600.0,950.0,p.z-.41*p.x);
+        daylight=vec4(key,edge,.5+.5*n.y,.61*crown+.39*shelf);
+        if (family>=10 && family<16) {
+            // Authored glass centres in model units. Re-project the *upper* eye with
+            // knot 1, even for the lower teeth which move on an independent hinge.
+            vec3 glass=family<12 ? vec3(-331,-239,933) :
+                    (family<14 ? vec3(26,-413,1010) : vec3(331,-293,948));
+            mat4 upper=Frames[1];
+            vec3 eye=rotateBy(upper[0],glass-upper[1].xyz)+upper[2].xyz;
+            vec3 delta=eye-p;
+            float radius2=dot(delta,delta);
+            float nearIris=1.0-smoothstep(361.0,10404.0,radius2);
+            float facing=max(0.0,dot(delta,skinNormal)*inversesqrt(max(1.0,radius2)));
+            bounce.x=nearIris*(.46+.54*facing);
+            bounce.y=smoothstep(18.0,73.0,glass.z-Position.z)
+                    *smoothstep(8.0,63.0,glass.y-Position.y);
+        }
+    }
 }
