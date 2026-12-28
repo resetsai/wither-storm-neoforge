@@ -63,3 +63,14 @@ Alex 本人可以在主世界输入以下指令。示例先恢复默认，再仅
 - 用相同 UUID 新建连接，保存整座风暴的 NBT，反序列化后重新走命令和目标判定。检查旧档、停机重生和改用另一风暴 UUID 的边界。全部通过。这里的 NBT 重读只验证数据往返。
 
 按仓库 JDK 21 和本地依赖说明运行 `./gradlew -Pflex -PsableLab runGameTestServer`，日志中的 `STORM_CONFIG commands, delegation, two pets, horse, NBT, reset and restart OK` 对应完整命令案例。
+
+### 真实存档冷重开
+
+另在独立集成服分两次启动验证，客户端使用 NeoForge 21.1.269、Sable 2.0.7、Sodium 0.8.15、Iris 1.8.14-beta.1 和 MakeUp Ultra Fast 9.6b，使用 STANDARD 面档。操作顺序如下。
+
+1. 运行 `/flex storm spawn 80 810 160 @s 1`，依次配置 `range 19`、`mode all`、`type deny minecraft:cow` 和 `player allow 12341234-5678-90ab-cdef-112233445566`。
+2. 在隔离靶场执行 `/flex storm rehearse 1 122 270 1340`。以逐刻原帧观察中头方弹出膛与火尾。第 72 刻发射，飞行 12 刻后弹心 Z=1332，首触 Z=1340，石靶仍在。撤销靶场临时区块票，直接退出游戏，未输入 `stop`。
+3. 用新 JVM 重开同一世界，先查 `/stormconfig status`。风暴 UUID、受托人 UUID、19 格、`all`、牛的拒绝项与玩家允许项逐项一致。`/flex storm status` 为 LIVE、IDLE、无拆取授权，未重发弹体。`/forceload query` 返回主世界无强载。
+4. 执行 `reset` 后保持受托人，恢复 `monsters`、96 格、两份空表。执行 `/flex storm stop` 后再次查询配置被拒。
+
+另一轮在真实活动生物上复查了中途变更名单、半径、离线管理者和宠物归属。参见[发射与临发撤销记录](flex-discharge.md)。
