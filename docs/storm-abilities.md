@@ -25,15 +25,27 @@
 
 ## 2　眼部牵引光束
 
+**定案。** 三眼长时间扫掠地表，各自搜索、短暂停留和收光，允许三束同时展开。背景吸引和真实碎块环流持续。轻微眼缘缺损只削弱对应区域，打穿眼芯或严重缺损才让该眼熄灭。修补到位才能复明。挡住眼睛前方与破坏眼睛本身应有不同后果。
+
+**地形按材质和连接判断。** 屋顶、墙体、地皮只是观察例子。不要查村庄、房屋或结构模板来决定是否掀起。光束从可见表面施力，将相连的一片真方块掀起，在升空中逐渐崩成小块。相同局部构造换到野外或玩家自建结构要有相同反应。普通砂土、木梁、砖石和高抗性材质分别做对照。同一材质另测悬挑、支撑、被其他材料锚住和中途被掏空。限制连通搜索，不能因为所有山体相连就把整个世界当作一片。
+
+**创造模式。** 光锥外圈可以自行飞出，中心比主动飞行强。保留转向、切换快捷栏、原版物品使用和搭建操作，各自仍受触及距离、目标、冷却和权限限制。试验用真实掩体遮住光路、用末影珍珠落到光外、接近后开挖眼芯。只按物品实际生效后的世界状态复核牵引。当前不做光束救人机制，末影人和其他生物采用通用受力，不增加反拆风暴的行为。
+
+### 剧情与接入
+
 [第一集传送门救援](https://www.gamepressure.com/minecraftstorymode/chapter-4-episode-1-the-order-of-the-stone/z080c5)有两个目标分别悬在光束中的画面。[第三集的合成](https://minecraft.wiki/w/Story_Mode:Formidi-bomb#History)说明人、工作台和材料共同升空时仍有行动机会。第四集可以[引末影人进入光束](https://www.gamepressure.com/minecraftstorymode/chapter-6-episode-4-a-block-and-a-hard-place/z58373)，并在[体内](https://minecraft.wiki/w/Story_Mode:Wither_Storm%27s_Insides#History)主动借光上升、伤眼脱离。
 
 [欣荣镇](https://minecraft.wiki/w/Story_Mode:Boom_Town#Gallery)和[红石尼亚](https://minecraft.wiki/w/Story_Mode:Redstonia#Gallery)属于不同选择。公开画面能看到光束展开程度不同，且触手能与光束协同。不能据此推算所有眼睛的固定占空比。
 
 可以复用[眼轴反解](flex-storm-aim.md)、[三眼光形](flex-storm-light.md)、[实格首碰](flex-storm-grip.md)与[局部连续开采实验](flex-beam-excavation.md)。这些结果各自有条件，光照覆盖范围本身不构成拆取授权。
 
+验收时从同一只眼睛的实际发光面出发，分别测单墙、门洞、墙后实体和两光束交叠。完整屋顶被掀走之前，不能先拉穿屋内目标。双束同时作用时同一格只能离开一次，原 ID、状态和适用数据随真实材料移动。按[拦截约定](decisions/0006-interception.md)取走其中一格后，原片失去这格，再检查分裂与剩余受力。破坏眼芯后独立停止该眼的力，确认悬空物体恢复后续的正常运动。其他眼和背景吸引不随之全部停摆。
+
 ## 3　巨颌咬合与吞噬
 
 [体内记录](https://minecraft.wiki/w/Story_Mode:Wither_Storm%27s_Insides#History)中有牙齿勾住目标的情节。第三集爆炸后有人获救，第四集体内仍有[受害者](https://minecraft.wiki/w/Story_Mode:Otis)。接触、被咬住、被吞入与死亡是可以分开的事件。原作没有提供对每种实体的统一结算表。
+
+**模型约束。** [三头源稿](../models/storm-v1/src/heads.py)在上颌深处填了厚颈，[调色板](../models/storm-v1/src/palette.py)里的 `void` 代表黑色混凝土。原稿静态中央头 X=26、Y=−477，沿 −Z 从 1010 到 845 为空气，844 到 784 连续 61 格黑色混凝土。可以用 [reader.py](../models/storm-v1/reader.py) 的 `state_at(26,-477,z)` 复查。这个截面没有直通内室的食道。镜头看进黑暗不能作为可通行的证据。
 
 ## 4　触手抽击、抓取与拆除
 
