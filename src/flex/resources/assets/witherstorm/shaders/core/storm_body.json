@@ -8,8 +8,6 @@
         {"name": "Frames", "type": "matrix4x4", "count": 768, "values": [0]},
         {"name": "Pigment", "type": "matrix4x4", "count": 112, "values": [0]},
         {"name": "Sprites", "type": "matrix4x4", "count": 112, "values": [0]},
-        {"name": "Weather", "type": "float", "count": 4, "values": [0.0, 0.6, 0.0, 1.0]},
-        {"name": "ShellRotation", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 1.0]},
         {"name": "Radiance", "type": "float", "count": 4, "values": [0]}
     ]
 }
