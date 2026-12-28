@@ -368,6 +368,9 @@ def sources():
         for path in (base / "resources").rglob("*"):
             if path.is_file():
                 resources[path.relative_to(base / "resources").as_posix()] = path.read_bytes()
+    # The playable profile carries the exact artist-supplied SVOL revision, never its previews or tools.
+    for name in ("volume.json", "blocks.svol.gz"):
+        resources["data/witherstorm/volumes/storm-v1/" + name] = (ROOT / "models/storm-v1/data" / name).read_bytes()
     return classes, resources
 
 

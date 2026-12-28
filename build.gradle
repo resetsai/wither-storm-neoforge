@@ -29,6 +29,12 @@ if (heightProbe) {
 if (flex) {
     sourceSets.main.java.srcDir("src/flex/java")
     sourceSets.main.resources.srcDir("src/flex/resources")
+    tasks.named("processResources") {
+        from("models/storm-v1/data") {
+            include "blocks.svol.gz", "volume.json"
+            into "data/witherstorm/volumes/storm-v1"
+        }
+    }
     if (lab) sourceSets.main.java.srcDir("src/flexTests/java")
     if (showcase) sourceSets.main.java.srcDir("src/flexShowcase/java")
 }

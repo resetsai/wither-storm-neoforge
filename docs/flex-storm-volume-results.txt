@@ -1,0 +1,42 @@
+SVOL_REJECT rejected=33 adjacent=accepted expired=accepted
+SVOL_LOAD run=0 elapsedMs=475.233 threadMs=397.925 heapDelta=26134800
+SVOL_LOAD run=1 elapsedMs=250.825 threadMs=248.930 heapDelta=25865424
+SVOL_LOAD run=2 elapsedMs=236.649 threadMs=234.446 heapDelta=25881560
+SVOL_LOAD run=3 elapsedMs=243.331 threadMs=241.559 heapDelta=25882784
+SVOL_LOAD run=4 elapsedMs=289.145 threadMs=286.766 heapDelta=25882224
+SVOL_LOAD run=5 elapsedMs=399.573 threadMs=353.820 heapDelta=25883000
+SVOL_SOURCE boxes=976066 blocks=4293537655 groups=21 paths=148 palette=26 obsidian=2149276487
+SVOL_SAMPLE eye points=36864 nonAir=25936 digest=ok
+SVOL_SAMPLE teeth points=74304 nonAir=28034 digest=ok
+SVOL_SAMPLE core points=17576 nonAir=8536 digest=ok
+SVOL_SAMPLE underside points=110592 nonAir=83667 digest=ok
+SVOL_SAMPLE attachment points=110592 nonAir=110592 digest=ok
+SVOL_QUERY run=0 points=500000 nsPerPoint=404.9 stateSum=197815 clips=10000 nsPerClip=2742.3 visits=8267 nonAir=4545185
+SVOL_QUERY run=1 points=500000 nsPerPoint=462.0 stateSum=197815 clips=10000 nsPerClip=822.5 visits=8267 nonAir=4545185
+SVOL_QUERY run=2 points=500000 nsPerPoint=439.2 stateSum=197815 clips=10000 nsPerClip=779.8 visits=8267 nonAir=4545185
+SVOL_QUERY run=3 points=500000 nsPerPoint=372.6 stateSum=197815 clips=10000 nsPerClip=601.1 visits=8267 nonAir=4545185
+SVOL_QUERY run=4 points=500000 nsPerPoint=341.3 stateSum=197815 clips=10000 nsPerClip=570.2 visits=8267 nonAir=4545185
+SVOL_QUERY run=5 points=500000 nsPerPoint=315.0 stateSum=197815 clips=10000 nsPerClip=597.2 visits=8267 nonAir=4545185
+SVOL_CONTACT 1 sanctum shell rectangles=12882 faces=3069324 static valid=true
+SVOL_CONTACT 2 arm_w shell rectangles=28929 faces=377082 maxS=0.072180731991 limit=0.09 at=Point[x=-681, y=-243, z=261] valid=true
+SVOL_CONTACT 3 arm_e shell rectangles=46164 faces=459954 maxS=0.063540210803 limit=0.08 at=Point[x=422, y=-441, z=459] valid=true
+SVOL_CONTACT 4 whip_1 shell rectangles=16163 faces=153803 maxS=0.112687133277 limit=0.14 at=Point[x=-110, y=-654, z=220] valid=true
+SVOL_CONTACT 5 whip_2 shell rectangles=18480 faces=161098 maxS=0.208256167597 limit=0.24 at=Point[x=-73, y=-746, z=-102] valid=true
+SVOL_CONTACT 6 whip_3 shell rectangles=15278 faces=156877 maxS=0.186385786459 limit=0.22 at=Point[x=-300, y=-598, z=-50] valid=true
+SVOL_CONTACT 7 whip_4 shell rectangles=29415 faces=219003 maxS=0.161443337395 limit=0.20 at=Point[x=48, y=-719, z=205] valid=true
+SVOL_CONTACT 8 whip_5 shell rectangles=21492 faces=180127 maxS=0.165608073942 limit=0.20 at=Point[x=352, y=-567, z=-252] valid=true
+SVOL_CONTACT 9 whip_6 shell rectangles=17753 faces=165505 maxS=0.115823774862 limit=0.15 at=Point[x=253, y=-670, z=260] valid=true
+SVOL_CONTACT 10 head_west shell rectangles=101336 faces=203894 maxZ=-264.664098655933 limit=-256.00 at=Point[x=-192, y=-121, z=706] valid=true
+SVOL_CONTACT 11 jaw_west head_west rectangles=4878 faces=10518 maxZ=-167.360956874915 limit=-161.00 at=Point[x=-281, y=-294, z=770] valid=true
+SVOL_CONTACT 12 head_middle shell rectangles=1197 faces=103976 maxZ=-309.000000000000 limit=-300.00 at=Point[x=131, y=-345, z=701] valid=true
+SVOL_CONTACT 13 jaw_middle head_middle rectangles=83 faces=11992 maxZ=-165.000000000000 limit=-160.00 at=Point[x=-63, y=-472, z=845] valid=true
+SVOL_CONTACT 14 head_east shell rectangles=107661 faces=259547 maxZ=-242.734888276164 limit=-236.00 at=Point[x=357, y=-210, z=697] valid=true
+SVOL_CONTACT 15 jaw_east head_east rectangles=3850 faces=10134 maxZ=-167.379512071587 limit=-161.00 at=Point[x=255, y=-340, z=791] valid=true
+SVOL_CONTACT 16 inner_01 sanctum rectangles=87 faces=6619 maxS=0.013778398864 limit=0.06 at=Point[x=-146, y=320, z=118] valid=true
+SVOL_CONTACT 17 inner_02 sanctum rectangles=57 faces=6045 maxS=0.010028613148 limit=0.06 at=Point[x=166, y=320, z=37] valid=true
+SVOL_CONTACT 18 inner_03 sanctum rectangles=117 faces=4001 maxS=0.056514504707 limit=0.10 at=Point[x=-146, y=320, z=-57] valid=true
+SVOL_CONTACT 19 inner_04 sanctum rectangles=67 faces=4205 maxS=0.044404332499 limit=0.09 at=Point[x=190, y=320, z=-89] valid=true
+SVOL_CONTACT 20 inner_05 sanctum rectangles=95 faces=4848 maxS=0.018218126428 limit=0.06 at=Point[x=37, y=320, z=-228] valid=true
+SVOL_CONTACT_SUM parentPairs=20 rectangles=425984 faces=5568552 corners=1703936 extraPairs=0 extraRectangles=0 extraFaces=0
+SVOL_PATH_BOUND rectangles=194097 splits=1290 patches=195387 maxDepth=7
+SVOL_LOWER_DIM parentEdgePairs=245750 parentPointPairs=62904 extraEdgePairs=0 extraPointPairs=0
