@@ -1,0 +1,13 @@
+# 1.21.1 21.1.269 Sable 2.0.7 · 生存客户端 989 格长臂 · 开启可选核心、开挖、拾回和原位修复。
+[System] [CHAT] efb679f0-b8f0-469f-8d16-b67581f343f4 · 工作区 12, 110, 0 · v1451 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）已接通
+[System] [CHAT] efb679f0-b8f0-469f-8d16-b67581f343f4 · 工作区 12, 110, 0 · v1512 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）已接通
+FLEX_AUDIT step=20 id=efb679f0-b8f0-469f-8d16-b67581f343f4 v=1570 angle=7.282097883343222 player=Dev feet=(96.47012746210861, 118.99933419410257, 162.10122464079228) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=16, 4, 4
+FLEX_BREAK v=1586 local=16, 4, 4 material=Block{witherstorm:pulse_node} drops=1 damage=1
+FLEX_AUDIT step=21 id=efb679f0-b8f0-469f-8d16-b67581f343f4 v=1656 angle=4.409752367563541 player=Dev feet=(96.48377832845318, 118.99946791169646, 162.26266126636926) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=16, 5, 4
+[System] [CHAT] efb679f0-b8f0-469f-8d16-b67581f343f4 · 工作区 12, 110, 0 · v1659 · 运行 · 4 张票 · 实测偏航 4.41° · 长度 100.0% · 0 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 受阻 动力核心缺失 · 质量 988，承重格 964，根部质量 988，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）停机，动力核心缺失
+[System] [CHAT] Found 1 matching item(s) on player Dev
+FLEX_AUDIT step=23 id=efb679f0-b8f0-469f-8d16-b67581f343f4 v=4244 angle=4.409752367563541 player=Dev feet=(96.48377832845318, 118.99946791169646, 162.26266126636926) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=16, 5, 4
+FLEX_PLACE v=4253 local=16, 4, 4 item=Block{witherstorm:pulse_node} remaining=0
+FLEX_AUDIT step=24 id=efb679f0-b8f0-469f-8d16-b67581f343f4 v=4287 angle=-4.558304451401835 player=Dev feet=(96.51152807950072, 118.99972331081011, 162.73500308310383) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=16, 4, 4
+[System] [CHAT] No items were found on player Dev
+[System] [CHAT] efb679f0-b8f0-469f-8d16-b67581f343f4 · 工作区 12, 110, 0 · v4292 · 运行 · 4 张票 · 实测偏航 -5.63° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）已接通
