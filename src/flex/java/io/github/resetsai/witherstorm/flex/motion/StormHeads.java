@@ -96,6 +96,60 @@ final class StormHeads {
         }
         eye+=.102*fix+.045*recheck;
 
+        // Accept an event immediately on the watching head. A supporting
+        // head responds on a delayed copy of the same event, even when
+        // the current one has ended. The paid axis takes precedence below.
+        double free=cue.beat()==Beat.IDLE ? 1:1-arc(age,0,34,duration(cue.beat())-34,duration(cue.beat()));
+        for (int layer=0;layer<2;layer++) {
+            var a=StormAttention.at(clock-(layer==0 ? 0 : centre?14:west?21:26));
+            boolean primary=i==a.lead();
+            if (primary!=(layer==0)) continue;
+            boolean close=centre || side==a.side();
+            double focus=free*a.focus(), response=free*a.reply();
+            double voice=primary ? 1 : close ? .58:.27;
+            double focusYaw=a.side()*(primary ? 15.6:close?9.8:4.7);
+            double listen=voice*focus;
+            double pitch=-9, mouth=.4, lean=-a.side()*5.4;
+            switch (a.act()) {
+                case REST -> {
+                    // Rest the cheek, not the whole rig. A small motion at
+                    // each mount lives through a long slow exhalation.
+                    listen=focus;
+                    focusYaw=side*6.8;
+                    pitch=centre?-9:-5;
+                    mouth=centre?.34:.13;
+                    lean=-side*1.1;
+                }
+                case INVESTIGATE -> { pitch=-15.3; mouth=primary?.94:.43; }
+                case HORIZON -> { pitch=primary?4.8:-2.3; mouth=primary?.32:.19; }
+                case RECHECK -> { pitch=-12; mouth=primary?.87:.42; lean=-lean; }
+                case HANDOFF -> { pitch=-8.2; mouth=primary?.81:.39; }
+                case SHELTER -> {
+                    listen=(primary?.48:.78)*focus;
+                    focusYaw=side*3.1;
+                    pitch=primary?-14:-9;
+                    mouth=centre?.31:.11;
+                }
+            }
+            double settle=.75*listen;
+            y=mix(y,focusYaw+1.6*wave(h,129,phase),settle);
+            p=mix(p,pitch+1.05*wave(h,168,.62),settle);
+            r=mix(r,lean,settle);
+            // The observing head cocks first and only then opens.
+            double open=a.act()==StormAttention.Act.REST ? settle : settle*(.33+.67*ease(a.time()/.34));
+            // On a low search, finish opening even after the initial
+            // turn has stopped. Independent yawns can still finish as well.
+            boolean pause=a.act()==StormAttention.Act.REST || a.act()==StormAttention.Act.SHELTER;
+            double retain=(pause?.47:.85)*ease((jaw-mouth)/.13);
+            jaw=mix(jaw,mouth,open*(1-retain));
+            double answer=response*(primary?.81:close?.56:.35);
+            y=mix(y,(a.act()==StormAttention.Act.HANDOFF?-11.6:2.1)*a.side(),answer);
+            p=mix(p,primary?-3.2:-11,answer);
+            r=mix(r,-lean*.60,answer);
+            jaw=mix(jaw,primary?.31:.64,.54*answer);
+            eye+=.035*listen;
+        }
+
         boolean lead=i==cue.lead();
         double offset=lead ? 0 : (i+3-cue.lead())%3==1 ? 8 : 15;
         double t=age-offset;

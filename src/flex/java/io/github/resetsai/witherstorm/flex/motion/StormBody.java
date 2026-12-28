@@ -46,6 +46,20 @@ record StormBody(double dx,double dy,double dz,double yaw,double pitch,double ro
         double a=1.38*wave(clock,317,.56)+.48*wave(clock,163,2.2)+.19*track.glance()+.04*(east-west);
         double b=1.07*Math.sin(phase-1.10)+.37*wave(clock,229,1.5)+.09*track.nod();
         double r=-1.42*wave(clock,317,-.4)+.38*wave(clock,191,1.2)+.055*(east-west)-.081*track.glance();
+        // A watch shifts the weight under the neck some time after the
+        // eyes turn. The back pressure changes sign at an exchange.
+        var watch=StormAttention.at(clock-28);
+        double incline=watch.focus()*switch (watch.act()) {
+            case REST -> .05;
+            case HORIZON -> .53;
+            case SHELTER -> -.29;
+            default -> 1;
+        };
+        double swivel=watch.side()*(incline-.80*watch.reply());
+        x+=3.8*swivel;
+        a+=.29*swivel;
+        b-=.13*incline;
+        r-=.19*swivel;
         // Retain the established hover path. Pivot only the added gesture about
         // the airborne centroid so the rotation itself cannot push the mass.
         var resting=pivot(0,0,0,a,b,r);

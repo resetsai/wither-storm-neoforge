@@ -62,11 +62,40 @@ final class ArmRoam {
         }
     }
 
+    // The limbs sample the same watch as the eyes, with heavier
+    // shoulders behind the shorter feelers. Positive values mean
+    // reach, negative values gather and stand by. No assigned target
+    // is affected: this is part of the unassigned resting pose.
+    private static double response(double time,int group) {
+        var a=StormAttention.at(time);
+        // Tick zero starts with the authored sweep, not the tail
+        // of a watch which nobody saw on the negative pre-roll.
+        if (a.index()<0) return 0;
+        boolean west=group==2 || group>=4 && group<=6;
+        boolean close=(a.side()<0)==west;
+        double swing=switch (a.act()) {
+            case REST -> -.86;
+            case INVESTIGATE -> close ? 1 : -.28;
+            case HORIZON -> close ? .45 : -.54;
+            case RECHECK -> close ? .89 : .15;
+            case HANDOFF -> close ? .79 : -.47;
+            case SHELTER -> -.72;
+        };
+        return swing*a.focus()+(close ? -.51:.83)*a.reply();
+    }
+
+    private static Brace notice(double clock,int group) {
+        double lead=clock-(group<4 ? 29:14+4*(group%3));
+        double lag=group<4 ? 39:25;
+        return new Brace(response(lead,group),response(lead-lag,group),response(lead-2*lag,group));
+    }
+
     // Swing the proximal cross-sections first. Integrate the delayed direction field out
     // from the real socket instead of rolling the permanently upturned rest hook over.
     private static void giant(ArmPath p,Vector3d[] points,StormScore.Pose pose) {
         double clock=pose.clock();
         var brace=Brace.at(pose,p.group());
+        var watch=notice(clock,p.group());
         boolean west=p.group()==2;
         double side=west ? -1:1;
         double base=p.s(p.root());
@@ -99,6 +128,14 @@ final class ArmRoam {
             if (west) follow*=1-.48*ArmPath.smooth((-low-.30)/.54);
             pitch+=(west?6.0:4.7)*follow;
             fan+=(west?7.3:5.45)*follow;
+            // Take some weight out of the outward sweep, then unfurl
+            // the hovering wrist. Leave the extended attack domain alone.
+            double seek=watch.travel(u);
+            // During an upstroke the wrists already pass over the
+            // shell. Keep that part of its broadside arc unperturbed.
+            seek*=west ? 1-ArmPath.smooth((-low-.20)/.49) : ArmPath.smooth((low+.14)/.60);
+            pitch-=seek*(2.9+3.1*u);
+            fan+=seek*(3.6+1.6*u);
             double yaw=Math.toRadians(fan), tilt=Math.toRadians(pitch);
             double breadth=Math.cos(tilt);
             axis.set(side*breadth*Math.cos(yaw),Math.sin(tilt),breadth*Math.sin(yaw));
@@ -119,6 +156,7 @@ final class ArmRoam {
     private static void whip(ArmPath p,Vector3d[] points,StormScore.Pose pose) {
         double clock=pose.clock();
         var brace=Brace.at(pose,p.group());
+        var watch=notice(clock,p.group());
         int g=p.group();
         double bearing=switch(g) {
             case 4 -> 137;
@@ -145,11 +183,16 @@ final class ArmRoam {
             double lead=free*(.72+.28*ArmPath.smooth(free));
             double t=clock-54*lead;
             double phase=TAU*t/period+g*2.39+.32*wave(t,531,g);
+            double seek=watch.travel(free);
             double open=ArmPath.smooth((folded?.56:.5)+.485*Math.cos(phase));
+            // A far feeler waits while its partner reaches. Suppress the
+            // short flicks at rest; the main wave continues at the root.
+            double gather=(folded?.57:.46)*seek*seek;
+            open+=gather*((seek>0?.91:.17)-open);
             double arc=wave(t,period*.85,g*1.6);
             double contact=ArmPath.smooth((s-p.s(p.root())-.045)/.32);
             double fan=wave(t,period*.92,g*.8);
-            double flick=wave(t,162,g*1.49);
+            double flick=wave(t,162,g*1.49)*(1-gather);
             var step=points[i].sub(points[i-1]);
             double length=step.length();
             if (folded) {
@@ -180,7 +223,7 @@ final class ArmRoam {
             double start=ArmPath.smooth((free+.041)/.117);
             double root=start*(1-ArmPath.smooth((free-.22)/.43));
             double sway=Math.cos(phase+.09);
-            double angle=15*sway+3*fan;
+            double angle=15*(sway*(1-gather)+gather*seek)+3*fan;
             double drift=6*Math.sin(phase)+2*flick;
             double side=switch (g) {
                 case 4 -> angle;
