@@ -8,10 +8,29 @@ import static io.github.resetsai.witherstorm.flex.motion.StormScore.*;
 final class StormHeads {
     private StormHeads() {}
 
+    // The short eastern socket has less room. Bound the total turn,
+    // including tilt, only after the follower has yielded. A convex ball
+    // also contains all interpolated command poses and the paid PULL axis.
+    static double jointLimit(int i) { return i==0 ? 24.4 : 23.25; }
+
+    private static Head shoulder(Head h,int i) {
+        double n=Math.sqrt(h.yaw()*h.yaw()+h.pitch()*h.pitch()+h.roll()*h.roll());
+        if (n<=22) return h;
+        double width=jointLimit(i)-22;
+        double t=(22+width*Math.tanh((n-22)/width))/n;
+        return new Head(h.yaw()*t,h.pitch()*t,h.roll()*t,h.gape(),h.charge(),h.power());
+    }
+
+    static void coordinate(Head[] heads,Cue cue,double age) {
+        glance(heads,cue,age);
+        heads[0]=shoulder(heads[0],0);
+        heads[2]=shoulder(heads[2],2);
+    }
+
     // The east cheek sits closer to the centre than the west. When they
     // turn towards each other they'll share a glance rather than cross
     // noses. During a task the follower yields to the appointed eye.
-    static void coordinate(Head[] heads,Cue cue,double age) {
+    private static void glance(Head[] heads,Cue cue,double age) {
         Head c=heads[1], e=heads[2];
         double excess=c.yaw()-e.yaw()-10;
         if (excess<=0) return;
@@ -199,7 +218,8 @@ final class StormHeads {
         // prescribed axis. Reserve its exact range throughout the lock.
         double aimLock=cue.beat()==Beat.PULL && lead ? arc(t,0,41,134,173) : 0;
         double up=(centre?7.2:8)-3*jaw;
-        double yaw=mix(limit(y,19.5),limit(y,24),aimLock);
+        double locked=Math.abs(y)<=18 ? y : Math.copySign(18+3*Math.tanh((Math.abs(y)-18)/3),y);
+        double yaw=mix(limit(y,19.5),locked,aimLock);
         double pitch=mix(p>0?up*Math.tanh(p/up):limit(p,16.9),limit(p,17),aimLock);
         return new Head(yaw,pitch,limit(r,8.7),jaw,eye,power);
     }

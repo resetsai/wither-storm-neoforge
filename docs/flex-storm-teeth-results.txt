@@ -1,12 +1,14 @@
 DENTAL_SOCKET g=10 nearest=9
-DENTAL_REST g=10 blocks=64433 teeth=14+15 gap=4.0 sharedFaces=10518 sharedCorners=10852 enamelEdges=19 enamelPoints=25 tipCorners=28 touchingCellPairs=58 affectedCells=6946 affectedVertices=6897
+DENTAL_RIGID g=10 corners=313096 halo=true
+DENTAL_RIGID g=11 corners=202368 halo=true
+DENTAL_REST g=10 blocks=64433 teeth=14+15 gap=4.0 sharedFaces=10518 sharedCorners=10852 enamelEdges=19 enamelPoints=25 tipCorners=28 touchingCellPairs=58 affectedCells=11737 affectedVertices=13810
 DENTAL_POSE g=10 pose=bind gape=0.000 interBound=3.778256 frontBound=3.778256 sameBound=8.543060 split=0.000000
-DENTAL_POSE g=10 pose=bite gape=0.075 interBound=3.470114 frontBound=9.775528 sameBound=8.543060 split=0.202463
-DENTAL_POSE g=10 pose=bite gape=0.250 interBound=3.785599 frontBound=24.808051 sameBound=8.543060 split=0.674904
-DENTAL_POSE g=10 pose=bite gape=0.500 interBound=3.785599 frontBound=44.854736 sameBound=8.543060 split=1.349814
-DENTAL_POSE g=10 pose=bite gape=0.750 interBound=3.785599 frontBound=64.603215 sameBound=8.543060 split=2.024751
-DENTAL_POSE g=10 pose=bite gape=1.000 interBound=3.785599 frontBound=83.663042 sameBound=8.543060 split=2.699878
-DENTAL_SUM g=10 frames=315 interBound=3.033481 sameBound=8.543060 minSplitPerGape=2.690427 touchingPairMargin=0.137517 ratio=0.422813..1.325728
+DENTAL_POSE g=10 pose=bite gape=0.075 interBound=4.350646 frontBound=9.853607 sameBound=8.543060 split=0.675447
+DENTAL_POSE g=10 pose=bite gape=0.250 interBound=6.033398 frontBound=24.254749 sameBound=8.543060 split=2.249773
+DENTAL_POSE g=10 pose=bite gape=0.500 interBound=8.232797 frontBound=45.231814 sameBound=8.543060 split=4.488239
+DENTAL_POSE g=10 pose=bite gape=0.750 interBound=9.927145 frontBound=65.389434 sameBound=8.543060 split=6.704151
+DENTAL_POSE g=10 pose=bite gape=1.000 interBound=11.813671 frontBound=85.142408 sameBound=8.543060 split=8.886373
+DENTAL_SUM g=10 frames=315 interBound=3.778256 sameBound=8.543060 minSplitPerGape=8.886373 touchingPairMargin=0.445033 ratio=0.911527..1.689912
 DENTAL_REST g=12 blocks=193308 teeth=14+13 gap=5.0 sharedFaces=11992 sharedCorners=12250 enamelEdges=0 enamelPoints=0 tipCorners=0 touchingCellPairs=0 affectedCells=0 affectedVertices=0
 DENTAL_POSE g=12 pose=bind gape=1.000 interBound=5.000000 frontBound=84.593144 sameBound=1.000000 split=0.000000
 DENTAL_POSE g=12 pose=bite gape=0.012 interBound=3.484457 frontBound=7.580979 sameBound=1.000000 split=0.000000
@@ -16,14 +18,16 @@ DENTAL_POSE g=12 pose=bite gape=0.750 interBound=4.777237 frontBound=64.002880 s
 DENTAL_POSE g=12 pose=bite gape=1.000 interBound=5.000000 frontBound=84.593144 sameBound=1.000000 split=0.000000
 DENTAL_SUM g=12 frames=315 interBound=3.484457 sameBound=1.000000
 DENTAL_SOCKET g=14 nearest=9
-DENTAL_REST g=14 blocks=64391 teeth=14+15 gap=4.0 sharedFaces=10134 sharedCorners=10439 enamelEdges=15 enamelPoints=2 tipCorners=19 touchingCellPairs=44 affectedCells=5772 affectedVertices=5725
+DENTAL_RIGID g=14 corners=313120 halo=true
+DENTAL_RIGID g=15 corners=202008 halo=true
+DENTAL_REST g=14 blocks=64391 teeth=14+15 gap=4.0 sharedFaces=10134 sharedCorners=10439 enamelEdges=15 enamelPoints=2 tipCorners=19 touchingCellPairs=44 affectedCells=9883 affectedVertices=12012
 DENTAL_POSE g=14 pose=bind gape=0.000 interBound=3.823421 frontBound=3.823542 sameBound=8.633000 split=0.000000
-DENTAL_POSE g=14 pose=bite gape=0.075 interBound=3.377533 frontBound=9.819733 sameBound=8.633000 split=0.202456
-DENTAL_POSE g=14 pose=bite gape=0.250 interBound=3.703704 frontBound=24.943098 sameBound=8.633000 split=0.674887
-DENTAL_POSE g=14 pose=bite gape=0.500 interBound=3.707658 frontBound=45.021347 sameBound=8.633000 split=1.349780
-DENTAL_POSE g=14 pose=bite gape=0.750 interBound=3.723726 frontBound=64.780586 sameBound=8.633000 split=2.024706
-DENTAL_POSE g=14 pose=bite gape=1.000 interBound=3.903467 frontBound=83.866058 sameBound=8.633000 split=2.699857
-DENTAL_SUM g=14 frames=315 interBound=3.101871 sameBound=8.633000 minSplitPerGape=2.685288 touchingPairMargin=0.135346 ratio=0.386694..1.370363
+DENTAL_POSE g=14 pose=bite gape=0.075 interBound=4.425450 frontBound=9.895237 sameBound=8.633000 split=0.671454
+DENTAL_POSE g=14 pose=bite gape=0.250 interBound=5.946423 frontBound=24.385631 sameBound=8.633000 split=2.236474
+DENTAL_POSE g=14 pose=bite gape=0.500 interBound=8.281391 frontBound=45.385169 sameBound=8.633000 split=4.461709
+DENTAL_POSE g=14 pose=bite gape=0.750 interBound=9.962669 frontBound=65.547375 sameBound=8.633000 split=6.664523
+DENTAL_POSE g=14 pose=bite gape=1.000 interBound=11.835512 frontBound=85.304734 sameBound=8.633000 split=8.833846
+DENTAL_SUM g=14 frames=315 interBound=3.823421 sameBound=8.633000 minSplitPerGape=8.833846 touchingPairMargin=0.448038 ratio=0.440544..1.690608
 DENTAL_SURFACE detail=OVERVIEW exactFaces=58991 groups=[6817, 6995, 17148, 14804, 6529, 6698] splitVertices=47
 DENTAL_SURFACE detail=STANDARD exactFaces=58991 groups=[6817, 6995, 17148, 14804, 6529, 6698] splitVertices=47
 DENTAL_SURFACE detail=FINE exactFaces=58991 groups=[6817, 6995, 17148, 14804, 6529, 6698] splitVertices=47

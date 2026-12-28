@@ -169,11 +169,36 @@ public final class StormTeeth {
             for (var u:high) for (var l:low) exact=min(exact,u.common(l).gap2());
             long blocks=high.stream().mapToLong(Box::volume).sum()+low.stream().mapToLong(Box::volume).sum();
             check(sqrt(exact)==(index==1?5:4),"Rest gap");
+            if (index!=1) {
+                rigidTeeth(upper,high);
+                rigidTeeth(jaw,low);
+            }
             findAffected();
             System.out.printf("DENTAL_REST g=%d blocks=%d teeth=%d+%d gap=%.1f sharedFaces=%d sharedCorners=%d"
                             +" enamelEdges=%d enamelPoints=%d tipCorners=%d touchingCellPairs=%d affectedCells=%d affectedVertices=%d%n",
                     upper,blocks,a.size(),b.size(),sqrt(exact),faces,shared.size(),edgeBoxes,pointBoxes,tips.size(),
                     touching.size(),changed.size(),affected);
+        }
+
+        // A shared station and full weight guarantee one rotation, including
+        // during interpolation. Test the volume, not just exposed face vertices.
+        private void rigidTeeth(int group,List<Box> boxes) {
+            var wanted=new StormRig.Skin(upper,group==upper?0:2,1);
+            long count=0;
+            for (var b:boxes) for (int x=b.x;x<b.X;x++) for (int y=b.y;y<b.Y;y++) for (int z=b.z;z<b.Z;z++) {
+                for (int j=0;j<8;j++) {
+                    var p=new P(x+(j&1),y+(j>>1&1),z+(j>>2));
+                    var s=node(p,group);
+                    check(wanted.equals(s.skin),"Distorted tooth");
+                    count++;
+                }
+                for (int j=0;j<3;j++) for (int sign=-1;sign<=1;sign+=2) {
+                    var c=new P(x+(j==0?sign:0),y+(j==1?sign:0),z+(j==2?sign:0));
+                    if (group(c)!=group) continue;
+                    for (int i=0;i<8;i++) check(wanted.equals(node(c.step(i,1),group).skin),"Distorted tooth root");
+                }
+            }
+            System.out.printf("DENTAL_RIGID g=%d corners=%d halo=true%n",group,count);
         }
 
         private Node node(P p,int g) {
@@ -216,7 +241,7 @@ public final class StormTeeth {
                 var old=rig.bind(upper,p.x,p.y,p.z);
                 var up=node(p,upper);
                 var down=node(p,jaw);
-                check(old.equals(rig.bind(jaw,p.x,p.y,p.z)),"Reference head bind changed");
+                check(old.equals(rig.bind(jaw,p.x,p.y,p.z))==!tips.contains(p),"Broken or welded socket");
                 check(up.skin.equals(old),"Upper surface changed");
                 check(rig.surface(jaw,jaw,p.x,p.y,p.z).equals(down.skin),"Lower material split from its neighbor");
                 check(up.skin.equals(down.skin)==!tips.contains(p),"Wrong split at "+p);
@@ -276,13 +301,14 @@ public final class StormTeeth {
             }
             for (var p:nearby) {
                 var c=cell(p,jaw);
-                for (var n:c) if (n.skin.first()>=4) { changed.put(p,c); break; }
+                changed.put(p,c);
             }
             for (var pair:touching) {
                 wall.computeIfAbsent(pair.upper,k->cell(k,upper));
                 check(changed.containsKey(pair.lower),"Unmoved contact");
             }
-            for (var n:lowerNodes.values()) if (n.skin.first()>=4) {
+            Set<P> measured=new HashSet<>();
+            for (var nodes:changed.values()) for (var n:nodes) if (n.skin.first()==2 && measured.add(n.rest)) {
                 check(!sockets.contains(n.rest),"Detached socket");
                 affected++;
             }
@@ -342,7 +368,24 @@ public final class StormTeeth {
                     l=min(l,n.dot(top[i].moved));
                     r=max(r,n.dot(bottom[i].moved));
                 }
-                if (gape>0) minMargin=min(minMargin,l-r);
+                if (gape>0) {
+                    // A long diagonal stroke can leave the line of centres.
+                    // Try the three wall normals too. Any positive projection
+                    // gap separates all 64 pairs of corners and their hulls.
+                    double gap=l-r;
+                    for (int j=1;j<=4;j*=2) {
+                        var axis=new Vector3d(top[j].moved).sub(top[0].moved).normalize();
+                        double minA=Double.POSITIVE_INFINITY,maxA=Double.NEGATIVE_INFINITY;
+                        double minB=Double.POSITIVE_INFINITY,maxB=Double.NEGATIVE_INFINITY;
+                        for (int i=0;i<8;i++) {
+                            double a=axis.dot(top[i].moved), b=axis.dot(bottom[i].moved);
+                            minA=min(minA,a); maxA=max(maxA,a);
+                            minB=min(minB,b); maxB=max(maxB,b);
+                        }
+                        gap=max(gap,max(minA-maxB,minB-maxA));
+                    }
+                    minMargin=min(minMargin,gap);
+                }
                 else check(abs(l-r)<1e-8,"Rest edge");
             }
             if (frame.action()==null) {

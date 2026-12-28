@@ -48,27 +48,16 @@ public final class StormFrame {
         var hinge=q.transform(new Vector3d(h.hinge()).sub(h.pivot())).add(h.pivot());
         double gape=Math.clamp(attitude.gape(),0,1);
         // Only the middle mandible was built open. Its teeth travel up and back on closure.
-        double angle=h.open()? -30.85*(1-gape):34.5*gape;
+        double angle=h.open()? -30.85*(1-gape):32.5*gape;
         var jaw=new Quaterniond(q).mul(h.basis()).rotateX(Math.toRadians(angle)).mul(inv).normalize();
         var retraction=h.open()? -10*(1-gape):0;
         var shift=new Vector3d(hinge).fma(retraction,q.transform(new Vector3d(h.forward())));
-        var table=new Knot[h.open()?4:4+2*StormRig.MOLAR_LEVELS];
+        var table=new Knot[4];
         knots[h.group()]=knots[h.group()+1]=table;
         table[0]=new Knot(h.pivot(),h.pivot(),new Quaterniond());
         table[1]=new Knot(h.pivot(),h.pivot(),q);
         table[2]=new Knot(h.hinge(),hinge,q);
         table[3]=new Knot(h.hinge(),shift,jaw);
-        if (!h.open()) {
-            // Keep each point's original neck interpolation. Forcing the rear tooth
-            // onto the fully turned jaw instead would pull it away from its own gum.
-            var down=h.basis().transform(new Vector3d(0,-1,0));
-            var moved=q.transform(new Vector3d(down));
-            for (int k=1;k<=StormRig.MOLAR_LEVELS;k++) {
-                double d=.30*k*gape;
-                table[2+2*k]=new Knot(h.pivot(),new Vector3d(h.pivot()).fma(d,down),table[0].rotation);
-                table[3+2*k]=new Knot(h.pivot(),new Vector3d(h.pivot()).fma(d,moved),q);
-            }
-        }
     }
 
     private void arm(ArmPath a,Control control) {

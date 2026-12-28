@@ -1,7 +1,5 @@
 package io.github.resetsai.witherstorm.flex.motion;
 
-import io.github.resetsai.witherstorm.flex.volume.StormVolume;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import org.joml.Quaterniond;
@@ -14,6 +12,13 @@ public final class StormRig {
     public static final int CAPACITY=48;
     public record Mount(int group,Vector3dc eye,Quaterniondc basis,Vector3dc forward,Vector3dc pivot,
                         Vector3dc hinge,double rootDepth,double hingeDepth,boolean open) {
+        // Western rear corners stay welded longer. The shorter eastern
+        // socket needs a longer constant-speed section to stay monotone.
+        double cheekRamp() { return group==10 ? .15 : group==14 ? .022 : .10; }
+        double height(double x,double y,double z) {
+            double qx=basis.x(), qy=basis.y(), qz=basis.z(), qw=basis.w();
+            return 2*(qx*qy-qz*qw)*(x-eye.x())+(1-2*(qx*qx+qz*qz))*(y-eye.y())+2*(qy*qz+qx*qw)*(z-eye.z());
+        }
         double depth(double x,double y,double z) {
             return (x-eye.x())*forward.x()+(y-eye.y())*forward.y()+(z-eye.z())*forward.z();
         }
@@ -30,14 +35,12 @@ public final class StormRig {
         }
     }
 
-    // A lower rear molar can touch the cheek at a point or edge, with no common
-    // material face. Its displacement fades by one level per grid step.
-    static final int MOLAR_LEVELS=9;
-    private final StormVolume.Point[][] molars=new StormVolume.Point[3][];
+    // Last shared dark socket z=-167.36, first full dental halo z=-158.594.
+    static final double JAW_ROOT=-167.32;
+    static final double JAW_BLEND=8.70;
     private final StormDesign design;
     private final ArmPath[] paths=new ArmPath[21];
     private final Mount[] heads=new Mount[3];
-    private final Vector3dc[] up=new Vector3dc[3];
     private final List<ArmPath> branches;
 
     public StormRig(StormDesign design) {
@@ -55,63 +58,25 @@ public final class StormRig {
             var r=head.rotationYxzDeg();
             var basis=new Quaterniond().rotationYXZ(Math.toRadians(r.get(0)),Math.toRadians(r.get(1)),Math.toRadians(r.get(2)));
             var forward=basis.transform(new Vector3d(0,0,1));
-            up[(h.index()-10)/2]=basis.transform(new Vector3d(0,1,0));
             var pivot=new Vector3d(origin).fma(-182,forward);
-            var hinge=basis.transform(new Vector3d(0,h.open()?-72:-65,h.hinge())).add(origin);
+            // The dark side socket ends behind the last tooth. Move its
+            // hinge into that socket without altering any authored cell.
+            double z=h.open() ? h.hinge() : -167.25;
+            var hinge=basis.transform(new Vector3d(0,h.open()?-72:-71.70,z)).add(origin);
             int index=(h.index()-10)/2;
-            heads[index]=new Mount(h.index(),origin,basis,forward,pivot,hinge,h.neck(),h.hinge(),h.open());
-            if (!h.open()) molars[index]=contacts(design.volume(),heads[index]);
+            // The shorter eastern socket can start 6.5 cells earlier
+            // and still clears the last body interface at local z = -242.73.
+            double start=h.index()==14 ? h.neck()-6.5 : h.neck();
+            heads[index]=new Mount(h.index(),origin,basis,forward,pivot,hinge,start,z,h.open());
         }
     }
 
-    private static StormVolume.Point[] contacts(StormVolume volume,Mount head) {
-        var anchors=new HashSet<StormVolume.Point>();
-        int enamel=volume.palette().indexOf("minecraft:sea_lantern");
-        int cheek=volume.palette().indexOf("minecraft:obsidian");
-        var inverse=head.basis().conjugate(new Quaterniond());
-        volume.forGroup(head.group()+1,(x,y,z,X,Y,Z,state,group)->{
-            if (state!=enamel) return;
-            var halo=new StormVolume.Bounds(x-1,y-1,z-1,X+1,Y+1,Z+1);
-            volume.forGroup(head.group(),halo,(a,b,c,A,B,C,material,other)->{
-                if (material!=cheek) return;
-                int i=Math.max(x,a),j=Math.max(y,b),k=Math.max(z,c);
-                int u=Math.min(X,A),v=Math.min(Y,B),w=Math.min(Z,C);
-                if (i>u || j>v || k>w || (i==u?1:0)+(j==v?1:0)+(k==w?1:0)<2) return;
-                for (int p=i;p<=u;p++) for (int q=j;q<=v;q++) for (int r=k;r<=w;r++) {
-                    var local=inverse.transform(new Vector3d(p,q,r).sub(head.eye()));
-                    // The authored last side teeth are centred at (±76, -65.5, -150).
-                    if (Math.abs(Math.abs(local.x)-76)<=6 && Math.abs(local.y+60)<=1
-                            && Math.abs(local.z+150)<=8 && !sharedFace(volume,group,p,q,r))
-                        anchors.add(new StormVolume.Point(p,q,r));
-                }
-            });
-        });
-        return anchors.toArray(StormVolume.Point[]::new);
-    }
-
-    private static boolean sharedFace(StormVolume volume,int jaw,int x,int y,int z) {
-        int upper=0,lower=0;
-        for (int i=0;i<8;i++) {
-            int g=volume.groupAt(x-(i&1),y-(i>>1&1),z-(i>>2));
-            if (g==jaw) lower|=1<<i;
-            if (g==jaw-1) upper|=1<<i;
-        }
-        for (int i=0;i<8;i++) if ((lower&(1<<i))!=0)
-            for (int d=1;d<=4;d*=2) if ((upper&(1<<(i^d)))!=0) return true;
-        return false;
-    }
-
-    /** Bind a surface corner with its actual owning cell, preserving all face-connected seams. */
+    // Face neighbours have the same weight. Only 47 posterior edge/point
+    // contacts have distinct upper and lower owners at the same address.
     public Skin surface(int ownerGroup,int common,int x,int y,int z) {
-        var skin=bind(common,x,y,z);
-        if ((ownerGroup!=11 && ownerGroup!=15) || skin.first()!=0 || skin.group()!=ownerGroup-1) return skin;
-        int distance=MOLAR_LEVELS;
-        for (var p:molars[(ownerGroup-11)/2]) {
-            int d=Math.max(Math.abs(x-p.x()),Math.max(Math.abs(y-p.y()),Math.abs(z-p.z())));
-            distance=Math.min(distance,d);
-        }
-        if (distance==MOLAR_LEVELS || (common!=ownerGroup && distance!=0)) return skin;
-        return new Skin(skin.group(),2+2*(MOLAR_LEVELS-distance),skin.mix());
+        if ((ownerGroup==11 || ownerGroup==15) && common==ownerGroup-1)
+            return bind(ownerGroup,x,y,z);
+        return bind(common,x,y,z);
     }
 
     public StormDesign design() { return design; }
@@ -121,7 +86,7 @@ public final class StormRig {
     public static int family(int group) { return group==1 ? 0 : (group>=10 && group<16 ? group&~1:group); }
 
     /**
-     * An address shared by several groups gets a single binding, including corner-only contacts.
+     * Resolve the reference chart. Use surface() with the actual owner for material vertices.
      * Jaws inherit the head before opening. All other branch junctions follow the trunk.
      */
     public static int common(int a,int b) {
@@ -140,17 +105,32 @@ public final class StormRig {
         return bind(Math.max(0,g),x,y,z);
     }
 
-    // The last shared jaw corners are at -151.68 (sides) and -165 (middle).
-    // Keep both sides of each socket on the head until it finishes turning.
-    // The authored hinge is the centre of rotation, not the first movable section.
-    // Integral of a cubic velocity ramp at each end. Peak slope 1/.90 rather than
-    // 1.875 for a quintic step, so the short thick east neck cannot fold as easily.
-    private static double turn(double u) {
+    // Integral of a cubic velocity ramp at each end. Peak slope
+    // 1/(1-edge) bounds the local depth derivative of the rotated section.
+    private static double turn(double u,double edge) {
         if (u<=0 || u>=1) return u<=0 ? 0 : 1;
-        double edge=.10, d=Math.min(u,1-u), t=d/edge;
+        double d=Math.min(u,1-u), t=d/edge;
         double a=d>=edge ? d-.5*edge : edge*t*t*t*(1-.5*t);
         double value=a/(1-edge);
         return u<=.5 ? value : 1-value;
+    }
+
+    // At tooth height the entire transition fits behind the root halo.
+    // The deeper underside needs room for a much longer sweep about the
+    // hinge. Spread that sweep over a fan, reducing the angular derivative
+    // toward its front. A smooth minimum keeps the two slopes from forming
+    // a ridge. Both inputs are monotone, as required by StormSpatialBounds.
+    static double jawMix(double depth,double height) {
+        double d=depth-JAW_ROOT;
+        if (d<=0) return 0;
+        double angle=Math.atan2(d,Math.max(0,-72.7-height));
+        double flat=d/JAW_BLEND;
+        double arc=.985*angle-.657*Math.max(0,angle-.746);
+        double b=Math.min(flat,arc);
+        if (arc>=1) return turn(flat,.009);
+        double width=Math.min(.18*(flat+arc),1.85*(1-arc));
+        double s=Math.max(width-Math.abs(flat-arc),0);
+        return turn(b-s*s/(4*width),.009);
     }
 
     public Skin bind(int group,double x,double y,double z) {
@@ -159,18 +139,15 @@ public final class StormRig {
         if (f>=10 && f<=14) {
             var h=head((f-10)/2);
             double depth=h.depth(x,y,z);
-            double cheek=h.open ? -162 : -130;
+            double cheek=h.open ? -162 : JAW_ROOT;
             if (group!=f && depth>cheek) {
-                // Bias the section coordinate along the sloped rest jaw. Lower layers
-                // start turning earlier, without shearing the tooth row at the tip.
-                var u=up[(f-10)/2];
-                double height=(x-h.eye.x())*u.x()+(y-h.eye.y())*u.y()+(z-h.eye.z())*u.z();
-                double lag=h.open ? .20*(height+126) : .30*(height+112);
-                // Spread the deeper side-jaw excursion over the rear mandible;
-                // the front lip still reaches its full rotation.
-                return new Skin(f,2,turn((depth-cheek-lag)/(h.open?132:96)));
+                // Side tooth rows must follow a single hinge. The authored
+                // centre is already open and has a sloping rear connection.
+                double height=h.height(x,y,z);
+                if (!h.open) return new Skin(f,2,jawMix(depth,height));
+                return new Skin(f,2,turn((depth-cheek-.20*(height+126))/132,.10));
             }
-            return new Skin(f,0,turn((depth-h.rootDepth)/(cheek-h.rootDepth)));
+            return new Skin(f,0,turn((depth-h.rootDepth)/(cheek-h.rootDepth),h.cheekRamp()));
         }
         var a=paths[f];
         double s=a.coordinate(x,y,z);

@@ -31,7 +31,7 @@ public final class StormTeethSurface implements VolumeSurface.Sink {
                         expected.add(new Face(a,b,c,k,sign,s,g));
                 if (g==11 || g==15) for (int n=0;n<8;n++) {
                     int u=a+(n&1),v=b+(n>>1&1),w=c+(n>>2);
-                    if (rig.surface(g,g,u,v,w).first()==2+2*StormRig.MOLAR_LEVELS)
+                    for (int k=0;k<8;k++) if (volume.groupAt(u-(k&1),v-(k>>1&1),w-(k>>2))==g-1)
                         anchors.put(new Point(u,v,w),0);
                 }
             }
@@ -45,7 +45,7 @@ public final class StormTeethSurface implements VolumeSurface.Sink {
             var point=new Point(x,y,z);
             var prior=anchors.get(point);
             if (prior!=null) {
-                if (skin.first()!=((group&1)==0?0:2+2*StormRig.MOLAR_LEVELS) || skin.group()!=batch)
+                if (skin.first()!=((group&1)==0?0:2) || skin.mix()!=1 || skin.group()!=batch)
                     throw new AssertionError("Welded socket at "+point);
                 anchors.put(point,prior | (1<<(group&1)));
             }

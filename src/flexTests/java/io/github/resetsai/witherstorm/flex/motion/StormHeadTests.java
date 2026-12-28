@@ -30,7 +30,7 @@ public final class StormHeadTests {
         final ArrayList<Vertex> roof=new ArrayList<>(), floor=new ArrayList<>();
         final ArrayList<Vertex> cubes=new ArrayList<>();
         final int xs,ys,zs,nx,ny,nz;
-        int dock,seam,mismatch;
+        int dock,seam,mismatch,split;
         double radius,rootFront=-999,jawFront=-999;
         double top=999,bottom=-999;
         final double[][] ceilings=new double[300][205];
@@ -76,10 +76,15 @@ public final class StormHeadTests {
                     }
                     if ((m&6)==6) {
                         jawFront=Math.max(jawFront,d);
-                        if (!rig.bind(group,X,Y,Z).equals(rig.bind(group+1,X,Y,Z))) mismatch++;
+                        if (!rig.bind(group,X,Y,Z).equals(rig.bind(group+1,X,Y,Z))) {
+                            // Only zero-area contacts of a posterior tooth
+                            // can have two charts. StormTeeth checks every face.
+                            if (d>=-157.2 && !h.open()) split++;
+                            else mismatch++;
+                        }
                         seam++;
                     }
-                    if (d>=h.rootDepth() && d<=(h.open()?-162:-130)) {
+                    if (d>=h.rootDepth() && d<=(h.open()?-162:StormRig.JAW_ROOT)) {
                         inv.transform(local.set(X,Y,Z).sub(h.eye()));
                         radius=Math.max(radius,Math.hypot(local.x,local.y));
                     }
@@ -109,12 +114,19 @@ public final class StormHeadTests {
             System.out.printf("SEAM g=%d dock=%d jaw=%d mismatch=%d dockZ=%.4f jawZ=%.4f radius=%.3f cubes=%d%n",
                     group,dock,seam,mismatch,rootFront,jawFront,radius,cubes.size());
             if (!baseline) {
+                require(split==(group==10?28:group==14?19:0),"unexpected dental contact set");
                 require(dock>100000 && seam>10000 && mismatch==0,"ambiguous socket weights");
                 require(!west.isEmpty() && !east.isEmpty() && cubes.size()>60000,"undersampled volume");
-                double halfYaw=Math.toRadians(12), halfPitch=Math.toRadians(8.5), halfRoll=Math.toRadians(5.5);
+                double halfYaw=Math.toRadians(10.5), halfPitch=Math.toRadians(8.5), halfRoll=Math.toRadians(4.35);
                 double maxAngle=2*Math.acos(Math.cos(halfYaw)*Math.cos(halfPitch)*Math.cos(halfRoll)-Math.sin(halfYaw)*Math.sin(halfPitch)*Math.sin(halfRoll));
-                double width=(h.open()?-162:-130)-h.rootDepth();
-                double bound=1-radius*4*Math.tan(maxAngle/4)/(.90*width);
+                if (!h.open()) {
+                    // cos(t/2)>=1-sum(a_i^2)/8-|a*b*c|/8 from Euler half angles.
+                    // AM-GM bounds the cubic by the cube of norm/sqrt(3).
+                    double n=Math.toRadians(StormHeads.jointLimit(index));
+                    maxAngle=2*Math.acos(1-n*n/8-n*n*n/(24*Math.sqrt(3)));
+                }
+                double width=(h.open()?-162:StormRig.JAW_ROOT)-h.rootDepth();
+                double bound=1-radius*4*Math.tan(maxAngle/4)/((1-h.cheekRamp())*width);
                 require(bound>.2,"inadequate neck Jacobian margin");
                 System.out.printf("BOUND g=%d width=%.0f detLower=%.4f%n",group,width,bound);
             }
@@ -188,6 +200,48 @@ public final class StormHeadTests {
             }
             System.out.printf("WATCH_LIP g=%d lip=%.2f..%.2f wide=%d/%d%n",group,min,max,wide,samples);
             if (!baseline) require(min<35 && max>80 && wide>samples/5,"inactive idle jaw");
+        }
+
+        // Sample actual lower tooth material at the early part of the snap.
+        // Compare with a *single* rigid rotation about the authored depth.
+        void mandible() {
+            if (h.open()) return;
+            var frame=rig.frame(sample(889,new Cue(Beat.BITE,834,index,6,9,2,824)));
+            var rigid=new StormRig.Skin(group,2,1);
+            var volume=rig.design().volume();
+            int enamel=volume.palette().indexOf("minecraft:sea_lantern");
+            int calcite=volume.palette().indexOf("minecraft:calcite");
+            int[] n={0,0};
+            double[] sum={0,0,0};
+            var p=new Vector3d();
+            var q=new Vector3d();
+            var z=new Vector3d();
+            var up=frame.orientation(group,1).transform(h.basis().transform(new Vector3d(0,1,0)));
+            volume.forGroup(group+1,(x,y,k,X,Y,K,state,g)->{
+                if (state!=enamel && state!=calcite) return;
+                for (int i=x;i<X;i++) for (int j=y;j<Y;j++) for (int l=k;l<K;l++) {
+                    double depth=h.depth(i+.5,j+.5,l+.5);
+                    if (depth < -120) continue;
+                    p.set(i+.5,j+.5,l+.5);
+                    frame.deform(rigid,q.set(p));
+                    var skin=rig.bind(g,p.x,p.y,p.z);
+                    frame.deform(skin,z.set(p));
+                    if (depth>=-109) {
+                        n[0]++;
+                        sum[0]=Math.max(sum[0],q.distance(z));
+                    }
+                    if (depth < -100) {
+                        n[1]++;
+                        frame.deform(new StormRig.Skin(group,0,1),p);
+                        sum[1]+=p.dot(up)-z.dot(up);
+                        sum[2]+=p.dot(up)-q.dot(up);
+                    }
+                }
+            });
+            System.out.printf("MANDIBLE g=%d rigid=%d error=%.6f rear=%d drop=%.3f rigidDrop=%.3f%n",
+                    group+1,n[0],sum[0],n[1],sum[1]/n[1],sum[2]/n[1]);
+            require(n[0]>1000 && n[1]>500 && sum[0]<1e-8 && sum[1]>.8*sum[2] && sum[1]>19*n[1],
+                    "mandible bends through the front teeth or opens only at the tip");
         }
 
         void bite() {
@@ -288,7 +342,7 @@ public final class StormHeadTests {
     }
 
     private static void measure(Face face,StormFrame pose) {
-        double neck=999,jaw=999,high=0,edge=999;
+        double neck=999,jaw=999,joint=999,high=0,edge=999;
         int failures=0;
         var q=new Vector3d[8];
         for (int i=0;i<8;i++) q[i]=new Vector3d();
@@ -308,12 +362,16 @@ public final class StormHeadTests {
                 if (min<=0 || max<=0) failures++;
                 high=Math.max(high,Math.max(min,max));
                 if (c.skin.first()<2) neck=Math.min(neck,Math.min(min,max));
+                // The old lateral neck extended to -130. Its newly
+                // mobile dark hinge has a stricter bound than that neck.
+                else if (!face.h.open() && face.h.depth(c.point.x,c.point.y,c.point.z)<=-130)
+                    joint=Math.min(joint,Math.min(min,max));
                 else jaw=Math.min(jaw,Math.min(min,max));
             }
         }
-        System.out.printf("TET g=%d neck=%.6f jaw=%.6f max=%.6f edge=%.6f flipped=%d pose=%s%n",
-                face.group,neck,jaw,high,edge,failures,pose.action().head(face.index));
-        if (!baseline) require(neck>.30 && jaw>.78 && high<1.8 && edge>.34 && failures==0,
+        System.out.printf("TET g=%d neck=%.6f jaw=%.6f root=%.6f max=%.6f edge=%.6f flipped=%d pose=%s%n",
+                face.group,neck,jaw,joint,high,edge,failures,pose.action().head(face.index));
+        if (!baseline) require(neck>.30 && joint>.35 && jaw>.78 && high<1.8 && edge>.34 && failures==0,
                 "fold or collapsed material");
     }
 
@@ -386,6 +444,7 @@ public final class StormHeadTests {
         for (var face:heads) face.watch();
         lanes(heads);
         if (!baseline) {
+            for (var face:heads) face.mandible();
             gestures();
             sweep(rig);
         }

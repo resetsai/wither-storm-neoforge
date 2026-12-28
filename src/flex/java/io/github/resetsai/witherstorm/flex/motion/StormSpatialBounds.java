@@ -77,13 +77,21 @@ final class StormSpatialBounds {
 
     private void head(int group,Bounds b) {
         var h=frame.rig().head((group-10)/2);
-        // Both depth and (depth - lag) are affine. On either side of the
-        // cheek plane, turn() is monotone. If the box straddles the plane,
-        // include the entire jaw transition as well as the completed neck.
+        // A turned side jaw uses two independently monotone coordinates. The
+        // actual extrema of depth and height can lie on different corners.
         double neckLo=1,neckHi=-1,jawLo=1,jawHi=-1;
+        double d0=Double.POSITIVE_INFINITY,d1=-d0,y0=d0,y1=d1;
+        boolean lateral=group==11 || group==15;
         for (int i=0;i<8;i++) {
-            var s=frame.rig().bind(group,(i&1)==0?b.x0():b.x1(),
-                    (i&2)==0?b.y0():b.y1(),(i&4)==0?b.z0():b.z1());
+            double x=(i&1)==0?b.x0():b.x1();
+            double y=(i&2)==0?b.y0():b.y1();
+            double z=(i&4)==0?b.z0():b.z1();
+            if (lateral) {
+                double d=h.depth(x,y,z),height=h.height(x,y,z);
+                d0=Math.min(d0,d); d1=Math.max(d1,d);
+                y0=Math.min(y0,height); y1=Math.max(y1,height);
+            }
+            var s=frame.rig().bind(group,x,y,z);
             if (s.first()==0) {
                 neckLo=Math.min(neckLo,s.mix());
                 neckHi=Math.max(neckHi,s.mix());
@@ -92,22 +100,18 @@ final class StormSpatialBounds {
                 jawHi=Math.max(jawHi,s.mix());
             }
         }
+        if (lateral && jawHi>=0) {
+            jawLo=neckHi>=0?0:Math.min(jawLo,StormRig.jawMix(d0-EPS,y0-EPS));
+            jawHi=Math.max(jawHi,StormRig.jawMix(d1+EPS,y1+EPS));
+        }
         if (neckHi>=0) {
             if (jawHi>=0) {
                 jawLo=0;
-                jawHi=neckHi=1;
+                neckHi=1;
+                // The sloped central hinge can reach full weight on a cut edge.
+                if (!lateral) jawHi=1;
             }
             envelope(h.group(),0,h.pivot(),h.pivot(),neckLo,neckHi);
-            // Molar levels retain the neck orientations. Their displacement
-            // is a scaled interpolation of the last level's two translations,
-            // so its hull is the triangle (0, u, v), not a 5.4-wide cube.
-            if (group==11 || group==15) {
-                int k=2+2*StormRig.MOLAR_LEVELS;
-                frame.station(group,k).sub(frame.station(group,0),u);
-                frame.station(group,k+1).sub(frame.station(group,1),v);
-                min.add(p.zero().min(u).min(v));
-                max.add(p.zero().max(u).max(v));
-            }
         }
         if (jawHi>=0) envelope(h.group(),2,h.hinge(),h.hinge(),jawLo,jawHi);
     }
