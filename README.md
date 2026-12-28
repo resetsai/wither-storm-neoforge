@@ -29,9 +29,9 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 
 [整模排练与授权](docs/flex-stage.md) · [实机量尺](docs/flex-storm-scale.md) · [十三臂根部运动](docs/flex-root-motion.md) · [身躯动作](docs/flex-storm-body.md) · [牵引光线](docs/flex-storm-light.md) · [区块加载与帧时](docs/flex-render-cost.md)
 
-[原稿维度](docs/flex-original-world.md)按需生成 4,293,537,655 个原稿实格所在的区块。主世界按当前动作帧投影表面，不常驻载入全部方块。可以单独授权[触手接触](docs/flex-storm-contact.md)或眼部牵引拆取天然材料，[接住和放回](docs/flex-stage-hand.md)已有独立试验。保持原版天空、雾和地形受光。Sodium 与 Iris 属可选组合，需对照具体版本、光影包和开关状态。
+[原稿维度](docs/flex-original-world.md)按需生成 4,293,537,655 个原稿实格所在的区块。主世界按当前动作帧投影表面，不常驻载入全部方块。可以单独授权[触手接触](docs/flex-storm-contact.md)或眼部牵引拆取天然材料，[接住和放回](docs/flex-stage-hand.md)已有独立试验。[光影目标](docs/decisions/0010-pack-lighting.md)包括动态地表阴影和包内受光，正在分项测试。未装或关闭光影包不改原版地形受光。始终不改天空、雾、天气或用户配置。Sodium 与 Iris 为可选组合。
 
-**交互边界**　[近身空间查询](docs/flex-storm-spatial.md)和[有限原格窗口](docs/flex-storm-edits.md)不代表已能站上整座身体、任意挖掘或运行跨体积机器。主世界投影和原稿实格受爆炸影响不同，见 [TNT 实测](docs/flex-explosion-test.md)和[投射物对照](docs/flex-explosion-projectiles.md)。
+**交互边界**　[近身空间查询](docs/flex-storm-spatial.md)、[有限原格窗口](docs/flex-storm-edits.md)和[下颌真实爆坑通行](docs/flex-storm-scars.md)不代表已能站上整座身体、任意挖掘或运行跨体积机器。主世界投影和原稿实格受爆炸影响不同，见 [TNT 实测](docs/flex-explosion-test.md)和[投射物对照](docs/flex-explosion-projectiles.md)。
 
 ### 旧工程臂与机房回归
 

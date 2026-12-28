@@ -101,7 +101,7 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
   - [身体重心与反作用](docs/flex-storm-body.md)、[十三臂根部](docs/flex-root-motion.md)和[下颌与牙缝](docs/flex-storm-teeth.md)已进入同一动作时钟。
 - [ ] **M6.4b 后续任务算法**　按[决策 008](docs/decisions/0008-motion-and-reach.md)保留重叠攻击范围与共享目标。分别验收调度、动态防交错、真实碰撞响应和物料归属。待机避让限于表演。
 - [ ] **M6.5 全尺寸集成**　目标约 3,000 格为整体静态总高。接入经授权的模型数据、区域和锚点。先测稀疏索引和按需加载，再验真实空腔、局部细节、远景、行为、分区联动、多玩家和故障恢复。保留 M5.2 的停止扩张条件，不能从高度试验柱推断全尺寸可用。
-  - 已验证[原稿维度](docs/flex-original-world.md)、[实际尺寸](docs/flex-storm-scale.md)、[空间查询](docs/flex-storm-spatial.md)和[区块与性能基线](docs/flex-render-cost.md)。保持原版天空、环境光和雾，仅加强[牵引光线](docs/flex-storm-light.md)。Sodium 与 Iris 用最新版 1.21.1 兼容组合做近景、远裁剪、深度与开关包对照。
+  - 已验证[原稿维度](docs/flex-original-world.md)、[实际尺寸](docs/flex-storm-scale.md)、[空间查询](docs/flex-storm-spatial.md)和[区块与性能基线](docs/flex-render-cost.md)。[变形页视锥剔除](docs/flex-storm-frustum.md)已完成首轮几何验证。按[决策 010](docs/decisions/0010-pack-lighting.md)继续验收投射真实阴影、接受包内受光及[牵引光线](docs/flex-storm-light.md)局部补光。关闭光影包不改原版受光，始终不接管天空、雾、天气和用户配置。Sodium 与 Iris 用最新版 1.21.1 兼容组合做近景、远裁剪、深度与开关包对照。
 
 ## 交接规则
 
