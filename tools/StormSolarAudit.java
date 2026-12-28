@@ -67,9 +67,11 @@ public final class StormSolarAudit {
     private int[][] holes;
     private final int[] limits=new int[6];
 
-    private StormSolarAudit(Path model) throws IOException {
+    private final VolumeSurface.Detail detail;
+    private StormSolarAudit(Path model,VolumeSurface.Detail detail) throws IOException {
+        this.detail=detail;
         rig=new StormRig(StormDesign.from(model));
-        var volume=new VolumeSurface(rig,VolumeSurface.Detail.STANDARD);
+        var volume=new VolumeSurface(rig,detail==null?VolumeSurface.Detail.STANDARD:detail);
         surface=new Streams(true);
         var pages=new SurfacePages(rig,surface);
         scars=new StormScarIndex(volume.nativeArea());
@@ -199,6 +201,7 @@ public final class StormSolarAudit {
             after=read(data);
             if (data.read()!=-1) throw new IOException("Unexpected tail");
         }
+        if (detail!=null && !originalSupported()) return;
         var plan=scars.plan(rig,(x,y,z)->!StormWindows.CORE.owners.contains(x,y,z)
                 && !StormWindows.JAW.owners.contains(x,y,z));
         for (int[] hole:holes)
@@ -213,6 +216,13 @@ public final class StormSolarAudit {
         reference=before.clone();
         surface.draw(plan.hide());
         extra.draw(null);
+        if (detail!=null) {
+            var estimated=mask(reference);
+            reference=before.clone();
+            rig.design().volume().forEach(this::original);
+            lod(input,estimated,mask(reference));
+            return;
+        }
         stats(input,"geometry");
         Trial trial=null;
         if (input.getFileName().toString().startsWith("Six")) {
@@ -229,6 +239,59 @@ public final class StormSolarAudit {
             if (trial!=null) trial.original=mask(reference);
         }
     }
+
+    /** Exact 2D nearest filled texel distances at mismatches, in source blocks.
+     * Each row is solved by two linear sweeps. Search the aligned column of
+     * those row minima, stopping once no further row can beat the current best. */
+    private int distances(BitSet from,BitSet target,double[] samples,int n,double pitch) {
+        int[] row=new int[w*h];
+        for (int j=0;j<h;j++) {
+            int near=-2*w;
+            for (int i=0;i<w;i++) {
+                int p=j*w+i;
+                if (target.get(p)) near=i;
+                row[p]=near<0?Integer.MAX_VALUE:(i-near)*(i-near);
+            }
+            near=2*w;
+            for (int i=w-1;i>=0;i--) {
+                int p=j*w+i;
+                if (target.get(p)) near=i;
+                if (near<w) row[p]=Math.min(row[p],(i-near)*(i-near));
+            }
+        }
+        for (int p=from.nextSetBit(0);p>=0;p=from.nextSetBit(p+1)) {
+            if (target.get(p)) continue;
+            long d=row[p];
+            for (int dy=1;dy<h && dy*dy<d;dy++) {
+                if (p>=dy*w) d=Math.min(d,(long)row[p-dy*w]+dy*dy);
+                if (p+dy*w<w*h) d=Math.min(d,(long)row[p+dy*w]+dy*dy);
+            }
+            samples[n++]=d==Integer.MAX_VALUE?Double.POSITIVE_INFINITY:pitch*Math.sqrt(d);
+        }
+        return n;
+    }
+
+    private void lod(Path input,BitSet estimated,BitSet source) {
+        double u=2./w/Math.sqrt(clip[0]*clip[0]+clip[4]*clip[4]+clip[8]*clip[8]);
+        double v=2./h/Math.sqrt(clip[1]*clip[1]+clip[5]*clip[5]+clip[9]*clip[9]);
+        double dot=clip[0]*clip[1]+clip[4]*clip[5]+clip[8]*clip[9];
+        if (!Double.isFinite(u) || Math.abs(u-v)>u*1.e-5 || Math.abs(dot)>1.e-5*4/(w*h*u*v))
+            throw new IllegalArgumentException("Expected square texels with perpendicular axes");
+        var changed=change(source,estimated);
+        double[] d=new double[changed.cardinality()+1];
+        int missed=distances(source,estimated,d,0,u);
+        int n=distances(estimated,source,d,missed,u);
+        Arrays.sort(d,0,n);
+        var tile=new int[256];
+        for (int i=changed.nextSetBit(0);i>=0;i=changed.nextSetBit(i+1))
+            tile[((i/w)*16/h)*16+(i%w)*16/w]++;
+        int hot=0;
+        for (int i=1;i<tile.length;i++) if (tile[i]>tile[hot]) hot=i;
+        System.out.printf(Locale.ROOT,"SUN_LOD %s %s source=%d miss=%d extra=%d changed=%.4f%% pitch=%.5f p95=%.3f max=%.3f peakTile=%d,%d count=%d%n",
+                input.getFileName(),detail,source.cardinality(),missed,n-missed,100.0*n/(w*h),u,
+                d[Math.max(0,(int)Math.ceil(n*.95)-1)],d[Math.max(0,n-1)],hot%16,hot/16,tile[hot]);
+    }
+
 
     private BitSet mask(float[] depth) {
         var bits=new BitSet(depth.length);
@@ -328,12 +391,15 @@ public final class StormSolarAudit {
     }
 
     public static void main(String[] args) throws IOException {
-        var test=new StormSolarAudit(Path.of(args[0]));
         try (var stream=Files.list(Path.of(args[1]))) {
             var names=stream.filter(p->p.getFileName().toString().endsWith(".sun")).sorted().toList();
             if (names.isEmpty() || names.size()>64) throw new IOException("Expected 1..64 isolated captures");
-            for (var input:names) test.run(input);
-            test.compare();
+            var tiers=args.length>2 ? VolumeSurface.Detail.values() : new VolumeSurface.Detail[]{null};
+            for (var detail:tiers) {
+                var test=new StormSolarAudit(Path.of(args[0]),detail);
+                for (var input:names) test.run(input);
+                test.compare();
+            }
         }
     }
 }

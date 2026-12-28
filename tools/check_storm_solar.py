@@ -15,6 +15,7 @@ def main():
     parser.add_argument("captures", type=Path)
     parser.add_argument("data", type=Path, nargs="?", default=root / "models/storm-v1/data")
     parser.add_argument("--partial", action="store_true", help="inspect only the supplied cases")
+    parser.add_argument("--tiers", action="store_true", help="compare CPU-only BIND geometry at every detail tier against SVOL")
     args = parser.parse_args()
     if not args.partial:
         required = ("Angle Below Far Full Low Morning Move2 Move3 Near Open Restore "
@@ -27,8 +28,8 @@ def main():
         subprocess.run(["javac", "--release", "21", "-Xlint:all", "-sourcepath", root / "src/flex/java",
                         "-cp", os.pathsep.join(packages), "-d", out, root / "tools/StormSolarAudit.java"], check=True)
         cp = os.pathsep.join([out, str(root / "src/flex/resources"), *packages])
-        subprocess.run(["java", "-Xmx1024m", "-cp", cp, "io.github.resetsai.witherstorm.flex.StormSolarAudit",
-                        args.data, args.captures], check=True)
+        subprocess.run(["java", "-Xmx1536m" if args.tiers else "-Xmx1024m", "-cp", cp, "io.github.resetsai.witherstorm.flex.StormSolarAudit",
+                        args.data, args.captures, *(["tiers"] if args.tiers else [])], check=True)
 
 
 if __name__ == "__main__":
