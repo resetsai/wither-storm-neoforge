@@ -79,6 +79,7 @@ public final class FlexRenderer {
         buffers.endBatch(blocks);
         cached.draw(mc, matrix, cached.chests, buffers.getBuffer(chests), eye);
         buffers.endBatch(chests);
+        MiningOverlay.draw(view, matrix, buffers, cached.faces, cached.chests, cached.local, cached.world);
         if (mc.options.hideGui || mc.screen != null || mc.player == null || mc.player.isSpectator()) return;
         var hit = Aim.pick(mc.player,view.grid);
         if (hit == null) return;
@@ -101,8 +102,8 @@ public final class FlexRenderer {
     }
 
     private record Texel(Vec3 p, float u, float v) {}
-    private record Corner(int index, float u, float v, int color, int block, int sky) {}
-    private record Tri(Corner a, Corner b, Corner c, BlockPos source) {}
+    record Corner(int index, float u, float v, int color, int block, int sky) {}
+    record Tri(Corner a, Corner b, Corner c, BlockPos source) {}
 
     /** Geometry topology and texture coordinates are reused until a block changes. */
     private static final class Mesh {

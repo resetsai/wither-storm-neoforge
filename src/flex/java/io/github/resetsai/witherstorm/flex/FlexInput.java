@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
@@ -20,6 +21,8 @@ public final class FlexInput {
     private static int lastMine = -1;
     private static BlockPos mining;
     private static BlockState material;
+    private static UUID owner;
+    private static boolean waitForRelease;
 
     @SubscribeEvent
     public static void leave(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -27,6 +30,9 @@ public final class FlexInput {
         lastMine = -1;
         mining = null;
         material = null;
+        owner = null;
+        waitForRelease = false;
+        MiningPacket.clear();
     }
 
     @SubscribeEvent
@@ -34,6 +40,11 @@ public final class FlexInput {
         if (!event.isAttack() && !event.isUseItem()) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.screen != null || mc.player.isSpectator()) return;
+        if (event.isAttack() && waitForRelease) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         var view = Replica.get(mc.level);
         if (view == null) return;
         var hit = Aim.pick(mc.player,view.grid);
@@ -46,9 +57,11 @@ public final class FlexInput {
             if (mining == null) {
                 mining = hit.pos();
                 material = view.grid.cells.getBlockState(mining);
+                owner = view.id;
             }
             mine(mc,view,hit);
         } else {
+            if (mining != null) cancel(mc, view);
             var hand = mc.player.getMainHandItem().isEmpty() && mc.player.getOffhandItem().getItem() instanceof BlockItem
                     ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
             send(view,hit,ActionPacket.Kind.USE,hand);
@@ -58,28 +71,43 @@ public final class FlexInput {
 
     @SubscribeEvent
     public static void continued(ClientTickEvent.Post event) {
-        if (!Minecraft.getInstance().isPaused()) Replica.tick();
-        if (mining == null) return;
         var mc = Minecraft.getInstance();
+        if (!mc.isPaused()) Replica.tick();
         var view = mc.level == null ? null : Replica.get(mc.level);
-        if (mc.player == null || view == null || mc.screen != null || !mc.options.keyAttack.isDown()) {
-            if (view != null && mc.player != null)
-                PacketDistributor.sendToServer(new ActionPacket(view.id,view.version,view.revision,++sequence,
-                        ActionPacket.Kind.RELEASE,InteractionHand.MAIN_HAND,mining,net.minecraft.core.Direction.UP));
-            mining = null;
-            material = null;
+        if (!mc.isPaused()) MiningPacket.tick(view);
+        if (!mc.options.keyAttack.isDown()) waitForRelease = false;
+        if (mining == null) return;
+        if (mc.player == null || view == null || mc.screen != null || !mc.options.keyAttack.isDown()
+                || mc.player.isSpectator() || mc.player.isUsingItem()) {
+            cancel(mc, view);
             return;
         }
         // Vanilla sends no continue event if the world behind the projection is empty.
         var hit = Aim.pick(mc.player,view.grid);
-        if (hit != null) mine(mc,view,hit);
+        mine(mc,view,hit);
     }
 
     private static void mine(Minecraft mc, Replica view, ProjectedGrid.Hit hit) {
-        if (lastMine == mc.player.tickCount || !hit.pos().equals(mining) || view.grid.cells.getBlockState(mining) != material) return;
+        if (hit == null || !view.id.equals(owner) || !hit.pos().equals(mining)
+                || view.grid.cells.getBlockState(mining) != material) {
+            cancel(mc, view);
+            return;
+        }
+        if (lastMine == mc.player.tickCount) return;
         lastMine = mc.player.tickCount;
         send(view,hit,ActionPacket.Kind.MINE,InteractionHand.MAIN_HAND);
         mc.player.swing(InteractionHand.MAIN_HAND);
+    }
+
+    private static void cancel(Minecraft mc, Replica view) {
+        if (view != null && view.id.equals(owner) && mc.player != null)
+            PacketDistributor.sendToServer(new ActionPacket(view.id,view.version,view.revision,++sequence,
+                    ActionPacket.Kind.RELEASE,InteractionHand.MAIN_HAND,mining,net.minecraft.core.Direction.UP));
+        // A disappearing target must not continue an attack on terrain behind the projection.
+        waitForRelease = mc.options.keyAttack.isDown();
+        mining = null;
+        material = null;
+        owner = null;
     }
 
     private static void send(Replica view, ProjectedGrid.Hit hit, ActionPacket.Kind kind, InteractionHand hand) {

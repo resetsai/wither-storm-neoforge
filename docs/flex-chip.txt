@@ -1,0 +1,61 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+origin 80 118 160
+cam 34 19 39 21 1 3
+wait 60
+/flex arm 80 118 160
+wait 105
+fov 43
+wait 8
+/gamemode survival
+/flex wave 0
+wait 185
+audit
+/item replace entity @s hotbar.0 with minecraft:wooden_pickaxe
+/item replace entity @s hotbar.1 with deepslate_bricks 2
+feet 88.4 119.08 162.65 0 2
+select 0
+fov 53
+hud on
+track 8.45 2.45 5.2
+/flex sway 8
+wait 20
+audit
+shot chipzero
+dig on
+wait 21
+shot chiphalf
+wait 19
+shot chipdark
+dig off
+wait 9
+audit
+shot chipclear
+dig on
+wait 16
+shot chip21
+wait 16
+shot chip35
+wait 15
+shot chip48
+wait 15
+dig off
+wait 22
+shot chiphole
+audit
+select 1
+track 8.53 1.99 5.41
+wait 12
+audit
+use
+wait 17
+shot chipback
+audit
+trace off
+track off
+wait 15
+quit

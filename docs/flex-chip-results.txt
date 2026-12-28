@@ -1,0 +1,22 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · 集成服 · 玩家重新就位后，木镐长按、松开、重挖并补回
+FLEX_AUDIT step=18 id=6983c48f-6e20-48a4-9c7b-7012332c5955 v=1581 angle=5.3816566564387 player=Dev feet=(88.40082015377106, 118.9999247854725, 162.66822891041357) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=2 menu=false aim=8, 2, 5
+[showcase] 93 shot chipzero
+[showcase] 94 dig on
+[showcase] 96 shot chiphalf
+[showcase] 98 shot chipdark
+[showcase] 99 dig off
+FLEX_AUDIT step=19 id=6983c48f-6e20-48a4-9c7b-7012332c5955 v=1659 angle=-2.56387917538278 player=Dev feet=(88.40750545033788, 119.00000152749963, 162.7765104141821) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=2 menu=false aim=8, 2, 5
+[showcase] 102 shot chipclear
+[showcase] 103 dig on
+[showcase] 105 shot chip21
+[showcase] 107 shot chip35
+FLEX_BREAK v=1722 local=8, 2, 5 material=Block{minecraft:deepslate_bricks} drops=1 damage=1
+[showcase] 109 shot chip48
+[showcase] 111 dig off
+[showcase] 113 shot chiphole
+FLEX_AUDIT step=20 id=6983c48f-6e20-48a4-9c7b-7012332c5955 v=1780 angle=7.909159993632603 player=Dev feet=(88.39831833391078, 118.99990482203732, 162.63335958921763) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=2 menu=false aim=miss
+FLEX_AUDIT step=21 id=6983c48f-6e20-48a4-9c7b-7012332c5955 v=2562 angle=-3.942601560320469 player=Dev feet=(88.4077560522748, 119.00004965835674, 162.77807881130812) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=2 menu=false aim=8, 1, 5
+FLEX_PLACE v=2567 local=8, 2, 5 item=Block{minecraft:deepslate_bricks} remaining=1
+[showcase] 121 shot chipback
+FLEX_AUDIT step=22 id=6983c48f-6e20-48a4-9c7b-7012332c5955 v=2594 angle=-7.983811804384712 player=Dev feet=(88.40882057793753, 119.00015826804989, 162.79860952197382) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=1 menu=false aim=8, 2, 5
+BUILD SUCCESSFUL in 3m 19s
