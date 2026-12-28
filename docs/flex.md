@@ -83,7 +83,7 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 
 [Interactions](../src/flex/java/io/github/resetsai/witherstorm/flex/Interactions.java) 从服务端玩家眼位按当前射程重新选最近面。请求只带结构 UUID、姿态号、材料版本、递增序号、意图、手、局部格与面。姿态最多容忍落后 8 个版本，区内只要发生材料变更就会保守拒绝旧请求。必须重新命中同一格同一面。服务端检查两端的世界边界、区块更新、建造权限、模式、工具和冷却。活跃按键每服务器刻最多累计一次进度。丢失连续输入、换工具、换目标均会重置。
 
-[BlockEdits](../src/flex/java/io/github/resetsai/witherstorm/flex/BlockEdits.java) 借助实际逻辑层的放置上下文、方块快照和 NeoForge 放置/破坏事件操作原区块。放置朝向经局部基变换。普通方块只接受原版单格物品，并显式允许试验舱材料、梯子、拉杆、中继器、红石线、单箱和漏斗等。拒绝特殊组件、双箱合并和无法验证的物品。放置有碰撞的方块会保守检查整个格的包围盒。挖掘时走原方块采集、工具磨损和掉落回调，将本次新产生的邻近物品与经验转移到命中点外侧。没有直接给玩家补物品。每个改动有包含两个空间位置的可取消 [VolumeActionEvent](../src/flex/java/io/github/resetsai/witherstorm/flex/VolumeActionEvent.java)。尚未验证第三方领地模组，也没有支持任意模组的物品使用逻辑。
+[BlockEdits](../src/flex/java/io/github/resetsai/witherstorm/flex/BlockEdits.java) 借助实际逻辑层的放置上下文、方块快照和 NeoForge 放置/破坏事件操作原区块。放置朝向经局部基变换。普通方块只接受原版单格物品，并显式允许试验舱材料、梯子、拉杆、中继器、红石线、单箱和漏斗等。另有[橡木门、合并双箱与普通及黏性活塞的专用适配](flex-build.md)。拒绝特殊组件和无法验证的物品。放置有碰撞的方块会保守检查整个格的包围盒。挖掘时走原方块采集、工具磨损和掉落回调，将本次新产生的邻近物品与经验转移到命中点外侧。没有直接给玩家补物品。每个改动有包含两个空间位置的可取消 [VolumeActionEvent](../src/flex/java/io/github/resetsai/witherstorm/flex/VolumeActionEvent.java)。尚未验证第三方领地模组，也没有支持任意模组的物品使用逻辑。
 
 使用 [flex-interact.txt](flex-interact.txt) 重跑。与 M1.3 一样拷到 director.txt，执行 `./gradlew -Pflex -Pshowcase runClient`。首次测试在两个维度的同一视线位置分别放了金块和墙，生存玩家站在独立石台上操作。关掉交互时外墙还在而钻石镐已磨损。接入后[同轮服务端记录](flex-interact-results.txt)显示墙砖库存 2→3→2，拉杆 2→1→2，金块完整。弯曲后再次挖掘，同一方向击中了局部 X=7 的另一格。此轮站在地形上，移动支撑另测。
 

@@ -3,10 +3,16 @@ package io.github.resetsai.witherstorm.flex;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 /** Additional checks for the other half. Interactions.handle already verified the selected face. */
 final class PairedAccess {
@@ -27,7 +33,7 @@ final class PairedAccess {
                 || !BuiltInRegistries.BLOCK.getKey(door).getNamespace().equals("minecraft")) return false;
         var local = hit.pos();
         boolean lower = state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER;
-        var other = lower ? local.above() : local.below();
+        var other = doorPartner(local, state);
         if (!ctx.permits(other, VolumeActionEvent.Operation.USE) || !ctx.live()) return false;
         var partner = state.setValue(DoorBlock.HALF, lower ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER);
         if (ctx.grid().getBlockState(ctx.address(local)) != state || ctx.grid().getBlockState(ctx.address(other)) != partner
@@ -38,6 +44,32 @@ final class PairedAccess {
         if (used) LogUtils.getLogger().debug("FLEX_DOOR v={} local={} open={}", ctx.rig().version(),
                 local.toShortString(), !state.getValue(DoorBlock.OPEN));
         return used;
+    }
+
+    static BlockPos doorPartner(BlockPos local, BlockState state) {
+        return state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? local.above() : local.below();
+    }
+
+    static boolean canBreak(VolumeAccess ctx, ProjectedGrid.Hit hit, BlockState state) {
+        boolean door = state.is(Blocks.OAK_DOOR);
+        if (!door && !(state.is(Blocks.CHEST) && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE)) return true;
+        var local = hit.pos();
+        var other = door ? doorPartner(local, state) : local.relative(ChestBlock.getConnectedDirection(state));
+        if (!ctx.permits(other, VolumeActionEvent.Operation.BREAK) || !ctx.live()) return false;
+        var at = ctx.address(other);
+        var companion = ctx.grid().getBlockState(at);
+        if (ctx.rig().projected().cells.getBlockState(other) != companion) return false;
+        if (door) {
+            var half = other.getY() > local.getY() ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER;
+            if (companion != state.setValue(DoorBlock.HALF, half)
+                    || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(ctx.grid(), at, companion, ctx.player())).isCanceled()
+                    || !ctx.live() || ctx.grid().getBlockState(at) != companion) return false;
+        } else if (!companion.is(Blocks.CHEST) || companion.getValue(ChestBlock.TYPE) == ChestType.SINGLE
+                || companion.getValue(ChestBlock.FACING) != state.getValue(ChestBlock.FACING)
+                || !other.relative(ChestBlock.getConnectedDirection(companion)).equals(local)
+                || !(ctx.grid().getBlockEntity(at) instanceof ChestBlockEntity)) return false;
+        var point = door ? hit.local().add(0, other.getY()-local.getY(), 0) : Vec3.atCenterOf(other);
+        return visible(ctx, local, other, point, true);
     }
 
     private PairedAccess() {}

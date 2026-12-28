@@ -1,7 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
-import java.util.ArrayList;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -14,11 +13,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DoubleHighBlockItem;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
@@ -27,14 +28,14 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
-/** Bounded server-side adapter for single-cell vanilla placements and harvesting in the logical level. */
+/** Bounded server-side adapter for placement and harvesting in the logical level. */
 final class BlockEdits {
     private static final Set<Block> FIXTURES = Set.of(Blocks.LEVER,Blocks.LADDER,Blocks.REPEATER,Blocks.COMPARATOR,
             Blocks.REDSTONE_WIRE,Blocks.REDSTONE_LAMP,Blocks.REDSTONE_BLOCK,Blocks.REDSTONE_TORCH,
             Blocks.REDSTONE_WALL_TORCH,Blocks.HOPPER,Blocks.CHEST,Blocks.POLISHED_DEEPSLATE,Blocks.AMETHYST_BLOCK,
             Blocks.PURPUR_BLOCK,Blocks.SEA_LANTERN,Blocks.CRYING_OBSIDIAN,Blocks.DEEPSLATE,Blocks.OBSIDIAN,
             Blocks.POLISHED_BLACKSTONE_BRICKS,Blocks.CHISELED_POLISHED_BLACKSTONE,Blocks.DEEPSLATE_BRICKS,
-            Blocks.DEEPSLATE_TILES);
+            Blocks.DEEPSLATE_TILES,Blocks.PISTON,Blocks.STICKY_PISTON,Blocks.OAK_DOOR);
 
     static boolean ordinary(Block block) {
         return block.getClass() == Block.class && BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("minecraft")
@@ -47,53 +48,21 @@ final class BlockEdits {
         var player = ctx.player();
         var grid = ctx.grid();
         var item = player.getItemInHand(hand);
-        if (item.isEmpty() || !(item.getItem() instanceof BlockItem blockItem) || blockItem.getClass() != BlockItem.class
+        if (item.isEmpty() || !(item.getItem() instanceof BlockItem blockItem)
+                || blockItem.getClass() != BlockItem.class && !(item.is(Items.OAK_DOOR) && blockItem instanceof DoubleHighBlockItem)
                 || !item.isComponentsPatchEmpty() || !item.isItemEnabled(grid.enabledFeatures())
                 || !supported(blockItem.getBlock())) return false;
         var input = new LocalPlacement(player,grid,hand,ctx.localHit(hit),ctx.rig().projected().map,hit.pos());
         var at = input.getClickedPos();
         var local = at.subtract(ctx.rig().origin());
-        if (!ctx.permits(local,VolumeActionEvent.Operation.PLACE) || !grid.isEmptyBlock(at)
+        if (!ctx.permits(local,VolumeActionEvent.Operation.PLACE) || !ctx.live() || !grid.isEmptyBlock(at)
                 || !ctx.rig().projected().cells.getBlockState(local).isAir() || !input.canPlace()) return false;
         var next = blockItem.getBlock().getStateForPlacement(input);
-        if (next == null || !next.canSurvive(grid,at) || next.is(Blocks.CHEST) && next.getValue(ChestBlock.TYPE) != ChestType.SINGLE)
-            return false;
-        if (!next.getCollisionShape(grid,at).isEmpty()) {
-            var bounds = ctx.rig().projected().bounds(local).deflate(1e-6);
-            if (!ctx.world().noCollision(bounds) || !ctx.world().getEntities((Entity)null,bounds,
-                    e -> !e.isSpectator() && e.blocksBuilding).isEmpty()) return false;
-        }
-        // Capture like NeoForge's placement hook, but retain the transformed context and single target.
-        if (grid.captureBlockSnapshots || grid.restoringBlockSnapshots || !grid.capturedBlockSnapshots.isEmpty()) return false;
-        grid.captureBlockSnapshots = true;
-        boolean placed;
-        try {
-            placed = grid.setBlock(at,next,Block.UPDATE_ALL);
-        } finally {
-            grid.captureBlockSnapshots = false;
-        }
-        var changes = new ArrayList<>(grid.capturedBlockSnapshots);
-        grid.capturedBlockSnapshots.clear();
-        boolean accepted = false;
-        try {
-            if (!placed || changes.size() != 1 || !changes.getFirst().getPos().equals(at)
-                    || EventHooks.onBlockPlace(player,changes.getFirst(),hit.face())
-                    || grid.getBlockState(at) != next || player.getItemInHand(hand) != item || item.isEmpty()) return false;
-            accepted = true;
-        } finally {
-            if (!accepted) {
-                grid.restoringBlockSnapshots = true;
-                try {
-                    for (var snap : changes.reversed()) snap.restore(snap.getFlags() | Block.UPDATE_CLIENTS);
-                } finally {
-                    grid.restoringBlockSnapshots = false;
-                }
-            }
-        }
-        var old = changes.getFirst().getState();
-        next.getBlock().setPlacedBy(grid,at,next,player,item);
-        next.onPlace(grid,at,old,false);
-        grid.markAndNotifyBlock(at,grid.getChunkAt(at),old,next,Block.UPDATE_ALL,512);
+        if (next == null || !next.canSurvive(grid,at)
+                || next.getBlock() instanceof PistonBaseBlock && !PistonLimits.fits(ctx.rig(), local,
+                        next.getValue(PistonBaseBlock.FACING), next.is(Blocks.STICKY_PISTON))
+                || !next.getCollisionShape(grid,at).isEmpty() && !MechanismPlacement.clear(ctx,local)
+                || player.getItemInHand(hand) != item || !MechanismPlacement.place(ctx,hit,hand,local,next)) return false;
         grid.gameEvent(GameEvent.BLOCK_PLACE,at,GameEvent.Context.of(player,next));
         ctx.rig().growth.protect(local);
         ctx.rig().setDirty();
@@ -117,7 +86,9 @@ final class BlockEdits {
         // CommonHooks.fireBlockBreak sends an update for the storage coordinate to the observer on denial.
         // Post the same cancellable event here, without leaking a foreign block into the player's level.
         if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(grid,at,state,player)).isCanceled()
-                || grid.getBlockState(at) != state || player.getMainHandItem() != tool) return false;
+                || !PairedAccess.canBreak(ctx,hit,state) || grid.getBlockState(at) != state
+                || grid.getBlockState(at.above()).getBlock() instanceof DoorBlock && !(block instanceof DoorBlock)
+                || player.getMainHandItem() != tool) return false;
         var entity = grid.getBlockEntity(at);
         var nearby = new AABB(at).inflate(2);
         var existing = grid.getEntities((Entity)null,nearby,BlockEdits::loot);
@@ -141,6 +112,7 @@ final class BlockEdits {
             if (moved instanceof ItemEntity item) drops += item.getItem().getCount();
         }
         ctx.rig().growth.protect(hit.pos());
+        if (state.is(Blocks.OAK_DOOR)) ctx.rig().growth.protect(PairedAccess.doorPartner(hit.pos(),state));
         ctx.rig().setDirty();
         ctx.world().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,state),
                 contact.x,contact.y,contact.z,16,.22,.22,.22,.06);
