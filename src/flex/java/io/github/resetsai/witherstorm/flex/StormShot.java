@@ -1,0 +1,130 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.logging.LogUtils;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** One authenticated, transient flight. No chunk tickets and no reload replay. */
+final class StormShot {
+    enum State { FLYING,HIT,CANCELLED,EXPIRED }
+    static final int LIMIT=24;
+    private static final double RADIUS=8, SPEED=16;
+    private final UUID id=UUID.randomUUID(), stage;
+    private final long epoch, start;
+    private final ServerPlayer owner;
+    private final ServerLevel level;
+    private final int lead;
+    private final Vec3 launch,velocity;
+    private final BlockPos target;
+    private final BlockState expected;
+    private final boolean armed;
+    private State state=State.FLYING;
+    private Vec3 position,impact;
+    private int age;
+    private boolean exploded;
+
+    UUID id() { return id; }
+    int lead() { return lead; }
+    Vec3 launch() { return launch; }
+    Vec3 position() { return position; }
+    Vec3 velocity() { return velocity; }
+    double radius() { return RADIUS; }
+    Vec3 impact() { return impact; }
+    int age() { return age; }
+    State state() { return state; }
+    boolean exploded() { return exploded; }
+
+    static StormShot launch(ServerPlayer owner,UUID stage,long epoch,Vec3 origin,Vec3 direction,
+                            BlockPos target,boolean armed,boolean fire) {
+        return launch(owner,stage,epoch,1,origin,direction,target,armed,fire);
+    }
+    static StormShot launch(ServerPlayer owner,UUID stage,long epoch,int lead,Vec3 origin,Vec3 direction,
+                            BlockPos target,boolean armed,boolean fire) {
+        if (owner==null || stage==null || origin==null || direction==null || target==null || fire
+                || lead<0 || lead>2 || !(Math.abs(direction.lengthSqr()-1)<1e-6)
+                || !(origin.distanceToSqr(Vec3.atCenterOf(target))<=400*400)
+                || !valid(owner.serverLevel(),owner,target)) return null;
+        return new StormShot(owner,stage,epoch,lead,origin,direction,target,armed);
+    }
+
+    private StormShot(ServerPlayer owner,UUID stage,long epoch,int lead,Vec3 origin,Vec3 direction,
+                      BlockPos target,boolean armed) {
+        this.owner=owner;
+        this.level=owner.serverLevel();
+        this.stage=stage;
+        this.epoch=epoch;
+        this.lead=lead;
+        this.start=level.getGameTime();
+        this.target=target.immutable();
+        this.expected=level.getBlockState(target);
+        this.position=this.launch=origin;
+        this.velocity=direction.normalize().scale(SPEED);
+        this.armed=armed;
+    }
+
+    void cancel() {
+        if (state==State.FLYING) state=State.CANCELLED;
+    }
+
+    private static boolean valid(ServerLevel level,ServerPlayer owner,BlockPos target) {
+        return level.dimension()==Level.OVERWORLD && level.getServer().isSameThread()
+                && owner.serverLevel()==level && owner.isAlive() && owner.isCreative()
+                && owner.hasPermissions(2) && level.getPlayerByUUID(owner.getUUID())==owner
+                && owner.distanceToSqr(Vec3.atCenterOf(target))<=96*96
+                && level.isInWorldBounds(target) && level.getWorldBorder().isWithinBounds(target)
+                && level.hasChunkAt(target) && level.mayInteract(owner,target);
+    }
+    private long last=Long.MIN_VALUE;
+
+    boolean tick(ServerLevel world,UUID stage,long epoch) {
+        if (state!=State.FLYING) return false;
+        long now=world.getGameTime();
+        if (world!=level || !this.stage.equals(stage) || this.epoch!=epoch
+                || !valid(world,owner,target) || level.getBlockState(target)!=expected
+                || (age==0 ? now<start || now>start+1 : now<last || now>last+1)) {
+            cancel();
+            return false;
+        }
+        if (last==now) return true;
+        last=now;
+        age++;
+        var contact=StormShotSweep.scan(level,position,velocity,RADIUS,target);
+        if (contact==StormShotSweep.UNKNOWN) {
+            cancel();
+            return false;
+        }
+        var previous=position;
+        position=position.add(velocity.scale(contact.fraction()));
+        if (contact==StormShotSweep.CLEAR) {
+            if (age>=LIMIT) state=State.EXPIRED;
+            return state==State.FLYING;
+        }
+        state=State.HIT;
+        var hit=contact.hit();
+        impact=hit.getLocation();
+        String reason="rehearsal";
+        if (armed) {
+            reason="blocked";
+            if (contact.fraction()>0 && hit instanceof BlockHitResult block
+                    && target.equals(block.getBlockPos()) && contact.state()==expected) {
+                var outcome=StormImpact.apply(level,owner,block,expected,velocity,()->{
+                    if (!valid(level,owner,target) || level.getBlockState(target)!=expected) return false;
+                    var check=StormShotSweep.scan(level,previous,velocity,RADIUS,target);
+                    return check.fraction()==contact.fraction() && check.hit() instanceof BlockHitResult again
+                            && again.getBlockPos().equals(target) && check.state()==expected;
+                });
+                exploded=outcome>0;
+                reason="removed="+outcome;
+            }
+        }
+        LogUtils.getLogger().info("STORM_SHOT_HIT id={} head={} age={} center={} impact={} target={} result={}",
+                id,lead,age,position,impact,target.toShortString(),reason);
+        return false;
+    }
+}
