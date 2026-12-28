@@ -49,7 +49,7 @@ public final class StormLightView {
 
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { release(); }
 
-    private static void release() {
+    static void release() {
         var previous=mesh;
         var fallback=bridge;
         mesh=null;
@@ -58,6 +58,10 @@ public final class StormLightView {
         Runnable task=()->{
             if (previous!=null) previous.close();
             if (fallback!=null) fallback.close();
+            int remaining=(previous!=null && !previous.isInvalid()?1:0)
+                    +(fallback!=null && !fallback.batch.isInvalid()?1:0);
+            LogUtils.getLogger().debug("STORM_LIGHT_CLOSED custom={} stock={} remaining={}",
+                    previous!=null,fallback!=null,remaining);
         };
         if (RenderSystem.isOnRenderThread()) task.run();
         else RenderSystem.recordRenderCall(task::run);
