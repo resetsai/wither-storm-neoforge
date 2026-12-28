@@ -61,9 +61,11 @@ public final class StormView {
         level=world;
         packet=state;
         received=world.getGameTime();
-        if (mesh==null && baking==null && !failed) {
-            baking=StormAssets.load().thenApplyAsync(Bake::new,Util.backgroundExecutor());
-        }
+        if (mesh==null && baking==null && !failed) bake(StormPipeline.pack());
+    }
+
+    private static void bake(boolean compat) {
+        baking=StormAssets.load().thenApplyAsync(rig->new Bake(rig,compat),Util.backgroundExecutor());
     }
 
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { clear(); }
@@ -76,6 +78,7 @@ public final class StormView {
         if (mesh!=null) mesh.close();
         mesh=null;
         StormRuler.clear();
+        StormLightView.release();
         StormWindowView.clear();
         baking=null;
         level=null;
@@ -85,16 +88,23 @@ public final class StormView {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || packet==null || failed) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || packet==null || failed || StormPipeline.shadow()) return;
         var mc=Minecraft.getInstance();
         if (level!=mc.level || level.getGameTime()-received>360) { clear(); return; }
-        if (shader==null) return;
+        boolean compat=StormPipeline.pack();
+        if (shader==null && !compat) return;
         try {
             if (mesh==null) {
                 if (baking==null || !baking.isDone()) return;
                 var ready=baking;
                 baking=null;
                 try (var source=ready.join()) { mesh=new Mesh(source); }
+            }
+            if ((mesh.compat!=null)!=compat) {
+                mesh.close();
+                mesh=null;
+                bake(compat);
+                return;
             }
             double partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
             var view=packet.render(mesh.rig,level.getGameTime()-received,partial);
@@ -116,9 +126,11 @@ public final class StormView {
         final ByteBufferBuilder[] memory=new ByteBufferBuilder[SurfacePages.COUNT];
         final BufferBuilder[] batches=new BufferBuilder[SurfacePages.COUNT];
         final SurfacePages.Page[] pages;
+        final StormBodyCompat compat;
 
         Bake(StormRig rig,java.util.function.Consumer<VolumeSurface.Sink> draw) {
             this.rig=rig;
+            compat=StormPipeline.pack()?new StormBodyCompat(rig):null;
             try {
                 var partition=new SurfacePages(rig,this);
                 draw.accept(partition);
@@ -126,8 +138,9 @@ public final class StormView {
             } catch (RuntimeException | Error failure) { close(); throw failure; }
         }
 
-        Bake(StormRig rig) {
+        Bake(StormRig rig,boolean stock) {
             this.rig=rig;
+            compat=stock?new StormBodyCompat(rig):null;
             long time=System.nanoTime();
             try {
                 var detail=VolumeSurface.Detail.valueOf(System.getProperty("witherstorm.detail","STANDARD"));
@@ -136,10 +149,14 @@ public final class StormView {
                 pages=partition.finish();
                 LogUtils.getLogger().info("STORM_SURFACE tier={} boxes={} samples={} occupied={} faces={} lit={} bytes={} ms={}",
                         detail,rig.design().volume().boxCount(),stats.samples(),stats.filled(),stats.faces(),stats.luminous(),
-                        (long)stats.faces()*4*FORMAT.getVertexSize(),(System.nanoTime()-time)/1000000);
+                        (long)stats.faces()*4*(stock?16:FORMAT.getVertexSize()),(System.nanoTime()-time)/1000000);
             } catch (RuntimeException | Error failure) { close(); throw failure; }
         }
         @Override public void vertex(int batch,int x,int y,int z,int axis,int sign,int state,int ao,int group,StormRig.Skin skin) {
+            if (compat!=null) {
+                compat.vertex(batch,x,y,z,axis,sign,state,ao,group,skin);
+                return;
+            }
             if (memory[batch]==null) {
                 memory[batch]=new ByteBufferBuilder(65536);
                 batches[batch]=new BufferBuilder(memory[batch],VertexFormat.Mode.QUADS,FORMAT);
@@ -156,6 +173,7 @@ public final class StormView {
         final StormRig rig;
         final VertexBuffer[] gpu=new VertexBuffer[SurfacePages.COUNT];
         final SurfacePages.Page[] pages;
+        final StormBodyCompat compat;
         final float[] controls=new float[StormRig.CAPACITY*16];
         final float[] colors=new float[7*16],sprites=new float[7*16];
         boolean atlas;
@@ -163,6 +181,7 @@ public final class StormView {
         Mesh(Bake source) {
             rig=source.rig;
             pages=source.pages;
+            compat=source.compat;
             try {
                 for (int i=0;i<gpu.length;i++) if (source.batches[i]!=null) {
                     var v=gpu[i]=new VertexBuffer(VertexBuffer.Usage.STATIC);
@@ -193,7 +212,7 @@ public final class StormView {
             atlas=true;
         }
         void draw(Minecraft mc,RenderLevelStageEvent event,StormPacket state,StormFrame view) {
-            if (!atlas) sprites(mc);
+            if (compat==null && !atlas) sprites(mc);
             var camera=event.getCamera().getPosition();
             var pos=state.origin();
             var d=view.offset();
@@ -206,6 +225,10 @@ public final class StormView {
             var clip=new Matrix4f(projection).mul(matrix);
             var viewer=view.toLocal(new Vector3d(camera.x-pos.getX(),camera.y-pos.getY(),camera.z-pos.getZ())
                     .mul(state.divisor()));
+            if (compat!=null) {
+                compat.draw(pages,view,viewer,clip,matrix,new Matrix4f(projection),controls);
+                return;
+            }
             shader.safeGetUniform("Sprites").set(sprites);
             shader.safeGetUniform("Pigment").set(colors);
             var pose=view.action();
@@ -234,7 +257,17 @@ public final class StormView {
             }
         }
         @Override public void close() {
-            for (var v:gpu) if (v!=null) v.close();
+            if (compat!=null) {
+                compat.close();
+                return;
+            }
+            int count=0,remaining=0;
+            for (var v:gpu) if (v!=null) {
+                v.close();
+                count++;
+                if (!v.isInvalid()) remaining++;
+            }
+            LogUtils.getLogger().debug("STORM_MESH_CLOSED stock=false vbos={} remaining={}",count,remaining);
         }
     }
 }

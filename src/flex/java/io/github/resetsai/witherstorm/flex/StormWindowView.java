@@ -41,7 +41,7 @@ final class StormWindowView {
     static void render(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
         var current=stage.divisor()==1 && packet!=null && packet.id().equals(stage.id()) && level==mc.level
                 && level.getGameTime()-received<=60 && packet.site()>=0?packet:null;
-        if (mesh==null || applied!=current || mesh.rig!=frame.rig()) {
+        if (mesh==null || (mesh.compat!=null)!=StormPipeline.pack() || applied!=current || mesh.rig!=frame.rig()) {
             var rig=frame.rig();
             var volume=rig.design().volume();
             var base=new StormEdits(volume);

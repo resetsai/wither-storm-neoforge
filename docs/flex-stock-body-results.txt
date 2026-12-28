@@ -1,0 +1,17 @@
+[21:11:28] Using shaderpack: TransitControl
+[21:12:14] STORM_SURFACE tier=STANDARD boxes=976066 samples=52139975 occupied=5142265 faces=719493 lit=57424 bytes=46047552 ms=2005
+[21:12:14] STORM_BODY_STOCK shader=basic_color faces=547477 cached=547477
+[21:12:14] STORM_BODY_STOCK shader=basic_color faces=18 cached=18
+[21:12:20] [showcase] VIEW ScFar fps=6 pos=(230.0, 1089.9999998807907, 3460.0) yaw=176.80838 pitch=-4.3512497
+[21:12:30] STORM_METER stockBind sec=7.865 ticks=157 tps=19.96 mspt=12.377/49.575/192.725 frames=38 fps=4.94 ms=188.642/357.593/432.767 overworld=210..289/1358..1521/0 body=0/0/0 workshop=0/0/0 renderer=llvmpipe (LLVM 19.1.7, 256 bits) 1280x720 view=6 sim=5 vsync=false cap=260 processors=2
+[21:12:33] [showcase] VIEW ScMid fps=9 pos=(-170.0, 1300.9999998807907, 1590.0) yaw=208.34683 pitch=13.4469385
+[21:12:35] [showcase] VIEW ScIdle fps=7 pos=(-170.0, 1300.9999998807907, 1590.0) yaw=208.34683 pitch=13.4469385
+[21:12:45] STORM_METER stockIdle sec=7.651 ticks=153 tps=20.00 mspt=4.633/30.126/93.327 frames=58 fps=7.74 ms=122.723/187.476/227.896 overworld=289/1521/0 body=0/0/0 workshop=0/0/0 renderer=llvmpipe (LLVM 19.1.7, 256 bits) 1280x720 view=6 sim=5 vsync=false cap=260 processors=2
+[21:12:49] [showcase] VIEW ScPull fps=7 pos=(-170.0, 1300.9999998807907, 1590.0) yaw=208.34683 pitch=13.4469385
+[21:12:53] [showcase] VIEW ScNear fps=3 pos=(80.0, 150.9999998807907, 218.0) yaw=180.0 pitch=-1.7899106
+[21:13:02] STORM_METER stockNear sec=7.788 ticks=156 tps=20.03 mspt=8.164/33.873/125.956 frames=47 fps=6.20 ms=148.782/257.522/389.659 overworld=289/1521/0 body=0/0/0 workshop=0/0/0 renderer=llvmpipe (LLVM 19.1.7, 256 bits) 1280x720 view=6 sim=5 vsync=false cap=260 processors=2
+[21:13:04] [showcase] VIEW ScDepth fps=5 pos=(80.0, 150.9999998807907, 218.0) yaw=180.0 pitch=-1.7899106
+STOCK_POSE SWEEP t=112 faces=719493 error=0.000613604
+STOCK_POSE BITE t=52 faces=719493 error=0.000613604
+STOCK_POSE PULL t=86 faces=719493 error=0.000613604
+STOCK_COMPARE vertices=8633916 maxDelta=0.000613604 depthDelta=0.000000179

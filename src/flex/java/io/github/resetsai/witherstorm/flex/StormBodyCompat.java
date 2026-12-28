@@ -1,0 +1,187 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormRig;
+import io.github.resetsai.witherstorm.flex.skin.SurfacePages;
+import java.util.Arrays;
+import net.minecraft.client.renderer.GameRenderer;
+import org.joml.Matrix4f;
+import org.joml.Vector3dc;
+import org.joml.Vector3d;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/** Pack-active path. Keep the same authored faces and skin but only submit stock position/color. */
+final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
+    private final StormRig rig;
+    private final Page[] cache=new Page[SurfacePages.COUNT];
+    private ByteBufferBuilder scratch;
+    private VertexBuffer stream;
+    private boolean first=true;
+
+    StormBodyCompat(StormRig rig) { this.rig=rig; }
+
+    private static final class Page {
+        int size, rigid=-2;
+        boolean eyes;
+        VertexBuffer baked;
+        int x0=32767,y0=32767,z0=32767,x1=-32768,y1=-32768,z1=-32768;
+        int[] words=new int[256];
+
+        void add(int x,int y,int z,int first,float mix,int rgb,boolean eye) {
+            int frame=first==255?255:mix==1?first:-1;
+            if (rigid==-2) rigid=frame;
+            else if (rigid!=frame) rigid=-1;
+            eyes|=eye;
+            x0=Math.min(x,x0); y0=Math.min(y,y0); z0=Math.min(z,z0);
+            x1=Math.max(x,x1); y1=Math.max(y,y1); z1=Math.max(z,z1);
+            if (words.length==size) words=Arrays.copyOf(words,size*2);
+            words[size++]=(x&65535)|(y<<16);
+            words[size++]=(z&65535)|(first<<16)|(eye?1<<24:0);
+            words[size++]=Float.floatToIntBits(mix);
+            words[size++]=rgb;
+        }
+
+        // Only pages with one exact transform and one side of the depth split can
+        // use a cached, immutable VBO. For w>split, z'=w-gap is itself linear.
+        boolean cached(StormFrame frame,int family,int hot,Matrix4f model,Matrix4f projection,
+                       ByteBufferBuilder scratch,net.minecraft.client.renderer.ShaderInstance shader) {
+            if (eyes && hot>0 || frame.action()!=null && rigid<0) return false;
+            if (frame.action()!=null && rigid!=255) {
+                var anchor=frame.deform(new StormRig.Skin(family,rigid,1),new Vector3d());
+                var rotation=new Quaternionf(frame.orientation(family,rigid+1));
+                model=new Matrix4f(model).translate((float)anchor.x,(float)anchor.y,(float)anchor.z).rotate(rotation);
+            }
+            float a=1+projection.m22(),b=projection.m32();
+            if (a<0 && b<0 && projection.m23()==-1 && projection.m33()==0) {
+                float split=.65f*b/a;
+                float x=-model.m02(),y=-model.m12(),z=-model.m22();
+                float far=(x>0?x1:x0)*x+(y>0?y1:y0)*y+(z>0?z1:z0)*z-model.m32();
+                float near=(x>0?x0:x1)*x+(y>0?y0:y1)*y+(z>0?z0:z1)*z-model.m32();
+                if (near>split+.01f)
+                    projection=new Matrix4f(projection).m22(-1).m32(b-split*a);
+                else if (far>split-.01f) return false;
+            }
+            if (baked==null) {
+                var out=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+                for (int i=0;i<size;i+=4) {
+                    int xy=words[i];
+                    out.addVertex((short)xy,(short)(xy>>>16),(short)words[i+1]).setColor(0xff000000|words[i+3]);
+                }
+                baked=new VertexBuffer(VertexBuffer.Usage.STATIC);
+                baked.bind();
+                baked.upload(out.buildOrThrow());
+            } else baked.bind();
+            baked.drawWithShader(model,projection,shader);
+            return true;
+        }
+    }
+
+    private static int channel(double c) {
+        return Math.clamp((int)(255*c+.5),0,255);
+    }
+
+    @Override public void vertex(int batch,int x,int y,int z,int axis,int sign,int state,int ao,int owner,StormRig.Skin skin) {
+        var page=cache[batch];
+        if (page==null) cache[batch]=page=new Page();
+        var paint=rig.design().pigment(state);
+        double key=Math.max(0,sign*(axis==0?-.55:axis==1?.75:.36));
+        double sky=.5+(axis==1?.5*sign:0), ambient=ao/255.;
+        double r=(paint.rgb()>>>16&255)/255.,g=(paint.rgb()>>>8&255)/255.,b=(paint.rgb()&255)/255.;
+        boolean eye=state>=14 && state<=16;
+        if (eye) {
+            double pane=state==15?1:.52, a=.78+.22*ambient, k=.97+.16*pane;
+            r=a*(r*k+.04*pane); g=a*(g*k+.087*pane); b=a*(b*k+.078*pane);
+        } else if (state==17) {
+            double a=(.71+.22*key+(axis==2 && sign>0?.07:0))*(.49+.51*ambient);
+            r=r*a+.024; g=g*a+.012; b=b*a+.042;
+        } else {
+            double k=paint.emission()>.4?1.17:paint.emission()*.7;
+            double a=paint.emission()>.4?0:ambient;
+            r*=k+a*(.37+.51*sky+.68*key);
+            g*=k+a*(.40+.46*sky+.62*key);
+            b*=k+a*(.55+.58*sky+.65*key);
+        }
+        int rgb=(channel(r*1.08)<<16)|(channel(g*1.08)<<8)|channel(b*1.08);
+        page.add(x,y,z,owner<2?255:skin.first(),(float)skin.mix(),rgb,eye);
+    }
+
+    void draw(SurfacePages.Page[] pages,StormFrame frame,Vector3dc viewer,Matrix4f clip,
+              Matrix4f model,Matrix4f projection,float[] controls) {
+        var shader=GameRenderer.getPositionColorShader();
+        if (shader==null) return;
+        if (stream==null) {
+            scratch=new ByteBufferBuilder(16384);
+            stream=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+        }
+        var point=new Vector3f();
+        var identity=new Matrix4f();
+        int submitted=0,reused=0;
+        try {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+            for (int j=0;j<cache.length;j++) {
+                var page=cache[j];
+                if (page==null || !pages[j].visible(frame,viewer,clip)) continue;
+                int family=pages[j].family();
+                frame.palette(family,controls);
+                var pose=frame.action();
+                int hot=pose!=null && family>=10 && family<16?(int)(pose.head((family-10)/2).charge()*255):0;
+                if (page.cached(frame,family,hot,model,projection,scratch,shader)) {
+                    submitted+=page.size/16;
+                    reused+=page.size/16;
+                    continue;
+                }
+                var b=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+                var data=page.words;
+                for (int i=0;i<page.size;i+=4) {
+                    int xy=data[i],zw=data[i+1],a=zw>>>16&255;
+                    point.set((short)xy,(short)(xy>>>16),(short)zw);
+                    if (a!=255 && pose!=null) StormStockSkin.deform(controls,16*a,Float.intBitsToFloat(data[i+2]),point);
+                    model.transformPosition(point);
+                    StormDepth.project(projection,point);
+                    int rgb=data[i+3];
+                    if (hot>0 && (zw>>>24)!=0) {
+                        rgb=(Math.min(255,(rgb>>>16)+hot*17/100)<<16)
+                                |(Math.min(255,(rgb>>>8&255)+hot*48/100)<<8)
+                                |Math.min(255,(rgb&255)+hot*28/100);
+                    }
+                    b.addVertex(point.x,point.y,point.z).setColor(0xff000000|rgb);
+                }
+                stream.bind();
+                stream.upload(b.buildOrThrow());
+                stream.drawWithShader(identity,projection,shader);
+                submitted+=page.size/16;
+            }
+        } finally { VertexBuffer.unbind(); }
+        if (first) {
+            first=false;
+            LogUtils.getLogger().info("STORM_BODY_STOCK shader={} faces={} cached={}",shader.getName(),submitted,reused);
+        }
+    }
+
+    @Override public void close() {
+        int count=0,remaining=0;
+        for (var page:cache) if (page!=null && page.baked!=null) {
+            page.baked.close();
+            count++;
+            if (!page.baked.isInvalid()) remaining++;
+        }
+        if (stream!=null) {
+            stream.close();
+            count++;
+            if (!stream.isInvalid()) remaining++;
+        }
+        if (scratch!=null) scratch.close();
+        LogUtils.getLogger().debug("STORM_MESH_CLOSED stock=true vbos={} remaining={}",count,remaining);
+    }
+}

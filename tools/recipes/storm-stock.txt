@@ -1,0 +1,48 @@
+origin 80 1600 160
+hud off
+/time set 3000
+/weather clear
+/flex storm show 80 1600 160 1
+/flex storm bind
+lens 150 -510 3300 0 -305 610
+wait 170
+shot ScFar
+wait 30
+/stormmeter stockBind
+wait 150
+/stormmeter stop
+wait 30
+lens -250 -299 1430 30 -440 911
+fov 53
+wait 16
+shot ScMid
+/flex storm idle
+wait 42
+shot ScIdle
+wait 30
+/stormmeter stockIdle
+wait 150
+/stormmeter stop
+/flex storm pull 1 25 -20
+wait 75
+shot ScPull
+attach
+/flex storm show 80 165 160 32
+origin 80 165 160
+lens 0 -14 58 0 -13 26
+fov 69
+wait 66
+shot ScNear
+wait 20
+/stormmeter stockNear
+wait 150
+/stormmeter stop
+/execute if block 80 151 213 air run setblock 80 151 213 minecraft:stone keep
+/execute if block 79 151 213 air run setblock 79 151 213 minecraft:light_blue_stained_glass keep
+/execute if block 80 150 213 air run setblock 80 150 213 minecraft:stone keep
+/execute if block 79 150 213 air run setblock 79 150 213 minecraft:light_blue_stained_glass keep
+wait 20
+shot ScDepth
+/flex storm stop
+wait 18
+quit
