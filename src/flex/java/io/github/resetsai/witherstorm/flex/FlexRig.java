@@ -21,11 +21,13 @@ final class FlexRig extends SavedData {
     private final BlockPos origin;
     private final Observers observers = new Observers();
     final Interactions actions = new Interactions();
+    final Landings landings = new Landings();
     private long version;
     private boolean installed, sleeping;
     // A one-shot, in-memory capability. A deserialized record is never authorized to rebuild a machine.
     private boolean fresh;
-    private int bend, pitch, shift;
+    private int bend, pitch, shift, sway;
+    private double phase;
     private double angle, inclination, offset;
     private GridLease lease;
     private SableMotor motor;
@@ -72,6 +74,9 @@ final class FlexRig extends SavedData {
         rig.bend = Mth.clamp(tag.getInt("Bend"), -32, 32);
         rig.pitch = Mth.clamp(tag.getInt("Pitch"), -14, 14);
         rig.shift = Mth.clamp(tag.getInt("Shift"), -3, 3);
+        rig.sway = Mth.clamp(tag.getInt("Sway"),0,32);
+        rig.phase = tag.getDouble("Phase");
+        if (!Double.isFinite(rig.phase)) rig.phase = 0;
         rig.angle = Mth.clamp(tag.getDouble("Angle"), -32, 32);
         rig.inclination = Mth.clamp(tag.getDouble("Inclination"), -14, 14);
         rig.offset = Mth.clamp(tag.getDouble("Offset"), -3, 3);
@@ -99,6 +104,8 @@ final class FlexRig extends SavedData {
         tag.putInt("Bend", bend);
         tag.putInt("Pitch", pitch);
         tag.putInt("Shift", shift);
+        tag.putInt("Sway",sway);
+        tag.putDouble("Phase",phase);
         tag.putDouble("Angle", angle);
         tag.putDouble("Inclination", inclination);
         tag.putDouble("Offset", offset);
@@ -117,13 +124,21 @@ final class FlexRig extends SavedData {
     boolean ownsResources() { return lease != null || motor != null; }
     Object activation() { return lease; }
     String obstacle() { return obstacle; }
+    boolean canRestore() { return installed && !sleeping && error == null; }
 
     void setTarget(String action, int n) {
         if (!active()) throw new IllegalStateException("当前结构尚未就绪或已休眠");
         obstacle = null;
         blockedTicks = 0;
         switch (action) {
-            case "bend" -> bend = Mth.clamp(n, -32, 32);
+            case "bend" -> {
+                sway = 0;
+                bend = Mth.clamp(n,-32,32);
+            }
+            case "sway" -> {
+                sway = Mth.clamp(n,0,32);
+                bend = 0;
+            }
             case "pitch" -> pitch = Mth.clamp(n, -14, 14);
             case "shift" -> shift = Mth.clamp(n, -3, 3);
             default -> throw new IllegalArgumentException("Unknown motor " + action);
@@ -194,7 +209,8 @@ final class FlexRig extends SavedData {
             LogUtils.getLogger().info("FLEX_WAKE id={} origin={} pose={} tickets={} wait={}",
                     id, origin.toShortString(), version, lease.size(), waiting);
         }
-        angle += Mth.clamp(bend - angle, -.8, .8);
+        if (sway > 0) phase = (phase+Math.min(.035,.75/sway)) % (Math.PI*2);
+        angle += Mth.clamp((sway == 0 ? bend : sway*Math.sin(phase)) - angle, -.8, .8);
         inclination += Mth.clamp(pitch - inclination, -.35, .35);
         offset += Mth.clamp(shift - offset, -.05, .05);
         var proposed = motor.advance(angle, inclination, offset, 1);
@@ -227,7 +243,7 @@ final class FlexRig extends SavedData {
             obstacle = denied;
             projected = from;
             pose = lastSafe;
-            if (++blockedTicks == 4 && denied.equals("形变预算")) bend = pitch = 0;
+            if (++blockedTicks == 4 && denied.equals("形变预算")) sway = bend = pitch = 0;
         }
         if (previous != current) recent.clear();
         recent.addFirst(projected);

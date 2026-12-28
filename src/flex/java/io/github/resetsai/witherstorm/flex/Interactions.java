@@ -78,7 +78,8 @@ final class Interactions {
         }
         if (packet.hand() != InteractionHand.MAIN_HAND) return false;
         var tool = player.getMainHandItem();
-        if (!hit.pos().equals(stream.cell) || stream.state != state || tick-stream.lastHit > 3
+        // A slow frame can batch several intents. Missing ticks never earn progress.
+        if (!hit.pos().equals(stream.cell) || stream.state != state || tick-stream.lastHit > 8
                 || !ItemStack.isSameItemSameComponents(tool,stream.tool)) {
             stream.reset();
             stream.state = state;

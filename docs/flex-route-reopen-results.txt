@@ -1,0 +1,14 @@
+M2 生存路线 · 原存档新客户端进程 · 客户端没有重新装配或补充物品
+[showcase] reopening Showcase-d83c4575-0595-4021-bf1b-2dac0054b3c7
+FLEX_LANDING_WAIT id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 local=11, 0, 2 feet=(91.28524130477355, 99.99582899315693, 161.66891076939518)
+FLEX_WAKE id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 origin=12, 110, 0 pose=849 tickets=2 wait=36
+FLEX_LANDING_END id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 waited=47 target=(91.28402617820531, 100.0, 161.6640379823611)
+[showcase] ready at (91.28402617820531, 99.91546407814323, 161.6640379823611)
+FLEX_CORRECT v=864 start=(91.28402617820531, 100.89386405582725, 161.6640379823611) requested=(0.0, -0.07840000152587834, 0.0)
+FLEX_CORRECT v=870 start=(91.28402617820531, 100.89386405582725, 161.6640379823611) requested=(0.0, -0.07840000152587834, 0.0)
+FLEX_AUDIT step=1 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=962 angle=-6.466198617767937 player=Dev feet=(91.43245593620645, 99.99633743067487, 162.80137726962215) ground=true wall=2 cargo=0 chest=0 diamonds=3 bricks=2 menu=false aim=9, 2, 2
+[showcase] 8 shot routeload
+FLEX_AUDIT step=2 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=1019 angle=8.367556434617478 player=Dev feet=(91.25694100287735, 99.99582783811876, 161.5699709345465) ground=true wall=2 cargo=0 chest=0 diamonds=3 bricks=2 menu=false aim=9, 2, 2
+FLEX_AUDIT step=3 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=1076 angle=-0.4216498784271519 player=Dev feet=(91.3669491051677, 99.9961729268215, 162.2026299822594) ground=true wall=2 cargo=0 chest=0 diamonds=3 bricks=2 menu=false aim=9, 2, 2
+FLEX_RELEASE id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 pose=1084 ticketsRemoved=2 handles=0
+BUILD SUCCESSFUL in 1m 3s

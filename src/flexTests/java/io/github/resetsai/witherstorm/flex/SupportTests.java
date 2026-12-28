@@ -31,6 +31,27 @@ public final class SupportTests {
     }
 
     @GameTest(template = "joint")
+    public static void restoreOnlyRealFooting(GameTestHelper h) {
+        var id = java.util.UUID.randomUUID();
+        var from = scene(0,0,0,false);
+        var feet = new Vec3(6.5,1,2.5);
+        var body = player(feet);
+        var old = Footing.capture(id,from,feet,body);
+        h.assertTrue(old != null,"missed player at logout");
+        var copy = Footing.read(old.save(),id,feet);
+        h.assertTrue(old.equals(copy),"lost local contact");
+        var next = scene(22,4,1,false);
+        var restored = copy.landing(next,body);
+        h.assertTrue(restored != null && new SurfaceMotion(next).support(player(restored),.001,.001) != null,"invalid landing");
+        h.assertTrue(copy.landing(scene(22,4,1,true),body) == null,"relocated to a destroyed cell");
+        h.assertTrue(Footing.read(old.save(),id,feet.add(1,0,0)) == null,"relocated a different player position");
+        h.assertTrue(Footing.read(old.save(),java.util.UUID.randomUUID(),feet) == null,"bound to a different assembly");
+        h.assertTrue(Footing.capture(id,from,feet.add(0,1,0),body.move(0,1,0)) == null,"bound while airborne");
+        LogUtils.getLogger().info("FLEX_FOOTING feet={} restored={} rejected=hole,position,uuid,air",feet,restored);
+        h.succeed();
+    }
+
+    @GameTest(template = "joint")
     public static void surfaceSweep(GameTestHelper h) {
         var flat = scene(0,0,0,false);
         var space = new SurfaceMotion(flat);

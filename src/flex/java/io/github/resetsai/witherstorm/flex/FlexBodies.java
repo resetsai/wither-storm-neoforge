@@ -27,6 +27,8 @@ public final class FlexBodies {
     }
 
     public static Vec3 collide(Entity e, Vec3 vanilla) {
+        if (e instanceof Player p && p.level().isClientSide && p.isLocalPlayer() && Replica.waiting(p.level()))
+            return Vec3.ZERO;
         if (!(e instanceof Player || e instanceof ItemEntity || e instanceof ExperienceOrb) || vanilla.lengthSqr() == 0)
             return vanilla;
         var grid = view(e);

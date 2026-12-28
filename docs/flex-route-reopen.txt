@@ -1,0 +1,13 @@
+hud on
+fov 75
+audit
+trace on
+wait 25
+track 9.7 2.5 2.5
+wait 14
+shot routeload
+audit
+wait 50
+audit
+trace off
+quit

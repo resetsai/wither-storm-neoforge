@@ -25,7 +25,9 @@ public final class FlexEvents {
     public static final class ModEvents {
         @SubscribeEvent
         public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-            event.registrar("flex2")
+            event.registrar("flex3")
+                    .playToClient(LandingPacket.TYPE, LandingPacket.CODEC,
+                            (packet, ctx) -> Replica.landing(ctx.player().level(),packet.waiting()))
                     .playToClient(FramePacket.TYPE, FramePacket.CODEC,
                             (packet, ctx) -> Replica.receive(ctx.player().level(), packet))
                     .playToServer(ActionPacket.TYPE, ActionPacket.CODEC,
@@ -45,6 +47,7 @@ public final class FlexEvents {
         if (rig == null) return;
         try {
             rig.tick(world, event.getServer().getLevel(Workshop.KEY));
+            rig.landings.update(rig);
         } catch (RuntimeException ex) {
             rig.fail(ex);
         }
@@ -63,6 +66,8 @@ public final class FlexEvents {
                 edit(c.getSource(), "build", BlockPosArgument.getLoadedBlockPos(c, "anchor"), 0))));
         for (String action : new String[]{"status", "sleep", "wake"})
             command.then(literal(action).executes(c -> edit(c.getSource(), action, null, 0)));
+        command.then(literal("sway").then(argument("value",integer(0,32)).executes(c ->
+                edit(c.getSource(),"sway",null,getInteger(c,"value")))));
         for (String action : new String[]{"bend", "pitch", "shift"}) {
             int cap = action.equals("bend") ? 32 : action.equals("pitch") ? 14 : 3;
             command.then(literal(action).then(argument("value", integer(-cap, cap)).executes(c ->

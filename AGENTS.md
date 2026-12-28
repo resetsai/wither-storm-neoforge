@@ -25,7 +25,7 @@
 | [src/flex](src/flex) 与 [src/flexTests](src/flexTests) | 新开发启用 `-Pflex`。加 `-PsableLab` 才编译柔性测试。参阅[开发指南](docs/flex.md)。 |
 | [src/blockTests](src/blockTests) | 当前方块试验、GameTest 及测试维度。先看 [GridProbeTests](src/blockTests/java/io/github/resetsai/witherstorm/lab/GridProbeTests.java)。 |
 | [src/sableLab](src/sableLab) | `-PsableLab` 共用的实验代码。 |
-| [src/showcase](src/showcase) | `-Pshowcase` 自动化客户端。脚本会执行命令，只用专用测试存档。 |
+| [src/showcase](src/showcase) 与 [src/flexShowcase](src/flexShowcase) | `-Pshowcase` 自动化客户端。脚本会执行命令，只用专用测试存档。 |
 | [src/legacy](src/legacy) | `-PlegacyTendril` 历史原型。不要将实体或插层生长方案带入主线。 |
 | [build.gradle](build.gradle) 与 [Sable 依赖](gradle/sable-lab.gradle) | 源集、运行模式、依赖版本与校验。依赖升级要复核 API、哈希和授权。 |
 | [tools](tools) | 离线几何基准，不依赖 Minecraft。 |

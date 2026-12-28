@@ -46,6 +46,9 @@ public final class ShowcaseDirector {
     private static int waitingGuest;
     private static volatile boolean guestPresent;
     private static double walkEnd;
+    private static boolean walkEast;
+    public static Vec3 tracked;
+    public static int audit;
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
@@ -119,7 +122,7 @@ public final class ShowcaseDirector {
         }
         if (tracing && traceTick++ % 4 == 0) trace(mc, server, id, traceTick - 1);
         if (walkLeft > 0) {
-            if (mc.player.getX() > walkEnd && --walkLeft > 0) return;
+            if ((walkEast ? mc.player.getX() < walkEnd : mc.player.getX() > walkEnd) && --walkLeft > 0) return;
             mc.options.keyUp.setDown(false);
             if (walkLeft <= 0) LOG.error("[showcase] walk timeout at {}",mc.player.position());
             walkLeft = 0;
@@ -179,7 +182,8 @@ public final class ShowcaseDirector {
                     mc.player.setXRot(Float.parseFloat(args[2]));
                 }
                 case "back" -> mc.options.keyDown.setDown(args[1].equals("on"));
-                case "walkWest" -> {
+                case "walkWest", "walkEast" -> {
+                    walkEast = args[0].equals("walkEast");
                     walkEnd = Double.parseDouble(args[1]);
                     walkLeft = Integer.parseInt(args[2]);
                     mc.options.keyUp.setDown(true);
@@ -249,6 +253,9 @@ public final class ShowcaseDirector {
                 case "hud" -> mc.options.hideGui = !args[1].equals("on");
                 case "peer" -> GuestShowcase.host(server,args[1]);
                 case "pair" -> server.execute(() -> GuestShowcase.inspect(server));
+                case "track" -> tracked = args[1].equals("off") ? null
+                        : new Vec3(Double.parseDouble(args[1]),Double.parseDouble(args[2]),Double.parseDouble(args[3]));
+                case "audit" -> audit++;
                 case "awaitGuest" -> {
                     waitingGuest = 1800;
                     guestPresent = false;

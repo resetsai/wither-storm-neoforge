@@ -8,6 +8,8 @@ final class Replica {
     private static Replica current;
     private static Replica carried;
     private static long clientTicks;
+    private static Level boarding;
+    private static long deadline;
     final Level world;
     final UUID id;
     final long version, revision, received;
@@ -51,7 +53,14 @@ final class Replica {
 
     static void tick() { clientTicks++; }
 
-    static void clear() { current = carried = null; }
+    static void clear() { current = carried = null; boarding = null; }
+
+    static void landing(Level level,boolean waiting) {
+        boarding = waiting ? level : null;
+        deadline = clientTicks + Landings.TIMEOUT;
+    }
+
+    static boolean waiting(Level level) { return boarding == level && clientTicks < deadline; }
 
     static ProjectedGrid consumePrevious(Replica view) {
         var old = carried;

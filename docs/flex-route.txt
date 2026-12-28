@@ -1,0 +1,85 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule keepInventory true
+/gamerule announceAdvancements false
+/time set 3000
+origin 80 99 160
+cam 19 9 18 6 2 3
+wait 60
+/flex build 80 99 160
+wait 108
+/execute in witherstorm:workshop run fill 21 111 2 21 113 3 deepslate_bricks
+/item replace entity @s hotbar.0 with diamond_pickaxe
+/item replace entity @s hotbar.1 with deepslate_bricks 2
+cam 18 10 14 6 2 3
+fov 55
+wait 20
+shot routeair
+feet 91.45 100.15 162.50 90 5
+/gamemode survival
+hud on
+fov 75
+trace on
+wait 12
+/flex sway 9
+wait 12
+/execute in witherstorm:workshop run item replace block 15 111 4 container.0 with diamond 3
+wait 14
+audit
+track 9.7 2.5 2.5
+wait 12
+shot routewall
+dig on
+wait 52
+dig off
+wait 10
+audit
+track 9.7 1.5 2.5
+wait 8
+dig on
+wait 52
+dig off
+wait 14
+audit
+shot routehole
+track 6 2.4 2.5
+wait 8
+walkWest 88.15 60
+audit
+track 2 2.7 2.7
+wait 9
+shot routeinside
+track 8.5 1.4 4.5
+wait 13
+shot routebox
+use
+wait 15
+shot routeloot
+audit
+take
+wait 18
+shot routetook
+audit
+close
+wait 8
+track 12 2.4 2.5
+wait 9
+walkEast 91.0 65
+select 1
+track 9.5 1 2.5
+wait 16
+shot routereturn
+use
+wait 12
+audit
+track 9.5 2 2.5
+wait 13
+use
+wait 12
+track 9.7 2.5 2.5
+wait 16
+shot routerepair
+audit
+trace off
+wait 20
+quit

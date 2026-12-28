@@ -1,0 +1,45 @@
+M2 生存路线 · NeoForge 21.1.269 · -Pflex -Pshowcase · 服务端分阶段记录物品总量与墙面
+[showcase] creating Showcase-d83c4575-0595-4021-bf1b-2dac0054b3c7
+[showcase] ready at (122.5, 70.0, 180.5)
+[showcase] 9 /flex build 80 99 160
+FLEX_INSTALL id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 dim=witherstorm:workshop origin=12, 110, 0
+FLEX_WAKE id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 origin=12, 110, 0 pose=0 tickets=2 wait=20
+[showcase] 11 /execute in witherstorm:workshop run fill 21 111 2 21 113 3 deepslate_bricks
+[showcase] 17 shot routeair
+[showcase] 18 feet 91.45 100.15 162.50 90 5
+[showcase] 19 /gamemode survival
+[showcase] 24 /flex sway 9
+[showcase] 26 /execute in witherstorm:workshop run item replace block 15 111 4 container.0 with diamond 3
+FLEX_AUDIT step=1 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=304 angle=8.67522518025199 player=Dev feet=(91.3439759510793, 99.99582936321819, 161.69449051937713) ground=true wall=2 cargo=3 chest=0 diamonds=0 bricks=2 menu=false aim=9, 2, 2
+[showcase] 31 shot routewall
+[showcase] 32 dig on
+FLEX_BREAK v=348 local=9, 2, 2 material=Block{minecraft:deepslate_bricks} drops=1 damage=1
+[showcase] 34 dig off
+FLEX_AUDIT step=2 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=400 angle=-8.988816919885037 player=Dev feet=(91.47873241852278, 99.99615506790428, 163.36043762547953) ground=true wall=1 cargo=3 chest=3 diamonds=0 bricks=3 menu=false aim=miss
+[showcase] 39 dig on
+FLEX_BREAK v=436 local=9, 1, 2 material=Block{minecraft:deepslate_bricks} drops=1 damage=2
+[showcase] 41 dig off
+FLEX_AUDIT step=3 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=493 angle=8.982867921565015 player=Dev feet=(91.33524269249489, 99.99579374218916, 161.64717289952634) ground=true wall=0 cargo=3 chest=3 diamonds=0 bricks=4 menu=false aim=8, 0, 2
+[showcase] 44 shot routehole
+[showcase] 47 walkWest 88.15 60
+FLEX_AUDIT step=4 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=555 angle=-5.5285392858527675 player=Dev feet=(87.73742769818719, 99.99795569306983, 162.77954841301514) ground=true wall=0 cargo=3 chest=3 diamonds=0 bricks=4 menu=false aim=miss
+[showcase] 51 shot routeinside
+[showcase] 54 shot routebox
+[showcase] 55 use
+FLEX_OPEN v=599 local=8, 1, 4 menu=OptionalInt[1]
+[showcase] 57 shot routeloot
+FLEX_AUDIT step=5 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=623 angle=-0.9001433904499394 player=Dev feet=(87.722009517856, 99.99785947362764, 162.59929729487482) ground=true wall=0 cargo=3 chest=3 diamonds=0 bricks=4 menu=true aim=8, 1, 4
+[showcase] 59 take
+[showcase] 61 shot routetook
+FLEX_AUDIT step=6 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=654 angle=7.499324474400424 player=Dev feet=(87.67214631851854, 99.99772054073284, 162.23060142315816) ground=false wall=0 cargo=0 chest=0 diamonds=3 bricks=4 menu=true aim=8, 1, 4
+[showcase] 67 walkEast 91.0 65
+[showcase] 71 shot routereturn
+[showcase] 72 use
+FLEX_PLACE v=739 local=9, 1, 2 item=Block{minecraft:deepslate_bricks} remaining=3
+FLEX_AUDIT step=7 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=755 angle=-8.834219954711816 player=Dev feet=(91.42549925219753, 99.99619430501464, 163.34277414009424) ground=true wall=1 cargo=0 chest=0 diamonds=3 bricks=3 menu=false aim=9, 1, 2
+[showcase] 77 use
+FLEX_PLACE v=777 local=9, 2, 2 item=Block{minecraft:deepslate_bricks} remaining=2
+[showcase] 81 shot routerepair
+FLEX_AUDIT step=8 id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 v=819 angle=4.129215195899249 player=Dev feet=(91.35913451344227, 99.99609205916626, 162.14406609420746) ground=false wall=2 cargo=0 chest=0 diamonds=3 bricks=2 menu=false aim=9, 2, 2
+FLEX_RELEASE id=afac2cf1-64ce-489a-bf3e-49db9f9a0b12 pose=849 ticketsRemoved=2 handles=0
+BUILD SUCCESSFUL in 2m 11s
