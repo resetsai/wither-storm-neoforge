@@ -29,6 +29,7 @@ public final class StormFloor {
         final RideHistory rides=new RideHistory();
         final WeakHashMap<Entity,Contact> feet=new WeakHashMap<>();
         StormSupport source, broadSample;
+        long lastStep=Long.MIN_VALUE;
         AABB broad;
 
         // This 17 x 22 x 17 lower-jaw patch is one continuous chart. Every authored
@@ -55,10 +56,11 @@ public final class StormFloor {
             int count=0;
             for (var leg:transitions) {
                 if (leg.from!=at) continue;
-                if (++count>3) return null;
+                if (++count>RideHistory.MAX_BATCH) return null;
                 var moved=leg.move(e,box.move(step));
                 if (moved==null) return null;
                 step=step.add(moved);
+                if (step.lengthSqr()>100) return null;
                 at=leg.to;
                 if (at==last) return step;
             }
@@ -71,40 +73,56 @@ public final class StormFloor {
             for (var next:recent) {
                 var after=new SurfaceMotion(next);
                 if (after.support(end,EPS,EPS)==null || after.intersects(end.deflate(EPS))) continue;
+                // A simulation tick may reuse the preceding accepted frame.
+                // Prove both foot contacts and the precise downhill/uphill walk on
+                // that single pose. No additional history or lateral allowance.
+                if (delta.horizontalDistanceSqr()>0 && after.support(box,EPS,EPS)!=null
+                        && !after.intersects(box.deflate(EPS)) && walked(p,box,after,delta)) return true;
                 for (var leg:transitions) {
                     if (leg.from==next || leg.from==leg.to) continue;
                     var before=new SurfaceMotion(leg.from);
                     if (before.support(box,EPS,EPS)==null || before.intersects(box.deflate(EPS))) continue;
                     Vec3 carry=travel(p,leg.from,box,next);
-                    if (carry==null) continue;
-                    var walk=delta.subtract(carry);
-                    if (walk.horizontalDistanceSqr()>.25 || Math.abs(walk.y)>.08) continue;
-                    var shifted=box.move(carry);
-                    var replay=after.collide(shifted,new Vec3(walk.x,-.08,walk.z),Math.min(p.maxUpStep(),.08),true);
-                    if (replay.distanceToSqr(walk)>EPS*EPS) continue;
-                    var level=p.level();
-                    var world=Entity.collideBoundingBox(p,walk,shifted,level,level.getEntityCollisions(p,shifted.expandTowards(walk)));
-                    if (world.distanceToSqr(walk)<=EPS*EPS) return true;
+                    if (carry!=null && walked(p,box.move(carry),after,delta.subtract(carry))) return true;
                 }
             }
             return false;
         }
 
+        private boolean walked(ServerPlayer p,AABB shifted,SurfaceMotion after,Vec3 walk) {
+            if (walk.horizontalDistanceSqr()>.25 || Math.abs(walk.y)>.08) return false;
+            var replay=after.collide(shifted,new Vec3(walk.x,-.08,walk.z),Math.min(p.maxUpStep(),.08),true);
+            if (replay.distanceToSqr(walk)>EPS*EPS) return false;
+            var level=p.serverLevel();
+            var sweep=shifted.expandTowards(walk);
+            if (!level.getWorldBorder().isWithinBounds(sweep) || !level.hasChunksAt(
+                    BlockPos.containing(sweep.minX,sweep.minY,sweep.minZ),
+                    BlockPos.containing(sweep.maxX,sweep.maxY,sweep.maxZ))) return false;
+            var world=Entity.collideBoundingBox(p,walk,shifted,level,level.getEntityCollisions(p,sweep));
+            return world.distanceToSqr(walk)<=EPS*EPS;
+        }
 
         History(Level level) { this.level=new WeakReference<>(level); }
 
         void accept(StormSupport sample) {
             if (source==sample) return;
-            if (sample!=null && source!=null && sample.tick()>source.tick()+1 && sample.tick()<=source.tick()+3
-                    && sample.frame().action()!=null && level.get()!=null && level.get().isClientSide)
-                StormSupport.preceding(source,sample,this::record);
+            var world=level.get();
+            if (world!=null && world.isClientSide && sample!=null && sample.sameStream(source)
+                    && sample.frame().action()!=null && source.tick()<sample.tick()) {
+                long time=world.getGameTime();
+                // Several collision requests within one simulation tick must
+                // see one consistent foot pose.
+                if (time==lastStep && sample.tick()-source.tick()<=3) return;
+                lastStep=time;
+                sample=StormSupport.advance(world,source,sample);
+            }
+            if (sample!=null && source!=null && sample.tick()>source.tick()+1)
+                StormSupport.preceding(level.get(),source,sample,this::record);
             record(sample);
         }
 
         private void record(StormSupport sample) {
-            boolean same=sample!=null && source!=null && sample.id().equals(source.id())
-                    && sample.origin().equals(source.origin()) && sample.revision()==source.revision()
-                    && sample.tick()>=source.tick() && sample.tick()-source.tick()<=RideHistory.MAX_BATCH;
+            boolean same=sample!=null && sample.sameStream(source) && sample.tick()==source.tick()+1;
             var before=grid;
             long oldTick=source==null ? -1 : source.tick();
             boolean fixed=same && source.frame().action()==null && sample.frame().action()==null;
@@ -124,7 +142,7 @@ public final class StormFloor {
                 var transfer=new StormPassage(before,grid);
                 if (transfer.safe()) {
                     transitions.addLast(transfer);
-                    while (transitions.size()>6) transitions.removeFirst();
+                    while (transitions.size()>RideHistory.MAX_BATCH+3) transitions.removeFirst();
                 } else {
                     transitions.clear();
                     rides.clear();

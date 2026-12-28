@@ -21,7 +21,17 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Vector3d;
 
 /** A single immutable material-and-pose version. No entity classification and no world reads per corner. */
-record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame frame,StormFixtures cells) {
+record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame frame,StormFixtures cells,
+                    long epoch,StormPacket.Mode mode) {
+    StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame frame,StormFixtures cells) {
+        this(id,tick,revision,origin,frame,cells,0,frame.action()==null?StormPacket.Mode.BIND:StormPacket.Mode.LIVE);
+    }
+    boolean sameStream(StormSupport previous) {
+        return previous!=null && id.equals(previous.id) && origin.equals(previous.origin)
+                && revision==previous.revision && epoch==previous.epoch && mode==previous.mode
+                && cells==previous.cells && frame.rig()==previous.frame.rig();
+    }
+
     private static final BlockPos MIN=new BlockPos(-6,-594,987),MAX=new BlockPos(10,-573,1003);
     static final Bounds GRID=new Bounds(-6,-594,987,11,-572,1004);
     private static final Bounds HALO=StormPatch.halo(GRID);
@@ -45,12 +55,45 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         return current;
     }
 
-    static void preceding(StormSupport previous,StormSupport next,java.util.function.Consumer<StormSupport> use) {
-        for (var sample:supplied) if (sample.tick>previous.tick && sample.tick<next.tick
-                && sample.id.equals(next.id) && sample.origin.equals(next.origin)
-                && sample.revision==next.revision) use.accept(sample);
+    /** Confirm the entire server chain before installing any intermediate pose. A missing
+     * transmission or an epoch/material change never qualifies for interpolation. */
+    static boolean chain(Iterable<StormSupport> history,StormSupport previous,StormSupport next,
+                         java.util.function.Consumer<StormSupport> use) {
+        if (!next.sameStream(previous) || next.tick<=previous.tick
+                || next.tick-previous.tick>RideHistory.MAX_BATCH) return false;
+        long at=previous.tick;
+        for (var pose:history) if (pose.tick>previous.tick && pose.tick<next.tick) {
+            if (++at!=pose.tick || !pose.sameStream(next)) return false;
+        }
+        if (at+1!=next.tick) return false;
+        for (var pose:history)
+            if (pose.tick>previous.tick && pose.tick<next.tick) use.accept(pose);
+        return true;
     }
 
+    /** Choose an already received position still among the last four server
+     * contacts. Never synthesize a pose to close a delayed packet gap. */
+    static StormSupport advance(Iterable<StormSupport> history,StormSupport previous,StormSupport wanted) {
+        if (previous==null || wanted==null || wanted.frame.action()==null
+                || wanted.tick-previous.tick<=3 || wanted.tick-previous.tick>6
+                || !chain(history,previous,wanted,unused->{})) return wanted;
+        for (var pose:history) if (pose.tick==previous.tick+3) return pose;
+        return wanted;
+    }
+
+    static StormSupport advance(Level level,StormSupport previous,StormSupport wanted) {
+        if (level!=replica || level==null || mirror==null || wanted==null || !wanted.sameStream(mirror))
+            return wanted;
+        var step=advance(supplied,previous,wanted);
+        return mirror.tick-step.tick<=3 ? step : wanted;
+    }
+
+    static void preceding(Level level,StormSupport previous,StormSupport next,java.util.function.Consumer<StormSupport> use) {
+        if (level==null) return;
+        if (level.isClientSide) {
+            if (level==replica) chain(supplied,previous,next,use);
+        } else if (source!=null && source.world==level) chain(source.history,previous,next,use);
+    }
 
     BlockPos min() { return MIN; }
     BlockPos max() { return MAX; }
@@ -142,6 +185,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         boolean dirty=true;
         long[] air,fixtures;
         StormFixtures valid;
+        final java.util.ArrayDeque<StormSupport> history=new java.util.ArrayDeque<>();
         StormSupport accepted;
         Vec3 center;
 
@@ -155,6 +199,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         void invalidate() {
             if (accepted!=null) LogUtils.getLogger().debug("STORM_SUPPORT_INVALID tick={} revision={}",accepted.tick,revision);
             accepted=null;
+            history.clear();
             dirty=true;
             valid=null;
             air=fixtures=null;
@@ -212,8 +257,11 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                 LogUtils.getLogger().info("STORM_SUPPORT_SCAN revision={} holes={} additions={} volume={} us={}",revision,
                         valid==null?-1:air.length,valid==null?-1:fixtures.length,HALO.volume(),(System.nanoTime()-start)/1000);
             }
-            if (valid==null) { accepted=null; return; }
-            accepted=new StormSupport(id,stage.serverTime(),revision,stage.origin(),frame,valid);
+            if (valid==null) { accepted=null; history.clear(); return; }
+            var next=new StormSupport(id,stage.serverTime(),revision,stage.origin(),frame,valid,stage.epoch(),stage.mode());
+            if (!next.sameStream(accepted) || accepted.tick+1!=next.tick) history.clear();
+            history.addLast(accepted=next);
+            while (history.size()>RideHistory.MAX_BATCH+2) history.removeFirst();
             var point=frame.project(frame.rig().bind(13,2,-582,998),new Vector3d(2,-582,998));
             center=Vec3.atLowerCornerOf(stage.origin()).add(point.x,point.y,point.z);
         }
@@ -261,13 +309,13 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         // Sample exactly the accepted server endpoint. Never extrapolate between packets.
         var view=stage.render(rig,stage.liveUpdates()?1:0,0);
         replica=level;
-        sequence=mirror!=null && (stage.mode()==StormPacket.Mode.BIND)==(mirror.frame.action()==null)
-                && mirror.id.equals(stage.id()) && mirror.origin.equals(stage.origin())
-                && mirror.tick+1==stage.serverTime() && mirror.revision==packet.revision();
+        var next=new StormSupport(stage.id(),stage.serverTime(),packet.revision(),stage.origin(),view,verified,
+                stage.epoch(),stage.mode());
+        sequence=next.sameStream(mirror) && mirror.tick+1==stage.serverTime();
         arrivalFrame=frameIndex;
         arrivalNanos=System.nanoTime();
         received=level.getGameTime();
-        mirror=new StormSupport(stage.id(),stage.serverTime(),packet.revision(),stage.origin(),view,verified);
+        mirror=next;
         if (!sequence) supplied.clear();
         supplied.addLast(mirror);
         while (supplied.size()>12) supplied.removeFirst();
