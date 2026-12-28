@@ -43,7 +43,7 @@ public final class StormLightView {
             });
         } catch (IOException | RuntimeException error) {
             failed=true;
-            LogUtils.getLogger().warn("Eye light unavailable until shader reload",error);
+            LogUtils.getLogger().warn("Using standard eye light until shader reload",error);
         }
     }
 
@@ -135,8 +135,8 @@ public final class StormLightView {
     static void render(RenderLevelStageEvent event,StormPacket state,StormFrame view) {
         var beam=state.beam();
         if (StormPipeline.shadow()) return;
-        boolean pack=StormPipeline.pack();
-        if (view.action()==null || (pack ? bridgeFailed : shader==null || failed) || state.mode()==StormPacket.Mode.BIND
+        boolean pack=StormPipeline.basic() || shader==null || failed;
+        if (view.action()==null || (pack && bridgeFailed) || state.mode()==StormPacket.Mode.BIND
                 || state.mode()==StormPacket.Mode.STOP) return;
         var camera=event.getCamera().getPosition();
         var origin=state.origin();
@@ -174,7 +174,7 @@ public final class StormLightView {
             if (pack) bridgeFailed=true;
             else failed=true;
             release();
-            LogUtils.getLogger().error("Eye light disabled until the next shader reload",error);
+            LogUtils.getLogger().error(pack?"Standard light failed until reload":"Eye light switching to standard path",error);
         } finally {
             VertexBuffer.unbind();
             RenderSystem.disableBlend();
