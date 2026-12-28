@@ -18,7 +18,8 @@ import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 
 /** Observer-only state. Revision -1 denotes a new baseline. A null pose removes the projection. */
-record FramePacket(UUID id, long version, long baseRevision, long revision, boolean arm, PoseSample pose, Cargo cargo, int[] changes, List<PistonSample> motion)
+record FramePacket(UUID id, long version, long baseRevision, long revision, GridLayout layout, PoseSample pose,
+                   double leftStretch, Cargo cargo, int[] changes, List<PistonSample> motion)
         implements CustomPacketPayload {
     // Only the identity and contact of an existing vanilla item. Never replicate its inventory.
     record Cargo(int entity, UUID id, net.minecraft.world.phys.Vec3 feet) {}
@@ -26,6 +27,23 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
     static final Type<FramePacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("witherstorm","flex_frame"));
     static final StreamCodec<RegistryFriendlyByteBuf, FramePacket> CODEC = StreamCodec.ofMember(FramePacket::write, FramePacket::read);
     private static final int[] NONE = {};
+    // 0/1 and 3/5/9 keep their exact flex7 wire values. An old reader rejects 0x89
+    // before consuming any rotations, rather than treating a two-sided chart as one long arm.
+    private static final int TWIN_CONTROLS = 0x89;
+
+    FramePacket(UUID id,long version,long baseRevision,long revision,boolean arm,PoseSample pose,
+                Cargo cargo,int[] changes,List<PistonSample> motion) {
+        this(id,version,baseRevision,revision,GridLayout.of(arm),pose,pose==null ? 1 : pose.stretch(),
+                cargo,changes,motion);
+    }
+
+    FramePacket {
+        if (pose!=null && !layout.accepts(pose,leftStretch)) throw new IllegalArgumentException("Invalid volume pose");
+        if (cargo!=null && layout!=GridLayout.ARM) throw new IllegalArgumentException("Unexpected item contact");
+    }
+
+    boolean arm() { return layout==GridLayout.ARM; }
+    Lattice map() { return layout.map(pose,leftStretch); }
 
     @Override public Type<FramePacket> type() { return TYPE; }
 
@@ -34,32 +52,41 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
     }
 
     static FramePacket between(FlexRig rig, CellGrid old, long previous) {
-        var current = rig.projected().cells;
+        return between(rig.id(),rig.version(),previous,rig.revision(),GridLayout.of(rig.arm()),rig.pose(),
+                rig.pose().stretch(),rig.grip.cargo(),old,rig.projected().cells);
+    }
+
+    static FramePacket between(UUID id,long version,long previous,long revision,GridLayout layout,
+                               PoseSample pose,double leftStretch,Cargo cargo,CellGrid old,CellGrid current) {
+        if (!current.matches(layout) || pose==null) throw new IllegalArgumentException("Incompatible volume");
+        if (previous<0 || old!=null && !old.matches(layout)) old = null; // A layout change always requires a full baseline.
         if (old == current)
-            return new FramePacket(rig.id(),rig.version(),previous,rig.revision(),rig.arm(),rig.pose(),rig.grip.cargo(),NONE,List.of());
-        int[] scratch = new int[CellGrid.size(rig.arm())*2];
+            return new FramePacket(id,version,previous,revision,layout,pose,leftStretch,cargo,NONE,List.of());
+        int[] scratch = new int[layout.size()*2];
         int size = 0;
         var air = Blocks.AIR.defaultBlockState();
-        for (int i = 0; i < CellGrid.size(rig.arm()); i++) {
+        for (int i = 0; i < layout.size(); i++) {
             var state = current.state(i);
             if (state == (old == null ? air : old.state(i))) continue;
             scratch[size++] = i;
             scratch[size++] = Block.getId(state);
         }
-        return new FramePacket(rig.id(),rig.version(),old == null ? -1 : previous,rig.revision(),rig.arm(),
-                rig.pose(),rig.grip.cargo(),Arrays.copyOf(scratch,size),current.motion);
+        return new FramePacket(id,version,old == null ? -1 : previous,revision,layout,
+                pose,leftStretch,cargo,Arrays.copyOf(scratch,size),current.motion);
     }
 
     CellGrid apply(CellGrid old) {
+        if (baseRevision>=0 && (old==null || !old.matches(layout)))
+            throw new IllegalArgumentException("Missing volume baseline");
         if (baseRevision == revision && changes.length == 0 && motion.isEmpty()) return old;
         BlockState[] states;
         if (baseRevision < 0) {
-            states = new BlockState[CellGrid.size(arm)];
+            states = new BlockState[layout.size()];
             Arrays.fill(states,Blocks.AIR.defaultBlockState());
         } else states = old.copyStates();
         for (int j = 0; j < changes.length; j += 2)
             states[changes[j]] = Block.stateById(changes[j+1]);
-        return CellGrid.workshop(states,arm,motion);
+        return CellGrid.workshop(states,layout,motion);
     }
 
     private static void rotation(RegistryFriendlyByteBuf b, Quaterniondc q) {
@@ -77,11 +104,12 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
         if (pose == null) return;
         b.writeVarLong(baseRevision + 1);
         b.writeVarLong(revision);
-        b.writeBoolean(arm);
+        b.writeBoolean(layout!=GridLayout.ROOM);
         b.writeVec3(pose.start());
-        b.writeByte(pose.controls().size());
+        b.writeByte(layout==GridLayout.TWIN ? TWIN_CONTROLS : pose.controls().size());
         for (var q : pose.controls()) rotation(b,q);
         b.writeDouble(pose.stretch());
+        if (layout==GridLayout.TWIN) b.writeDouble(leftStretch);
         b.writeBoolean(cargo != null);
         if (cargo != null) {
             b.writeVarInt(cargo.entity);
@@ -99,45 +127,56 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
         long version = b.readVarLong();
         if (!b.readBoolean()) return hide(id,version);
         long old = b.readVarLong()-1, revision = b.readVarLong();
-        boolean arm = b.readBoolean();
+        int kind = b.readUnsignedByte();
+        if (kind>1) throw new DecoderException("Invalid volume header");
         var start = b.readVec3();
         int n = b.readUnsignedByte();
-        if (!PoseSample.validCount(n) || !arm && n != 3) throw new DecoderException("Invalid control count");
+        var layout = kind==0 ? GridLayout.ROOM : n==TWIN_CONTROLS ? GridLayout.TWIN : GridLayout.ARM;
+        if (layout==GridLayout.TWIN) n = 9;
+        if (!PoseSample.validCount(n) || layout==GridLayout.ROOM && n!=3)
+            throw new DecoderException("Invalid control count");
         var controls = new ArrayList<Quaterniondc>(n);
         for (int i = 0; i < n; i++) controls.add(rotation(b));
-        var pose = new PoseSample(start,controls,b.readDouble());
+        PoseSample pose;
+        try {
+            pose = new PoseSample(start,controls,b.readDouble());
+        } catch (IllegalArgumentException ex) {
+            throw new DecoderException("Invalid volume pose",ex);
+        }
+        double leftStretch = layout==GridLayout.TWIN ? b.readDouble() : pose.stretch();
+        if (!layout.accepts(pose,leftStretch)) throw new DecoderException("Invalid volume stretch");
         Cargo cargo = null;
         if (b.readBoolean()) {
             cargo = new Cargo(b.readVarInt(),b.readUUID(),b.readVec3());
-            if (!arm || !Double.isFinite(cargo.feet.lengthSqr()) || cargo.feet.distanceToSqr(pose.start()) > 64*64)
+            if (layout!=GridLayout.ARM || !Double.isFinite(cargo.feet.lengthSqr()) || cargo.feet.distanceToSqr(pose.start()) > 64*64)
                 throw new DecoderException("Invalid item contact");
         }
         int count = b.readVarInt();
-        if (version < 0 || old < -1 || revision < 0 || old > revision || count < 0 || count > CellGrid.size(arm))
+        if (version < 0 || old < -1 || revision < 0 || old > revision || count < 0 || count > layout.size())
             throw new DecoderException("Invalid volume update");
         int[] changes = count == 0 ? NONE : new int[count*2];
         int last = -1;
         for (int j = 0; j < changes.length; j += 2) {
             int index = b.readVarInt(), state = b.readVarInt();
-            if (index <= last || index >= CellGrid.size(arm) || state < 0 || Block.getId(Block.stateById(state)) != state)
+            if (index <= last || index >= layout.size() || state < 0 || Block.getId(Block.stateById(state)) != state)
                 throw new DecoderException("Invalid volume entry");
             changes[j] = last = index;
             changes[j+1] = state;
         }
         int parts = b.readVarInt();
-        if (parts < 0 || parts > CellGrid.size(arm) || old == revision && (parts != 0 || count != 0))
+        if (parts < 0 || parts > layout.size() || old == revision && (parts != 0 || count != 0))
             throw new DecoderException("Invalid piston count or revision");
         List<PistonSample> motion = List.of();
         if (parts > 0) {
             var unique = new HashSet<BlockPos>();
             var samples = new ArrayList<PistonSample>(parts);
             for (int i = 0; i < parts; i++) {
-                var m = PistonSample.read(b,arm);
+                var m = PistonSample.read(b,layout);
                 if (!unique.add(m.pos())) throw new DecoderException("Duplicate piston position");
                 samples.add(m);
             }
             motion = List.copyOf(samples);
         }
-        return new FramePacket(id,version,old,revision,arm,pose,cargo,changes,motion);
+        return new FramePacket(id,version,old,revision,layout,pose,leftStretch,cargo,changes,motion);
     }
 }

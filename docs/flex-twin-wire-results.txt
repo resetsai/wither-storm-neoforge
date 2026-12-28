@@ -1,0 +1,9 @@
+# gtmotion5
+TWIN_LEGACY layout=ROOM n=3 bytes=157 exact=true
+TWIN_LEGACY layout=ARM n=3 bytes=157 exact=true
+TWIN_LEGACY layout=ARM n=5 bytes=221 exact=true
+TWIN_LEGACY layout=ARM n=9 bytes=349 exact=true
+TWIN_REPLICA left=11 frozen=25 gap=hidden baseline=restored layout=reset
+TWIN_INVALID header/count/stretch/piston/index/baseline rejected
+TWIN_CELLS size=5544 changes=1 fullBytes=612 deltaBytes=356 seams=-1/0,5/6,11/12
+All 141 required tests passed :)

@@ -45,13 +45,17 @@ record PistonSample(BlockPos pos,BlockState moved,Direction direction,boolean ex
     }
 
     static PistonSample read(RegistryFriendlyByteBuf b,boolean arm) {
+        return read(b,GridLayout.of(arm));
+    }
+
+    static PistonSample read(RegistryFriendlyByteBuf b,GridLayout layout) {
         var pos = b.readBlockPos();
         int id = b.readVarInt();
         var state = Block.stateById(id);
         var dir = b.readEnum(Direction.class);
         boolean extending = b.readBoolean(), source = b.readBoolean();
         float value = b.readFloat();
-        if (!Workshop.contains(pos,arm) || id < 0 || Block.getId(state) != id
+        if (!layout.contains(pos) || id < 0 || Block.getId(state) != id
                 || !Float.isFinite(value) || value < 0 || value > 1)
             throw new DecoderException("Invalid piston sample");
         return new PistonSample(pos,state,dir,extending,source,value);

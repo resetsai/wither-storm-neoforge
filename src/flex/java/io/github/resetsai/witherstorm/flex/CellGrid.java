@@ -92,12 +92,12 @@ final class CellGrid implements BlockGetter {
         return new CellGrid(min,max,entries.toArray(BlockState[]::new),List.of());
     }
 
-    static final int SIZE = (Workshop.MAX.getX()-Workshop.MIN.getX()+1)
-            * (Workshop.MAX.getY()-Workshop.MIN.getY()+1) * (Workshop.MAX.getZ()-Workshop.MIN.getZ()+1);
+    static final int SIZE = GridLayout.ROOM.size();
 
-    static int size(boolean arm) {
-        return arm ? (Workshop.ARM_MAX.getX()-Workshop.MIN.getX()+1)
-                * (Workshop.MAX.getY()-Workshop.MIN.getY()+1) * (Workshop.MAX.getZ()-Workshop.MIN.getZ()+1) : SIZE;
+    static int size(boolean arm) { return GridLayout.of(arm).size(); }
+
+    boolean matches(GridLayout layout) {
+        return min.equals(layout.min()) && max.equals(layout.max());
     }
 
     static CellGrid workshop(BlockState[] states, boolean arm) {
@@ -105,15 +105,24 @@ final class CellGrid implements BlockGetter {
     }
 
     static CellGrid workshop(BlockState[] states, boolean arm, List<PistonSample> motion) {
-        return new CellGrid(Workshop.MIN,Workshop.max(arm),states.clone(),motion);
+        return workshop(states,GridLayout.of(arm),motion);
+    }
+
+    static CellGrid workshop(BlockState[] states, GridLayout layout, List<PistonSample> motion) {
+        return new CellGrid(layout.min(),layout.max(),states.clone(),motion);
+    }
+
+    static CellGrid capture(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
+        return capture(level,origin,last,GridLayout.of(arm));
     }
 
     /** Read the live palette on every scan. Only the current chunk row is reused, never across ticks. */
-    static CellGrid capture(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
-        BlockState[] next = last == null ? new BlockState[size(arm)] : null;
+    static CellGrid capture(ServerLevel level, BlockPos origin, CellGrid last, GridLayout layout) {
+        if (last!=null && !last.matches(layout)) throw new IllegalArgumentException("Incompatible volume baseline");
+        BlockState[] next = last == null ? new BlockState[layout.size()] : null;
         var samples = new ArrayList<PistonSample>();
-        var low = origin.offset(Workshop.MIN);
-        var high = origin.offset(Workshop.max(arm));
+        var low = origin.offset(layout.min());
+        var high = origin.offset(layout.max());
         int firstX = low.getX() >> 4;
         var chunks = new LevelChunk[(high.getX() >> 4) - firstX + 1];
         var p = new BlockPos.MutableBlockPos();
@@ -144,7 +153,7 @@ final class CellGrid implements BlockGetter {
             }
         }
         if (next == null && samples.equals(last.motion)) return last;
-        return new CellGrid(Workshop.MIN, Workshop.max(arm), next == null ? last.states : next, samples);
+        return new CellGrid(layout.min(), layout.max(), next == null ? last.states : next, samples);
     }
 
     boolean current(ServerLevel level, BlockPos origin) {

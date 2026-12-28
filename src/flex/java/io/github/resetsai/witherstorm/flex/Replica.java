@@ -16,6 +16,7 @@ final class Replica {
     final long version, revision, received;
     private final RideHistory.Window window;
     private final PoseSample pose;
+    private final double leftStretch;
     final ProjectedGrid grid;
     final ProjectedGrid previous;
     final FramePacket.Cargo cargo, priorCargo;
@@ -28,14 +29,15 @@ final class Replica {
         received = clientTicks;
         boolean continuous = before != null && version == before.version+1;
         pose = packet.pose();
+        leftStretch = packet.leftStretch();
         // SweepGuard can keep a pose stationary while the local client catches up.
         // Consume time for such a frame, but do not spend a physical displacement.
         window = before == null ? RideHistory.Window.first(version)
-                : before.window.next(version,!pose.equals(before.pose));
+                : before.window.next(version,leftStretch!=before.leftStretch || !pose.equals(before.pose));
         var cells = before == null ? null : before.grid.cells;
         // A periodic full baseline must not force a static model rebuild.
         if (before == null || revision != before.revision) cells = packet.apply(cells);
-        grid = new ProjectedGrid(cells, Lattice.accept(null, Lattice.workshop(packet.pose(),packet.arm())));
+        grid = new ProjectedGrid(cells, packet.map());
         previous = continuous ? before.grid : grid;
         cargo = packet.cargo();
         priorCargo = continuous && cargo != null && before.cargo != null && cargo.id().equals(before.cargo.id())
@@ -44,20 +46,21 @@ final class Replica {
 
     static void receive(Level world, FramePacket packet) {
         if (!world.isClientSide || world.dimension() != Level.OVERWORLD) return;
+        var old = current;
+        current = next(world,packet,old);
+        if (current!=null && current!=old) current.alignItem();
+    }
+
+    /** Apply a frame without touching client globals. Never interpolate different material charts. */
+    static Replica next(Level world,FramePacket packet,Replica old) {
         // A delayed packet can revive an exact baseline. Do not lose the baseline on a vanilla clock jump.
-        var before = current != null && current.world == world ? current : null;
-        if (before != null && !before.id.equals(packet.id())) before = null;
-        if (packet.pose() == null) {
-            if (before != null && packet.version() >= before.version) current = null;
-            return;
-        }
-        if (before != null && packet.version() <= before.version) return;
-        if (packet.baseRevision() >= 0 && (before == null || packet.baseRevision() != before.revision)) {
-            current = null; // Ignore deltas until next full baseline. Never render stale occupancy.
-            return;
-        }
-        current = new Replica(world,packet,before);
-        current.alignItem();
+        var before = old!=null && old.world==world && old.id.equals(packet.id()) ? old : null;
+        if (packet.pose()==null) return before!=null && packet.version()>=before.version ? null : old;
+        if (before!=null && packet.version()<=before.version) return old;
+        if (before!=null && !before.grid.cells.matches(packet.layout())) before = null;
+        if (packet.baseRevision()>=0 && (before==null || packet.baseRevision()!=before.revision))
+            return null; // Ignore deltas until next full baseline. Never render stale occupancy.
+        return new Replica(world,packet,before);
     }
 
     static Replica get(Level world) {
@@ -104,7 +107,7 @@ final class Replica {
         return view != null && old != null && view.follows(old) ? old.grid : null;
     }
 
-    private boolean follows(Replica old) {
+    boolean follows(Replica old) {
         return world == old.world && id.equals(old.id)
                 && window.follows(old.window,grid.cells == old.grid.cells);
     }

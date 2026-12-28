@@ -19,10 +19,14 @@ final class GridLease implements AutoCloseable {
     private final ArrayList<ChunkPos> chunks = new ArrayList<>();
 
     GridLease(ServerLevel grid, UUID owner, BlockPos origin, boolean arm) {
+        this(grid,owner,origin,GridLayout.of(arm));
+    }
+
+    GridLease(ServerLevel grid, UUID owner, BlockPos origin, GridLayout layout) {
         this.grid = grid;
         this.owner = owner;
-        ChunkPos first = new ChunkPos(origin.offset(Workshop.MIN));
-        ChunkPos last = new ChunkPos(origin.offset(Workshop.max(arm)));
+        ChunkPos first = new ChunkPos(origin.offset(layout.min()));
+        ChunkPos last = new ChunkPos(origin.offset(layout.max()));
         try {
             for (int x = first.x; x <= last.x; x++) for (int z = first.z; z <= last.z; z++) {
                 if (!CONTROLLER.forceChunk(grid, owner, x, z, true, true))
