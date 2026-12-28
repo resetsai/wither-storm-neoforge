@@ -14,6 +14,7 @@ final class StormShadow {
     static int submitted,draws;
     private static boolean failed;
     private static Range logged;
+    static java.util.function.BiConsumer<io.github.resetsai.witherstorm.flex.motion.StormFrame,org.joml.Matrix4fc> inspect;
 
     static void reload() { failed=false; logged=null; }
 

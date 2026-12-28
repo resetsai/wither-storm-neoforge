@@ -1,0 +1,32 @@
+SUN_COMPARE SixAngle.sun geometry expected=416681 actual=416680 miss=1 extra=0 interior=0 overwritten=0 depthP99=7.554889e-06 depthOutliers=34
+SUN_COMPARE SixAngle.sun svol expected=417432 actual=416680 miss=2209 extra=1457 interior=969 overwritten=0 depthP99=0.01188395 depthOutliers=388524
+SUN_COMPARE SixBelow.sun geometry expected=0 actual=0 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SixBelow.sun svol expected=0 actual=0 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SixFar.sun geometry expected=748679 actual=748679 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SixFar.sun svol expected=780608 actual=748679 miss=32512 extra=583 interior=31816 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SixFull.sun geometry expected=146343 actual=146343 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SixFull.sun svol expected=146343 actual=146343 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SixLow.sun geometry expected=302631 actual=302631 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.554889e-06 depthOutliers=36
+SUN_COMPARE SixLow.sun svol expected=301426 actual=302631 miss=1500 extra=2705 interior=959 overwritten=0 depthP99=0.02499396 depthOutliers=275575
+SUN_COMPARE SixMorning.sun geometry expected=0 actual=0 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SixMorning.sun svol expected=0 actual=0 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SixMove2.sun geometry expected=416041 actual=416040 miss=1 extra=0 interior=0 overwritten=0 depthP99=7.554889e-06 depthOutliers=21
+SUN_COMPARE SixMove3.sun geometry expected=424042 actual=424041 miss=1 extra=0 interior=0 overwritten=0 depthP99=7.554889e-06 depthOutliers=31
+SUN_COMPARE SixNear.sun geometry expected=465471 actual=465471 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.443130e-06 depthOutliers=0
+SUN_COMPARE SixNear.sun svol expected=467323 actual=465471 miss=3036 extra=1184 interior=1380 overwritten=0 depthP99=0.01220913 depthOutliers=438368
+SUN_COMPARE SixOpen.sun geometry expected=143534 actual=143534 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SixOpen.sun svol expected=143534 actual=143534 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SixRestore.sun geometry expected=146343 actual=146343 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SixRestore.sun svol expected=146343 actual=146343 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SixReuseDiagA.sun geometry expected=398970 actual=398968 miss=2 extra=0 interior=0 overwritten=0 depthP99=7.554889e-06 depthOutliers=26
+SUN_COMPARE SixTwiceDiagA.sun geometry expected=398970 actual=398968 miss=2 extra=0 interior=0 overwritten=0 depthP99=7.554889e-06 depthOutliers=26
+SUN_COMPARE SixTwiceDiagB.sun geometry expected=398970 actual=398968 miss=2 extra=0 interior=0 overwritten=0 depthP99=7.554889e-06 depthOutliers=26
+SUN_COMPARE SixUp.sun geometry expected=143534 actual=143534 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SixUp.sun svol expected=143534 actual=143534 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_DELTA Full->Open sameTransform=true sameBackground=true geometry=2809 actual=2809 error=0 changedDepth=2809 maxDelta=0.1874723 rawChange=2809 rawError=0
+SUN_DELTA Full->Restore sameTransform=true sameBackground=true geometry=0 actual=0 error=0 changedDepth=0 maxDelta=0.000000 rawChange=0 rawError=0
+SUN_DELTA Open->Up sameTransform=false sameBackground=false geometry=79872 actual=79872 error=0 changedDepth=505644 maxDelta=0.7967193 rawChange=79872 rawError=0
+SUN_DELTA TwiceDiagA->TwiceDiagB sameTransform=true sameBackground=true geometry=0 actual=0 error=0 changedDepth=0 maxDelta=0.000000
+SUN_DELTA TwiceDiagA->ReuseDiagA sameTransform=true sameBackground=true geometry=0 actual=0 error=0 changedDepth=45 maxDelta=1.525879e-05
+SUN_DELTA TwiceDiagB->Move2 sameTransform=false sameBackground=true geometry=119847 actual=119846 error=3 changedDepth=467353 maxDelta=0.7997101
+SUN_DELTA Move2->Move3 sameTransform=false sameBackground=true geometry=26693 actual=26691 error=2 changedDepth=432953 maxDelta=0.8134584

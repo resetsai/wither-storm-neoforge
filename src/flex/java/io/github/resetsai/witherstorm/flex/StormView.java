@@ -346,6 +346,8 @@ public final class StormView {
                     .scale(1f/state.divisor()).rotate(new Quaternionf(view.rotation()));
             var projection=event.getProjectionMatrix();
             var clip=new Matrix4f(projection).mul(matrix);
+            if (scars!=null && StormShadow.inspect!=null && StormPipeline.shadowCasting())
+                StormShadow.inspect.accept(view,clip);
             var viewer=view.toLocal(new Vector3d(camera.x-pos.getX(),camera.y-pos.getY(),camera.z-pos.getZ())
                     .mul(state.divisor()));
             if (stock) {

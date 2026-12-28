@@ -38,6 +38,7 @@ final class StormScarView {
     }
 
     static StormEdits edits() { return edits; }
+    static long[] openings() { return applied==null ? new long[0] : applied.holes().clone(); }
 
     /** Keep draw count and the original index type. Collapse omitted triangles instead of painting over them. */
     static void mask(VertexBuffer buffer,int faces,BitSet bits) {

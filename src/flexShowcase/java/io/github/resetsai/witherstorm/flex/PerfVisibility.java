@@ -39,6 +39,7 @@ public final class PerfVisibility {
                 .then(Commands.argument("name",StringArgumentType.word()).executes(ctx->{
                     String name=StringArgumentType.getString(ctx,"name");
                     Minecraft.getInstance().execute(()->{
+                        if (name.startsWith("Scan")) { PerfSolar.request(name.substring(4)); return; }
                         if (name.equals("Reload")) {
                             Minecraft.getInstance().reloadResourcePacks();
                             return;

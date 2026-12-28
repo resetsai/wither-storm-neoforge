@@ -1,0 +1,139 @@
+origin 80 122 160
+hud off
+/forceload add 49 129 111 191
+/forceload add -1154 160
+/forceload add -1230 160
+/forceload add 80 196
+/forceload add -1120 160
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6000
+/weather clear
+cam 0 15 24 0 0 0
+wait 145
+/fill 50 122 130 110 122 190 minecraft:calcite
+/fill 75 123 143 84 127 153 minecraft:bricks hollow
+/fill 74 128 142 85 128 154 minecraft:smooth_stone
+/fill 77 123 153 79 125 153 minecraft:air
+/fill 63 123 158 63 131 166 minecraft:polished_andesite
+/fill 68 123 158 68 128 158 minecraft:polished_andesite
+/fill 64 128 158 67 128 158 minecraft:polished_andesite
+fov 66
+lens 2 15 24 0 1 -3
+/stormcost SunCLAMP
+/flex storm show 80 169 160 32
+/flex storm bind
+wait 245
+/time set 4600
+/stormcost SunCLAMP
+wait 64
+/flex storm sweep
+wait 65
+/stormcost ScanSixMove1
+wait 16
+/tick freeze
+wait 25
+/stormcost TwiceDiagA
+wait 24
+awaitRig
+shot TwiceDiagA
+/stormcost ScanSixTwiceDiagA
+wait 20
+/stormcost ReuseDiagA
+wait 24
+awaitRig
+shot ReuseDiagA
+/stormcost ScanSixReuseDiagA
+wait 20
+/stormcost TwiceDiagB
+wait 24
+awaitRig
+shot TwiceDiagB
+/stormcost ScanSixTwiceDiagB
+wait 20
+/tick unfreeze
+wait 22
+/stormcost ScanSixMove2
+wait 22
+/stormcost ScanSixMove3
+/flex storm bind
+wait 50
+/stormcost ScanSixAngle
+wait 25
+/time set 1600
+wait 40
+/stormcost ScanSixLow
+wait 24
+/time set 6000
+wait 30
+/stormcost ScanSixNear
+wait 27
+/flex storm show -1154 1980 160 1
+/flex storm bind
+wait 46
+/stormcost ScanSixFar
+wait 18
+/time set 2500
+wait 27
+/stormcost ScanSixMorning
+wait 25
+/time set 6000
+/flex storm show 80 -1970 160 1
+/flex storm bind
+wait 29
+/stormcost ScanSixBelow
+wait 27
+/forceload add -1476 -352
+/execute in witherstorm:body_v1 run forceload add 1554 510 1558 514
+/execute in witherstorm:body_v1 run forceload add 2400 2208 2404 2212
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6000
+/weather clear
+cam 19 14 17 0 1 0
+wait 170
+/fill 50 122 130 110 122 190 minecraft:calcite
+/fill 75 123 143 84 127 153 minecraft:bricks hollow
+/fill 74 128 142 85 128 154 minecraft:smooth_stone
+/fill 77 123 153 79 125 153 minecraft:air
+/flex storm show -1476 -402 -352 1
+/flex storm bind
+fov 66
+lens 2 15 24 0 1 -3
+/stormcost SunOFF
+wait 88
+/stormcost SunCLAMP
+wait 48
+/stormcost ScanSixFull
+wait 27
+/execute in witherstorm:body_v1 if block 1556 561 512 minecraft:obsidian run say HOLE_SOLID
+/execute in witherstorm:body_v1 run clone 1554 548 510 1558 575 514 2400 548 2208 replace normal
+/execute in witherstorm:body_v1 run fill 1554 548 510 1558 575 514 minecraft:air
+wait 70
+/execute in witherstorm:body_v1 if block 1556 561 512 minecraft:air run say HOLE_CLEAR
+/stormcost ScanSixOpen
+wait 27
+lens 2 15 19 0 36 0
+wait 40
+/stormcost ScanSixUp
+wait 27
+lens 2 15 24 0 1 -3
+wait 30
+/execute in witherstorm:body_v1 run clone 2400 548 2208 2404 575 2212 1554 548 510 replace move
+wait 75
+/execute in witherstorm:body_v1 if block 1556 561 512 minecraft:obsidian run say HOLE_RESTORED
+/stormcost ScanSixRestore
+wait 27
+lens 2 15 19 0 36 0
+wait 35
+/execute in witherstorm:body_v1 run forceload remove 1554 510 1558 514
+/execute in witherstorm:body_v1 run forceload remove 2400 2208 2404 2212
+/forceload remove -1476 -352
+/forceload remove -1154 160
+/forceload remove -1230 160
+/forceload remove 80 196
+/forceload remove -1120 160
+/forceload remove 49 129 111 191
+/flex storm stop
+wait 32
+quit
