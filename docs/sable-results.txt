@@ -1,0 +1,13 @@
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.MotionTests/]: MOTION_OK chest displacement=6.539649613188038 lamp=off/on/off, menu+reach+placement passed
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=10 length=26.284159068868856 turn=0.15129436407357444 maxError=17.99985708788032 drift=4.880198658729377E-5
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.GrowthTests/]: GROWTH_OK 288 -> 432, mass ratio=1.5, displacement=7.055680975871077
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=30 length=27.0583525401137 turn=0.14470154046304576 maxError=17.999870217980646 drift=4.345549570378772E-5
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=60 length=27.035787400241546 turn=32.19481776034077 maxError=13.78536532120881 drift=4.353747198810093E-5
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=80 length=27.003773460798676 turn=81.92569802148806 maxError=2.028703592065318 drift=3.999914253004736E-5
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=100 length=26.9945748602729 turn=93.03155893329154 maxError=2.26816788109333 drift=3.1728578521285326E-5
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=120 length=27.003618754979435 turn=89.33955464762197 maxError=0.38822385493351774 drift=3.338803095825728E-5
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=150 length=26.99955296738551 turn=90.09844228241013 maxError=0.06491191910050631 drift=3.3051339343168595E-5
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=180 length=27.000273246801772 turn=89.98013833252256 maxError=0.010306090580336047 drift=3.307543630052429E-5
+[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=200 length=27.00017160526461 turn=89.97362611481327 maxError=0.014523230089487527 drift=3.3079075982814685E-5
+[11:00:22] [Server thread/INFO] [minecraft/GameTestServer]: All 5 required tests passed :)
+BUILD SUCCESSFUL in 14s

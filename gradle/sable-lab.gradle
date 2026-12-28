@@ -1,0 +1,52 @@
+import java.security.MessageDigest
+
+sourceSets.main.java.srcDir("src/sableLab/java")
+sourceSets.main.resources.srcDir("src/sableLab/resources")
+tasks.named("jar") { archiveClassifier.set("lab") }
+
+// Resolve only the pinned NeoForge release. Companion is nested in it at runtime.
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                name = 'SableRelease'
+                url = uri('https://cdn.modrinth.com/data/T9PomCSv/versions/vmXpTRHT')
+                patternLayout { artifact '[artifact]-[revision].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup 'modrinth.sable' }
+    }
+}
+
+def sableJar = configurations.create('sableRelease') {
+    canBeConsumed = false
+    transitive = false
+}
+dependencies {
+    sableRelease 'modrinth.sable:sable-neoforge-1.21.1:2.0.7'
+}
+def pinnedHash = "3256611d44bb29e496e529adbaa00e9c7afea63b8f78241ee75bc8109d84526e32d92f040affa5491b8d4e5165d3c307474256607fe10545eb7ee130dd31f3eb"
+def verifySable = tasks.register("verifySableRelease") {
+    inputs.files(sableJar)
+    inputs.property("expected", pinnedHash)
+    doLast {
+        def digest = MessageDigest.getInstance("SHA-512")
+        def checksum = digest.digest(inputs.files.singleFile.bytes).encodeHex().toString()
+        if (checksum != pinnedHash) throw new GradleException("Unexpected Sable release checksum")
+    }
+}
+
+def unpackApi = tasks.register('unpackSableApi', Sync) {
+    dependsOn verifySable
+    from(zipTree(sableJar.elements.map { entries -> entries.iterator().next().asFile }))
+    include 'META-INF/jarjar/sable-companion-*.jar'
+    into layout.buildDirectory.dir('sableApi')
+}
+dependencies {
+    implementation files(sableJar)
+    compileOnly fileTree(layout.buildDirectory.dir('sableApi')) {
+        include '**/*.jar'
+        builtBy unpackApi
+    }
+}

@@ -22,3 +22,9 @@ Minecraft Java 版 1.21.1 模组，使用 NeoForge 21.1.269 和 JDK 21。模组 
 - 在 `src/main/templates/META-INF/neoforge.mods.toml` 配置依赖。
 
 工程基于 [NeoForge 官方 MDK](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle/tree/90b2b51b593c2dd1f03c6267000d2dd9c1f3cf66)，模板许可见 TEMPLATE_LICENSE.txt。
+
+## Sable 物理实验
+
+在 JDK 21 下运行 `./gradlew -PsableLab runGameTestServer`，Windows PowerShell 使用 `.\gradlew.bat -PsableLab runGameTestServer`。首次运行需联网。五项测试覆盖静态对照、移动平台交互、动态增块和六段关节。详见[实测记录](docs/sable-lab.md)。
+
+实验代码位于 `src/sableLab`。普通构建不加载 Sable，正式 JAR 也不包含测试结构。当前验证仅限服务端。
