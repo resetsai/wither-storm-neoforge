@@ -40,6 +40,7 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
 final class StormImpact {
     private static final float POWER=10;
     private static final int LIMIT=12;
+    private static final net.minecraft.core.Direction[] SIDES=net.minecraft.core.Direction.values();
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void noVictims(ExplosionEvent.Detonate event) {
@@ -62,15 +63,15 @@ final class StormImpact {
     }
 
     static int apply(ServerLevel level,ServerPlayer owner,BlockHitResult hit,BlockState expected,
-                     WitherSkull skull,BooleanSupplier still) {
+                     WitherSkull skull,BooleanSupplier still,BooleanSupplier active) {
         BlockPos target=hit.getBlockPos();
         Vec3 at=hit.getLocation();
         if (!ordinary(expected)) return -1;
         var guard=new Guard(level,owner,skull,target);
-        if (!guard.allowed() || !still.getAsBoolean()) return -1;
+        if (!still.getAsBoolean() || !guard.allowed() || !still.getAsBoolean()) return -1;
         var event=new Burst(guard,at);
         if (EventHooks.onExplosionStart(level,event) || !guard.allowed() || !still.getAsBoolean()) return -1;
-        return event.resolve(still);
+        return event.resolve(still,active);
     }
 
     private static final class Guard extends EntityBasedExplosionDamageCalculator {
@@ -122,7 +123,7 @@ final class StormImpact {
             if (state==null || !eligible(pos,state) || !level.hasChunkAt(pos)
                     || level.getBlockState(pos)!=state || level.getBlockEntity(pos)!=null) return false;
             // Do not withdraw support from a chest, hanging fixture or unknown neighbour.
-            for (var d:net.minecraft.core.Direction.values()) {
+            for (var d:SIDES) {
                 var adjacent=level.getBlockState(pos.relative(d));
                 if (!adjacent.isAir() && !ordinary(adjacent) && !adjacent.is(Blocks.OBSIDIAN)
                         && !adjacent.is(Blocks.BEDROCK) && !adjacent.is(Blocks.GLASS)) return false;
@@ -147,7 +148,7 @@ final class StormImpact {
         @Override public void explode() {}
         @Override public void finalizeExplosion(boolean particles) {}
 
-        int resolve(BooleanSupplier still) {
+        int resolve(BooleanSupplier still,BooleanSupplier active) {
             var level=guard.level;
             clearToBlow();
             super.explode();
@@ -159,14 +160,15 @@ final class StormImpact {
             }
             if (!approved.contains(guard.target)) return -1;
             for (var pos:approved) {
-                if (!guard.current(pos) || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(
+                if (!active.getAsBoolean() || !guard.current(pos) || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(
                         level,pos,guard.picked.get(pos),guard.owner)).isCanceled()) return -1;
             }
-            if (!guard.allowed() || !still.getAsBoolean() || !approved.equals(new LinkedHashSet<>(getToBlow()))) return -1;
+            if (!guard.allowed() || !still.getAsBoolean() || getToBlow().size()>4096 || !approved.equals(new LinkedHashSet<>(getToBlow()))) return -1;
             for (var pos:approved) if (!guard.current(pos)) return -1;
             int removed=0;
             var drops=new ArrayList<Drop>();
             for (var pos:approved) {
+                if (!active.getAsBoolean()) break;
                 if (!guard.current(pos)) continue;
                 guard.picked.get(pos).onExplosionHit(level,pos,this,(stack,at)->merge(drops,stack,at));
                 if (level.getBlockState(pos).isAir()) removed++;

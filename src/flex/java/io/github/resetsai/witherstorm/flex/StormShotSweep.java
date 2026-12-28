@@ -52,23 +52,43 @@ final class StormShotSweep {
         int lo=Math.max(level.getMinBuildHeight(),Mth.floor(span.minY)-1);
         int hi=Math.min(level.getMaxBuildHeight()-1,Mth.floor(span.maxY)+1);
         if (lo>hi) return test.first;
-        for (var pos:BlockPos.betweenClosed(Mth.floor(span.minX)-1,lo,Mth.floor(span.minZ)-1,
-                Mth.floor(span.maxX)+1,hi,Mth.floor(span.maxZ)+1)) {
-            if (--test.budget<0) return UNKNOWN;
-            BlockState state=level.getBlockState(pos);
-            if (state.isAir()) continue;
-            var shape=state.getCollisionShape(level,pos,CollisionContext.empty());
-            if (shape.isEmpty()) {
-                // A fluid, plant or unclassified non-solid cell is not verified empty space.
-                test.intersect(new AABB(pos),pos,state,null);
-            } else {
-                for (var part:shape.toAabbs()) {
-                    if (--test.budget<0) return UNKNOWN;
-                    test.intersect(part.move(pos),pos,state,null);
-                }
+        int x0=Mth.floor(span.minX)-1,x1=Mth.floor(span.maxX)+1;
+        int z0=Mth.floor(span.minZ)-1,z1=Mth.floor(span.maxZ)+1;
+        // The entire span is known to be loaded. Empty sections need no voxel
+        // samples, but remain part of the footprint and inspection budget.
+        test.budget-=(x1+1-x0)*(hi+1-lo)*(z1+1-z0);
+        if (test.budget<0) return UNKNOWN;
+        var pos=new BlockPos.MutableBlockPos();
+        for (int cx=x0>>4;cx<=(x1>>4);cx++) for (int cz=z0>>4;cz<=(z1>>4);cz++) {
+            var chunk=level.getChunkSource().getChunkNow(cx,cz);
+            if (chunk==null) return UNKNOWN;
+            for (int sy=lo>>4;sy<=(hi>>4);sy++) {
+                var section=chunk.getSection(level.getSectionIndexFromSectionY(sy));
+                if (section.hasOnlyAir()) continue;
+                for (int y=Math.max(lo,sy*16);y<=Math.min(hi,sy*16+15);y++)
+                    for (int z=Math.max(z0,cz*16);z<=Math.min(z1,cz*16+15);z++)
+                        for (int x=Math.max(x0,cx*16);x<=Math.min(x1,cx*16+15);x++) {
+                            var state=section.getBlockState(x&15,y&15,z&15);
+                            if (state.isAir()) continue;
+                            if (!test.cell(level,pos.set(x,y,z),state)) return UNKNOWN;
+                        }
             }
         }
         return test.first;
+    }
+
+    private boolean cell(ServerLevel level,BlockPos pos,BlockState state) {
+        var shape=state.getCollisionShape(level,pos,CollisionContext.empty());
+        if (shape.isEmpty()) {
+            // A fluid, plant or unclassified non-solid cell is not verified empty space.
+            intersect(new AABB(pos),pos,state,null);
+        } else {
+            for (var part:shape.toAabbs()) {
+                if (--budget<0) return false;
+                intersect(part.move(pos),pos,state,null);
+            }
+        }
+        return true;
     }
 
     private void intersect(AABB surface,BlockPos block,BlockState state,Entity entity) {

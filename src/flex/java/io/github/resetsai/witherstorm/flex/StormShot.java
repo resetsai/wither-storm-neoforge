@@ -27,7 +27,7 @@ final class StormShot {
     private State state=State.FLYING;
     private Vec3 position,impact;
     private int age;
-    private boolean exploded;
+    private boolean exploded,resolving;
     private int steps=LIMIT;
 
     UUID id() { return id; }
@@ -81,12 +81,15 @@ final class StormShot {
     }
 
     void cancel() {
-        if (state==State.FLYING) state=State.CANCELLED;
+        if (state==State.FLYING || resolving) {
+            state=State.CANCELLED;
+            impact=null;
+        }
     }
 
     private static boolean valid(ServerLevel level,ServerPlayer owner,BlockPos target) {
         return level.dimension()==Level.OVERWORLD && level.getServer().isSameThread()
-                && owner.serverLevel()==level && owner.isAlive() && owner.isCreative()
+                && owner.serverLevel()==level && owner.isAlive() && owner.isCreative() && owner.mayBuild()
                 && owner.hasPermissions(2) && level.getPlayerByUUID(owner.getUUID())==owner
                 && owner.distanceToSqr(Vec3.atCenterOf(target))<=96*96
                 && level.isInWorldBounds(target) && level.getWorldBorder().isWithinBounds(target)
@@ -122,23 +125,31 @@ final class StormShot {
         impact=hit.getLocation();
         String reason="rehearsal";
         if (armed) {
-            reason="blocked";
-            var projectile=StormImpact.contact(level,owner,hit,velocity);
-            if (projectile==null) reason="cancelled";
-            else if (contact.fraction()>0 && hit instanceof BlockHitResult block
-                    && target.equals(block.getBlockPos()) && contact.state()==expected) {
-                var outcome=StormImpact.apply(level,owner,block,expected,projectile,()->{
-                    if (!valid(level,owner,target) || level.getBlockState(target)!=expected) return false;
-                    var check=StormShotSweep.scan(level,previous,velocity,RADIUS,target);
-                    return check.fraction()==contact.fraction() && check.hit() instanceof BlockHitResult again
-                            && again.getBlockPos().equals(target) && check.state()==expected;
-                });
-                exploded=outcome>0;
-                reason="removed="+outcome;
+            resolving=true;
+            try {
+                reason=resolve(contact,previous);
+            } finally {
+                resolving=false;
             }
         }
         LogUtils.getLogger().info("STORM_SHOT_HIT id={} head={} age={} center={} impact={} target={} result={}",
                 id,lead,age,position,impact,target.toShortString(),reason);
         return false;
+    }
+
+    private String resolve(StormShotSweep.Contact contact,Vec3 previous) {
+        var hit=contact.hit();
+        var projectile=StormImpact.contact(level,owner,hit,velocity);
+        if (projectile==null || state!=State.HIT) return "cancelled";
+        if (contact.fraction()<=0 || !(hit instanceof BlockHitResult block)
+                || !target.equals(block.getBlockPos()) || contact.state()!=expected) return "blocked";
+        int outcome=StormImpact.apply(level,owner,block,expected,projectile,()->{
+            if (state!=State.HIT || !valid(level,owner,target) || level.getBlockState(target)!=expected) return false;
+            var check=StormShotSweep.scan(level,previous,velocity,RADIUS,target);
+            return check.fraction()==contact.fraction() && check.hit() instanceof BlockHitResult again
+                    && again.getBlockPos().equals(target) && check.state()==expected;
+        },()->state==State.HIT);
+        exploded=outcome>0;
+        return "removed="+outcome;
     }
 }

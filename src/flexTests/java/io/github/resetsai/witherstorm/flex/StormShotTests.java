@@ -36,6 +36,7 @@ public final class StormShotTests {
     private ServerLevel level;
     private ServerPlayer op;
     private int veto,starts,detonations,impacts;
+    private StormShot active;
     @SubscribeEvent public void onStart(ExplosionEvent.Start e) {
         if (e.getExplosion().getIndirectSourceEntity()==op) {
             starts++;
@@ -53,6 +54,9 @@ public final class StormShotTests {
         if (e.getExplosion().getIndirectSourceEntity()==op) {
             detonations++;
             if (veto==3) e.getAffectedBlocks().remove(SITE);
+            if (veto==5) e.getAffectedBlocks().add(SITE.east(15));
+            if (veto==6) active.cancel();
+            if (veto==7) level.setBlock(SITE,Blocks.OBSIDIAN.defaultBlockState(),18);
         }
     }
     @SubscribeEvent public void onBreak(BlockEvent.BreakEvent e) {
@@ -60,7 +64,7 @@ public final class StormShotTests {
     }
 
     private StormShot fire(GameTestHelper h,boolean armed) {
-        var shot=StormShot.launch(op,stage,1,AIM.add(0,0,-22),DIR,SITE,armed,false);
+        var shot=active=StormShot.launch(op,stage,1,AIM.add(0,0,-22),DIR,SITE,armed,false);
         h.assertTrue(shot!=null,"Missing flight");
         h.assertTrue(!shot.tick(level,stage,1),"Shot passed first impact");
         h.assertTrue(!shot.tick(level,stage,1),"Terminal flight replayed");
@@ -166,6 +170,27 @@ public final class StormShotTests {
         }
     }
 
+    private void compare(GameTestHelper h) {
+        var random=new java.util.Random(101003);
+        var expanded=new AABB(SITE).inflate(8);
+        int hit=0,clear=0;
+        for(int i=0;i<480;i++) {
+            var a=AIM.add(random.nextDouble()*25-12.5,random.nextDouble()*25-12.5,-16-random.nextDouble()*12);
+            var step=AIM.add(random.nextDouble()*18-9,random.nextDouble()*18-9,0).subtract(a).normalize().scale(16);
+            var reference=expanded.clip(a,a.add(step));
+            var actual=StormShotSweep.scan(level,a,step,8,SITE);
+            if (reference.isPresent()) {
+                hit++;
+                h.assertTrue(actual.hit()!=null && reference.get().distanceToSqr(
+                        a.add(step.scale(actual.fraction())))<1.e-12,"Incorrect entry point");
+            } else {
+                clear++;
+                h.assertTrue(actual==StormShotSweep.CLEAR,"False impact or missing coverage");
+            }
+        }
+        h.assertTrue(hit==239 && clear==241,"Changed ray distribution");
+    }
+
     private void run(GameTestHelper h) {
         level=h.getLevel();
         h.assertTrue(level.getServer() instanceof GameTestServer,"Dedicated GameTest only");
@@ -187,6 +212,7 @@ public final class StormShotTests {
                     && miss.position().equals(AIM.add(0,0,4)),"Air rehearsal overran its target");
             level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
             h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new AABB(SITE).inflate(20)).isEmpty(),"Stray item");
+            compare(h);
             controls(h);
             var dry=fire(h,false);
             h.assertTrue(!dry.exploded() && dry.state()==StormShot.State.HIT
@@ -217,6 +243,24 @@ public final class StormShotTests {
             h.assertTrue(impacts==7 && starts==4 && detonations==3,"Events or duplicate");
             pig.discard();
             cleanDrops();
+            level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
+            for (veto=5;veto<=7;veto++) {
+                var guarded=fire(h,true);
+                h.assertTrue(!guarded.exploded() && level.getBlockState(SITE).is(
+                        veto==7?Blocks.OBSIDIAN:Blocks.STONE),"Detonate mutation "+veto);
+                if (veto==6) h.assertTrue(guarded.state()==StormShot.State.CANCELLED
+                        && guarded.impact()==null,"Reentrant cancel");
+            }
+            veto=0;
+            level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
+            level.setBlock(SITE.south(),Blocks.BARREL.defaultBlockState(),18);
+            try {
+                h.assertTrue(!fire(h,true).exploded() && level.getBlockState(SITE.south()).is(Blocks.BARREL)
+                        && level.getBlockState(SITE).is(Blocks.STONE),"Attached storage");
+            } finally {
+                level.setBlock(SITE.south(),Blocks.AIR.defaultBlockState(),18);
+                level.setBlock(SITE,Blocks.AIR.defaultBlockState(),18);
+            }
             for (int repeat=0;repeat<3;repeat++) {
                 model(h,Blocks.OAK_PLANKS,repeat);
                 model(h,Blocks.COBBLESTONE,repeat);
