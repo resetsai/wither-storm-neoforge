@@ -1,0 +1,15 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTest 隔离末地 · 核心、熔炉、矿车、行波、模型对照
+FLEX_WALK_WAVE traces=6 oldRejected=6 carried=6 invalid=blocked
+FLEX_FOOT_LIFT gap=0.06705375510000522 once=true deep/air/hole/head=blocked
+FLEX_LOD_WALL rays=11340 hits=7254 triangles=2904 skipped=1820 submitted=1084
+FLEX_CART age=19 yaw=13.695052244014985 plain=1 chest=1 hopper=0 curve=ok cargo=11
+FLEX_LOOSE_OK lever=1 veto=offer,join,redirect hopper=3 duplicates=0
+MINING_OK stages=10 players=2 release=ok occlusion=ok timeouts=ok stateChange=ok permission=ok once=1 pose=turn
+FLEX_PULSE_CORE socket=16,4,4 mined=31 pause=48 reload=ok grip=released hopper=1 menu=valid restored=1 off=ok on=stopped
+FURNACE moving=true source=3->4 samples=196 ready=242 yawRange=35.99688157303295 users=2 reload=ok stale=denied output=slot worldXP=1 gridXP=0 coal=1 furnace=1
+FURNACE moving=false source=3->4 samples=196 ready=242 yawRange=0.0 users=2 reload=ok stale=denied output=slot worldXP=1 gridXP=0 coal=1 furnace=1
+FURNACE moving=false source=3->4 samples=196 ready=242 yawRange=0.0 users=2 reload=ok stale=denied output=break worldXP=1 gridXP=0 coal=1 furnace=1
+FURNACE moving=true source=3->4 samples=196 ready=242 yawRange=35.99772737271001 users=2 reload=ok stale=denied output=break worldXP=1 gridXP=0 coal=1 furnace=1
+FLEX_CONTROLS counts=[3, 5, 9, 5, 3, 9, 3] samples=[3, 5, 9, 3] ticks=1480 peakStep=0.19974949552492222 z=-15.805748273618015..15.936426994726958 bow=5.01625512573257 chest=3 resumed=true
+All 66 required tests passed :)
+BUILD SUCCESSFUL in 1m 54s

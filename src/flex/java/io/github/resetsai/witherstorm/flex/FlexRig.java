@@ -25,6 +25,7 @@ final class FlexRig extends SavedData {
     private long version;
     private boolean installed, sleeping;
     private final boolean arm;
+    final PulseCore core = new PulseCore();
     final GrowthLedger growth = new GrowthLedger();
     final Grip grip = new Grip();
     private Connectivity links;
@@ -80,6 +81,7 @@ final class FlexRig extends SavedData {
         if (tag.getInt("Format") != 1 || !tag.hasUUID("Id") || !tag.contains("Origin") || !tag.contains("Anchor"))
             throw new IllegalArgumentException("Invalid flexible structure header");
         var rig = new FlexRig(tag.getUUID("Id"), BlockPos.of(tag.getLong("Anchor")), BlockPos.of(tag.getLong("Origin")),tag.getBoolean("Arm"));
+        rig.core.read(tag,rig.arm);
         rig.growth.read(tag.getCompound("Growth"));
         rig.extend = Mth.clamp(tag.getInt("Extend"),0,12);
         rig.stretch = Mth.clamp(tag.getDouble("Stretch"),1,1.12);
@@ -117,6 +119,7 @@ final class FlexRig extends SavedData {
         tag.putInt("Format", 1);
         tag.putUUID("Id", id);
         tag.putBoolean("Arm",arm);
+        core.save(tag);
         tag.put("Growth",growth.save());
         tag.putInt("Extend",extend);
         tag.putDouble("Stretch",stretch);
@@ -152,7 +155,7 @@ final class FlexRig extends SavedData {
     int controlCount() { return motor == null ? 0 : motor.count(); }
     ProjectedGrid projected() { return projected; }
     long revision() { return revision; }
-    boolean active() { return !sleeping && projected != null && lease != null && links != null && (motor != null || !links.driveable()); }
+    boolean active() { return !sleeping && projected != null && lease != null && links != null && (motor != null || !links.driveable() || obstacle != null || core.denial(projected.cells,links) != null); }
     boolean ownsResources() { return lease != null || motor != null; }
     double waveAmplitude() { return amplitude; }
     Object activation() { return lease; }
@@ -162,8 +165,15 @@ final class FlexRig extends SavedData {
     private int maxYaw() { return arm ? 120 : 32; }
     private int maxPitch() { return arm ? 42 : 14; }
 
+    void setCore(boolean on) {
+        core.configure(arm,on);
+        setDirty();
+    }
+
     void setTarget(String action, int n) {
         if (!active()) throw new IllegalStateException("当前结构尚未就绪或已休眠");
+        String cause = core.denial(projected.cells,links);
+        if (cause != null) throw new IllegalStateException(cause);
         obstacle = null;
         blockedTicks = 0;
         if (Math.abs(n) > switch (action) {
@@ -269,12 +279,17 @@ final class FlexRig extends SavedData {
         }
         var from = previous == current ? projected : lastSafe == null ? null
                 : new ProjectedGrid(current,Lattice.workshop(lastSafe,arm));
-        if (!links.driveable()) {
+        String cause = links.driveable() ? core.denial(current,links) : "承重断开";
+        if (cause != null) {
+            if (motor != null) {
+                motor.close();
+                motor = null;
+            }
             if (from == null) throw new IllegalStateException("缺少安全的断开姿势");
-            if (obstacle == null || !obstacle.equals("承重断开"))
+            if (!cause.equals(obstacle))
                 LogUtils.getLogger().info("FLEX_DISCONNECT id={} v={} {}",id,version,links.status());
             // Preserve all grid addresses and the last accepted pose, including independent inventories.
-            obstacle = "承重断开";
+            obstacle = cause;
             projected = from;
             pose = lastSafe;
             publish(world,previous,current);
@@ -367,6 +382,6 @@ final class FlexRig extends SavedData {
                 lease == null ? 0 : lease.size(), pose != null ? pose.yaw() : 0.0)
                 + (pose == null ? "" : String.format(Locale.ROOT," · 长度 %.1f%% · %d 个物理控制段 · %d 个姿态样本 · 行波 %.1f°",pose.stretch()*100,controlCount(),pose.controls().size(),amplitude))
                 + (obstacle == null ? "" : " · 受阻 " + obstacle)
-                + (links == null ? "" : " · " + links.status()) + (arm ? " · " + grip.status() : "");
+                + (links == null ? "" : " · " + links.status()) + (arm ? " · " + grip.status() + " · " + core.status(projected,links) : "");
     }
 }

@@ -76,6 +76,9 @@ public final class FlexEvents {
                 edit(c.getSource(),"extend",null,getInteger(c,"value")))));
         for (String action : new String[]{"status", "sleep", "wake", "grip", "drop"})
             command.then(literal(action).executes(c -> edit(c.getSource(), action, null, 0)));
+        command.then(literal("core")
+                .then(literal("on").executes(c -> edit(c.getSource(),"core",null,1)))
+                .then(literal("off").executes(c -> edit(c.getSource(),"core",null,0))));
         command.then(literal("wave").then(argument("value",integer(0,22)).executes(c ->
                 edit(c.getSource(),"wave",null,getInteger(c,"value")))));
         command.then(literal("sway").then(argument("value",integer(0,120)).executes(c ->
@@ -115,6 +118,7 @@ public final class FlexEvents {
             switch (action) {
                 case "build", "arm", "status" -> {}
                 case "grip" -> rig.grip.take(rig,world);
+                case "core" -> rig.setCore(value != 0);
                 case "drop" -> rig.grip.release();
                 case "sleep" -> rig.sleep();
                 case "wake" -> rig.resume();
