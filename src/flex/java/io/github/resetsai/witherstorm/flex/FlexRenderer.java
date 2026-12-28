@@ -62,6 +62,7 @@ public final class FlexRenderer {
     public static void leave(ClientPlayerNetworkEvent.LoggingOut event) {
         cached = null;
         far = null;
+        LidPacket.clear();
         Replica.clear();
     }
 
@@ -74,17 +75,19 @@ public final class FlexRenderer {
         if (view == null) {
             cached = null;
             far = null;
+            LidPacket.clear();
             return;
         }
         var cells = view.grid.cells;
         if (cached == null || cached.cells != cells) cached = new Mesh(mc, cells);
-        var map = view.renderMap(event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        var map = view.renderMap(partial);
         Vec3 eye = event.getCamera().getPosition();
         var buffers = mc.renderBuffers().bufferSource();
         var matrix = event.getPoseStack().last();
         var blocks = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
         var chests = RenderType.entityCutoutNoCull(Sheets.CHEST_SHEET);
-        double distance2 = cached.prepare(map, eye);
+        double distance2 = cached.prepare(map, eye, LidPacket.visible(view), partial);
         boolean distant = event.getProjectionMatrix().m23() != 0 && SurfaceLod.far(Boolean.TRUE.equals(far), distance2);
         int skipped = cached.draw(mc, matrix, cached.faces, buffers.getBuffer(blocks), eye, distant && !FULL_DETAIL);
         buffers.endBatch(blocks);
@@ -120,6 +123,7 @@ public final class FlexRenderer {
     }
 
     private record Texel(Vec3 p, float u, float v) {}
+    private record LidPart(int first, int end, LidHinge hinge) {}
     record Corner(int index, float u, float v, int color, int block, int sky) {}
     record Tri(Corner a, Corner b, Corner c, BlockPos source) {}
 
@@ -129,6 +133,8 @@ public final class FlexRenderer {
         final FlexLighting lighting;
         final List<Tri> faces = new ArrayList<>(), chests = new ArrayList<>();
         private final Map<Vec3,Integer> ids = new HashMap<>();
+        private final List<LidPart> lids = new ArrayList<>();
+        private Map<Vec3,Integer> partIds = ids;
         private final List<Vec3> local = new ArrayList<>();
         private final Vec3[] world;
         private final BitSet eligible = new BitSet();
@@ -284,7 +290,22 @@ public final class FlexRenderer {
                 @Override public VertexConsumer setUv2(int u, int v) { return this; }
                 @Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
             };
-            model.render(stack, material.sprite().wrap(consumer), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            var vertices = material.sprite().wrap(consumer);
+            if (!model.hasChild("bottom") || !model.hasChild("lid") || !model.hasChild("lock")) {
+                model.render(stack, vertices, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                return;
+            }
+            model.getChild("bottom").render(stack, vertices, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            for (String key : List.of("lid", "lock")) {
+                var part = model.getChild(key);
+                // A moving corner may coincide with a stationary vertex in the closed model.
+                int first = local.size();
+                partIds = new HashMap<>();
+                part.render(stack, vertices, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                partIds = ids;
+                if (first < local.size()) lids.add(new LidPart(first, local.size(),
+                        new LidHinge(pos, state.getValue(ChestBlock.FACING), part.y, part.z)));
+            }
         }
 
         private void quad(Texel[] q, List<Tri> destination, int tint, int light, BlockPos owner) {
@@ -305,7 +326,7 @@ public final class FlexRenderer {
 
         private Corner corner(Vec3 point, Texel[] q, Vec3 u, Vec3 v, BlockPos owner, Direction face, int tint, int light) {
             var sample = lighting.sample(owner,face,point);
-            int index = ids.computeIfAbsent(point, p -> {
+            int index = partIds.computeIfAbsent(point, p -> {
                 local.add(p);
                 return local.size()-1;
             });
@@ -317,11 +338,24 @@ public final class FlexRenderer {
         }
 
         /** The bounds follow the same interpolated positions as the rendered faces, even on edits. */
-        double prepare(Lattice map, Vec3 eye) {
+        double prepare(Lattice map, Vec3 eye, Map<BlockPos, LidPacket.Step> steps, float partial) {
             double x0 = Double.MAX_VALUE, y0 = x0, z0 = x0;
             double x1 = -x0, y1 = -x0, z1 = -x0;
+            int strip = 0;
+            LidPart next = steps.isEmpty() || lids.isEmpty() ? null : lids.getFirst();
+            LidHinge.Rotation rotation = null;
             for (int i = 0; i < local.size(); i++) {
-                Vec3 p = world[i] = map.project(local.get(i)).subtract(eye);
+                // local stays in bind pose for the mining overlay. World vertices include both transforms.
+                var point = local.get(i);
+                if (next != null && i >= next.first) {
+                    if (i == next.first) {
+                        var step = steps.get(next.hinge.owner());
+                        rotation = step == null ? null : next.hinge.turn(step, partial);
+                    }
+                    if (rotation != null) point = rotation.apply(point);
+                    if (i + 1 == next.end) next = ++strip < lids.size() ? lids.get(strip) : null;
+                }
+                Vec3 p = world[i] = map.project(point).subtract(eye);
                 x0 = Math.min(x0,p.x); x1 = Math.max(x1,p.x);
                 y0 = Math.min(y0,p.y); y1 = Math.max(y1,p.y);
                 z0 = Math.min(z0,p.z); z1 = Math.max(z1,p.z);
