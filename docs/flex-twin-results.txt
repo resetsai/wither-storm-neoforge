@@ -1,0 +1,4 @@
+# gtjoined6
+FLEX_TWIN_WORKSHOP ticks=130 across=3..8 basisDelta=0.05510463685041216 chest=2 lamp=on/off rays=2 left=solid/air/solid right=solid
+FLEX_TWIN_GEOMETRY left=(-35.804155710976914, 3.9648246113441417, -10.224250375447156) right=(35.8041557109769, 3.9648246113441417, -10.224250375447156) minDet=0.9090808048055472 reverseSteps=182 scale=1.12 seam=both chordDot=0.9998769041665433
+All 98 required tests passed :)

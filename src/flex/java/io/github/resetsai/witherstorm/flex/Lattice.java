@@ -40,6 +40,12 @@ final class Lattice {
     }
 
     Lattice(PoseSample pose, int length, double y0, double z0, BlockPos low, BlockPos high) {
+        this(pose,length,y0,z0,low,high,0,0,pose.stretch());
+    }
+
+    /** Parameter zero and the fixed cross-section can be different integer X planes. */
+    Lattice(PoseSample pose, int length, double y0, double z0, BlockPos low, BlockPos high,
+            int zeroX, int anchorX, double leftScale) {
         this.low = low.immutable();
         this.high = high.immutable();
         reference = pose.middle();
@@ -47,13 +53,16 @@ final class Lattice {
         this.z0 = z0;
         first = low.getX() - 1;
         int n = high.getX() - first + 3; // one column of padding for model overhang
+        int anchor = anchorX-first;
+        if (length <= 0 || anchor < 0 || anchor >= n || !Double.isFinite(leftScale) || leftScale <= 0)
+            throw new IllegalArgumentException("Invalid lattice axis");
         center = new Vec3[n];
         up = new Vec3[n];
         side = new Vec3[n];
         Vec3[] steps = new Vec3[n-1];
         Quaterniond previous = null;
         for (int i = 0; i < n; i++) {
-            Quaterniond q = pose.sample((i+first)/(double)length);
+            Quaterniond q = pose.sample((i+first-zeroX)/(double)length);
             up[i] = axis(q, 0, 1, 0);
             side[i] = axis(q, 0, 0, 1);
             if (previous != null) {
@@ -67,13 +76,13 @@ final class Lattice {
                     var normal = axis(previous, arc.x, arc.y, arc.z).normalize();
                     velocity = velocity.scale(sinc).add(normal.scale(velocity.dot(normal) * (1-sinc)));
                 }
-                steps[i-1] = velocity.scale(pose.stretch());
+                steps[i-1] = velocity.scale(i <= anchor ? leftScale : pose.stretch());
             }
             previous = q;
         }
-        center[-first] = pose.start();
-        for (int i = -first; i < n-1; i++) center[i+1] = center[i].add(steps[i]);
-        for (int i = -first; i > 0; i--) center[i-1] = center[i].subtract(steps[i-1]);
+        center[anchor] = pose.start();
+        for (int i = anchor; i < n-1; i++) center[i+1] = center[i].add(steps[i]);
+        for (int i = anchor; i > 0; i--) center[i-1] = center[i].subtract(steps[i-1]);
         bounded = boundedCoordinates();
         if (!bounded || !checkVolume(true)) {
             minDet = Double.POSITIVE_INFINITY;
