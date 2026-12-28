@@ -2,5 +2,7 @@
   "block.witherstorm.night_plate": "Night Plate",
   "block.witherstorm.crystal_vein": "Crystal Vein",
   "block.witherstorm.pulse_node": "Pulse Node",
-  "block.witherstorm.storm_block": "Storm Block"
+  "block.witherstorm.storm_block": "Storm Block",
+  "hud.witherstorm.captured.silk": "Silk Touch keeps contents",
+  "hud.witherstorm.captured.warning": "Breaking destroys contents"
 }

@@ -30,6 +30,8 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
     // 0/1 and 3/5/9 keep their exact flex7 wire values. An old reader rejects 0x89
     // before consuming any rotations, rather than treating a two-sided chart as one long arm.
     private static final int TWIN_CONTROLS = 0x89;
+    // Keep ownership independent of the block type, including mask-only deltas.
+    private static final int COVER = 1 << 29;
 
     FramePacket(UUID id,long version,long baseRevision,long revision,boolean arm,PoseSample pose,
                 Cargo cargo,int[] changes,List<PistonSample> motion) {
@@ -67,9 +69,10 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
         var air = Blocks.AIR.defaultBlockState();
         for (int i = 0; i < layout.size(); i++) {
             var state = current.state(i);
-            if (state == (old == null ? air : old.state(i))) continue;
+            boolean coated = current.coated(i);
+            if (state == (old == null ? air : old.state(i)) && coated == (old != null && old.coated(i))) continue;
             scratch[size++] = i;
-            scratch[size++] = Block.getId(state);
+            scratch[size++] = Block.getId(state) | (coated ? COVER : 0);
         }
         return new FramePacket(id,version,old == null ? -1 : previous,revision,layout,
                 pose,leftStretch,cargo,Arrays.copyOf(scratch,size),current.motion);
@@ -84,9 +87,12 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
             states = new BlockState[layout.size()];
             Arrays.fill(states,Blocks.AIR.defaultBlockState());
         } else states = old.copyStates();
-        for (int j = 0; j < changes.length; j += 2)
-            states[changes[j]] = Block.stateById(changes[j+1]);
-        return CellGrid.workshop(states,layout,motion);
+        var coat = baseRevision < 0 ? new java.util.BitSet() : old.copyCover();
+        for (int j = 0; j < changes.length; j += 2) {
+            states[changes[j]] = Block.stateById(changes[j+1] & ~COVER);
+            coat.set(changes[j], (changes[j+1] & COVER) != 0);
+        }
+        return CellGrid.workshop(states,layout,motion).cover(coat);
     }
 
     private static void rotation(RegistryFriendlyByteBuf b, Quaterniondc q) {
@@ -158,7 +164,10 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
         int last = -1;
         for (int j = 0; j < changes.length; j += 2) {
             int index = b.readVarInt(), state = b.readVarInt();
-            if (index <= last || index >= layout.size() || state < 0 || Block.getId(Block.stateById(state)) != state)
+            int raw = state & ~COVER;
+            var block = Block.stateById(raw);
+            if (index <= last || index >= layout.size() || raw < 0 || raw >= COVER || Block.getId(block) != raw
+                    || raw != state && (!BlockCargo.supports(block.getBlock()) || !block.getFluidState().isEmpty()))
                 throw new DecoderException("Invalid volume entry");
             changes[j] = last = index;
             changes[j+1] = state;

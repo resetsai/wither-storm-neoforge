@@ -406,6 +406,7 @@ final class FlexRig extends SavedData {
         var previous = projected == null ? null : projected.cells;
         var current = CellGrid.capture(grid, origin, previous, arm);
         growth.reconcile(this,current);
+        current = current.cover(growth.tissue.covered());
         PoseSample reweigh = null;
         if (current != previous) {
             revision++;

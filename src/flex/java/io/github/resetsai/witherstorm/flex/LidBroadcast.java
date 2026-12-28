@@ -43,7 +43,7 @@ public final class LidBroadcast {
             return null;
         }
         if (previous.isEmpty() && watching.stream().noneMatch(p -> p.containerMenu instanceof ChestMenu)) return null;
-        var cells = rig.projected().cells;
+        var cells = rig.projected().cells.surface();
         var next = new HashMap<BlockPos, Opening>();
         var steps = new HashMap<BlockPos, LidPacket.Step>();
         for (var cell : cells.occupied()) {

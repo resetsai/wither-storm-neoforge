@@ -30,6 +30,51 @@ final class CellGrid implements BlockGetter {
     private final BlockState[] states;
     private final List<Cell> occupied;
 
+    // The logical palette remains the unmodified grid. A second immutable view exists
+    // only while at least one assimilated cell needs a distinct shell.
+    private final java.util.BitSet covered;
+    private final CellGrid visible;
+
+    private CellGrid(CellGrid original, java.util.BitSet mask) {
+        min = original.min;
+        max = original.max;
+        width = original.width;
+        height = original.height;
+        states = original.states;
+        motion = original.motion;
+        parts = original.parts;
+        occupied = original.occupied;
+        covered = (java.util.BitSet)mask.clone();
+        if (covered.isEmpty()) {
+            visible = this;
+        } else {
+            var surface = copyStates();
+            var shell = ShellBlocks.STORM.get().defaultBlockState();
+            for (int i = covered.nextSetBit(0); i >= 0; i = covered.nextSetBit(i+1)) {
+                if (i>=states.length || !BlockCargo.supports(states[i].getBlock()) || !states[i].getFluidState().isEmpty())
+                    throw new IllegalArgumentException("Invalid shell cell");
+                surface[i] = shell;
+            }
+            visible = new CellGrid(min,max,surface,motion);
+        }
+    }
+
+    CellGrid surface() { return visible; }
+    boolean coated(int i) { return covered.get(i); }
+    boolean coated(BlockPos p) { return !getBlockState(p).isAir() && coated(index(p)); }
+    java.util.BitSet copyCover() { return (java.util.BitSet)covered.clone(); }
+    CellGrid cover(java.util.BitSet mask) { return covered.equals(mask) ? this : new CellGrid(this,mask); }
+
+    CellGrid cover(java.util.Set<BlockPos> positions) {
+        if (positions.isEmpty() && covered.isEmpty()) return this;
+        var mask = new java.util.BitSet();
+        for (var p : positions) {
+            if (getBlockState(p).isAir()) throw new IllegalArgumentException("Empty shell cell");
+            mask.set(index(p));
+        }
+        return cover(mask);
+    }
+
     final List<PistonSample> motion;
     private final Map<BlockPos,PistonMovingBlockEntity> parts;
 
@@ -39,6 +84,8 @@ final class CellGrid implements BlockGetter {
         this.width = max.getX()-min.getX()+1;
         this.height = max.getY()-min.getY()+1;
         this.states = states;
+        covered = new java.util.BitSet();
+        visible = this;
         if (states.length != width * height * (max.getZ()-min.getZ()+1)) throw new IllegalArgumentException("Invalid volume");
         this.motion = List.copyOf(motion);
         var readers = new HashMap<BlockPos,PistonMovingBlockEntity>();

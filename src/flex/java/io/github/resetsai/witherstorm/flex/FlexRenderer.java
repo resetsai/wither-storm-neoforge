@@ -79,7 +79,7 @@ public final class FlexRenderer {
             LidPacket.clear();
             return;
         }
-        var cells = view.grid.cells;
+        var cells = view.grid.cells.surface();
         if (cached == null || cached.cells != cells) cached = new Mesh(mc, cells);
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         var map = view.renderMap(partial);

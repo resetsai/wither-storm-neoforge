@@ -23,7 +23,7 @@ final class ProjectedGrid {
         this.map = map;
         var list = new ArrayList<Part>();
         AABB volume = null;
-        for (var cell : cells.occupied()) {
+        for (var cell : cells.surface().occupied()) {
             var box = bounds(cell.pos());
             for (var p : cell.overhang()) box = box.minmax(bounds(p));
             list.add(new Part(cell,box));

@@ -82,6 +82,28 @@ public final class FlexInput {
         }
     }
 
+    /** Always show the consequence while a disguised inventory is under the crosshair. */
+    @SubscribeEvent
+    public static void inventoryWarning(net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.screen != null || mc.options.hideGui || mc.player.isSpectator()) return;
+        var view = Replica.get(mc.level);
+        if (view == null || view.grid.cells.surface() == view.grid.cells) return;
+        var hit = Aim.pick(mc.player,view.grid);
+        if (hit == null || !view.grid.cells.coated(hit.pos()) || !view.grid.cells.getBlockState(hit.pos()).hasBlockEntity()) return;
+        var silk = mc.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH);
+        boolean exact = net.minecraft.world.item.enchantment.EnchantmentHelper
+                .getItemEnchantmentLevel(silk,mc.player.getMainHandItem()) > 0;
+        var message = net.minecraft.network.chat.Component.translatable(
+                exact ? "hud.witherstorm.captured.silk" : "hud.witherstorm.captured.warning");
+        var graphics = event.getGuiGraphics();
+        int center = graphics.guiWidth()/2, y = graphics.guiHeight()/2+19;
+        int half = mc.font.width(message)/2;
+        graphics.fill(center-half-5,y-3,center+half+5,y+11,0xC0161122);
+        graphics.drawCenteredString(mc.font,message,center,y,exact ? 0xFFA3FBD7 : 0xFFFFB480);
+    }
+
     @SubscribeEvent
     public static void continued(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();

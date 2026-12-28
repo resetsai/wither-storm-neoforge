@@ -151,6 +151,39 @@ public final class TwinPacketTests {
                 TWIN.size(),delta.changes().length/2,encode(h,full).length,encode(h,delta).length);
     }
 
+    @GameTest(template = "joint")
+    public static void assimilatedShell(GameTestHelper h) {
+        var chest = Blocks.CHEST.defaultBlockState();
+        var pos = new BlockPos(-8,1,1);
+        var plain = CellGrid.of(TWIN.min(),TWIN.max(),p -> p.equals(pos) || p.equals(pos.south())
+                ? chest : Blocks.AIR.defaultBlockState());
+        var mask = java.util.Set.of(pos);
+        var coated = plain.cover(mask);
+        var full = sent(h,FramePacket.between(ID,1,-1,1,TWIN,flat(9),1,null,null,coated));
+        var first = full.apply(null);
+        h.assertTrue(first.coated(pos) && first.getBlockState(pos)==chest &&
+                first.surface().getBlockState(pos).is(ShellBlocks.STORM.get())
+                && first.surface().getBlockState(pos.south())==chest && first.cover(mask)==first,"Lost identity");
+        var old = new ProjectedGrid(plain,full.map());
+        var next = new ProjectedGrid(first,old.map);
+        var start = old.map.project(-7.98,2.4,1.5);
+        var end = old.map.project(-7.98,.8,1.5);
+        var hit = next.pick(start,end);
+        h.assertTrue(old.pick(start,end)==null && hit!=null && hit.pos().equals(pos)
+                && hit.face()==Direction.UP && Math.abs(hit.local().y-2)<1e-6,"Gap in the shell "+hit);
+        var delta = sent(h,FramePacket.between(ID,2,1,2,TWIN,flat(9),1,null,first,plain));
+        var exposed = delta.apply(first);
+        h.assertTrue(delta.changes().length==2 && !exposed.coated(pos) && exposed.surface()==exposed
+                && exposed.getBlockState(pos)==chest && first.coated(pos),"Mask removal must not edit inventory or old views");
+        var reveal = sent(h,FramePacket.between(ID,3,2,3,TWIN,flat(9),1,null,exposed,coated));
+        h.assertTrue(reveal.changes().length==2 && reveal.apply(exposed).coated(pos),"Mask-only delta lost");
+        for (var invalid : List.of(Blocks.AIR,Blocks.MOVING_PISTON,Blocks.GLASS)) {
+            malformed(h,encode(h,new FramePacket(ID,4,-1,1,TWIN,flat(9),1,null,
+                    new int[]{first.index(pos),(1<<29)|Block.getId(invalid.defaultBlockState())},List.of())));
+        }
+        h.succeed();
+    }
+
     private static PoseSample flat(int n) {
         return new PoseSample(PIVOT,java.util.Collections.nCopies(n,new Quaterniond()),1);
     }

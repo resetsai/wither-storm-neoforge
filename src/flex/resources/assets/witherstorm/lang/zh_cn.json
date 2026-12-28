@@ -2,5 +2,7 @@
   "block.witherstorm.night_plate": "夜岩鳞甲",
   "block.witherstorm.crystal_vein": "紫晶脉质",
   "block.witherstorm.pulse_node": "脉动晶核",
-  "block.witherstorm.storm_block": "风暴方块"
+  "block.witherstorm.storm_block": "风暴方块",
+  "hud.witherstorm.captured.silk": "同化容器 · 精准采集保留内容物",
+  "hud.witherstorm.captured.warning": "同化容器 · 普通拆取会销毁内容物"
 }
