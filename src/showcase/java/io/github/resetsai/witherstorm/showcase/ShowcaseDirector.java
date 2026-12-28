@@ -1,0 +1,174 @@
+package io.github.resetsai.witherstorm.showcase;
+
+import com.mojang.logging.LogUtils;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.slf4j.Logger;
+
+/** Development-only, single-player screenshot harness. Include only in the showcase run. */
+@EventBusSubscriber(modid = "witherstorm", value = Dist.CLIENT)
+public final class ShowcaseDirector {
+    private static final Logger LOG = LogUtils.getLogger();
+    private static final String WORLD = "Showcase-" + UUID.randomUUID();
+    private static final Path SCRIPT = Path.of("director.txt");
+    private static boolean started, setupQueued;
+    private static int cursor, delay;
+    private static volatile Vec3 root;
+
+    @SubscribeEvent
+    public static void onTick(ClientTickEvent.Post event) {
+        if (!Boolean.getBoolean("witherstorm.showcase")) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!started) {
+            if (!mc.isGameLoadFinished() || mc.getOverlay() != null || mc.level != null
+                    || !(mc.screen instanceof TitleScreen || mc.screen instanceof AccessibilityOnboardingScreen)) return;
+            started = true;
+            mc.options.pauseOnLostFocus = false;
+            mc.options.hideGui = true;
+            mc.options.tutorialStep = TutorialSteps.NONE;
+            mc.options.fov().set(48);
+            mc.options.bobView().set(false);
+            GameRules rules = new GameRules();
+            rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+            rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+            rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+            LevelSettings settings = new LevelSettings(WORLD, GameType.CREATIVE, false, Difficulty.NORMAL,
+                    true, rules, WorldDataConfiguration.DEFAULT);
+            LOG.info("[showcase] creating {}", WORLD);
+            mc.createWorldOpenFlows().createFreshLevel(WORLD, settings,
+                    new WorldOptions(Long.getLong("showcase.seed", 1L), true, false),
+                    WorldPresets::createNormalWorldDimensions, mc.screen);
+            return;
+        }
+
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || server.isPublished() || !WORLD.equals(server.getWorldData().getLevelName())
+                || mc.level == null || mc.player == null || mc.screen != null) return;
+        UUID id = mc.player.getUUID();
+        if (!setupQueued) {
+            setupQueued = true;
+            delay = 80;
+            server.execute(() -> {
+                ServerPlayer player = server.getPlayerList().getPlayer(id);
+                if (player == null) return;
+                ServerLevel level = player.serverLevel();
+                level.setDayTime(10500);
+                level.setWeatherParameters(100000, 0, false, false);
+                Vec3 base = findClearing(level, player.blockPosition());
+                camera(player, base, 9, 6, 25, 6, 7, 0);
+                BlockPos pos = BlockPos.containing(base);
+                String spawn = "tendril spawn " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
+                LOG.info("[showcase] /{}", spawn);
+                server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), spawn);
+                root = base;
+            });
+            return;
+        }
+        if (root == null || delay-- > 0) return;
+        delay = 3;
+        try {
+            if (!Files.isRegularFile(SCRIPT)) return;
+            var lines = Files.readAllLines(SCRIPT);
+            if (cursor >= lines.size()) return;
+            String line = lines.get(cursor++).trim();
+            if (line.isEmpty() || line.startsWith("#")) return;
+            LOG.info("[showcase] {} {}", cursor, line);
+            String[] args = line.split("\\s+");
+            switch (args[0]) {
+                case "origin" -> root = new Vec3(Double.parseDouble(args[1]),
+                        Double.parseDouble(args[2]), Double.parseDouble(args[3]));
+                case "cam" -> {
+                    double[] v = new double[6];
+                    for (int i = 0; i < 6; i++) v[i] = Double.parseDouble(args[i + 1]);
+                    Vec3 base = root;
+                    server.execute(() -> {
+                        var player = server.getPlayerList().getPlayer(id);
+                        if (player != null) camera(player, base, v[0], v[1], v[2], v[3], v[4], v[5]);
+                    });
+                }
+                case "fov" -> mc.options.fov().set(Integer.parseInt(args[1]));
+                case "attack" -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
+                case "hud" -> mc.options.hideGui = !args[1].equals("on");
+                case "wait" -> delay = Integer.parseInt(args[1]);
+                case "shot" -> {
+                    if (!args[1].matches("[a-zA-Z0-9_-]+")) throw new IllegalArgumentException("Expected filename stem");
+                    Screenshot.grab(mc.gameDirectory, args[1] + ".png", mc.getMainRenderTarget(),
+                            result -> LOG.info("[showcase] {}", result.getString()));
+                }
+                case "quit" -> mc.stop();
+                default -> {
+                    if (line.startsWith("/")) server.execute(() -> {
+                        ServerPlayer p = server.getPlayerList().getPlayer(id);
+                        if (p != null) server.getCommands().performPrefixedCommand(p.createCommandSourceStack(), line.substring(1));
+                    });
+                }
+            }
+        } catch (Exception e) {
+            LOG.warn("[showcase] invalid director input", e);
+        }
+    }
+
+    private static Vec3 findClearing(ServerLevel level, BlockPos center) {
+        int bestScore = Integer.MIN_VALUE;
+        BlockPos best = center;
+        for (int x = center.getX() - 64; x <= center.getX() + 64; x += 4) {
+            for (int z = center.getZ() - 64; z <= center.getZ() + 64; z += 4) {
+                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                BlockPos pos = new BlockPos(x, y, z);
+                if (!level.getBlockState(pos.below()).is(Blocks.GRASS_BLOCK)) continue;
+                int score = 0;
+                for (int i = -4; i <= 16; i += 4) {
+                    for (int j = -4; j <= 28; j += 4) {
+                        if (!level.hasChunk((x + i) >> 4, (z + j) >> 4)) {
+                            score -= 20;
+                            continue;
+                        }
+                        int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x + i, z + j);
+                        score -= Math.abs(h - y);
+                        if (h > y + 3) score -= 30;
+                        if (level.getBlockState(new BlockPos(x + i, h - 1, z + j)).is(Blocks.GRASS_BLOCK)) score += 4;
+                    }
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = pos;
+                }
+            }
+        }
+        return Vec3.atBottomCenterOf(best);
+    }
+
+    private static void camera(ServerPlayer p, Vec3 base, double x, double y, double z, double tx, double ty, double tz) {
+        Vec3 eye = base.add(x, y, z);
+        float yaw = (float) Math.toDegrees(Math.atan2(x - tx, tz - z));
+        float pitch = (float) Math.toDegrees(Math.atan2(y - ty, Math.hypot(tx - x, tz - z)));
+        p.getAbilities().flying = true;
+        p.onUpdateAbilities();
+        p.connection.teleport(eye.x, eye.y - p.getEyeHeight(), eye.z, yaw, pitch);
+    }
+}

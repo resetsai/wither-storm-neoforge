@@ -1,13 +1,26 @@
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.MotionTests/]: MOTION_OK chest displacement=6.539649613188038 lamp=off/on/off, menu+reach+placement passed
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=10 length=26.284159068868856 turn=0.15129436407357444 maxError=17.99985708788032 drift=4.880198658729377E-5
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.GrowthTests/]: GROWTH_OK 288 -> 432, mass ratio=1.5, displacement=7.055680975871077
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=30 length=27.0583525401137 turn=0.14470154046304576 maxError=17.999870217980646 drift=4.345549570378772E-5
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=60 length=27.035787400241546 turn=32.19481776034077 maxError=13.78536532120881 drift=4.353747198810093E-5
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=80 length=27.003773460798676 turn=81.92569802148806 maxError=2.028703592065318 drift=3.999914253004736E-5
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=100 length=26.9945748602729 turn=93.03155893329154 maxError=2.26816788109333 drift=3.1728578521285326E-5
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=120 length=27.003618754979435 turn=89.33955464762197 maxError=0.38822385493351774 drift=3.338803095825728E-5
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=150 length=26.99955296738551 turn=90.09844228241013 maxError=0.06491191910050631 drift=3.3051339343168595E-5
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=180 length=27.000273246801772 turn=89.98013833252256 maxError=0.010306090580336047 drift=3.307543630052429E-5
-[11:00:22] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=200 length=27.00017160526461 turn=89.97362611481327 maxError=0.014523230089487527 drift=3.3079075982814685E-5
-[11:00:22] [Server thread/INFO] [minecraft/GameTestServer]: All 5 required tests passed :)
-BUILD SUCCESSFUL in 14s
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: SKIN tick=10 length=26.874715903048056 turn=0.07366674469301124 maxError=17.999938849300722 drift=2.4394790077245564E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.GrowthTests/]: GROWTH_OK 288 -> 432, mass ratio=1.5, displacement=6.613855737952277
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.MotionTests/]: MOTION_OK chest displacement=6.526863821048447 lamp=off/on/off, menu+reach+placement passed
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=10 length=26.284159068868856 turn=0.15129436407357444 maxError=17.99985708788032 drift=4.880198658729377E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: SKIN tick=30 length=26.98001145949735 turn=0.07892818948474482 maxError=17.999931415878876 drift=2.593690776784612E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.MaterialRig/]: MATERIAL tick=30 length=18 blocks=285 mass=570.0
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=30 length=27.0583525401137 turn=0.14470154046304576 maxError=17.999870217980646 drift=4.345549570378772E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.MaterialRig/]: MATERIAL tick=48 length=18 blocks=265 mass=530.0
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: SKIN tick=60 length=29.035448102324647 turn=35.25473324864407 maxError=11.763913588521444 drift=3.0452451479250164E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=60 length=27.035787400241546 turn=32.19481776034077 maxError=13.78536532120881 drift=4.353747198810093E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: SKIN tick=80 length=30.00387492739959 turn=81.87115913785163 maxError=2.021800575017176 drift=3.302765363286194E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.MaterialRig/]: MATERIAL tick=85 length=21 blocks=323 mass=646.0
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=80 length=27.003773460798676 turn=81.92569802148806 maxError=2.028703592065318 drift=3.999914253004736E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: SKIN tick=100 length=29.99420608573972 turn=92.75564735677048 maxError=1.8005069669803113 drift=2.7887940684584273E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=100 length=26.9945748602729 turn=93.03155893329154 maxError=2.26816788109333 drift=3.1728578521285326E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: SKIN tick=120 length=30.003351193781718 turn=89.4703448108036 maxError=0.2929673858624149 drift=2.8714017390039234E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=120 length=27.003618754979435 turn=89.33955464762197 maxError=0.38822385493351774 drift=3.338803095825728E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: SKIN tick=150 length=29.99965967190511 turn=90.10551495334876 maxError=0.044721759728300725 drift=3.160496646875499E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.MaterialRig/]: MATERIAL tick=155 length=21 blocks=343 mass=686.0
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=150 length=26.99955296738551 turn=90.09844228241013 maxError=0.06491191910050631 drift=3.3051339343168595E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: SKIN tick=180 length=30.000164907476336 turn=90.01617763309311 maxError=0.025521908524368087 drift=3.109156401615171E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=180 length=27.000273246801772 turn=89.98013833252256 maxError=0.010306090580336047 drift=3.307543630052429E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: SKIN tick=200 length=30.000033249757 turn=90.0139259326886 maxError=0.024666836966847683 drift=3.109192261965865E-5
+[11:24:13] [Server thread/INFO] [io.gi.re.wi.la.JointTests/]: JOINT tick=200 length=27.00017160526461 turn=89.97362611481327 maxError=0.014523230089487527 drift=3.3079075982814685E-5
+[11:24:13] [Server thread/INFO] [minecraft/GameTestServer]: All 10 required tests passed :)
+BUILD SUCCESSFUL in 16s

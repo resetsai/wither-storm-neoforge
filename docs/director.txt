@@ -1,0 +1,64 @@
+/gamerule sendCommandFeedback false
+/time set 12080
+/tendril remove
+origin 74.5 67 156.5
+cam 15 6 22 8 8.1 0
+wait 25
+/tendril spawn 74 67 156
+/tendril stretch 86
+/tendril bend 78
+wait 34
+shot start2
+wait 12
+/tendril bend 114
+/tendril grow 9
+wait 27
+/tendril stretch 105
+wait 31
+/tendril bend 146
+/tendril stretch 119
+wait 36
+shot spread
+/tendril stretch 96
+/tendril bend 105
+wait 39
+/tendril bend 132
+/tendril stretch 111
+wait 35
+shot hero
+wait 19
+cam 3.2 9.3 -20 2.2 10.5 0
+wait 14
+shot before
+cam 3.2 9.3 12 2.2 10.5 0
+wait 14
+shot before2
+wait 13
+/tendril cut 247
+/tendril cut 246
+/tendril cut 272
+/tendril cut 271
+/tendril cut 242
+/tendril cut 241
+/tendril cut 267
+/tendril cut 266
+/tendril cut 237
+/tendril cut 236
+/tendril cut 262
+/tendril cut 261
+/tendril cut 232
+/tendril cut 231
+/tendril cut 257
+/tendril cut 256
+/tendril cut 227
+/tendril cut 226
+/tendril cut 252
+/tendril cut 251
+wait 14
+shot throughnew
+/tendril bend 105
+wait 33
+/tendril bend 148
+wait 30
+/tendril heal
+wait 18
