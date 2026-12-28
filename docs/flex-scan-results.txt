@@ -1,0 +1,43 @@
+# cpu1
+SCAN_AUTH mode=0 negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed
+SCAN_AUTH mode=1 negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed
+SCAN_AUTH mode=2 negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed
+SCAN_AUTH mode=3 negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed
+FLEX_WAKE id=cbb70248-0cea-45dd-8af5-6bb808bc62bb origin=12220, 176, 80 pose=0 tickets=4 wait=28 mass=514/307/168 controls=3
+SCAN_CLOCK us=0.120/0.130 vm=21.0.13.1 cpu=2 heap=1073741824
+SCAN_CPU phase=idle mode=original blocks=989 controls=3 tipRange=0.0 repeated_us=62.651/98.408 live_us=60.370/106.449 rig_us=333.288/576.891 rebuild_us=1700.688/2299.452
+SCAN_CPU phase=idle mode=row blocks=989 controls=3 tipRange=0.0 repeated_us=59.886/88.709 live_us=62.182/92.058 rig_us=379.477/541.258 rebuild_us=1729.562/2102.728
+SCAN_CPU phase=idle mode=span blocks=989 controls=3 tipRange=0.0 repeated_us=31.285/49.560 live_us=32.839/57.927 rig_us=324.354/474.960 rebuild_us=1705.585/2411.489
+SCAN_CPU phase=idle mode=section blocks=989 controls=3 tipRange=0.0 repeated_us=16.839/26.964 live_us=19.700/50.675 rig_us=294.570/464.574 rebuild_us=1735.460/2185.511
+SCAN_CPU phase=bend mode=original blocks=989 controls=5 tipRange=18.33677057893056 repeated_us=58.393/98.876 live_us=65.949/100.771 rig_us=411.464/648.698 rebuild_us=1678.804/2922.621
+SCAN_CPU phase=bend mode=row blocks=989 controls=5 tipRange=18.33677057893056 repeated_us=54.079/89.013 live_us=69.183/112.278 rig_us=441.689/996.957 rebuild_us=1648.660/2776.033
+SCAN_CPU phase=bend mode=span blocks=989 controls=5 tipRange=18.33677057893056 repeated_us=30.344/52.995 live_us=32.178/53.349 rig_us=380.858/579.705 rebuild_us=1579.977/2439.400
+SCAN_CPU phase=bend mode=section blocks=989 controls=5 tipRange=18.33677057893056 repeated_us=16.676/26.822 live_us=19.489/29.264 rig_us=363.423/489.040 rebuild_us=1671.124/2471.308
+SCAN_CPU phase=wave mode=original blocks=989 controls=9 tipRange=14.181738917995276 repeated_us=73.572/137.716 live_us=76.354/132.428 rig_us=361.169/543.171 rebuild_us=1614.910/2731.005
+SCAN_CPU phase=wave mode=row blocks=989 controls=9 tipRange=14.181738917995276 repeated_us=68.356/130.253 live_us=71.046/154.310 rig_us=344.754/558.534 rebuild_us=1612.206/2568.734
+SCAN_CPU phase=wave mode=span blocks=989 controls=9 tipRange=14.181738917995276 repeated_us=29.961/57.180 live_us=31.326/58.287 rig_us=313.358/453.276 rebuild_us=1616.212/2487.873
+SCAN_CPU phase=wave mode=section blocks=989 controls=9 tipRange=14.181738917995276 repeated_us=16.699/28.454 live_us=19.589/35.463 rig_us=318.546/471.854 rebuild_us=1648.580/2617.937
+All 2 required tests passed :)
+BUILD SUCCESSFUL in 38s
+
+# cpu2
+SCAN_AUTH mode=0 negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed
+SCAN_AUTH mode=1 negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed
+SCAN_AUTH mode=2 negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed
+SCAN_AUTH mode=3 negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed
+FLEX_WAKE id=f1799c27-ded0-4037-9f5a-0129aa3e0510 origin=12220, 176, 80 pose=0 tickets=4 wait=31 mass=514/307/168 controls=3
+SCAN_CLOCK us=0.120/0.140 vm=21.0.13.1 cpu=2 heap=1073741824
+SCAN_CPU phase=idle mode=original blocks=989 controls=3 tipRange=0.0 repeated_us=65.866/94.435 live_us=68.132/106.749 rig_us=372.426/562.850 rebuild_us=1691.344/2051.591
+SCAN_CPU phase=idle mode=row blocks=989 controls=3 tipRange=0.0 repeated_us=58.497/88.111 live_us=62.803/105.227 rig_us=384.323/641.547 rebuild_us=1645.886/2230.519
+SCAN_CPU phase=idle mode=span blocks=989 controls=3 tipRange=0.0 repeated_us=29.005/34.797 live_us=31.527/39.739 rig_us=344.124/445.094 rebuild_us=1555.682/2384.068
+SCAN_CPU phase=idle mode=section blocks=989 controls=3 tipRange=0.0 repeated_us=15.312/20.880 live_us=18.618/41.002 rig_us=314.590/456.041 rebuild_us=1544.785/2048.417
+SCAN_CPU phase=bend mode=original blocks=989 controls=5 tipRange=18.33677057893056 repeated_us=67.647/104.787 live_us=64.786/116.995 rig_us=411.965/555.279 rebuild_us=1585.685/1939.705
+SCAN_CPU phase=bend mode=row blocks=989 controls=5 tipRange=18.33677057893056 repeated_us=58.524/96.157 live_us=59.229/109.353 rig_us=420.487/772.472 rebuild_us=1511.957/2085.182
+SCAN_CPU phase=bend mode=span blocks=989 controls=5 tipRange=18.33677057893056 repeated_us=29.428/43.979 live_us=29.995/52.007 rig_us=385.586/920.083 rebuild_us=1523.854/1947.807
+SCAN_CPU phase=bend mode=section blocks=989 controls=5 tipRange=18.33677057893056 repeated_us=15.173/25.723 live_us=17.436/24.416 rig_us=353.748/512.865 rebuild_us=1531.034/2488.574
+SCAN_CPU phase=wave mode=original blocks=989 controls=9 tipRange=14.181738917995276 repeated_us=66.561/165.791 live_us=71.727/158.787 rig_us=346.967/524.593 rebuild_us=1419.939/2728.212
+SCAN_CPU phase=wave mode=row blocks=989 controls=9 tipRange=14.181738917995276 repeated_us=56.435/148.519 live_us=59.288/163.945 rig_us=331.264/572.054 rebuild_us=1428.191/2743.173
+SCAN_CPU phase=wave mode=span blocks=989 controls=9 tipRange=14.181738917995276 repeated_us=29.179/56.274 live_us=29.985/54.361 rig_us=300.007/404.654 rebuild_us=1445.648/2648.522
+SCAN_CPU phase=wave mode=section blocks=989 controls=9 tipRange=14.181738917995276 repeated_us=15.252/28.784 live_us=17.727/34.612 rig_us=304.324/411.254 rebuild_us=1419.158/2561.402
+All 2 required tests passed :)
+BUILD SUCCESSFUL in 21s

@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -107,18 +108,40 @@ final class CellGrid implements BlockGetter {
         return new CellGrid(Workshop.MIN,Workshop.max(arm),states.clone(),motion);
     }
 
-    /** Bounded scan for the small prototype. Reuse an unchanged snapshot across poses. */
+    /** Read the live palette on every scan. Only the current chunk row is reused, never across ticks. */
     static CellGrid capture(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
         BlockState[] next = last == null ? new BlockState[size(arm)] : null;
         var samples = new ArrayList<PistonSample>();
+        var low = origin.offset(Workshop.MIN);
+        var high = origin.offset(Workshop.max(arm));
+        int firstX = low.getX() >> 4;
+        var chunks = new LevelChunk[(high.getX() >> 4) - firstX + 1];
+        var p = new BlockPos.MutableBlockPos();
         int index = 0;
-        for (var p : BlockPos.betweenClosed(origin.offset(Workshop.MIN), origin.offset(Workshop.max(arm)))) {
-            var state = level.getBlockState(p);
-            if (state.is(Blocks.MOVING_PISTON) && level.getBlockEntity(p) instanceof PistonMovingBlockEntity part)
-                samples.add(PistonSample.of(p.subtract(origin),part));
-            if (next == null && last.states[index] != state) next = last.states.clone();
-            if (next != null) next[index] = state;
-            index++;
+        // Keep X fastest for state indices and piston sample order, including negative coordinates.
+        for (int z = low.getZ(); z <= high.getZ(); z++) {
+            if (z == low.getZ() || (z & 15) == 0) {
+                for (int i = 0; i < chunks.length; i++) chunks[i] = level.getChunk(firstX+i,z >> 4);
+            }
+            for (int y = low.getY(); y <= high.getY(); y++) {
+                int x = low.getX();
+                for (var chunk : chunks) {
+                    int end = Math.min(high.getX(), x | 15);
+                    // Match LevelChunk's all-air handling. Let Level handle debug and out-of-height reads.
+                    var section = level.isOutsideBuildHeight(y) || level.isDebug() ? null
+                            : chunk.getSection(chunk.getSectionIndex(y));
+                    boolean air = section != null && section.hasOnlyAir();
+                    for (; x <= end; x++) {
+                        var state = air ? Blocks.AIR.defaultBlockState() : section == null
+                                ? level.getBlockState(p.set(x,y,z)) : section.getBlockState(x & 15,y & 15,z & 15);
+                        if (state.is(Blocks.MOVING_PISTON) && level.getBlockEntity(p.set(x,y,z)) instanceof PistonMovingBlockEntity part)
+                            samples.add(PistonSample.of(p.subtract(origin),part));
+                        if (next == null && last.states[index] != state) next = last.states.clone();
+                        if (next != null) next[index] = state;
+                        index++;
+                    }
+                }
+            }
         }
         if (next == null && samples.equals(last.motion)) return last;
         return new CellGrid(Workshop.MIN, Workshop.max(arm), next == null ? last.states : next, samples);

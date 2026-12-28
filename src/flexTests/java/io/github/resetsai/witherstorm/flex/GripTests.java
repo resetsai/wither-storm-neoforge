@@ -7,6 +7,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -35,7 +36,9 @@ public final class GripTests {
     @GameTest(template = "joint", timeoutTicks = 120)
     public static void gripContacts(GameTestHelper h) {
         var world = h.getLevel();
-        var site = Vec3.atBottomCenterOf(h.absolutePos(BlockPos.ZERO)).add(0, 30, 0);
+        // The tooth moves north. At a random chunk edge the next chunk may not tick entities.
+        var base = h.absolutePos(BlockPos.ZERO);
+        var site = Vec3.atBottomCenterOf(new ChunkPos(base).getMiddleBlockPosition(base.getY()+30));
         var start = site.add(-42.5, -.5, .875);
         var intact = channel(-1);
         var frame = scene(intact, start, 0);

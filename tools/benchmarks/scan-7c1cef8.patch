@@ -1,0 +1,505 @@
+--- a/build.gradle
++++ b/build.gradle
+@@ -17,7 +17,8 @@
+ if (flex) {
+     sourceSets.main.java.srcDir("src/flex/java")
+     sourceSets.main.resources.srcDir("src/flex/resources")
+-    if (lab) sourceSets.main.java.srcDir("src/flexTests/java")
++    if (lab) sourceSets.main.java.srcDir("src/scanTests/java")
++    sourceSets.main.java.exclude("io/github/resetsai/witherstorm/lab/*Tests.java")
+     if (showcase) sourceSets.main.java.srcDir("src/flexShowcase/java")
+ }
+ if (legacy) {
+--- a/src/flex/java/io/github/resetsai/witherstorm/flex/CellGrid.java
++++ b/src/flex/java/io/github/resetsai/witherstorm/flex/CellGrid.java
+@@ -14,6 +14,7 @@
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
+ import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.chunk.LevelChunk;
+ import net.minecraft.world.level.material.FluidState;
+ import net.minecraft.world.phys.AABB;
+ import net.minecraft.world.phys.shapes.VoxelShape;
+@@ -108,7 +109,23 @@
+     }
+
+     /** Bounded scan for the small prototype. Reuse an unchanged snapshot across poses. */
++    static int benchMode = 0;
++    static long benchCpu;
++
+     static CellGrid capture(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
++        long start = CaptureProfileTests.cpu();
++        var result = switch (benchMode) {
++            case 0 -> original(level,origin,last,arm);
++            case 1 -> row(level,origin,last,arm);
++            case 2 -> span(level,origin,last,arm);
++            case 3 -> section(level,origin,last,arm);
++            default -> throw new AssertionError();
++        };
++        benchCpu = CaptureProfileTests.cpu()-start;
++        return result;
++    }
++
++    static CellGrid original(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
+         BlockState[] next = last == null ? new BlockState[size(arm)] : null;
+         var samples = new ArrayList<PistonSample>();
+         int index = 0;
+@@ -122,6 +139,106 @@
+         }
+         if (next == null && samples.equals(last.motion)) return last;
+         return new CellGrid(Workshop.MIN, Workshop.max(arm), next == null ? last.states : next, samples);
++    }
++
++    static CellGrid row(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
++        BlockState[] next = last == null ? new BlockState[size(arm)] : null;
++        var samples = new ArrayList<PistonSample>();
++        int index = 0;
++        var low = origin.offset(Workshop.MIN);
++        var high = origin.offset(Workshop.max(arm));
++        int firstX = low.getX() >> 4, rowZ = low.getZ() >> 4;
++        var chunks = new LevelChunk[(high.getX() >> 4) - firstX + 1];
++        for (var p : BlockPos.betweenClosed(low,high)) {
++            int cx = p.getX() >> 4, cz = p.getZ() >> 4;
++            if (cz != rowZ) {
++                Arrays.fill(chunks,null);
++                rowZ = cz;
++            }
++            BlockState state;
++            if (level.isOutsideBuildHeight(p)) state = level.getBlockState(p);
++            else {
++                var chunk = chunks[cx-firstX];
++                if (chunk == null) chunks[cx-firstX] = chunk = level.getChunk(cx,cz);
++                state = chunk.getBlockState(p);
++            }
++            if (state.is(Blocks.MOVING_PISTON) && level.getBlockEntity(p) instanceof PistonMovingBlockEntity part)
++                samples.add(PistonSample.of(p.subtract(origin),part));
++            if (next == null && last.states[index] != state) next = last.states.clone();
++            if (next != null) next[index] = state;
++            index++;
++        }
++        if (next == null && samples.equals(last.motion)) return last;
++        return new CellGrid(Workshop.MIN, Workshop.max(arm), next == null ? last.states : next, samples);
++    }
++
++    static CellGrid span(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
++        BlockState[] next = last == null ? new BlockState[size(arm)] : null;
++        var samples = new ArrayList<PistonSample>();
++        var low = origin.offset(Workshop.MIN);
++        var high = origin.offset(Workshop.max(arm));
++        int firstX = low.getX() >> 4;
++        var chunks = new LevelChunk[(high.getX() >> 4) - firstX + 1];
++        var p = new BlockPos.MutableBlockPos();
++        int index = 0;
++        for (int z = low.getZ(); z <= high.getZ(); z++) {
++            if (z == low.getZ() || (z & 15) == 0) {
++                for (int i = 0; i < chunks.length; i++) chunks[i] = level.getChunk(firstX+i,z >> 4);
++            }
++            for (int y = low.getY(); y <= high.getY(); y++) {
++                int x = low.getX();
++                for (var chunk : chunks) {
++                    int end = Math.min(high.getX(), x | 15);
++                    for (; x <= end; x++) {
++                        p.set(x,y,z);
++                        var state = level.isOutsideBuildHeight(y) ? level.getBlockState(p) : chunk.getBlockState(p);
++                        if (state.is(Blocks.MOVING_PISTON) && level.getBlockEntity(p) instanceof PistonMovingBlockEntity part)
++                            samples.add(PistonSample.of(p.subtract(origin),part));
++                        if (next == null && last.states[index] != state) next = last.states.clone();
++                        if (next != null) next[index] = state;
++                        index++;
++                    }
++                }
++            }
++        }
++        if (next == null && samples.equals(last.motion)) return last;
++        return new CellGrid(Workshop.MIN, Workshop.max(arm), next == null ? last.states : next, samples);
++    }
++
++    static CellGrid section(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
++        BlockState[] next = last == null ? new BlockState[size(arm)] : null;
++        var samples = new ArrayList<PistonSample>();
++        var low = origin.offset(Workshop.MIN);
++        var high = origin.offset(Workshop.max(arm));
++        int firstX = low.getX() >> 4;
++        var chunks = new LevelChunk[(high.getX() >> 4) - firstX + 1];
++        var p = new BlockPos.MutableBlockPos();
++        int index = 0;
++        for (int z = low.getZ(); z <= high.getZ(); z++) {
++            if (z == low.getZ() || (z & 15) == 0) {
++                for (int i = 0; i < chunks.length; i++) chunks[i] = level.getChunk(firstX+i,z >> 4);
++            }
++            for (int y = low.getY(); y <= high.getY(); y++) {
++                int x = low.getX();
++                for (var chunk : chunks) {
++                    int end = Math.min(high.getX(), x | 15);
++                    var section = level.isOutsideBuildHeight(y) || level.isDebug() ? null
++                            : chunk.getSection(chunk.getSectionIndex(y));
++                    boolean air = section != null && section.hasOnlyAir();
++                    for (; x <= end; x++) {
++                        var state = air ? Blocks.AIR.defaultBlockState() : section == null
++                                ? level.getBlockState(p.set(x,y,z)) : section.getBlockState(x & 15,y & 15,z & 15);
++                        if (state.is(Blocks.MOVING_PISTON) && level.getBlockEntity(p.set(x,y,z)) instanceof PistonMovingBlockEntity part)
++                            samples.add(PistonSample.of(p.subtract(origin),part));
++                        if (next == null && last.states[index] != state) next = last.states.clone();
++                        if (next != null) next[index] = state;
++                        index++;
++                    }
++                }
++            }
++        }
++        if (next == null && samples.equals(last.motion)) return last;
++        return new CellGrid(Workshop.MIN, Workshop.max(arm), next == null ? last.states : next, samples);
+     }
+
+     boolean current(ServerLevel level, BlockPos origin) {
+--- /dev/null
++++ b/src/scanTests/java/io/github/resetsai/witherstorm/flex/RigFixture.java
+@@ -0,0 +1,87 @@
++package io.github.resetsai.witherstorm.flex;
++
++import java.util.ArrayList;
++import java.util.UUID;
++import net.minecraft.core.BlockPos;
++import net.minecraft.gametest.framework.GameTestHelper;
++import net.minecraft.gametest.framework.GameTestServer;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.Container;
++import net.minecraft.world.level.ChunkPos;
++import net.minecraft.world.level.Level;
++
++/** Separate coordinates per test. GameTestServer does not create datapack dimensions. */
++abstract class RigFixture {
++    final GameTestHelper h;
++    final ServerLevel world, grid;
++    final BlockPos anchor, origin;
++    FlexRig rig;
++    private final ArrayList<ChunkPos> loaded = new ArrayList<>();
++    private boolean done, installed;
++    private final boolean arm;
++
++    RigFixture(GameTestHelper h, int index) { this(h,index,false); }
++
++    RigFixture(GameTestHelper h, int index, boolean arm) {
++        this.arm = arm;
++        this.h = h;
++        world = h.getLevel();
++        h.assertTrue(world.getServer() instanceof GameTestServer,"Dedicated GameTest only");
++        grid = world.getServer().getLevel(Level.END);
++        anchor = new BlockPos(1220+96*index,153,69);
++        origin = new BlockPos(2044+96*index,176,80);
++        rig = new FlexRig(UUID.randomUUID(),anchor,origin,arm);
++    }
++
++    void run(int limit) {
++        int base = anchor.getX() >> 4;
++        for (int x = base-1; x <= base+(arm ? 4 : 1); x++) for (int z = arm ? 1 : 3; z <= (arm ? 7 : 5); z++) {
++            if (world.setChunkForced(x,z,true)) loaded.add(new ChunkPos(x,z));
++        }
++        for (int tick = 1; tick < limit; tick++) h.runAfterDelay(tick,this::advance);
++        h.runAfterDelay(limit,() -> {
++            if (!done) {
++                finish();
++                h.fail("Fixture timed out");
++            }
++        });
++    }
++
++    VolumeAccess access(ServerPlayer player) { return new VolumeAccess(rig,world,grid,player); }
++
++    long tickCpu;
++    private void advance() {
++        if (done) return;
++        try {
++            long start = CaptureProfileTests.cpu();
++            rig.tick(world, grid);
++            tickCpu = CaptureProfileTests.cpu()-start;
++            installed |= rig.active();
++            if (rig.active() && sample()) {
++                finish();
++                h.succeed();
++            }
++        } catch (RuntimeException | AssertionError failure) {
++            if (!done) finish();
++            throw failure;
++        }
++    }
++
++    abstract boolean sample();
++    void cleanup() {}
++
++    private void finish() {
++        done = true;
++        cleanup();
++        if (installed) {
++            for (var p : BlockPos.betweenClosed(origin.offset(Workshop.MIN),origin.offset(Workshop.max(arm)))) {
++                if (grid.getBlockEntity(p) instanceof Container c) c.clearContent();
++            }
++            for (int y = 8; y >= -2; y--) for (var p : BlockPos.betweenClosed(
++                    origin.offset(-1,y,0),origin.offset(Workshop.max(arm).getX(),y,5))) grid.removeBlock(p.immutable(),false);
++        }
++        rig.release();
++        loaded.forEach(pos -> world.setChunkForced(pos.x,pos.z,false));
++    }
++}
+--- /dev/null
++++ b/src/scanTests/java/io/github/resetsai/witherstorm/flex/CaptureProfileTests.java
+@@ -0,0 +1,121 @@
++package io.github.resetsai.witherstorm.flex;
++
++import com.mojang.logging.LogUtils;
++import java.lang.management.ManagementFactory;
++import java.util.Arrays;
++import java.util.Locale;
++import net.minecraft.gametest.framework.GameTest;
++import net.minecraft.gametest.framework.GameTestHelper;
++import net.minecraft.world.level.block.Blocks;
++import net.neoforged.neoforge.gametest.GameTestHolder;
++import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
++
++@GameTestHolder("witherstorm")
++@PrefixGameTestTemplate(false)
++public final class CaptureProfileTests {
++    private static final java.lang.management.ThreadMXBean CPU = ManagementFactory.getThreadMXBean();
++    static long cpu() { return CPU.getCurrentThreadCpuTime(); }
++
++    private static final int PHASE = 160, BATCH = 12;
++    private static final String[] NAMES = {"original","row","span","section"};
++
++    // Microseconds, P50/P95 by rank. No wall-clock time or render thread.
++    private static String stats(long[] values) {
++        long[] sorted = values.clone();
++        Arrays.sort(sorted);
++        int n = sorted.length;
++        return String.format(Locale.ROOT,"%.3f/%.3f",sorted[(n-1)/2] / 1000.,sorted[(int)Math.ceil(.95*n)-1] / 1000.);
++    }
++
++    private static final class Bench extends RigFixture {
++        int age;
++        final long[][] repeated = new long[4][PHASE];
++        final long[][] live = new long[4][PHASE/4];
++        final long[][] tick = new long[4][PHASE/4];
++        final long[][] edit = new long[4][PHASE/8];
++        double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
++        CellGrid stale;
++
++        Bench(GameTestHelper h) { super(h,106,true); }
++
++        CellGrid scan(int mode, CellGrid last) {
++            return switch (mode) {
++                case 0 -> CellGrid.original(grid,origin,last,true);
++                case 1 -> CellGrid.row(grid,origin,last,true);
++                case 2 -> CellGrid.span(grid,origin,last,true);
++                case 3 -> CellGrid.section(grid,origin,last,true);
++                default -> throw new AssertionError();
++            };
++        }
++
++        void measure(String phase, int i) {
++            var cells = rig.projected().cells;
++            h.assertTrue(rig.obstacle() == null && cells.current(grid,origin),"unexpected edit or obstacle");
++            double tip = rig.projected().map.project(42.5,1,3).z;
++            min = Math.min(min,tip);
++            max = Math.max(max,tip);
++            if (i>=0) {
++                live[CellGrid.benchMode][i/4] = CellGrid.benchCpu;
++                tick[CellGrid.benchMode][i/4] = tickCpu;
++            }
++            if (stale == null) {
++                var old = cells.copyStates();
++                old[old.length-1] = Blocks.STONE.defaultBlockState();
++                stale = CellGrid.workshop(old,true);
++            }
++            for (int pass=0; pass<4; pass++) {
++                int mode = (pass+age+(age>>3)) & 3;
++                long start = cpu();
++                for (int repeat=0; repeat<BATCH; repeat++)
++                    if (scan(mode,cells) != cells) throw new AssertionError("unstable cache");
++                long elapsed = cpu()-start;
++                if (i>=0) repeated[mode][i] = elapsed/BATCH;
++                if ((i & 7)==0) {
++                    long t0 = cpu();
++                    var rebuilt = scan(mode,stale);
++                    long changed = cpu()-t0;
++                    h.assertTrue(rebuilt != stale && rebuilt.current(grid,origin),"missed last cell");
++                    if (i>=0) edit[mode][i/8] = changed;
++                }
++            }
++            if (i != PHASE-1) return;
++            h.assertTrue(phase.equals("idle") ? max-min < .15 : max-min > 2.0, "inactive "+phase+" "+(max-min));
++            if (phase.equals("wave")) h.assertTrue(rig.waveAmplitude()==16 && rig.controlCount()==9,"No 16 degree wave");
++            for (int mode=0; mode<4; mode++) {
++                LogUtils.getLogger().info("SCAN_CPU phase={} mode={} blocks={} controls={} tipRange={} repeated_us={} live_us={} rig_us={} rebuild_us={}",
++                    phase,NAMES[mode],cells.occupied().size(),rig.controlCount(),max-min,
++                    stats(repeated[mode]),stats(live[mode]),stats(tick[mode]),stats(edit[mode]));
++            }
++            min=Double.MAX_VALUE;
++            max=-Double.MAX_VALUE;
++        }
++
++        @Override boolean sample() {
++            int t = age++;
++            if (t==0) h.assertTrue(CPU.isCurrentThreadCpuTimeSupported() && CPU.isThreadCpuTimeEnabled(),"CPU clock unavailable");
++            if (t==128) {
++                min=Double.MAX_VALUE; max=-Double.MAX_VALUE;
++                long[] overhead = new long[1000];
++                for (int i=0; i<overhead.length; i++) {
++                    long a = cpu();
++                    overhead[i] = cpu()-a;
++                }
++                LogUtils.getLogger().info("SCAN_CLOCK us={} vm={} cpu={} heap={}",stats(overhead),
++                        System.getProperty("java.version"),Runtime.getRuntime().availableProcessors(),Runtime.getRuntime().maxMemory());
++            }
++            if (t<128) measure("warm",t-128);
++            else if (t<288) measure("idle",t-128);
++            else if (t<448) measure("bend",t-288);
++            else if (t>=748) measure("wave",t-748);
++            if (t==287) rig.setTarget("bend",55);
++            if (t==447) rig.setTarget("wave",16);
++            CellGrid.benchMode = (age + 2*((age/4)&1)) & 3;
++            return t==907;
++        }
++
++        @Override void cleanup() { CellGrid.benchMode=0; }
++    }
++
++    @GameTest(template="joint", timeoutTicks=1500)
++    public static void scanCost(GameTestHelper h) { new Bench(h).run(1450); }
++}
+--- /dev/null
++++ b/src/scanTests/java/io/github/resetsai/witherstorm/flex/CellScanTests.java
+@@ -0,0 +1,135 @@
++package io.github.resetsai.witherstorm.flex;
++
++import com.mojang.logging.LogUtils;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.gametest.framework.GameTest;
++import net.minecraft.gametest.framework.GameTestHelper;
++import net.minecraft.gametest.framework.GameTestServer;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.item.Items;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.RedstoneLampBlock;
++import net.minecraft.world.level.block.entity.ChestBlockEntity;
++import net.minecraft.world.level.block.piston.PistonBaseBlock;
++import net.neoforged.neoforge.gametest.GameTestHolder;
++import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
++
++@GameTestHolder("witherstorm")
++@PrefixGameTestTemplate(false)
++public final class CellScanTests {
++    // All three axes cross section boundaries. The arm spans four negative chunk columns.
++    private static final BlockPos ORIGIN = new BlockPos(-2052,176,-1);
++    private static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
++
++    private static CellGrid checked(GameTestHelper h, ServerLevel grid, CellGrid last, boolean changed) {
++        var next = CellGrid.capture(grid,ORIGIN,last,true);
++        h.assertTrue((next != last) == changed && next.current(grid,ORIGIN), "Wrong snapshot or stale world data");
++        h.assertTrue(CellGrid.capture(grid,ORIGIN,next,true) == next,"Unchanged grid was rebuilt");
++        return next;
++    }
++
++    private static void boundaries(GameTestHelper h, ServerLevel grid, CellGrid empty) {
++        var prior = empty;
++        int n = 0;
++        for (int x : new int[]{-1,3,4,19,20,35,36,47}) {
++            var local = new BlockPos(x,n==0 ? -2 : x==47 ? 8 : n%2-1,x==47 ? 5 : n%2);
++            var pos = ORIGIN.offset(local);
++            var chunk = grid.getChunkAt(pos);
++            var section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
++            int sx = pos.getX() & 15, sy = pos.getY() & 15, sz = pos.getZ() & 15;
++            var old = section.getBlockState(sx,sy,sz);
++            h.assertTrue(old.isAir(),"Occupied section fixture");
++            try {
++                // A section mutation without a block event or dirty-chunk notification.
++                var rock = Blocks.COBBLESTONE.defaultBlockState();
++                section.setBlockState(sx,sy,sz,rock);
++                var added = checked(h,grid,prior,true);
++                h.assertTrue(added.getBlockState(local) == rock && prior.getBlockState(local).isAir()
++                        && !prior.current(grid,ORIGIN),"Missed cross-section addition " + local);
++                section.setBlockState(sx,sy,sz,old);
++                prior = checked(h,grid,added,true);
++                h.assertTrue(prior.getBlockState(local).isAir() && added.getBlockState(local) == rock,
++                        "Lost previous state at " + local);
++            } finally {
++                section.setBlockState(sx,sy,sz,old);
++            }
++            n++;
++        }
++    }
++
++    @GameTest(template = "grid")
++    public static void liveAuthority(GameTestHelper h) {
++        int previous = CellGrid.benchMode;
++        try {
++            for (int i=0; i<4; i++) {
++                CellGrid.benchMode=i;
++                checkAll(h);
++            }
++        } finally {
++            CellGrid.benchMode=previous;
++        }
++        h.succeed();
++    }
++
++    private static void checkAll(GameTestHelper h) {
++        var server = h.getLevel().getServer();
++        h.assertTrue(server instanceof GameTestServer,"GameTestServer only");
++        var grid = server.getLevel(Level.END);
++        var empty = checked(h,grid,null,true);
++        boundaries(h,grid,empty);
++        var room = CellGrid.capture(grid,ORIGIN,null,false);
++        h.assertTrue(room.current(grid,ORIGIN) && CellGrid.capture(grid,ORIGIN,room,false)==room,
++                "Invalid small volume");
++        var low = new BlockPos(ORIGIN.getX(),grid.getMinBuildHeight(),ORIGIN.getZ());
++        h.assertTrue(CellGrid.capture(grid,low,null,false).current(grid,low),"Lost build-height semantics");
++
++        var lamp = ORIGIN.offset(4,0,1);
++        var chest = ORIGIN.offset(20,0,1);
++        var piston = ORIGIN.offset(36,0,1);
++        for (var pos : new BlockPos[]{lamp,chest,piston})
++            h.assertTrue(grid.isEmptyBlock(pos) && grid.getBlockEntity(pos)==null,"Occupied lab fixture");
++        try {
++            var dark = Blocks.REDSTONE_LAMP.defaultBlockState();
++            grid.setBlock(lamp,dark,SILENT);
++            var a = checked(h,grid,empty,true);
++            grid.setBlock(lamp,dark.setValue(RedstoneLampBlock.LIT,true),SILENT);
++            var b = checked(h,grid,a,true);
++            h.assertTrue(!a.current(grid,ORIGIN) && b.getBlockState(lamp.subtract(ORIGIN)).getValue(RedstoneLampBlock.LIT),
++                    "Missed a property-only edit");
++
++            grid.setBlock(chest,Blocks.CHEST.defaultBlockState(),SILENT);
++            var c = checked(h,grid,b,true);
++            var box = (ChestBlockEntity)grid.getBlockEntity(chest);
++            box.setItem(0,new ItemStack(Items.GOLD_INGOT,3));
++            checked(h,grid,c,false);
++            h.assertTrue(grid.getBlockEntity(chest)==box && box.countItem(Items.GOLD_INGOT)==3
++                    && c.getBlockEntity(chest.subtract(ORIGIN))==null,"Copied or lost inventory");
++
++            var state = Blocks.MOVING_PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING,Direction.EAST);
++            grid.setBlock(piston,state,SILENT);
++            var part = new PistonSample(piston,Blocks.STONE.defaultBlockState(),Direction.EAST,true,false,0)
++                    .shapeReader(state);
++            grid.setBlockEntity(part);
++            var start = checked(h,grid,c,true);
++            var halfway = new PistonSample(piston,Blocks.STONE.defaultBlockState(),Direction.EAST,true,false,.5f)
++                    .shapeReader(state);
++            part.loadCustomOnly(halfway.saveWithoutMetadata(grid.registryAccess()),grid.registryAccess());
++            var moved = checked(h,grid,start,true);
++            h.assertTrue(start.motion.size()==1 && start.motion.getFirst().progress()==0 && moved.motion.size()==1
++                    && moved.motion.getFirst().progress()==.5f && !start.current(grid,ORIGIN),"Lost piston progress");
++            grid.removeBlockEntity(piston);
++            h.assertTrue(checked(h,grid,moved,true).motion.isEmpty(),"Retained deleted piston entity");
++            LogUtils.getLogger().info("SCAN_AUTH mode={} negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed",CellGrid.benchMode);
++        } finally {
++            if (grid.getBlockEntity(chest) instanceof ChestBlockEntity box) box.clearContent();
++            grid.removeBlockEntity(piston);
++            grid.removeBlock(piston,false);
++            grid.removeBlock(chest,false);
++            grid.removeBlock(lamp,false);
++        }
++    }
++}
