@@ -5,6 +5,7 @@ import net.minecraft.world.level.Level;
 
 /** Only client payloads populate this view, including on an integrated server. */
 final class Replica {
+    private static final boolean PROFILE_RIDE = Boolean.getBoolean("witherstorm.profileRide");
     private static Replica current;
     private static Replica carried;
     private static long clientTicks;
@@ -13,7 +14,7 @@ final class Replica {
     final Level world;
     final UUID id;
     final long version, revision, received;
-    private final long motions;
+    private final RideHistory.Window window;
     private final PoseSample pose;
     final ProjectedGrid grid;
     final ProjectedGrid previous;
@@ -29,8 +30,8 @@ final class Replica {
         pose = packet.pose();
         // SweepGuard can keep a pose stationary while the local client catches up.
         // Consume time for such a frame, but do not spend a physical displacement.
-        motions = before == null ? 0 : before.motions + (!continuous ? RideHistory.MAX_BATCH + 1
-                : pose.equals(before.pose) ? 0 : 1);
+        window = before == null ? RideHistory.Window.first(version)
+                : before.window.next(version,!pose.equals(before.pose));
         var cells = before == null ? null : before.grid.cells;
         // A periodic full baseline must not force a static model rebuild.
         if (before == null || revision != before.revision) cells = packet.apply(cells);
@@ -95,11 +96,17 @@ final class Replica {
     static ProjectedGrid consumePrevious(Replica view) {
         var old = carried;
         carried = view;
-        if (view == null || view == old || old == null || old.world != view.world || !old.id.equals(view.id)
-                || view.version <= old.version || view.version-old.version > RideHistory.MAX_SPAN
-                || view.motions < old.motions || view.motions-old.motions > RideHistory.MAX_BATCH
-                || view.version-old.version > RideHistory.MAX_BATCH && old.revision != view.revision) return null;
-        return old.grid;
+        if (PROFILE_RIDE && view != null && old != null && view.version > old.version+1)
+            com.mojang.logging.LogUtils.getLogger().info(
+                    "FLEX_RIDE_BATCH from={} to={} span={} motions={} revision={}/{} last={} eligible={}",
+                    old.version,view.version,view.version-old.version,view.window.motions()-old.window.motions(),
+                    old.revision,view.revision,view.window.lastMotion(),view.follows(old));
+        return view != null && old != null && view.follows(old) ? old.grid : null;
+    }
+
+    private boolean follows(Replica old) {
+        return world == old.world && id.equals(old.id)
+                && window.follows(old.window,grid.cells == old.grid.cells);
     }
 
     Lattice renderMap(double partial) {

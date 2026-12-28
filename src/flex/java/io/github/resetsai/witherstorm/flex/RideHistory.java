@@ -10,7 +10,30 @@ final class RideHistory {
     private static final double EPS = 1e-5;
     static final int MAX_BATCH = 10;
     static final int MAX_SPAN = 16;
-    private static final int CAPACITY = MAX_SPAN + 4;
+    // Only trailing, exactly frozen projections can use this extra retention. They are
+    // references to the same grid. The last real motion must still be within MAX_SPAN.
+    static final int MAX_RAW_SPAN = 32;
+    private static final int CAPACITY = MAX_RAW_SPAN + 4;
+
+    /** A client-side chain marker. Dropping a baseline or a single version starts a new chain. */
+    record Window(Object stream, long version, long lastMotion, long motions) {
+        static Window first(long version) {
+            return new Window(new Object(), version, version, 0);
+        }
+
+        Window next(long nextVersion, boolean moved) {
+            if (nextVersion != version + 1) return first(nextVersion);
+            return new Window(stream, nextVersion, moved ? nextVersion : lastMotion, motions + (moved ? 1 : 0));
+        }
+
+        boolean follows(Window old, boolean sameMaterial) {
+            long span = version - old.version;
+            return stream == old.stream && span > 0 && span <= MAX_RAW_SPAN
+                    && lastMotion - old.version <= MAX_SPAN
+                    && motions >= old.motions && motions - old.motions <= MAX_BATCH
+                    && (span <= MAX_BATCH || sameMaterial);
+        }
+    }
     private final ArrayList<ProjectedGrid> poses = new ArrayList<>(CAPACITY);
 
     void clear() { poses.clear(); }
@@ -28,6 +51,11 @@ final class RideHistory {
         var end = box.move(delta);
         for (int i = n-2; i >= 0; i--) {
             var a = poses.get(i);
+            // The final copy of a stationary start gives the identical replay at a lower age.
+            if (a == poses.get(i+1)) continue;
+            // Do not widen the active search window. Extra old entries can only prove
+            // an endpoint frozen until at least the last three ticks.
+            if (i + MAX_SPAN < n - 4 && poses.get(i + MAX_SPAN) != poses.get(n-4)) continue;
             var before = new SurfaceMotion(a);
             if (before.support(box,EPS,EPS) == null || before.intersects(box.deflate(EPS))) continue;
             var carried = box;

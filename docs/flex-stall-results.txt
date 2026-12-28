@@ -1,0 +1,136 @@
+# stall0
+[showcase] creating Showcase-463edc45-f142-48b4-9f30-fde9b3a85b1c
+[showcase] 11 /flex arm 80 118 160
+FLEX_WAKE id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb origin=12, 110, 0 pose=0 tickets=4 wait=107 mass=514/307/168 controls=3
+FLEX_RIDE_BATCH from=10 to=22 span=12 motions=9 revision=1/1
+FLEX_RIDE_BATCH from=65 to=76 span=11 motions=0 revision=1/1
+FLEX_RIDE_BATCH from=76 to=86 span=10 motions=0 revision=1/1
+[showcase] 13 /gamemode spectator
+[showcase] 14 feet 102.50 119.08 163.50 90 5
+[showcase] 16 /gamemode survival
+FLEX_AUDIT step=1 id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=196 angle=-0.0 player=Dev feet=(102.5, 118.99931787833391, 163.5) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 22 /flex bend 50
+[showcase] 23 stall 21
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=210 reason=等待乘员同步 at=(80.0000029055464, 118.50027967408111, 163.00211671001148)
+[showcase] STALL requested=21 elapsed=21 ms=1008
+FLEX_RIDE_BATCH from=205 to=229 span=24 motions=5 revision=1/1
+FLEX_RIDE_DETAIL ver=229 previous=false grounded=true feet=(102.50345310695275, 118.99935038712769, 163.41825079853882) slide=(0.0, 8.130697511887774E-5, 0.0) local=(22.48884453416626, 1.000000000000002, 3.6905594228943723)
+FLEX_AUDIT step=2 id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=248 angle=2.6905007488188977 player=Dev feet=(102.50345310695275, 118.99943169410281, 163.41825079853882) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_RIDE_BATCH from=259 to=269 span=10 motions=0 revision=1/1
+FLEX_AUDIT step=3 id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=309 angle=2.6905007488188977 player=Dev feet=(102.50345310695275, 118.99943169410281, 163.41825079853882) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=4 id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=423 angle=2.6905007488188977 player=Dev feet=(102.50345310695275, 118.99943169410281, 163.41825079853882) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 32 /gamemode spectator
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=435
+FLEX_AUDIT step=5 id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=538 angle=35.456298253593445 player=Dev feet=(102.50345310695275, 118.99943169410281, 163.41825079853882) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 35 /flex bend 0
+FLEX_RIDE_BATCH from=621 to=631 span=10 motions=10 revision=1/1
+FLEX_RIDE_BATCH from=741 to=753 span=12 motions=12 revision=1/1
+[showcase] 37 feet 102.50 119.08 163.50 90 5
+[showcase] 39 /gamemode survival
+FLEX_RIDE_BATCH from=796 to=816 span=20 motions=20 revision=1/1
+FLEX_AUDIT step=6 id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=831 angle=3.4149837565252215E-5 player=Dev feet=(102.50000000000892, 118.99932372076475, 163.50000000000435) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 42 /flex bend 50
+[showcase] 43 stall 13
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=844 reason=玩家占用 at=(80.00000290583621, 118.50028815105792, 163.0021175249473)
+[showcase] STALL requested=13 elapsed=13 ms=622
+FLEX_RIDE_BATCH from=839 to=852 span=13 motions=5 revision=1/1
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=852
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=867 reason=等待乘员同步 at=(79.99999001670304, 118.5002804895951, 163.00210535142924)
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=869
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=875 reason=等待乘员同步 at=(79.99998801439281, 118.50028001461749, 163.00209925345186)
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=876
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=880 reason=等待乘员同步 at=(79.99998658429762, 118.50027977616351, 163.00209289907355)
+FLEX_RIDE_BATCH from=874 to=886 span=12 motions=5 revision=1/1
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=886
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=926 reason=等待乘员同步 at=(79.99998245877043, 118.50050009082851, 163.00171199848728)
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=927
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=929 reason=等待乘员同步 at=(79.99998263521482, 118.50054850408577, 163.00176606323777)
+FLEX_RIDE_BATCH from=925 to=936 span=11 motions=3 revision=1/1
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=938
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=942 reason=等待乘员同步 at=(79.99998228837397, 118.50062044242767, 163.00183396509945)
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=946
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=983 reason=等待乘员同步 at=(79.99998709726309, 118.50091370147749, 163.0012879621957)
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=984
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=986 reason=等待乘员同步 at=(79.99998885933513, 118.50092461750924, 163.00113175131338)
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=991
+FLEX_BLOCKED id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=993 reason=等待乘员同步 at=(79.99999040937547, 118.50093589096315, 163.0009951050021)
+FLEX_CLEAR id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=996
+FLEX_AUDIT step=7 id=b6068a4f-3c56-4a48-9aa7-d37f9e0b40eb v=1052 angle=49.999247432185975 player=Dev feet=(101.97951588448275, 118.97279189614464, 158.50482225842194) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=19, 2, 1
+[showcase] 47 quit
+BUILD SUCCESSFUL in 2m 20s
+# stall2
+[showcase] creating Showcase-98e2ab01-f759-4820-bc1e-fb0ae8e392de
+[showcase] 11 /flex arm 80 118 160
+FLEX_WAKE id=69e8d716-731c-484b-9a5f-a7dc0de76aba origin=12, 110, 0 pose=0 tickets=4 wait=100 mass=514/307/168 controls=3
+FLEX_RIDE_BATCH from=94 to=105 span=11 motions=0 revision=1/1 last=19 eligible=true
+[showcase] 13 /gamemode spectator
+[showcase] 14 feet 102.50 119.08 163.50 90 5
+[showcase] 16 /gamemode survival
+FLEX_RIDE_BATCH from=145 to=158 span=13 motions=0 revision=1/1 last=19 eligible=true
+FLEX_AUDIT step=1 id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=195 angle=-0.0 player=Dev feet=(102.5, 118.99931787833391, 163.5) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 22 /flex bend 50
+[showcase] 23 stall 21
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=212 reason=等待乘员同步 at=(80.0000029055464, 118.50027967408111, 163.00211671001148)
+[showcase] STALL requested=21 elapsed=21 ms=1005
+FLEX_RIDE_BATCH from=207 to=228 span=21 motions=5 revision=1/1 last=212 eligible=true
+FLEX_RIDE_DETAIL ver=228 previous=true grounded=true feet=(102.50345310695275, 118.99935038712769, 163.41825079853888) slide=(0.006644814408858224, 5.129937554215758E-5, -0.1907656261712134) local=(22.499966090053697, 0.9999999999999905, 3.5000089999999977)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=229
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=242 reason=等待乘员同步 at=(79.99999423708752, 118.50027917775405, 163.00210644591374)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=243
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=246 reason=等待乘员同步 at=(79.99999173175925, 118.50027909611764, 163.0021025701189)
+FLEX_AUDIT step=2 id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=249 angle=9.326493087029883 player=Dev feet=(102.51728098431954, 118.99927812532873, 162.72735428468164) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=249
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=295 reason=等待乘员同步 at=(79.99998277797408, 118.50037648993754, 163.00183821501275)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=299
+FLEX_AUDIT step=3 id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=309 angle=27.17750803530141 player=Dev feet=(102.41066525205764, 118.99366603089354, 160.8390023247932) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=335 reason=等待乘员同步 at=(79.99997874608118, 118.5008425276981, 163.00217673438772)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=337
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=339 reason=等待乘员同步 at=(79.99997920995213, 118.50085673277044, 163.0021138028416)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=343
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=345 reason=等待乘员同步 at=(79.99998053027899, 118.50086510255792, 163.00198984152192)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=348
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=374 reason=等待乘员同步 at=(79.9999958287045, 118.5009784342642, 163.00055189121667)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=375
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=382 reason=等待乘员同步 at=(80.00000022008075, 118.50101655449869, 163.0001391021371)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=383
+FLEX_AUDIT step=4 id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=424 angle=49.99924636449474 player=Dev feet=(101.97952206828134, 118.97281820651797, 158.50484087873912) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=19, 2, 1
+[showcase] 32 /gamemode spectator
+FLEX_AUDIT step=5 id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=540 angle=49.99925147036209 player=Dev feet=(101.97952172803036, 118.97277785716327, 158.50483481965745) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=19, 2, 1
+[showcase] 35 /flex bend 0
+[showcase] 37 feet 102.50 119.08 163.50 90 5
+[showcase] 39 /gamemode survival
+FLEX_AUDIT step=6 id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=823 angle=3.5944005533673604E-5 player=Dev feet=(102.50000017942189, 118.99932372108474, 163.49999463527757) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 42 /flex bend 50
+[showcase] 43 stall 13
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=835 reason=玩家占用 at=(80.00000290553318, 118.5002881511211, 163.00211655235597)
+[showcase] STALL requested=13 elapsed=13 ms=611
+FLEX_RIDE_BATCH from=830 to=844 span=14 motions=5 revision=1/1 last=835 eligible=true
+FLEX_RIDE_DETAIL ver=844 previous=true grounded=true feet=(102.50636107372583, 118.99938604340073, 163.3421162172525) slide=(0.005795484529443229, 3.03783793498269E-5, -0.1910968207238568) local=(22.499966507497305, 1.000000000000017, 3.4999937793770477)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=845
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=925 reason=等待乘员同步 at=(79.99998261702913, 118.50073107809004, 163.00195281608177)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=926
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=938 reason=等待乘员同步 at=(79.99998106359595, 118.50090366272516, 163.00215820808137)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=939
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=942 reason=等待乘员同步 at=(79.99998078607283, 118.50094078671748, 163.002189836609)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=943
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=945 reason=等待乘员同步 at=(79.99998019271723, 118.50094742842175, 163.00220797133724)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=948
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=967 reason=等待乘员同步 at=(79.9999843288255, 118.50098887034603, 163.00162499371194)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=968
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=971 reason=等待乘员同步 at=(79.9999873561255, 118.50099959139558, 163.0013438109043)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=972
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=977 reason=等待乘员同步 at=(79.99999129552941, 118.50100097584144, 163.00097441886987)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=978
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=983 reason=玩家占用 at=(79.99999634556417, 118.50101778683398, 163.0005010621262)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=984
+FLEX_BLOCKED id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=986 reason=等待乘员同步 at=(79.99999817119263, 118.5010129918899, 163.00032992287532)
+FLEX_CLEAR id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=988
+FLEX_AUDIT step=7 id=69e8d716-731c-484b-9a5f-a7dc0de76aba v=1035 angle=49.99924869564701 player=Dev feet=(101.97951409585073, 118.97269837813526, 158.50480511130246) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=19, 2, 1
+[showcase] 47 quit
+BUILD SUCCESSFUL in 2m 28s
+# gtjoined10
+DRIFT_PAUSE from=50 to=56 advances=6 duplicate=1 lateralLost=0.615797043246764 replay=3.978826788812204E-9 direct=3.983535662977702E-9 historyWithPause=true waitIfLost=true waitAfterReplay=false
+DRIFT_WINDOW motions=10 versions=16 lag=3 distance=1.055059500455262 accepted=true
+FLEX_WALK_BURST frames=6 paused=8 wall/altitude/edit/stale=blocked
+FLEX_WALK_TAIL motions=5 raw=32 latency=3 lost/age/edit/wall/expired=blocked
+All 105 required tests passed :)

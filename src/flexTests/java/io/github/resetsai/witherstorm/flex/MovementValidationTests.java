@@ -123,6 +123,50 @@ public final class MovementValidationTests {
     }
 
     @GameTest(template = "grid")
+    public static void frozenTail(GameTestHelper h) {
+        // Recorded failure: five small motions, then the wall waited. The client consumed
+        // versions 205..229 in a single tick. An unbroken prefix must end by frame 16.
+        var start = RideHistory.Window.first(205);
+        var flow = start;
+        for (int i = 1; i <= 32; ++i) {
+            flow = flow.next(205+i,i <= 5);
+            h.assertTrue(flow.follows(start,true), "lost continuous rider at "+i);
+        }
+        h.assertTrue(!flow.follows(start,false) && !flow.next(238,false).follows(start,true)
+                && !start.next(207,false).follows(start,true) && !RideHistory.Window.first(206).follows(start,true)
+                && !start.follows(start,true), "accepted changed material, age, lost packet or reopened stream");
+        var old = start;
+        for (int i = 1; i <= 17; i++) old = old.next(205+i, i == 17 || i == 1);
+        h.assertTrue(!old.follows(start,true), "frozen middle extended active deadline");
+        var moving = start;
+        for (int i = 1; i <= 11; i++) moving = moving.next(205+i,true);
+        h.assertTrue(!moving.follows(start,true), "eleven motions bypassed the carry limit");
+
+        var cells = CellGrid.of(Workshop.MIN,Workshop.ARM_MAX, p ->
+                (p.getY() == 0 || p.getZ() == 4 && p.getY() <= 2 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        var first = scene(cells,0,0);
+        var body = standing(first,102.5,163.5);
+        var replay = new RideHistory();
+        replay.accept(first);
+        var delta = new Vec3(.011,.005,-.19);
+        var q = new Quaterniond();
+        var last = first;
+        for (int i = 1; i <= 5; i++) {
+            last = new ProjectedGrid(cells,Lattice.workshop(new PoseSample(
+                    first.map.project(0,.5,3).add(delta.scale(i/5.)),q,q,q,1),true));
+            replay.accept(last);
+        }
+        for (int i = 6; i <= 35; i++) replay.accept(last);
+        h.assertTrue(replay.matches(body,delta,.6) && !replay.matches(body,delta.add(0,.003,0),.6)
+                && !replay.matches(body,delta.add(0,0,.4),.6) && !replay.matches(body,delta,0),
+                "incorrect frozen endpoint, false support or wall bypass");
+        replay.accept(last);
+        h.assertTrue(!replay.matches(body,delta,.6),"accepted an expired starting contact");
+        LogUtils.getLogger().info("FLEX_WALK_TAIL motions=5 raw=32 latency=3 lost/age/edit/wall/expired=blocked");
+        h.succeed();
+    }
+
+    @GameTest(template = "grid")
     public static void burstCarry(GameTestHelper h) {
         var cells = CellGrid.of(Workshop.MIN,Workshop.ARM_MAX, p ->
                 (p.getY() == 0 || p.getZ() == 4 && p.getY() <= 2 ? Blocks.STONE : Blocks.AIR).defaultBlockState());

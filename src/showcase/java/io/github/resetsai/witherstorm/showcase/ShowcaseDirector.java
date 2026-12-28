@@ -49,6 +49,12 @@ public final class ShowcaseDirector {
     private static boolean walkEast;
     public static Vec3 tracked;
     public static int audit;
+    private static volatile int serverClock;
+
+    @SubscribeEvent
+    public static void onServerClock(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (event.getServer() instanceof IntegratedServer) serverClock = event.getServer().getTickCount();
+    }
     /** Optional diagnostic installed by the flexible-volume test profile. Run on the server thread. */
     public static volatile java.util.function.ObjIntConsumer<ServerPlayer> sampleContact;
 
@@ -287,6 +293,19 @@ public final class ShowcaseDirector {
                             player.containerMenu.getClass().getName(),b);
                 });
                 case "wait" -> delay = Integer.parseInt(args[1]);
+                case "stall" -> {
+                    // This local-only test holds the render thread while the real server advances.
+                    // Never fake an input packet or alter a world tick to manufacture a batch.
+                    int count = Integer.parseInt(args[1]);
+                    if (count < 1 || count > 32) throw new IllegalArgumentException("Expected 1..32 ticks");
+                    int begin = serverClock;
+                    long start = System.nanoTime();
+                    while (serverClock-begin < count && System.nanoTime()-start < 3_000_000_000L
+                            && !Thread.currentThread().isInterrupted())
+                        java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+                    LOG.info("[showcase] STALL requested={} elapsed={} ms={}",
+                            count,serverClock-begin,(System.nanoTime()-start)/1_000_000L);
+                }
                 case "shot" -> {
                     if (!args[1].matches("[a-zA-Z0-9_-]+")) throw new IllegalArgumentException("Expected filename stem");
                     Screenshot.grab(mc.gameDirectory, args[1] + ".png", mc.getMainRenderTarget(),

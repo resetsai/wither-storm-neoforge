@@ -1,0 +1,47 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule keepInventory true
+/gamerule announceAdvancements false
+/time set 3900
+/weather clear
+origin 80 118 160
+cam 22 17 20 22 1 3
+wait 95
+/flex arm 80 118 160
+wait 200
+/gamemode spectator
+feet 102.50 119.08 163.50 90 5
+wait 3
+/gamemode survival
+hud on
+fov 79
+wait 60
+audit
+trace on
+/flex bend 50
+stall 21
+wait 23
+audit
+wait 56
+audit
+wait 110
+audit
+trace off
+shot stallafter
+/gamemode spectator
+wait 99
+audit
+/flex bend 0
+wait 210
+feet 102.50 119.08 163.50 90 5
+wait 5
+/gamemode survival
+wait 48
+audit
+/flex bend 50
+stall 13
+wait 195
+audit
+shot stallsecond
+quit
