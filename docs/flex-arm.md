@@ -45,3 +45,24 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21 · [柔性�
 | ![起点](media/walk/walktip.jpg) | ![窄段](media/walk/walkthin.jpg) | ![机房](media/walk/walkmid.jpg) | ![梯道](media/walk/walkroot.jpg) | ![屋顶](media/walk/walkarmroof.jpg) |
 
 开发客户端只在专用测试存档执行脚本。将第一个脚本复制到 `run/flex-showcase/director.txt`，执行 `./gradlew -Pflex -Pshowcase runClient`。脚本结束后再换下一份，重开时追加 `-PshowcaseReopen=<本次 Showcase- 后的世界 UUID>`。如需复原首版轮廓，应复用旧测试世界。脚本中包含设置测试方块、召唤物品、切换模式等操作。
+## 第二版 · 新世界中的连续测试
+
+[运行脚本](flex-shell.txt) · [实机记录](flex-shell-results.txt)。单人集成服务器新建世界，结构 UUID 为 `74ed588e-5cee-47a0-810d-6117de6b1abe`。三段质量为 514、307、168。外壳、装置、地板和鳍片共 989 个真实方块。这里的质量按非空格计。第二稿的摄像机角度和光照均由游戏指令或开发客户端控制。
+
+![第二版长臂](media/shell/shellsweet.jpg)
+
+| 全长 | 夜间对照 | 112% 伸展 |
+| --- | --- | --- |
+| ![直臂](media/shell/shellrest.jpg) | ![暗处](media/shell/shellnight.jpg) | ![伸展](media/shell/shellstretch.jpg) |
+
+同一个五颗绿宝石的物品实体被夹持后从 Y=118.9982 到 125.7473，83 次接触采样一致。到顶停稳后释放。下方为游戏客户端的直接画面。
+
+| 夹持 | 抬高 | 停稳 |
+| --- | --- | --- |
+| ![夹持](media/shell/shellhold.jpg) | ![抬高](media/shell/shellraise.jpg) | ![停稳](media/shell/shellraised.jpg) |
+
+这次生存走完同一条路线，途中版本 4547、4550、4634 触发三次位置纠正。日志保留为回归样本。沿梯子登顶的观测点为 Y=125，登顶后成功弯至 70°。
+
+| 起点 | 步道 | 舱内 | 登顶 |
+| --- | --- | --- | --- |
+| ![起点](media/shell/shellwalktip.jpg) | ![步道](media/shell/shellwalkrib.jpg) | ![舱内](media/shell/shellwalkmid.jpg) | ![登顶](media/shell/shellwalkladder.jpg) |
