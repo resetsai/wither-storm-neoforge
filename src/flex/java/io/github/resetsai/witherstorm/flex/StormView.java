@@ -45,6 +45,30 @@ public final class StormView {
     private static boolean failed;
     private static int frames;
     private static Boolean lastStock;
+    private static StormPacket sampled;
+    private static StormFrame pose;
+    private static long sampleAge;
+    private static float sampleDelta;
+
+    @SubscribeEvent public static void frame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+        sampled=null;
+        pose=null;
+        StormBodyCompat.stats.reset();
+    }
+
+    private static StormFrame sample(RenderLevelStageEvent event) {
+        long age=level.getGameTime()-received;
+        float delta=event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        if (pose==null || sampled!=packet || sampleAge!=age || sampleDelta!=delta || pose.rig()!=mesh.rig) {
+            pose=packet.render(mesh.rig,age,delta);
+            StormBodyCompat.serial++;
+            sampled=packet;
+            sampleAge=age;
+            sampleDelta=delta;
+        }
+        return pose;
+    }
+
     static boolean reference;
     static int submitted,batches;
     static boolean visible(SurfacePages.Page page,StormFrame frame,org.joml.Vector3dc viewer,
@@ -116,6 +140,8 @@ public final class StormView {
         if (baking!=null) baking.thenAccept(Bake::close);
         if (mesh!=null) mesh.close();
         mesh=null;
+        sampled=null;
+        pose=null;
         StormSupport.clearClient();
         StormScarView.clear();
         StormFixtureView.clear();
@@ -136,8 +162,7 @@ public final class StormView {
             StormShadow.render(event,()->{
                 var mc=Minecraft.getInstance();
                 if (level!=mc.level || level.getGameTime()-received>360) return;
-                var view=packet.render(mesh.rig,level.getGameTime()-received,
-                        event.getPartialTick().getGameTimeDeltaPartialTick(false));
+                var view=sample(event);
                 StormScarView.update(mesh);
                 mesh.draw(mc,event,packet,view);
                 StormScarView.render(mc,event,packet,view);
@@ -164,8 +189,7 @@ public final class StormView {
                 bake(compat);
                 return;
             }
-            double partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
-            var view=packet.render(mesh.rig,level.getGameTime()-received,partial);
+            var view=sample(event);
             StormScarView.update(mesh);
             submitted=batches=0;
             try {

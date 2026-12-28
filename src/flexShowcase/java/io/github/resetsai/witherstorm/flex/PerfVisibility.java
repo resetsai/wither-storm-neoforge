@@ -25,6 +25,9 @@ public final class PerfVisibility {
     private static String label;
     private static int i,faces,draws;
     private static long prev;
+    private static long submitted,prepared,staticFaces,sun,camera,bulk,bytes;
+    static String measuring() { return label!=null && i>=0 && i<elapsed.length?label:null; }
+
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         if (!Boolean.getBoolean("witherstorm.showcase")) return;
@@ -50,7 +53,15 @@ public final class PerfVisibility {
                             logged=false;
                             return;
                         }
+                        if (name.startsWith("Original")) {
+                            StormShadow.range=StormShadow.Range.OFF;
+                            StormBodyCompat.sharing=false;
+                        } else if (name.startsWith("Twice") || name.startsWith("Reuse")) {
+                            StormShadow.range=StormShadow.Range.CLAMP;
+                            StormBodyCompat.sharing=name.startsWith("Reuse");
+                        }
                         label=name;
+                        submitted=prepared=staticFaces=sun=camera=bulk=bytes=0;
                         StormView.reference=label.startsWith("Ref");
                         i=-4;
                         faces=draws=0;
@@ -101,17 +112,27 @@ public final class PerfVisibility {
         if (label!=null) ShowcaseDirector.volumeReady=i==elapsed.length;
     }
 
-    @SubscribeEvent public static void record(RenderFrameEvent.Pre e) {
+    @SubscribeEvent(priority=EventPriority.HIGHEST) public static void record(RenderFrameEvent.Pre e) {
         if (label==null || i>=elapsed.length) return;
         long now=System.nanoTime();
         if (i>=0) {
             elapsed[i]=now-prev;
+            var stats=StormBodyCompat.stats;
+            submitted+=stats.uploaded;
+            prepared+=stats.reused;
+            staticFaces+=stats.stationary;
+            sun+=stats.shadow;
+            camera+=stats.main;
+            bulk+=stats.bulk;
+            bytes=Math.max(bytes,stats.allocated);
             faces+=StormView.submitted;
             draws+=StormView.batches;
         }
         prev=now;
         if (++i!=elapsed.length) return;
         Arrays.sort(elapsed);
+        LogUtils.getLogger().info("SUN_CACHE name={} n={} main={} sun={} static={} upload={} reused={} bulk={} reserved={}",
+                label,i,camera/i,sun/i,staticFaces/i,submitted/i,prepared/i,bulk/i,bytes);
         LogUtils.getLogger().info("STORM_COST name={} pack={} n={} faces={} draws={} fps={} p50={} p95={}",
                 label,StormPipeline.active(),i,faces/i,draws/i,(1.e9*i)/Arrays.stream(elapsed).sum(),
                 elapsed[i/2]*1.e-6,elapsed[(int)(.95*i)]*1.e-6);

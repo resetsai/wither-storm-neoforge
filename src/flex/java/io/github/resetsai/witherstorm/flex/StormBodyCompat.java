@@ -26,13 +26,40 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
     private ByteBufferBuilder scratch;
     private VertexBuffer stream;
     private boolean first=true;
+    private static final long LIMIT=24L<<20;
+    private long allocated;
+    private final StormBulk bulk=new StormBulk(8192);
+    static boolean sharing=Boolean.getBoolean("witherstorm.sunReuse") || Boolean.getBoolean("witherstorm.bulk");
+    static long serial;
+    static final Counter stats=new Counter();
+
+    static final class Counter {
+        int uploaded,reused,drawn,stationary,shadow,main,bulk;
+        long allocated;
+        void reset() { uploaded=reused=drawn=stationary=shadow=main=bulk=0; allocated=0; }
+    }
+
 
     StormBodyCompat(StormRig rig) { this.rig=rig; }
 
     private static final class Page {
         int size, rigid=-2;
         boolean eyes;
-        VertexBuffer baked;
+        VertexBuffer baked,prepared;
+        long generation=-1;
+        float minX,minY,minZ,maxX,maxY,maxZ;
+        int animatedFaces;
+        Matrix4f sharedProjection(Matrix4f model,Matrix4f projection) {
+            float a=1+projection.m22(),b=projection.m32();
+            if (!(a<0 && b<0 && projection.m23()==-1 && projection.m33()==0)) return null;
+            float split=.65f*b/a;
+            float x=-model.m02(),y=-model.m12(),z=-model.m22();
+            float far=(x>0?maxX:minX)*x+(y>0?maxY:minY)*y+(z>0?maxZ:minZ)*z-model.m32();
+            float near=(x>0?minX:maxX)*x+(y>0?minY:maxY)*y+(z>0?minZ:maxZ)*z-model.m32();
+            if (near>split+.01f) return new Matrix4f(projection).m22(-1).m32(b-split*a);
+            return far<split-.01f?projection:null;
+        }
+
         BitSet hidden,glass;
         int x0=32767,y0=32767,z0=32767,x1=-32768,y1=-32768,z1=-32768;
         int[] words=new int[256];
@@ -126,6 +153,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
     void hide(int batch,BitSet mask) {
         var page=cache[batch];
         page.hidden=mask;
+        page.generation=-1;
         if (page.baked!=null) StormScarView.mask(page.baked,page.size/16,mask);
     }
 
@@ -156,6 +184,9 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                     StormShadow.submitted+=page.size/16;
                     StormShadow.draws++;
                 } else if (!StormView.visible(pages[j],frame,viewer,clip,j)) continue;
+                stats.drawn+=page.size/16;
+                if (shadow) stats.shadow+=page.size/16;
+                else stats.main+=page.size/16;
                 int family=pages[j].family();
                 frame.palette(family,controls);
                 var pose=frame.action();
@@ -163,7 +194,29 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 if ((!shadow || page.glass==null) && page.cached(frame,family,hot,model,projection,scratch,shader)) {
                     submitted+=page.size/16;
                     reused+=page.size/16;
+                    stats.stationary+=page.size/16;
                     continue;
+                }
+                if (sharing && pose!=null && page.rigid<0 && !page.eyes) {
+                    if (!shadow && page.generation==serial && page.prepared!=null) {
+                        var shared=page.sharedProjection(model,projection);
+                        if (shared!=null) {
+                            page.prepared.bind();
+                            page.prepared.drawWithShader(model,shared,shader);
+                            stats.reused+=page.animatedFaces;
+                            submitted+=page.animatedFaces;
+                            continue;
+                        }
+                    }
+                    if (shadow && (page.prepared!=null || allocated+4L*page.size<=LIMIT)) {
+                        prepare(page,point,controls);
+                        if (page.animatedFaces>0) {
+                            page.prepared.bind();
+                            page.prepared.drawWithShader(model,projection,shader);
+                            submitted+=page.animatedFaces;
+                        }
+                        continue;
+                    }
                 }
                 var b=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
                 var data=page.words;
@@ -185,15 +238,66 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 var built=b.build();
                 if (built==null) continue;
                 stream.bind();
+                stats.uploaded+=built.drawState().vertexCount()/4;
                 stream.upload(built);
                 stream.drawWithShader(identity,projection,shader);
                 submitted+=page.size/16;
             }
         } finally { VertexBuffer.unbind(); }
+        if (!shadow) stats.allocated+=allocated;
         if (first && !shadow) {
             first=false;
             LogUtils.getLogger().info("STORM_BODY_STOCK shader={} faces={} cached={}",shader.getName(),submitted,reused);
         }
+    }
+
+    /** Deform in model space once for both cameras. The camera's depth split
+     * is applied only where a single linear projection covers the complete page. */
+    private void prepare(Page page,Vector3f point,float[] controls) {
+        try {
+            upload(page,point,controls,true);
+        } catch (StormBulk.FailedBatch interrupted) {
+            // Discard the partial builder before replay. No completed mesh refers to this memory.
+            scratch.close();
+            scratch=new ByteBufferBuilder(16384);
+            upload(page,point,controls,false);
+        }
+    }
+
+    private void upload(Page page,Vector3f point,float[] controls,boolean allowBulk) {
+        var b=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+        var data=page.words;
+        boolean fast=allowBulk && bulk.begin(b);
+        float x0=Float.POSITIVE_INFINITY,y0=x0,z0=x0,x1=-x0,y1=x1,z1=x1;
+        for (int i=0;i<page.size;i+=4) {
+            if (page.hidden!=null && page.hidden.get(i>>4)) { i+=12;continue; }
+            int xy=data[i],zw=data[i+1],a=zw>>>16&255;
+            point.set((short)xy,(short)(xy>>>16),(short)zw);
+            if (a!=255) StormStockSkin.deform(controls,16*a,Float.intBitsToFloat(data[i+2]),point);
+            float x=point.x,y=point.y,z=point.z;
+            x0=Math.min(x,x0);x1=Math.max(x,x1);
+            y0=Math.min(y,y0);y1=Math.max(y,y1);
+            z0=Math.min(z,z0);z1=Math.max(z,z1);
+            if (fast) bulk.vertex(x,y,z,0xff000000|data[i+3]);
+            else b.addVertex(x,y,z).setColor(0xff000000|data[i+3]);
+        }
+        if (fast) bulk.end();
+        var built=b.build();
+        page.animatedFaces=0;
+        page.generation=-1;
+        if (built==null) return;
+        if (page.prepared==null) {
+            page.prepared=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+            allocated+=4L*page.size;
+        }
+        page.prepared.bind();
+        page.animatedFaces=built.drawState().vertexCount()/4;
+        page.prepared.upload(built);
+        page.minX=x0; page.minY=y0; page.minZ=z0;
+        page.maxX=x1; page.maxY=y1; page.maxZ=z1;
+        page.generation=serial;
+        stats.uploaded+=page.animatedFaces;
+        if (fast) stats.bulk+=page.animatedFaces;
     }
 
     @Override public void close() {
@@ -203,6 +307,12 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
             count++;
             if (!page.baked.isInvalid()) remaining++;
         }
+        for (var page:cache) if (page!=null && page.prepared!=null) {
+            page.prepared.close();
+            count++;
+            if (!page.prepared.isInvalid()) remaining++;
+        }
+        bulk.close();
         if (stream!=null) {
             stream.close();
             count++;

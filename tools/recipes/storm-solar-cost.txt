@@ -1,0 +1,157 @@
+origin 80 122 160
+hud off
+/forceload add 49 129 111 191
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6000
+/weather clear
+cam 19 14 17 0 1 0
+wait 140
+/fill 50 122 130 110 122 190 minecraft:calcite
+/fill 75 123 143 84 127 153 minecraft:bricks hollow
+/fill 74 128 142 85 128 154 minecraft:smooth_stone
+/fill 77 123 153 79 125 153 minecraft:air
+/fill 63 123 158 63 131 166 minecraft:polished_andesite
+/fill 68 123 158 68 128 158 minecraft:polished_andesite
+/fill 64 128 158 67 128 158 minecraft:polished_andesite
+/flex storm show 80 169 160 32
+/flex storm bind
+fov 68
+lens 20 38 40 0 44 14
+wait 180
+/flex storm sweep
+wait 92
+/tick freeze
+wait 75
+wait 15
+/stormcost OriginalA
+wait 16
+awaitRig
+shot OriginalA
+/stormcost TwiceA
+wait 16
+awaitRig
+shot TwiceA
+/stormcost ReuseA
+wait 16
+awaitRig
+shot ReuseA
+/stormcost ReuseB
+wait 16
+awaitRig
+shot ReuseB
+/stormcost TwiceB
+wait 16
+awaitRig
+shot TwiceB
+/stormcost OriginalB
+wait 16
+awaitRig
+shot OriginalB
+/stormcost TwiceC
+wait 16
+awaitRig
+shot TwiceC
+/stormcost OriginalC
+wait 16
+awaitRig
+shot OriginalC
+/stormcost ReuseC
+wait 16
+awaitRig
+shot ReuseC
+wait 20
+/tick unfreeze
+wait 38
+/flex storm idle
+wait 42
+wait 28
+wait 25
+wait 24
+/forceload add -1476 -352
+/flex storm show -1476 -402 -352 1
+/flex storm bind
+fov 65
+lens 2 15 24 0 36 0
+wait 95
+/tick freeze
+wait 25
+/stormcost OriginalNearA
+wait 16
+awaitRig
+shot OriginalNearA
+/stormcost TwiceNearA
+wait 16
+awaitRig
+shot TwiceNearA
+/stormcost ReuseNearA
+wait 16
+awaitRig
+shot ReuseNearA
+/stormcost ReuseNearB
+wait 16
+awaitRig
+shot ReuseNearB
+/stormcost TwiceNearB
+wait 16
+awaitRig
+shot TwiceNearB
+/stormcost OriginalNearB
+wait 16
+awaitRig
+shot OriginalNearB
+/tick unfreeze
+/forceload remove -1476 -352
+wait 12
+/flex storm show 80 720 160 1
+/flex storm idle
+cam 0 22 1070 0 128 700
+wait 96
+lens 210 203 1340 0 185 600
+/flex storm bite
+wait 38
+/tick freeze
+wait 49
+/stormcost TwiceBiteA
+wait 16
+awaitRig
+shot TwiceBiteA
+/stormcost ReuseBiteA
+wait 16
+awaitRig
+shot ReuseBiteA
+/stormcost OriginalBiteA
+wait 16
+awaitRig
+shot OriginalBiteA
+/stormcost ReuseBiteB
+wait 16
+awaitRig
+shot ReuseBiteB
+/stormcost OriginalBiteB
+wait 16
+awaitRig
+shot OriginalBiteB
+/stormcost TwiceBiteB
+wait 16
+awaitRig
+shot TwiceBiteB
+/stormcost OriginalBiteC
+wait 16
+awaitRig
+shot OriginalBiteC
+/stormcost TwiceBiteC
+wait 16
+awaitRig
+shot TwiceBiteC
+/stormcost ReuseBiteC
+wait 16
+awaitRig
+shot ReuseBiteC
+/tick unfreeze
+cam 0 15 24 0 1 -3
+wait 34
+/flex storm stop
+/forceload remove 49 129 111 191
+wait 30
+quit
