@@ -1,83 +1,104 @@
 #version 150
 
+// full length, eye radius, radial expansion, signed end fraction (+ only for a receipt)
 uniform vec4 Beam;
-// head power, wrapped action time, wave count, head
+// survey brightness, wrapped time, phase count, authorized-axis emphasis
 uniform vec4 Flow;
+uniform float Optics;
 in vec3 tube;
 in vec3 toEye;
-in vec3 normal;
+in vec3 alongView;
+flat in float shell;
 flat in int layer;
 out vec4 fragColor;
 
 const float TAU=6.28318530718;
-const vec3 VIOLET=vec3(.37,.04,.89);
-const vec3 LILAC=vec3(.855,.52,1.0);
-const vec3 LIGHT=vec3(1.0,.91,1.0);
+const vec3 ROSE=vec3(.99,.50,.96);
+const vec3 POLAR=vec3(.82,.74,1.0);
 
-float crest(float p) {
-    float x=.5+.5*cos(p);
-    return x*x*x*x;
+float crest(float a) {
+    float x=.5+.5*cos(a);
+    return x*x*x;
+}
+
+// The camera ray starts on this finite conical shell. Its first root
+// is zero, so the distance to the other wall needs no square root.
+// Bound that chord by either cap and by the camera when it is inside.
+float pathLength(float t,vec2 radial,float scale,vec3 toward) {
+    float dz=toward.z;
+    float slope=scale*Beam.z/Beam.x;
+    float facing=dot(normalize(radial),toward.xy)-slope*dz;
+    float turn=dz*(facing<0.0?1.0:-1.0);
+    float radius=scale*(Beam.y+Beam.z*t);
+    float side=2.0*radius*abs(facing)/max(1e-5,1.0-dz*dz*(1.0+slope*slope));
+    float cap=Beam.x*(turn>0.0?1.0-t:t)/max(.00001,abs(turn));
+    float chord=min(side,cap);
+    if (facing<0.0) chord=min(chord,length(toEye));
+    return min(1.7,chord/(2.0*radius));
+}
+
+// A few shards on two moving skins. Limit both the angular and axial
+// footprint in pixels, including when the camera is inside a flare.
+float spark(float angle,float along,float phase,float skin) {
+    vec2 uv=vec2(48.0*angle+skin*7.0,12.0*along+(layer==1?48.0:72.0)*phase)/TAU;
+    vec2 id=mod(floor(uv),vec2(48,24));
+    float n=fract(dot(id,vec2(.12737,.61958))+.0137*id.x*id.y+skin*.197);
+    vec2 offset=fract(vec2(17.0,41.0)*n);
+    vec2 q=abs(fract(uv)-.24-.52*offset);
+    vec2 dd=max(fwidth(uv),vec2(.0001));
+    float spread=max(dd.x,dd.y);
+    vec2 width=min(vec2(.060,.139),dd*vec2(1.0,3.8));
+    vec2 d=(q-width)/dd;
+    float mark=1.0-smoothstep(-.55,.55,max(d.x,d.y));
+    return mark*smoothstep(.86,.95,n)*(1.0-smoothstep(.09,.31,spread));
 }
 
 void main() {
     float phase=Flow.y;
-    float angle=atan(tube.y,tube.x+1e-8);
-    float id=float(layer);
     float t=tube.z;
-    float power=Flow.x;
     float alpha;
     vec3 color;
     if (layer>=5) {
         float r=length(tube.xy);
-        float edge=1.0-smoothstep(.72,1.0,r);
-        if (layer==5) {
-            float glow=1.0-smoothstep(0.0,.67,r);
-            float spokes=crest(5.0*angle+5.0*phase+2.7*r);
-            color=mix(LILAC,LIGHT,glow);
-            alpha=glow*.84+edge*(.23+.24*spokes);
-        } else {
-            // Twisted light collapses to the measured contact, with no free-space flare.
-            float curl=angle+2.35*r-2.0*phase;
-            float wisp=crest(3.0*curl+.87*sin(2.0*angle-5.0*phase));
-            float shock=crest(15.0*r+14.0*phase+.53*sin(3.0*curl));
-            float burst=crest(8.0*angle+6.0*r-7.0*phase)*shock;
-            color=mix(VIOLET,LIGHT,clamp(1.04-r+.37*wisp+.53*burst,0.0,1.0));
-            alpha=Beam.w*edge*(.19+.44*shock+.54*wisp+.6*burst+.69*(1.0-r));
-        }
+        float edge=1.0-smoothstep(.03,1.0,r);
+        color=mix(ROSE,vec3(1.0,.87,1.0),.48+.50*edge);
+        // No endpoint disk is submitted to the rasterizer without payment.
+        alpha=edge*(layer==5 ? .32+.17*Flow.w : .49);
     } else {
-        // Positive phase travels toward decreasing t, from the world back into the iris.
-        float along=TAU*Flow.z*(t*(.76+.24*t));
-        float pull=along+16.0*phase+Flow.w*.8;
-        float band=crest(pull+.18*sin(2.0*angle-5.0*phase)+.34*id);
-        float drift=angle+id*.91+Flow.w*1.7;
-        float braid=2.0*drift+.57*along-6.0*phase+.67*sin(.37*along+3.0*phase+id);
-        float fold=crest(braid);
-        float thread=crest(2.0*braid-1.0*drift+.21*along+5.0*phase);
-        float facing=abs(dot(normalize(normal),normalize(toEye)));
-        float rim=smoothstep(.0,.63,facing);
-        float pulse=band*(.56+.44*fold);
-        float detail=1.0-smoothstep(.45,2.4,fwidth(along));
-        float halo=mix(.22,.68*fold+.32*thread+.65*pulse,detail);
-        float fire=smoothstep(.0,.5,t)*(1.0-smoothstep(.92,1.0,t));
-        float glaze=Beam.w*smoothstep(.91,1.0,t);
-        float fade=mix(1.0-smoothstep(.68,1.0,t),1.0,Beam.w);
-        color=mix(VIOLET,LILAC,clamp(.05+.18*id+.35*halo,0.0,1.0));
-        if (layer==0) {
-            alpha=(.019+.140*halo+.064*fire*thread+.12*band)*rim;
-        } else if (layer==1) {
-            alpha=(.048+.22*halo+.21*band)*rim;
-        } else if (layer==2) {
-            color=mix(VIOLET,LILAC,.23+.57*fold+.20*band);
-            alpha=(.12+.23*halo+.33*band)*(.28+.72*rim);
-        } else if (layer==3) {
-            color=mix(vec3(.69,.31,1.0),LIGHT,.10+.45*band+.31*thread);
-            alpha=(.23+.36*halo+.24*band)*(.48+.52*rim);
-        } else {
-            color=mix(LILAC,LIGHT,.42+.41*band+.17*fold);
-            alpha=.36+.45*band+.11*thread;
-        }
-        color=mix(color,LIGHT,.47*detail*band+.29*glaze);
-        alpha*=fade*(1.0+.45*glaze);
+        float skin=float(layer);
+        float bound=abs(Beam.w);
+        float boost=Flow.w*(1.0-smoothstep(.89*bound,bound,t));
+        float angle=atan(tube.y,tube.x+1e-8);
+        float along=log(1.0+12.0*t)*(TAU*Flow.z/log(13.0));
+        float n=angle+.41*skin+.079*sin(2.0*angle+phase+.24*along);
+        float fluting=crest(5.0*n+phase-.18*along);
+        float ribs=crest(11.0*n-2.0*phase+.20*along);
+        // Direction of travel is negative t: into the aperture.
+        float rolling=crest(along+7.0*phase+1.15*sin(3.0*n+phase)+.44*skin);
+        float knot=crest(.48*along+5.0*phase+1.6*skin);
+        float detail=1.0-smoothstep(.4,2.1,fwidth(along));
+        float weight=mix(.22,.27*fluting+.52*rolling+.33*knot*ribs,detail);
+        float line=pow(max(.0,ribs),6.0)*(.62*rolling+.38*knot)*detail;
+        float grain=layer==1 || layer==3 ? spark(n,along,phase,skin) : 0.0;
+        float focus=1.0-smoothstep(.007,.15,t);
+
+        float chord=pathLength(t,tube.xy,shell,normalize(alongView));
+        float body=1.0-exp(-1.32*chord);
+        float rim=layer==0 ? 1.0-smoothstep(.02,.31,chord) : 0.0;
+        bool violet=Optics<.5;
+        bool dim=Optics>1.5;
+        vec3 col=violet ? vec3(.38,.025,.78) : dim ? vec3(.22,.024,.52) : vec3(.49,.048,.81);
+        vec3 edge=dim ? vec3(.65,.39,.99) : vec3(.56,.36,1.0);
+        color=mix(col,ROSE,clamp(.19*weight+.10*boost+(1.0-shell)*(violet?.15:.40)+.26*focus,.0,1.0));
+        color=mix(color,edge,.76*rim);
+        color=mix(color,POLAR,clamp(.80*line+.91*grain+.31*focus*rolling,.0,1.0));
+
+        float opacity=dim ? .116 : violet ? .072 : .090;
+        alpha=body*(opacity+.122*weight+.095*boost*(.4+weight)+.058*focus);
+        if (layer==0) alpha+=.04+rim*(violet?.15:dim?.38:.28);
+        alpha+=.34*line+.84*grain;
+        alpha*=1.0-smoothstep(.66,1.0,t);
+        alpha*=.50+.50*smoothstep(0.0,Beam.y*2.7,length(toEye));
     }
-    fragColor=vec4(color,clamp(alpha*power,0.0,1.0));
+    fragColor=vec4(color,clamp(alpha*Flow.x,0.0,1.0));
 }

@@ -16,6 +16,53 @@ import org.joml.Vector3f;
 
 /** Offline check against the actual authoring chart. Optional second argument exports the GPU input. */
 public final class StormLightBench {
+    private static void stockDepth() {
+        double max=0;
+        int n=0;
+        for (float far:new float[]{32,96,160,256,512,1024,4096}) {
+            var m=new Matrix4f().perspective(1.05f,1.66f,.05f,far);
+            float a=1+m.m22(),b=m.m32(),split=.65f*b/a,gap=split*a-b;
+            for (float w=.05f;w<18000;w*=1.001f) {
+                var v=StormDepth.project(m,new Vector3f(-w*.124f,w*.96f,-w));
+                float expected=w>split ? 1-gap/w : b/w-m.m22();
+                var got=m.transformProject(v);
+                max=Math.max(max,Math.max(Math.abs(got.z-expected),Math.abs(got.x+m.m00()*.124f)));
+                n++;
+            }
+        }
+        require(max<1e-6,"Standard and custom depth paths diverged");
+        System.out.printf(Locale.ROOT,"STORM_DEPTH n=%d maxNdcError=%.9f%n",n,max);
+    }
+
+    private static final class Probe implements StormLightRings.Sink {
+        int count;
+        long hash;
+
+        @Override public void vertex(float x,float y,float z,int color) {
+            require(Float.isFinite(x) && Float.isFinite(y) && Float.isFinite(z),"Invalid fallback vertex");
+            hash=hash*31+color;
+            count++;
+        }
+    }
+    private static void stockMesh(StormRig rig) {
+        var probe=new Probe();
+        var rings=new StormLightRings();
+        var camera=new Matrix4f().rotateX(-.293f).rotateY(1.71f);
+        var perspective=new Matrix4f().perspective(1.05f,1.66f,.05f,160);
+        var frame=rig.frame(sample(91,new Cue(Beat.PULL,0,1,1,-7,-1,125)));
+        var beams=new StormLightShape[3];
+        for (int i=0;i<3;i++)
+            beams[i]=StormLightShape.sample(frame,i,4200,i==1,1,camera,393,-185,144,i==1);
+        for (int i=0;i<900;i++) for (var b:beams) rings.draw(b,perspective,5200,probe);
+        long t=System.nanoTime();
+        probe.count=0;
+        for (int i=0;i<1000;i++) for (var b:beams) rings.draw(b,perspective,5200,probe);
+        double ms=(System.nanoTime()-t)*1e-9;
+        require(probe.count==1000*(3*StormLightRings.MAX_VERTICES-8),"Unexpected fallback vertex count");
+        System.out.printf(Locale.ROOT,"STORM_RINGS vertices=%d bytes=%d hash=%x geometryMs=%.4f%n",
+                probe.count/1000,probe.count/1000*16,probe.hash,ms);
+    }
+
     private static double startError,endError;
     private static int checked,off;
 
@@ -26,14 +73,17 @@ public final class StormLightBench {
     private static void inspect(StormFrame frame,int head,int scale,double length,boolean contact) {
         var camera=new Matrix4f().rotateX(-.293f).rotateY(1.71f);
         var offset=new Vector3d(393.1234,-185.25,143.82);
-        var light=StormLightShape.sample(frame,head,length,contact,scale,camera,offset.x,offset.y,offset.z);
-        double power=frame.action()==null ? 0 : frame.action().head(head).power();
-        if (power<=0 || length<=0 || length>6144) {
+        var state=frame.action()==null ? null:frame.action().head(head);
+        boolean surge=state!=null && state.power()>0;
+        var light=StormLightShape.sample(frame,head,length,contact&&surge,scale,camera,offset.x,offset.y,offset.z,surge);
+        if (state==null || state.charge()<=0 || length<=0 || length>6144) {
             require(light==null,"Inactive or invalid beam");
             off++;
             return;
         }
-        require(light!=null && light.contact()==contact && Math.abs(light.power()-power)<1.e-6,"Gate mismatch");
+        require(light!=null && light.contact()==(contact&&surge)
+                && Math.abs(light.boost()-state.power())<1.e-6
+                && light.power()>0 && light.power()<=1,"Gate mismatch");
         require(light.length()==(float)length && light.aperture()>0 && light.spread()>0,"Invalid envelope");
         var expected=frame.eye(head).div(scale).add(offset);
         var actual=light.modelView().transformPosition(new Vector3f());
@@ -54,6 +104,8 @@ public final class StormLightBench {
         require(!data.hasRemaining(),"Vertex count");
         if (args.length>1) Files.write(Path.of(args[1]),data.array());
         var rig=new StormRig(StormDesign.from(Path.of(args.length==0?"models/storm-v1/data":args[0])));
+        stockDepth();
+        stockMesh(rig);
         inspect(rig.rest(),1,1,1,true);
         for (int h=0;h<3;h++) for (var beat:new Beat[]{Beat.PULL,Beat.SWEEP}) {
             var cue=new Cue(beat,3_200_000_229L,h,h==2?-12:16,-7,-1,125);
@@ -68,6 +120,11 @@ public final class StormLightBench {
             inspect(active,h,1,0,false);
             var hurt=new Cue(Beat.HURT,cue.start()+98,h,0,0,h*2+10,1);
             inspect(rig.frame(interrupt(hurt.start(),cue,hurt)),h,1,144,true);
+            for (int i=0;i<3;i++) {
+                var shot=rig.frame(interrupt(hurt.start()+23,cue,hurt));
+                require((shot.action().head(i).charge()==0)==(i==h),"Eye damage isolation");
+                inspect(shot,i,1,5200,false);
+            }
         }
         require(checked>1000 && startError<.001 && endError<.004,"Optical alignment");
         System.out.printf(Locale.ROOT,"STORM_LIGHT vertices=%d bytes=%d active=%d off=%d start=%.7f end=%.7f%n",
