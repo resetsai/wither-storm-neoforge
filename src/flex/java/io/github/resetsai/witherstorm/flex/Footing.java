@@ -3,12 +3,15 @@ package io.github.resetsai.witherstorm.flex;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Material contact at logout. Valid only for the same assembly and returning player position. */
 record Footing(UUID rig, BlockPos cell, String block, Vec3 point, Vec3 offset, Vec3 saved) {
     private static Vec3 vector(CompoundTag t,String key) {
+        if (!t.contains(key+"X",Tag.TAG_DOUBLE) || !t.contains(key+"Y",Tag.TAG_DOUBLE)
+                || !t.contains(key+"Z",Tag.TAG_DOUBLE)) return null;
         var v = new Vec3(t.getDouble(key+"X"),t.getDouble(key+"Y"),t.getDouble(key+"Z"));
         return Double.isFinite(v.lengthSqr()) ? v : null;
     }
@@ -30,7 +33,8 @@ record Footing(UUID rig, BlockPos cell, String block, Vec3 point, Vec3 offset, V
     }
 
     static Footing read(CompoundTag tag,UUID id,Vec3 feet) {
-        if (!tag.hasUUID("Rig") || !tag.getUUID("Rig").equals(id) || !tag.contains("Cell")) return null;
+        if (!tag.hasUUID("Rig") || !tag.getUUID("Rig").equals(id) || !tag.contains("Cell",Tag.TAG_LONG)
+                || tag.getString("Block").isEmpty() || !Double.isFinite(feet.lengthSqr())) return null;
         var cell = BlockPos.of(tag.getLong("Cell"));
         var point = vector(tag,"Contact");
         var d = vector(tag,"Delta");

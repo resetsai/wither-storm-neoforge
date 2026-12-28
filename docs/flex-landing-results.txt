@@ -1,0 +1,10 @@
+# ../create-shaft-measured/run/flex-create/repair-reopen
+FLEX_LANDING_WAIT id=dd0d9e63-29b1-4598-aa89-5609f2b8e5c3 local=21, 0, 3 feet=(101.18267287850871, 118.97462981592838, 158.9012162709917)
+FLEX_LANDING_END id=dd0d9e63-29b1-4598-aa89-5609f2b8e5c3 waited=101 target=null
+FLEX_WAKE id=dd0d9e63-29b1-4598-aa89-5609f2b8e5c3 origin=12, 110, 0 pose=757 tickets=4 wait=74 mass=527/324/182 controls=5
+Dev fell from a high place
+# gtmotion2
+FLEX_LANDING_END id=8cc21aaa-8f23-4e69-bc31-ed8f1ede6e30 waited=146 target=(17177.182718774024, 154.0, 67.90446115528111)
+FLEX_LANDING_END id=8cc21aaa-8f23-4e69-bc31-ed8f1ede6e30 waited=400 target=null
+LANDING_COLD release=146 timeout=400 shift=0.026059859931448454 leases=8 ends=1 creative=ok excluded=first,fly,dimension,corrupt,moved,far,sleep
+All 123 required tests passed :)
