@@ -165,13 +165,16 @@ public final class MigrationTests {
 
         // c44fb84 used the same placement mask with three vanilla materials.
         void oldShell() {
-            for (var p : BlockPos.betweenClosed(origin.offset(Workshop.MIN),origin.offset(Workshop.ARM_MAX))) {
-                var block = grid.getBlockState(p).getBlock();
-                var old = block==ShellBlocks.PLATE.get() ? Blocks.OBSIDIAN :
-                        block==ShellBlocks.VEIN.get() ? Blocks.CRYING_OBSIDIAN :
-                        block==ShellBlocks.NODE.get() ? Blocks.PEARLESCENT_FROGLIGHT : null;
-                if (old!=null) grid.setBlockAndUpdate(p.immutable(),old.defaultBlockState());
-            }
+            Armature.plan((p,symbol) -> {
+                var old = switch (symbol) {
+                    case 'O' -> Blocks.OBSIDIAN;
+                    case 'V' -> Blocks.CRYING_OBSIDIAN;
+                    case 'P' -> Blocks.PEARLESCENT_FROGLIGHT;
+                    case 'A' -> Blocks.AMETHYST_BLOCK;
+                    default -> null;
+                };
+                if (old!=null) grid.setBlockAndUpdate(origin.offset(p),old.defaultBlockState());
+            });
         }
 
         CompoundTag legacy() {

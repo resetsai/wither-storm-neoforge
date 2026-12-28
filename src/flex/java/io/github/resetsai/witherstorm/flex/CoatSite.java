@@ -23,6 +23,17 @@ record CoatSite(BlockPos target, Direction inward, String panel) {
             new CoatSite(new BlockPos(-1,2,1),Direction.EAST,"BBBBBBBBB"),
             new CoatSite(new BlockPos(-1,2,4),Direction.EAST,"BBBBBBBBB"));
 
+    // Only the four original attachment panels use the dedicated shell materials.
+    // Keep their exact support states and address tests identical in existing saves.
+    static boolean armBacking(BlockPos p) {
+        for (var site : ARM) {
+            var middle = site.target.relative(site.inward);
+            if (p.getZ() == middle.getZ() && Math.abs(p.getX()-middle.getX()) <= 1
+                    && Math.abs(p.getY()-middle.getY()) <= 1) return true;
+        }
+        return false;
+    }
+
     static CoatSite at(FlexRig rig, BlockPos p) {
         for (var site : rig.arm() ? ARM : ROOM) if (site.target.equals(p)) return site;
         return null;

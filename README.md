@@ -8,7 +8,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 
 ## 柔性构建 0.4.0-alpha.1
 
-![44 格长臂，采用实际可采集的夜岩鳞甲和脉动晶核](docs/media/wave/crystaljoint.jpg)
+[![44 格长臂在空中回弯，原版岩石与局部晶核](docs/media/palette/basecurl.jpg)](docs/flex-palette.md)
 
 **先试玩**　安装 Java 21、Minecraft 1.21.1、NeoForge 21.1.269。把 `./gradlew -Pflex build` 生成的 `build/flex/libs/witherstorm-0.4.0-alpha.1.jar` 与 [Sable NeoForge 2.0.7](https://modrinth.com/mod/sable/version/vmXpTRHT) 放入同一个测试实例的 mods 目录。多人联机时服务端和客户端匹配同一构建。不要与 0.3.0 同时安装。用新建的允许命令的测试世界，在创造模式选择开阔空域。下列命令逐行执行，每次观察一段时间再发下一条。
 
@@ -24,7 +24,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 /flex halt
 ```
 
-一次存档只能建一座。用 `/flex build ~-7 ~12 ~` 可以改选 12 格机房。长臂有 989 个真实方块，44 格步道连接带梯道的机房和夹持槽。[Sable 在 3、5、9 个控制点之间切换](docs/flex-drive.md)。[绕臂轴扭转](docs/flex-twist.md)、弯曲、伸展与[整座平移](docs/flex-travel.md)保留机房内的线路、邻接和库存。主世界视野中的形变网格与选取、碰撞都用同一姿态，配置和限制见[柔性开发指南](docs/flex.md)。
+一次存档只能建一座。用 `/flex build ~-7 ~12 ~` 可以改选 12 格机房。[长臂以原版石材为主](docs/flex-palette.md)，有 989 个真实方块，44 格步道连接带梯道的机房和夹持槽。[Sable 在 3、5、9 个控制点之间切换](docs/flex-drive.md)。[绕臂轴扭转](docs/flex-twist.md)、弯曲、伸展与[整座平移](docs/flex-travel.md)保留机房内的线路、邻接和库存。主世界视野中的形变网格与选取、碰撞都用同一姿态，配置和限制见[柔性开发指南](docs/flex.md)。
 
 | [行波和转弯](docs/flex-drive.md) | [夹持同一叠物品](docs/flex-grip.md) | [生存挖穿和补墙](docs/flex-mining.md) |
 | --- | --- | --- |

@@ -14,18 +14,18 @@ final class Armature {
 
     static void build(ServerLevel grid, BlockPos origin) {
         // A conflict even at the last tooth must be discovered before adding the first plate.
-        plan((p, state) -> {
+        plan((p, symbol) -> {
             var target = origin.offset(p);
             if (!grid.isInWorldBounds(target) || !grid.isEmptyBlock(target) || grid.getBlockEntity(target) != null)
                 throw new IllegalStateException("长臂装配位置被占用 " + p.toShortString());
         });
-        plan((p, state) -> {
-            if (!grid.setBlockAndUpdate(origin.offset(p), state))
+        plan((p, symbol) -> {
+            if (!grid.setBlockAndUpdate(origin.offset(p), material(p, symbol)))
                 throw new IllegalStateException("长臂方块未能写入 " + p.toShortString());
         });
     }
 
-    private static void plan(BiConsumer<BlockPos, BlockState> emit) {
+    static void plan(BiConsumer<BlockPos, Character> emit) {
         // Longitudinal sections, z=0..5. X starts at -1 on the rear shell, then 12 columns
         // over and under the workshop, followed by four groups of eight towards the fork.
         slice(emit, 0,
@@ -102,7 +102,7 @@ final class Armature {
                 ". ..K.......O. .K...... ........ ........ ........");
     }
 
-    private static void slice(BiConsumer<BlockPos, BlockState> emit, int z, String... rows) {
+    private static void slice(BiConsumer<BlockPos, Character> emit, int z, String... rows) {
         if (rows.length != 11) throw new IllegalStateException("长臂截面高度必须为 11");
         int y = 8;
         for (var row : rows) {
@@ -110,7 +110,7 @@ final class Armature {
             for (int i = 0; i < row.length(); i++) {
                 char material = row.charAt(i);
                 if (material == ' ') continue;
-                if (material != '.') emit.accept(new BlockPos(x, y, z), material(material));
+                if (material != '.') emit.accept(new BlockPos(x, y, z), material);
                 x++;
             }
             if (x != 44) throw new IllegalStateException("长臂截面宽度必须为 45");
@@ -118,7 +118,21 @@ final class Armature {
         }
     }
 
-    private static BlockState material(char symbol) {
+    private static BlockState material(BlockPos pos, char symbol) {
+        // The socket stands on a six-block obsidian bed. It is ordinary matter:
+        // these positions are only used during assembly and can all be mined.
+        int x=pos.getX(), y=pos.getY(), z=pos.getZ();
+        if (x>=14 && x<=16 && y==3 && z>=4) return Blocks.OBSIDIAN.defaultBlockState();
+        if ((symbol=='O' || symbol=='V') && !CoatSite.armBacking(pos)) {
+            // Keep the walkable strip easy to modify. The rarer, luminous cracks
+            // follow inclined bands across the flanks rather than noisy per-cell colour.
+            boolean deck = y==0 && (z==2 || z==3);
+            int band = Math.floorMod(x+2*y+(z<3 ? 0 : 4),11);
+            if (symbol=='V' && !deck && band<3) return Blocks.CRYING_OBSIDIAN.defaultBlockState();
+            if (!deck && (symbol=='V' || band==4)) return Blocks.OBSIDIAN.defaultBlockState();
+            if (band>=6 && band<=8) return Blocks.DEEPSLATE_TILES.defaultBlockState();
+            return Blocks.POLISHED_BLACKSTONE.defaultBlockState();
+        }
         return switch (symbol) {
             case 'B' -> Blocks.GRAY_TERRACOTTA.defaultBlockState();
             case '#' -> Blocks.BLACKSTONE.defaultBlockState();

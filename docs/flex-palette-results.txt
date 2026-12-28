@@ -1,0 +1,41 @@
+# gtjoined13
+ARM_MATERIALS total=755 vanilla=723 obsidian=110 crying=37 panels=30 nodes=2
+ARMATURE cells=755 connected=true conflict=refused reserved=44..47 yaw=0,45,-45 windows=clear roof=clear
+FLEX_COAT_ARM yaw=34.284294443787786 sides=4 projected=4 corridor=clear oldHole=preserved
+MIGRATE_V1 arm=false version=921 yaw=14.997170702215762 chest=7+3 sameBlockEntity=true savedTwice=true
+MIGRATE_V1 arm=true version=921 yaw=14.996770684538056 chest=7+3 sameBlockEntity=true savedTwice=true
+FLEX_COAT_ROOM rear=2 drop=blocked veto=blocked protected=blocked pistons=blocked occlusion=blocked prepared=canceled held=resumed chest=preserved
+All 111 required tests passed :)
+# pal1
+[showcase] 11 /flex arm 80 118 160
+FLEX_WAKE id=86e7cd64-03da-4acf-a934-61da72a11952 origin=12, 110, 0 pose=0 tickets=4 wait=120 mass=514/307/168 controls=3
+[showcase] volume ready
+FLEX_AUDIT step=1 id=86e7cd64-03da-4acf-a934-61da72a11952 v=92 angle=-0.0 player=Dev feet=(114.0, 135.37999999523163, 199.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 17 shot baserest
+[showcase] 21 shot basegrain
+[showcase] 25 shot basefang
+[showcase] 29 shot baseside
+[showcase] 34 shot basealtar
+[showcase] 38 shot basewalk
+[showcase] 42 /flex bend 112
+[showcase] 44 shot basehalf
+[showcase] 47 shot basebend
+FLEX_AUDIT step=2 id=86e7cd64-03da-4acf-a934-61da72a11952 v=699 angle=112.04629899079428 player=Dev feet=(120.0, 138.37999999523163, 127.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 48 /flex pitch 9
+[showcase] 53 shot basecurl
+[showcase] 58 shot basecool
+[showcase] 61 shot basedusk
+[showcase] 64 shot basenight
+FLEX_AUDIT step=3 id=86e7cd64-03da-4acf-a934-61da72a11952 v=1006 angle=111.88491538217698 player=Dev feet=(123.0, 139.37999999523163, 144.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 70 shot baserise
+[showcase] 74 shot basehorizon
+[showcase] 79 shot baselight
+[showcase] 80 /flex pitch 0
+[showcase] 81 /flex bend 0
+[showcase] 86 shot basehinge
+[showcase] 90 shot basebed
+[showcase] 94 shot basesocket
+[showcase] 98 shot basemount
+FLEX_AUDIT step=4 id=86e7cd64-03da-4acf-a934-61da72a11952 v=3321 angle=3.542621949637099E-5 player=Dev feet=(96.5, 118.82999999523163, 163.2) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=16, 3, 4
+[showcase] 100 quit
+BUILD SUCCESSFUL in 5m 55s

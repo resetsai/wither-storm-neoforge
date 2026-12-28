@@ -69,6 +69,7 @@ public final class RouteHarness {
                 || !server.getWorldData().getLevelName().startsWith("Showcase-") || mc.level == null || mc.player == null) return;
         if (ShowcaseDirector.sampleContact == null) ShowcaseDirector.sampleContact = RouteHarness::contact;
         var view = Replica.get(mc.level);
+        ShowcaseDirector.volumeReady = view != null && !view.grid.cells.occupied().isEmpty();
         if (ShowcaseDirector.tracked != null && view != null && mc.screen == null) {
             var delta = view.grid.map.project(ShowcaseDirector.tracked).subtract(mc.player.getEyePosition());
             mc.player.setYRot((float)Math.toDegrees(Math.atan2(-delta.x,delta.z)));

@@ -59,6 +59,27 @@ public final class ArmatureTests {
                 added.add(p.immutable());
             }
             int count = added.size();
+            int nativeCount = 0, legacy = 0, obsidian = 0, crying = 0, pulses = 0;
+            for (var p : added) {
+                var state = built.getBlockState(p);
+                var block = state.getBlock();
+                if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block)
+                        .getNamespace().equals("minecraft")) nativeCount++;
+                else {
+                    h.assertTrue(ShellBlocks.isShell(block), "Unrecognised material: "+block);
+                    if (state.is(ShellBlocks.NODE.get())) pulses++;
+                    else legacy++;
+                }
+                if (state.is(Blocks.OBSIDIAN)) obsidian++;
+                if (state.is(Blocks.CRYING_OBSIDIAN)) crying++;
+            }
+            for (int x=14; x<=16; x++) for (int z=4; z<=5; z++)
+                h.assertTrue(built.getBlockState(new BlockPos(x,3,z)).is(Blocks.OBSIDIAN), "missing solid socket bed");
+            h.assertTrue(nativeCount*100 >= count*95 && pulses==2 && legacy>0 && obsidian>6
+                    && crying>0 && crying*10 < count, "unexpected fresh shell palette "+nativeCount+"/"+count);
+            LogUtils.getLogger().info("ARM_MATERIALS total={} vanilla={} obsidian={} crying={} panels={} nodes={}",
+                    count,nativeCount,obsidian,crying,legacy,pulses);
+
             var links = Connectivity.analyze(built, true);
             for (var p : added) h.assertTrue(links.controlled(p), "unattached shell material " + p);
             // The existing workshop is the only seed. No free-floating ornament may survive this flood.

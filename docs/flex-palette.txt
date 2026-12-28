@@ -1,0 +1,100 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule keepInventory true
+/gamerule announceAdvancements false
+/time set 3900
+/weather clear
+origin 80 118 160
+cam 34 19 39 21 1 3
+wait 70
+/flex arm 80 118 160
+awaitRig
+wait 58
+fov 43
+wait 18
+audit
+shot baserest
+cam 42 17 20 24 1 3
+fov 54
+wait 24
+shot basegrain
+cam 48 6 6 28 1 2.8
+fov 72
+wait 21
+shot basefang
+cam 21 5 -11 18 2 3
+fov 48
+wait 29
+shot baseside
+/gamemode spectator
+cam 16.65 3.4 1.33 16.45 4.12 4.4
+fov 78
+wait 22
+shot basealtar
+cam 19.7 2.17 3.19 10.1 2.56 2.9
+fov 70
+wait 21
+shot basewalk
+cam 40 22 -33 17 2 -9
+fov 53
+wait 25
+/flex bend 112
+wait 135
+shot basehalf
+wait 212
+audit
+shot basebend
+/flex pitch 9
+wait 84
+cam 38 25 -15 13 3 -12
+fov 54
+wait 32
+shot basecurl
+cam 43 23 -16 13 3 -12
+fov 48
+/time set 2400
+wait 32
+shot basecool
+/time set 12100
+wait 36
+shot basedusk
+/time set 17000
+wait 43
+shot basenight
+audit
+/time set 11500
+cam 31 16 -34 15 3 -12
+fov 53
+wait 40
+shot baserise
+cam 27 9 -36 15 3 -11
+fov 47
+wait 36
+shot basehorizon
+/time set 4400
+cam 29 11 -33 15 3 -11
+fov 51
+wait 48
+shot baselight
+/flex pitch 0
+/flex bend 0
+wait 326
+cam 17.8 5.85 9.1 16.3 4 4.5
+fov 69
+wait 35
+shot basehinge
+cam 19.3 7 11 15.9 4.45 4.5
+fov 53
+wait 30
+shot basebed
+cam 22.4 3.25 11.7 16 4 4.35
+fov 59
+wait 31
+shot basesocket
+cam 16.5 2.45 3.2 16.5 3.75 5
+fov 80
+wait 23
+shot basemount
+audit
+quit

@@ -49,6 +49,8 @@ public final class ShowcaseDirector {
     private static boolean walkEast;
     public static Vec3 tracked;
     public static int audit;
+    public static boolean volumeReady;
+    private static int awaitingVolume;
     private static volatile int serverClock;
 
     @SubscribeEvent
@@ -111,6 +113,17 @@ public final class ShowcaseDirector {
         if (server == null || server.isPublished() || !WORLD.equals(server.getWorldData().getLevelName())
                 || mc.level == null || mc.player == null) return;
         UUID id = mc.player.getUUID();
+        if (awaitingVolume > 0) {
+            if (!volumeReady) {
+                if (--awaitingVolume == 0) {
+                    LOG.error("[showcase] timed out waiting for a real volume snapshot");
+                    mc.stop();
+                }
+                return;
+            }
+            awaitingVolume = 0;
+            LOG.info("[showcase] volume ready");
+        }
         if (waitingGuest > 0) {
             if (!guestPresent) {
                 server.execute(() -> guestPresent = server.getPlayerList().getPlayerByName("FlexGuest") != null);
@@ -293,6 +306,7 @@ public final class ShowcaseDirector {
                             player.containerMenu.getClass().getName(),b);
                 });
                 case "wait" -> delay = Integer.parseInt(args[1]);
+                case "awaitRig" -> awaitingVolume = 1200;
                 case "stall" -> {
                     // This local-only test holds the render thread while the real server advances.
                     // Never fake an input packet or alter a world tick to manufacture a batch.
