@@ -34,18 +34,22 @@ record StormBody(double dx,double dy,double dz,double yaw,double pitch,double ro
         double t=clock-cue.start();
         var beat=StormRhythm.sample(clock,cue);
         // A shorter inhalation, a long release. The other axes lag independently.
-        double phase=clock*(2*Math.PI/243)+.8+.34*wave(clock,677,.9);
-        double breath=Math.sin(phase)+.158*Math.sin(2*phase-.23);
-        double drift=wave(clock,373,1.4);
+        double phase=clock*(2*Math.PI/211)+.8+.04*wave(clock,677,.9);
+        double breath=Math.sin(phase)+.04*Math.sin(2*phase-.23);
+        double drift=wave(clock,317,2.4);
         double west=wave(clock,737,2*Math.PI*.19);
         double east=wave(clock,863,2*Math.PI*.647);
         var track=StormRhythm.sample(clock-17,cue);
-        double x=27*wave(clock,357,0)+9*wave(clock,521,1.9)+14*track.glance();
-        double y=37*breath+14*drift+6*track.nod();
-        double z=18*wave(clock,281,1.2)+10*Math.cos(phase-.58)+6*(west+east);
-        double a=1.48*wave(clock,357,.63)+1.62*track.glance()+.53*(east-west);
-        double b=1.23*Math.sin(phase-1.09)+.53*drift+.88*track.nod();
-        double r=-1.52*wave(clock,357,-.46)+.73*(east-west)-.59*track.glance();
+        double x=26*wave(clock,317,0)+8*wave(clock,151,1.9)+2*track.glance();
+        double y=39*breath+12*drift+1.8*track.nod();
+        double z=19*wave(clock,227,1.2)+6*wave(clock,139,.3)+1.6*(west+east);
+        double a=1.38*wave(clock,317,.56)+.48*wave(clock,163,2.2)+.19*track.glance()+.04*(east-west);
+        double b=1.07*Math.sin(phase-1.10)+.37*wave(clock,229,1.5)+.09*track.nod();
+        double r=-1.42*wave(clock,317,-.4)+.38*wave(clock,191,1.2)+.055*(east-west)-.081*track.glance();
+        // Retain the established hover path. Pivot only the added gesture about
+        // the airborne centroid so the rotation itself cannot push the mass.
+        var resting=pivot(0,0,0,a,b,r);
+        x-=resting.dx; y-=resting.dy; z-=resting.dz;
         double side=hand*accent;
         switch (cue.beat()) {
             case SEARCH -> {
