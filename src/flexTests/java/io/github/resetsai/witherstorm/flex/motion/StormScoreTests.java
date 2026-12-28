@@ -46,7 +46,8 @@ public final class StormScoreTests {
             System.out.printf("WATCH head=%d yaw=%.2f..%.2f pitch=%.3f jaw=%.3f..%.3f low=%d open=%d yawSpeed=%.3f yawAccel=%.3f%n",
                     i,lo,hi,pitch/24000,min,max,down,open,speed,acc);
             System.out.printf("ORBIT head=%d pitch=%.2f..%.2f roll=%.2f..%.2f%n",i,lowPitch,highPitch,lowRoll,highRoll);
-            require(hi-lo>40 && highPitch-lowPitch>20 && highRoll-lowRoll>19
+            require(hi-lo>31 && hi-lo<=39 && highPitch-lowPitch>16 && highPitch-lowPitch<24
+                    && highRoll-lowRoll>13 && highRoll-lowRoll<=17.4
                     && down>500 && open>700 && speed<.95 && acc<.12,"idle silhouette");
             var shot=new Cue(Beat.PULL,0,i,18,-12,-1,15);
             var hurt=new Cue(Beat.HURT,84,i,0,0,i*2+10,9);

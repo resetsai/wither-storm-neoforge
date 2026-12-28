@@ -41,7 +41,7 @@ final class StormHeads {
         // of the signal, then make their own decisions on different schedules.
         var pulse=StormRhythm.sample(clock-(centre?0:west?17:31),cue);
         double glance=pulse.glance(), check=pulse.nod();
-        y+=(centre?13.9:1.75)*glance;
+        y+=(centre?12.5:1.75)*glance;
         p+=(centre?8.7:2.6)*check-(centre?5.9:west?2.4:4.3);
         r-=(centre?5.8:1.6)*glance;
         eye+=.062*glance*glance;
@@ -60,12 +60,21 @@ final class StormHeads {
         double laden=arc(v,.061,.282,.414,.633);
         double drain=arc(v,.398,.624,.679,.836);
         double size=.79+.21*noise(key+2);
-        y+=size*sense*(centre?8.2:west?21.4:20.9)*(fix-(.41+.36*noise(key+3))*recheck);
-        p+=size*((west?9.8:centre?-7.7:-11.8)*laden+(west?-11.6:centre?7:10.2)*drain);
+        y+=size*sense*(centre?7.4:west?16.8:17.2)*(fix-(.41+.36*noise(key+3))*recheck);
+        p+=size*((west?8.6:centre?-7.7:-10.4)*laden+(west?-10.7:centre?7:9.2)*drain);
         r+=sense*size*(-8.4*laden+5.25*drain);
         double inhale=arc(v,west?.106:.132,.313,.39,.584);
         jaw=mix(jaw,(centre?.68:.82)+.16*noise(key+4),inhale);
         jaw=mix(jaw,.46+.15*noise(key+5),recheck*(centre?.47:.79));
+        // A flank cannot throw its cheek back into the shoulder and
+        // yawn at full stretch at the same time. Finish the turn first.
+        if (!centre) {
+            double back=ease((side*y-5)/10);
+            jaw=mix(jaw,.47+.10*noise(key+4),back*inhale);
+            jaw=mix(jaw,.94,arc(v,.317,.464,.486,.618)*(.57+.43*back));
+            p-=back*(3.3*laden+1.6*jaw);
+            y-=side*back*jaw*3.1;
+        }
         eye+=.102*fix+.045*recheck;
 
         boolean lead=i==cue.lead();
@@ -91,12 +100,12 @@ final class StormHeads {
                 double recoil=sweep ? arc(t,153,176,178,205)
                         : bite ? arc(t,61,78,79,106) : arc(t,131,148,149,168);
                 double pan=sweep ? hand*accent*(2*ease((t-73)/94)-1) : 0;
-                double gaze=weight*((sweep?.73:1)*aim+9.6*pan);
+                double gaze=weight*((sweep?.73:bite?.72:1)*aim+9.6*pan);
                 // The paid optical interval remains a rock-steady plateau.
                 // Followers keep a partial local search and a late counterturn.
                 double attention=hold*(lead?1:.53+.42*weight);
                 y=mix(y,gaze,attention)+hand*weight*(-3*load+1.8*recoil);
-                p=mix(p,elevation*weight,attention)+weight*((bite?6.7:3.4)*load-3.1*recoil);
+                p=mix(p,elevation*weight*(bite?.52:1),attention)+weight*((bite?4.3:3.4)*load-3.1*recoil);
                 r=mix(r,weight*(1.9*pan+hand*.75),attention)+hand*weight*(3.3*load-3*recoil);
                 if (!lead) {
                     double turn=arc(t,15,37,43,bite?66:76)-.77*arc(t,55,76,80,bite?106:119);
@@ -104,14 +113,35 @@ final class StormHeads {
                     p-=3.9*weight*turn;
                     r+=side*2.7*turn;
                 }
+                if (sweep) {
+                    // Open a fan from the shoulders. The low eye trails the bank
+                    // while the leading side looks out across the direction of
+                    // travel. No camera state or frame history enters a pose.
+                    double fan=arc(age,0,35,188,222);
+                    if (centre) {
+                        y=mix(y,lead?9.2*pan:-hand*1.6-5.8*pan,fan);
+                        p=mix(p,-16.2-1.2*load+1.4*recoil+.09*elevation,fan);
+                    } else {
+                        double reach=lead ? 8.8+2.7*side*pan : -2.9-5*side*pan;
+                        y=mix(y,side*reach+.18*aim,fan);
+                        p=mix(p,(lead?-9:-6.6)+1.9*load-2.7*recoil+.18*elevation,fan);
+                    }
+                }
                 if (lead) {
                     if (bite) {
                         // Close once along a single C2 arc. Avoid blending the closing
                         // jaw twice, which used to spend its speed before contact.
-                        jaw=mix(jaw,.070,arc(t,0,13,16,34));
-                        if (t<=51) jaw=mix(jaw,1,ease((t-13)/31));
+                        double windup=west?13:centre?15:16;
+                        jaw=mix(jaw,.115,arc(t,0,windup,windup+3,34));
+                        if (t<=51) jaw=mix(jaw,1,ease((t-windup)/(west?25:centre?31:34)));
                         else if (t<65) jaw=mix(1,.012,ease((t-51)/14));
                         else jaw=mix(jaw,.012,arc(t,51,65,79,114));
+                        // A late secondary lift and a smaller settling bite.
+                        double snap=arc(t,33,61,65,84), lift=arc(t,63,86,88,114);
+                        y+=hand*(5*load-6.8*snap+3.9*lift);
+                        p+=1.2*load-9*snap+2.5*lift;
+                        r+=hand*(2*load-3.1*snap);
+                        jaw=mix(jaw,centre?.34:.44,arc(t,74,west?91:97,99,118));
                         eye+=.34*arc(t,14,44,53,79);
                         power=arc(t,60,65,69,75);
                     } else {
@@ -123,7 +153,14 @@ final class StormHeads {
                 } else {
                     double open=bite ? arc(t,26,63,70,102) : sweep ?
                             arc(t,32,89,116,166) : arc(t,36,82,89,140);
-                    jaw=mix(jaw,.13,attention*(1-open));
+                    // The non-biting centre checks the lunge and holds a dark
+                    // gap between its teeth, especially when viewed obliquely.
+                    if (bite) {
+                        double follow=arc(t,0,26,32,63);
+                        p-=follow*(centre?6.6:3);
+                        y+=follow*(centre?-hand*5.7:side*6.3);
+                        jaw=mix(jaw,centre?.48:.24,follow);
+                    } else jaw=mix(jaw,centre?.31:.16,attention*(1-open));
                     jaw=mix(jaw,.57+.48*weight,open);
                     eye+=.28*weight*hold;
                 }
@@ -155,6 +192,12 @@ final class StormHeads {
             }
             default -> { }
         }
-        return new Head(limit(y,24),limit(p,17),limit(r,11),jaw,eye,power);
+        // The paid PULL interval is the only one with an externally
+        // prescribed axis. Reserve its exact range throughout the lock.
+        double aimLock=cue.beat()==Beat.PULL && lead ? arc(t,0,41,134,173) : 0;
+        double up=(centre?7.2:8)-3*jaw;
+        double yaw=mix(limit(y,19.5),limit(y,24),aimLock);
+        double pitch=mix(p>0?up*Math.tanh(p/up):limit(p,16.9),limit(p,17),aimLock);
+        return new Head(yaw,pitch,limit(r,8.7),jaw,eye,power);
     }
 }

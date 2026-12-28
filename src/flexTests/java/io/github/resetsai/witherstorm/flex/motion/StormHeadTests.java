@@ -317,6 +317,56 @@ public final class StormHeadTests {
                 "fold or collapsed material");
     }
 
+    // Project the forward half-line and the neighbouring eye onto the
+    // eye's z plane. The result is a composition margin in model units,
+    // unrelated to physical material clearance. These cameras are tests only.
+    private static double eyeMargin(Vector3d camera,Vector3d eye,Vector3d d,Vector3d other) {
+        double z=camera.z-eye.z;
+        double dx=d.x-(camera.x-eye.x)*d.z/z;
+        double dy=d.y-(camera.y-eye.y)*d.z/z;
+        double x=camera.x-eye.x-(camera.x-other.x)*z/(camera.z-other.z);
+        double y=camera.y-eye.y-(camera.y-other.y)*z/(camera.z-other.z);
+        double t=Math.max(0,(x*dx+y*dy)/Math.max(1e-14,dx*dx+dy*dy));
+        return Math.hypot(x-t*dx,y-t*dy);
+    }
+
+    private static void sweep(StormRig rig) {
+        var cue=new Cue(Beat.SWEEP,443,2,6,9,2,430);
+        var cameras=new Vector3d[]{new Vector3d(275,-540,2700),new Vector3d(0,-375,2700),
+                new Vector3d(0,-850,3000),new Vector3d(-430,-560,2800),new Vector3d(450,-560,2800)};
+        for (int k=0;k<cameras.length;k++) {
+            var c=cameras[k];
+            double margin=999,all=999,facing=1;
+            for (int t=430;t<=656;t++) {
+                var frame=rig.frame(sample(t,cue));
+                for (int i=0;i<3;i++) {
+                    var eye=frame.eye(i);
+                    var dir=frame.forward(i);
+                    facing=Math.min(facing,new Vector3d(c).sub(eye).normalize().dot(dir));
+                    for (int j=0;j<3;j++) if (i!=j) {
+                        double gap=eyeMargin(c,eye,dir,frame.eye(j));
+                        all=Math.min(all,gap);
+                        if (t>=475 && t<=635) margin=Math.min(margin,gap);
+                    }
+                }
+            }
+            System.out.printf("SWEEP view=%d margin=%.2f introAndExit=%.2f cosine=%.3f%n",k,margin,all,facing);
+            require(margin>120 && facing>.51,"side eye or neighbour hidden during sweep");
+            if (k==0) require(all>90 && margin>230 && facing>.70,"east sweep replay");
+        }
+    }
+
+    private static void gestures() {
+        var resting=sample(72,idle()).head(0);
+        require(resting.yaw()>-14 && resting.pitch()<2 && resting.gape()<.67,"cheek buried at rest");
+        var cue=new Cue(Beat.BITE,834,0,6,9,2,824);
+        var ready=sample(863,cue);
+        require(ready.head(0).gape()>.75 && ready.head(1).gape()>.40 && ready.head(1).pitch()<0,
+                "western lunge lacks anticipation or neighbouring jaw closes too soon");
+        var lift=sample(926,cue).head(0);
+        require(lift.gape()>.38 && lift.power()==0,"no passive jaw recovery");
+    }
+
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         baseline=args.length>1 && args[1].equals("--baseline");
@@ -329,5 +379,9 @@ public final class StormHeadTests {
         for (var face:heads) face.bite();
         for (var face:heads) face.watch();
         lanes(heads);
+        if (!baseline) {
+            gestures();
+            sweep(rig);
+        }
     }
 }
