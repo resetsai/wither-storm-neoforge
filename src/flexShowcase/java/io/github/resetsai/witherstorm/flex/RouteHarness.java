@@ -19,6 +19,30 @@ public final class RouteHarness {
     private static int checked;
     private static long inspected;
 
+    // Sample at the exact same instant as TRACE, after scheduling on the integrated server.
+    // Reading the raw flag and distance separately avoids changing the player's movement.
+    private static void contact(net.minecraft.server.level.ServerPlayer player, int tick) {
+        var rig = FlexRig.find(player.serverLevel());
+        if (rig == null || !rig.active()) return;
+        var body = player.getBoundingBox();
+        double closest = Double.POSITIVE_INFINITY;
+        int age = 0, nearest = -1;
+        var here = new SurfaceMotion(rig.projected());
+        var foot = here.support(body,.24,.24);
+        for (var grid : rig.recent) {
+            var anchor = new SurfaceMotion(grid).support(body,.24,.24);
+            if (anchor != null && Math.abs(body.minY-anchor.point().y) < closest) {
+                closest = Math.abs(body.minY-anchor.point().y);
+                nearest = age;
+            }
+            age++;
+        }
+        LogUtils.getLogger().info("FLEX_CONTACT tick={} v={} ground={} below={} fall={} dy={} gap={} nearest={} age={} cell={}",
+                tick,rig.version(),player.onGround(),player.verticalCollisionBelow,player.fallDistance,
+                player.getDeltaMovement().y,foot == null ? Double.NaN : body.minY-foot.point().y,
+                closest,nearest,foot == null ? "none" : foot.cell().toShortString());
+    }
+
     @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     public static void verifyGrip(ClientTickEvent.Post event) {
         if (!Boolean.getBoolean("witherstorm.showcase")) return;
@@ -43,6 +67,7 @@ public final class RouteHarness {
         var server = mc.getSingleplayerServer();
         if (!Boolean.getBoolean("witherstorm.showcase") || server == null || server.isPublished()
                 || !server.getWorldData().getLevelName().startsWith("Showcase-") || mc.level == null || mc.player == null) return;
+        if (ShowcaseDirector.sampleContact == null) ShowcaseDirector.sampleContact = RouteHarness::contact;
         var view = Replica.get(mc.level);
         if (ShowcaseDirector.tracked != null && view != null && mc.screen == null) {
             var delta = view.grid.map.project(ShowcaseDirector.tracked).subtract(mc.player.getEyePosition());

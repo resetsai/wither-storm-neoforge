@@ -49,6 +49,8 @@ public final class ShowcaseDirector {
     private static boolean walkEast;
     public static Vec3 tracked;
     public static int audit;
+    /** Optional diagnostic installed by the flexible-volume test profile. Run on the server thread. */
+    public static volatile java.util.function.ObjIntConsumer<ServerPlayer> sampleContact;
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
@@ -318,6 +320,8 @@ public final class ShowcaseDirector {
             LOG.info("[showcase] TRACE tick={} forward={} ct={} cx={} cy={} cz={} cg={} climbC={} st={} sx={} sy={} sz={} sg={} climbS={}",
                 sample, forward, clientTime, pos.x, pos.y, pos.z, grounded, climbing,
                 player.serverLevel().getGameTime(), remote.x, remote.y, remote.z, player.onGround(), player.onClimbable());
+            var contact = sampleContact;
+            if (contact != null) contact.accept(player,sample);
         });
     }
 
