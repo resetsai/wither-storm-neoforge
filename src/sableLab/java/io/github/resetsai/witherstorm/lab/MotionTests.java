@@ -45,7 +45,7 @@ import java.util.UUID;
 @GameTestHolder("witherstorm")
 @PrefixGameTestTemplate(false)
 public class MotionTests {
-    private static ServerPlayer player(ServerLevel level) {
+    static ServerPlayer player(ServerLevel level) {
         var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "StormLab"), false);
         var p = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
         new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.SERVERBOUND), p, cookie) {

@@ -1,0 +1,5 @@
+[12:23:51] [Server thread/INFO] [io.gi.re.wi.la.WitherPatternTests$Trial/]: PATTERN_RESULT mode=WORLD gap=0.0 placed=CONSUME spawned=1 remaining=0 offset=0.04999999999999716
+[12:23:51] [Server thread/INFO] [io.gi.re.wi.la.WitherPatternTests$Trial/]: PATTERN_RESULT mode=SINGLE gap=0.0 placed=CONSUME spawned=1 remaining=0 offset=0.05000000000001137
+[12:23:51] [Server thread/INFO] [io.gi.re.wi.la.WitherPatternTests$Trial/]: PATTERN_RESULT mode=SPLIT gap=1.2955306084153026E-5 placed=CONSUME spawned=0 remaining=7 offset=-1.0
+[12:23:52] [Server thread/INFO] [minecraft/GameTestServer]: All 10 required tests passed :)
+BUILD SUCCESSFUL in 16s
