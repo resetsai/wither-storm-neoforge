@@ -24,6 +24,7 @@ def main():
     parser.add_argument("--reach", action="store_true", help="also test one open-loop ArmReach target")
     parser.add_argument("--stress", action="store_true", help="test only eight ArmReach target patterns")
     parser.add_argument("--reject-fold", action="store_true", help="fail on an inverted sample")
+    parser.add_argument("--lanes", action="store_true", help="survey offset cues and resample tight crossings")
     parser.add_argument("--strict", action="store_true", help="fail on either inversion or overlap")
     args = parser.parse_args()
     pkg = "io.github.resetsai.witherstorm.flex"

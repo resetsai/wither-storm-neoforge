@@ -304,6 +304,87 @@ public final class StormArmAudit {
         }
     }
 
+    private record Extreme(double value,String scene,int age,StormFrame frame) {}
+
+    /** Use centerline distance and orientation as rankings. Confirm shortlisted poses on real cells. */
+    private void scanLanes() {
+        // The unposed design remains at its authored stations. A task solver must see
+        // exactly the same base as an observer before overriding the curve.
+        var still=rig.rest();
+        var action=sample(85,new Cue(Beat.PULL,0,2,16,-7,17,251));
+        var base=rig.frame(action);
+        rig.frame(action,(path,points)->{
+            for (int i=0;i<points.length;i++) {
+                if (still.station(path.group(),i).distanceSquared(path.point(i))>1.e-16)
+                    throw new AssertionError("Moved rest pose "+path.group());
+                if (base.station(path.group(),i).distanceSquared(points[i])>1.e-16)
+                    throw new AssertionError("Late or missing steering "+path.group());
+            }
+        });
+        var near=new Extreme[21*21];
+        var turn=new Extreme[21];
+        double maxLengthError=0;
+        int poses=0;
+        int[] hurt={16,17,18,19,20,2,3,4,5,6,7,8,9,1};
+        for (var beat:Beat.values()) for (int j=0;j<(beat==Beat.IDLE?1:48);j++) {
+            var cue=new Cue(beat,j*137,j%3,j%3==0?-12:16,-7,hurt[j%hurt.length],251+j*59);
+            String label=beat.name()+"/"+j;
+            for (int t=0;t<=(beat==Beat.IDLE?3600:duration(beat));t+=8) {
+                var pose=sample(cue.start()+t,cue);
+                var f=rig.frame(pose);
+                poses++;
+                for (var p:spans) {
+                    var path=p.arm.path;
+                    p.a=f.station(p.g,p.k); p.b=f.station(p.g,p.k+1);
+                    double d=p.a.distance(p.b);
+                    if (p.k<path.root()) {
+                        if (p.b.distanceSquared(path.point(p.k+1))>1.e-16)
+                            throw new AssertionError("Moved attachment "+p.g);
+                        continue;
+                    }
+                    double mid=(path.s(p.k)+path.s(p.k+1))*.5;
+                    double w=ArmPath.smooth((mid-path.s(path.root()))/.15);
+                    double expected=path.segment(p.k+1)*(1+w*(pose.bend(p.g,mid).stretch()-1));
+                    maxLengthError=Math.max(maxLengthError,Math.abs(d-expected));
+                    double dot=Math.abs(f.orientation(p.g,p.k).dot(f.orientation(p.g,p.k+1)));
+                    double speed=4*Math.tan(.5*Math.acos(Math.min(1,dot)))*p.radius/d;
+                    if (p.g==20) {
+                        // This arch runs close to the back wall. Check its sampled material in
+                        // every pose. The cross-arm shortlist below is separate.
+                        scene=label; time=t; p.check.clear();
+                        for (var c:p.cells) {
+                            c.project(f,corners); inspect(p,c); narrow(f,p,c);
+                        }
+                    }
+                    if (turn[p.g]==null || speed>turn[p.g].value) turn[p.g]=new Extreme(speed,label,t,f);
+                }
+                for (int i=0;i<spans.size();i++) {
+                    var p=spans.get(i);
+                    for (int k=i+1;k<spans.size();k++) {
+                        var r=spans.get(k);
+                        if (r.g==p.g || p.k<p.arm.path.root() && r.k<r.arm.path.root()) continue;
+                        double radius=p.radius+r.radius;
+                        double bound=1.5*radius+1.1*(p.arm.path.segment(p.k+1)+r.arm.path.segment(r.k+1));
+                        if (p.a.distanceSquared(r.a)>bound*bound) continue;
+                        double ratio=Math.sqrt(Math.max(0,distanceSquared(p,r,u,v)))/radius;
+                        int index=21*p.g+r.g;
+                        if (ratio<1.5 && (near[index]==null || ratio<near[index].value))
+                            near[index]=new Extreme(ratio,label,t,f);
+                    }
+                }
+            }
+        }
+        System.out.printf("LANES poses=%d maxLengthError=%.3g%n",poses,maxLengthError);
+        if (!(maxLengthError<1.e-8)) throw new AssertionError("Steering changed segment length");
+        for (int i=0;i<near.length;i++) if (near[i]!=null) {
+            var e=near[i];
+            System.out.printf("NEAR %d/%d ratio=%.4f worst=%s@%d%n",i/21,i%21,e.value,e.scene,e.age);
+            frame(e.scene,e.age,e.frame);
+        }
+        for (var e:turn) if (e!=null) frame(e.scene,e.age,e.frame);
+    }
+
+
     private void run(boolean quick,boolean ik,boolean stress,boolean rejectFold) {
         for (int t=0;!stress && t<1200;t+=quick?72:22) frame("IDLE",t,rig.frame(sample(t,idle())));
         for (var beat:new Beat[]{Beat.PULL,Beat.SWEEP,Beat.BITE,Beat.HURT,Beat.GUARD,Beat.MOVE}) {
@@ -359,6 +440,8 @@ public final class StormArmAudit {
         boolean stress=Arrays.asList(args).contains("--stress");
         boolean enableIk=stress || Arrays.asList(args).contains("--reach");
         boolean rejectFold=Arrays.asList(args).contains("--reject-fold");
-        new StormArmAudit(rig,quick?10:32,strict).run(quick,enableIk,stress,rejectFold);
+        var audit=new StormArmAudit(rig,quick?10:32,strict);
+        if (Arrays.asList(args).contains("--lanes")) audit.scanLanes();
+        audit.run(quick,enableIk,stress,rejectFold);
     }
 }

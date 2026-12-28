@@ -85,6 +85,7 @@ public final class StormFrame {
             next[i].set(next[i-1]).add(step);
             rolls[i]=Math.toRadians(bend.roll()*onset*.26);
         }
+        if (action!=null) ArmLanes.guide(a,next);
         if (control!=null) control.solve(a,next);
         var previous=new Quaterniond();
         Vector3d oldT=null,newT=null;
