@@ -92,7 +92,7 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
 - [ ] **M6.2 攻击与地形**　分别验证牵引、近身扫击、远程打击。射线有起点、遮挡和射程，接触有实际作用范围。允许从批准的地形中移走真实方块。范围、速率、总量、停用和服务器权限可核查。不跨未加载区块，不擅自吞入容器或破坏受保护建筑。
   - [单头实轴](docs/flex-storm-aim.md)、[真实触点](docs/flex-storm-contact.md)和[物料收据](docs/flex-stage-supply.md)分别验收。排练不授予拆取权限。
 - [ ] **M6.2a 局部战损**　依[决策 009](docs/decisions/0009-local-damage.md)，无全身生命实体、总血条、攻击靶子或怪物模组专用适配。不把攻击或命中转换为采掘。遵守原版模式、持物 `canAttackBlock`、方块与事件规则。只有真实原格被授权实际破坏才按局部缺损队列修复，保留玻璃衬里、机器与原始材料身份。已验证[有限原格窗口](docs/flex-storm-edits.md)，全体积常规采掘和缺口修复待完成。
-  - [27 发原版 TNT](docs/flex-explosion-test.md)和[36 场投射物、爆炸对照](docs/flex-explosion-projectiles.md)已区分原稿格与主世界投影。原稿自然损伤的增量显示、重载和修补仍需实测。
+  - [27 发原版 TNT](docs/flex-explosion-test.md)和[36 场投射物、爆炸对照](docs/flex-explosion-projectiles.md)已区分原稿格与主世界投影。1∶1 下颌的[真实爆坑与冷重载](docs/flex-storm-scars.md)已验证。原稿维正常点燃 TNT 后，100 格海晶灯被破坏，主世界隐藏旧面 106 个，露出新面 172 个。冷启动后重新加载同一区域，伤口、漏斗与木桶对账一致。实测复原用原版授权命令，按原料自愈与全身推广仍未验收。
 - [ ] **M6.3 吸附与修复**　真实材料离开来源、可见地靠近结构，[完整体出场](docs/decisions/0005-full-size-intake.md)，持续吸引、优先修补、余料带 NBT 入仓。环流按远景 A、近身 D、卷起 C 组合实现，远近可辨认的大块必须共用唯一真实来源。真缺口会改变碰撞和能力。空手不能自愈。停机和重开都不复制材料、不封玩家通道、不改机器地址。验证多处战损、再受击、人工填补、断开和接回。
 - [ ] **M6.3a 同化与采集**　[决策 004](docs/decisions/0004-assimilation.md)要求材料落格后外观为完整风暴方块，原 ID、状态和安全 NBT 保留。验证精准采集取回，普通拆取只掉风暴方块且销毁内容。拒绝、撤销、断线和旧档不误清空玩家容器。
 - [ ] **M6.3b 可见性与性能**　比较封闭内腔、打洞、玻璃衬里与走入内部。按真实送绘面数、帧时间、服务器每刻耗时、流量和内存检查近景、远景及多人。验证避免整卷扫描和重复计算，保持设备、支撑和交互语义。
@@ -101,7 +101,8 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
   - [身体重心与反作用](docs/flex-storm-body.md)、[十三臂根部](docs/flex-root-motion.md)和[下颌与牙缝](docs/flex-storm-teeth.md)已进入同一动作时钟。
 - [ ] **M6.4b 后续任务算法**　按[决策 008](docs/decisions/0008-motion-and-reach.md)保留重叠攻击范围与共享目标。分别验收调度、动态防交错、真实碰撞响应和物料归属。待机避让限于表演。
 - [ ] **M6.5 全尺寸集成**　目标约 3,000 格为整体静态总高。接入经授权的模型数据、区域和锚点。先测稀疏索引和按需加载，再验真实空腔、局部细节、远景、行为、分区联动、多玩家和故障恢复。保留 M5.2 的停止扩张条件，不能从高度试验柱推断全尺寸可用。
-  - 已验证[原稿维度](docs/flex-original-world.md)、[实际尺寸](docs/flex-storm-scale.md)、[空间查询](docs/flex-storm-spatial.md)和[区块与性能基线](docs/flex-render-cost.md)。[变形页视锥剔除](docs/flex-storm-frustum.md)已完成首轮几何验证。按[决策 010](docs/decisions/0010-pack-lighting.md)继续验收投射真实阴影、接受包内受光及[牵引光线](docs/flex-storm-light.md)局部补光。关闭光影包不改原版受光，始终不接管天空、雾、天气和用户配置。Sodium 与 Iris 用最新版 1.21.1 兼容组合做近景、远裁剪、深度与开关包对照。
+  - 已验证[原稿维度](docs/flex-original-world.md)、[实际尺寸](docs/flex-storm-scale.md)、[空间查询](docs/flex-storm-spatial.md)和[区块与性能基线](docs/flex-render-cost.md)。[变形页视锥剔除](docs/flex-storm-frustum.md)已完成首轮几何验证。已验证[静止下颌切片](docs/flex-storm-scars.md)中走进爆坑、补回后重新挡路及失去原格确认后取消支撑。极端卡顿有纠正，活动颌连续丢帧仍能脱落。全身动态承载、跨切片、多人和未知形状须另验。
+  - 按[决策 010](docs/decisions/0010-pack-lighting.md)，已在实验光影包与 MakeUp 9.6b 上验证[地面、屋顶及穿孔投影](docs/flex-storm-shadow.md)，继续验收运动轮廓、包内受光及[牵引光线](docs/flex-storm-light.md)局部补光。关闭光影包不改原版受光，始终不接管天空、雾、天气和用户配置。Sodium 与 Iris 用最新版 1.21.1 兼容组合做近景、远裁剪、深度与开关包对照。
 
 ## 交接规则
 
