@@ -33,6 +33,7 @@ def main():
     folder = Path("java", *pkg.split("."))
     with tempfile.TemporaryDirectory(prefix="storm-score-") as out:
         subprocess.run(["javac", "--release", "21", "-Xlint:all", "-d", out,
+                        "-sourcepath", src / "flex" / "java",
                         src / "flex" / folder / "StormScore.java",
                         src / "flex" / folder / "ArmChoreography.java",
                         src / "flexTests" / folder / "StormScoreTests.java"], check=True)

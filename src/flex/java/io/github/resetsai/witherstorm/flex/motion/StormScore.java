@@ -122,62 +122,22 @@ public final class StormScore {
             int lane=cue.beat==Beat.HURT ? side(cue.affected) : cue.lead-1;
             hand=lane!=0 ? lane : Math.abs(cue.yaw)>1 ? Math.signum(cue.yaw) : (cue.seed&1)==0 ? -1 : 1;
             accent=.90+.10*((cue.seed>>>1)&255)/255.;
-            // The body floats continuously, even between two cues with unrelated seeds.
-            double x=26*wave(clock,317,0)+8*wave(clock,151,1.9);
-            double y=39*wave(clock,211,.8)+12*wave(clock,317,2.4);
-            double z=19*wave(clock,227,1.2)+6*wave(clock,139,.3);
-            double a=1.38*wave(clock,317,.56)+.48*wave(clock,163,2.2);
-            double b=1.07*wave(clock,211,-.3)+.37*wave(clock,229,1.5);
-            double r=-1.42*wave(clock,317,-.4)+.38*wave(clock,191,1.2);
-            switch (cue.beat) {
-                case SEARCH -> {
-                    double turn=arc(t,5,62,69,117)-.78*arc(t,80,140,155,218);
-                    x+=43*hand*turn; a+=4.2*hand*turn; r-=2.55*hand*turn;
-                    b-=2.25*arc(t,21,81,119,198);
-                }
-                case PULL -> {
-                    // Advance before the brightest interval. Hold the optical platform still
-                    // while the branches continue to pull, then let its weight settle backwards.
-                    double draw=arc(t,0,23,24,51), steady=arc(t,19,49,130,161), haul=arc(t,129,157,158,184);
-                    x=mix(x-9*hand*haul,4*hand+.72*wave(t,97,.2),steady);
-                    y=mix(y+16*draw+18*haul,-8+1.3*wave(t,127,1),steady);
-                    z=mix(z-31*draw-15*haul,39+2.1*wave(t,149,2),steady);
-                    a=(a-.57*hand*draw)*(1-steady); b=(b+1.05*draw+.74*haul)*(1-steady);
-                    r=(r-.68*hand*draw)*(1-steady);
-                }
-                case SWEEP -> {
-                    double turn=-arc(t,0,61,73,141)+arc(t,90,160,169,222);
-                    x+=hand*82*turn; a+=hand*6.6*turn; r-=hand*3.84*turn;
-                    y-=46*arc(t,62,115,126,180); z+=79*arc(t,48,105,143,206);
-                }
-                case BITE -> {
-                    double cock=arc(t,0,32,34,65), snap=arc(t,33,67,70,111);
-                    y+=28*cock-43*snap; z+=-52*cock+109*snap;
-                    b+=2.05*cock-2.65*snap; r+=hand*(.96*cock-1.51*snap);
-                    a+=hand*1.72*snap;
-                }
-                case HURT -> {
-                    double jolt=arc(t,0,23,26,65)-.39*arc(t,38,77,80,120);
-                    x-=hand*35*jolt; y-=25*jolt; z-=43*jolt;
-                    a-=hand*1.45*jolt; b+=1.5*jolt; r+=hand*2.1*jolt;
-                }
-                case GUARD -> {
-                    double brace=arc(t,3,44,100,158);
-                    y-=27*brace; z-=19*brace; b-=1.4*brace; r+=hand*.73*brace;
-                }
-                case MOVE -> {
-                    double shift=arc(t,0,85,146,244), coast=arc(t,103,169,178,236);
-                    double turn=Math.clamp(cue.yaw/18.,-1,1);
-                    x+=turn*116*shift; y+=64*shift-48*coast; z+=191*shift;
-                    a+=turn*6.35*shift; b+=-3.1*shift+2.6*coast; r-=turn*4.3*shift;
-                }
-                default -> { }
-            }
-            dx=x; dy=y; dz=z; yaw=a; pitch=b; roll=r;
+            var body=StormBody.sample(clock,cue,hand,accent);
+            dx=body.dx(); dy=body.dy(); dz=body.dz();
+            yaw=body.yaw(); pitch=body.pitch(); roll=body.roll();
             for (int i=0;i<3;i++) heads[i]=perform(i);
         }
 
         public double clock() { return clock; }
+        /** The envelope can bridge actions even though the old attack authority ends immediately. */
+        public StormRhythm rhythm() {
+            if (before==null) return StormRhythm.sample(clock,cue);
+            var x=before.rhythm();
+            var y=after.rhythm();
+            double u=ease(blend/22);
+            return new StormRhythm(mix(x.notice(),y.notice(),u),mix(x.wind(),y.wind(),u),
+                    mix(x.strike(),y.strike(),u),mix(x.settle(),y.settle(),u),x.glance(),x.nod());
+        }
         public double dx() { return dx; }
         public double dy() { return dy; }
         public double dz() { return dz; }
@@ -270,7 +230,7 @@ public final class StormScore {
                     r+=strength*hand*(7*shock-3*rebound);
                     jaw=mix(jaw,.76,strength*shock);
                     jaw=mix(jaw,.034,rebound);
-                    eye*=1-.85*shock;
+                    eye*=local ? 1-arc(j,0,9,47,105) : 1-.44*shock;
                 }
                 case GUARD -> {
                     double close=arc(t,0,39,86,142);
