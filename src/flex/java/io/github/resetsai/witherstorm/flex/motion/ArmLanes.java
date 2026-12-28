@@ -16,19 +16,22 @@ final class ArmLanes {
                 double diagonal=Math.sqrt(.5);
                 curve(path,points,-diagonal,diagonal,0,.24,.71,-204,135);
             }
-            case 5 -> curve(path,points,0,0,1,.43,.83,-233,110);
-            case 6 -> curve(path,points,0,.36,Math.sqrt(1-.36*.36),.37,.87,-342,125);
+            case 5 -> curve(path,points,0,0,1,.395,.805,-257,113);
+            case 6 -> {
+                curve(path,points,0,.36,Math.sqrt(1-.36*.36),.37,.87,-342,125);
+                curve(path,points,-.28,.28,Math.sqrt(1-2*.28*.28),.39,.79,30,95);
+            }
             case 7 -> {
                 // Both banks matter on this central arm. Start turning away earlier
                 // on the east side while retaining its socket motion.
-                curve(path,points,1,0,0,.185,.60,134,124);
+                curve(path,points,1,0,0,.185,.60,119,124);
                 curve(path,points,-1,0,0,.24,.68,182,140);
             }
             case 8 -> curve(path,points,-.80,0,.60,.38,.91,-692,105);
             case 9 -> {
                 curve(path,points,0,.55,Math.sqrt(1-.55*.55),.19,.5,-205,105);
                 double normal=1/Math.sqrt(1+.5*.5+.45*.45);
-                curve(path,points,.5*normal,normal,.45*normal,.29,.80,-345,137);
+                curve(path,points,.5*normal,normal,.45*normal,.29,.80,-394,137);
             }
             default -> {}
         }

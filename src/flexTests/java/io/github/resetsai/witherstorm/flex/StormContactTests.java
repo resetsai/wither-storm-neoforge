@@ -39,13 +39,16 @@ public final class StormContactTests {
     public static void stableRealMaterial(GameTestHelper h) {
         var model=StormAssets.load().join();
         var volume=model.design().volume();
-        var origin=new Vec3(21.3,-1.7,-250.125);
+        var reference=new Vec3(21.3,-1.7,-250.125);
         var before=idle(model,157);
         var after=idle(model,158);
         var next=idle(model,159);
         int materials=0,segments=0;
         for (var arm:model.arms()) for (int scale:new int[]{1,4,32,128}) {
             int g=arm.group();
+            // The full-size giants can be thousands of blocks above or below the hub.
+            // Center this geometry fixture on the material under test, within the trace bounds.
+            var origin=reference.subtract(StormContact.tip(after,Vec3.ZERO,scale,g));
             var center=StormContact.tip(after,origin,scale,g);
             var contact=new StormContact(before,origin,scale,g,new AABB(BlockPos.containing(center)));
             var first=contact.paths(before,after);
@@ -53,7 +56,7 @@ public final class StormContactTests {
             var sources=contact.sources();
             var held=contact.paths(before,before);
             h.assertTrue(held.size()==sources.size() && held.stream().allMatch(lane->lane.size()==1
-                    && lane.getFirst().from().equals(lane.getFirst().to())),"Spurious motion while held");
+                    && lane.getFirst().from().equals(lane.getFirst().to())),"Invalid held pose "+g+"/"+scale);
             h.assertTrue(!first.isEmpty() && first.size()==sources.size() && second.size()==sources.size()
                     && new HashSet<>(sources).size()==sources.size(),"Missing or duplicate material "+g);
             h.assertTrue(contact.grip(after).equals(center) && first.getFirst().getLast().to().equals(center),
@@ -81,6 +84,7 @@ public final class StormContactTests {
             segments+=count;
         }
         // An authorized box around a mid-arm marker must also acquire material there.
+        var origin=reference;
         var markers=volume.groups().get(2).path();
         var marker=markers.get(markers.size()/2);
         var middle=diagonal(before,new BlockPos(marker.x(),marker.y(),marker.z()),origin,32);
@@ -134,7 +138,7 @@ public final class StormContactTests {
                 var model=StormAssets.load().join();
                 world.setBlockAndUpdate(source,Blocks.GRANITE.defaultBlockState());
                 for (int offset=0;offset<440;offset++) {
-                    int i=(144+offset)%440;
+                    int i=(270+offset)%440;
                     var a=idle(model,i);
                     var b=idle(model,i+1);
                     var x=StormContact.tip(a,Vec3.ZERO,3,2);
