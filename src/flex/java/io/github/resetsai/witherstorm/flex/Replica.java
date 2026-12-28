@@ -10,7 +10,6 @@ final class Replica {
     final Level world;
     final UUID id;
     final long version, revision, received;
-    final PoseSample pose, prior;
     final ProjectedGrid grid;
     final ProjectedGrid previous;
 
@@ -20,13 +19,11 @@ final class Replica {
         version = packet.version();
         revision = packet.revision();
         received = world.getGameTime();
-        pose = packet.pose();
         boolean continuous = before != null && version == before.version+1;
-        prior = continuous ? before.pose : pose;
         var cells = before == null ? null : before.grid.cells;
         // A periodic full baseline must not force a static model rebuild.
         if (before == null || revision != before.revision) cells = packet.apply(cells);
-        grid = new ProjectedGrid(cells, Lattice.accept(null, Lattice.workshop(pose)));
+        grid = new ProjectedGrid(cells, Lattice.accept(null, Lattice.workshop(packet.pose())));
         previous = continuous ? before.grid : grid;
     }
 
@@ -61,7 +58,6 @@ final class Replica {
     }
 
     Lattice renderMap(double partial) {
-        if (pose == prior) return grid.map;
-        return Lattice.accept(grid.map, Lattice.workshop(prior.interpolate(pose,partial)));
+        return previous.map.between(grid.map,partial);
     }
 }

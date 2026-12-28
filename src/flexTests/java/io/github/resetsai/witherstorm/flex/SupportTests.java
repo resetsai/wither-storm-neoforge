@@ -67,4 +67,25 @@ public final class SupportTests {
         LogUtils.getLogger().info("FLEX_SWEEP_OK steps=80 wall=5.2 ceiling=1.2 hole=fall carry={} maxStep={} drift={}",shift,maxStep,error);
         h.succeed();
     }
+
+    @GameTest(template = "joint")
+    public static void obstacleBetweenSafeEnds(GameTestHelper h) {
+        var old = scene(0,0,0,false);
+        var next = scene(0,0,2.4,false);
+        var wall = new AABB(.25,1.1,6.2,.75,2,6.4);
+        // Use a single narrow upright: both end poses are clear of the obstacle.
+        var one = CellGrid.of(Workshop.MIN,Workshop.MAX, p -> (p.equals(new BlockPos(0,1,5))
+                ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        var a = new ProjectedGrid(one,old.map);
+        var b = new ProjectedGrid(one,next.map);
+        h.assertTrue(!new SurfaceMotion(a).intersects(wall) && !new SurfaceMotion(b).intersects(wall),
+                "endpoints must be clear");
+        h.assertTrue(SweepGuard.hits(a,b,wall,Vec3.ZERO),"missed body crossing between frames");
+        h.assertTrue(!SweepGuard.hits(a,b,wall,new Vec3(0,0,2.4)),"co-moving target blocked");
+        h.assertTrue(!SweepGuard.hits(a,b,wall.move(1,0,0),Vec3.ZERO),"obstacle outside sweep");
+        h.assertTrue(a.map.safeTo(b.map),"translation rejected");
+        h.assertTrue(!scene(-32,0,0,false).map.safeTo(scene(32,0,0,false).map),"unsafe shortcut");
+        LogUtils.getLogger().info("FLEX_CONTINUOUS_OK endpoints=clear between=blocked coMotion=clear shortcut=blocked");
+        h.succeed();
+    }
 }

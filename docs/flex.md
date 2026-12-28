@@ -127,3 +127,15 @@ cp docs/flex-proof.txt run/flex-showcase/director.txt
 | ![出发](media/support/ridestart.jpg) | ![向右](media/support/rideright.jpg) | ![向左](media/support/rideleft.jpg) | ![复位](media/support/rideend.jpg) | ![下方](media/support/footunder.jpg) |
 
 初始对照从 Y≈100 掉到地形 Y=69。加入碰撞后首轮碰到微倾梯面的格边，卡在 Y≈100.2。单纯取脚下最高角作水平锚点也使回程横向漂移约 0.45 格。以上复现采用修正后的实现。数值只代表该场景。当前对物品与经验球提供静态碰撞，尚未验证它们能随平台全程移动。
+
+## M2.4 · 连续避障
+
+每个相邻姿态之间，客户端线性插值共享顶点。服务端检查同一轨迹。设一个四面体在两个时刻的梯度为 A 和 B。中间梯度为 `(1−t)A+tB`。端点最大主伸长已受控，矩阵范数的凸性给出中间上界。下界检查额外要求 `(AᵀB+BᵀA)/2−0.8²I` 正定，加上两个已检查的端点，这三项按 `(1−t)², 2t(1−t), t²` 非负加权，足以保证全程的主伸长下界。两个端点还要在同一参考系下对称部分正定。因此全程共面边界仍相接，整个凸逻辑体积都保持一一对应。这会保守拒绝部分可行动作。
+
+[SweepGuard](../src/flex/java/io/github/resetsai/witherstorm/flex/SweepGuard.java) 先验地形、边界和区块，再验玩家。对平移包围盒使用相对运动。三角面上任意点的位移是三个顶点位移的凸组合，在各轴上均有界。用该界扩张障碍盒并裁剪三角面，不能证明分离时递归二分，达到深度上限仍不确定就拒绝。乘员要同时满足身体相对接触和沿平台位移方向的主世界净空。阻挡时只更新实际材料，保留上一次可用姿态并在存档中记录。解除后每步最多移动 0.22 格，继续逐步检测。
+
+[实机脚本](flex-guard.txt)在预定路线放黑曜石，又由悬停的创造玩家占位，分别阻止了侧移。两次移开后均可恢复，最后改用生存玩家站在平台上平移、弯曲、俯仰和复位。[实测记录](flex-guard-results.txt)中有两个独立的 `FLEX_BLOCKED` 和 `FLEX_CLEAR`。开发者可从 `/flex status` 看到当前阻挡原因。普通生物、车辆、其他模组动态碰撞体和高延迟联机没有覆盖。旁观模式不参与支撑或避障。
+
+| 地形挡住 | 拆除后 | 玩家占位 | 离开后 |
+| --- | --- | --- | --- |
+| ![障碍](media/guard/guardterrain.jpg) | ![继续](media/guard/guardclear.jpg) | ![站在墙前](media/guard/guardperson.jpg) | ![让路](media/guard/guardfree.jpg) |

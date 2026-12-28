@@ -29,7 +29,9 @@ final class FlexRig extends SavedData {
     private double angle, inclination, offset;
     private GridLease lease;
     private SableMotor motor;
-    private PoseSample pose;
+    private PoseSample pose, lastSafe;
+    private String obstacle;
+    private int blockedTicks;
     private ProjectedGrid projected;
     final java.util.Deque<ProjectedGrid> recent = new java.util.ArrayDeque<>();
     private long revision;
@@ -73,6 +75,11 @@ final class FlexRig extends SavedData {
         rig.angle = Mth.clamp(tag.getDouble("Angle"), -32, 32);
         rig.inclination = Mth.clamp(tag.getDouble("Inclination"), -14, 14);
         rig.offset = Mth.clamp(tag.getDouble("Offset"), -3, 3);
+        if (tag.contains("SafePose")) {
+            rig.lastSafe = PoseSample.read(tag.getCompound("SafePose"));
+            if (rig.lastSafe.start().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(rig.anchor)) > 64
+                    || !Lattice.workshop(rig.lastSafe).safe()) throw new IllegalArgumentException("Invalid stored reference pose");
+        }
         if (!rig.installed || !Double.isFinite(rig.angle + rig.inclination + rig.offset)) {
             rig.sleeping = true;
             rig.error = "未完成装配或存储异常，保留原始区块";
@@ -95,6 +102,7 @@ final class FlexRig extends SavedData {
         tag.putDouble("Angle", angle);
         tag.putDouble("Inclination", inclination);
         tag.putDouble("Offset", offset);
+        if (lastSafe != null) tag.put("SafePose",lastSafe.save());
         return tag;
     }
 
@@ -108,9 +116,12 @@ final class FlexRig extends SavedData {
     boolean active() { return !sleeping && projected != null && motor != null && lease != null; }
     boolean ownsResources() { return lease != null || motor != null; }
     Object activation() { return lease; }
+    String obstacle() { return obstacle; }
 
     void setTarget(String action, int n) {
         if (!active()) throw new IllegalStateException("当前结构尚未就绪或已休眠");
+        obstacle = null;
+        blockedTicks = 0;
         switch (action) {
             case "bend" -> bend = Mth.clamp(n, -32, 32);
             case "pitch" -> pitch = Mth.clamp(n, -14, 14);
@@ -188,16 +199,36 @@ final class FlexRig extends SavedData {
         offset += Mth.clamp(shift - offset, -.05, .05);
         var proposed = motor.advance(angle, inclination, offset, 1);
         var candidate = Lattice.workshop(proposed);
-        var accepted = Lattice.accept(projected == null ? null : projected.map, candidate);
-        if (accepted == candidate) pose = proposed;
-        else {
-            // Return to the neutral pose gradually. Never send or use the rejected map.
-            bend = pitch = 0;
-        }
         var previous = projected == null ? null : projected.cells;
         var current = CellGrid.capture(grid, origin, previous);
         if (current != previous) revision++;
-        projected = new ProjectedGrid(current, accepted);
+        var from = previous == current ? projected : lastSafe == null ? null
+                : new ProjectedGrid(current,Lattice.workshop(lastSafe));
+        if (from == null) Lattice.accept(null,candidate);
+        else {
+            // A motor can run ahead during a blockage. Consume the backlog in bounded, tested steps.
+            for (int i = 0; i < 10 && !from.map.withinStep(candidate,.22); i++) {
+                proposed = lastSafe.interpolate(proposed,.5);
+                candidate = Lattice.workshop(proposed);
+            }
+        }
+        var next = new ProjectedGrid(current,candidate);
+        String denied = from == null ? null : SweepGuard.obstacle(world,from,next);
+        if (denied == null) {
+            projected = next;
+            pose = lastSafe = proposed;
+            if (obstacle != null) LogUtils.getLogger().info("FLEX_CLEAR id={} v={}",id,version);
+            obstacle = null;
+            blockedTicks = 0;
+        } else {
+            // Keep the accepted geometry, even across a sleep or restart. The motor can retreat or wait.
+            if (obstacle == null) LogUtils.getLogger().info("FLEX_BLOCKED id={} v={} reason={} at={}",
+                    id,version,denied,lastSafe.start());
+            obstacle = denied;
+            projected = from;
+            pose = lastSafe;
+            if (++blockedTicks == 4 && denied.equals("形变预算")) bend = pitch = 0;
+        }
         if (previous != current) recent.clear();
         recent.addFirst(projected);
         if (recent.size() > 4) recent.removeLast();
@@ -216,6 +247,7 @@ final class FlexRig extends SavedData {
     String status() {
         return String.format(Locale.ROOT, "%s · 工作区 %s · v%d · %s · %d 张票 · 实测偏航 %.2f°",
                 id, origin.toShortString(), version, error != null ? error : active() ? "运行" : sleeping ? "休眠" : "等待区块",
-                lease == null ? 0 : lease.size(), pose != null ? pose.yaw() : 0.0);
+                lease == null ? 0 : lease.size(), pose != null ? pose.yaw() : 0.0)
+                + (obstacle == null ? "" : " · 受阻 " + obstacle);
     }
 }

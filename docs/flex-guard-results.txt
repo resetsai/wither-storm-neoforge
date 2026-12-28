@@ -1,0 +1,55 @@
+MC 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 / JDK 21 / 集成服 / flex-guard.txt
+[showcase] 4 cam 19 9 18 6 2 3
+[showcase] 6 /flex build 80 99 160
+FLEX_WAKE id=64f92961-83ac-48b6-82aa-a27b17415fcc origin=12, 110, 0 pose=0 tickets=2 wait=22
+[showcase] 8 cam 14.5 6.4 13 8 2 6
+[showcase] 9 /setblock 88 101 167 obsidian
+[showcase] 10 /flex shift 3
+FLEX_BLOCKED id=64f92961-83ac-48b6-82aa-a27b17415fcc v=122 reason=地形 88, 101, 167 at=(80.00001117309932, 99.50068121761086, 163.94656529530866)
+[showcase] 12 /flex status
+[showcase] 13 shot guardterrain
+[showcase] 14 /setblock 88 101 167 air
+FLEX_CLEAR id=64f92961-83ac-48b6-82aa-a27b17415fcc v=198
+[showcase] 16 /flex status
+[showcase] 17 shot guardclear
+[showcase] 18 /flex shift 0
+[showcase] 20 cam 8.5 3.48 7.6 8.5 2 5
+[showcase] 21 trace on
+[showcase] TRACE tick=0 forward=false ct=588 cx=88.5 cy=100.85999999523163 cz=167.6 cg=false climbC=false st=589 sx=88.5 sy=100.85999999523163 sz=167.6 sg=false climbS=false
+[showcase] 23 /flex shift 3
+[showcase] TRACE tick=28 forward=false ct=617 cx=88.5 cy=100.85999999523163 cz=167.6 cg=false climbC=false st=617 sx=88.5 sy=100.85999999523163 sz=167.6 sg=false climbS=false
+FLEX_BLOCKED id=64f92961-83ac-48b6-82aa-a27b17415fcc v=406 reason=玩家占用 at=(80.00001117817901, 99.50068064748518, 164.24656548114612)
+[showcase] TRACE tick=44 forward=false ct=633 cx=88.5 cy=100.85999999523163 cz=167.6 cg=false climbC=false st=633 sx=88.5 sy=100.85999999523163 sz=167.6 sg=false climbS=false
+[showcase] TRACE tick=80 forward=false ct=668 cx=88.5 cy=100.85999999523163 cz=167.6 cg=false climbC=false st=669 sx=88.5 sy=100.85999999523163 sz=167.6 sg=false climbS=false
+[showcase] 25 /flex status
+[showcase] 26 shot guardperson
+[showcase] INSPECT at=(88.5, 100.85999999523163, 167.6) pos=88, 101, 167 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv=
+[showcase] 28 trace off
+[showcase] 29 cam 14.5 6.4 13 8 2 6
+FLEX_CLEAR id=64f92961-83ac-48b6-82aa-a27b17415fcc v=476
+[showcase] 31 /flex status
+[showcase] 32 shot guardfree
+[showcase] 33 /flex shift 0
+[showcase] 35 feet 90.5 100.15 162.8 90 12
+[showcase] 37 trace on
+[showcase] TRACE tick=0 forward=false ct=874 cx=90.49999988009775 cy=99.99659617164203 cz=162.79999560015005 cg=true climbC=false st=874 sx=90.5 sy=99.99659532195616 sz=162.8 sg=true climbS=false
+[showcase] TRACE tick=28 forward=false ct=902 cx=90.50000044678269 cy=99.99659238824344 cz=162.80001349009387 cg=true climbC=false st=902 sx=90.50000015845355 sy=99.99659131847031 sz=162.7999953369594 sg=true climbS=false
+[showcase] 39 /flex shift 2
+[showcase] TRACE tick=44 forward=false ct=918 cx=90.5004726650317 cy=99.99660101975843 cz=163.26792378568985 cg=true climbC=false st=918 sx=90.5004726650317 sy=99.99660101975843 sz=163.26792378568985 sg=true climbS=false
+[showcase] TRACE tick=80 forward=false ct=953 cx=90.49999774520715 cy=99.99659372989042 cz=164.79990917785602 cg=true climbC=false st=954 sx=90.49999774520715 sy=99.99659372989042 sz=164.79990917785602 sg=true climbS=false
+[showcase] 41 /flex bend -24
+[showcase] TRACE tick=120 forward=false ct=994 cx=90.47419178780783 cy=99.99640165706691 cz=165.7811028590353 cg=true climbC=false st=994 sx=90.47419178780783 sy=99.99640165706691 sz=165.7811028590353 sg=true climbS=false
+[showcase] TRACE tick=144 forward=false ct=1018 cx=90.33332594448488 cy=99.9953823495061 cz=166.71936285869182 cg=true climbC=false st=1018 sx=90.33333868727738 sy=99.99537993573277 sz=166.71930222017554 sg=true climbS=false
+[showcase] 43 /flex pitch 5
+[showcase] TRACE tick=196 forward=false ct=1069 cx=90.2870612992122 cy=100.42310226533168 cz=166.70667573946088 cg=true climbC=false st=1070 sx=90.28705166583129 sy=100.42318836645406 sz=166.70667523837028 sg=true climbS=false
+[showcase] 45 /flex status
+[showcase] TRACE tick=220 forward=false ct=1094 cx=90.28706130555472 cy=100.42310717667756 cz=166.70667381931926 cg=true climbC=false st=1094 sx=90.28706126497545 sy=100.42310955795298 sz=166.70667284201053 sg=true climbS=false
+[showcase] 46 /flex bend 0
+[showcase] 47 /flex shift 0
+[showcase] 48 /flex pitch 0
+[showcase] TRACE tick=268 forward=false ct=1142 cx=90.4994945595987 cy=99.99658361363855 cz=162.7820519321805 cg=true climbC=false st=1142 sx=90.4994945595987 sy=99.99658361363855 sz=162.7820519321805 sg=true climbS=false
+[showcase] 50 /flex status
+[showcase] 51 trace off
+[showcase] INSPECT at=(90.50000419410502, 99.99658671750238, 162.799993452245) pos=80, 99, 160 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv=
+FLEX_RELEASE id=64f92961-83ac-48b6-82aa-a27b17415fcc pose=971 ticketsRemoved=2 handles=0
+BUILD SUCCESSFUL in 1m 28s

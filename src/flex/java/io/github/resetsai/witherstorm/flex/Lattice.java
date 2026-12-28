@@ -16,6 +16,8 @@ final class Lattice {
     private static final double MIN_SQUARED = .8 * .8, MAX_SQUARED = 1.2 * 1.2;
     private final int first;
     private final Vec3[] center, up, side;
+    private final BlockPos low, high;
+    private final Quaterniondc reference;
     private final double y0, z0;
     private boolean safe = true;
     private double minDet = Double.POSITIVE_INFINITY;
@@ -31,6 +33,9 @@ final class Lattice {
     }
 
     Lattice(PoseSample pose, int length, double y0, double z0, BlockPos low, BlockPos high) {
+        this.low = low.immutable();
+        this.high = high.immutable();
+        reference = pose.base();
         this.y0 = y0;
         this.z0 = z0;
         first = low.getX() - 1;
@@ -65,6 +70,71 @@ final class Lattice {
         for (int i = -first; i < n-1; i++) center[i+1] = center[i].add(steps[i]);
         for (int i = -first; i > 0; i--) center[i-1] = center[i].subtract(steps[i-1]);
         checkVolume(low, high, pose.base());
+    }
+
+    /** Interpolate the actual shared vertices. This is the path checked by safeTo and SweepGuard. */
+    private Lattice(Lattice a, Lattice b, double t) {
+        first = a.first;
+        low = a.low;
+        high = a.high;
+        reference = a.reference;
+        y0 = a.y0;
+        z0 = a.z0;
+        center = new Vec3[a.center.length];
+        up = new Vec3[a.up.length];
+        side = new Vec3[a.side.length];
+        for (int i = 0; i < center.length; i++) {
+            center[i] = a.center[i].lerp(b.center[i],t);
+            up[i] = a.up[i].lerp(b.up[i],t);
+            side[i] = a.side[i].lerp(b.side[i],t);
+        }
+    }
+
+    Lattice between(Lattice other, double t) {
+        if (t <= 0) return this;
+        if (t >= 1 || this == other) return other;
+        return new Lattice(this,other,t);
+    }
+
+    boolean withinStep(Lattice other, double limit) {
+        // On each integer X plane displacement is affine. The norm is largest at a corner.
+        for (int i = low.getX()-first; i <= high.getX()+1-first; i++) {
+            for (int y : new int[]{low.getY(),high.getY()+1}) for (int z : new int[]{low.getZ(),high.getZ()+1}) {
+                if (vertex(i,y,z).distanceToSqr(other.vertex(i,y,z)) > limit*limit) return false;
+            }
+        }
+        return true;
+    }
+
+    /** For J(t)=(1-t)A+tB, the three Bernstein coefficients of J^T J must all exceed .8^2 I.
+     * The endpoint coefficients and upper norm bound were already tested. Certify the mixed one.
+     * Positive symmetric parts in one common frame also remain positive by convexity. */
+    boolean safeTo(Lattice other) {
+        if (!safe || !other.safe || !low.equals(other.low) || !high.equals(other.high)
+                || y0 != other.y0 || z0 != other.z0) return false;
+        if (this == other) return true;
+        var ex = axis(reference,1,0,0);
+        var ey = axis(reference,0,1,0);
+        var ez = axis(reference,0,0,1);
+        for (int i = low.getX()-first; i <= high.getX()-first; i++) {
+            for (int a = 0; a <= 1; a++) for (int b = 0; b <= 1; b++) {
+                var ay = up[i+1-a];
+                var az = side[i+1-b];
+                var by = other.up[i+1-a];
+                var bz = other.side[i+1-b];
+                double yy = ay.dot(by)-MIN_SQUARED, zz = az.dot(bz)-MIN_SQUARED;
+                double yz = .5*(ay.dot(bz)+az.dot(by));
+                for (int y = low.getY(); y <= high.getY(); y++) for (int z = low.getZ(); z <= high.getZ(); z++) {
+                    Vec3 ax = vertex(i+1,y+a,z+b).subtract(vertex(i,y+a,z+b));
+                    Vec3 bx = other.vertex(i+1,y+a,z+b).subtract(other.vertex(i,y+a,z+b));
+                    if (!positive(ax.dot(bx)-MIN_SQUARED,yy,zz,
+                            (ax.dot(by)+ay.dot(bx))*.5,(ax.dot(bz)+az.dot(bx))*.5,yz)
+                            || !positive(ex.dot(bx),ey.dot(by),ez.dot(bz),(ex.dot(by)+ey.dot(bx))*.5,
+                            (ex.dot(bz)+ez.dot(bx))*.5,(ey.dot(bz)+ez.dot(by))*.5)) return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static Vec3 axis(Quaterniondc q, double x, double y, double z) {
