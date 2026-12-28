@@ -74,7 +74,9 @@ public final class GrowthChunkTests {
                 var absent = before.copy();
                 absent.remove("sections");
                 reject(h,() -> GrowthChunk.verify(absent,donor,Blocks.GRANITE.defaultBlockState()));
-                var far = donor.east(16384);
+                // Fixture positions grow along X. Check a cold chunk on a different Z row.
+                var far = donor.north(16384);
+                h.assertTrue(!world.hasChunkAt(far),"Unloaded-chunk control was already warm");
                 reject(h,() -> GrowthChunk.confirm(world,far,Blocks.AIR.defaultBlockState()));
                 h.assertTrue(!world.hasChunkAt(far),"loaded an absent chunk");
 

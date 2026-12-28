@@ -180,7 +180,9 @@ public final class GrowthTests {
                         operator = true;
                         PlayerFixture.look(player,Vec3.atCenterOf(source).add(0,0,-7),Vec3.atCenterOf(source));
                         deny(() -> ledger.absorb(ctx,source));
-                        var unloaded = source.east(16384);
+                        // Fixture positions grow along X. Check a cold chunk on a different Z row.
+                        var unloaded = source.north(16384);
+                        h.assertTrue(!world.hasChunkAt(unloaded),"Unloaded-chunk control was already warm");
                         var far = Vec3.atCenterOf(unloaded);
                         PlayerFixture.look(player,far.add(0,0,-3),far);
                         deny(() -> ledger.absorb(ctx,unloaded));

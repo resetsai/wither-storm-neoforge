@@ -170,7 +170,9 @@ public final class StormIntakeTests {
                 player.setGameMode(GameType.CREATIVE);
                 deny(() -> intake.start(ctx,source,source.above(4)));
                 deny(() -> intake.start(ctx,source,source.west().above()));
-                var far = source.east(16384);
+                // Fixture positions grow along X. Check a cold chunk on a different Z row.
+                var far = source.north(16384);
+                h.assertTrue(!world.hasChunkAt(far),"Unloaded-chunk control was already warm");
                 deny(() -> intake.start(ctx,far,far));
                 h.assertTrue(!world.hasChunkAt(far),"Forced a remote chunk");
                 world.setBlockAndUpdate(source.west(),Blocks.STONE.defaultBlockState());
