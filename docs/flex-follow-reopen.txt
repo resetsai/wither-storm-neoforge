@@ -1,0 +1,22 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 118 160
+cam 65 9 2 47 4 11
+fov 55
+select 0
+hud on
+wait 116
+audit
+shot guidenew
+wait 120
+audit
+shot guideafter
+/flex status
+wait 28
+audit
+quit

@@ -20,6 +20,7 @@ final class FlexRig extends SavedData {
     }, FlexRig::read);
     private final UUID id;
     private final TravelPlan travel;
+    final BeaconGuide guide = new BeaconGuide();
     private final BlockPos origin;
     private final Observers observers = new Observers();
     final Interactions actions = new Interactions();
@@ -189,16 +190,31 @@ final class FlexRig extends SavedData {
     private int maxYaw() { return arm ? 120 : 32; }
     private int maxPitch() { return arm ? 42 : 14; }
 
-    void travel(BlockPos relative) {
+    private void checkDrive() {
         if (!active()) throw new IllegalStateException("当前结构尚未就绪或已休眠");
         String cause = core.denial(projected.cells,links);
         if (cause != null) throw new IllegalStateException(cause);
         if (!links.driveable()) throw new IllegalStateException("承重断开");
+    }
+
+    void travel(BlockPos relative) {
+        checkDrive();
         travel.travel(relative,obstacle == null ? null : measuredBase());
+        guide.stop();
         setDirty();
     }
 
+    void follow(boolean enabled) {
+        if (enabled) {
+            if (!arm) throw new IllegalStateException("短机房不支持信物引导");
+            checkDrive();
+            halt();
+            guide.start();
+        } else if (guide.active()) halt();
+    }
+
     void halt() {
+        guide.stop();
         travel.halt(obstacle == null ? null : measuredBase());
         setDirty();
     }
@@ -287,6 +303,7 @@ final class FlexRig extends SavedData {
 
     /** Called on explicit sleep, observation range exit, dimension loss and server shutdown. */
     void release() {
+        guide.stop();
         grip.clear();
         actions.release();
         observers.reset(this);
@@ -347,6 +364,7 @@ final class FlexRig extends SavedData {
                 : new ProjectedGrid(current,Lattice.workshop(lastSafe,arm));
         String cause = links.driveable() ? core.denial(current,links) : "承重断开";
         if (cause != null) {
+            guide.stop();
             if (motor != null) {
                 motor.close();
                 motor = null;
@@ -395,7 +413,9 @@ final class FlexRig extends SavedData {
                     previous == null ? "WAKE" : "REWEIGH",id,origin.toShortString(),version,lease.size(),waiting,
                     links.sectionMass(0),links.sectionMass(1),links.sectionMass(2),n);
         }
-        var nextBase = travel.preview(measuredBase());
+        var measured = measuredBase();
+        boolean guiding = guide.active() && from != null;
+        var nextBase = guiding ? travel.preview(measured,guide.steer(world,from)) : travel.preview(measured);
         var proposed = motor.advance(nextBase, target, offset, stretch);
         var candidate = Lattice.workshop(proposed,arm);
         if (from == null) Lattice.accept(null,candidate);
@@ -410,7 +430,13 @@ final class FlexRig extends SavedData {
         String denied = from == null ? null : SweepGuard.obstacle(world,from,next);
         if (denied == null) {
             // The drive setpoint follows accepted sweeps only. A blocked trip accrues no backlog.
+            var oldBase = travel.base();
             travel.accept(nextBase);
+            if (guiding) {
+                // A restart never inherits an unverified target. Persist only the accepted travel.
+                travel.halt(null);
+                guide.accept(nextBase.distanceTo(oldBase));
+            }
             projected = next;
             pose = lastSafe = proposed;
             if (obstacle != null) LogUtils.getLogger().info("FLEX_CLEAR id={} v={}",id,version);
@@ -455,7 +481,7 @@ final class FlexRig extends SavedData {
                 + (pose == null ? "" : String.format(Locale.ROOT," · 长度 %.1f%% · %d 个物理控制段 · %d 个姿态样本 · 行波 %.1f°",pose.stretch()*100,controlCount(),pose.controls().size(),amplitude))
                 + (pose == null || twist == 0 && roll == 0 ? "" : String.format(Locale.ROOT,
                         " · 实测扭转 %.2f°，目标 %d°",pose.twist(),twist))
-                + travel.status()
+                + travel.status() + guide.status()
                 + (obstacle == null ? "" : " · 受阻 " + obstacle)
                 + (links == null ? "" : " · " + links.status()) + (arm ? " · " + grip.status() + " · " + core.status(projected,links) : "");
     }

@@ -45,10 +45,13 @@ final class TravelPlan {
 
     /** Preview one bounded step. Only FlexRig can commit it, after checking the whole swept volume. */
     Vec3 preview(Vec3 measured) {
-        Vec3 distance = goal.subtract(base);
+        return preview(measured,goal.subtract(base));
+    }
+
+    Vec3 preview(Vec3 measured, Vec3 distance) {
         double length = distance.length();
         if (length == 0) return base;
-        Vec3 step = length <= SPEED ? goal : base.add(distance.scale(SPEED/length));
+        Vec3 step = base.add(length <= SPEED ? distance : distance.scale(SPEED/length));
         double lead = measured.distanceToSqr(step);
         // Do not race ahead during slow physical convergence, but always allow a retreat.
         return lead <= LEAD*LEAD || lead < measured.distanceToSqr(base) ? step : base;

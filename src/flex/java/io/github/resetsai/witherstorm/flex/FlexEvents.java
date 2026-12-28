@@ -77,9 +77,10 @@ public final class FlexEvents {
                 edit(c.getSource(),"extend",null,getInteger(c,"value")))));
         for (String action : new String[]{"status", "sleep", "wake", "grip", "drop", "halt"})
             command.then(literal(action).executes(c -> edit(c.getSource(), action, null, 0)));
-        command.then(literal("core")
-                .then(literal("on").executes(c -> edit(c.getSource(),"core",null,1)))
-                .then(literal("off").executes(c -> edit(c.getSource(),"core",null,0))));
+        for (String action : new String[]{"core","follow"})
+            command.then(literal(action)
+                    .then(literal("on").executes(c -> edit(c.getSource(),action,null,1)))
+                    .then(literal("off").executes(c -> edit(c.getSource(),action,null,0))));
         int limit = TravelPlan.RANGE;
         command.then(literal("travel").then(argument("dx",integer(-limit,limit))
                 .then(argument("dy",integer(-limit,limit)).then(argument("dz",integer(-limit,limit))
@@ -131,6 +132,7 @@ public final class FlexEvents {
                 case "build", "arm", "status" -> {}
                 case "grip" -> rig.grip.take(rig,world);
                 case "core" -> rig.setCore(value != 0);
+                case "follow" -> rig.follow(value != 0);
                 case "drop" -> rig.grip.release();
                 case "travel" -> rig.travel(anchor);
                 case "halt" -> rig.halt();

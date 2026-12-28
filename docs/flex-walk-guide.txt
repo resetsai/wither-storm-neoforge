@@ -1,0 +1,246 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 118 160
+cam 34 19 39 21 1 3
+fov 43
+wait 65
+/flex arm 80 118 160
+wait 100
+cam 52 6 9 23 1.5 3
+fov 53
+wait 32
+shot tstraight
+/flex twist 36
+wait 129
+audit
+shot trolled
+cam 42 17 21 29 1 4
+fov 58
+wait 32
+shot tdorsal
+/flex bend 32
+/flex pitch 12
+wait 142
+cam 54 12 3 30 3 -3
+wait 34
+audit
+shot tcombined
+/flex bend 0
+/flex pitch 0
+/flex twist 0
+wait 138
+audit
+feet 122.50 119.11 163 90 8
+/gamemode survival
+hud on
+fov 72
+wait 35
+trace on
+audit
+shot twfeet
+/flex twist 36
+wait 115
+audit
+shot twfull
+/flex twist -36
+wait 20
+audit
+shot twstart
+track 37.4 1.99 3
+walkWest 119 57
+audit
+shot twalk39
+track 33.4 1.99 3
+walkWest 115 57
+audit
+shot twalk35
+track 29.4 1.99 3
+walkWest 111 57
+audit
+shot twalk31
+track 25.4 1.99 3
+walkWest 107 57
+audit
+shot twalk27
+track 21.4 1.99 3
+walkWest 103 57
+audit
+shot twalk23
+track 17.4 1.99 3
+walkWest 99 57
+audit
+shot twalk19
+track 13.4 1.99 3
+walkWest 95 57
+audit
+shot twalk15
+track 9.4 1.99 3
+walkWest 91 57
+audit
+shot twalk11
+track 5.4 1.99 3
+walkWest 87 57
+audit
+shot twalk7
+track 1.4 1.99 3
+walkWest 83 57
+audit
+shot twalk3
+trace off
+audit
+track off
+/flex status
+wait 24
+audit
+/gamemode creative
+hud off
+track off
+cam 42 17 21 29 1 4
+fov 54
+/flex twist 0
+wait 155
+audit
+feet 122.50 119.11 163.58 90 8
+/gamemode survival
+hud on
+fov 72
+wait 35
+trace on
+audit
+shot tw2feet
+/flex twist 36
+wait 126
+audit
+shot tw2full
+/flex twist -36
+wait 6
+audit
+shot tw2start
+track 37.4 1.99 3
+walkWest 119 57
+audit
+shot tw2walk39
+track 33.4 1.99 3
+walkWest 115 57
+audit
+shot tw2walk35
+track 29.4 1.99 3
+walkWest 111 57
+audit
+shot tw2walk31
+track 25.4 1.99 3
+walkWest 107 57
+audit
+shot tw2walk27
+track 21.4 1.99 3
+walkWest 103 57
+audit
+shot tw2walk23
+track 17.4 1.99 3
+walkWest 99 57
+audit
+shot tw2walk19
+track 13.4 1.99 3
+walkWest 95 57
+audit
+shot tw2walk15
+track 9.4 1.99 3
+walkWest 91 57
+audit
+shot tw2walk11
+track 5.4 1.99 3
+walkWest 87 57
+audit
+shot tw2walk7
+track 1.4 1.99 3
+walkWest 83 57
+audit
+shot tw2walk3
+trace off
+audit
+track off
+/flex status
+wait 24
+audit
+track off
+trace off
+/gamemode creative
+hud off
+cam 42 17 21 29 1 4
+fov 54
+/flex twist 0
+/flex bend 0
+/flex pitch 0
+wait 148
+audit
+cam 58 7 14 42 1 3
+fov 50
+/item replace entity @s hotbar.0 with minecraft:echo_shard
+/item replace entity @s hotbar.8 with minecraft:air
+select 0
+hud on
+wait 32
+audit
+shot guide0
+/flex follow on
+wait 20
+audit
+shot guide1
+wait 60
+audit
+shot guide2
+select 8
+wait 42
+audit
+shot guide3
+wait 53
+audit
+shot guidehold
+select 0
+wait 126
+audit
+shot guide4
+wait 40
+audit
+shot guideclose
+/flex halt
+select 8
+wait 25
+audit
+shot guideend
+hud off
+cam 74 8 10 51 3 10.5
+fov 43
+wait 20
+/setblock 136 121 170 minecraft:gold_block keep
+wait 20
+shot guardeck
+select 0
+/flex follow on
+wait 97
+audit
+shot guardeny
+wait 70
+audit
+shot guardhold
+select 8
+/flex halt
+wait 40
+audit
+/execute if block 136 121 170 minecraft:gold_block run setblock 136 121 170 minecraft:air
+cam 65 9 2 47 4 11
+fov 55
+wait 25
+select 0
+/flex follow on
+wait 58
+audit
+shot guardmove
+wait 8
+audit
+quit

@@ -1,0 +1,61 @@
+# twalk1
+[showcase] creating Showcase-5456c904-87b9-4975-aa60-b82eaee47158
+FLEX_INSTALL id=81f2070e-b904-4c49-bc89-91bf2b7de966 dim=witherstorm:workshop origin=12, 110, 0
+FLEX_WAKE id=81f2070e-b904-4c49-bc89-91bf2b7de966 origin=12, 110, 0 pose=0 tickets=4 wait=53 mass=514/307/168 controls=3
+FLEX_AUDIT step=35 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=3138 angle=-0.0 player=Dev feet=(122.0, 133.37999999523163, 181.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=35 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v3138 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(124.00000249638329, 118.49813446514845, 163.0) growth=历史附着 0 格，禁生长 0 格
+[showcase] 185 select 0
+FLEX_AUDIT step=36 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=3191 angle=-0.0 player=Dev feet=(138.0, 123.37999999523163, 174.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=36 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v3191 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 80.00 118.00 160.00 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(124.00000249638329, 118.49813446514845, 163.0) growth=历史附着 0 格，禁生长 0 格
+[showcase] 190 /flex follow on
+FLEX_AUDIT step=37 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=3224 angle=-0.022198271376658633 player=Dev feet=(138.0, 123.37999999523163, 174.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=37 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v3224 · 运行 · 4 张票 · 实测偏航 -0.02° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 81.69 118.53 161.33 · 剩余 0.00 格 · 信物引导 跟随中 · 余 29.79 格 / 58.7 秒 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(125.62310123918155, 119.00988334856923, 164.28466564532852) growth=历史附着 0 格，禁生长 0 格
+FLEX_AUDIT step=38 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=3293 angle=-0.02219827314279644 player=Dev feet=(138.0, 123.37999999523163, 174.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=38 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v3293 · 运行 · 4 张票 · 实测偏航 -0.02° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 86.17 119.93 164.84 · 剩余 0.00 格 · 信物引导 跟随中 · 余 23.93 格 / 55.3 秒 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(130.10304356062233, 120.4107067803166, 167.80120617302626) growth=历史附着 0 格，禁生长 0 格
+[showcase] 197 select 8
+FLEX_AUDIT step=39 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=3348 angle=3.542623902169587E-5 player=Dev feet=(138.0, 123.37999999523163, 174.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=39 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v3348 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 86.69 120.09 165.25 · 剩余 0.00 格 · 信物引导 无近处持有者 · 余 23.25 格 / 52.5 秒 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(130.68738042589604, 120.58923436293969, 168.24937702460906) growth=历史附着 0 格，禁生长 0 格
+FLEX_AUDIT step=40 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=3411 angle=3.542624878681029E-5 player=Dev feet=(138.0, 123.37999999523163, 174.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=40 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v3411 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 86.69 120.09 165.25 · 剩余 0.00 格 · 信物引导 无近处持有者 · 余 23.25 格 / 49.4 秒 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(130.6873804261004, 120.58923843634818, 168.2493770246036) growth=历史附着 0 格，禁生长 0 格
+[showcase] 204 select 0
+FLEX_AUDIT step=41 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=3550 angle=2.0119796196849016E-5 player=Dev feet=(138.0, 123.37999999523163, 174.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=41 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v3550 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 89.48 120.96 167.44 · 剩余 0.00 格 · 信物引导 已接近 · 余 19.59 格 / 42.4 秒 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(133.48185979621906, 121.46308657861425, 170.4430277557696) growth=历史附着 0 格，禁生长 0 格
+FLEX_AUDIT step=42 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=3599 angle=1.0002722063534654E-5 player=Dev feet=(138.0, 123.37999999523163, 174.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=42 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v3599 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 89.48 120.96 167.44 · 剩余 0.00 格 · 信物引导 已接近 · 余 19.59 格 / 40.0 秒 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(133.48185979612128, 121.4630844717055, 170.44304408646047) growth=历史附着 0 格，禁生长 0 格
+[showcase] 211 /flex halt
+[showcase] 212 select 8
+FLEX_AUDIT step=43 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=3641 angle=1.0789749942676191E-5 player=Dev feet=(138.0, 123.37999999523163, 174.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=43 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v3641 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 89.48 120.96 167.44 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(133.48185979606868, 121.4630834986469, 170.44303342807777) growth=历史附着 0 格，禁生长 0 格
+[showcase] 220 /setblock 136 121 170 minecraft:gold_block keep
+[showcase] 223 select 0
+[showcase] 224 /flex follow on
+FLEX_BLOCKED id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=4227 reason=地形 136, 121, 170 at=(91.92940012638587, 121.75300470353784, 170.39030134478887)
+FLEX_AUDIT step=44 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=4296 angle=8.097913158349271E-4 player=Dev feet=(154.0, 124.37999999523163, 170.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=44 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v4296 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 92.01 121.26 167.39 · 剩余 0.00 格 · 信物引导 跟随中 · 余 29.45 格 / 55.1 秒 · 受阻 地形 136, 121, 170 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(135.92940012355066, 121.75321478841659, 170.38987589518004) growth=历史附着 0 格，禁生长 0 格
+FLEX_AUDIT step=45 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=4379 angle=8.097913158349271E-4 player=Dev feet=(154.0, 124.37999999523163, 170.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=45 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v4379 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 92.01 121.26 167.39 · 剩余 0.00 格 · 信物引导 跟随中 · 余 29.45 格 / 50.9 秒 · 受阻 地形 136, 121, 170 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(135.92940012355066, 121.75321478841659, 170.38987589518004) growth=历史附着 0 格，禁生长 0 格
+[showcase] 231 select 8
+[showcase] 232 /flex halt
+FLEX_CLEAR id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=4391
+FLEX_AUDIT step=46 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=4436 angle=-6.604814972375468E-6 player=Dev feet=(154.0, 124.37999999523163, 170.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=46 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v4436 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 91.93 121.25 167.39 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(135.9294077081142, 121.751127825417, 170.3903225942093) growth=历史附着 0 格，禁生长 0 格
+[showcase] 235 /execute if block 136 121 170 minecraft:gold_block run setblock 136 121 170 minecraft:air
+[showcase] 239 select 0
+[showcase] 240 /flex follow on
+FLEX_AUDIT step=47 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=4551 angle=0.024386957988915672 player=Dev feet=(145.0, 125.37999999523163, 162.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=47 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v4551 · 运行 · 4 张票 · 实测偏航 0.02° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 96.17 122.71 163.48 · 剩余 0.00 格 · 信物引导 跟随中 · 余 26.05 格 / 56.5 秒 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(140.10594240863537, 123.19417000290457, 166.5207029565113) growth=历史附着 0 格，禁生长 0 格
+FLEX_AUDIT step=48 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=4565 angle=-2.6506363947406594E-4 player=Dev feet=(145.0, 125.37999999523163, 162.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=43, 2, 1
+FLEX_STATE step=48 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v4565 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 96.79 122.93 162.90 · 剩余 0.00 格 · 信物引导 已接近 · 余 25.18 格 / 55.8 秒 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(140.78780614337037, 123.42468780379696, 165.90250688491327) growth=历史附着 0 格，禁生长 0 格
+FLEX_RELEASE id=81f2070e-b904-4c49-bc89-91bf2b7de966 pose=4570 ticketsRemoved=4 handles=0
+BUILD SUCCESSFUL in 5m 2s
+# folreload
+[showcase] reopening Showcase-5456c904-87b9-4975-aa60-b82eaee47158
+FLEX_WAKE id=81f2070e-b904-4c49-bc89-91bf2b7de966 origin=12, 110, 0 pose=4570 tickets=4 wait=17 mass=514/307/168 controls=3
+FLEX_AUDIT step=1 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=4871 angle=-0.0 player=Dev feet=(145.0, 125.37999999523163, 162.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=43, 2, 1
+FLEX_STATE step=1 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v4871 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 96.79 122.93 162.90 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(140.7878137756802, 123.42473968975783, 165.9023895263672) growth=历史附着 0 格，禁生长 0 格
+FLEX_AUDIT step=2 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=5000 angle=-0.0 player=Dev feet=(145.0, 125.37999999523163, 162.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=43, 2, 1
+FLEX_STATE step=2 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v5000 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 96.79 122.93 162.90 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(140.7878137756802, 123.42473968975783, 165.9023895263672) growth=历史附着 0 格，禁生长 0 格
+FLEX_AUDIT step=3 id=81f2070e-b904-4c49-bc89-91bf2b7de966 v=5041 angle=-0.0 player=Dev feet=(145.0, 125.37999999523163, 162.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=43, 2, 1
+FLEX_STATE step=3 status=81f2070e-b904-4c49-bc89-91bf2b7de966 · 工作区 12, 110, 0 · v5041 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 3 个物理控制段 · 3 个姿态样本 · 行波 0.0° · 基座 96.79 122.93 162.90 · 剩余 0.00 格 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 · 动力核心（局部 16, 4, 4）要求已关闭 tip=(140.7878137756802, 123.42473968975783, 165.9023895263672) growth=历史附着 0 格，禁生长 0 格
+FLEX_RELEASE id=81f2070e-b904-4c49-bc89-91bf2b7de966 pose=5045 ticketsRemoved=4 handles=0
+BUILD SUCCESSFUL in 58s
