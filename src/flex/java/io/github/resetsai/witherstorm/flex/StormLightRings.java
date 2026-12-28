@@ -55,6 +55,7 @@ final class StormLightRings {
         var camera=beam.modelView();
         float px=camera.m30()*camera.m00()+camera.m31()*camera.m01()+camera.m32()*camera.m02();
         float py=camera.m30()*camera.m10()+camera.m31()*camera.m11()+camera.m32()*camera.m12();
+        float pz=camera.m30()*camera.m20()+camera.m31()*camera.m21()+camera.m32()*camera.m22();
         float range=Math.max(.001f,(float)Math.hypot(px,py));
         float aperture=beam.aperture(),slope=beam.spread()/beam.length();
         float scale=aperture/m.radii[0];
@@ -104,8 +105,12 @@ final class StormLightRings {
                     float rib=.5f+.5f*(float)Math.sin(i*(float)(6*Math.PI/SIDES)+beam.phase());
                     float alpha=beam.power()*fade*(.031f+.046f*rib+.122f*pulse*pulse+.067f*lift);
                     if (!broad) {
-                        float facing=Math.min(1,Math.abs((px*src.x()+py*src.y())/norm+aperture*m.ratio(layer))/range);
-                        float lamina=FIELD[layer]*(.54f+.46f*facing);
+                        // Outward cone normal (cos, sin, -dr/dz) in the eye frame.
+                        // A sheet viewed along its tangent should not outline a hard tube.
+                        float radial=m.ratio(layer)*(aperture-pz*slope);
+                        float facing=Math.abs((px*src.x()+py*src.y())/norm+radial)/Math.max(range,Math.abs(radial));
+                        float a=Math.clamp((facing-.07f)/.69f,0,1);
+                        float lamina=FIELD[layer]*((layer==0?.21f:.42f)+(layer==0?.94f:.71f)*a*a*(3-2*a));
                         // Optical depth and two-sided coverage both contribute.
                         alpha*=lamina*(1+.5f*(1-lamina)*alpha);
                     }
@@ -140,6 +145,7 @@ final class StormLightRings {
     private void fibres(StormLightShape beam,Matrix4fc p,Sink sink,float length) {
         String style=System.getProperty("witherstorm.optics");
         int count="BROAD".equals(style)?17:FIBRES;
+        var view=beam.modelView();
         for (int i=0;i<count;i++) {
             boolean trace=i>=17;
             boolean mote=i>=44;
@@ -150,8 +156,8 @@ final class StormLightRings {
             float t=(float)(.029+.76*q*q),span=.012f+.19f*t;
             if (trace) {
                 t=(float)(.002+.81*q*q);
-                span=mote?.00068f+.024f*t:.0035f+.18f*t;
-                alpha*=mote?1.42f:1.04f;
+                span=mote?.00068f+.024f*t:.0072f+.31f*t;
+                alpha*=mote?1.42f:1.80f;
             }
             double theta=i*2.4006+.5*Math.sin(phase+i);
             float x=(float)Math.cos(theta),y=(float)Math.sin(theta);
@@ -164,8 +170,15 @@ final class StormLightRings {
                 int k=j/4+((j%4)>=2 ? 1:0);
                 float z=Math.max(0,Math.min(t+(k-1)*span,limit))*length;
                 float r=beam.aperture()+beam.spread()*z/beam.length();
-                float w=r*(j%4==0 || j%4==3?-1:1)*(trace?.011f:.012f);
-                point(beam,p,sink,r*x*depth+w*y,r*y*depth-w*x,z,tint(trace?218:255,trace?135:172,255,k==1?alpha:0));
+                float half=r*(trace?.011f:.012f);
+                if (trace && !mote) {
+                    // Hold an approximately pixel-wide line on a 720p display. Stay
+                    // bounded near the eye and on a long shot with a tiny silhouette.
+                    float dz=view.m02()*r*x*depth + view.m12()*r*y*depth + view.m22()*z + view.m32();
+                    half=Math.clamp(Math.abs(dz)*.00136f/Math.max(.01f,p.m11()),.006f*r,.020f*r);
+                }
+                float w=(j%4==0 || j%4==3?-half:half);
+                point(beam,p,sink,r*x*depth+w*y,r*y*depth-w*x,z,tint(trace?(mote?218:230):255,trace?(mote?135:165):172,255,k==1?alpha:0));
             }
         }
     }
