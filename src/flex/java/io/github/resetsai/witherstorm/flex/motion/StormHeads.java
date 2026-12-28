@@ -220,6 +220,18 @@ final class StormHeads {
                         jaw=mix(jaw,centre?.34:.44,arc(t,centre?74:68,west?88:97,99,118));
                         eye+=.34*arc(t,14,44,53,79);
                         power=arc(t,60,65,69,75);
+                    } else if (cue.discharge()) {
+                        // Set the jaw, then spread it before release. Lock the roll
+                        // so the off-axis muzzle and the target lie in a known plane.
+                        jaw=mix(jaw,.14,arc(t,2,21,24,44));
+                        jaw=mix(jaw,.99,arc(t,23,57,83,115));
+                        jaw=mix(jaw,.27,arc(t,90,113,126,161));
+                        r=mix(r,0,arc(t,6,52,84,124));
+                        eye*=1-arc(t,3,32,115,157);
+                        power=arc(t,61,72,73,86);
+                        double lift=arc(t,82,92,94,120), settle=arc(t,93,110,111,135);
+                        p+=(4.2*lift-1.6*settle)*(1-Math.max(0,elevation)/18);
+                        y+=.95*hand*(settle-lift);
                     } else {
                         double charge=sweep ? arc(t,27,73,151,190) : arc(t,19,60,118,149);
                         jaw=mix(jaw,.96,sweep ? arc(t,10,66,158,207) : arc(t,11,60,128,171));

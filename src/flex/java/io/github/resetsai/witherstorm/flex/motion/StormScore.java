@@ -18,6 +18,9 @@ public final class StormScore {
                     || lead<0 || lead>2 || affected< -1 || affected>20)
                 throw new IllegalArgumentException("Invalid body cue");
         }
+        /** A PULL cue addressing its own mandible uses the same steady mount,
+         * without asking the eye for a paid beam. No pose grants a world hit. */
+        public boolean discharge() { return beat==Beat.PULL && affected==11+2*lead; }
     }
 
     /** Relative to each individual head's neutral axes. Gape is absolute opening in [0,1]. */

@@ -167,9 +167,46 @@ public final class StormSkullClearance {
                 lead,minimum,when,late.lateBlock);
     }
 
+    private static void route(StormRig rig) {
+        int cases=0,steps=0;
+        for (int h=0;h<3;h++) for (int yaw:new int[]{-15,0,15}) for (int pitch:new int[]{-10,0,10}) {
+            long start=1200+cases*713;
+            long release=start+StormDischarge.RELEASE;
+            var test=new StormScore.Cue(StormScore.Beat.PULL,start,h,yaw,pitch,11+2*h,cases);
+            var view=rig.frame(StormScore.sample(release,test));
+            var target=StormDischarge.mouth(view,h).fma(216,view.forward(h)).floor().add(.5,.5,.5);
+            var cue=StormDischarge.plan(rig,h,target,start,cases);
+            if (cue==null || !cue.discharge()) throw new AssertionError("Acquisition "+test);
+            var frame=rig.frame(StormScore.interrupt(release,StormScore.idle(),cue));
+            var p=StormDischarge.mouth(frame,h);
+            var d=frame.forward(h);
+            if (!StormDischarge.aligned(frame,cue,target) || !StormDischarge.outlet(frame,h)
+                    || StormDischarge.aligned(rig.frame(StormScore.sample(release+1,cue)),cue,target)
+                    || StormDischarge.aligned(frame,cue,new Vector3d(target).add(0,1,0))
+                    || StormDischarge.plan(rig,h,p,start,cases)!=null
+                    || StormDischarge.plan(rig,h,new Vector3d(p).fma(390,d),start,cases)!=null
+                    || StormDischarge.outlet(pose(rig,h,899),h))
+                throw new AssertionError("Invalid oral gate "+test);
+            for (int j=0;j<9;j++) {
+                var next=new Vector3d(p).fma(16,d);
+                for (int sample=0;sample<=2;sample++) {
+                    var current=rig.frame(StormScore.sample(release+j+.5*sample,cue));
+                    if (current.action().head(h).gape()<.98 || !StormDischarge.clear(current,p,next))
+                        throw new AssertionError("Dynamic obstruction "+test+" step="+j+" sample="+sample);
+                }
+                p=next;
+                steps++;
+            }
+            cases++;
+        }
+        System.out.printf("OUTLET poses=%d sweptSteps=%d width=%d from=-46 to=98 speed=16 held=9%n",
+                cases,steps,StormDischarge.WIDTH);
+    }
+
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         var rig=new StormRig(StormDesign.from(Path.of(args[0])));
+        route(rig);
         for (int tick:new int[]{884,889,899}) for (int lead=0;lead<3;lead++) staticCase(rig,lead,tick);
         for (int lead=0;lead<3;lead++) moving(rig,lead);
     }

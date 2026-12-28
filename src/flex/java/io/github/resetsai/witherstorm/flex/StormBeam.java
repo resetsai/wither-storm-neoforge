@@ -82,7 +82,7 @@ final class StormBeam {
             order=null;
         }
         var cue=state.current(state.serverTime());
-        if (frame.action()==null || (cue.beat()!=StormScore.Beat.PULL && cue.beat()!=StormScore.Beat.SWEEP))
+        if (frame.action()==null || cue.discharge() || (cue.beat()!=StormScore.Beat.PULL && cue.beat()!=StormScore.Beat.SWEEP))
             return List.of();
         int head=cue.lead();
         double power=frame.action().head(head).power();
