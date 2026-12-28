@@ -348,6 +348,7 @@ final class FlexRig extends SavedData {
         version++;
         setDirty();
         observers.publish(this, world);
+        LooseDrops.tick(this, world, lease.grid);
         actions.expire(world);
     }
 
