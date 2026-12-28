@@ -23,3 +23,4 @@
 [原姿态实机全景](media/original/realone.jpg) · [待机](media/original/prevfar2.jpg) · [逐格原稿存档复查](flex-original-world.md)
 
 服务器保留一座结构的 UUID、原点、倍率和模式，不重放已发的打击。客户端按同一组时间和命令计算姿势，异步扫描 SVOL，用一次性静态顶点缓冲和逐帧截面矩阵渲染。表面网格用作观察，不能拿远景的粗格去判定拾取或命中。重进、资源重载、换维度都要复查。未签收整模外壳的站立和跨区块机器，旧工程臂的验收不能替代这一步。
+[十三条触手的近根发力、下探、活动范围和逐帧复查](flex-root-motion.md) · [内腔守卫](flex-sanctum-motion.md) · [开口与牙缝](flex-storm-teeth.md)

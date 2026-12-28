@@ -8,7 +8,7 @@ import org.joml.Vector3dc;
 
 /** Offline on the original curved SVOL. Supply --baseline to measure the old score with the same probe. */
 public final class ArmChoreographyBench {
-    private static final int GRID=30,N=200;
+    private static final int GRID=30,N=400;
     private static final int[][][] SHELL=new int[2][N][N];
     private static int frames;
     private static boolean baseline;

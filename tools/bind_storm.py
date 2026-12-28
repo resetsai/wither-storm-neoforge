@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "models/storm-v1"
 OUT = ROOT / "src/flex/resources/data/witherstorm/rig/storm-v1.json"
 # Conservative parent contact envelopes measured on the delivered model.
-FIXED = (.09, .08, .14, .24, .22, .20, .20, .15, .06, .06, .10, .09, .06)
+# Keep the east attachment on the second station. An 8% threshold fell inside
+# the split exclusion radius and fixed another 200 blocks of free shoulder.
+FIXED = (.078, .075, .14, .24, .22, .20, .20, .15, .06, .06, .10, .09, .06)
 NECK = (-256, -300, -236)
 JAW = (-161, -160, -161)
 

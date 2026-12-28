@@ -177,12 +177,20 @@ public final class StormScore {
             for (int i=0;i<3;i++) heads[i]=perform(i);
         }
 
+        public double clock() { return clock; }
         public double dx() { return dx; }
         public double dy() { return dy; }
         public double dz() { return dz; }
         public double yaw() { return yaw; }
         public double pitch() { return pitch; }
         public double roll() { return roll; }
+        double sanctum(int group,Beat beat) {
+            if (before!=null) return mix(before.sanctum(group,beat),after.sanctum(group,beat),
+                    ease(blend/(group==cue.affected ? 17 : 19)));
+            if (cue.beat!=beat) return 0;
+            double delay=(group*7)%17;
+            return arc((age-delay)/(duration(beat)-17),0,.39,.57,1);
+        }
         public Head head(int i) { return heads[i]; }
 
         private Head perform(int i) {
@@ -456,7 +464,7 @@ public final class StormScore {
                 }
             }
             return new Bend(limit(a*root,30),limit(b*root,30),limit(r*root,34),
-                    1+limit(strain*root,.04));
+                    inner ? 1 : 1+limit(strain*root,.04));
         }
     }
 }

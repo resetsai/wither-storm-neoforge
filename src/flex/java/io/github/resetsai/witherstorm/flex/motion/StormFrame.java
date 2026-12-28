@@ -85,7 +85,11 @@ public final class StormFrame {
             next[i].set(next[i-1]).add(step);
             rolls[i]=Math.toRadians(bend.roll()*onset*.26);
         }
-        if (action!=null) ArmLanes.guide(a,next);
+        if (action!=null && a.group()>=16) SanctumMotion.guide(a,next,action);
+        else if (action!=null) {
+            ArmRoam.guide(a,next,action);
+            ArmLanes.guide(a,next);
+        }
         if (control!=null) control.solve(a,next);
         var previous=new Quaterniond();
         Vector3d oldT=null,newT=null;
@@ -115,7 +119,14 @@ public final class StormFrame {
                 double length=a.segment(i), width=Math.max(a.radius(i-1),a.radius(i));
                 double angle=2*Math.acos(Math.min(1,prev.dot(rotation)));
                 double rate=angle*width/length;
-                if (rate>.20) {
+                if (a.group()<4 && rate>.167) {
+                    // A long falling wrist sweeps a larger angle than a root oscillation.
+                    // Bound the nlerp peak 4*tan(angle/4), not just its mean angular rate.
+                    double peak=4*Math.tan(angle*.25)*width/length;
+                    double limited=.167+.066*Math.tanh((peak-.167)/.066);
+                    double t=4*Math.atan(limited*length/(4*width))/angle;
+                    prev.slerp(rotation,t,rotation);
+                } else if (rate>.20) {
                     double t=(.20+.075*Math.tanh((rate-.20)/.075))/rate;
                     prev.slerp(rotation,t,rotation);
                 }
