@@ -1,0 +1,142 @@
+origin 80 720 160
+hud off
+/forceload add 80 160
+/forceload add 82 1158
+/execute in witherstorm:body_v1 run forceload add -7 986 11 1004
+cam -10 -577 1010 2.5 -582 998
+wait 320
+/flex storm status
+/flex storm bind
+lens 2.5 -577 1013 2.5 -582 998
+fov 56
+wait 96
+/stormsense
+shot T5Reopen
+/execute in witherstorm:body_v1 run data get block 2 -578 982 Items
+/execute in witherstorm:body_v1 run data get block 2 -577 982 Items
+/execute in witherstorm:body_v1 if block 2 -582 998 minecraft:air run say T5_REOPEN_GONE
+/fill 80 136 1159 84 136 1165 minecraft:granite keep
+attach
+/data get entity @s UUID
+/data get entity @s Dimension
+fov 72
+feet 81.5 137.45 1162.5 180 19
+trace on
+wait 27
+shot T5WalkRamp
+forward on
+wait 35
+forward off
+wait 19
+shot T5WalkInside
+/stormsense
+/data get entity @s Pos
+/data get entity @s OnGround
+/data get entity @s Dimension
+turn 0 25
+wait 13
+shot T5WalkOutside
+stall 6
+wait 16
+stall 9
+wait 16
+stall 12
+wait 17
+/data get entity @s Pos
+/data get entity @s OnGround
+/stormsense
+forward on
+wait 24
+forward off
+wait 28
+trace off
+/data get entity @s Pos
+/data get entity @s OnGround
+/data get entity @s UUID
+/data get entity @s Dimension
+cam -10 -577 1010 2.5 -582 998
+lens 2.5 -577 1013 2.5 -582 998
+fov 56
+/execute in witherstorm:body_v1 if block 2 -582 998 air run say T5_AFTER_WALK_GONE
+/execute in witherstorm:body_v1 run fill -5 -593 980 8 -579 998 minecraft:sea_lantern replace minecraft:air
+wait 60
+/stormsense
+shot T5Repaired
+/execute in witherstorm:body_v1 if block 2 -582 998 minecraft:sea_lantern run say T5_REPAIRED
+/execute in witherstorm:body_v1 run data get block 2 -578 982 Items
+/execute in witherstorm:body_v1 run data get block 2 -577 982 Items
+fov 72
+attach
+feet 81.5 137.45 1162.5 180 19
+trace on
+wait 27
+forward on
+wait 35
+forward off
+wait 19
+shot T5Wall
+/stormsense
+/data get entity @s Pos
+/data get entity @s OnGround
+/data get entity @s Dimension
+turn 0 25
+wait 13
+forward on
+wait 20
+forward off
+wait 28
+trace off
+/data get entity @s Pos
+/data get entity @s OnGround
+/data get entity @s UUID
+/data get entity @s Dimension
+cam -10 -573 1009 2.5 -578 990
+lens 2.5 -572 1006 2.5 -578 990
+fov 56
+wait 31
+/gamerule randomTickSpeed 0
+/execute in witherstorm:body_v1 run fill 1 -578 988 6 -578 991 minecraft:farmland[moisture=7] keep
+/execute in witherstorm:body_v1 run fill 1 -577 988 6 -577 991 minecraft:wheat[age=7] keep
+/execute in witherstorm:body_v1 run setblock 7 -578 991 minecraft:composter[level=4] keep
+/execute in witherstorm:body_v1 run setblock 7 -578 990 minecraft:stone keep
+/execute in witherstorm:body_v1 run setblock 7 -577 990 minecraft:glass keep
+/execute in witherstorm:body_v1 run setblock 2 -578 992 minecraft:oak_slab[type=bottom] keep
+/stormsense
+wait 40
+/stormsense
+shot T5Field
+lens 2.5 -575 995 3 -577 990
+wait 25
+shot T5Crop
+attach
+feet 82.5 142.45 1155.5 180 33
+wait 26
+trace on
+forward on
+wait 22
+forward off
+wait 17
+trace off
+/data get entity @s Pos
+/data get entity @s OnGround
+/stormsense
+cam -10 -573 1009 2.5 -578 990
+lens 2.5 -575 995 3 -577 990
+wait 18
+/execute in witherstorm:body_v1 run fill 1 -577 988 6 -577 991 minecraft:wheat[age=1] replace minecraft:wheat
+wait 36
+/stormsense
+shot T5Seed
+/execute in witherstorm:body_v1 run data get block 2 -578 982 Items
+/execute in witherstorm:body_v1 run data get block 2 -577 982 Items
+/stormactor
+wait 50
+/stormsense
+wait 260
+/execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
+wait 146
+/stormsense
+/forceload remove 80 160
+/forceload remove 82 1158
+wait 28
+quit

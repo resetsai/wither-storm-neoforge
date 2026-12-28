@@ -30,12 +30,13 @@ public final class FlexBodies {
     public static Vec3 collide(Entity e, Vec3 vanilla) {
         if (e instanceof Player p && p.level().isClientSide && p.isLocalPlayer() && Replica.waiting(p.level()))
             return Vec3.ZERO;
+        vanilla = StormFloor.collide(e,vanilla);
         if (!(e instanceof Player || e instanceof ItemEntity || e instanceof ExperienceOrb) || vanilla.lengthSqr() == 0)
             return vanilla;
         return collide(e,vanilla,view(e));
     }
 
-    static Vec3 collide(Entity e, Vec3 vanilla, ProjectedGrid grid) {
+    static Vec3 collide(Entity e, Vec3 vanilla, ContactGrid<?> grid) {
         if (grid == null || !grid.bounds.intersects(e.getBoundingBox().expandTowards(vanilla).inflate(.01))) return vanilla;
         var body = e.getBoundingBox();
         var motion = new SurfaceMotion(grid);
@@ -54,6 +55,7 @@ public final class FlexBodies {
     }
 
     public static boolean supported(Entity e, double x, double z, double distance) {
+        if (StormFloor.supported(e,x,z,distance)) return true;
         if (!(e instanceof Player)) return false;
         var grid = view(e);
         return grid != null && new SurfaceMotion(grid).support(e.getBoundingBox().move(x,0,z),distance+.001,.025) != null;
@@ -62,12 +64,18 @@ public final class FlexBodies {
     /** Vanilla receives the client's final position. Check it against a small window of actual server poses. */
     public static boolean crossed(ServerPlayer p, AABB from, double x, double y, double z) {
         if (p.noPhysics || p.isSpectator() || p.serverLevel().dimension() != Level.OVERWORLD) return false;
+        if (StormFloor.crossed(p,from,x,y,z)) return true;
         var rig = FlexRig.find(p.serverLevel());
         if (rig == null || !rig.active()) return false;
         var delta = new Vec3(x-from.getCenter().x,y-from.minY,z-from.getCenter().z);
+        return crossed(p,from,delta,rig.projected(),rig.recent,rig.rides,rig.version());
+    }
+
+    static boolean crossed(ServerPlayer p, AABB from, Vec3 delta, ContactGrid<?> now,
+                           Iterable<? extends ContactGrid<?>> recent, RideHistory rides, long version) {
         var area = from.expandTowards(delta);
-        if (!rig.projected().bounds.intersects(area)) return false;
-        for (var grid : rig.recent) {
+        if (!now.bounds.intersects(area)) return false;
+        for (var grid : recent) {
             var space = new SurfaceMotion(grid);
             if (space.intersects(from.deflate(.015))) continue;
             var move = space.collide(from,delta,p.maxUpStep(),p.onGround());
@@ -75,18 +83,18 @@ public final class FlexBodies {
         }
         // The packet contains the result of gravity, carry and a possible step, not the original
         // downward input. Even a few micrometres uphill disables stepping in a direct replay.
-        for (var grid : rig.recent) if (walkOnContact(grid,from,delta,p.maxUpStep())) return false;
-        if (rig.rides.matches(from,delta,p.maxUpStep())) return false;
+        for (var grid : recent) if (walkOnContact(grid,from,delta,p.maxUpStep())) return false;
+        if (rides.matches(from,delta,p.maxUpStep())) return false;
         // If the server surface moved into the start box, allow a move out of it.
-        var current = new SurfaceMotion(rig.projected());
+        var current = new SurfaceMotion(now);
         boolean reject = !current.intersects(from.deflate(.015)) || current.intersects(from.move(delta).deflate(.015));
         if (reject) com.mojang.logging.LogUtils.getLogger().debug("FLEX_CORRECT v={} start={} requested={}",
-                rig.version(),from.getCenter(),delta);
+                version,from.getCenter(),delta);
         return reject;
     }
 
     /** Prove a short walk on one server pose, with no horizontal forgiveness or extra history. */
-    static boolean walkOnContact(ProjectedGrid grid, AABB from, Vec3 delta, double step) {
+    static boolean walkOnContact(ContactGrid<?> grid, AABB from, Vec3 delta, double step) {
         final double contact = .001, eps = 1e-6;
         if (!(step > 0 && Math.abs(delta.y) <= contact && delta.horizontalDistanceSqr() > 0
                 && delta.horizontalDistanceSqr() <= .25)) return false;

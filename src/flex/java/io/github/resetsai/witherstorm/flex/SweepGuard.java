@@ -58,13 +58,13 @@ final class SweepGuard {
     }
 
     /** Relative motion reduces a translating obstacle to a fixed box and linearly moving vertices. */
-    static boolean hits(ProjectedGrid a, ProjectedGrid b, AABB box, Vec3 obstacleMotion) {
+    static boolean hits(ContactGrid<?> a, ContactGrid<?> b, AABB box, Vec3 obstacleMotion) {
         return hits(a,b,box,obstacleMotion,9);
     }
 
     // Contact replay uses a tighter foot clearance. Subdivide further there before treating
     // an unresolved interval as blocked, keeping the ordinary world sweep at its original cost.
-    static boolean hits(ProjectedGrid a, ProjectedGrid b, AABB box, Vec3 obstacleMotion, int subdivisions) {
+    static boolean hits(ContactGrid<?> a, ContactGrid<?> b, AABB box, Vec3 obstacleMotion, int subdivisions) {
         if (a.cells != b.cells) throw new IllegalArgumentException("Use one material snapshot for both endpoints");
         if (!a.bounds.minmax(b.bounds.move(obstacleMotion.reverse())).intersects(box)) return false;
         if (new SurfaceMotion(a).intersects(box) || new SurfaceMotion(b).intersects(box.move(obstacleMotion))) return true;

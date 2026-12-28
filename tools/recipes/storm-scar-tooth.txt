@@ -1,0 +1,58 @@
+origin 80 720 160
+/time set 3000
+/weather clear
+/forceload add 80 160
+/forceload add 82 1158
+/execute in witherstorm:body_v1 run forceload add -7 986 11 1004
+cam 2.5 -578 1009 2.5 -582 998
+wait 370
+/flex storm show 80 720 160 1
+/flex storm bind
+lens 2.5 -577 1013 2.5 -582 998
+fov 56
+wait 235
+shot T3Intact
+/stormsense
+/execute in witherstorm:body_v1 run tp @s 7.5 -579.62 1008.0 152.24 18.06
+origin 0 0 0
+wait 150
+cam 7.5 -578 1008 2.5 -581.5 998.5
+wait 36
+shot T3Real
+/execute in minecraft:overworld run tp @s 82.5 142.38 1169 180 18.0
+origin 80 720 160
+wait 148
+cam -10 -577 1010 2.5 -582 998
+lens 2.5 -577 1013 2.5 -582 998
+fov 56
+wait 72
+shot T3Projected
+/stormsense
+/stormtnt tooth0
+wait 130
+shot T3Blast
+/stormsense
+wait 50
+/execute in witherstorm:body_v1 if block 2 -582 998 air run say SCAR_GONE
+/execute in witherstorm:body_v1 run setblock 2 -578 982 minecraft:barrel keep
+/execute in witherstorm:body_v1 if block 2 -578 982 minecraft:barrel run setblock 2 -577 982 minecraft:hopper[facing=down]{Items:[{Slot:0b,id:"minecraft:gold_ingot",count:7}]} keep
+/execute in witherstorm:body_v1 run data get block 2 -577 982 Items
+wait 94
+/execute in witherstorm:body_v1 run data get block 2 -577 982 Items
+/execute in witherstorm:body_v1 run data get block 2 -578 982 Items
+/stormsense
+shot T3Ledger
+/flex storm idle
+wait 42
+/stormsense
+/flex storm bind
+wait 42
+/stormsense
+shot T3Back
+/execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
+wait 150
+/stormsense
+/forceload remove 80 160
+/forceload remove 82 1158
+wait 25
+quit

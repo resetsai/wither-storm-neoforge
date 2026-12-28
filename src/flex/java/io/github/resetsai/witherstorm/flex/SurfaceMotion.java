@@ -15,10 +15,10 @@ final class SurfaceMotion {
     private static final double EPS = 1e-6;
     record Support(BlockPos cell, Vec3 point, Vec3 local) {}
 
-    private final ProjectedGrid grid;
+    private final ContactGrid<?> grid;
     private final TriangleClip cut = new TriangleClip();
 
-    SurfaceMotion(ProjectedGrid grid) { this.grid = grid; }
+    SurfaceMotion(ContactGrid<?> grid) { this.grid = grid; }
 
     Vec3 collide(AABB body, Vec3 motion, double step, boolean grounded) {
         if (motion.lengthSqr() == 0 || !grid.bounds.intersects(body.expandTowards(motion).inflate(EPS))) return motion;
@@ -191,7 +191,7 @@ final class SurfaceMotion {
         return support(line,below,above);
     }
 
-    static Vec3 carry(ProjectedGrid previous, ProjectedGrid current, AABB body) {
+    static Vec3 carry(ContactGrid<?> previous, ContactGrid<?> current, AABB body) {
         if (previous == current || !previous.bounds.intersects(body.inflate(.03))) return Vec3.ZERO;
         var before = new SurfaceMotion(previous);
         var anchor = before.support(body,.025,.025);

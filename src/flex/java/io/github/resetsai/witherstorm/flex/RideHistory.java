@@ -34,11 +34,11 @@ final class RideHistory {
                     && (span <= MAX_BATCH || sameMaterial);
         }
     }
-    private final ArrayList<ProjectedGrid> poses = new ArrayList<>(CAPACITY);
+    private final ArrayList<ContactGrid<?>> poses = new ArrayList<>(CAPACITY);
 
     void clear() { poses.clear(); }
 
-    void accept(ProjectedGrid next) {
+    void accept(ContactGrid<?> next) {
         if (!poses.isEmpty() && poses.getLast().cells != next.cells) clear();
         if (poses.size() == CAPACITY) poses.removeFirst();
         poses.add(next);

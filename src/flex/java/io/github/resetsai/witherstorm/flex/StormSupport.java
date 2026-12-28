@@ -28,7 +28,29 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     private static Source source;
     private static Level replica;
     private static StormSupport mirror;
-    private static long received;
+    private static long received,arrivalNanos;
+    private static boolean sequence;
+    private static int frameIndex,arrivalFrame;
+    private static final java.util.ArrayDeque<StormSupport> supplied=new java.util.ArrayDeque<>();
+
+    static void frameBoundary() { frameIndex++; }
+
+    static StormSupport contact(Level level) {
+        var current=current(level);
+        if (current==null || !level.isClientSide || current.frame.action()==null) return current;
+        long local=level.getGameTime();
+        // When many successive poses arrive before the first tick of a frame, consume the
+        // latest confirmed pose no later than the current simulation tick. Never extrapolate.
+        for (var sample:supplied) if (sample.tick>=local) return sample;
+        return current;
+    }
+
+    static void preceding(StormSupport previous,StormSupport next,java.util.function.Consumer<StormSupport> use) {
+        for (var sample:supplied) if (sample.tick>previous.tick && sample.tick<next.tick
+                && sample.id.equals(next.id) && sample.origin.equals(next.origin)
+                && sample.revision==next.revision) use.accept(sample);
+    }
+
 
     BlockPos min() { return MIN; }
     BlockPos max() { return MAX; }
@@ -52,7 +74,14 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         if (level==null) return null;
         if (level.isClientSide()) {
             long age=level.getGameTime()-received;
-            return level==replica && age>=0 && age<=3?mirror:null;
+            if (level!=replica || mirror==null) return null;
+            if (age>=0 && age<=3) return mirror;
+            // Rendering can deliver many consecutive packets before one burst of simulation
+            // ticks. During that burst the latest *server* sample may still be in the future.
+            long lag=level.getGameTime()-mirror.tick;
+            boolean burst=arrivalFrame==frameIndex;
+            return sequence && age>=-3 && age<=10 && lag>=-12 && (lag<=3 || burst && lag<=10)
+                    && System.nanoTime()-arrivalNanos<=150_000_000L ? mirror : null;
         }
         var active=source;
         if (active==null || level!=active.world || active.accepted==null) return null;
@@ -207,6 +236,8 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         mirror=null;
         replica=null;
         received=0;
+        sequence=false;
+        supplied.clear();
     }
 
     static void receive(Level level,StormSupportPacket packet) {
@@ -230,7 +261,15 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         // Sample exactly the accepted server endpoint. Never extrapolate between packets.
         var view=stage.render(rig,stage.liveUpdates()?1:0,0);
         replica=level;
+        sequence=mirror!=null && (stage.mode()==StormPacket.Mode.BIND)==(mirror.frame.action()==null)
+                && mirror.id.equals(stage.id()) && mirror.origin.equals(stage.origin())
+                && mirror.tick+1==stage.serverTime() && mirror.revision==packet.revision();
+        arrivalFrame=frameIndex;
+        arrivalNanos=System.nanoTime();
         received=level.getGameTime();
         mirror=new StormSupport(stage.id(),stage.serverTime(),packet.revision(),stage.origin(),view,verified);
+        if (!sequence) supplied.clear();
+        supplied.addLast(mirror);
+        while (supplied.size()>12) supplied.removeFirst();
     }
 }

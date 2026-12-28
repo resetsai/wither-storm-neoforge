@@ -1,0 +1,252 @@
+package io.github.resetsai.witherstorm.flex;
+
+import java.lang.ref.WeakReference;
+import java.util.ArrayDeque;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+
+/** One narrow, full-resolution material window in the Overworld. No entity is added to either level. */
+@EventBusSubscriber(modid="witherstorm")
+public final class StormFloor {
+    private static final double EPS=1e-5;
+    private static final ThreadLocal<History> CURRENT=new ThreadLocal<>();
+
+    private record Contact(AABB body,ContactGrid<?> grid,long tick) {}
+
+    /** A history belongs to one level on its own simulation thread. Neither snapshots nor
+     * contacts retain entities or the world. In particular a reconnect starts from scratch. */
+    static final class History {
+        final WeakReference<Level> level;
+        final ArrayDeque<ContactGrid<?>> recent=new ArrayDeque<>();
+        final RideHistory rides=new RideHistory();
+        final WeakHashMap<Entity,Contact> feet=new WeakHashMap<>();
+        StormSupport source, broadSample;
+        AABB broad;
+
+        // This 17 x 22 x 17 lower-jaw patch is one continuous chart. Every authored
+        // corner is within 19 cells of the same reference used by the network interest
+        // test. Use over twice that extent here, then check the exact swept foot box.
+        boolean nearby(StormSupport sample,AABB box) {
+            if (sample!=broadSample) {
+                broadSample=sample;
+                var point=sample.frame().project(sample.frame().rig().bind(13,2,-582,998),
+                        new org.joml.Vector3d(2,-582,998));
+                var center=Vec3.atLowerCornerOf(sample.origin()).add(point.x,point.y,point.z);
+                broad=AABB.ofSize(center,96,96,96);
+            }
+            return broad.intersects(box);
+        }
+        ContactGrid<StormChart> grid;
+        final ArrayDeque<StormPassage> transitions=new ArrayDeque<>();
+
+        /** Replay only genuine adjacent support movements, ending no more than three
+         * accepted poses behind. No free flight, duration allowance or arbitrary direction. */
+        Vec3 travel(Entity e,ContactGrid<?> first,AABB box,ContactGrid<?> last) {
+            var step=Vec3.ZERO;
+            var at=first;
+            int count=0;
+            for (var leg:transitions) {
+                if (leg.from!=at) continue;
+                if (++count>3) return null;
+                var moved=leg.move(e,box.move(step));
+                if (moved==null) return null;
+                step=step.add(moved);
+                at=leg.to;
+                if (at==last) return step;
+            }
+            return null;
+        }
+
+        boolean matches(ServerPlayer p,AABB box,Vec3 delta) {
+            if (transitions.isEmpty() || delta.lengthSqr()>100 || p.getAbilities().flying) return false;
+            var end=box.move(delta);
+            for (var next:recent) {
+                var after=new SurfaceMotion(next);
+                if (after.support(end,EPS,EPS)==null || after.intersects(end.deflate(EPS))) continue;
+                for (var leg:transitions) {
+                    if (leg.from==next || leg.from==leg.to) continue;
+                    var before=new SurfaceMotion(leg.from);
+                    if (before.support(box,EPS,EPS)==null || before.intersects(box.deflate(EPS))) continue;
+                    Vec3 carry=travel(p,leg.from,box,next);
+                    if (carry==null) continue;
+                    var walk=delta.subtract(carry);
+                    if (walk.horizontalDistanceSqr()>.25 || Math.abs(walk.y)>.08) continue;
+                    var shifted=box.move(carry);
+                    var replay=after.collide(shifted,new Vec3(walk.x,-.08,walk.z),Math.min(p.maxUpStep(),.08),true);
+                    if (replay.distanceToSqr(walk)>EPS*EPS) continue;
+                    var level=p.level();
+                    var world=Entity.collideBoundingBox(p,walk,shifted,level,level.getEntityCollisions(p,shifted.expandTowards(walk)));
+                    if (world.distanceToSqr(walk)<=EPS*EPS) return true;
+                }
+            }
+            return false;
+        }
+
+
+        History(Level level) { this.level=new WeakReference<>(level); }
+
+        void accept(StormSupport sample) {
+            if (source==sample) return;
+            if (sample!=null && source!=null && sample.tick()>source.tick()+1 && sample.tick()<=source.tick()+3
+                    && sample.frame().action()!=null && level.get()!=null && level.get().isClientSide)
+                StormSupport.preceding(source,sample,this::record);
+            record(sample);
+        }
+
+        private void record(StormSupport sample) {
+            boolean same=sample!=null && source!=null && sample.id().equals(source.id())
+                    && sample.origin().equals(source.origin()) && sample.revision()==source.revision()
+                    && sample.tick()>=source.tick() && sample.tick()-source.tick()<=RideHistory.MAX_BATCH;
+            var before=grid;
+            long oldTick=source==null ? -1 : source.tick();
+            boolean fixed=same && source.frame().action()==null && sample.frame().action()==null;
+            source=sample;
+            if (!same || sample.tick()!=oldTick+1) {
+                recent.clear();
+                rides.clear();
+                transitions.clear();
+            }
+            if (sample==null) { grid=null; return; }
+            if (!fixed) {
+                var cells=same ? before.cells : material(sample);
+                grid=cells==null ? null : new ContactGrid<>(cells,new StormChart(sample,cells));
+            }
+            if (grid==null) { source=null; return; }
+            if (before!=grid && same && sample.tick()==oldTick+1) {
+                var transfer=new StormPassage(before,grid);
+                if (transfer.safe()) {
+                    transitions.addLast(transfer);
+                    while (transitions.size()>6) transitions.removeFirst();
+                } else {
+                    transitions.clear();
+                    rides.clear();
+                    recent.clear();
+                }
+            }
+            recent.addLast(grid);
+            while (recent.size()>4) recent.removeFirst();
+            rides.accept(grid);
+        }
+    }
+
+    /** Only one continuous chart can share corner indices. Never fill absent cells or use
+     * approximations when a material spans a second deformation chart. */
+    static CellGrid material(StormSupport sample) {
+        int owner=-1;
+        for (var p:BlockPos.betweenClosed(sample.min(),sample.max())) {
+            if (sample.state(p)==0) continue;
+            int group=sample.group(p);
+            if (group<0 || owner>=0 && owner!=group) return null;
+            owner=group;
+        }
+        var grid=CellGrid.of(sample.min(),sample.max(),sample::realState);
+        for (var cell:grid.occupied()) if (!cell.overhang().isEmpty()) return null;
+        return grid;
+    }
+
+    private static History history(Entity e,AABB bounds) {
+        var level=e.level();
+        if (level.dimension()!=Level.OVERWORLD) return null;
+        var sample=StormSupport.contact(level);
+        var h=CURRENT.get();
+        if (h==null || h.level.get()!=level) {
+            if (sample==null) return null;
+            CURRENT.set(h=new History(level));
+        }
+        if (sample!=null && bounds!=null && !h.nearby(sample,bounds)) return null;
+        h.accept(sample);
+        return h;
+    }
+
+    private static boolean physical(Entity e) {
+        return !e.noPhysics && !e.isSpectator() && !e.isPassenger() && e.isAlive();
+    }
+
+    // The local client owns its predicted actor. The server verifies movement packets
+    // separately, including when a client controls the root vehicle.
+    private static boolean ownsMotion(Entity e) {
+        if (e.level().isClientSide()) return e.isControlledByLocalInstance();
+        if (e.level().getPlayerByUUID(e.getUUID())==e) return false;
+        return e.getControllingPassenger()==null || e.isControlledByLocalInstance();
+    }
+
+    static Vec3 collide(Entity e,Vec3 vanilla) {
+        if (vanilla.lengthSqr()==0 || !physical(e)) return vanilla;
+        var h=history(e,e.getBoundingBox().expandTowards(vanilla));
+        return h==null ? vanilla : FlexBodies.collide(e,vanilla,h.grid);
+    }
+
+    static boolean supported(Entity e,double x,double z,double distance) {
+        if (!physical(e)) return false;
+        var h=history(e,e.getBoundingBox().move(x,0,z).expandTowards(0,-distance,0));
+        return h!=null && h.grid!=null && new SurfaceMotion(h.grid)
+                .support(e.getBoundingBox().move(x,0,z),distance+.001,.025)!=null;
+    }
+
+    /** Additional server-side rejection only. Never turns a vanilla rejection into acceptance. */
+    static boolean crossed(ServerPlayer p,AABB from,double x,double y,double z) {
+        var h=history(p,from.minmax(from.move(x-from.getCenter().x,y-from.minY,z-from.getCenter().z)));
+        if (h==null || h.grid==null || p.isPassenger()) return false;
+        var delta=new Vec3(x-from.getCenter().x,y-from.minY,z-from.getCenter().z);
+        return !h.matches(p,from,delta) && FlexBodies.crossed(p,from,delta,h.grid,h.recent,h.rides,h.source.tick());
+    }
+
+    /** Remember actual end-of-tick feet. A spectator, a passenger, a jumping actor and a
+     * remotely simulated replica must never inherit someone else's previous transport. */
+    @SubscribeEvent
+    public static void after(EntityTickEvent.Post event) {
+        remember(event.getEntity());
+    }
+
+    static void remember(Entity e) {
+        if (!physical(e) || !e.onGround()) return;
+        var h=history(e,e.getBoundingBox());
+        if (h==null || h.grid==null) return;
+        var body=e.getBoundingBox();
+        if (!h.grid.bounds.intersects(body.inflate(.03)) || !ownsMotion(e)) return;
+        var motion=new SurfaceMotion(h.grid);
+        if (motion.support(body,.025,.025)!=null && !motion.intersects(body.deflate(EPS)))
+            h.feet.put(e,new Contact(body,h.grid,h.source.tick()));
+    }
+
+    /** Per simulation tick, independent of how often the actor calls move (including zero). */
+    @SubscribeEvent
+    public static void before(EntityTickEvent.Pre event) {
+        carry(event.getEntity());
+    }
+
+    static void carry(Entity e) {
+        var h=CURRENT.get();
+        if (h==null || h.level.get()!=e.level() || h.feet.isEmpty()) return;
+        var previous=h.feet.remove(e);
+        if (previous==null || !physical(e) || !ownsMotion(e) || !e.onGround()
+                || e.getDeltaMovement().y>.05) return;
+        h.accept(StormSupport.contact(e.level()));
+        if (h.grid==previous.grid()) return;
+        var box=e.getBoundingBox();
+        if (!box.equals(previous.body())) return;
+        if (h.grid!=null && previous.grid().cells==h.grid.cells && h.source.tick()>previous.tick()
+                && h.source.tick()-previous.tick()<=RideHistory.MAX_BATCH) {
+            var step=h.travel(e,previous.grid(),box,h.grid);
+            if (step!=null && step.lengthSqr()>1e-14) {
+                e.setPos(e.position().add(step));
+                e.hasImpulse=true;
+                return;
+            }
+        }
+        // Sleeping entities may skip movement while onGround. Wake them on loss of this
+        // specific contact only, and never detach them from an ordinary solid floor.
+        if (h.grid!=null && new SurfaceMotion(h.grid).support(box,.025,.025)!=null) return;
+        if (e.level().noCollision(e,box.move(0,-EPS*2,0))) e.setOnGround(false);
+    }
+
+    private StormFloor() {}
+}

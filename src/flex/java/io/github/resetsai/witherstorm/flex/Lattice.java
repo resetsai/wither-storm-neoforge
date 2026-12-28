@@ -11,7 +11,7 @@ import org.joml.Vector3d;
  * The base span of one piecewise-affine volume. Each integer cross section here is planar. Its
  * vertices can be shared implicitly as center + up*y + side*z. No block type enters this map.
  */
-sealed class Lattice permits BodyLattice {
+sealed class Lattice extends ContactGrid.Chart permits BodyLattice {
     private static final double EPS = 1e-8;
     private static final double MIN_SQUARED = .8 * .8, MAX_SQUARED = 1.2 * 1.2;
     // Applied only to the sufficient corner certificate. Marginal cases use the original full scan.
@@ -245,7 +245,6 @@ sealed class Lattice permits BodyLattice {
         return x > 0 && x*y > xy*xy && x*y*z + 2*xy*xz*yz - x*yz*yz - y*xz*xz - z*xy*xy > 1e-12;
     }
 
-    Vec3 project(Vec3 p) { return project(p.x,p.y,p.z); }
 
     /**
      * Freudenthal interpolation along the ordered path 000 -> ... -> 111. The order of y and z
