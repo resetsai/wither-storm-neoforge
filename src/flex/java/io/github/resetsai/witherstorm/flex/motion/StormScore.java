@@ -150,6 +150,17 @@ public final class StormScore {
             return new StormRhythm(mix(x.notice(),y.notice(),u),mix(x.wind(),y.wind(),u),
                     mix(x.strike(),y.strike(),u),mix(x.settle(),y.settle(),u),x.glance(),x.nod());
         }
+        // Keep the travel time down a long arm constant. Compressing a heavy
+        // wrist into the end of a short bite would cause a second acceleration.
+        double armLoad(double lag) {
+            if (before!=null)
+                return mix(before.armLoad(lag),after.armLoad(lag),ease(blend/INTERRUPT_TICKS));
+            if (cue.beat==Beat.IDLE || age<=lag) return 0;
+            var r=StormRhythm.sample(clock-lag,cue);
+            double load=.16*r.notice()+.70*r.wind()-.96*r.strike()+.29*r.settle();
+            return load*ease((duration(cue.beat)-age)/24);
+        }
+
         public double dx() { return dx; }
         public double dy() { return dy; }
         public double dz() { return dz; }
@@ -158,7 +169,7 @@ public final class StormScore {
         public double roll() { return roll; }
         double sanctum(int group,Beat beat) {
             if (before!=null) return mix(before.sanctum(group,beat),after.sanctum(group,beat),
-                    ease(blend/(group==cue.affected ? 17 : 19)));
+                    ease(blend/(group==cue.affected ? 28 : INTERRUPT_TICKS)));
             if (cue.beat!=beat) return 0;
             double delay=(group*7)%17;
             return arc((age-delay)/(duration(beat)-17),0,.39,.57,1);

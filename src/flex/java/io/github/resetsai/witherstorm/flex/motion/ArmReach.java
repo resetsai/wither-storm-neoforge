@@ -35,7 +35,7 @@ public final class ArmReach {
     private final Matrix3d metric=new Matrix3d();
     private final Vector3d lastAim=new Vector3d(),intent=new Vector3d();
     private final Vector3d goalAxis=new Vector3d(),pole=new Vector3d(),restAxis=new Vector3d();
-    private boolean started,tracked,compact,home;
+    private boolean started,tracked,compact,home,redirect;
     private int lead=-1,retreat;
     private double turnout,curve;
     private double previousMove,baseError;
@@ -123,9 +123,12 @@ public final class ArmReach {
         // wave for a continuously moving target or a rejected trial.
         if (compact) {
             retreat=0;
-            if (lead<0 || aim.distance(intent)>.12*path.reach())
+            if (lead<0 || aim.distance(intent)>.12*path.reach()) {
+                // A moving aim is continuous. A fresh, distant order after tracking
+                // should bank away from its old velocity before building new speed.
+                redirect=tracked;
                 lead=aim.distance(pose[tip])>.10*path.reach() ? 0:13;
-            else if (lead<13) lead++;
+            } else if (lead<13) lead++;
             intent.set(aim);
         } else lead=-1;
         boolean idle=target==null && restGap<=speed && Math.min(restGap,baseError)<(directed ? .095:.025)*speed;
@@ -142,7 +145,8 @@ public final class ArmReach {
             }
         }
         boolean accepted=false;
-        double max=Math.min(speed,previousMove+.18*speed);
+        double throttle=compact && lead<4 ? (redirect?.08:.15):.18;
+        double max=Math.min(speed,previousMove+throttle*speed);
         double amount=1,moved=0;
         if (hold) {
             for (int i=root+1;i<=tip;i++) next[i].set(pose[i]);
@@ -349,8 +353,9 @@ public final class ArmReach {
         double largest=0;
         for (int i=root+1;i<=tip;i++)
             largest=Math.max(largest,work.set(next[i]).sub(pose[i]).sub(velocity[i]).lengthSquared());
-        if (largest<=square(.24*speed)) return false;
-        double alpha=.24*speed/Math.sqrt(largest);
+        double turn=compact && redirect && lead<8 ? .14:.24;
+        if (largest<=square(turn*speed)) return false;
+        double alpha=turn*speed/Math.sqrt(largest);
         for (int i=root+1;i<=tip;i++) {
             steer[i].set(next[i]).sub(next[i-1]).normalize().sub(dir[i]).mul(alpha).fma(1-alpha,inertia[i]);
             goal[i]=length[i]+fraction*(goal[i]-length[i]);

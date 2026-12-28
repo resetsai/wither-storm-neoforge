@@ -9,17 +9,50 @@ final class ArmRoam {
     private ArmRoam() {}
 
     static void guide(ArmPath path,Vector3d[] points,StormScore.Pose pose) {
-        if (path.group()<4) giant(path,points,pose.clock());
-        else if (path.group()<10) whip(path,points,pose.clock());
+        if (path.group()<4) giant(path,points,pose);
+        else if (path.group()<10) whip(path,points,pose);
     }
 
     private static double wave(double time,double period,double phase) {
         return Math.sin(time*TAU/period+phase);
     }
 
+    // The torso starts the throw, the heavy wrists carry it past the shoulder reversal.
+    // Blend a few taps of the shared cue instead of snapping to a one-tick impulse.
+    // Local to the resting choreography. The director can override the whole free arm.
+    private record Brace(double root,double middle,double tip) {
+        static Brace at(StormScore.Pose pose,int group) {
+            double lag=switch(group) {
+                case 2 -> 0;
+                case 3 -> 3;
+                default -> (group*7)%6;
+            };
+            // The jaw can snap shut in seven ticks. A short impulse reaches the
+            // shoulder first, then the wrist. Overlapping windows leave no echo at
+            // six-tick intervals. Weights integrate to one on each station.
+            double root=0,middle=0,tip=0;
+            for (int i=0;i<17;i++) {
+                double y=pose.armLoad(2*i+lag);
+                // Triangular filters around ticks 12, 16, 20. Normalize
+                // each kernel to the same total at every station.
+                root+=y*Math.max(0,7-Math.abs(i-6));
+                middle+=y*Math.max(0,8-Math.abs(i-8));
+                tip+=y*Math.max(0,7-Math.abs(i-10));
+            }
+            return new Brace(root/49,middle/64,tip/49);
+        }
+
+        double travel(double s) {
+            double x=s*(.76+.24*s);
+            return (1-x)*((1-x)*root+2*x*middle)+x*x*tip;
+        }
+    }
+
     // Swing the proximal cross-sections first. Integrate the delayed direction field out
     // from the real socket instead of rolling the permanently upturned rest hook over.
-    private static void giant(ArmPath p,Vector3d[] points,double clock) {
+    private static void giant(ArmPath p,Vector3d[] points,StormScore.Pose pose) {
+        double clock=pose.clock();
+        var brace=Brace.at(pose,p.group());
         boolean west=p.group()==2;
         double side=west ? -1:1;
         double base=p.s(p.root());
@@ -33,6 +66,7 @@ final class ArmRoam {
             double t=clock-lag;
             double phase=TAU*(t/(west?737:863)+(west?.19:.647))
                     +.28*wave(t,west?981:1121,side*.9)+.12*wave(t,358,1.52*side);
+            phase+=(west?.08:.015)*(.81+.24*wave(t,963,2.1*side)+.49*u)*Math.cos(phase)*Math.sin(phase);
             double low=Math.sin(phase), wind=Math.cos(phase);
             double sweep=wave(t,west?394:466,side*1.72);
             double tip=wave(t,west?211:268,side*.85);
@@ -43,6 +77,11 @@ final class ArmRoam {
                     +curl*(19*tip+22*wind+10*wave(t,331,side*1.93));
             double fan=(west?8:54)+(west?10:7)*sweep+3*wind
                     +u*((west?20:-36)+31*wave(t,548,side*1.34)+u*29*tip);
+            // The shoulder lifts during anticipation. Keep steering in azimuth while
+            // the distal curl finishes the previous swing instead of changing direction as one.
+            double follow=brace.travel(u);
+            pitch+=(west?6.0:5.0)*follow;
+            fan+=(west?7.3:5.8)*follow;
             double yaw=Math.toRadians(fan), tilt=Math.toRadians(pitch);
             double breadth=Math.cos(tilt);
             axis.set(side*breadth*Math.cos(yaw),Math.sin(tilt),breadth*Math.sin(yaw));
@@ -60,7 +99,9 @@ final class ArmRoam {
 
     // Six different search fans. The rear pair uncurls past horizontal instead of
     // permanently pointing at the thick roots. The front tips sample different depths.
-    private static void whip(ArmPath p,Vector3d[] points,double clock) {
+    private static void whip(ArmPath p,Vector3d[] points,StormScore.Pose pose) {
+        double clock=pose.clock();
+        var brace=Brace.at(pose,p.group());
         int g=p.group();
         double bearing=switch(g) {
             case 4 -> 137;
@@ -140,7 +181,10 @@ final class ArmRoam {
                 case 8 -> drift;
                 default -> drift+2;
             };
-            step.rotateX(Math.toRadians(root*depth)).rotateZ(Math.toRadians(root*side));
+            double carry=start*brace.travel(free);
+            double counter=g<7 ? 1:-1;
+            step.rotateX(Math.toRadians(root*depth+carry*(3.3-5.4*free)))
+                    .rotateZ(Math.toRadians(root*side+counter*carry*(2.6-4.1*free)));
         }
         accumulate(p,points);
     }

@@ -19,7 +19,7 @@ def main():
     relative = Path(*pkg.split("."))
     tests = ["ArmChoreographyBench", "StormRoamBench"]
     if args.director:
-        tests.append("ArmDirectorBench")
+        tests.extend(["ArmDirectorBench", "ArmPulseBench"])
     files = [root / "tools/benchmarks" / f"{name}.java" for name in tests]
     programs = [f"{pkg}.motion.{name}" for name in tests]
     if args.pages:

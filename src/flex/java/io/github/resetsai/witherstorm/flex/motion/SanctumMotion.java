@@ -109,6 +109,26 @@ final class SanctumMotion {
             step.z=dz;
             step.add(next[i-1]);
         }
+        if (g==20) roundWrist(p,next);
+    }
+
+    // Round only the moving wrist. Turn equal amounts on either side of
+    // a sharp elbow. XY rotations preserve the length and depth of every link.
+    private static void roundWrist(ArmPath p,Vector3d[] next) {
+        int start=p.root()+1;
+        for (int i=p.last();i>=start;i--) next[i].sub(next[i-1]);
+        for (int i=start+1;i<=p.last();i++) {
+            if (p.s(i-1)<.65) continue;
+            var a=next[i-1];
+            var b=next[i];
+            double turn=Math.atan2(a.x*b.y-a.y*b.x,a.x*b.x+a.y*b.y);
+            double sharp=Math.max(0,Math.abs(turn)-Math.toRadians(35));
+            double w=Math.tanh(sharp/Math.toRadians(23));
+            double correction=Math.copySign(Math.toRadians(17)*w*w,turn);
+            a.rotateZ(correction);
+            b.rotateZ(-correction);
+        }
+        for (int i=start;i<=p.last();i++) next[i].add(next[i-1]);
     }
 
     private static double shape(int g,double u) {
