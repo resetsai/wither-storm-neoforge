@@ -1,0 +1,56 @@
+#version 150
+
+in vec3 Position;
+in vec2 UV0;
+in vec4 Color;
+in vec3 Normal;
+uniform mat4 ModelViewMat;
+uniform mat4 ProjMat;
+uniform mat4 Frames[48];
+uniform mat4 Pigment[7];
+uniform vec4 Radiance;
+
+out vec3 localPos;
+out vec3 toEye;
+out vec3 viewNormal;
+out vec3 skinNormal;
+out vec2 surface;
+out float ambient;
+flat out int state;
+flat out vec4 paint;
+flat out float hot;
+
+vec3 rotateBy(vec4 q,vec3 p) {
+    return p + 2.0 * cross(q.xyz,cross(q.xyz,p)+q.w*p);
+}
+
+void main() {
+    int index=int(UV0.x+.5);
+    mat4 a=Frames[index], b=Frames[index+1];
+    float w=UV0.y;
+    vec4 q=normalize(mix(a[0],dot(a[0],b[0])<0.0 ? -b[0]:b[0],w));
+    vec3 rest=mix(a[1].xyz,b[1].xyz,w);
+    vec3 next=mix(a[2].xyz,b[2].xyz,w);
+    vec3 p=rotateBy(q,Position-rest)+next;
+    // Ensure a point at a stationary interface agrees exactly even between separate draw calls.
+    if (q.w==1.0 && all(equal(q.xyz,vec3(0.0))) && all(equal(rest,next))) p=Position;
+    vec4 pos=ModelViewMat*vec4(p,1.0);
+    gl_Position=ProjMat*pos;
+    // Keep vanilla depth at nearby terrain. Beyond 65% of its far plane compress only this mesh's
+    // remaining depth interval monotonically, so kilometre-scale geometry survives the far clip.
+    float split=.65*ProjMat[3][2]/(1.0+ProjMat[2][2]);
+    if (split>0.0 && gl_Position.w>split) {
+        float gap=split*(1.0+ProjMat[2][2])-ProjMat[3][2];
+        gl_Position.z=gl_Position.w-gap;
+    }
+    localPos=Position;
+    toEye=-pos.xyz;
+    surface=abs(Normal.x)>.5 ? Position.zy : (abs(Normal.y)>.5 ? Position.xz : Position.xy);
+    skinNormal=rotateBy(q,Normal);
+    viewNormal=normalize(mat3(ModelViewMat)*skinNormal);
+    ambient=Color.g;
+    state=int(Color.r*255.0+.5);
+    paint=Pigment[state/4][state%4];
+    int group=int(Color.b*255.0+.5);
+    hot=group>=10 && group<16 ? Radiance[(group-10)/2]:0.0;
+}

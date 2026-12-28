@@ -28,7 +28,12 @@ public final class FlexEvents {
     public static final class ModEvents {
         @SubscribeEvent
         public static void registerPayloads(RegisterPayloadHandlersEvent event) {
+            BeamLink.register(event.registrar("flex9"));
             event.registrar("flex9")
+                    .playToClient(StormPacket.TYPE,StormPacket.CODEC,
+                            (packet,ctx)->StormView.receive(ctx.player().level(),packet))
+                    .playToClient(FlowPacket.TYPE,FlowPacket.CODEC,
+                            (packet,ctx)->FlowReplica.receive(ctx.player().level(),packet))
                     .playToClient(LandingPacket.TYPE, LandingPacket.CODEC,
                             (packet, ctx) -> Replica.landing(ctx.player().level(),packet.waiting()))
                     .playToClient(FramePacket.TYPE, FramePacket.CODEC,
@@ -46,6 +51,7 @@ public final class FlexEvents {
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
         var world = event.getServer().overworld();
+        StormStage.update(world);
         var rig = FlexRig.find(world);
         if (rig == null) return;
         try {
@@ -66,6 +72,7 @@ public final class FlexEvents {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var command = literal("flex").requires(s -> s.hasPermission(2));
+        command.then(StormStage.command());
         for (String action : new String[]{"build","arm"})
             command.then(literal(action).then(argument("anchor", BlockPosArgument.blockPos()).executes(c ->
                     edit(c.getSource(), action, BlockPosArgument.getLoadedBlockPos(c,"anchor"), 0))));

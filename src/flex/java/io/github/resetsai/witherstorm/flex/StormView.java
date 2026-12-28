@@ -1,0 +1,213 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormRig;
+import io.github.resetsai.witherstorm.flex.skin.VolumeSurface;
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+
+@EventBusSubscriber(modid="witherstorm",value=Dist.CLIENT)
+public final class StormView {
+    private static final VertexFormat FORMAT=DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL;
+    private static ShaderInstance shader;
+    private static StormPacket packet;
+    private static Level level;
+    private static CompletableFuture<Bake> baking;
+    private static Mesh mesh;
+    private static long received;
+    private static boolean failed;
+    private static int frames;
+    private StormView() {}
+
+    @SubscribeEvent public static void shaders(RegisterShadersEvent event) throws IOException {
+        var key=ResourceLocation.fromNamespaceAndPath("witherstorm","storm_body");
+        event.registerShader(new ShaderInstance(event.getResourceProvider(),key,FORMAT),instance->{
+            shader=instance;
+            if (mesh!=null) mesh.atlas=false;
+        });
+    }
+
+    static void receive(Level world,StormPacket state) {
+        if (!world.isClientSide || world.dimension()!=Level.OVERWORLD) return;
+        if (world!=level) clear();
+        if (packet!=null && packet.id().equals(state.id()) && state.serverTime()<packet.serverTime()) return;
+        if (state.mode()==StormPacket.Mode.STOP) { clear(); return; }
+        level=world;
+        packet=state;
+        received=world.getGameTime();
+        if (mesh==null && baking==null && !failed) {
+            baking=StormAssets.load().thenApplyAsync(Bake::new,Util.backgroundExecutor());
+        }
+    }
+
+    @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { clear(); }
+    @SubscribeEvent public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel()==level) clear();
+    }
+
+    private static void clear() {
+        if (baking!=null) baking.thenAccept(Bake::close);
+        if (mesh!=null) mesh.close();
+        mesh=null;
+        baking=null;
+        level=null;
+        packet=null;
+        failed=false;
+        frames=0;
+    }
+
+    @SubscribeEvent public static void render(RenderLevelStageEvent event) {
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || packet==null || failed) return;
+        var mc=Minecraft.getInstance();
+        if (level!=mc.level || level.getGameTime()-received>360) { clear(); return; }
+        if (shader==null) return;
+        try {
+            if (mesh==null) {
+                if (baking==null || !baking.isDone()) return;
+                var ready=baking;
+                baking=null;
+                try (var source=ready.join()) { mesh=new Mesh(source); }
+            }
+            double tick=packet.serverTime()+Math.clamp(level.getGameTime()-received,0L,40L)+
+                    event.getPartialTick().getGameTimeDeltaPartialTick(false);
+            var view=packet.mode()==StormPacket.Mode.BIND ? mesh.rig.rest():mesh.rig.frame(packet.sample(tick));
+            mesh.draw(mc,event,packet,view);
+            if (frames++==0) LogUtils.getLogger().info("STORM_VIEW_READY mode={} origin={} divisor={} time={}",
+                    packet.mode(),packet.origin().toShortString(),packet.divisor(),tick);
+        } catch (RuntimeException error) {
+            failed=true;
+            LogUtils.getLogger().error("Block volume display stopped",error);
+        }
+    }
+
+    /** Platform-independent CPU work until the completed buffers are uploaded on the render thread. */
+    private static final class Bake implements AutoCloseable,VolumeSurface.Sink {
+        final StormRig rig;
+        final ByteBufferBuilder[] memory=new ByteBufferBuilder[21];
+        final BufferBuilder[] batches=new BufferBuilder[21];
+
+        Bake(StormRig rig) {
+            this.rig=rig;
+            long time=System.nanoTime();
+            try {
+                var detail=VolumeSurface.Detail.valueOf(System.getProperty("witherstorm.detail","STANDARD"));
+                var stats=new VolumeSurface(rig,detail).bake(this);
+                LogUtils.getLogger().info("STORM_SURFACE tier={} boxes={} samples={} occupied={} faces={} lit={} bytes={} ms={}",
+                        detail,rig.design().volume().boxCount(),stats.samples(),stats.filled(),stats.faces(),stats.luminous(),
+                        (long)stats.faces()*4*FORMAT.getVertexSize(),(System.nanoTime()-time)/1000000);
+            } catch (RuntimeException | Error failure) { close(); throw failure; }
+        }
+        @Override public void vertex(int batch,int x,int y,int z,int axis,int sign,int state,int ao,int group,StormRig.Skin skin) {
+            if (memory[batch]==null) {
+                memory[batch]=new ByteBufferBuilder(262144);
+                batches[batch]=new BufferBuilder(memory[batch],VertexFormat.Mode.QUADS,FORMAT);
+            }
+            batches[batch].addVertex(x,y,z).setUv(skin.first(),(float)skin.mix())
+                    .setColor(state,ao,group,255).setNormal(axis==0?sign:0,axis==1?sign:0,axis==2?sign:0);
+        }
+        @Override public void close() {
+            for (var b:memory) if (b!=null) b.close();
+        }
+    }
+
+    private static final class Mesh implements AutoCloseable {
+        final StormRig rig;
+        final VertexBuffer[] gpu=new VertexBuffer[21];
+        final float[] controls=new float[StormRig.CAPACITY*16];
+        final float[] colors=new float[7*16],sprites=new float[7*16];
+        boolean atlas;
+
+        Mesh(Bake source) {
+            rig=source.rig;
+            try {
+                for (int i=0;i<gpu.length;i++) if (source.batches[i]!=null) {
+                    var v=gpu[i]=new VertexBuffer(VertexBuffer.Usage.STATIC);
+                    v.bind();
+                    v.upload(source.batches[i].buildOrThrow());
+                }
+            } catch (RuntimeException | Error failure) { close();throw failure; }
+            finally { VertexBuffer.unbind(); }
+        }
+
+        void sprites(Minecraft mc) {
+            var palette=rig.design().volume().palette();
+            for (int j=1;j<palette.size();j++) {
+                String name=palette.get(j);
+                int marker=name.indexOf('[');
+                if (marker>=0) name=name.substring(0,marker);
+                var state=BuiltInRegistries.BLOCK.get(ResourceLocation.parse(name)).defaultBlockState();
+                var sprite=mc.getBlockRenderer().getBlockModel(state).getParticleIcon(ModelData.EMPTY);
+                var pigment=rig.design().pigment(j);
+                int k=j*4;
+                colors[k]=((pigment.rgb()>>16)&255)/255f;
+                colors[k+1]=((pigment.rgb()>>8)&255)/255f;
+                colors[k+2]=(pigment.rgb()&255)/255f;
+                colors[k+3]=(float)pigment.emission();
+                sprites[k]=sprite.getU0(); sprites[k+1]=sprite.getV0();
+                sprites[k+2]=sprite.getU1(); sprites[k+3]=sprite.getV1();
+            }
+            atlas=true;
+        }
+        void draw(Minecraft mc,RenderLevelStageEvent event,StormPacket state,StormFrame view) {
+            if (!atlas) sprites(mc);
+            var camera=event.getCamera().getPosition();
+            var pos=state.origin();
+            var d=view.offset();
+            var matrix=new Matrix4f(event.getModelViewMatrix())
+                    .translate((float)(pos.getX()-camera.x+d.x()/state.divisor()),
+                            (float)(pos.getY()-camera.y+d.y()/state.divisor()),
+                            (float)(pos.getZ()-camera.z+d.z()/state.divisor()))
+                    .scale(1f/state.divisor()).rotate(new Quaternionf(view.rotation()));
+            var projection=event.getProjectionMatrix();
+            shader.safeGetUniform("Sprites").set(sprites);
+            shader.safeGetUniform("Pigment").set(colors);
+            var pose=view.action();
+            shader.safeGetUniform("Radiance").set(pose==null?0:(float)pose.head(0).charge(),
+                    pose==null?0:(float)pose.head(1).charge(),pose==null?0:(float)pose.head(2).charge(),1.08f);
+            int old=RenderSystem.getShaderTexture(0);
+            try {
+                RenderSystem.enableDepthTest();
+                RenderSystem.depthMask(true);
+                RenderSystem.enableCull();
+                RenderSystem.disableBlend();
+                RenderSystem.setShaderTexture(0,TextureAtlas.LOCATION_BLOCKS);
+                for (int i=0;i<gpu.length;i++) if (gpu[i]!=null) {
+                    view.palette(i,controls);
+                    shader.safeGetUniform("Frames").set(controls);
+                    gpu[i].bind();
+                    gpu[i].drawWithShader(matrix,projection,shader);
+                }
+            } finally {
+                VertexBuffer.unbind();
+                RenderSystem.setShaderTexture(0,old);
+            }
+        }
+        @Override public void close() {
+            for (var v:gpu) if (v!=null) v.close();
+        }
+    }
+}
