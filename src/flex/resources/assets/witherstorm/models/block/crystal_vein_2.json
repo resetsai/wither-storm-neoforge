@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "witherstorm:block/crystal_vein_2"
+  }
+}

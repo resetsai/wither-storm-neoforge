@@ -123,12 +123,12 @@ final class Armature {
             case 'B' -> Blocks.GRAY_TERRACOTTA.defaultBlockState();
             case '#' -> Blocks.BLACKSTONE.defaultBlockState();
             case 'K' -> Blocks.SMOOTH_BASALT.defaultBlockState();
-            case 'O' -> Blocks.OBSIDIAN.defaultBlockState();
+            case 'O' -> ShellBlocks.PLATE.get().defaultBlockState();
             case '-' -> Blocks.POLISHED_BASALT.defaultBlockState()
                     .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
-            case 'V' -> Blocks.CRYING_OBSIDIAN.defaultBlockState();
+            case 'V' -> ShellBlocks.VEIN.get().defaultBlockState();
             case 'A' -> Blocks.AMETHYST_BLOCK.defaultBlockState();
-            case 'P' -> Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
+            case 'P' -> ShellBlocks.NODE.get().defaultBlockState();
             default -> throw new IllegalArgumentException("未知的长臂材料 " + symbol);
         };
     }

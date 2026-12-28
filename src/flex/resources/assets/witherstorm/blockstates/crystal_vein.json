@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "witherstorm:block/crystal_vein"
+      },
+      {
+        "model": "witherstorm:block/crystal_vein_2"
+      }
+    ]
+  }
+}

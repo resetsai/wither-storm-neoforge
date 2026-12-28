@@ -42,7 +42,8 @@ final class Connectivity {
             occupied.add(cell.pos());
             if (!state.hasBlockEntity() && state.getFluidState().isEmpty() && !state.isSignalSource()
                     && !state.is(Blocks.REDSTONE_LAMP) && state.isCollisionShapeFullBlock(grid, cell.pos())
-                    && (MATERIALS.contains(state.getBlock()) || BlockEdits.ordinary(state.getBlock())))
+                    && (MATERIALS.contains(state.getBlock()) || BlockEdits.ordinary(state.getBlock())
+                    || ShellBlocks.isShell(state.getBlock())))
                 bearings.add(cell.pos());
         }
 

@@ -42,7 +42,7 @@ final class BlockEdits {
                 && block.defaultBlockState().canOcclude() && !block.defaultBlockState().hasBlockEntity();
     }
 
-    private static boolean supported(Block block) { return ordinary(block) || FIXTURES.contains(block); }
+    private static boolean supported(Block block) { return ordinary(block) || FIXTURES.contains(block) || ShellBlocks.isShell(block); }
 
     static boolean place(VolumeAccess ctx, ProjectedGrid.Hit hit, InteractionHand hand) {
         var player = ctx.player();

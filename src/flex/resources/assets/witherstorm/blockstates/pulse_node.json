@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "witherstorm:block/pulse_node"
+    }
+  }
+}

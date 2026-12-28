@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "witherstorm:block/night_plate"
+      },
+      {
+        "model": "witherstorm:block/night_plate_2"
+      },
+      {
+        "model": "witherstorm:block/night_plate_3"
+      }
+    ]
+  }
+}
