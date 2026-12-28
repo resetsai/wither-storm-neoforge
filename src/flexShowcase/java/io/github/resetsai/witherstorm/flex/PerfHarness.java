@@ -72,6 +72,11 @@ public final class PerfHarness {
     private int activeTicks, sendErrors, minBlocks = Integer.MAX_VALUE, maxBlocks;
     private int minPlayers = Integer.MAX_VALUE, maxPlayers;
     private double minYaw = 180, maxYaw = -180;
+    private final int[] controls = new int[10];
+    private int unknownControls, blockedTicks, unreadyTicks;
+    private int minControls = Integer.MAX_VALUE, maxControls, minChunks = Integer.MAX_VALUE, maxChunks;
+    private int minFrames = Integer.MAX_VALUE, maxFrames;
+    private final Range wave = new Range(), tipX = new Range(), tipY = new Range(), tipZ = new Range();
     private String hardware = "no_render_frames";
 
     private PerfHarness(MinecraftServer server, String label) {
@@ -108,16 +113,54 @@ public final class PerfHarness {
         s.maxPlayers = Math.max(s.maxPlayers, players);
         for (var player : s.server.getPlayerList().getPlayers()) s.account(player);
         var rig = FlexRig.find(s.server.overworld());
-        int blocks = 0;
+        s.measure(rig);
+    }
+
+    private static final class Range {
+        double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY;
+
+        void add(double value) {
+            low = Math.min(low, value);
+            high = Math.max(high, value);
+        }
+
+        String text() {
+            return low > high ? "NA" : String.format(Locale.ROOT, "%.4f..%.4f", low, high);
+        }
+    }
+
+    /** Sample the accepted projection after the rig tick. Do not equate motor bodies with pose samples. */
+    private void measure(FlexRig rig) {
+        int blocks = 0, count = 0, chunks = 0;
         if (rig != null && rig.active()) {
             blocks = rig.projected().cells.occupied().size();
-            s.activeTicks++;
+            activeTicks++;
+            if (rig.obstacle() != null) blockedTicks++;
+            count = rig.controlCount();
+            if (rig.activation() instanceof GridLease lease && lease.ready()) chunks = lease.size();
+            else unreadyTicks++;
+            int samples = rig.pose().controls().size();
+            minFrames = Math.min(minFrames, samples);
+            maxFrames = Math.max(maxFrames, samples);
             double yaw = rig.pose().yaw();
-            s.minYaw = Math.min(s.minYaw, yaw);
-            s.maxYaw = Math.max(s.maxYaw, yaw);
+            minYaw = Math.min(minYaw, yaw);
+            maxYaw = Math.max(maxYaw, yaw);
+            wave.add(rig.waveAmplitude());
+            // Same rest-space point throughout. Root-relative coordinates remove whole-rig translation.
+            var map = rig.projected().map;
+            var tip = map.project(rig.arm() ? 44 : 12, .5, 3).subtract(map.project(0, .5, 3));
+            tipX.add(tip.x);
+            tipY.add(tip.y);
+            tipZ.add(tip.z);
         }
-        s.minBlocks = Math.min(s.minBlocks, blocks);
-        s.maxBlocks = Math.max(s.maxBlocks, blocks);
+        if (count == 0 || count == 3 || count == 5 || count == 9) controls[count]++;
+        else unknownControls++;
+        minControls = Math.min(minControls, count);
+        maxControls = Math.max(maxControls, count);
+        minChunks = Math.min(minChunks, chunks);
+        maxChunks = Math.max(maxChunks, chunks);
+        minBlocks = Math.min(minBlocks, blocks);
+        maxBlocks = Math.max(maxBlocks, blocks);
     }
 
     @SubscribeEvent
@@ -201,6 +244,13 @@ public final class PerfHarness {
                 timing(ticks), frames.size(), timing(frames), frames.size() == 500000, peakHeap/1048576.0,
                 minPlayers, maxPlayers, minBlocks, maxBlocks, activeTicks,
                 activeTicks == 0 ? "NA" : String.format(Locale.ROOT, "%.2f..%.2f", minYaw, maxYaw), sendErrors));
+        LOG.info(String.format(Locale.ROOT, "FLEX_PERF_GEOMETRY phase=%s controls=%d..%d controls0=%d "
+                + "controls3=%d controls5=%d controls9=%d unknownControls=%d poseSamples=%s chunks=%d..%d "
+                + "unreadyTicks=%d blockedTicks=%d waveDeg=%s tipX=%s tipY=%s tipZ=%s tipSpanZ=%s",
+                label, minControls, maxControls, controls[0], controls[3], controls[5], controls[9], unknownControls,
+                activeTicks == 0 ? "NA" : minFrames + ".." + maxFrames, minChunks, maxChunks,
+                unreadyTicks, blockedTicks, wave.text(), tipX.text(), tipY.text(), tipZ.text(),
+                activeTicks == 0 ? "NA" : String.format(Locale.ROOT, "%.4f", tipZ.high-tipZ.low)));
         for (var tx : traffic.values()) {
             LOG.info(String.format(Locale.ROOT, "FLEX_PERF_TX phase=%s role=%s packets=%d baselines=%d "
                     + "hidden=%d bytes=%d bytesPerSec=%.2f", label, tx.role, tx.packets, tx.baselines,
