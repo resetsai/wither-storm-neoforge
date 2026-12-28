@@ -12,9 +12,9 @@ def showcase = providers.gradleProperty("showcase").isPresent()
 def flex = providers.gradleProperty("flex").isPresent()
 def guest = flex && showcase && providers.gradleProperty("showcaseGuest").isPresent()
 def createLab = providers.gradleProperty("createLab").isPresent()
-if (createLab && (!flex || !lab || showcase))
-    throw new GradleException("-PcreateLab=<jar> requires -Pflex -PsableLab without -Pshowcase")
 def heightProbe = providers.gradleProperty("heightProbe").isPresent()
+if (createLab && (!flex || !lab || guest || heightProbe))
+    throw new GradleException("-PcreateLab=<jar> requires -Pflex -PsableLab, no guest or height probe")
 if (heightProbe && (!flex || !lab || !showcase || guest))
     throw new GradleException("-PheightProbe requires -Pflex -PsableLab -Pshowcase on an isolated host")
 if (legacy && flex) throw new GradleException("Select only one of -Pflex and -PlegacyTendril")
@@ -116,6 +116,10 @@ neoForge {
                 def gridProbe = lab && !legacy && project.providers.gradleProperty("gridProbe").isPresent()
                 gameDirectory = project.file(flex ? "run/flex-showcase" : gridProbe ? "run/grid-probe" : "run/showcase")
                 systemProperty 'witherstorm.showcase', 'true'
+                if (createLab) {
+                    gameDirectory = project.file("run/flex-create")
+                    systemProperty 'witherstorm.createDemo', 'true'
+                }
                 if (heightProbe) {
                     gameDirectory = project.file("run/flex-height")
                     systemProperty 'witherstorm.heightProbe', 'true'

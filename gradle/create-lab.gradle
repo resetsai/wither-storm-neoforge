@@ -14,10 +14,12 @@ def verify = tasks.register("verifyCreateLab") {
     }
 }
 
+def demo = providers.gradleProperty("showcase").isPresent()
 def unpack = tasks.register("unpackCreateLabApi", Sync) {
     dependsOn verify
     from(zipTree(artifact))
     include "META-INF/jarjar/ponder-neoforge-*.jar"
+    if (demo) include "META-INF/jarjar/flywheel-neoforge-*.jar"
     into layout.buildDirectory.dir("createLabApi")
 }
 dependencies {
@@ -27,10 +29,15 @@ dependencies {
         builtBy unpack
     }
 }
-sourceSets.main.java.srcDir("src/createLab/java")
-tasks.named("processResources") {
-    from("src/sableLab/resources/data/witherstorm/structure/joint.nbt") {
-        into "data/witherstorm_create_lab/structure"
+if (demo) {
+    sourceSets.main.java.srcDir("src/createShowcase/java")
+} else {
+    sourceSets.main.java.srcDir("src/createLab/java")
+    tasks.named("processResources") {
+        from("src/sableLab/resources/data/witherstorm/structure/joint.nbt") {
+            into "data/witherstorm_create_lab/structure"
+        }
     }
 }
-tasks.matching { it.name in ["jar", "runClient", "runServer", "runData"] }.configureEach { enabled = false }
+def disabled = ["jar", "runServer", "runData", demo ? "runGameTestServer" : "runClient"]
+tasks.matching { it.name in disabled }.configureEach { enabled = false }

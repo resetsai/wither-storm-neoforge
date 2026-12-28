@@ -1,0 +1,12 @@
+origin 80 118 160
+wait 115
+/createdemo verify
+wait 56
+shot drivereload
+cam 35 5 -11 33 1.65 -9
+track 36.5 1.65 3.5
+fov 54
+wait 38
+shot driverevault
+track off
+quit

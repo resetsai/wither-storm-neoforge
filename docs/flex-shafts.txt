@@ -1,0 +1,72 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule keepInventory true
+/gamerule announceAdvancements false
+/time set 3000
+origin 80 118 160
+cam 22 17 20 22 1 3
+wait 70
+/flex arm 80 118 160
+wait 110
+/createdemo install
+wait 45
+/createdemo stock
+wait 12
+fov 66
+cam 28 26 19 23 1 4
+fov 64
+wait 45
+shot driverig
+wait 41
+/gamemode spectator
+wait 8
+cam 24.7 1.92 3.80 29.5 1.5 2.5
+fov 66
+wait 65
+cam 19.5 2.05 3.86 19.5 1.59 2.5
+fov 89
+wait 69
+cam 22.7 2.18 3.74 20.25 1.7 2.5
+fov 66
+wait 46
+feet 102.50 119.08 163.50 90 5
+wait 3
+/gamemode survival
+hud on
+track 20.10 2.50 2.50
+fov 79
+wait 36
+/createdemo audit
+use
+wait 31
+shot driverevplayer
+/createdemo audit
+track 20.15 1.77 2.5
+wait 33
+shot driverevfloor
+/flex bend 50
+wait 70
+audit
+track 20.10 2.50 2.50
+wait 111
+audit
+shot drivebendclick
+use
+wait 40
+/createdemo audit
+shot drivebackclick
+track off
+/gamemode creative
+hud off
+cam 35 5 -11 33 1.65 -9
+track 36.5 1.65 3.5
+fov 54
+wait 79
+shot drivevaultspin
+track off
+cam 25 31 16 21 1 -2
+fov 54
+wait 58
+audit
+shot drivefly
+quit

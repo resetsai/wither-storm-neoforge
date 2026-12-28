@@ -1,0 +1,14 @@
+FLEX_CREATE_DEMO_INSTALL id=94ff1385-f25d-41f7-95a8-24dbfacd5248 dim=witherstorm:workshop gear=31, 111, 2 lever=32, 112, 2 units=39 vault=35..37
+FLEX_CREATE_DEMO_STOCK id=94ff1385-f25d-41f7-95a8-24dbfacd5248 slots=60 diamonds=17
+FLEX_CREATE_DEMO_AUDIT id=94ff1385-f25d-41f7-95a8-24dbfacd5248 step=1 v=136 yaw=-0.0 controls=3 aim=20, 2, 2 uses=0 lever=false gear=false in=16.0 out=16.0
+FLEX_CREATE_DEMO_CHECK id=94ff1385-f25d-41f7-95a8-24dbfacd5248 step=1 shaft=39 vault=3 slots=60 diamonds=17
+FLEX_SWITCH id=94ff1385-f25d-41f7-95a8-24dbfacd5248 version=145 at=20, 2, 2 ok=true
+FLEX_CREATE_DEMO_AUDIT id=94ff1385-f25d-41f7-95a8-24dbfacd5248 step=2 v=163 yaw=-0.0 controls=3 aim=20, 2, 2 uses=1 lever=true gear=true in=16.0 out=-16.0
+FLEX_CREATE_DEMO_CHECK id=94ff1385-f25d-41f7-95a8-24dbfacd5248 step=2 shaft=39 vault=3 slots=60 diamonds=17
+FLEX_SWITCH id=94ff1385-f25d-41f7-95a8-24dbfacd5248 version=351 at=20, 2, 2 ok=true
+FLEX_CREATE_DEMO_AUDIT id=94ff1385-f25d-41f7-95a8-24dbfacd5248 step=3 v=372 yaw=49.99912405358176 controls=5 aim=20, 2, 2 uses=2 lever=false gear=false in=16.0 out=16.0
+FLEX_CREATE_DEMO_CHECK id=94ff1385-f25d-41f7-95a8-24dbfacd5248 step=3 shaft=39 vault=3 slots=60 diamonds=17
+FLEX_CREATE_DEMO_OK id=94ff1385-f25d-41f7-95a8-24dbfacd5248 switches=2 output=16/-16/16 slots=60 diamonds=17
+ThreadedAnvilChunkStorage (workshop): All chunks are saved
+FLEX_CREATE_DEMO_REOPEN id=94ff1385-f25d-41f7-95a8-24dbfacd5248 v=718 yaw=49.999144530461365 controls=5 shaft=39 output=16.0 vault=3 slots=60 diamonds=17
+ThreadedAnvilChunkStorage (workshop): All chunks are saved

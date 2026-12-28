@@ -1,0 +1,5 @@
+wait 115
+/createdemo verify
+wait 20
+shot create-reload
+quit

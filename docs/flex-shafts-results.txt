@@ -1,0 +1,174 @@
+# cc3
+[showcase] creating Showcase-b1accb9a-8f15-4830-86ad-bf33bd10c659
+FLEX_CREATE_DEMO_INSTALL id=979cb9e4-3634-477c-b690-26a4127fb04e dim=witherstorm:workshop gear=31, 111, 2 lever=32, 112, 2 units=39 vault=35..37
+FLEX_SHAFT_MODEL half=false quads=6 axis=1 from=0.0 to=1.0 flip=false
+FLEX_SHAFT_MODEL half=true quads=6 axis=2 from=0.5 to=1.0 flip=false
+FLEX_SHAFT_FRAME v=54 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.41887903 out=0.41887903 tip=0.41887903
+FLEX_SHAFT_FRAME v=75 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.178171 out=2.178171 tip=2.178171
+FLEX_SHAFT_FRAME v=96 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.3457224 out=-2.3457224 tip=-2.3457224
+FLEX_CREATE_DEMO_STOCK id=979cb9e4-3634-477c-b690-26a4127fb04e slots=60 diamonds=17
+FLEX_SHAFT_FRAME v=116 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.6702064 out=-0.6702064 tip=-0.6702064
+FLEX_SHAFT_FRAME v=137 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.0890855 out=1.0890855 tip=1.0890855
+FLEX_SHAFT_FRAME v=159 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.9321532 out=2.9321532 tip=2.9321532
+FLEX_SHAFT_FRAME v=181 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.5079645 out=-1.5079645 tip=-1.5079645
+FLEX_SHAFT_FRAME v=203 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.3351032 out=0.3351032 tip=0.3351032
+FLEX_SHAFT_FRAME v=224 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.0943952 out=2.0943952 tip=2.0943952
+FLEX_SHAFT_FRAME v=244 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.5132742 out=-2.5132742 tip=-2.5132742
+FLEX_SHAFT_FRAME v=265 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.75398225 out=-0.75398225 tip=-0.75398225
+FLEX_SHAFT_FRAME v=285 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.9215338 out=0.9215338 tip=0.9215338
+FLEX_SHAFT_FRAME v=305 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.59705 out=2.59705 tip=2.59705
+FLEX_SHAFT_FRAME v=327 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.8430676 out=-1.8430676 tip=-1.8430676
+FLEX_SHAFT_FRAME v=347 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.1675516 out=-0.1675516 tip=-0.1675516
+FLEX_SHAFT_FRAME v=368 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.5917403 out=1.5917403 tip=1.5917403
+FLEX_SHAFT_FRAME v=388 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-3.015929 out=-3.015929 tip=-3.015929
+FLEX_SHAFT_FRAME v=409 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.2566371 out=-1.2566371 tip=-1.2566371
+FLEX_SHAFT_FRAME v=429 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.41887903 out=0.41887903 tip=0.41887903
+FLEX_SHAFT_FRAME v=450 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.178171 out=2.178171 tip=2.178171
+FLEX_SHAFT_FRAME v=470 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.4294984 out=-2.4294984 tip=-2.4294984
+FLEX_SHAFT_FRAME v=491 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.6702064 out=-0.6702064 tip=-0.6702064
+FLEX_SHAFT_FRAME v=511 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.0053097 out=1.0053097 tip=1.0053097
+FLEX_SHAFT_FRAME v=532 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.7646015 out=2.7646015 tip=2.7646015
+FLEX_SHAFT_FRAME v=552 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.8430676 out=-1.8430676 tip=-1.8430676
+FLEX_SHAFT_FRAME v=573 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.0837758 out=-0.0837758 tip=-0.0837758
+FLEX_SHAFT_FRAME v=593 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.5917403 out=1.5917403 tip=1.5917403
+FLEX_SHAFT_FRAME v=614 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.9321532 out=-2.9321532 tip=-2.9321532
+FLEX_SHAFT_FRAME v=636 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.0890855 out=-1.0890855 tip=-1.0890855
+FLEX_SHAFT_FRAME v=658 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.75398225 out=0.75398225 tip=0.75398225
+FLEX_SHAFT_FRAME v=678 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.4294984 out=2.4294984 tip=2.4294984
+FLEX_SHAFT_FRAME v=699 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.0943952 out=-2.0943952 tip=-2.0943952
+FLEX_SHAFT_FRAME v=719 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.41887903 out=-0.41887903 tip=-0.41887903
+FLEX_SHAFT_FRAME v=739 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.2566371 out=1.2566371 tip=1.2566371
+FLEX_SHAFT_FRAME v=759 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.9321532 out=2.9321532 tip=2.9321532
+FLEX_SHAFT_FRAME v=779 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.6755161 out=-1.6755161 tip=-1.6755161
+FLEX_SHAFT_FRAME v=799 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=8.854029E-15 out=8.854029E-15 tip=8.854029E-15
+FLEX_SHAFT_FRAME v=820 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.7592919 out=1.7592919 tip=1.7592919
+FLEX_SHAFT_FRAME v=840 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.8483772 out=-2.8483772 tip=-2.8483772
+FLEX_SHAFT_FRAME v=860 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.1728612 out=-1.1728612 tip=-1.1728612
+FLEX_SHAFT_FRAME v=880 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.50265485 out=0.50265485 tip=0.50265485
+FLEX_SHAFT_FRAME v=902 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.3457224 out=2.3457224 tip=2.3457224
+FLEX_SHAFT_FRAME v=922 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.2619467 out=-2.2619467 tip=-2.2619467
+FLEX_SHAFT_FRAME v=942 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.5864306 out=-0.5864306 tip=-0.5864306
+FLEX_SHAFT_FRAME v=962 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.0890855 out=1.0890855 tip=1.0890855
+FLEX_SHAFT_FRAME v=982 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.7646015 out=2.7646015 tip=2.7646015
+FLEX_SHAFT_FRAME v=1002 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.8430676 out=-1.8430676 tip=-1.8430676
+FLEX_SHAFT_FRAME v=1023 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.0837758 out=-0.0837758 tip=-0.0837758
+FLEX_SHAFT_FRAME v=1043 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.5917403 out=1.5917403 tip=1.5917403
+FLEX_SHAFT_FRAME v=1063 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-3.015929 out=-3.015929 tip=-3.015929
+FLEX_SHAFT_FRAME v=1083 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.3404129 out=-1.3404129 tip=-1.3404129
+FLEX_SHAFT_FRAME v=1103 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.3351032 out=0.3351032 tip=0.3351032
+FLEX_SHAFT_FRAME v=1123 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.0106194 out=2.0106194 tip=2.0106194
+FLEX_SHAFT_FRAME v=1143 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.59705 out=-2.59705 tip=-2.59705
+FLEX_SHAFT_FRAME v=1163 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.9215338 out=-0.9215338 tip=-0.9215338
+FLEX_SHAFT_FRAME v=1183 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.75398225 out=0.75398225 tip=0.75398225
+FLEX_SHAFT_FRAME v=1203 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.4294984 out=2.4294984 tip=2.4294984
+FLEX_SHAFT_FRAME v=1224 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.0943952 out=-2.0943952 tip=-2.0943952
+FLEX_SHAFT_FRAME v=1244 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.41887903 out=-0.41887903 tip=-0.41887903
+FLEX_SHAFT_FRAME v=1264 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.2566371 out=1.2566371 tip=1.2566371
+FLEX_SHAFT_FRAME v=1285 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=3.015929 out=3.015929 tip=3.015929
+FLEX_SHAFT_FRAME v=1306 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.5079645 out=-1.5079645 tip=-1.5079645
+FLEX_SHAFT_FRAME v=1326 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.1675516 out=0.1675516 tip=0.1675516
+FLEX_SHAFT_FRAME v=1346 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.8430676 out=1.8430676 tip=1.8430676
+FLEX_SHAFT_FRAME v=1366 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.7646015 out=-2.7646015 tip=-2.7646015
+FLEX_SHAFT_FRAME v=1387 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.0053097 out=-1.0053097 tip=-1.0053097
+FLEX_SHAFT_FRAME v=1408 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.75398225 out=0.75398225 tip=0.75398225
+FLEX_SHAFT_FRAME v=1429 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.5132742 out=2.5132742 tip=2.5132742
+FLEX_SHAFT_FRAME v=1450 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.0106194 out=-2.0106194 tip=-2.0106194
+FLEX_SHAFT_FRAME v=1470 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.3351032 out=-0.3351032 tip=-0.3351032
+FLEX_SHAFT_FRAME v=1490 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.3404129 out=1.3404129 tip=1.3404129
+FLEX_SHAFT_FRAME v=1511 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=3.0997047 out=3.0997047 tip=3.0997047
+FLEX_SHAFT_FRAME v=1531 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.5079645 out=-1.5079645 tip=-1.5079645
+FLEX_SHAFT_FRAME v=1551 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.1675516 out=0.1675516 tip=0.1675516
+FLEX_SHAFT_FRAME v=1573 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.0106194 out=2.0106194 tip=2.0106194
+FLEX_SHAFT_FRAME v=1593 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.59705 out=-2.59705 tip=-2.59705
+FLEX_SHAFT_FRAME v=1614 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.83775806 out=-0.83775806 tip=-0.83775806
+FLEX_SHAFT_FRAME v=1634 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.83775806 out=0.83775806 tip=0.83775806
+FLEX_SHAFT_FRAME v=1654 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.5132742 out=2.5132742 tip=2.5132742
+FLEX_SHAFT_FRAME v=1674 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.0943952 out=-2.0943952 tip=-2.0943952
+FLEX_SHAFT_FRAME v=1694 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.41887903 out=-0.41887903 tip=-0.41887903
+FLEX_SHAFT_FRAME v=1714 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.2566371 out=1.2566371 tip=1.2566371
+FLEX_SHAFT_FRAME v=1734 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.9321532 out=2.9321532 tip=2.9321532
+FLEX_SHAFT_FRAME v=1754 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.6755161 out=-1.6755161 tip=-1.6755161
+FLEX_SHAFT_FRAME v=1774 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.0400348E-14 out=2.0400348E-14 tip=2.0400348E-14
+FLEX_SHAFT_FRAME v=1794 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.6755161 out=1.6755161 tip=1.6755161
+FLEX_SHAFT_FRAME v=1815 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.8483772 out=-2.8483772 tip=-2.8483772
+FLEX_SHAFT_FRAME v=1835 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.1728612 out=-1.1728612 tip=-1.1728612
+FLEX_SHAFT_FRAME v=1856 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.5864306 out=0.5864306 tip=0.5864306
+FLEX_SHAFT_FRAME v=1876 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.2619467 out=2.2619467 tip=2.2619467
+FLEX_SHAFT_FRAME v=1899 rev=2 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.0943952 out=-2.0943952 tip=-2.0943952
+FLEX_CREATE_DEMO_AUDIT id=979cb9e4-3634-477c-b690-26a4127fb04e step=1 v=1905 yaw=-0.0 controls=3 aim=20, 2, 2 uses=0 lever=false gear=false in=16.0 out=16.0
+FLEX_CREATE_DEMO_CHECK id=979cb9e4-3634-477c-b690-26a4127fb04e step=1 shaft=39 vault=3 slots=60 diamonds=17
+FLEX_SWITCH id=979cb9e4-3634-477c-b690-26a4127fb04e version=1910 at=20, 2, 2 ok=true
+FLEX_SHAFT_FRAME v=1913 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=-0.9215338 out=-1.2566371 tip=-1.2566371
+FLEX_SHAFT_FRAME v=1933 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=0.75398225 out=-2.9321532 tip=-2.9321532
+FLEX_CREATE_DEMO_AUDIT id=979cb9e4-3634-477c-b690-26a4127fb04e step=2 v=1950 yaw=-0.0 controls=3 aim=20, 2, 2 uses=1 lever=true gear=true in=16.0 out=-16.0
+FLEX_CREATE_DEMO_CHECK id=979cb9e4-3634-477c-b690-26a4127fb04e step=2 shaft=39 vault=3 slots=60 diamonds=17
+FLEX_SHAFT_FRAME v=1953 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=2.4294984 out=1.6755161 tip=1.6755161
+FLEX_SHAFT_FRAME v=1973 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=-2.178171 out=2.1344038E-14 tip=2.1344038E-14
+FLEX_SHAFT_FRAME v=1994 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=-0.41887903 out=-1.7592919 tip=-1.7592919
+FLEX_SHAFT_FRAME v=2014 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=1.2566371 out=2.8483772 tip=2.8483772
+FLEX_SHAFT_FRAME v=2035 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=3.015929 out=1.0890855 tip=1.0890855
+FLEX_BLOCKED id=979cb9e4-3634-477c-b690-26a4127fb04e v=2042 reason=等待乘员同步 at=(79.99998009456021, 118.50029319645348, 163.00233539725292)
+FLEX_CLEAR id=979cb9e4-3634-477c-b690-26a4127fb04e v=2045
+FLEX_SHAFT_FRAME v=2056 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=-1.5079645 out=-0.6702064 tip=-0.6702064
+FLEX_AUDIT step=1 id=979cb9e4-3634-477c-b690-26a4127fb04e v=2070 angle=27.012121556922725 player=Dev feet=(102.40830886200787, 118.99639591336249, 160.81961223749113) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=19, 1, 2
+FLEX_SHAFT_FRAME v=2077 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=0.25132743 out=-2.4294984 tip=-2.4294984
+FLEX_BLOCKED id=979cb9e4-3634-477c-b690-26a4127fb04e v=2080 reason=等待乘员同步 at=(79.99997424035817, 118.50021518710341, 163.00166977327274)
+FLEX_CLEAR id=979cb9e4-3634-477c-b690-26a4127fb04e v=2081
+FLEX_BLOCKED id=979cb9e4-3634-477c-b690-26a4127fb04e v=2086 reason=等待乘员同步 at=(79.99998785330195, 118.50092719473233, 163.00162325523328)
+FLEX_CLEAR id=979cb9e4-3634-477c-b690-26a4127fb04e v=2087
+FLEX_BLOCKED id=979cb9e4-3634-477c-b690-26a4127fb04e v=2089 reason=玩家占用 at=(79.99998597718115, 118.50090092945015, 163.0019464793685)
+FLEX_CLEAR id=979cb9e4-3634-477c-b690-26a4127fb04e v=2093
+FLEX_SHAFT_FRAME v=2098 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=2.0106194 out=2.0943952 tip=2.0943952
+FLEX_BLOCKED id=979cb9e4-3634-477c-b690-26a4127fb04e v=2100 reason=等待乘员同步 at=(79.99998256720849, 118.50100719865304, 163.0021948528843)
+FLEX_CLEAR id=979cb9e4-3634-477c-b690-26a4127fb04e v=2101
+FLEX_BLOCKED id=979cb9e4-3634-477c-b690-26a4127fb04e v=2104 reason=等待乘员同步 at=(79.9999815789188, 118.5010602527949, 163.00225116304205)
+FLEX_CLEAR id=979cb9e4-3634-477c-b690-26a4127fb04e v=2105
+FLEX_BLOCKED id=979cb9e4-3634-477c-b690-26a4127fb04e v=2108 reason=等待乘员同步 at=(79.99998037863534, 118.5010512568625, 163.00228802592167)
+FLEX_CLEAR id=979cb9e4-3634-477c-b690-26a4127fb04e v=2109
+FLEX_SHAFT_FRAME v=2118 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=-2.59705 out=0.41887903 tip=0.41887903
+FLEX_BLOCKED id=979cb9e4-3634-477c-b690-26a4127fb04e v=2126 reason=等待乘员同步 at=(79.99997509048092, 118.50108031589042, 163.00233262729412)
+FLEX_CLEAR id=979cb9e4-3634-477c-b690-26a4127fb04e v=2127
+FLEX_BLOCKED id=979cb9e4-3634-477c-b690-26a4127fb04e v=2133 reason=等待乘员同步 at=(79.99997934351697, 118.50108616756268, 163.00188374881463)
+FLEX_CLEAR id=979cb9e4-3634-477c-b690-26a4127fb04e v=2134
+FLEX_SHAFT_FRAME v=2138 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=-0.9215338 out=-1.2566371 tip=-1.2566371
+FLEX_SHAFT_FRAME v=2158 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=0.75398225 out=-2.9321532 tip=-2.9321532
+FLEX_SHAFT_FRAME v=2178 rev=3 full=37 half=3 speedIn=16.0 speedOut=-16.0 in=2.4294984 out=1.6755161 tip=1.6755161
+FLEX_AUDIT step=2 id=979cb9e4-3634-477c-b690-26a4127fb04e v=2190 angle=49.99914001436607 player=Dev feet=(101.97951913092908, 118.97172692359193, 158.5047042041) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=20, 2, 2
+FLEX_SWITCH id=979cb9e4-3634-477c-b690-26a4127fb04e version=2197 at=20, 2, 2 ok=true
+FLEX_SHAFT_FRAME v=2198 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.178171 out=1.8679502E-14 tip=1.8679502E-14
+FLEX_SHAFT_FRAME v=2222 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.1675516 out=2.0106194 tip=2.0106194
+FLEX_CREATE_DEMO_AUDIT id=979cb9e4-3634-477c-b690-26a4127fb04e step=3 v=2242 yaw=49.99912485818498 controls=5 aim=20, 2, 2 uses=2 lever=false gear=false in=16.0 out=16.0
+FLEX_CREATE_DEMO_CHECK id=979cb9e4-3634-477c-b690-26a4127fb04e step=3 shaft=39 vault=3 slots=60 diamonds=17
+FLEX_CREATE_DEMO_OK id=979cb9e4-3634-477c-b690-26a4127fb04e switches=2 output=16/-16/16 slots=60 diamonds=17
+FLEX_SHAFT_FRAME v=2242 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.5079645 out=-2.59705 tip=-2.59705
+FLEX_SHAFT_FRAME v=2263 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-3.015929 out=-0.83775806 tip=-0.83775806
+FLEX_SHAFT_FRAME v=2284 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.2566371 out=0.9215338 tip=0.9215338
+FLEX_SHAFT_FRAME v=2306 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.5864306 out=2.7646015 tip=2.7646015
+FLEX_SHAFT_FRAME v=2326 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.2619467 out=-1.8430676 tip=-1.8430676
+FLEX_SHAFT_FRAME v=2346 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.3457224 out=-0.1675516 tip=-0.1675516
+FLEX_SHAFT_FRAME v=2368 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-0.50265485 out=1.6755161 tip=1.6755161
+FLEX_SHAFT_FRAME v=2388 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.1728612 out=-2.9321532 tip=-2.9321532
+FLEX_SHAFT_FRAME v=2408 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.8483772 out=-1.2566371 tip=-1.2566371
+FLEX_SHAFT_FRAME v=2428 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.7592919 out=0.41887903 tip=0.41887903
+FLEX_AUDIT step=3 id=979cb9e4-3634-477c-b690-26a4127fb04e v=2430 angle=49.999124598854756 player=Dev feet=(105.0, 147.37999999523163, 176.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_SHAFT_FRAME v=2449 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.8393954E-14 out=2.178171 tip=2.178171
+FLEX_SHAFT_FRAME v=2469 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.6755161 out=-2.4294984 tip=-2.4294984
+FLEX_SHAFT_FRAME v=2489 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.9321532 out=-0.75398225 tip=-0.75398225
+FLEX_SHAFT_FRAME v=2509 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.2566371 out=0.9215338 tip=0.9215338
+FLEX_SHAFT_FRAME v=2530 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.50265485 out=2.6808257 tip=2.6808257
+FLEX_SHAFT_FRAME v=2550 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.178171 out=-1.9268435 tip=-1.9268435
+FLEX_SHAFT_FRAME v=2570 rev=4 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.4294984 out=-0.25132743 tip=-0.25132743
+ThreadedAnvilChunkStorage (workshop): All chunks are saved
+# cc4
+[showcase] reopening Showcase-b1accb9a-8f15-4830-86ad-bf33bd10c659
+FLEX_CREATE_DEMO_REOPEN id=979cb9e4-3634-477c-b690-26a4127fb04e v=2770 yaw=49.9991385305336 controls=5 shaft=39 output=16.0 vault=3 slots=60 diamonds=17
+FLEX_SHAFT_MODEL half=false quads=6 axis=1 from=0.0 to=1.0 flip=false
+FLEX_SHAFT_MODEL half=true quads=6 axis=2 from=0.5 to=1.0 flip=false
+FLEX_SHAFT_FRAME v=2772 rev=5 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.0837758 out=0.0837758 tip=0.0837758
+FLEX_SHAFT_FRAME v=2793 rev=5 full=37 half=3 speedIn=16.0 speedOut=16.0 in=1.8430676 out=1.8430676 tip=1.8430676
+FLEX_SHAFT_FRAME v=2813 rev=5 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.7646015 out=-2.7646015 tip=-2.7646015
+FLEX_SHAFT_FRAME v=2833 rev=5 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-1.0890855 out=-1.0890855 tip=-1.0890855
+FLEX_SHAFT_FRAME v=2854 rev=5 full=37 half=3 speedIn=16.0 speedOut=16.0 in=0.6702064 out=0.6702064 tip=0.6702064
+FLEX_SHAFT_FRAME v=2874 rev=5 full=37 half=3 speedIn=16.0 speedOut=16.0 in=2.3457224 out=2.3457224 tip=2.3457224
+FLEX_SHAFT_FRAME v=2894 rev=5 full=37 half=3 speedIn=16.0 speedOut=16.0 in=-2.2619467 out=-2.2619467 tip=-2.2619467
+ThreadedAnvilChunkStorage (workshop): All chunks are saved
