@@ -8,9 +8,9 @@ final class StormLightRings {
     static final int SIDES=StormMouth.SIDES;
     private static final float[] STOPS={0,.008f,.016f,.033f,.061f,.11f,.175f,.275f,.48f,.72f,1};
     private static final int[] ROOT={0x502580,0x8c15ca,0xd837f8,0xffcbff};
-    private static final float[] FIELD={.31f,.68f,.78f,.69f,.56f};
+    private static final float[] FIELD={.43f,.78f,.845f,.79f,.69f};
     private static final float[] LIGHT={.08f,.48f,.53f,.41f};
-    private static final int FIBRES=53;
+    static final int FIBRES=80;
     static final int MAX_VERTICES=4*(SIDES*5*(STOPS.length+1)+4096+2*FIBRES+1);
 
     interface Sink { void vertex(float x,float y,float z,int color); }
@@ -97,15 +97,15 @@ final class StormLightRings {
                     float alpha=beam.power()*fade*(.031f+.046f*rib+.122f*pulse*pulse+.067f*lift);
                     if (!broad) {
                         float facing=Math.min(1,Math.abs((px*src.x()+py*src.y())/norm+aperture*m.ratio(layer))/range);
-                        float lamina=FIELD[layer]*(.27f+.73f*facing);
+                        float lamina=FIELD[layer]*(.54f+.46f*facing);
                         // Optical depth and two-sided coverage both contribute.
                         alpha*=lamina*(1+.5f*(1-lamina)*alpha);
                     }
                     int r=(int)(98+20*layer+24*pulse);
                     int g=(int)(18+30*pulse+(layer==0?47:0));
                     if (!broad && layer>0) {
-                        r=(int)(r*.8f+31+14*rib);
-                        g+=9;
+                        r=(int)(r*.72f+38+11*rib);
+                        g+=3;
                     }
                     rgba[k]=slot==0 ? tint(ROOT[Math.min(3,layer)],beam.power()*(layer==0?.014f:.128f))
                         : tint(r,g,251,alpha);
@@ -134,7 +134,7 @@ final class StormLightRings {
         int count="BROAD".equals(style)?17:FIBRES;
         for (int i=0;i<count;i++) {
             boolean trace=i>=17;
-            boolean mote=i>=35;
+            boolean mote=i>=44;
             double phase=beam.phase();
             double q=i*.61803398875-(1+i%3)*phase/(Math.PI*2);
             q-=Math.floor(q);
@@ -142,8 +142,8 @@ final class StormLightRings {
             float t=(float)(.029+.76*q*q),span=.012f+.19f*t;
             if (trace) {
                 t=(float)(.002+.81*q*q);
-                span=mote?.00055f+.018f*t:.004f+.138f*t;
-                alpha*=mote?1.16f:.72f;
+                span=mote?.00068f+.024f*t:.0035f+.18f*t;
+                alpha*=mote?1.42f:1.04f;
             }
             double theta=i*2.4006+.5*Math.sin(phase+i);
             float x=(float)Math.cos(theta),y=(float)Math.sin(theta);
@@ -152,8 +152,8 @@ final class StormLightRings {
                 int k=j/4+((j%4)>=2 ? 1:0);
                 float z=Math.max(0,t+(k-1)*span)*length;
                 float r=beam.aperture()+beam.spread()*z/beam.length();
-                float w=r*(j%4==0 || j%4==3?-1:1)*(trace?.007f:.012f);
-                point(beam,p,sink,r*x*depth+w*y,r*y*depth-w*x,z,tint(trace?189:255,trace?120:172,255,k==1?alpha:0));
+                float w=r*(j%4==0 || j%4==3?-1:1)*(trace?.011f:.012f);
+                point(beam,p,sink,r*x*depth+w*y,r*y*depth-w*x,z,tint(trace?218:255,trace?135:172,255,k==1?alpha:0));
             }
         }
     }

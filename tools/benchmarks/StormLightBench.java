@@ -103,8 +103,8 @@ public final class StormLightBench {
         var vertices=new float[StormLightRings.MAX_VERTICES];
         var alpha=new int[vertices.length];
         var cursor=new int[1];
-        var previous=new float[53];
-        var prior=new int[53];
+        var previous=new float[StormLightRings.FIBRES];
+        var prior=new int[StormLightRings.FIBRES];
         int moving=0,wrapped=0;
         for (int tick=0;tick<=320;tick++) {
             cursor[0]=0;
@@ -114,8 +114,8 @@ public final class StormLightBench {
                 vertices[cursor[0]]=z;
                 alpha[cursor[0]++]=rgba>>>24;
             });
-            for (int i=0;i<53;i++) {
-                int start=cursor[0]-8*(53-i);
+            for (int i=0;i<previous.length;i++) {
+                int start=cursor[0]-8*(previous.length-i);
                 float mid=vertices[start+2];
                 int level=alpha[start+2];
                 require(mid>=0 && mid<=5200 && alpha[start]==0 && alpha[start+7]==0,"Invalid stroke");
@@ -130,7 +130,7 @@ public final class StormLightBench {
                 prior[i]=level;
             }
         }
-        require(moving>15000 && wrapped>=104 && wrapped<=106,"Incomplete flow cycle");
+        require(moving>23000 && wrapped>=158 && wrapped<=160,"Incomplete flow cycle");
         System.out.printf("STORM_INFLOW activeSteps=%d invisibleWraps=%d%n",moving,wrapped);
     }
 
