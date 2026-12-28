@@ -167,6 +167,11 @@ public final class StormSpatialAudit {
                 new Vector3d(gap).add(.01,.01,.01)),"open side jaw");
         var tooth=solid(StormSpatial.ray(f,gap,lower),"lower tooth");
         var cheek=solid(StormSpatial.ray(f,gap,upper),"upper cheek");
+        // Even a short ray used to exhaust 512 candidates on the east
+        // molar. Require the exact same witnesses with headroom left.
+        var down=solid(StormSpatial.query(f,gap,lower,false,4096,384),"bounded tooth");
+        var up=solid(StormSpatial.query(f,gap,upper,false,4096,384),"bounded cheek");
+        require(tooth.equals(down) && cheek.equals(up),"budget changed endpoint");
         require(tooth.group()==jaw && cheek.group()==jaw-1 && tooth.point().distance(lower)<1.e-7
                 && cheek.point().distance(upper)<1.e-7,"owner-specific contact");
     }

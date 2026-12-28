@@ -99,12 +99,15 @@ final class StormSpatialBounds {
                 jawHi=neckHi=1;
             }
             envelope(h.group(),0,h.pivot(),h.pivot(),neckLo,neckHi);
-            // Side molar surface bindings preserve rotation and can translate
-            // the neck skin by at most .30 blocks per level in either frame.
+            // Molar levels retain the neck orientations. Their displacement
+            // is a scaled interpolation of the last level's two translations,
+            // so its hull is the triangle (0, u, v), not a 5.4-wide cube.
             if (group==11 || group==15) {
-                double d=.30*StormRig.MOLAR_LEVELS;
-                min.sub(d,d,d);
-                max.add(d,d,d);
+                int k=2+2*StormRig.MOLAR_LEVELS;
+                frame.station(group,k).sub(frame.station(group,0),u);
+                frame.station(group,k+1).sub(frame.station(group,1),v);
+                min.add(p.zero().min(u).min(v));
+                max.add(p.zero().max(u).max(v));
             }
         }
         if (jawHi>=0) envelope(h.group(),2,h.hinge(),h.hinge(),jawLo,jawHi);
