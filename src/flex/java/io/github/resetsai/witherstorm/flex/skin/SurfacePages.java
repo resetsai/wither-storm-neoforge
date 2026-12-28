@@ -79,11 +79,11 @@ public final class SurfacePages implements VolumeSurface.Sink {
     // One ball per used knot. Any skinned vertex is the sum of an interpolated
     // knot and a rotated residual of fixed length. Updating the knots therefore
     // bounds all poses, including rigid crossovers within an otherwise flexing page.
-    private static final class Reach {
+    public static final class Reach {
         private final double[] radii=new double[StormRig.CAPACITY];
         private int last=-1;
 
-        void include(StormFrame bind,int family,StormRig.Skin k,int[] xyz) {
+        public void include(StormFrame bind,int family,StormRig.Skin k,int[] xyz) {
             int i=k.first();
             double w=(float)k.mix();
             var a=bind.station(family,i);
@@ -97,7 +97,7 @@ public final class SurfacePages implements VolumeSurface.Sink {
             last=Math.max(last,w==0?i:i+1);
         }
 
-        boolean visible(StormFrame frame,int family,Matrix4fc m) {
+        public boolean visible(StormFrame frame,int family,Matrix4fc m) {
             if (m==null || last<0) return true;
             // Each radius is in pre-model-view units. Bound the changes in
             // w +/- x and w +/- y by |rowW| + max(|rowX|, |rowY|).

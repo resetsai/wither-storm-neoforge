@@ -15,6 +15,9 @@ public final class StormScarIndex {
     private final Map<Section,Tile> tiles=new HashMap<>();
     private final int[] vertices=new int[SurfacePages.COUNT];
 
+    /** EXACT masks the compact source pages directly. There is no global per-face tile index. */
+    public StormScarIndex() { this.nativeArea=null; }
+
     public StormScarIndex(VolumeSurface.NativeArea nativeArea) { this.nativeArea=nativeArea; }
 
     private static int cell(int x,int y,int z) { return x&15 | (z&15)<<4 | (y&15)<<8; }
@@ -37,7 +40,7 @@ public final class StormScarIndex {
             else if (axis==1) y--;
             else z--;
         }
-        if (!nativeArea.contains(x,y,z,0)) return;
+        if (nativeArea==null || !nativeArea.contains(x,y,z,0)) return;
         tiles.computeIfAbsent(Section.at(x,y,z),k->new Tile()).add(batch,n>>2,cell(x,y,z));
     }
 
@@ -59,7 +62,7 @@ public final class StormScarIndex {
 
         public boolean add(int x,int y,int z) {
             if (overflow || !edits.volume().bounds().contains(x,y,z)
-                    || !nativeArea.contains(x,y,z,2) || edits.stateAt(x,y,z)<=0) return false;
+                    || (nativeArea!=null && !nativeArea.contains(x,y,z,2)) || edits.stateAt(x,y,z)<=0) return false;
             edits.dig(x,y,z);
             // Chebyshev radius one accounts for visibility, AO and all incident corner groups.
             for (int i=x-1;i<=x+1;i++) for (int j=y-1;j<=y+1;j++) for (int k=z-1;k<=z+1;k++) {

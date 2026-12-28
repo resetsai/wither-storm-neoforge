@@ -82,10 +82,12 @@ public final class StormView {
 
     // Never submit an authored shader while Iris may be rendering a pack.
     static boolean stock() {
-        return StormPipeline.basic() || shader==null && net.neoforged.fml.ModList.get().isLoaded("iris");
+        return StormPipeline.basic() || shader==null && (net.neoforged.fml.ModList.get().isLoaded("iris")
+                || "EXACT".equals(System.getProperty("witherstorm.detail")));
     }
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
+        StormExactRenderer.invalidate();
         StormPipeline.reload();
         StormShadow.reload();
         StormFixtureView.clear();
@@ -233,10 +235,12 @@ public final class StormView {
         final StormBodyCompat compat;
         final boolean authored;
         final StormScarIndex scars;
+        final StormExactData exact;
 
         Bake(StormRig rig,java.util.function.Consumer<VolumeSurface.Sink> draw) {
             this.rig=rig;
             scars=null;
+            exact=null;
             boolean dual=net.neoforged.fml.ModList.get().isLoaded("iris");
             boolean stock=stock();
             authored=dual || !stock;
@@ -255,7 +259,17 @@ public final class StormView {
             compat=dual || stock ? new StormBodyCompat(rig):null;
             long time=System.nanoTime();
             try {
-                var detail=VolumeSurface.Detail.valueOf(System.getProperty("witherstorm.detail","STANDARD"));
+                String tier=System.getProperty("witherstorm.detail","STANDARD");
+                if ("EXACT".equals(tier)) {
+                    exact=new StormExactData(rig);
+                    LogUtils.getLogger().info("STORM_EXACT_DATA pages={} batches={} units={} rectangles={} source={} packed={} indexMs={} packMs={}",
+                            exact.pages,exact.batches.size(),exact.units,exact.faces,exact.sourceBytes,exact.bytes,exact.indexMs,exact.packMs);
+                    scars=new StormScarIndex();
+                    pages=new SurfacePages.Page[0];
+                    return;
+                }
+                exact=null;
+                var detail=VolumeSurface.Detail.valueOf(tier);
                 var partition=new SurfacePages(rig,this);
                 var geometry=new VolumeSurface(rig,detail);
                 scars=new StormScarIndex(geometry.nativeArea());
@@ -295,7 +309,10 @@ public final class StormView {
         final float[] colors=new float[7*16],sprites=new float[7*16];
         boolean atlas;
 
+        final StormExactRenderer exact;
+
         Mesh(Bake source) {
+            exact=source.exact==null?null:new StormExactRenderer(source.exact);
             rig=source.rig;
             pages=source.pages;
             compat=source.compat;
@@ -351,6 +368,16 @@ public final class StormView {
             var viewer=view.toLocal(new Vector3d(camera.x-pos.getX(),camera.y-pos.getY(),camera.z-pos.getZ())
                     .mul(state.divisor()));
             if (stock) {
+                if (exact!=null) {
+                    if (!StormPipeline.shadowCasting()) {
+                        RenderSystem.enableDepthTest();
+                        RenderSystem.depthMask(true);
+                        RenderSystem.enableCull();
+                        RenderSystem.disableBlend();
+                    }
+                    exact.draw(view,clip,matrix,projection,net.minecraft.client.renderer.GameRenderer.getPositionColorShader(),true,controls);
+                    return;
+                }
                 compat.draw(pages,view,viewer,clip,matrix,new Matrix4f(projection),controls,
                         scars!=null && state.divisor()==1 && StormScarView.unedited());
                 return;
@@ -367,6 +394,10 @@ public final class StormView {
                 RenderSystem.enableCull();
                 RenderSystem.disableBlend();
                 RenderSystem.setShaderTexture(0,TextureAtlas.LOCATION_BLOCKS);
+                if (exact!=null) {
+                    exact.draw(view,clip,matrix,projection,shader,false,controls);
+                    return;
+                }
                 int family=-1;
                 for (int i=0;i<gpu.length;i++) if (gpu[i]!=null && visible(pages[i],view,viewer,clip,i)) {
                     if (family!=pages[i].family()) {
@@ -383,6 +414,7 @@ public final class StormView {
             }
         }
         @Override public void close() {
+            if (exact!=null) exact.close();
             if (compat!=null) {
                 compat.close();
                 if (!authored) return;

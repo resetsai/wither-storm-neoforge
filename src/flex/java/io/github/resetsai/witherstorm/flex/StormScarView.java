@@ -81,8 +81,13 @@ final class StormScarView {
                 && !StormWindows.JAW.owners.contains(x,y,z));
         int accepted=0;
         var air=packet.holes();
-        for (long encoded:air)
-            if (plan.add(BlockPos.getX(encoded),BlockPos.getY(encoded),BlockPos.getZ(encoded))) accepted++;
+        long[] active=mesh.exact==null?null:new long[air.length];
+        for (long encoded:air) {
+            if (plan.add(BlockPos.getX(encoded),BlockPos.getY(encoded),BlockPos.getZ(encoded))) {
+                if (active!=null) active[accepted]=encoded;
+                accepted++;
+            }
+        }
         boolean rejected=plan.overflow();
         var next=plan.hide();
         StormView.Mesh replacement=null;
@@ -94,6 +99,7 @@ final class StormScarView {
         }
         int removed=0;
         try {
+            if (mesh.exact!=null) mesh.exact.holes(rejected?new long[0]:java.util.Arrays.copyOf(active,accepted));
             for (int i=0;i<next.length;i++) {
                 if (next[i]!=null) removed+=next[i].cardinality();
                 if (Objects.equals(parent==mesh?hidden[i]:null,next[i])) continue;

@@ -124,6 +124,16 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
     @Override public void vertex(int batch,int x,int y,int z,int axis,int sign,int state,int ao,int owner,StormRig.Skin skin) {
         var page=cache[batch];
         if (page==null) cache[batch]=page=new Page();
+        int rgb=color(rig,state,axis,sign,ao);
+        boolean eye=state>=14 && state<=16;
+        if (state==14 || state==15) {
+            if (page.glass==null) page.glass=new BitSet();
+            page.glass.set(page.size/16);
+        }
+        page.add(x,y,z,owner<2?255:skin.first(),(float)skin.mix(),rgb,eye);
+    }
+
+    static int color(StormRig rig,int state,int axis,int sign,int ao) {
         var paint=rig.design().pigment(state);
         double key=Math.max(0,sign*(axis==0?-.55:axis==1?.75:.36));
         double sky=.5+(axis==1?.5*sign:0), ambient=ao/255.;
@@ -142,12 +152,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
             g*=k+a*(.40+.46*sky+.62*key);
             b*=k+a*(.55+.58*sky+.65*key);
         }
-        int rgb=(channel(r*1.08)<<16)|(channel(g*1.08)<<8)|channel(b*1.08);
-        if (state==14 || state==15) {
-            if (page.glass==null) page.glass=new BitSet();
-            page.glass.set(page.size/16);
-        }
-        page.add(x,y,z,owner<2?255:skin.first(),(float)skin.mix(),rgb,eye);
+        return (channel(r*1.08)<<16)|(channel(g*1.08)<<8)|channel(b*1.08);
     }
 
     void hide(int batch,BitSet mask) {
