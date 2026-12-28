@@ -2,7 +2,9 @@ package io.github.resetsai.witherstorm.flex;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -10,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
@@ -18,20 +21,31 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /** Read-only, reconstructible render and query cache. No inventories or mutable level objects. */
 final class CellGrid implements BlockGetter {
     record Face(Direction normal, Facet triangle) {}
-    record Cell(BlockPos pos, BlockState state, List<Face> outline, List<Face> collision, List<AABB> solids) {}
+    record Cell(BlockPos pos, BlockState state, List<Face> outline, List<Face> collision, List<AABB> solids,
+                List<BlockPos> overhang) {}
 
     private final BlockPos min, max;
     private final int width, height;
     private final BlockState[] states;
     private final List<Cell> occupied;
 
-    private CellGrid(BlockPos min, BlockPos max, BlockState[] states) {
+    final List<PistonSample> motion;
+    private final Map<BlockPos,PistonMovingBlockEntity> parts;
+
+    private CellGrid(BlockPos min, BlockPos max, BlockState[] states, List<PistonSample> motion) {
         this.min = min;
         this.max = max;
         this.width = max.getX()-min.getX()+1;
         this.height = max.getY()-min.getY()+1;
         this.states = states;
         if (states.length != width * height * (max.getZ()-min.getZ()+1)) throw new IllegalArgumentException("Invalid volume");
+        this.motion = List.copyOf(motion);
+        var readers = new HashMap<BlockPos,PistonMovingBlockEntity>();
+        for (var m : motion) {
+            var reader = m.shapeReader(getBlockState(m.pos()));
+            if (readers.put(m.pos(),reader) != null) throw new IllegalArgumentException("Duplicate piston part");
+        }
+        parts = Map.copyOf(readers);
         var cells = new ArrayList<Cell>();
         for (int i = 0; i < states.length; i++) {
             var state = states[i];
@@ -41,9 +55,24 @@ final class CellGrid implements BlockGetter {
             var solid = state.getCollisionShape(this,p);
             var faces = faces(p,shape);
             cells.add(new Cell(p, state, faces, shape == solid ? faces : faces(p,solid),
-                    solid.toAabbs().stream().map(a -> a.move(p)).toList()));
+                    solid.toAabbs().stream().map(a -> a.move(p)).toList(), overhang(p,shape,solid)));
         }
         occupied = List.copyOf(cells);
+    }
+
+    // A sliding block and a piston arm can occupy a different cell than the state that owns them.
+    private static List<BlockPos> overhang(BlockPos p, VoxelShape outline, VoxelShape solid) {
+        if (outline.isEmpty() && solid.isEmpty()) return List.of();
+        var box = outline.isEmpty() ? solid.bounds() : outline.bounds();
+        if (solid != outline && !solid.isEmpty()) box = box.minmax(solid.bounds());
+        if (box.minX >= 0 && box.minY >= 0 && box.minZ >= 0
+                && box.maxX <= 1 && box.maxY <= 1 && box.maxZ <= 1) return List.of();
+        var extra = new ArrayList<BlockPos>();
+        var low = p.offset(BlockPos.containing(box.minX,box.minY,box.minZ));
+        var high = p.offset(BlockPos.containing(Math.nextDown(box.maxX), Math.nextDown(box.maxY), Math.nextDown(box.maxZ)));
+        for (var neighbor : BlockPos.betweenClosed(low,high))
+            if (!neighbor.equals(p)) extra.add(neighbor.immutable());
+        return List.copyOf(extra);
     }
 
     private static List<Face> faces(BlockPos p, VoxelShape shape) {
@@ -59,7 +88,7 @@ final class CellGrid implements BlockGetter {
     static CellGrid of(BlockPos min, BlockPos max, Function<BlockPos, BlockState> read) {
         var entries = new ArrayList<BlockState>();
         for (var p : BlockPos.betweenClosed(min,max)) entries.add(read.apply(p));
-        return new CellGrid(min,max,entries.toArray(BlockState[]::new));
+        return new CellGrid(min,max,entries.toArray(BlockState[]::new),List.of());
     }
 
     static final int SIZE = (Workshop.MAX.getX()-Workshop.MIN.getX()+1)
@@ -71,28 +100,40 @@ final class CellGrid implements BlockGetter {
     }
 
     static CellGrid workshop(BlockState[] states, boolean arm) {
-        return new CellGrid(Workshop.MIN,Workshop.max(arm),states.clone());
+        return workshop(states,arm,List.of());
+    }
+
+    static CellGrid workshop(BlockState[] states, boolean arm, List<PistonSample> motion) {
+        return new CellGrid(Workshop.MIN,Workshop.max(arm),states.clone(),motion);
     }
 
     /** Bounded scan for the small prototype. Reuse an unchanged snapshot across poses. */
     static CellGrid capture(ServerLevel level, BlockPos origin, CellGrid last, boolean arm) {
         BlockState[] next = last == null ? new BlockState[size(arm)] : null;
+        var samples = new ArrayList<PistonSample>();
         int index = 0;
         for (var p : BlockPos.betweenClosed(origin.offset(Workshop.MIN), origin.offset(Workshop.max(arm)))) {
             var state = level.getBlockState(p);
+            if (state.is(Blocks.MOVING_PISTON) && level.getBlockEntity(p) instanceof PistonMovingBlockEntity part)
+                samples.add(PistonSample.of(p.subtract(origin),part));
             if (next == null && last.states[index] != state) next = last.states.clone();
             if (next != null) next[index] = state;
             index++;
         }
-        return next == null ? last : new CellGrid(Workshop.MIN, Workshop.max(arm), next);
+        if (next == null && samples.equals(last.motion)) return last;
+        return new CellGrid(Workshop.MIN, Workshop.max(arm), next == null ? last.states : next, samples);
     }
 
     boolean current(ServerLevel level, BlockPos origin) {
-        int index = 0;
+        int index = 0, sampled = 0;
         for (var p : BlockPos.betweenClosed(origin.offset(min),origin.offset(max))) {
-            if (level.getBlockState(p) != states[index++]) return false;
+            var state = level.getBlockState(p);
+            if (state != states[index++]) return false;
+            if (state.is(Blocks.MOVING_PISTON) && level.getBlockEntity(p) instanceof PistonMovingBlockEntity part) {
+                if (sampled == motion.size() || !motion.get(sampled++).equals(PistonSample.of(p.subtract(origin),part))) return false;
+            }
         }
-        return true;
+        return sampled == motion.size();
     }
 
     List<Cell> occupied() { return occupied; }
@@ -109,7 +150,7 @@ final class CellGrid implements BlockGetter {
 
     @Override public int getHeight() { return height; }
     @Override public int getMinBuildHeight() { return min.getY(); }
-    @Override public BlockEntity getBlockEntity(BlockPos pos) { return null; }
+    @Override public BlockEntity getBlockEntity(BlockPos pos) { return parts.get(pos); }
     @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
 
     @Override public BlockState getBlockState(BlockPos p) {

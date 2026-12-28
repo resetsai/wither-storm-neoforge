@@ -115,6 +115,10 @@ final class SurfaceMotion {
                         || result != null && point.y <= result.point.y) continue;
                 var cell = part.cell().pos();
                 var local = grid.map.inverseInCell(point,cell);
+                for (var neighbor : part.cell().overhang()) {
+                    if (local != null) break;
+                    local = grid.map.inverseInCell(point,neighbor);
+                }
                 if (local != null) result = new Support(cell,point,local);
             }
         }
@@ -132,6 +136,10 @@ final class SurfaceMotion {
             }
             // Entirely contained, so there may be no boundary triangle inside the test box.
             var p = grid.map.inverseInCell(box.getCenter(),cell.pos());
+            for (var neighbor : cell.overhang()) {
+                if (p != null) break;
+                p = grid.map.inverseInCell(box.getCenter(),neighbor);
+            }
             if (p != null) for (var volume : cell.solids()) if (volume.contains(p)) return true;
         }
         return false;

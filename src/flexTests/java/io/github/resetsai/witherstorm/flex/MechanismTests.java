@@ -45,6 +45,52 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 public final class MechanismTests {
     private static final BlockPos CHEST = new BlockPos(8, 1, 4);
 
+    @GameTest(template = "joint")
+    public static void slidingBlockOutsideOwner(GameTestHelper h) {
+        BlockPos at = new BlockPos(4,2,3);
+        var pose = new PoseSample(new Vec3(0,.5,3), new org.joml.Quaterniond(),
+                new org.joml.Quaterniond().rotateY(.18), new org.joml.Quaterniond().rotateY(.36),1);
+        var id = java.util.UUID.randomUUID();
+        var empty = CellGrid.of(Workshop.MIN,Workshop.MAX,p -> Blocks.AIR.defaultBlockState());
+        var map = Lattice.workshop(pose);
+        h.assertTrue(map.safe(),"Unsafe test pose");
+        int count = 0;
+        for (var dir : Direction.values()) {
+            var axis = Vec3.atLowerCornerOf(dir.getNormal());
+            var motion = new PistonSample(at,Blocks.STONE.defaultBlockState(),dir,true,false,.5f);
+            var owner = Blocks.MOVING_PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING,dir);
+            var delta = new int[]{empty.index(at),Block.getId(owner)};
+            var grid = new FramePacket(id,1,-1,1,false,pose,null,delta,java.util.List.of(motion)).apply(null);
+            var scene = new ProjectedGrid(grid,map);
+            var local = Vec3.atCenterOf(at).subtract(axis.scale(.75));
+            var space = new SurfaceMotion(scene);
+            var inside = AABB.ofSize(map.project(local),.04,.04,.04);
+            h.assertTrue(space.intersects(inside),"Ignored overhanging solid " + dir);
+            h.assertTrue(!space.intersects(AABB.ofSize(map.project(local.add(axis)),.04,.04,.04)),
+                    "Invisible solid ahead of moving piston " + dir);
+            // The moving piston is a collision-only part in vanilla.
+            h.assertTrue(scene.pick(map.project(local.add(0,2,0)),map.project(local)) == null,
+                    "Invented a selectable face " + dir);
+            if (dir.getAxis() != Direction.Axis.Y) {
+                var feet = map.project(local.add(0,.5,0));
+                var body = AABB.ofSize(feet.add(0,.5,0),.12,1,.12);
+                var contact = space.support(body,.02,.02);
+                h.assertTrue(contact != null && contact.cell().equals(at) && contact.local().distanceTo(local.add(0,.5,0)) < .2,
+                        "Lost overhanging contact " + dir);
+                h.assertTrue(Math.abs(space.axis(body.move(0,.5,0),1,-1)+.5)<.001,"Fell through overhang " + dir);
+            }
+            var end = new PistonSample(at,Blocks.STONE.defaultBlockState(),dir,true,false,1);
+            var moved = new FramePacket(id,2,1,2,false,pose,null,new int[0],java.util.List.of(end)).apply(grid);
+            h.assertTrue(!new SurfaceMotion(new ProjectedGrid(moved,map)).intersects(inside),
+                    "Progress-only delta lost " + dir);
+            var gone = new FramePacket(id,3,2,3,false,pose,null,new int[0],java.util.List.of()).apply(moved);
+            h.assertTrue(gone.getBlockEntity(at) == null && grid.getBlockEntity(at) != null,"Cleared original");
+            count++;
+        }
+        LogUtils.getLogger().info("MECH_OVERHANG directions={} sweep=ok support=ok progressOnly=ok remove=ok",count);
+        h.succeed();
+    }
+
     private abstract static class Probe extends RigFixture {
         final ServerPlayer player = PlayerFixture.make(world, "Mechanism");
         int tick;
@@ -201,8 +247,7 @@ public final class MechanismTests {
 
             @Override void report() {
                 h.assertTrue(moving > 0, "Never sampled a moving piston");
-                if (mismatches > 0) LogUtils.getLogger().warn(
-                        "MECH_GAP transient piston collisions differ on {}/{} cell samples", mismatches, moving);
+                h.assertTrue(mismatches == 0, "Transient piston collision mismatches " + mismatches + "/" + moving);
                 LogUtils.getLogger().info("MECH_PISTON static+turn yaw={} lanes=3->4,7->8 lid=open/blocked/open "
                         + "endpoints=ok movingSamples={} collisionMismatches={}", rig.pose().yaw(), moving, mismatches);
             }

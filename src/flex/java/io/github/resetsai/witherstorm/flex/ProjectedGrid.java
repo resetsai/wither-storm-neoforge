@@ -25,6 +25,7 @@ final class ProjectedGrid {
         AABB volume = null;
         for (var cell : cells.occupied()) {
             var box = bounds(cell.pos());
+            for (var p : cell.overhang()) box = box.minmax(bounds(p));
             list.add(new Part(cell,box));
             volume = volume == null ? box : volume.minmax(box);
         }

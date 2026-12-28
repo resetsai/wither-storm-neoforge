@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | 拉杆、四个中继器与灯 | [静止和弯曲两轮](flex-lifecycle-results.txt)的亮灯延迟均为 8 刻，熄灯延迟均为 12 刻 | 方块状态随材料版本同步。主世界照明传播未验证 | 已有[玩家放置拉杆记录](flex-interact-results.txt)。开关、中继器和比较器有专用交互，未覆盖全部时序电路 |
 | 五个漏斗与单箱 | [三颗钻石](flex-lifecycle-results.txt)只送达一次，恢复后数量不变 | [双人操作](flex-pair-results.txt)绑定同一只箱子。箱盖保持静态模型 | 已有[单人快捷转移实测](flex-menu-results.txt)。本次另测活塞遮盖后旧菜单失效、拒绝重开、移除遮盖后可开 |
-| 两台黏性活塞分别推石头越过两处分界 | `pistonsAndLid` 伸出后石头在 X=4、8，收回后回到 X=3、7 | 终点选取和碰撞同步。运动中的活塞方块实体另见下方反例 | 仅在测试中安装和供电。玩家放置活塞、推挤主世界玩家、方块实体迁移均未支持 |
+| 两台黏性活塞分别推石头越过两处分界 | `pistonsAndLid` 伸出后石头在 X=4、8，收回后回到 X=3、7 | 伸缩终点和运动中间态碰撞均已比对。原版移动占位无可选轮廓 | 仅在测试中安装和供电。玩家放置活塞、推挤主世界玩家、方块实体迁移均未支持 |
 | 两扇双格橡木门 | `doorPair` 在 X=3、7 供电，X=4、8 的门上、下半同步开关 | 检查门板朝向、板面命中和门内空隙，覆盖 24 个半门样本 | 空手可点下半开门、上半关门。铁门、缺半截和另一侧无权时拒绝。未适配从背包放门 |
 | 两对双箱与盖上净空 | `pairedContainers` 从任一半读取 54 槽及 2+3 个铜锭，遮住右半后两侧均不可取，恢复后总量不变 | 两半分别可命中，碰撞点存在。用原版 `BlockPattern` 校验双箱和上方两格净空 | 两侧均可开 54 槽菜单，双人共享原半箱库存。遮盖、锁、换箱和权限失效会阻断访问。未适配从背包合并双箱 |
 | 普通铁轨、探测铁轨和灯 | `detectorCart` 箱子矿车通过探测点使灯点亮，离开后复位 | X=3、4、7、8 的薄轨可选中，轨道格底部向上 0.05 格的采样点没有额外实心碰撞 | 轨道由测试预置。玩家铺轨与放车未接入 |
@@ -40,11 +40,13 @@ MECH_DOOR static+turn yaw=13.687826844923995 closed/open/closed halvesChecked=24
 
 每次采样都用 [FramePacket](../src/flex/java/io/github/resetsai/witherstorm/flex/FramePacket.java) 编码、解码和应用一次基线或增量。从这份副本和收到的姿态重建 `ProjectedGrid`，再检查命中和 `SurfaceMotion` 碰撞。手动交互请求使用副本命中，服务端沿 [Interactions](../src/flex/java/io/github/resetsai/witherstorm/flex/Interactions.java) 路径重复计算。没有发送真实网络流量，亦未执行客户端绘制。
 
-## 运动中活塞的反例
+## 运动中活塞的反例与修复
 
-每次遇到真实 `PistonMovingBlockEntity`，用 `Shapes.joinIsNotEmpty(..., BooleanOp.NOT_SAME)` 比较同一方块的逻辑区碰撞与同步副本碰撞。计数单位为“一个格的一次采样”。本轮有 **32 次差异，共 32 次采样**。[CellGrid](../src/flex/java/io/github/resetsai/witherstorm/flex/CellGrid.java) 只持有方块状态，缺少活塞方块实体中保存的被推方块及伸缩进度。
+每次遇到真实 `PistonMovingBlockEntity`，用 `Shapes.joinIsNotEmpty(..., BooleanOp.NOT_SAME)` 比较同一方块的逻辑区碰撞与同步副本碰撞。计数单位为“一个格的一次采样”。[修复前](flex-mechanisms-results.txt)有 **32 次差异，共 32 次采样**。当时[CellGrid](../src/flex/java/io/github/resetsai/witherstorm/flex/CellGrid.java) 只持有方块状态，缺少活塞方块实体中保存的被推方块及伸缩进度。
 
-`MECH_GAP` 是明确的兼容缺口。测试要求真实采到运动中间态、两端位置和箱盖权限正确，单独记录中间态差异。通过这些断言不能推出活塞全程可安全站立或推动玩家。下一步应同步只读的运动部件进度，统一渲染、命中和碰撞对它的查询，随后把中间态零差异作为验收条件。保持机器与舱体一起弯曲。
+现在 [PistonSample](../src/flex/java/io/github/resetsai/witherstorm/flex/PistonSample.java) 只发送局部位置、被推动的状态、方向、伸缩标志、源端标志和进度。网络端使用无世界、不更新的临时活塞读取器查询原版形状。没有任意方块实体数据或库存。即使各格的方块状态 ID 没有变化，进度改变也会推进版本。渲染和碰撞使用同一份材料快照，跨到相邻格的伸出部分由原始格持有。原版移动占位块的选取形状为空，空轮廓保留。
+
+修复后测试要求中间态至少出现一次且碰撞差异为零。两组黏性活塞共测 32 个样本，差异为 0。另以合成快照覆盖六个移动方向的越格外形、水平伸出面的支撑、仅进度变化和清除。仍未包含整个活塞扫掠区中对玩家的主动挤推或方块实体动态迁移。
 
 ## 复现与证据
 

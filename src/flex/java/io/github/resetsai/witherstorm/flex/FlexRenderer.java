@@ -20,7 +20,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
+import net.minecraft.world.level.block.piston.PistonHeadBlock;
+import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.PistonType;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -116,31 +122,52 @@ public final class FlexRenderer {
                     chest(mc, cell);
                     continue;
                 }
-                if (state.getRenderShape() != RenderShape.MODEL) continue;
-                var model = mc.getBlockRenderer().getBlockModel(state);
-                int light = state.getLightEmission(cells,pos);
-                for (int i = 0; i <= 6; i++) {
-                    var dir = i == 6 ? null : Direction.from3DDataValue(i);
-                    if (dir != null && !Block.shouldRenderFace(state,cells,pos,dir,pos.relative(dir))) continue;
-                    random.setSeed(state.getSeed(pos));
-                    for (var quad : model.getQuads(state,dir,random, ModelData.EMPTY,null)) {
-                        int tint = quad.isTinted() ? mc.getBlockColors().getColor(state,null,null,quad.getTintIndex()) : -1;
-                        addBaked(quad, pos, tint, light);
-                    }
-                }
+                if (cells.getBlockEntity(pos) instanceof PistonMovingBlockEntity part)
+                    piston(mc,random,pos,part);
+                else model(mc,random,pos,state,Vec3.ZERO,true);
             }
             world = new Vec3[local.size()];
             ids.clear();
         }
 
-        private void addBaked(BakedQuad quad, BlockPos pos, int tint, int light) {
+        private void piston(Minecraft mc, RandomSource random, BlockPos pos, PistonMovingBlockEntity part) {
+            var state = part.getMovedState();
+            var offset = new Vec3(part.getXOff(1),part.getYOff(1),part.getZOff(1));
+            if (state.is(Blocks.PISTON_HEAD))
+                state = state.setValue(PistonHeadBlock.SHORT,part.getProgress(1) <= .5f);
+            else if (part.isSourcePiston() && !part.isExtending() && state.getBlock() instanceof PistonBaseBlock) {
+                model(mc,random,pos,state.setValue(PistonBaseBlock.EXTENDED,true),Vec3.ZERO,true);
+                state = Blocks.PISTON_HEAD.defaultBlockState()
+                        .setValue(PistonHeadBlock.TYPE,state.is(Blocks.STICKY_PISTON) ? PistonType.STICKY : PistonType.DEFAULT)
+                        .setValue(PistonHeadBlock.FACING,part.getDirection())
+                        .setValue(PistonHeadBlock.SHORT,part.getProgress(1) >= .5f);
+            }
+            model(mc,random,pos,state,offset,false);
+        }
+
+        private void model(Minecraft mc, RandomSource random, BlockPos pos, BlockState state, Vec3 offset, boolean cull) {
+            if (state.getRenderShape() != RenderShape.MODEL) return;
+            var model = mc.getBlockRenderer().getBlockModel(state);
+            int light = state.getLightEmission(cells,pos);
+            for (int i = 0; i <= 6; i++) {
+                var dir = i == 6 ? null : Direction.from3DDataValue(i);
+                if (cull && dir != null && !Block.shouldRenderFace(state,cells,pos,dir,pos.relative(dir))) continue;
+                random.setSeed(state.getSeed(pos));
+                for (var quad : model.getQuads(state,dir,random, ModelData.EMPTY,null)) {
+                    int tint = quad.isTinted() ? mc.getBlockColors().getColor(state,null,null,quad.getTintIndex()) : -1;
+                    addBaked(quad, pos, tint, light, offset);
+                }
+            }
+        }
+
+        private void addBaked(BakedQuad quad, BlockPos pos, int tint, int light, Vec3 shift) {
             var packed = quad.getVertices();
             int stride = packed.length / 4;
             if (stride < 6) return;
             Texel[] q = new Texel[4];
             for (int i = 0; i < 4; i++) {
                 int offset = i*stride;
-                Vec3 localPos = Vec3.atLowerCornerOf(pos).add(Float.intBitsToFloat(packed[offset]),
+                Vec3 localPos = Vec3.atLowerCornerOf(pos).add(shift).add(Float.intBitsToFloat(packed[offset]),
                         Float.intBitsToFloat(packed[offset+1]),Float.intBitsToFloat(packed[offset+2]));
                 q[i] = new Texel(localPos, Float.intBitsToFloat(packed[offset+4]),Float.intBitsToFloat(packed[offset+5]));
             }

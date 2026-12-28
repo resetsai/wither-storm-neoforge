@@ -1,7 +1,11 @@
 package io.github.resetsai.witherstorm.flex;
 
 import io.netty.handler.codec.DecoderException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import net.minecraft.core.BlockPos;
 import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -14,7 +18,7 @@ import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 
 /** Observer-only state. Revision -1 denotes a new baseline. A null pose removes the projection. */
-record FramePacket(UUID id, long version, long baseRevision, long revision, boolean arm, PoseSample pose, Cargo cargo, int[] changes)
+record FramePacket(UUID id, long version, long baseRevision, long revision, boolean arm, PoseSample pose, Cargo cargo, int[] changes, List<PistonSample> motion)
         implements CustomPacketPayload {
     // Only the identity and contact of an existing vanilla item. Never replicate its inventory.
     record Cargo(int entity, UUID id, net.minecraft.world.phys.Vec3 feet) {}
@@ -26,13 +30,13 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
     @Override public Type<FramePacket> type() { return TYPE; }
 
     static FramePacket hide(UUID id, long version) {
-        return new FramePacket(id,version,-1,0,false,null,null,NONE);
+        return new FramePacket(id,version,-1,0,false,null,null,NONE,List.of());
     }
 
     static FramePacket between(FlexRig rig, CellGrid old, long previous) {
         var current = rig.projected().cells;
         if (old == current)
-            return new FramePacket(rig.id(),rig.version(),previous,rig.revision(),rig.arm(),rig.pose(),rig.grip.cargo(),NONE);
+            return new FramePacket(rig.id(),rig.version(),previous,rig.revision(),rig.arm(),rig.pose(),rig.grip.cargo(),NONE,List.of());
         int[] scratch = new int[CellGrid.size(rig.arm())*2];
         int size = 0;
         var air = Blocks.AIR.defaultBlockState();
@@ -43,11 +47,11 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
             scratch[size++] = Block.getId(state);
         }
         return new FramePacket(rig.id(),rig.version(),old == null ? -1 : previous,rig.revision(),rig.arm(),
-                rig.pose(),rig.grip.cargo(),Arrays.copyOf(scratch,size));
+                rig.pose(),rig.grip.cargo(),Arrays.copyOf(scratch,size),current.motion);
     }
 
     CellGrid apply(CellGrid old) {
-        if (baseRevision >= 0 && changes.length == 0) return old;
+        if (baseRevision == revision && changes.length == 0 && motion.isEmpty()) return old;
         BlockState[] states;
         if (baseRevision < 0) {
             states = new BlockState[CellGrid.size(arm)];
@@ -55,7 +59,7 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
         } else states = old.copyStates();
         for (int j = 0; j < changes.length; j += 2)
             states[changes[j]] = Block.stateById(changes[j+1]);
-        return CellGrid.workshop(states,arm);
+        return CellGrid.workshop(states,arm,motion);
     }
 
     private static void rotation(RegistryFriendlyByteBuf b, Quaterniondc q) {
@@ -87,6 +91,8 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
         }
         b.writeVarInt(changes.length/2);
         for (int value : changes) b.writeVarInt(value);
+        b.writeVarInt(motion.size());
+        for (var m : motion) m.write(b);
     }
 
     private static FramePacket read(RegistryFriendlyByteBuf b) {
@@ -114,6 +120,20 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, bool
             changes[j] = last = index;
             changes[j+1] = state;
         }
-        return new FramePacket(id,version,old,revision,arm,pose,cargo,changes);
+        int parts = b.readVarInt();
+        if (parts < 0 || parts > CellGrid.size(arm) || old == revision && (parts != 0 || count != 0))
+            throw new DecoderException("Invalid piston count or revision");
+        List<PistonSample> motion = List.of();
+        if (parts > 0) {
+            var unique = new HashSet<BlockPos>();
+            var samples = new ArrayList<PistonSample>(parts);
+            for (int i = 0; i < parts; i++) {
+                var m = PistonSample.read(b,arm);
+                if (!unique.add(m.pos())) throw new DecoderException("Duplicate piston position");
+                samples.add(m);
+            }
+            motion = List.copyOf(samples);
+        }
+        return new FramePacket(id,version,old,revision,arm,pose,cargo,changes,motion);
     }
 }
