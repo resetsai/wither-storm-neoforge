@@ -1,0 +1,32 @@
+[write1]
+[19:21:04]: Running test batch 'defaultBatch:0' (7 tests)...
+[19:21:08]: FLEX_TENDRIL_HELD id=3fa9dccb-3430-4cb0-b086-4e562e5507c2 group=2 source=39631, 163, 70 material=Block{minecraft:granite}
+[19:21:08]: FLEX_TENDRIL_HELD id=bfea2a0d-6532-432c-90b7-16bbca0818be group=16 source=39632, 163, 70 material=Block{minecraft:dirt}
+[19:21:08]: FLEX_TENDRIL_HELD id=0f12e2c0-d398-45f0-8d22-41252208f6db group=20 source=40207, 163, 70 material=Block{minecraft:tuff}
+[19:21:08]: FLEX_TENDRIL_RESTART phase=write id=0f12e2c0-d398-45f0-8d22-41252208f6db tuff=1 air=true authority=false ack=false loot=0
+[19:21:08]: FLEX_TENDRIL_TEST debits=2 granite=1 dirt=1 unique=2 acrossChunks=true readBack=true duplicateAck=false loot=0
+[19:21:08]: FLEX_TENDRIL_TEST coldAfter=false remotePermit=false expired=true gap=true continuity=true independentLane=true debits=0
+[19:21:08]: FLEX_TENDRIL_HELD id=bb905ea4-5c34-4fbf-9e0b-8786a0befd33 group=7 source=40111, 163, 70 material=Block{minecraft:clay}
+[19:21:08]: FLEX_TENDRIL_TEST rigidFresh=blocked samePathClear=1
+[19:21:08]: FLEX_TENDRIL_TEST phase=intent liveSourcePaused=true missingSourcePaused=true orphanCredit=0 ackAfterCommit=1
+[19:21:09]: FLEX_TENDRIL_TEST veto=cancel,state,wall,stop,permission,disconnect,mode,sessionSwap events=8 debits=0
+[19:21:09]: FLEX_TENDRIL_TEST protected=glass,outside,device,axis,chest7,water,overspeed,nan,inside,corner,tangent,short,sword debits=0
+[19:21:09]: All 7 required tests passed :)
+[19:21:13]: Game test server shutting down
+BUILD SUCCESSFUL in 33s
+
+[read1]
+[19:21:34]: Running test batch 'defaultBatch:0' (7 tests)...
+[19:21:37]: FLEX_TENDRIL_RESTART phase=read id=0f12e2c0-d398-45f0-8d22-41252208f6db tuff=1 air=true authority=false ack=true loot=0
+[19:21:37]: FLEX_TENDRIL_HELD id=97a43aca-702b-454e-bffa-6a2f9f71ccae group=7 source=40111, 163, 70 material=Block{minecraft:clay}
+[19:21:37]: FLEX_TENDRIL_TEST rigidFresh=blocked samePathClear=1
+[19:21:37]: FLEX_TENDRIL_TEST phase=intent liveSourcePaused=true missingSourcePaused=true orphanCredit=0 ackAfterCommit=1
+[19:21:37]: FLEX_TENDRIL_HELD id=89bb5354-89cc-465b-ab67-c51f3bbe8310 group=2 source=39631, 163, 70 material=Block{minecraft:granite}
+[19:21:37]: FLEX_TENDRIL_HELD id=06fec798-15b2-4974-9088-8ce75661cf57 group=16 source=39632, 163, 70 material=Block{minecraft:dirt}
+[19:21:37]: FLEX_TENDRIL_TEST debits=2 granite=1 dirt=1 unique=2 acrossChunks=true readBack=true duplicateAck=false loot=0
+[19:21:38]: FLEX_TENDRIL_TEST coldAfter=false remotePermit=false expired=true gap=true continuity=true independentLane=true debits=0
+[19:21:38]: FLEX_TENDRIL_TEST veto=cancel,state,wall,stop,permission,disconnect,mode,sessionSwap events=8 debits=0
+[19:21:38]: FLEX_TENDRIL_TEST protected=glass,outside,device,axis,chest7,water,overspeed,nan,inside,corner,tangent,short,sword debits=0
+[19:21:38]: All 7 required tests passed :)
+[19:21:41]: Game test server shutting down
+BUILD SUCCESSFUL in 27s
