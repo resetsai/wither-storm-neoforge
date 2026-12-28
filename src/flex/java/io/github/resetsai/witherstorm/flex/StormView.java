@@ -351,7 +351,8 @@ public final class StormView {
             var viewer=view.toLocal(new Vector3d(camera.x-pos.getX(),camera.y-pos.getY(),camera.z-pos.getZ())
                     .mul(state.divisor()));
             if (stock) {
-                compat.draw(pages,view,viewer,clip,matrix,new Matrix4f(projection),controls);
+                compat.draw(pages,view,viewer,clip,matrix,new Matrix4f(projection),controls,
+                        scars!=null && state.divisor()==1 && StormScarView.unedited());
                 return;
             }
             shader.safeGetUniform("Sprites").set(sprites);

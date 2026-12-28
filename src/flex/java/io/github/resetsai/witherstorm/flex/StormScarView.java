@@ -20,6 +20,8 @@ final class StormScarView {
     private static StormView.Mesh parent,patch;
     private static StormEdits edits;
     private static BitSet[] hidden=new BitSet[SurfacePages.COUNT];
+    private static boolean intact=true;
+    static boolean unedited() { return intact && packet==applied; }
     private StormScarView() {}
 
     static void receive(StormScarPacket value) {
@@ -33,6 +35,7 @@ final class StormScarView {
         if (patch!=null) patch.close();
         patch=parent=null;
         packet=applied=null;
+        intact=true;
         edits=null;
         hidden=new BitSet[SurfacePages.COUNT];
     }
@@ -107,6 +110,7 @@ final class StormScarView {
         parent=mesh;
         edits=rejected || accepted==0?null:plan.edits();
         applied=packet;
+        intact=air.length==0;
         LogUtils.getLogger().info("STORM_SCAR_VIEW revision={} holes={} exact={} hidden={} emitted={} overflow={} stock={}",
                 packet.revision(),air.length,rejected?0:accepted,removed,emitted[0],rejected,StormView.stock());
     }

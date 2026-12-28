@@ -12,6 +12,7 @@ final class StormShadow {
     enum Range { OFF, NATIVE, CLAMP }
     static Range range=Range.CLAMP;
     static int submitted,draws;
+    static boolean sliced;
     private static boolean failed;
     private static Range logged;
     static java.util.function.BiConsumer<io.github.resetsai.witherstorm.flex.motion.StormFrame,org.joml.Matrix4fc> inspect;
@@ -33,6 +34,7 @@ final class StormShadow {
         if (!write || testing && !normal) return;
         boolean clamp=range==Range.CLAMP && supported;
         submitted=draws=0;
+        sliced=false;
         try {
             // Light rays stay parallel beyond the near plane. A rear-facing far cap at
             // depth 1 must not overwrite empty texels or transmit spurious color.

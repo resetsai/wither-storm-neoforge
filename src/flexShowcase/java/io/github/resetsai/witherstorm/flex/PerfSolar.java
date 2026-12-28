@@ -111,10 +111,11 @@ public final class PerfSolar {
             var path=root.resolve(requested+".sun");
             try (var out=new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(
                         Files.newOutputStream(path,StandardOpenOption.CREATE_NEW))))) {
-                out.writeInt(0x53554e31);
+                out.writeInt(0x53554e32);
                 out.writeInt(viewport[2]);
                 out.writeInt(viewport[3]);
                 out.writeBoolean(pose.action()!=null);
+                out.writeBoolean(StormShadow.sliced);
                 for (float f:clip.get(new float[16])) out.writeFloat(f);
                 var knots=new float[StormRig.CAPACITY*16];
                 for (int family=0;family<21;family++) {
@@ -126,8 +127,8 @@ public final class PerfSolar {
                 for (float f:before) out.writeFloat(f);
                 for (float f:after) out.writeFloat(f);
             }
-            LogUtils.getLogger().info("SUN_PROBE name={} {}x{} changed={} behind={} animated={} holes={}",
-                    requested,viewport[2],viewport[3],changed,behind,pose.action()!=null,holes.length);
+            LogUtils.getLogger().info("SUN_PROBE name={} {}x{} changed={} behind={} animated={} holes={} slice={}",
+                    requested,viewport[2],viewport[3],changed,behind,pose.action()!=null,holes.length,StormShadow.sliced);
         } catch (IOException|RuntimeException ex) {
             LogUtils.getLogger().warn("SUN_PROBE failed {}",requested,ex);
         } finally {

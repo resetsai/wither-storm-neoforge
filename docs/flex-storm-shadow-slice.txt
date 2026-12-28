@@ -1,0 +1,42 @@
+STORM_SOLAR_SLICE boxes=1134 faces=6804 bytes=435456
+SUN_PROBE name=SevenFar 1024x1024 changed=780608 behind=0 animated=false holes=0 slice=true
+SUN_PROBE name=SevenRepeat 1024x1024 changed=780608 behind=0 animated=false holes=0 slice=true
+SUN_PROBE name=SevenTilt 1024x1024 changed=46080 behind=0 animated=false holes=0 slice=true
+SUN_PROBE name=SevenAfternoon 1024x1024 changed=1048576 behind=0 animated=false holes=0 slice=true
+SUN_PROBE name=SevenMorning 1024x1024 changed=0 behind=0 animated=false holes=0 slice=true
+SUN_PROBE name=SevenBelow 1024x1024 changed=0 behind=0 animated=false holes=0 slice=false
+SUN_PROBE name=SevenFull 1024x1024 changed=146343 behind=0 animated=false holes=0 slice=true
+SUN_PROBE name=SevenOpen 1024x1024 changed=143534 behind=0 animated=false holes=387 slice=false
+SUN_PROBE name=SevenUp 1024x1024 changed=143534 behind=0 animated=false holes=387 slice=false
+SUN_PROBE name=SevenRestore 1024x1024 changed=146343 behind=0 animated=false holes=0 slice=true
+SUN_SELECT SevenAfternoon.sun boxes=1403 vertices=33672 bytes=538752 p50_us=80.71 p95_us=348.80
+SUN_COMPARE SevenAfternoon.sun geometry expected=1048576 actual=1048576 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SevenAfternoon.sun svol expected=1048576 actual=1048576 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SevenBelow.sun geometry expected=0 actual=0 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SevenBelow.sun svol expected=0 actual=0 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_SELECT SevenFar.sun boxes=1127 vertices=27048 bytes=432768 p50_us=26.79 p95_us=50.95
+SUN_COMPARE SevenFar.sun geometry expected=780608 actual=780608 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SevenFar.sun svol expected=780608 actual=780608 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_SELECT SevenFull.sun boxes=0 vertices=0 bytes=0 p50_us=0.18 p95_us=0.19
+SUN_COMPARE SevenFull.sun geometry expected=146343 actual=146343 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SevenFull.sun svol expected=146343 actual=146343 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_SELECT SevenMorning.sun boxes=0 vertices=0 bytes=0 p50_us=0.27 p95_us=0.30
+SUN_COMPARE SevenMorning.sun geometry expected=0 actual=0 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SevenMorning.sun svol expected=0 actual=0 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SevenOpen.sun geometry expected=143534 actual=143534 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SevenOpen.sun svol expected=143534 actual=143534 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_SELECT SevenRepeat.sun boxes=1127 vertices=27048 bytes=432768 p50_us=27.31 p95_us=42.16
+SUN_COMPARE SevenRepeat.sun geometry expected=780608 actual=780608 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SevenRepeat.sun svol expected=780608 actual=780608 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_SELECT SevenRestore.sun boxes=0 vertices=0 bytes=0 p50_us=0.18 p95_us=0.19
+SUN_COMPARE SevenRestore.sun geometry expected=146343 actual=146343 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SevenRestore.sun svol expected=146343 actual=146343 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_SELECT SevenTilt.sun boxes=249 vertices=5976 bytes=95616 p50_us=11.71 p95_us=11.97
+SUN_COMPARE SevenTilt.sun geometry expected=46080 actual=46080 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SevenTilt.sun svol expected=46080 actual=46080 miss=0 extra=0 interior=0 overwritten=0 depthP99=0.000000 depthOutliers=0
+SUN_COMPARE SevenUp.sun geometry expected=143534 actual=143534 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_COMPARE SevenUp.sun svol expected=143534 actual=143534 miss=0 extra=0 interior=0 overwritten=0 depthP99=7.659197e-06 depthOutliers=0
+SUN_DELTA Far->Repeat sameTransform=true sameBackground=true geometry=0 actual=0 error=0 changedDepth=0 maxDelta=0.000000 rawChange=0 rawError=0
+SUN_DELTA Full->Open sameTransform=true sameBackground=true geometry=2809 actual=2809 error=0 changedDepth=2809 maxDelta=0.1874723 rawChange=2809 rawError=0
+SUN_DELTA Full->Restore sameTransform=true sameBackground=true geometry=0 actual=0 error=0 changedDepth=0 maxDelta=0.000000 rawChange=0 rawError=0
+SUN_DELTA Open->Up sameTransform=false sameBackground=false geometry=79872 actual=79872 error=0 changedDepth=505644 maxDelta=0.7967193 rawChange=79872 rawError=0

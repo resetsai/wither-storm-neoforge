@@ -157,8 +157,40 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         if (page.baked!=null) StormScarView.mask(page.baked,page.size/16,mask);
     }
 
+    private static final boolean REFINE=Boolean.parseBoolean(System.getProperty("witherstorm.sunSlice","true"));
+    private StormSolarSlice slice;
+    private VertexBuffer shell;
+    private boolean reported;
+
+    private boolean drawShell(Matrix4f clip,Matrix4f model,Matrix4f projection,
+                              net.minecraft.client.renderer.ShaderInstance shader) {
+        if (slice==null) slice=new StormSolarSlice();
+        if (!slice.select(rig.design().volume(),clip)) return false;
+        int n=slice.faces();
+        if (n==0) return true;
+        boolean upload=shell==null || slice.changed();
+        if (upload) {
+            var out=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+            slice.emit((x,y,z)->out.addVertex(x,y,z).setColor(0xff17151f));
+            if (shell==null) shell=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+            shell.bind();
+            shell.upload(out.buildOrThrow());
+            stats.uploaded+=n;
+        } else shell.bind();
+        shell.drawWithShader(model,projection,shader);
+        stats.drawn+=n;
+        stats.shadow+=n;
+        StormShadow.submitted+=n;
+        StormShadow.draws++;
+        if (!reported) {
+            LogUtils.getLogger().info("STORM_SOLAR_SLICE boxes={} faces={} bytes={}",n/6,n,n*64);
+            reported=true;
+        }
+        return true;
+    }
+
     void draw(SurfacePages.Page[] pages,StormFrame frame,Vector3dc viewer,Matrix4f clip,
-              Matrix4f model,Matrix4f projection,float[] controls) {
+              Matrix4f model,Matrix4f projection,float[] controls,boolean refine) {
         var shader=GameRenderer.getPositionColorShader();
         if (shader==null) return;
         if (stream==null) {
@@ -176,11 +208,13 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 RenderSystem.enableCull();
                 RenderSystem.disableBlend();
             }
+            boolean precise=shadow && refine && REFINE && drawShell(clip,model,projection,shader);
+            if (precise) StormShadow.sliced=true;
             for (int j=0;j<cache.length;j++) {
                 var page=cache[j];
                 if (page==null) continue;
                 if (shadow) {
-                    if (!pages[j].lightVisible(frame,clip)) continue;
+                    if (precise && pages[j].family()==0 || !pages[j].lightVisible(frame,clip)) continue;
                     StormShadow.submitted+=page.size/16;
                     StormShadow.draws++;
                 } else if (!StormView.visible(pages[j],frame,viewer,clip,j)) continue;
@@ -311,6 +345,11 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
             page.prepared.close();
             count++;
             if (!page.prepared.isInvalid()) remaining++;
+        }
+        if (shell!=null) {
+            shell.close();
+            count++;
+            if (!shell.isInvalid()) remaining++;
         }
         bulk.close();
         if (stream!=null) {

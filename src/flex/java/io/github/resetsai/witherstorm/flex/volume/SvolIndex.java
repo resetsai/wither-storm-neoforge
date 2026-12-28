@@ -225,4 +225,23 @@ final class SvolIndex {
             if (x<a && y<b && z<c) sink.accept(x,y,z,a,b,c,state(p),id(p));
         }
     }
+
+    int select(int node,int left,Selection query) {
+        if (left<=0) return -1;
+        int k=node*6;
+        left--;
+        if (!query.intersects(limits[k],limits[k+1],limits[k+2],limits[k+3],limits[k+4],limits[k+5])) return left;
+        int start=child[node],n=length[node];
+        if (n==0) {
+            left=select(start,left,query);
+            return left<0 ? -1 : select(start+1,left,query);
+        }
+        for (int i=start;i<start+n;i++) {
+            if (--left<0) return -1;
+            int p=order[i];
+            int x=s(p),y=s(p+2),z=s(p+4),a=s(p+6),b=s(p+8),c=s(p+10);
+            if (query.intersects(x,y,z,a,b,c) && !query.add(x,y,z,a,b,c,state(p))) return -1;
+        }
+        return left;
+    }
 }

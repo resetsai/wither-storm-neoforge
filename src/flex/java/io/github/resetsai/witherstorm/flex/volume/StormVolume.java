@@ -168,4 +168,16 @@ public final class StormVolume {
     public void forGroup(int group,Bounds clip,BoxConsumer sink) {
         index.visit(Objects.checkIndex(group,groups().size()),Objects.requireNonNull(clip),Objects.requireNonNull(sink));
     }
+
+    /** Select complete boxes through the per-group tree. Rejection must be conservative
+     * for the whole interval including descendants. The partial result on false must
+     * be discarded. Both interior nodes and leaf box tests count towards the limit. */
+    public interface Selection {
+        boolean intersects(int x,int y,int z,int x1,int y1,int z1);
+        boolean add(int x,int y,int z,int x1,int y1,int z1,int state);
+    }
+
+    public boolean select(int group,int limit,Selection query) {
+        return index.select(Objects.checkIndex(group,groups().size()),limit,Objects.requireNonNull(query))>=0;
+    }
 }

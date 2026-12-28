@@ -39,7 +39,7 @@ public final class StormSolarAudit {
         void draw(BitSet[] rejected) {
             for (int j=0;j<groups.length;j++) {
                 var s=groups[j];
-                if (s==null) continue;
+                if (s==null || base && sliced && trunk[j]) continue;
                 int[] v=s.data;
                 for (int i=0;i<s.n;i+=12) {
                     if (v[i+1]<0 || rejected!=null && rejected[j]!=null && rejected[j].get(i/12)) continue;
@@ -63,7 +63,8 @@ public final class StormSolarAudit {
     private final Vector3d temp=new Vector3d();
     private int w,h;
     private float[] before,after,reference;
-    private boolean animated;
+    private boolean animated,sliced,checkSlice;
+    private final boolean[] trunk=new boolean[SurfacePages.COUNT];
     private int[][] holes;
     private final int[] limits=new int[6];
 
@@ -76,7 +77,8 @@ public final class StormSolarAudit {
         var pages=new SurfacePages(rig,surface);
         scars=new StormScarIndex(volume.nativeArea());
         volume.bake(StormWindows.outside(pages));
-        pages.finish();
+        var list=pages.finish();
+        for (int i=0;i<list.length;i++) trunk[i]=list[i]!=null && list[i].family()==0;
     }
 
     private void deform(int k,double b) {
@@ -147,6 +149,44 @@ public final class StormSolarAudit {
         for (int j=0;j<FACES.length;j+=4) quad(FACES[j],FACES[j+1],FACES[j+2],FACES[j+3]);
     }
 
+    private void verifySlice(Path input) {
+        var query=new StormSolarSlice();
+        var volume=rig.design().volume();
+        float[] raw=new float[16];
+        for (int i=0;i<16;i++) raw[i]=(float)clip[i];
+        var matrix=new org.joml.Matrix4f().set(raw);
+        if (!query.select(volume,matrix)) throw new AssertionError("Unexpected fallback");
+        int[] boxes={0};
+        for (int group=0;group<2;group++)
+            volume.forGroup(group,(a,b,c,d,e,f,state,id)->{
+                if (state==14 || state==15) return;
+                int out=15;
+                for (int i=0;i<8;i++) {
+                    double u=(i&1)==0?a:d,v=(i&2)==0?b:e,w=(i&4)==0?c:f;
+                    double x=clip[0]*u+clip[4]*v+clip[8]*w+clip[12];
+                    double y=clip[1]*u+clip[5]*v+clip[9]*w+clip[13];
+                    out&=(x>2.015625?1:0)|(x< -2.015625?2:0)|(y>2.015625?4:0)|(y< -2.015625?8:0);
+                }
+                if (out==0) boxes[0]++;
+            });
+        if (boxes[0]*6!=query.faces() || !query.select(volume,matrix) || query.changed())
+            throw new AssertionError("Light-space box selection or cache mismatch");
+        if (volume.select(0,0,query) || query.select(volume,new org.joml.Matrix4f().translation(-8,-389,-5))
+                || query.select(volume,new org.joml.Matrix4f().perspective(1,1,.1f,512))
+                || query.select(volume,new org.joml.Matrix4f().translation(-2.04f,0,0).scale(.001f)))
+            throw new AssertionError("Expected bounded fallback");
+        long[] times=new long[129];
+        for (int i=-64;i<times.length;i++) {
+            long start=System.nanoTime();
+            if (!query.select(volume,matrix) || query.changed())
+                throw new AssertionError("Cache was poisoned by failed selection");
+            if (i>=0) times[i]=System.nanoTime()-start;
+        }
+        Arrays.sort(times);
+        System.out.printf(Locale.ROOT,"SUN_SELECT %s boxes=%d vertices=%d bytes=%d p50_us=%.2f p95_us=%.2f%n",
+                input.getFileName(),boxes[0],query.faces()*4,query.faces()*64,times[64]*.001,times[122]*.001);
+    }
+
     private boolean originalSupported() {
         if (animated) return false;
         if (holes.length==0) return true;
@@ -181,10 +221,12 @@ public final class StormSolarAudit {
 
     private void run(Path input) throws IOException {
         try (var data=new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(input))))) {
-            if (data.readInt()!=0x53554e31) throw new IOException("Wrong capture format");
+            int version=data.readInt();
+            if (version!=0x53554e31 && version!=0x53554e32) throw new IOException("Wrong capture format");
             w=data.readInt(); h=data.readInt();
             if (w<16 || h<16 || w>2048 || h>2048) throw new IOException("Invalid viewport");
             animated=data.readBoolean();
+            sliced=version==0x53554e32 && data.readBoolean() && detail==null;
             for (int i=0;i<clip.length;i++) clip[i]=data.readFloat();
             for (int i=0;i<knots.length;i++) knots[i]=data.readFloat();
             if (clip[3]!=0 || clip[7]!=0 || clip[11]!=0 || clip[15]!=1
@@ -215,6 +257,13 @@ public final class StormSolarAudit {
         pages.finish();
         reference=before.clone();
         surface.draw(plan.hide());
+        if (sliced) {
+            verifySlice(input);
+            if (holes.length!=0) throw new IOException("Unexpected trunk substitution with known cuts");
+            // Draw the complete sparse source, with no visibility or work-budget
+            // selection. This is intentionally independent of the runtime box query.
+            for (int g=0;g<2;g++) rig.design().volume().forGroup(g,this::original);
+        }
         extra.draw(null);
         if (detail!=null) {
             var estimated=mask(reference);
@@ -225,9 +274,13 @@ public final class StormSolarAudit {
         }
         stats(input,"geometry");
         Trial trial=null;
-        if (input.getFileName().toString().startsWith("Six")) {
-            String name=input.getFileName().toString().substring(3).replace(".sun","");
-            if (java.util.Set.of("TwiceDiagA","TwiceDiagB","ReuseDiagA","Move2","Move3","Full","Open","Restore","Up").contains(name)) {
+        String file=input.getFileName().toString();
+        String prefix=checkSlice?"Seven":"Six";
+        if (file.startsWith(prefix)) {
+            String name=file.substring(prefix.length()).replace(".sun","");
+            if (checkSlice && java.util.Set.of("Far","Repeat","Tilt","Afternoon").contains(name) && !sliced)
+                throw new AssertionError("Trunk substitution inactive");
+            if (java.util.Set.of("Far","Repeat","TwiceDiagA","TwiceDiagB","ReuseDiagA","Move2","Move3","Full","Open","Restore","Up").contains(name)) {
                 trial=new Trial(mask(reference),mask(after),after,before,clip.clone(),knots.clone());
                 trials.put(name,trial);
             }
@@ -237,6 +290,10 @@ public final class StormSolarAudit {
             rig.design().volume().forEach(this::original);
             stats(input,"svol");
             if (trial!=null) trial.original=mask(reference);
+            if (checkSlice && (!mask(reference).equals(mask(after)) || file.equals("SevenFar.sun") && mask(after).isEmpty()))
+                throw new AssertionError("Incorrect SVOL silhouette");
+        } else if (checkSlice) {
+            throw new AssertionError("Expected static source");
         }
     }
 
@@ -338,6 +395,8 @@ public final class StormSolarAudit {
             System.out.printf(Locale.ROOT," rawChange=%d rawError=%d",raw.cardinality(),change(raw,actual).cardinality());
         }
         System.out.println();
+        if (left.equals("Far") && (!aligned || n!=0 || !Arrays.equals(a.start,b.start)))
+            throw new AssertionError("Unstable repeated solar projection");
         if (left.equals("Full")) {
             if (!aligned || !Arrays.equals(a.start,b.start) || a.original==null || b.original==null ||
                     !actual.equals(change(a.original,b.original)) ||
@@ -349,6 +408,7 @@ public final class StormSolarAudit {
             throw new AssertionError("Unstable repeated solar projection");
     }
     private void compare() {
+        if (checkSlice) compare("Far","Repeat");
         compare("Full","Open");
         compare("Full","Restore");
         compare("Open","Up");
@@ -394,10 +454,12 @@ public final class StormSolarAudit {
         try (var stream=Files.list(Path.of(args[1]))) {
             var names=stream.filter(p->p.getFileName().toString().endsWith(".sun")).sorted().toList();
             if (names.isEmpty() || names.size()>64) throw new IOException("Expected 1..64 isolated captures");
-            var tiers=args.length>2 ? VolumeSurface.Detail.values() : new VolumeSurface.Detail[]{null};
+            var tiers=args.length>2 && args[2].equals("tiers") ? VolumeSurface.Detail.values() : new VolumeSurface.Detail[]{null};
             for (var detail:tiers) {
                 var test=new StormSolarAudit(Path.of(args[0]),detail);
-                for (var input:names) test.run(input);
+                test.checkSlice=args.length>2 && args[2].equals("slice");
+                for (var input:names)
+                    if (!test.checkSlice || input.getFileName().toString().startsWith("Seven")) test.run(input);
                 test.compare();
             }
         }
