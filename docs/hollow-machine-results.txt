@@ -1,0 +1,28 @@
+[12:40:05] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_BUILD player=survival placed=chest,hopper,barrel,lamp shellDropper=fixture
+[12:40:06] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=21 yaw=5.8416810699782244 lamp=false roof=3 transit=0 inside=0
+[12:40:07] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=43 yaw=17.023795182753716 lamp=true roof=2 transit=0 inside=1
+[12:40:07] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_ACCESS tick=48 yaw=17.86138499565114 sameChest=true items=1
+[12:40:07] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=65 yaw=15.070485112876067 lamp=false roof=2 transit=0 inside=1
+[12:40:07] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=87 yaw=1.4894284038294343 lamp=true roof=1 transit=0 inside=2
+[12:40:07] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=109 yaw=-13.241042719714795 lamp=false roof=1 transit=0 inside=2
+[12:40:07] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_ACCESS tick=121 yaw=-17.448539069177713 sameChest=true items=2
+[12:40:07] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=131 yaw=-17.75482243275672 lamp=true roof=0 transit=0 inside=3
+[12:40:07] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=153 yaw=-8.569576588121206 lamp=false roof=0 transit=0 inside=3
+[12:40:07] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_ACCESS tick=155 yaw=-7.233169813977935 sameChest=true items=3
+[12:40:08] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_RESULT removed=125 yawMin=-17.999967787741028 yawMax=17.999965483189634 maxTravel=1.4079095772404628 opened=3 roof=0 inside=3
+[12:40:08] [Server thread/INFO] [minecraft/GameTestServer]: All 11 required tests passed :)
+BUILD SUCCESSFUL in 16s
+[12:40:31] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_BUILD player=survival placed=chest,hopper,barrel,lamp shellDropper=fixture
+[12:40:31] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=21 yaw=5.841686612388683 lamp=false roof=3 transit=0 inside=0
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=43 yaw=17.023795182657693 lamp=true roof=2 transit=0 inside=1
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_ACCESS tick=48 yaw=17.861384995602346 sameChest=true items=1
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=65 yaw=15.070504530813059 lamp=false roof=2 transit=0 inside=1
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=87 yaw=1.489429577668659 lamp=true roof=1 transit=0 inside=2
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=109 yaw=-13.241042719714795 lamp=false roof=1 transit=0 inside=2
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_ACCESS tick=121 yaw=-17.448539069177713 sameChest=true items=2
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=131 yaw=-17.754822432756814 lamp=true roof=0 transit=0 inside=3
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_CIRCUIT tick=153 yaw=-8.569576588121206 lamp=false roof=0 transit=0 inside=3
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_ACCESS tick=155 yaw=-7.233169813977935 sameChest=true items=3
+[12:40:32] [Server thread/INFO] [io.gi.re.wi.la.HollowMachineTests$1Run/]: HOLLOW_RESULT removed=125 yawMin=-17.99996947406017 yawMax=17.999965483189634 maxTravel=1.4079162302473627 opened=3 roof=0 inside=3
+[12:40:32] [Server thread/INFO] [minecraft/GameTestServer]: All 11 required tests passed :)
+BUILD SUCCESSFUL in 15s

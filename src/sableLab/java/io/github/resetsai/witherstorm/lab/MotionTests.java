@@ -56,7 +56,7 @@ public class MotionTests {
         return p;
     }
 
-    private static BlockHitResult pick(GameTestHelper h, ServerSubLevel body, ServerPlayer p, BlockPos target) {
+    static BlockHitResult pick(GameTestHelper h, ServerSubLevel body, ServerPlayer p, BlockPos target) {
         var world = body.logicalPose().transformPosition(Vec3.atCenterOf(target));
         var end = p.getEyePosition().add(world.subtract(p.getEyePosition()).normalize().scale(p.blockInteractionRange()));
         var hit = h.getLevel().clip(new ClipContext(p.getEyePosition(), end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
@@ -65,7 +65,7 @@ public class MotionTests {
         return hit;
     }
 
-    private static void use(ServerPlayer p, BlockHitResult hit, int sequence) {
+    static void use(ServerPlayer p, BlockHitResult hit, int sequence) {
         p.connection.handleUseItemOn(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, hit, sequence));
     }
 

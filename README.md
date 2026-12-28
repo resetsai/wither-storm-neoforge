@@ -6,6 +6,7 @@
 - [原作特性的工程取舍](docs/feature-plan.md)
 - [实现、实测数据与边界](docs/block-rig.md)
 - [跨关节实验，包括原版召唤、红石、物品传输与逐块弯曲](docs/joint-pattern.md)（仅开发测试）
+- [把活动段掏空，从表面向内部搭机器](docs/hollow-machine.md)（仅开发测试）
 - [服务端日志摘录](docs/blockrig-results.txt) · [完整客户端路线与采样](docs/client-motion.txt)
 
 ## 安装和试玩
