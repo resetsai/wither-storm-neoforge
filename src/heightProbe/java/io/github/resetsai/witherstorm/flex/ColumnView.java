@@ -1,18 +1,20 @@
 package io.github.resetsai.witherstorm.flex;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import static io.github.resetsai.witherstorm.flex.ColumnLink.LAYOUT;
+import static io.github.resetsai.witherstorm.flex.ColumnLink.LENGTH;
+import static io.github.resetsai.witherstorm.flex.ColumnLink.LOW;
+import static io.github.resetsai.witherstorm.flex.ColumnLink.RADIUS;
+
 import com.mojang.logging.LogUtils;
-import io.github.resetsai.witherstorm.height.ColumnProbe;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -21,7 +23,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.slf4j.Logger;
@@ -30,29 +31,44 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid="witherstorm",value=Dist.CLIENT)
 public final class ColumnView {
     private static final Logger LOG = LogUtils.getLogger();
-    private static final int LOW = -1500, HIGH = 1499, LENGTH = HIGH-LOW+1, RADIUS = 64, HALO = 16;
     private static final Vec3 FOCUS = new Vec3(80,140,160);
-    private record Request(int y, boolean moving) {}
-    private static volatile Request request;
-    private static Request shown;
-    private static ColumnProbe.Snapshot source;
+    private static ColumnPages.Reader reader;
+    private static UUID active, retired;
+    private static ColumnLink.Window current, shown;
     private static Chart chart;
-    private static FlexRenderer.Mesh mesh;
-    private static long changed;
-    private static long nextProbe;
+    private static Map<ColumnPages.Page,FlexRenderer.Mesh> meshes = Map.of();
+    private static CellGrid centerCells;
+    private static long changed, nextProbe;
 
-    @SubscribeEvent
-    public static void register(RegisterCommandsEvent event) {
-        if (!Boolean.getBoolean("witherstorm.heightProbe") || !Boolean.getBoolean("witherstorm.showcase")) return;
-        var root = Commands.literal("columnview").requires(s -> s.hasPermission(2) && s.getServer().isSingleplayer());
-        var height = Commands.argument("y",IntegerArgumentType.integer(LOW,HIGH));
-        for (String mode : new String[]{"hold","move"})
-            height.then(Commands.literal(mode).executes(c -> {
-                request = new Request(IntegerArgumentType.getInteger(c,"y"),mode.equals("move"));
-                return 1;
-            }));
-        root.then(height).then(Commands.literal("off").executes(c -> { request=null; return 1; }));
-        event.getDispatcher().register(root);
+    static void receive(Level level, ColumnLink.Window window, ColumnPages.Frame frame) {
+        if (Minecraft.getInstance().level!=level || frame.id().equals(retired)) return;
+        if (reader==null) {
+            if (frame.base()!=0 || frame.first()<0) return;
+            active = frame.id();
+            reader = LAYOUT.new Reader(active);
+        }
+        if (!frame.id().equals(active)) return;
+        if (!reader.accept(frame)) {
+            if (reader.needsBaseline()) {
+                current = null;
+                dropBakes();
+            }
+            return;
+        }
+        if (frame.first()==-1) {
+            check(reader.resident()==0 && reader.pages().isEmpty(),"leaked data after release");
+            LOG.info("COLUMN_RX_LEAVE seq={} resident=0",frame.serial());
+            retired = active;
+            active = null;
+            reader = null;
+            current = null;
+            dropBakes();
+            return;
+        }
+        int center = window.y()-LOW;
+        check(frame.first()==Math.max(0,center-RADIUS) && frame.last()==Math.min(LENGTH-1,center+RADIUS-1),
+                "shifted window");
+        current = window;
     }
 
     private record Chart(Lattice first, Lattice second) {
@@ -98,104 +114,115 @@ public final class ColumnView {
         if (!ok) throw new IllegalStateException("FLEX_COLUMN_VIEW_FAIL " + message);
     }
 
-    private static BlockState state(int material) {
-        return switch (material) {
-            case 0 -> Blocks.AIR.defaultBlockState();
-            case 1 -> ShellBlocks.PLATE.get().defaultBlockState();
-            case 2 -> ShellBlocks.VEIN.get().defaultBlockState();
-            case 3 -> ShellBlocks.NODE.get().defaultBlockState();
-            default -> throw new IllegalStateException("Unknown column material");
-        };
-    }
-
-    // Both queries use the exact lattice feeding this frame. Only the centre has an editable aperture.
-    private static int checkSurface(ColumnProbe.Snapshot snapshot, int y, Lattice map, double ticks) {
-        int center = y-LOW;
-        var scene = new ProjectedGrid(mesh.cells,map);
+    // The local ray and sweep use the centre page with its halo and the same lattice as the visible surface.
+    private static int checkSurface(ColumnLink.Window focus, Lattice map, double ticks) {
+        int center = focus.y()-LOW;
+        var scene = new ProjectedGrid(centerCells,map);
         var ray = scene.pick(map.project(center+.5,.5,3.8),map.project(center+.5,.5,-2.8));
-        boolean hole = snapshot.material(0,y,1)==0;
+        boolean hole = focus.blocks()==23999 && focus.y()==0;
         var expected = new BlockPos(center,0,hole ? -1 : 1);
         check(ray!=null && ray.pos().equals(expected),"inconsistent wall hit " + ray);
-        if (y==0) {
+        if (focus.y()==0) {
             var start = map.project(center+.5,.5,.5).add(0,0,2.35);
             var body = new AABB(start,start).inflate(.045);
             double dz = new SurfaceMotion(scene).axis(body,2,-2.35);
             check(hole ? Math.abs(dz+2.35)<1e-8 : dz> -1.6 && dz<-.3,"unexpected wall sweep " + dz);
             LOG.info("FLEX_COLUMN_MOTION t={} blocks={} hole={} hitDz={} sweepDz={}",
-                    (int)ticks,snapshot.blocks(),hole,ray.pos().getZ(),dz);
+                    (int)ticks,focus.blocks(),hole,ray.pos().getZ(),dz);
         }
         return ray.pos().getZ();
     }
 
-    private static void refresh(Minecraft mc, ColumnProbe.Snapshot snapshot, Request focus) {
+    private static void refresh(Minecraft mc, ColumnLink.Window focus) {
         if (chart==null) chart = Chart.checked();
-        int center = focus.y-LOW;
-        int first = Math.max(0,center-RADIUS), last = Math.min(LENGTH-1,center+RADIUS-1);
-        int start = Math.max(0,first-HALO), end = Math.min(LENGTH-1,last+HALO);
-        var cells = CellGrid.of(new BlockPos(start,-1,-1),new BlockPos(end,1,1),
-                pos -> state(snapshot.material(-pos.getY(),pos.getX()+LOW,pos.getZ())));
-        mesh = new FlexRenderer.Mesh(mc,cells,p -> p.getX()>=first && p.getX()<=last);
-        int hit = checkSurface(snapshot,focus.y,chart.first,0);
-        boolean hole = snapshot.material(0,focus.y,1)==0;
+        int center = focus.y()-LOW;
+        var pages = reader.pages();
+        int first = pages.getFirst().first(), last = pages.getLast().last();
+        var next = new IdentityHashMap<ColumnPages.Page,FlexRenderer.Mesh>();
+        int cached = 0, triangles = 0, rebuilt = 0, expectedStart = first;
+        centerCells = null;
+        for (var page : pages) {
+            check(page.first()==expectedStart,"missing or duplicate page");
+            expectedStart = page.last()+1;
+            if (page.first()<=center && center<=page.last()) centerCells = page.cells();
+            var mesh = meshes.get(page);
+            if (mesh==null) {
+                mesh = new FlexRenderer.Mesh(mc,page.cells(),page::contains);
+                rebuilt++;
+            }
+            next.put(page,mesh);
+            triangles += mesh.faces.size();
+            // Count the original visible slab plus exactly 16 neighbouring slices each side.
+            int a = page.first()==first ? first-16 : page.first();
+            int b = page.last()==last ? last+16 : page.last();
+            for (var cell : page.cells().occupied()) {
+                int x = cell.pos().getX();
+                if (a<=x && x<=b) cached++;
+            }
+        }
+        check(centerCells!=null && expectedStart==last+1,"missing centre page");
+        meshes = next;
+        int hit = checkSurface(focus,chart.first,0);
+        boolean hole = focus.blocks()==23999 && focus.y()==0;
         int sides = (last-first+1)*16 + (first==0?8:0) + (last==LENGTH-1?8:0);
-        // One missing wall cell removes two faces and exposes four, including the two adjacent Y planes.
-        if (snapshot.material(0,0,1)==0) {
+        if (focus.blocks()==23999) {
             int cut = -LOW;
             if (cut>first && cut<=last+1) sides++;
             if (cut>=first-1 && cut<last) sides++;
         }
-        check(mesh.faces.size()==sides*2, "wrong boundary triangle count " + mesh.faces.size() + " vs " + sides*2);
+        check(triangles==sides*2, "wrong boundary triangle count " + triangles + " vs " + sides*2);
         shown = focus;
-        source = snapshot;
         changed = mc.level.getGameTime();
         nextProbe = 5;
+        LOG.info("COLUMN_RX y={} bytes={} resident={} pages={} rebuilt={} reused={}",focus.y(),
+                focus.slices().length,reader.resident(),pages.size(),rebuilt,pages.size()-rebuilt);
         LOG.info("FLEX_COLUMN_VIEW y={} move={} blocks={} draw={}..{} cached={} triangles={} hole={} hitDz={}",
-                focus.y,focus.moving,snapshot.blocks(),first+LOW,last+LOW,cells.occupied().size(),
-                mesh.faces.size(),hole,hit);
+                focus.y(),focus.moving(),focus.blocks(),first+LOW,last+LOW,cached,triangles,hole,hit);
     }
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
         if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         var mc = Minecraft.getInstance();
-        var focus = request;
-        var snapshot = ColumnProbe.current();
-        if (focus==null || snapshot==null || mc.level==null || mc.level.dimension()!=Level.OVERWORLD
-                || mc.getSingleplayerServer()==null || mc.getSingleplayerServer().isPublished()) {
-            clear();
-            return;
-        }
-        if (source!=snapshot || shown!=focus || mesh==null) refresh(mc,snapshot,focus);
+        var focus = current;
+        if (focus==null || mc.level==null || mc.level.dimension()!=Level.OVERWORLD
+                || mc.getSingleplayerServer()==null || mc.getSingleplayerServer().isPublished()) return;
+        if (shown!=focus) refresh(mc,focus);
         var partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         double ticks = mc.level.getGameTime()-changed+partial;
-        var map = focus.moving ? chart.first.between(chart.second,.5-.5*Math.cos(ticks*Math.PI/120)) : chart.first;
-        if (focus.moving && ticks>=nextProbe) {
-            checkSurface(snapshot,focus.y,map,ticks);
+        var map = focus.moving() ? chart.first.between(chart.second,.5-.5*Math.cos(ticks*Math.PI/120)) : chart.first;
+        if (focus.moving() && ticks>=nextProbe) {
+            checkSurface(focus,map,ticks);
             nextProbe = ((long)ticks/5+1)*5;
         }
         var eye = event.getCamera().getPosition();
-        var pivot = map.project(focus.y-LOW+.5,.5,.5);
-        // Rebase before casting to floats. Block and frame scale are unchanged.
-        mesh.prepare(map,eye.subtract(FOCUS).add(pivot),Map.of(),partial);
+        var pivot = map.project(focus.y()-LOW+.5,.5,.5);
         var buffers = mc.renderBuffers().bufferSource();
         var type = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
-        mesh.draw(mc,event.getPoseStack().last(),mesh.faces,buffers.getBuffer(type),eye,false);
+        var relative = eye.subtract(FOCUS).add(pivot);
+        for (var page : reader.pages()) {
+            var mesh = meshes.get(page);
+            mesh.prepare(map,relative,Map.of(),partial);
+            mesh.draw(mc,event.getPoseStack().last(),mesh.faces,buffers.getBuffer(type),eye,false);
+        }
         buffers.endBatch(type);
     }
 
     @SubscribeEvent
-    public static void reload(ModelEvent.BakingCompleted event) { clear(); }
+    public static void reload(ModelEvent.BakingCompleted event) { dropBakes(); }
 
     @SubscribeEvent
     public static void leave(ClientPlayerNetworkEvent.LoggingOut event) {
-        request = null;
-        clear();
+        current = null;
+        reader = null;
+        active = retired = null;
         chart = null;
+        dropBakes();
     }
 
-    private static void clear() {
-        mesh = null;
-        source = null;
+    private static void dropBakes() {
+        meshes = Map.of();
+        centerCells = null;
         shown = null;
     }
 }

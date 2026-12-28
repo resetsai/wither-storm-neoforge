@@ -1,4 +1,4 @@
-# ../../scratch/column-pages/pages2
+# 独立 GameTest，仅启用四个分页用例。
 FLEX_PAGES_REUSE rings=3000 reads=1440/0/576/1440 parts=10/0/4/1 bytes=[1490, 39, 619, 184, 1490, 39, 39, 619] unaligned=14
 FLEX_PAGES_ORDER late=ignored dropped=hidden full=restored leave=0 other=5
 FLEX_PAGES_SEAM cuts=1535,1536 restored=2 faces=10244 litCorners=40976 bounds=0..2999

@@ -28,7 +28,7 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
-/** Server-owned fixture. The only cross-thread state is a complete immutable sample of the four chunks. */
+/** Server-owned fixture. ColumnLink takes material windows from an immutable sample on the server thread. */
 @EventBusSubscriber(modid = "witherstorm")
 public final class ColumnProbe {
     private static final Logger LOG = LogUtils.getLogger();
@@ -41,7 +41,7 @@ public final class ColumnProbe {
             new ChunkPos(2, 1), new ChunkPos(3, 1), new ChunkPos(2, 2), new ChunkPos(3, 2)};
     private static final BlockPos CUT = new BlockPos(X, 0, Z + 1);
     private static ColumnProbe active;
-    private static volatile Snapshot visible;
+    private static Snapshot visible;
 
     /** Null before a successful scan, while changing the column and after release. */
     public static Snapshot current() { return visible; }

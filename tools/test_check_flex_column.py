@@ -26,6 +26,22 @@ class ColumnTranscriptTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify(self.source.replace(old, new, 1).splitlines())
 
+    def test_window_stream(self):
+        text = (Path(__file__).resolve().parents[1] / "docs/flex-column-stream-results.txt").read_text(
+            encoding="utf-8")
+        self.assertIn("96036/96032", verify(text.splitlines(), stream=True))
+        for old, new in (("seq=2 base=1", "seq=2 base=0"),
+                         ("y=-28 reads=0", "y=-28 reads=1440"),
+                         ("slices=1 bytes=438", "slices=14 bytes=438"),
+                         ("rebuilt=1 reused=2", "rebuilt=3 reused=0"),
+                         ("resident=14", "resident=15"),
+                         ("COLUMN_RX_LEAVE seq=60 resident=0", "COLUMN_RX_LEAVE seq=60 resident=10"),
+                         ("seq=1 base=0 rev=1", "seq=3 base=0 rev=1")):
+            with self.subTest(field=old):
+                self.assertIn(old, text)
+                with self.assertRaises(ValueError):
+                    verify(text.replace(old, new, 1).splitlines(), stream=True)
+
     def test_reject_duplicate_and_missing(self):
         lines = self.source.splitlines()
         for bad in (lines[:-1], lines[1:], lines + lines):

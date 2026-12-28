@@ -1,0 +1,145 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 4400
+/weather clear
+/gamerule keepInventory true
+origin 80 140 160
+cam 13 6 22 0 0 0
+fov 53
+wait 60
+/columnprobe verify
+wait 120
+/columnview -28 hold
+wait 23
+/columnview -28 hold
+wait 23
+/columnview 36 hold
+wait 23
+/columnview 0 hold
+cam 2 0 6 0 0 0
+fov 49
+wait 26
+shot pgsolid
+/columnprobe cut
+wait 26
+shot pghole
+/columnview 0 move
+wait 135
+shot pgtilt
+/columnview -64 hold
+wait 16
+/columnview 64 hold
+wait 16
+/columnview -1476 hold
+wait 9
+/columnview -1348 hold
+wait 9
+/columnview -1220 hold
+wait 9
+/columnview -1092 hold
+wait 9
+/columnview -964 hold
+wait 9
+/columnview -836 hold
+wait 9
+/columnview -708 hold
+wait 9
+/columnview -580 hold
+wait 9
+/columnview -452 hold
+wait 9
+/columnview -324 hold
+wait 9
+/columnview -196 hold
+wait 9
+/columnview -68 hold
+wait 9
+/columnview 60 hold
+wait 9
+/columnview 188 hold
+wait 9
+/columnview 316 hold
+wait 9
+/columnview 444 hold
+wait 9
+/columnview 572 hold
+wait 9
+/columnview 700 hold
+wait 9
+/columnview 828 hold
+wait 9
+/columnview 956 hold
+wait 9
+/columnview 1084 hold
+wait 9
+/columnview 1212 hold
+wait 9
+/columnview 1340 hold
+wait 9
+/columnview 1468 hold
+wait 9
+/columnview 0 hold
+wait 16
+/columnprobe patch
+wait 25
+shot pgback
+/columnview 0 move
+wait 130
+/columnview -1476 hold
+wait 9
+/columnview -1348 hold
+wait 9
+/columnview -1220 hold
+wait 9
+/columnview -1092 hold
+wait 9
+/columnview -964 hold
+wait 9
+/columnview -836 hold
+wait 9
+/columnview -708 hold
+wait 9
+/columnview -580 hold
+wait 9
+/columnview -452 hold
+wait 9
+/columnview -324 hold
+wait 9
+/columnview -196 hold
+wait 9
+/columnview -68 hold
+wait 9
+/columnview 60 hold
+wait 9
+/columnview 188 hold
+wait 9
+/columnview 316 hold
+wait 9
+/columnview 444 hold
+wait 9
+/columnview 572 hold
+wait 9
+/columnview 700 hold
+wait 9
+/columnview 828 hold
+wait 9
+/columnview 956 hold
+wait 9
+/columnview 1084 hold
+wait 9
+/columnview 1212 hold
+wait 9
+/columnview 1340 hold
+wait 9
+/columnview 1468 hold
+wait 9
+/columnview off
+wait 17
+/columnview -28 hold
+wait 24
+shot pgnew
+/columnprobe release
+wait 25
+quit

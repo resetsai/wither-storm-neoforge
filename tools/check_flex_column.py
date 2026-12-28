@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the 3000-layer probe across two runs, from raw logs or a selected transcript."""
+"""Verify the 3000-layer probe across two saves or one material stream, from raw logs or a selected transcript."""
 import argparse
 import re
 from pathlib import Path
@@ -16,17 +16,72 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def verify(lines):
+def check_stream(tx, rx, views):
+    """Reconstruct window ownership independently of the Java writer."""
+    require(len(tx) == len(rx) == len(views) + 2, "missing window, receipt or release")
+    require(len(views) == 60, "wrong window count")
+    prior_slices, prior_pages, old_rev = set(), set(), 0
+    serial = seen = releases = changes = 0
+    for sent, got in zip(tx, rx):
+        require(0 < sent["bytes"] <= 16384, "message size outside cap")
+        serial += 1
+        require(sent["seq"] == serial, "sequence gap")
+        if sent["resident"] == 0:
+            require(sent["base"] == sent["rev"] == sent["slices"] == sent["reads"] == 0
+                    and got == {"seq": serial, "resident": 0} and serial == (60 if releases == 0 else 2),
+                    "stale receiver after release")
+            releases += 1
+            prior_slices, prior_pages, old_rev, serial = set(), set(), 0, 0
+            continue
+        require(seen < len(views), "extra window")
+        y, blocks, moving = views[seen]
+        seen += 1
+        expected_rev = 1 if seen <= 4 or seen == 60 else 2 if seen <= 33 else 3
+        require(sent["rev"] == expected_rev and blocks == (23999 if expected_rev == 2 else 24000)
+                and moving == (seen in (6, 35)), "old material or wrong motion")
+        require(got["y"] == sent["y"] == y and sent["bytes"] == got["bytes"]
+                and sent["base"] == serial-1, "receipt/header mismatch")
+        if seen <= 8 or seen == 60:
+            require(y == [-28, -28, 36, 0, 0, 0, -64, 64, -28][seen-1 if seen <= 8 else 8],
+                    "wrong warm-up, seam or reentry")
+        lo, hi = max(0, y+1500-64), min(2999, y+1500+63)
+        pages = {(max(lo, p*64), min(hi, p*64+63)) for p in range(lo//64, hi//64+1)}
+        slices = set(range(max(0, 4*(lo//64)-1), min(188, 4*(hi//64+1)+1)))
+        require(sent["resident"] == got["resident"] == len(slices) <= 14, "page residency")
+        read = slices if old_rev != expected_rev else slices-prior_slices
+        require(sent["reads"] == sum(9*min(3000-16*i, 16) for i in read), "unexpected material reads")
+        changed = old_rev != 0 and expected_rev != old_rev
+        update = slices-prior_slices
+        if changed:
+            changes += 1
+            update.add(1500//16)
+        require(sent["slices"] == len(update), "unnecessary or missing slices")
+        reused = sum(not update.intersection(range(4*(a//64)-1, 4*(a//64)+5))
+                     for a, _ in pages & prior_pages)
+        require(got["reused"] == reused and got["rebuilt"] == len(pages)-reused
+                and got["pages"] == len(pages), "mesh invalidation error")
+        prior_slices, prior_pages, old_rev = slices, pages, expected_rev
+    require(releases == 2 and changes == 2 and serial == 0, "missing teardown or edits")
+
+
+def verify(lines, stream=False):
+    tx, rx, views = [], [], []
+    runs = 1 if stream else 2
     stages = ("install", "cut", "verify", "patch", "cut", "patch")
+    if stream:
+        stages = ("verify", "cut", "patch")
     completed = opened = saved = charts = releases = 0
     world = active = state = None
     scans, seams, motion = {k: [] for k in (FULL, OPEN)}, set(), {FULL: set(), OPEN: set()}
     windows = list(range(-1476, 1499, 128))
     for line in lines:
-        if start := START.search(line):
+        if stream and (msg := re.search(r"\bCOLUMN_(TX|RX|RX_LEAVE) (.*)", line)):
+            (tx if msg[1] == "TX" else rx).append({k: int(v) for k, v in re.findall(r"(\w+)=(-?\d+)", msg[2])})
+        elif start := START.search(line):
             mode, key = start.groups()
-            require(opened == saved and ((mode == "creating" and opened == 0) or
-                    (mode == "reopening" and opened == 1 and key == world)), "wrong save or run order")
+            require(opened == saved and opened < runs and (
+                (opened == 0 and mode == ("reopening" if stream else "creating"))
+                or (opened == 1 and mode == "reopening" and key == world)), "wrong save or run order")
             opened += 1
             world, state = key, None
         elif SAVED in line:
@@ -42,7 +97,7 @@ def verify(lines):
                 active = data["action"]
             elif event == "OK":
                 require(active and data["action"] == active and data["tickets"] == "4", "missing action or ticket")
-                state = OPEN if active in ("cut", "verify") else FULL
+                state = OPEN if active == "cut" or (active == "verify" and not stream) else FULL
                 require(tuple(data[k] for k in ("blocks", "plate", "hole", "hash")) == state and
                         data["vein"] == "3000" and data["node"] == "188", "material counts or checksum")
                 require(0 < int(data["ticks"]) and (int(data["slices"]) >= 63 if active == "install"
@@ -70,7 +125,8 @@ def verify(lines):
                     if y in (-64, 64):
                         seams.add(y)
                 require(int(data["cached"]) == cells and int(data["triangles"]) == 2*faces, "surface or halo")
-                if opened == 2 and y in windows:
+                views.append((y, int(data["blocks"]), data["move"] == "true"))
+                if opened == runs and y in windows:
                     scans[state].append((y, int(data["triangles"])))
             elif event == "MOTION":
                 t = int(data["t"])
@@ -79,28 +135,31 @@ def verify(lines):
                 require(state and t >= 0 and data["blocks"] == state[0] and data["hole"] == state[2] and
                         data["hitDz"] == ("-1" if hole else "1") and
                         (abs(travel + 2.35) < 1e-8 if hole else -1.6 < travel < -.3), "unmatched sweep")
-                if opened == 2 and completed in (3, 4):
+                if opened == runs and completed in ((2, 3) if stream else (3, 4)):
                     motion[state].add(t)
             elif event == "RELEASE":
-                require(not active and completed == (2 if opened == 1 else len(stages))
+                require(not active and completed == (len(stages) if opened == runs else 2)
                         and data == dict(reason="command", tickets="0"), "unexpected stop or leaked tickets")
                 releases += 1
             else:
                 raise ValueError(f"failure or unknown event {event}")
-    require(charts == saved == opened == releases == 2 and seams == {-64, 64}, "incomplete run or seam check")
+    require(charts == saved == opened == releases == runs and seams == {-64, 64}, "incomplete run or seam check")
     for kind, expected in ((OPEN, 96036), (FULL, 96032)):
         require([y for y, _ in scans[kind]] == windows and
                 sum(n for _, n in scans[kind]) == expected, "incomplete coverage")
         require(len(motion[kind]) >= 20 and max(motion[kind]) >= 120, "missing moving samples")
+    if stream:
+        check_stream(tx, rx, views)
     return f"24 windows x 2, 96036/96032 triangles, {len(motion[OPEN])}/{len(motion[FULL])} sweep times"
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stream", action="store_true", help="check the third run with material windows")
     parser.add_argument("logs", nargs="+", type=Path)
     try:
         args = parser.parse_args()
-        print("PASS", verify(line for path in args.logs for line in path.read_text(
-            encoding="utf-8", errors="replace").splitlines()))
+        print("PASS", verify((line for path in args.logs for line in path.read_text(
+            encoding="utf-8", errors="replace").splitlines()), args.stream))
     except (OSError, KeyError, ValueError) as error:
         parser.exit(1, f"FAIL {error}\n")
