@@ -172,6 +172,19 @@ final class SurfaceMotion {
         return intersects(body.move(net).deflate(1e-5)) ? null : net;
     }
 
+    /** Lost/coalesced network frames may leave the feet slightly below the new deck. Only
+     * extrude upward through a shallow contact, with the entire torso sweep clear. */
+    double footLift(AABB body) {
+        if (!grid.bounds.intersects(body)) return 0;
+        var hit = support(body,0,.22);
+        if (hit == null) return 0;
+        double dy = hit.point().y-body.minY;
+        if (dy < 1e-5 || dy >= body.getYsize() || !intersects(body.deflate(EPS))) return 0;
+        // The new bottom is already above the initially occupied part of the leg.
+        if (intersects(body.move(0,dy,0).deflate(EPS))) return 0;
+        return dy;
+    }
+
     static Vec3 carry(ProjectedGrid previous, ProjectedGrid current, AABB body) {
         if (previous == current || !previous.bounds.intersects(body.inflate(.03))) return Vec3.ZERO;
         var before = new SurfaceMotion(previous);

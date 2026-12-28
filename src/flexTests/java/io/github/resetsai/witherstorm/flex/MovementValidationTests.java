@@ -72,6 +72,103 @@ public final class MovementValidationTests {
     }
 
     @GameTest(template = "grid")
+    public static void wavePacket(GameTestHelper h) {
+        var cells = CellGrid.of(Workshop.MIN,Workshop.ARM_MAX, p ->
+                (p.getY() == 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        // From a walk at amplitude 16 deg with the nine-point motor. Replay the six final deltas
+        // on a short synthetic moving tangent (the old run did not record its quaternions).
+        double[][] walks = {
+                {-.22912962482,.11698602549,.00077267874},
+                {-.20407460941,.11784055407,.00118961692},
+                {-.17978931569,.11922154656,.00081078881},
+                {-.22705448154,.06395134726,.00106926122},
+                {-.20125537655,.05741037560,.00082969798},
+                {-.22505562040,.04561012033,.00068583850}
+        };
+        // The first horizontal axis climbs, then the second descends. A sweep that starts
+        // with only the net positive dy hits the high corner between the two axes.
+        var q = new Quaterniond().rotationZ(-.030).rotateX(.025);
+        var origin = new Vec3(80,118.5,163);
+        var from = new ProjectedGrid(cells,Lattice.workshop(new PoseSample(origin,q,q,q,1),true));
+        var s = new SurfaceMotion(from);
+        AABB rough = new AABB(116.7,118.7,162.7,117.3,120.5,163.3);
+        AABB body = rough.move(0,s.support(rough,.9,.9).point().y-rough.minY,0);
+        for (var w : walks) {
+            var change = new Vec3(w[0],w[2],w[1]);
+            var shift = new Vec3(0,w[2]-Math.tan(-.030)*w[0]+Math.tan(.025)/Math.cos(-.030)*(w[1]-.02),.02);
+            var next = new ProjectedGrid(cells,Lattice.workshop(new PoseSample(origin.add(shift),q,q,q,1),true));
+            Vec3 ride = SurfaceMotion.carry(from,next,body);
+            var input = new Vec3(w[0],-.0784000015,w[1]-shift.z);
+            Vec3 actual = ride.add(new SurfaceMotion(next).collide(body.move(ride),input,.6,true));
+            h.assertTrue(actual.distanceToSqr(change) < 1e-12,"bad walking fixture " + actual);
+            h.assertTrue(!direct(from,body,actual) && !direct(next,body,actual)
+                    && !FlexBodies.walkOnContact(from,body,actual,.6)
+                    && !FlexBodies.walkOnContact(next,body,actual,.6), "old validation did not reject " + actual);
+            h.assertTrue(pairedWalk(from,next,body,actual,.6), "false wave correction " + actual);
+            h.assertTrue(!pairedWalk(from,next,body.move(0,.01,0),actual,.6)
+                    && !pairedWalk(from,next,body,actual.add(0,.004,0),.6)
+                    && !pairedWalk(next,from,body,actual,.6),
+                    "airborne, wrong contact or reversed carry accepted");
+        }
+        LogUtils.getLogger().info("FLEX_WALK_WAVE traces={} oldRejected={} carried={} invalid=blocked",
+                walks.length,walks.length,walks.length);
+        h.succeed();
+    }
+
+    private static boolean pairedWalk(ProjectedGrid a, ProjectedGrid b, AABB body, Vec3 change, double step) {
+        var replay = new RideHistory();
+        replay.accept(a);
+        replay.accept(b);
+        return replay.matches(body,change,step);
+    }
+
+    @GameTest(template = "grid")
+    public static void burstCarry(GameTestHelper h) {
+        var cells = CellGrid.of(Workshop.MIN,Workshop.ARM_MAX, p ->
+                (p.getY() == 0 || p.getZ() == 4 && p.getY() <= 2 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        var first = scene(cells,0,0);
+        var body = standing(first,120.5,163);
+        var delta = new Vec3(-.06992853613246552,.05861017602484253,-.2969162039427431);
+        var replay = new RideHistory();
+        replay.accept(first);
+        var q = new Quaterniond();
+        for (int i = 1; i <= 6; i++)
+            replay.accept(new ProjectedGrid(cells,Lattice.workshop(new PoseSample(
+                    first.map.project(0,.5,3).add(delta.scale(i/6.)),q,q,q,1),true)));
+        h.assertTrue(replay.matches(body,delta,.6),"coalesced anchored move rejected");
+        h.assertTrue(!replay.matches(body,delta.add(0,0,1.3),.6)
+                && !replay.matches(body,delta.add(0,.003,0),.6), "wall or false support accepted");
+        replay.accept(scene(CellGrid.of(Workshop.MIN,Workshop.ARM_MAX,p -> Blocks.AIR.defaultBlockState()),0,0));
+        h.assertTrue(!replay.matches(body,delta,.6),"support replayed across inventory revision");
+        LogUtils.getLogger().info("FLEX_WALK_BURST frames=6 wall/altitude/edit=blocked");
+        h.succeed();
+    }
+
+    @GameTest(template = "grid")
+    public static void lateFooting(GameTestHelper h) {
+        var cells = CellGrid.of(Workshop.MIN,Workshop.ARM_MAX, p ->
+                (p.getY() == 0 && p.getX() >= 12 || p.getY() == 3 && p.getX() == 20
+                        ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        var before = scene(cells,0,0);
+        var next = scene(cells,0,.0670537551);
+        var body = standing(before,118.5,163);
+        var now = new SurfaceMotion(next);
+        var gravity = new Vec3(0,-.0784000015,0);
+        h.assertTrue(now.intersects(body.deflate(.003)) && now.collide(body,gravity,.6,false).y < -.07,
+                "fixture must reproduce one lost support and sinking");
+        double rise = now.footLift(body);
+        var corrected = body.move(0,rise,0);
+        h.assertTrue(Math.abs(rise-.0670537551)<1e-7 && !now.intersects(corrected.deflate(.003))
+                && now.collide(corrected,gravity,.6,false).y == 0, "shallow contact not restored");
+        var tooTall = new AABB(100.2,119,162.7,100.8,121.02,163.3);
+        h.assertTrue(now.footLift(body.move(0,-.24,0)) == 0 && now.footLift(corrected) == 0
+                && now.footLift(body.move(0,.1,0)) == 0 && now.footLift(body.move(-27.5,0,0)) == 0
+                && now.footLift(tooTall) == 0, "deep impact, double ride, floating, missing floor or crushed head");
+        LogUtils.getLogger().info("FLEX_FOOT_LIFT gap={} once=true deep/air/hole/head=blocked",rise);
+        h.succeed();
+    }
+
+    @GameTest(template = "grid")
     public static void blockedPacket(GameTestHelper h) {
         var wall = new BlockPos(31,1,2);
         var cells = CellGrid.of(Workshop.MIN,Workshop.ARM_MAX, p ->

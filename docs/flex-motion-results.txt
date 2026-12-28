@@ -1,0 +1,12 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTest 隔离末地 · 合帧、浅层脱离、行波、矿车和采掘反馈
+FLEX_WALK_VALIDATED traces=3 oldRejected=3 supported=accepted history=4
+FLEX_WALK_WAVE traces=6 oldRejected=6 carried=6 invalid=blocked
+FLEX_WALK_BURST frames=6 wall/altitude/edit=blocked
+FLEX_FOOT_LIFT gap=0.06705375510000522 once=true deep/air/hole/head=blocked
+FLEX_LOOSE_OK lever=1 veto=offer,join,redirect hopper=3 duplicates=0
+MINING_OK stages=10 players=2 release=ok occlusion=ok timeouts=ok stateChange=ok permission=ok once=1 pose=turn
+FLEX_CONTROLS counts=[3, 5, 9, 5, 3, 9, 3] samples=[3, 5, 9, 3] ticks=1480 peakStep=0.19974949552492222 z=-15.805748273618015..15.936426994726958 bow=5.01625512573257 chest=3 resumed=true
+FLEX_WALK_BLOCKED corner=blocked wall=blocked gap=blocked air=blocked rise=blocked
+FLEX_GRIP_LIFT ticks=13 rise=0.7631644456138247 velocity=(-0.006362429576256545, 0.13081012127022973, 0.0) peakLoad=0.16617836883234546 count=5
+All 58 required tests passed :)
+BUILD SUCCESSFUL in 1m 48s

@@ -23,6 +23,7 @@ final class SableMotor implements AutoCloseable {
     private final double halfLength;
     private final BoxPhysicsObject[] bodies;
     private final GenericConstraintHandle[] joints;
+    private PoseSample filtered;
 
     SableMotor(ServerLevel level, BlockPos anchor, DriveShape target, double shift, boolean arm, int n, Connectivity links) {
         if (!PoseSample.validCount(n) || !arm && n != 3 || !links.driveable())
@@ -92,7 +93,12 @@ final class SableMotor implements AutoCloseable {
             frames.add(pose.orientation());
             pivot = pose.transformPosition(right);
         }
-        return new PoseSample(bodies[0].getPose().transformPosition(left),frames,stretch);
+        var measured = new PoseSample(bodies[0].getPose().transformPosition(left),frames,stretch);
+        // Long chains momentarily ring under gravity when the constraint layout changes.
+        // Filter measured transforms, never substitute target angles for the physical trajectory.
+        if (bodies.length == 3) return measured;
+        filtered = filtered == null ? measured : filtered.interpolate(measured,bodies.length == 9 ? .22 : .35);
+        return new PoseSample(filtered.start(),filtered.controls(),stretch);
     }
 
     @Override public void close() {

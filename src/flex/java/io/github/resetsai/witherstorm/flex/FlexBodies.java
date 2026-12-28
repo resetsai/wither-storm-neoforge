@@ -16,6 +16,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 /** Bridge between vanilla entity movement and one material surface. No collidable proxy entities. */
 @EventBusSubscriber(modid = "witherstorm")
 public final class FlexBodies {
+    private static final boolean PROFILE_RIDE = Boolean.getBoolean("witherstorm.profileRide");
     private static ProjectedGrid view(Entity e) {
         if (e.noPhysics || e.isSpectator() || e.level().dimension() != Level.OVERWORLD) return null;
         if (e.level() instanceof ServerLevel world) {
@@ -72,6 +73,7 @@ public final class FlexBodies {
         // The packet contains the result of gravity, carry and a possible step, not the original
         // downward input. Even a few micrometres uphill disables stepping in a direct replay.
         for (var grid : rig.recent) if (walkOnContact(grid,from,delta,p.maxUpStep())) return false;
+        if (rig.rides.matches(from,delta,p.maxUpStep())) return false;
         // If the server surface moved into the start box, allow a move out of it.
         var current = new SurfaceMotion(rig.projected());
         boolean reject = !current.intersects(from.deflate(.015)) || current.intersects(from.move(delta).deflate(.015));
@@ -106,10 +108,19 @@ public final class FlexBodies {
         if (!p.level().isClientSide || !p.isLocalPlayer()) return;
         var now = Replica.get(p.level());
         var previous = Replica.consumePrevious(now);
-        if (previous == null || !p.onGround() || p.noPhysics || p.isSpectator() || p.isPassenger()
+        if (now == null || p.noPhysics || p.isSpectator() || p.isPassenger()
                 || p.getAbilities().flying || p.getDeltaMovement().y > .05) return;
         var box = p.getBoundingBox();
-        Vec3 shift = SurfaceMotion.carry(previous,now.grid,box);
+        Vec3 shift = previous != null && p.onGround() ? SurfaceMotion.carry(previous,now.grid,box) : Vec3.ZERO;
+        if (shift.lengthSqr() < 1e-16) shift = new Vec3(0,new SurfaceMotion(now.grid).footLift(box),0);
+        if (PROFILE_RIDE && now.grid.bounds.intersects(box.inflate(.5))) {
+            var raw = box.move(shift);
+            var mid = raw.getCenter();
+            var center = new AABB(mid.x-.00001,raw.minY,mid.z-.00001,mid.x+.00001,raw.maxY,mid.z+.00001);
+            var foot = new SurfaceMotion(now.grid).support(center,.35,.35);
+            com.mojang.logging.LogUtils.getLogger().info("FLEX_RIDE_DETAIL ver={} previous={} grounded={} feet={} slide={} local={}",
+                    now.version, previous != null, p.onGround(), p.position(), shift,foot == null ? null : foot.local());
+        }
         if (shift.lengthSqr() < 1e-16) return;
         var terrain = Entity.collideBoundingBox(p,shift,box,p.level(),p.level().getEntityCollisions(p,box.expandTowards(shift)));
         if (shift.distanceToSqr(terrain) > 1e-10) return;

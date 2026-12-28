@@ -26,13 +26,31 @@ final class SweepGuard {
             if (p.isSpectator() || p.noPhysics || !p.isAlive() || !p.getBoundingBox().intersects(volume.inflate(.3))) continue;
             var body = p.getBoundingBox();
             // The input position may refer to a recently acknowledged pose, one or two ticks behind.
-            var foot = new SurfaceMotion(a).support(body,.045,.045);
-            if (foot != null && !p.getAbilities().flying && !p.isPassenger())
-                body = body.move(0,foot.point().y-body.minY,0);
+            boolean ride = !p.getAbilities().flying && !p.isPassenger();
+            var surface = new SurfaceMotion(a);
+            var foot = ride ? surface.support(body,.045,.045) : null;
+            // Under delayed movement reports the surface can overtake the feet. Mirror the local
+            // shallow-contact resolution for the sweep, never move the actual player a second time.
+            if (ride && foot == null && p.getDeltaMovement().y <= .05) {
+                double lift = surface.footLift(body);
+                if (lift > 0 && world.noCollision(p,body.expandTowards(0,lift,0).deflate(1e-5))) {
+                    body = body.move(0,lift,0);
+                    foot = surface.support(body,.001,.001);
+                }
+            }
+            if (foot != null) body = body.move(0,foot.point().y-body.minY,0);
             Vec3 delta = foot == null ? Vec3.ZERO : SurfaceMotion.carry(a,b,body);
             if (delta.lengthSqr() > 1e-14) {
                 var move = Entity.collideBoundingBox(p,delta,body,world,world.getEntityCollisions(p,body.expandTowards(delta)));
                 if (move.distanceToSqr(delta) > 1e-9) return "乘员前方受阻";
+            }
+            // Even before a client has caught up with a lateral carry, its last reported box
+            // must remain free of side walls. A shallow upward contact has a tested exit.
+            if (foot != null && delta.lengthSqr() > 1e-14) {
+                var later = new SurfaceMotion(b);
+                var raw = p.getBoundingBox();
+                if (later.intersects(raw.deflate(.003)) && later.footLift(raw) <= 0)
+                    return "等待乘员同步";
             }
             if (hits(a,b,body.deflate(.003),delta)) return "玩家占用";
         }

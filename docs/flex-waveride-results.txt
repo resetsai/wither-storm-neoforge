@@ -1,0 +1,39 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · 集成服工坊 · 16° 玩家行波步行测试；此后另外搭建轨道
+FLEX_WAKE id=79b135e4-a969-4b80-8b84-4e559aae1076 origin=12, 110, 0 pose=0 tickets=4 wait=41 mass=514/307/168 controls=3
+[showcase] TRACE tick=0 forward=false ct=412 cx=122.5 cy=118.998248288555 cz=163.0 cg=true climbC=false st=416 sx=122.5 sy=118.998248288555 sz=163.0 sg=true climbS=false
+FLEX_AUDIT step=1 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=137 angle=-0.0 player=Dev feet=(122.5, 118.998248288555, 163.0) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] 25 /flex wave 16
+FLEX_BLOCKED id=79b135e4-a969-4b80-8b84-4e559aae1076 v=198 reason=等待乘员同步 at=(79.99998744407351, 118.50346095910564, 163.00119311709136)
+FLEX_CLEAR id=79b135e4-a969-4b80-8b84-4e559aae1076 v=199
+[showcase] TRACE tick=100 forward=false ct=514 cx=122.09118524762428 cy=118.74664983452627 cz=158.32884924827866 cg=true climbC=false st=511 sx=122.09118524762428 sy=118.74664983452627 sz=158.32884924827866 sg=true climbS=false
+FLEX_BLOCKED id=79b135e4-a969-4b80-8b84-4e559aae1076 v=268 reason=等待乘员同步 at=(79.9999416580473, 118.50401341007591, 163.00073068751166)
+[showcase] TRACE tick=168 forward=false ct=584 cx=120.51977044187113 cy=118.6317666780256 cz=152.3557764622702 cg=true climbC=false st=583 sx=120.51977044187113 sy=118.6317666780256 sz=152.3557764622702 sg=true climbS=false
+FLEX_AUDIT step=2 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=286 angle=0.05913932517632381 player=Dev feet=(120.51977044187113, 118.6317666780256, 152.3557764622702) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=40, 2, 4
+FLEX_STATE step=2 status=79b135e4-a969-4b80-8b84-4e559aae1076 · 工作区 12, 110, 0 · v286 · 运行 · 4 张票 · 实测偏航 0.06° · 长度 100.0% · 9 个物理控制段 · 9 个姿态样本 · 行波 16.0° · 受阻 等待乘员同步 · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(121.78404218185605, 118.10709079793139, 151.74893650150332) growth=历史附着 0 格，禁生长 0 格
+FLEX_CLEAR id=79b135e4-a969-4b80-8b84-4e559aae1076 v=310
+FLEX_BLOCKED id=79b135e4-a969-4b80-8b84-4e559aae1076 v=311 reason=玩家占用 at=(79.99995024244627, 118.5039843742141, 163.00054769588593)
+FLEX_CLEAR id=79b135e4-a969-4b80-8b84-4e559aae1076 v=315
+FLEX_BLOCKED id=79b135e4-a969-4b80-8b84-4e559aae1076 v=318 reason=等待乘员同步 at=(79.9999731479858, 118.50392469279723, 162.9998224025643)
+FLEX_CLEAR id=79b135e4-a969-4b80-8b84-4e559aae1076 v=319
+[showcase] TRACE tick=300 forward=false ct=716 cx=121.80000420213156 cy=118.70131019658629 cz=159.61300310646953 cg=true climbC=false st=716 sx=121.77629298891775 sy=118.70003306527275 sz=159.3691631344268 sg=true climbS=false
+FLEX_AUDIT step=3 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=411 angle=-0.050950317748128165 player=Dev feet=(121.77629298891775, 118.70003306527275, 159.3691631344268) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=4 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=487 angle=-0.09889336501469777 player=Dev feet=(121.63942005026786, 118.70314106794702, 169.05307547785395) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=4 status=79b135e4-a969-4b80-8b84-4e559aae1076 · 工作区 12, 110, 0 · v487 · 运行 · 4 张票 · 实测偏航 -0.10° · 长度 100.0% · 9 个物理控制段 · 9 个姿态样本 · 行波 16.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(122.87770701683341, 118.1870444043754, 168.53849865070146) growth=历史附着 0 格，禁生长 0 格
+[showcase] TRACE tick=400 forward=false ct=816 cx=121.22331523163211 cy=118.68217880362339 cz=171.65277235825837 cg=true climbC=false st=817 sx=121.25921413979532 sy=118.68362047361522 sz=171.46363335048318 sg=true climbS=false
+FLEX_AUDIT step=5 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=563 angle=-0.08626712610715027 player=Dev feet=(118.5845668214149, 118.65144721050882, 174.57772694985283) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=6 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=598 angle=-0.06608092658160919 player=Dev feet=(114.75593934674941, 118.66521715866745, 174.4615824572611) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=7 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=640 angle=-0.027942421034692657 player=Dev feet=(110.74813339160721, 118.74094779533475, 171.02924325732747) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] TRACE tick=540 forward=true ct=956 cx=110.87990094618623 cy=118.75382442079173 cz=170.06212334269847 cg=true climbC=false st=955 sx=110.9692520013025 sy=118.7525021165933 sz=170.10237740792644 sg=true climbS=false
+FLEX_AUDIT step=8 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=682 angle=0.01979299033770341 player=Dev feet=(106.86878928593046, 118.84282494054679, 165.8461340160573) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=9 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=721 angle=0.06194948641031289 player=Dev feet=(102.69150824209383, 118.91295497462711, 160.63830840106908) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] TRACE tick=640 forward=false ct=1055 cx=98.64495573006995 cy=118.92659342413295 cz=158.8535237425237 cg=true climbC=false st=1059 sx=98.79381570480444 sy=118.92770067790897 sz=158.96404229195693 sg=true climbS=false
+FLEX_AUDIT step=10 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=760 angle=0.08929461759423254 player=Dev feet=(98.49021198835553, 118.92606416981731, 158.78782167941662) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=11 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=795 angle=0.09825692905042864 player=Dev feet=(94.56317619159957, 118.93450937313361, 159.20467423556724) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] TRACE tick=720 forward=false ct=1136 cx=90.76870267600309 cy=118.96094272314404 cz=160.875293674069 cg=true climbC=false st=1137 sx=90.76870267600309 sy=118.96094272314404 sz=160.875293674069 sg=true climbS=false
+FLEX_AUDIT step=12 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=835 angle=0.09422639308510199 player=Dev feet=(90.76870267600309, 118.96094272314404, 160.875293674069) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+[showcase] TRACE tick=756 forward=false ct=1173 cx=86.71523710282925 cy=118.98952692527533 cz=162.34862896303744 cg=true climbC=false st=1171 sx=86.71523710282925 sy=118.98952692527533 sz=162.34862896303744 sg=true climbS=false
+FLEX_AUDIT step=13 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=872 angle=0.07948697159670368 player=Dev feet=(86.68188213693426, 118.98999683824883, 162.38346791277922) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_AUDIT step=14 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=912 angle=0.05109067197208007 player=Dev feet=(82.61686098506964, 119.00156194268534, 162.88163049146195) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=1, 2, 3
+FLEX_AUDIT step=15 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=922 angle=0.041968310137064646 player=Dev feet=(82.61805120793564, 119.00153856783558, 162.902474337958) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=1, 2, 3
+FLEX_AUDIT step=16 id=79b135e4-a969-4b80-8b84-4e559aae1076 v=940 angle=0.02349630707866603 player=Dev feet=(82.61901871115701, 119.0014390916875, 162.92343835244208) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=1, 2, 3
+FLEX_STATE step=16 status=79b135e4-a969-4b80-8b84-4e559aae1076 · 工作区 12, 110, 0 · v940 · 运行 · 4 张票 · 实测偏航 0.02° · 长度 100.0% · 9 个物理控制段 · 9 个姿态样本 · 行波 16.0° · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(122.05561190135045, 118.12246679441996, 152.98770818806784) growth=历史附着 0 格，禁生长 0 格

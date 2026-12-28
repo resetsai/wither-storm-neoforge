@@ -43,6 +43,7 @@ final class FlexRig extends SavedData {
     private String obstacle;
     private int blockedTicks;
     private ProjectedGrid projected;
+    final RideHistory rides = new RideHistory();
     final java.util.Deque<ProjectedGrid> recent = new java.util.ArrayDeque<>();
     private long revision;
     private String error;
@@ -217,6 +218,7 @@ final class FlexRig extends SavedData {
         pose = null;
         projected = null;
         recent.clear();
+        rides.clear();
         waiting = 0;
         if (!ownsResources()) return;
         int tickets = lease == null ? 0 : lease.size();
@@ -344,6 +346,7 @@ final class FlexRig extends SavedData {
         grip.tick(this, world);
         if (previous != current) recent.clear();
         recent.addFirst(projected);
+        rides.accept(projected);
         if (recent.size() > 4) recent.removeLast();
         version++;
         setDirty();

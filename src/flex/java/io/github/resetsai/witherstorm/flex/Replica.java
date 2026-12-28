@@ -89,7 +89,7 @@ final class Replica {
         var old = carried;
         carried = view;
         if (view == null || view == old || old == null || old.world != view.world || !old.id.equals(view.id)
-                || view.version <= old.version || view.version-old.version > 6) return null;
+                || view.version <= old.version || view.version-old.version > RideHistory.MAX_BATCH) return null;
         return old.grid;
     }
 

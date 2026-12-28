@@ -11,13 +11,13 @@ wait 60
 wait 105
 fov 43
 wait 8
-/gamemode survival
 /flex wave 0
 wait 185
 audit
 /item replace entity @s hotbar.0 with minecraft:wooden_pickaxe
 /item replace entity @s hotbar.1 with deepslate_bricks 2
 feet 88.4 119.08 162.65 0 2
+/gamemode survival
 select 0
 fov 53
 hud on
