@@ -90,9 +90,10 @@ public final class StormLightView {
     // batch for all three heads, without requesting extra colour attachments.
     private static final class Bridge implements AutoCloseable,StormLightRings.Sink {
         final StormLightRings rings=new StormLightRings();
+        final StormHeart heart=new StormHeart();
         final StormLightSurface surface=new StormLightSurface();
         final Matrix4f identity=new Matrix4f();
-        final ByteBufferBuilder scratch=new ByteBufferBuilder(3*StormLightRings.MAX_VERTICES*16);
+        final ByteBufferBuilder scratch=new ByteBufferBuilder(3*(StormLightRings.MAX_VERTICES+StormHeart.MAX_VERTICES)*16);
         final VertexBuffer batch=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
         final StormBulk writer=new StormBulk(8192);
         boolean bulk;
@@ -105,12 +106,13 @@ public final class StormLightView {
             else output.addVertex(x,y,z).setColor(color);
         }
 
-        void collect(StormLightShape beam,RenderLevelStageEvent event,float length) {
+        void collect(StormLightShape beam,RenderLevelStageEvent event,float length,boolean pack,boolean bright) {
             if (output==null) {
                 output=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
                 bulk=writer.begin(output);
             }
-            rings.draw(beam,event.getProjectionMatrix(),length,this);
+            if (pack) rings.draw(beam,event.getProjectionMatrix(),length,this);
+            if (bright) heart.draw(beam,event.getProjectionMatrix(),length,this);
         }
 
         void submit(RenderLevelStageEvent event) {
@@ -119,10 +121,12 @@ public final class StormLightView {
             var stock=GameRenderer.getPositionColorShader();
             if (stock==null) throw new IllegalStateException("Missing position_color shader");
             batch.bind();
-            batch.upload(output.buildOrThrow());
+            var data=output.build();
+            if (data==null) { output=null; return; }
+            batch.upload(data);
             output=null;
             batch.drawWithShader(identity,event.getProjectionMatrix(),stock);
-            if (!logged) {
+            if (!logged && StormPipeline.basic()) {
                 logged=true;
                 LogUtils.getLogger().info("STORM_LIGHT_COMPAT shader={}",stock.getName());
             }
@@ -157,9 +161,12 @@ public final class StormLightView {
         var camera=event.getCamera().getPosition();
         var origin=state.origin();
         try {
-            if (pack) {
-                if (bridge==null) bridge=new Bridge();
-            } else prepareLight();
+            boolean bright=!"BROAD".equals(System.getProperty("witherstorm.optics"));
+            if ((pack || bright) && bridge==null) bridge=new Bridge();
+            if (!pack) {
+                prepareLight();
+                shader.safeGetUniform("Bright").set(bright?1f:0f);
+            }
             RenderSystem.enableDepthTest();
             RenderSystem.depthMask(false);
             RenderSystem.disableCull();
@@ -177,8 +184,8 @@ public final class StormLightView {
                 if (light==null) continue;
                 float length=(float)Math.max(reach,segment);
                 if (!light.visible(event.getProjectionMatrix(),length)) continue;
+                if (pack || bright) bridge.collect(light,event,length,pack,bright);
                 if (pack) {
-                    bridge.collect(light,event,length);
                     if (!bridge.skipSurface && StormPipeline.receiving() && !Boolean.getBoolean("witherstorm.noSpill")) {
                         try {
                             var level=net.minecraft.client.Minecraft.getInstance().level;
@@ -200,7 +207,7 @@ public final class StormLightView {
                 shader.safeGetUniform("Flow").set(light.power(),light.phase(),light.turns(),light.boost());
                 mesh.drawWithShader(light.modelView(),event.getProjectionMatrix(),shader);
             }
-            if (pack) bridge.submit(event);
+            if (pack || bright) bridge.submit(event);
         } catch (StormBulk.FailedBatch partial) {
             release(); // Do not replay a partially written batch.
         } catch (RuntimeException error) {

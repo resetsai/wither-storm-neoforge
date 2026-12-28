@@ -5,6 +5,7 @@ uniform vec4 Beam;
 // survey brightness, wrapped time, phase count, authorized-axis emphasis
 uniform vec4 Flow;
 uniform float Optics;
+uniform float Bright;
 in vec3 tube;
 in vec3 toEye;
 in vec3 alongView;
@@ -135,6 +136,7 @@ void main() {
         alpha=mix(source*pearl,alpha,on)*(1.-front*(.28+.18*line));
         alpha*=1.0-smoothstep(.66,1.0,t);
         alpha*=.50+.50*smoothstep(0.0,Beam.y*2.7,length(toEye));
+        if (Bright>.5) alpha=.155*alpha+.133*grain+.060*line;
     }
     fragColor=vec4(color,clamp(alpha*Flow.x,0.0,1.0));
 }

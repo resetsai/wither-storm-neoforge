@@ -49,6 +49,7 @@ final class StormLightRings {
     void draw(StormLightShape beam,Matrix4fc projection,float length,Sink sink) {
         var m=beam.mouth();
         boolean rim=!"RIMLESS".equals(System.getProperty("witherstorm.optics"));
+        boolean broad="BROAD".equals(System.getProperty("witherstorm.optics"));
         float aperture=beam.aperture(),slope=beam.spread()/beam.length();
         float scale=aperture/m.radii[0];
         for (var patch:m.patches) {
@@ -89,6 +90,7 @@ final class StormLightRings {
                     float pulse=.5f+.5f*(float)Math.cos(flow+(src.y()*1.3f+src.x()*.72f)/norm);
                     float rib=.5f+.5f*(float)Math.sin(i*(float)(6*Math.PI/SIDES)+beam.phase());
                     float alpha=beam.power()*fade*(.031f+.046f*rib+.122f*pulse*pulse+.067f*lift);
+                    if (!broad) alpha*=.165f;
                     int r=(int)(98+20*layer+24*pulse);
                     int g=(int)(18+30*pulse+(layer==0?47:0));
                     rgba[k]=slot==0 ? tint(ROOT[Math.min(3,layer)],beam.power()*(layer==0?.014f:.128f))

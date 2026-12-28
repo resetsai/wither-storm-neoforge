@@ -65,6 +65,34 @@ public final class StormLightBench {
 
     private static double startError,endError;
     private static int checked,off;
+    private static void narrow(StormRig rig) {
+        var heart=new StormHeart();
+        var p=new Matrix4f().perspective(.85f,1.77f,.05f,96);
+        var probe=new Probe();
+        var frame=rig.frame(sample(91,new Cue(Beat.PULL,0,1,1,-7,-1,125)));
+        var beams=new StormLightShape[3];
+        for (int i=0;i<3;i++) {
+            var b=StormLightShape.sample(frame,i,4200,i==1,1,new Matrix4f(),0,0,0,i==1);
+            beams[i]=b;
+            b.modelView().identity().translate(20,30,-2200);
+            probe.count=0;
+            heart.draw(b,p,5200,probe);
+            require(probe.count<=StormHeart.MAX_VERTICES && probe.count>0 && probe.count%4==0,"Core geometry budget");
+            b.modelView().identity().translate(0,0,-300);
+            final int[] brightest={0};
+            heart.draw(b,p,5200,(x,y,z,rgba)->brightest[0]=Math.max(brightest[0],rgba>>>24));
+            require(brightest[0]<10,"Axial view blown out");
+            b.modelView().identity().translate(170,30,-2200);
+        }
+        for (int i=0;i<600;i++) for (var b:beams) heart.draw(b,p,5200,probe);
+        long start=System.nanoTime();
+        probe.count=0;
+        for (int i=0;i<1000;i++) for (var b:beams) heart.draw(b,p,5200,probe);
+        double ms=(System.nanoTime()-start)*1e-9;
+        System.out.printf(Locale.ROOT,"STORM_HEART vertices=%d bytes=%d hash=%x geometryMs=%.4f%n",
+                probe.count/1000,probe.count/1000*16,probe.hash,ms);
+    }
+
     private static void frustum(StormRig rig) {
         var random=new java.util.Random(24071);
         var rings=new StormLightRings();
@@ -141,6 +169,7 @@ public final class StormLightBench {
         }
         stockDepth();
         stockMesh(rig);
+        narrow(rig);
         frustum(rig);
         inspect(rig.rest(),1,1,1,true);
         for (int h=0;h<3;h++) for (var beat:new Beat[]{Beat.PULL,Beat.SWEEP}) {

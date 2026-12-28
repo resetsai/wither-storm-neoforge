@@ -16,7 +16,7 @@ def main():
     for kind, suffix in (("vertex", "vsh"), ("fragment", "fsh")):
         if program[kind] != "witherstorm:storm_light" or not (core / f"storm_light.{suffix}").is_file():
             raise ValueError(f"Missing storm_light {kind}")
-    if {u["name"] for u in program["uniforms"]} != {"ModelViewMat", "ProjMat", "Beam", "Flow", "Optics"}:
+    if {u["name"] for u in program["uniforms"]} != {"ModelViewMat", "ProjMat", "Beam", "Flow", "Optics", "Bright"}:
         raise ValueError("Unexpected beam uniforms")
 
     # Keep both ends of a long generator on the same depth mapping as the body.
