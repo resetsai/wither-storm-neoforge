@@ -32,6 +32,7 @@ final class Grip {
     }
 
     void take(FlexRig rig, ServerLevel world) {
+        if (rig.performing()) throw new IllegalStateException("动作进行中，无法手动夹持");
         if (!rig.arm() || !rig.active() || rig.obstacle() != null)
             throw new IllegalStateException("需要处于活动且未受阻的长臂");
         if (holding()) throw new IllegalStateException("请先释放已夹持的掉落物");
@@ -40,9 +41,14 @@ final class Grip {
     }
 
     boolean take(ServerLevel world, ProjectedGrid view, Connectivity links) {
+        return take(world,view,links,null);
+    }
+
+    boolean take(ServerLevel world, ProjectedGrid view, Connectivity links, java.util.UUID target) {
         if (holding() || !links.driveable()) return false;
         var area = view.bounds(new BlockPos(40, 1, 2)).minmax(view.bounds(new BlockPos(43, 1, 3))).inflate(1);
         for (var item : world.getEntitiesOfClass(ItemEntity.class, area)) {
+            if (target != null && !target.equals(item.getUUID())) continue;
             if (!usable(item) || item.getDeltaMovement().length() > MAX_STEP) continue;
             var constraint = GripSeat.find(view, links, item.getBoundingBox());
             if (constraint == null) continue;

@@ -15,6 +15,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 ```mcfunction
 /flex arm ~-8 ~12 ~
 /flex status
+/flex reach demo
 /flex wave 16
 /flex bend 70
 /flex extend 12
@@ -23,6 +24,8 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21
 /flex travel 8 2 -3
 /flex halt
 ```
+
+先等状态显示运行，再用 [出击演示](docs/flex-reach.md) 观察蓄势、追踪、夹持与收回。演示会在叉槽上方投下一个绿宝石块掉落物，等约 30 秒或用 `/flex halt` 结束后再试手动控制。
 
 一次存档只能建一座。用 `/flex build ~-7 ~12 ~` 可以改选 12 格机房。[长臂以原版石材为主](docs/flex-palette.md)，有 989 个真实方块，44 格步道连接带梯道的机房和夹持槽。[Sable 在 3、5、9 个控制点之间切换](docs/flex-drive.md)。[绕臂轴扭转](docs/flex-twist.md)、弯曲、伸展与[整座平移](docs/flex-travel.md)保留机房内的线路、邻接和库存。主世界视野中的形变网格与选取、碰撞都用同一姿态，配置和限制见[柔性开发指南](docs/flex.md)。
 

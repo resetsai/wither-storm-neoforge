@@ -8,7 +8,10 @@ import static net.minecraft.commands.Commands.literal;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -97,7 +100,38 @@ public final class FlexEvents {
             command.then(literal(action).then(argument("value", integer(-cap, cap)).executes(c ->
                     edit(c.getSource(), action, null, getInteger(c, "value")))));
         }
+        command.then(literal("reach")
+                .then(literal("demo").executes(c -> reach(c.getSource(),"demo",null,22,5)))
+                .then(literal("item").then(argument("item",EntityArgument.entity()).executes(c ->
+                        reach(c.getSource(),"item",EntityArgument.getEntity(c,"item"),0,0))))
+                .then(argument("yaw",integer(-27,27)).then(argument("pitch",integer(-9,9)).executes(c ->
+                        reach(c.getSource(),"point",null,getInteger(c,"yaw"),getInteger(c,"pitch"))))));
         event.getDispatcher().register(command);
+    }
+
+    private static int reach(CommandSourceStack src,String kind,Entity entity,int yaw,int pitch) throws CommandSyntaxException {
+        var world=src.getLevel();
+        var actor=src.getPlayerOrException();
+        try {
+            var rig=FlexRig.find(world);
+            if (rig==null || actor.serverLevel()!=world || !actor.isCreative())
+                throw new IllegalStateException("请先在主世界创建长臂，使用创造模式");
+            var input=switch (kind) {
+                case "item" -> {
+                    if (!(entity instanceof ItemEntity item) || item.level()!=world)
+                        throw new IllegalStateException("仅支持同维度的真实掉落物");
+                    yield ReachAction.track(rig,item);
+                }
+                case "demo" -> ReachAction.demo(rig,actor);
+                default -> ReachAction.point(yaw,pitch);
+            };
+            rig.begin(input);
+            src.sendSuccess(() -> Component.literal("demo".equals(kind)
+                    ? "长臂演示已启动，抵达后将生成一个绿宝石块作为自由落体样品" : "长臂已开始定位"),false);
+            return 1;
+        } catch (IllegalStateException ex) {
+            throw new SimpleCommandExceptionType(Component.literal(ex.getMessage())).create();
+        }
     }
 
     private static int material(CommandSourceStack src, String action, BlockPos a, BlockPos b) throws CommandSyntaxException {

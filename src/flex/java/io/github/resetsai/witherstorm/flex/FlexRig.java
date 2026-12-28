@@ -37,6 +37,7 @@ final class FlexRig extends SavedData {
     final PulseCore core = new PulseCore();
     final GrowthLedger growth = new GrowthLedger();
     final Grip grip = new Grip();
+    private ArmAction action;
     private Connectivity links;
     // A one-shot, in-memory capability. A deserialized record is never authorized to rebuild a machine.
     private boolean fresh;
@@ -212,7 +213,33 @@ final class FlexRig extends SavedData {
         if (!links.driveable()) throw new IllegalStateException("承重断开");
     }
 
+    boolean performing() { return action != null; }
+
+    void begin(ArmAction next) {
+        checkDrive();
+        if (!arm || obstacle != null || performing() || grip.holding() || guide.active()
+                || !travel.base().equals(travel.goal()) || !pose.straight() || pose.stretch()>1.000001
+                || bend!=0 || pitch!=0 || sway!=0 || wave!=0 || twist!=0 || shift!=0 || extend!=0
+                || angle!=0 || inclination!=0 || amplitude!=0 || roll!=0 || offset!=0 || stretch!=1)
+            throw new IllegalStateException("需要静止、未夹持且各轴归零的长臂");
+        action = java.util.Objects.requireNonNull(next);
+    }
+
+    boolean recoil() { return performing() && action.recoil(); }
+
+    void stopAction() {
+        if (performing()) {
+            grip.clear();
+            action = null;
+        }
+    }
+
+    private void manual() {
+        if (performing()) throw new IllegalStateException("动作进行中，用 /flex halt 退出");
+    }
+
     void travel(BlockPos relative) {
+        manual();
         checkDrive();
         travel.travel(relative,obstacle == null ? null : measuredBase());
         guide.stop();
@@ -221,6 +248,7 @@ final class FlexRig extends SavedData {
 
     void follow(boolean enabled) {
         if (enabled) {
+            manual();
             if (!arm) throw new IllegalStateException("短机房不支持信物引导");
             checkDrive();
             halt();
@@ -229,6 +257,7 @@ final class FlexRig extends SavedData {
     }
 
     void halt() {
+        stopAction();
         guide.stop();
         travel.halt(obstacle == null ? null : measuredBase());
         setDirty();
@@ -250,6 +279,7 @@ final class FlexRig extends SavedData {
     }
 
     void setTarget(String action, int n) {
+        manual();
         if (!active()) throw new IllegalStateException("当前结构尚未就绪或已休眠");
         String cause = core.denial(projected.cells,links);
         if (cause != null) throw new IllegalStateException(cause);
@@ -318,6 +348,7 @@ final class FlexRig extends SavedData {
 
     /** Called on explicit sleep, observation range exit, dimension loss and server shutdown. */
     void release() {
+        stopAction();
         guide.stop();
         grip.clear();
         actions.release();
@@ -385,6 +416,7 @@ final class FlexRig extends SavedData {
                 : new ProjectedGrid(current,Lattice.workshop(lastSafe,arm));
         String cause = links.driveable() ? core.denial(current,links) : "承重断开";
         if (cause != null) {
+            stopAction();
             guide.stop();
             if (motor != null) {
                 motor.close();
@@ -422,8 +454,9 @@ final class FlexRig extends SavedData {
         if (extend == 0 || lastSafe != null && centered && roll == 0 && amplitude == 0 && lastSafe.straight())
             stretch += Mth.clamp((1+.01*extend) - stretch,-.0025,.0025);
         var target = new DriveShape(angle,inclination,amplitude,wavePhase,roll);
+        if (performing()) target = action.propose(this,world,from);
         int prior = motor != null ? motor.count() : lastSafe == null ? 3 : lastSafe.controls().size();
-        int n = target.resolution(arm,grip.holding(),prior);
+        int n = performing() ? 9 : target.resolution(arm,grip.holding(),prior);
         if (motor != null && n != motor.count()) {
             motor.close();
             motor = null;
@@ -450,6 +483,7 @@ final class FlexRig extends SavedData {
         }
         var next = new ProjectedGrid(current,candidate);
         String denied = from == null ? null : SweepGuard.obstacle(world,from,next);
+        if (performing()) action.resolve(denied==null);
         if (denied == null) {
             // The drive setpoint follows accepted sweeps only. A blocked trip accrues no backlog.
             var oldBase = travel.base();
@@ -479,6 +513,7 @@ final class FlexRig extends SavedData {
     private void publish(ServerLevel world,CellGrid previous,CellGrid current) {
         DeckItems.move(world, recent.peekFirst(), projected, grip);
         grip.tick(this, world);
+        if (performing() && action.finished(this,world)) stopAction();
         if (previous != current) recent.clear();
         recent.addFirst(projected);
         rides.accept(projected);
@@ -503,7 +538,7 @@ final class FlexRig extends SavedData {
                 + (pose == null ? "" : String.format(Locale.ROOT," · 长度 %.1f%% · %d 个物理控制段 · %d 个姿态样本 · 行波 %.1f°",pose.stretch()*100,controlCount(),pose.controls().size(),amplitude))
                 + (pose == null || twist == 0 && roll == 0 ? "" : String.format(Locale.ROOT,
                         " · 实测扭转 %.2f°，目标 %d°",pose.twist(),twist))
-                + travel.status() + guide.status()
+                + travel.status() + guide.status() + (performing() ? action.status() : "")
                 + (obstacle == null ? "" : " · 受阻 " + obstacle)
                 + (links == null ? "" : " · " + links.status()) + (arm ? " · " + grip.status() + " · " + core.status(projected,links) : "");
     }
