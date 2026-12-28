@@ -27,6 +27,8 @@ final class StormScarView {
                 && packet.revision()<value.revision()) packet=value;
     }
 
+    static void reload() { if (patch!=null) patch.atlas=false; }
+
     static void clear() {
         if (patch!=null) patch.close();
         patch=parent=null;

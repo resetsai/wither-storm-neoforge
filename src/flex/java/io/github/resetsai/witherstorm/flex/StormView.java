@@ -46,12 +46,22 @@ public final class StormView {
     private static int frames;
     private StormView() {}
 
-    @SubscribeEvent public static void shaders(RegisterShadersEvent event) throws IOException {
+    @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
+        StormPipeline.reload();
+        shader=null;
+        failed=false;
         var key=ResourceLocation.fromNamespaceAndPath("witherstorm","storm_body");
-        event.registerShader(new ShaderInstance(event.getResourceProvider(),key,FORMAT),instance->{
-            shader=instance;
-            if (mesh!=null) mesh.atlas=false;
-        });
+        try {
+            // Always register when a pack is active. It may be toggled off before the next reload.
+            event.registerShader(new ShaderInstance(event.getResourceProvider(),key,FORMAT),instance->{
+                shader=instance;
+                if (mesh!=null) mesh.atlas=false;
+                StormScarView.reload();
+                StormWindowView.reload();
+            });
+        } catch (IOException | RuntimeException error) {
+            StormPipeline.fallback(error);
+        }
     }
 
     static void receive(Level world,StormPacket state) {
@@ -64,7 +74,7 @@ public final class StormView {
         level=world;
         packet=state;
         received=world.getGameTime();
-        if (mesh==null && baking==null && !failed) bake(StormPipeline.pack());
+        if (mesh==null && baking==null && !failed) bake(StormPipeline.basic());
     }
 
     static void receiveSupport(Level world,StormSupportPacket value) {
@@ -105,11 +115,12 @@ public final class StormView {
         if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || packet==null || failed || StormPipeline.shadow()) return;
         var mc=Minecraft.getInstance();
         if (level!=mc.level || level.getGameTime()-received>360) { clear(); return; }
-        boolean compat=StormPipeline.pack();
+        boolean compat=StormPipeline.basic();
         if (shader==null && !compat) return;
         try {
             if (mesh==null) {
-                if (baking==null || !baking.isDone()) return;
+                if (baking==null) bake(compat);
+                if (!baking.isDone()) return;
                 var ready=baking;
                 baking=null;
                 try (var source=ready.join()) { mesh=new Mesh(source); }
@@ -123,7 +134,16 @@ public final class StormView {
             double partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
             var view=packet.render(mesh.rig,level.getGameTime()-received,partial);
             StormScarView.update(mesh);
-            mesh.draw(mc,event,packet,view);
+            try {
+                mesh.draw(mc,event,packet,view);
+            } catch (RuntimeException error) {
+                if (compat) throw error;
+                StormPipeline.fallback(error);
+                mesh.close();
+                mesh=null;
+                bake(true);
+                return;
+            }
             StormScarView.render(mc,event,packet,view);
             StormWindowView.render(mc,event,packet,view);
             StormLightView.render(event,packet,view);
@@ -148,7 +168,7 @@ public final class StormView {
         Bake(StormRig rig,java.util.function.Consumer<VolumeSurface.Sink> draw) {
             this.rig=rig;
             scars=null;
-            compat=StormPipeline.pack()?new StormBodyCompat(rig):null;
+            compat=StormPipeline.basic()?new StormBodyCompat(rig):null;
             try {
                 var partition=new SurfacePages(rig,this);
                 draw.accept(partition);

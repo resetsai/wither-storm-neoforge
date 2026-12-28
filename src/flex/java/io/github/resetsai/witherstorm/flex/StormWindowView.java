@@ -32,6 +32,8 @@ final class StormWindowView {
         packet=update;
     }
 
+    static void reload() { if (mesh!=null) mesh.atlas=false; }
+
     static void clear() {
         if (mesh!=null) mesh.close();
         mesh=null;
@@ -44,7 +46,7 @@ final class StormWindowView {
         var current=stage.divisor()==1 && packet!=null && packet.id().equals(stage.id()) && level==mc.level
                 && level.getGameTime()-received<=60 && packet.site()>=0?packet:null;
         var observed=StormScarView.edits();
-        if (mesh==null || observed!=scars || (mesh.compat!=null)!=StormPipeline.pack() || applied!=current || mesh.rig!=frame.rig()) {
+        if (mesh==null || observed!=scars || (mesh.compat!=null)!=StormPipeline.basic() || applied!=current || mesh.rig!=frame.rig()) {
             var rig=frame.rig();
             var volume=rig.design().volume();
             var base=observed!=null?observed:new StormEdits(volume);
