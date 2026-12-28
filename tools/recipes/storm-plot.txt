@@ -1,0 +1,40 @@
+origin 90 240 160
+/time set 3000
+/weather clear
+fov 48
+cam 22 11 36 22 2 3
+wait 440
+/stormmeter control
+wait 280
+/stormmeter plot_cold
+/plotmeter start
+wait 155
+/plotmeter verify
+shot standPlot
+/stormmeter plotA
+wait 320
+/stormmeter plotB
+wait 320
+/stormmeter stop
+/plotmeter remove
+wait 180
+/stormmeter control2
+wait 200
+/stormmeter flexible_cold
+/flex arm 90 240 160
+wait 145
+/flex status
+/plotmeter flex
+shot standFlex
+/stormmeter flexA
+wait 320
+/stormmeter flexB
+wait 320
+/stormmeter stop
+/plotmeter flex
+/flex sleep
+wait 150
+/stormmeter sleep
+wait 140
+/stormmeter stop
+quit

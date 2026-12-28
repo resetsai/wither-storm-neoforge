@@ -1,0 +1,50 @@
+origin 80 1650 160
+/time set 13000
+/weather clear
+fov 48
+lens 1100 260 7800 0 0 125
+wait 300
+/stormmeter empty
+wait 300
+/stormmeter cold
+/flex storm show 80 1650 160 1
+/flex storm bind
+wait 410
+shot meterBind
+/stormmeter bind
+wait 400
+/stormmeter stop
+/flex storm idle
+wait 75
+shot meterLive
+/stormmeter live
+wait 400
+/stormmeter stop
+/flex storm sweep
+/stormmeter swing
+wait 190
+/stormmeter stop
+wait 50
+/flex storm move
+/stormmeter move
+wait 215
+/stormmeter stop
+wait 60
+/flex storm stop
+wait 120
+/stormmeter clear
+wait 230
+/stormmeter stop
+/stormmeter coldWindow
+/execute in witherstorm:body_v1 run forceload add -59 873
+wait 100
+/execute in witherstorm:body_v1 if block -59 -491 873 minecraft:sea_lantern run say JAW_BOUND
+/stormmeter loadedWindow
+wait 125
+/stormmeter release
+/execute in witherstorm:body_v1 run forceload remove -59 873
+wait 200
+/stormmeter afterRelease
+wait 100
+/stormmeter stop
+quit
