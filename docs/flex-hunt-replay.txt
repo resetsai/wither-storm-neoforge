@@ -77,6 +77,19 @@ wait 20
 wait 105
 /data get entity @e[tag=huntWolf,limit=1] Health
 /stormconfig reset
+/stormconfig mode all
+/stormconfig range 8
+/fill 102 240 1332 142 313 1332 minecraft:granite keep
+wait 26
+/say HUNT_HIDE
+/flex storm hunt 1 122 270 1340
+wait 102
+/fill 102 240 1332 142 313 1332 air replace minecraft:granite
+wait 12
+/say HUNT_LIGHT
+/flex storm hunt 1 122 270 1340
+wait 128
+/stormconfig reset
 /flex storm stop
 /forceload remove 96 1136 143 1231
 /forceload remove 96 1232 159 1375
