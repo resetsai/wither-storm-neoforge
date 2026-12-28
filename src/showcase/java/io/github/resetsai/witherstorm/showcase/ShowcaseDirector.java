@@ -366,6 +366,7 @@ public final class ShowcaseDirector {
                     Screenshot.grab(mc.gameDirectory, args[1] + ".png", mc.getMainRenderTarget(),
                             result -> LOG.info("[showcase] {}", result.getString()));
                 }
+                case "clientcmd" -> mc.player.connection.sendCommand(line.substring(10));
                 case "quit" -> mc.stop();
                 default -> {
                     if (line.startsWith("/")) server.execute(() -> {
