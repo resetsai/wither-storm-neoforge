@@ -1,0 +1,10 @@
+origin 0 165 0
+cam 8 7 21 6 2 3
+wait 100
+/flex build 0 165 0
+/flexverify start
+wait 335
+/flex status
+/execute in witherstorm:workshop run data get block 20 111 4 Items
+wait 12
+quit

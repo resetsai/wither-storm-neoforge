@@ -22,6 +22,7 @@
 | 位置 | 用途 |
 | --- | --- |
 | [src/main](src/main) | 默认 0.3.0 双 Plot 试验台。不要让未完成的验证场景进普通存档。 |
+| [src/flex](src/flex) 与 [src/flexTests](src/flexTests) | 新开发启用 `-Pflex`。加 `-PsableLab` 才编译柔性测试。参阅[开发指南](docs/flex.md)。 |
 | [src/blockTests](src/blockTests) | 当前方块试验、GameTest 及测试维度。先看 [GridProbeTests](src/blockTests/java/io/github/resetsai/witherstorm/lab/GridProbeTests.java)。 |
 | [src/sableLab](src/sableLab) | `-PsableLab` 共用的实验代码。 |
 | [src/showcase](src/showcase) | `-Pshowcase` 自动化客户端。脚本会执行命令，只用专用测试存档。 |
@@ -38,6 +39,8 @@ python3 tools/check_flex_grid.py
 python3 tools/check_flexible_room.py
 ./gradlew build
 ./gradlew -PsableLab runGameTestServer
+./gradlew -Pflex build
+./gradlew -Pflex -PsableLab runGameTestServer
 git diff --check
 ```
 

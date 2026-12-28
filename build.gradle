@@ -9,8 +9,15 @@ plugins {
 def legacy = providers.gradleProperty("legacyTendril").isPresent()
 def lab = providers.gradleProperty("sableLab").isPresent()
 def showcase = providers.gradleProperty("showcase").isPresent()
-def profile = (legacy ? "legacy" : "blocks") + (lab ? "-lab" : "") + (showcase ? "-showcase" : "")
+def flex = providers.gradleProperty("flex").isPresent()
+if (legacy && flex) throw new GradleException("Select only one of -Pflex and -PlegacyTendril")
+def profile = (legacy ? "legacy" : flex ? "flex" : "blocks") + (lab ? "-lab" : "") + (showcase ? "-showcase" : "")
 layout.buildDirectory.set(file("build/" + profile))
+if (flex) {
+    sourceSets.main.java.srcDir("src/flex/java")
+    sourceSets.main.resources.srcDir("src/flex/resources")
+    if (lab) sourceSets.main.java.srcDir("src/flexTests/java")
+}
 if (legacy) {
     sourceSets.main.java.setSrcDirs(["src/legacy/java"])
     sourceSets.main.resources.setSrcDirs(["src/legacy/resources"])
@@ -36,7 +43,7 @@ tasks.named('wrapper', Wrapper).configure {
     distributionType = Wrapper.DistributionType.BIN
 }
 
-version = legacy ? '0.2.0' : mod_version
+version = legacy ? '0.2.0' : flex ? '0.4.0-alpha.1' : mod_version
 group = mod_group_id
 
 if (showcase) sourceSets.main.java.srcDir("src/showcase/java")
@@ -81,10 +88,13 @@ neoForge {
     runs {
         client {
             client()
+            if (flex) gameDirectory = project.file("run/flex")
             if (project.providers.gradleProperty("showcase").isPresent()) {
                 def gridProbe = lab && !legacy && project.providers.gradleProperty("gridProbe").isPresent()
-                gameDirectory = project.file(gridProbe ? "run/grid-probe" : "run/showcase")
+                gameDirectory = project.file(flex ? "run/flex-showcase" : gridProbe ? "run/grid-probe" : "run/showcase")
                 systemProperty 'witherstorm.showcase', 'true'
+                def reopen = project.providers.gradleProperty("showcaseReopen")
+                if (reopen.isPresent()) systemProperty 'witherstorm.reopen', reopen.get()
                 if (legacy) systemProperty 'witherstorm.legacy', 'true'
                 programArguments.addAll "--width", "1280", "--height", "720"
             }
@@ -94,6 +104,7 @@ neoForge {
 
         server {
             server()
+            if (flex) gameDirectory = project.file("run/flex-server")
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
@@ -103,7 +114,7 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
-            gameDirectory = project.file(legacy ? "run/gametest-legacy" : "run/gametest-blocks")
+            gameDirectory = project.file(legacy ? "run/gametest-legacy" : flex ? "run/gametest-flex" : "run/gametest-blocks")
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 

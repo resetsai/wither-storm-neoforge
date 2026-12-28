@@ -1,0 +1,6 @@
+/flex status
+/flexverify restore
+wait 100
+/execute in witherstorm:workshop run data get block 20 111 4 Items
+wait 12
+quit

@@ -6,11 +6,14 @@ import java.nio.file.Path;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -36,7 +39,7 @@ public final class ShowcaseDirector {
     private static final String REOPEN = System.getProperty("witherstorm.reopen");
     private static final String WORLD = "Showcase-" + (REOPEN == null ? UUID.randomUUID() : UUID.fromString(REOPEN));
     private static final Path SCRIPT = Path.of("director.txt");
-    private static boolean started, setupQueued, tracing;
+    private static boolean started, setupQueued, tracing, backedUp;
     private static int cursor, delay, traceTick;
     private static volatile Vec3 root;
 
@@ -71,6 +74,20 @@ public final class ShowcaseDirector {
             return;
         }
 
+        // A custom dimension marks the new fixture world as experimental in 1.21.1.
+        // Only handle the named showcase world's initial experimental prompt, and make a backup.
+        if (REOPEN != null && !setupQueued && !backedUp && mc.screen instanceof BackupConfirmScreen screen
+                && screen.getTitle().equals(Component.translatable("selectWorld.backupQuestion.experimental"))) {
+            for (var widget : screen.children()) {
+                if (widget instanceof Button button && button.getMessage().equals(
+                        Component.translatable("selectWorld.backupJoinConfirmButton"))) {
+                    backedUp = true;
+                    LOG.info("[showcase] backing up test world {}", WORLD);
+                    button.onPress();
+                    return;
+                }
+            }
+        }
         IntegratedServer server = mc.getSingleplayerServer();
         if (server == null || server.isPublished() || !WORLD.equals(server.getWorldData().getLevelName())
                 || mc.level == null || mc.player == null) return;

@@ -34,4 +34,6 @@ cp -i docs/grid-probe-director.txt run/grid-probe/director.txt
 ./gradlew -PsableLab -Pshowcase -PgridProbe runClient
 ```
 
-[GitHub Actions](.github/workflows/build.yml) 在推送和 PR 时执行几何试算和常规构建。在 Actions 页面手动运行工作流可额外启动专用 GameTest。客户端和多人路线需要另附证据。尚未跑过的场景请明确标为未验证。日志摘录应去掉个人路径、服务器地址、令牌等无关信息。
+[柔性构建](docs/flex.md) 需额外运行 `./gradlew -Pflex build` 和 `./gradlew -Pflex -PsableLab runGameTestServer`。使用新建的专用测试存档。
+
+[GitHub Actions](.github/workflows/build.yml) 在推送和 PR 时执行几何试算、常规构建及柔性构建。在 Actions 页面手动运行工作流可额外启动专用 GameTest。客户端和多人路线需要另附证据。尚未跑过的场景请明确标为未验证。日志摘录应去掉个人路径、服务器地址、令牌等无关信息。

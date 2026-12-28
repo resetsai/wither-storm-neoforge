@@ -46,6 +46,9 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew build
 
+      - name: Build opt-in flexible prototype
+        run: ./gradlew -Pflex build
+
       - name: Run dedicated server tests
         if: github.event_name == 'workflow_dispatch' && inputs.game_tests
-        run: ./gradlew -PsableLab runGameTestServer
+        run: ./gradlew -Pflex -PsableLab runGameTestServer
