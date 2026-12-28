@@ -48,6 +48,7 @@ public final class StormView {
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
         StormPipeline.reload();
+        StormFixtureView.clear();
         shader=null;
         failed=false;
         var key=ResourceLocation.fromNamespaceAndPath("witherstorm","storm_body");
@@ -101,6 +102,7 @@ public final class StormView {
         mesh=null;
         StormSupport.clearClient();
         StormScarView.clear();
+        StormFixtureView.clear();
         StormRuler.clear();
         StormLightView.release();
         StormWindowView.clear();
@@ -145,6 +147,7 @@ public final class StormView {
                 return;
             }
             StormScarView.render(mc,event,packet,view);
+            StormFixtureView.render(mc,event,packet,view);
             StormWindowView.render(mc,event,packet,view);
             StormLightView.render(event,packet,view);
             StormRuler.project(event,packet,mesh.rig.design().volume());

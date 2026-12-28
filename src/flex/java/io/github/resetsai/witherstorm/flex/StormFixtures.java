@@ -1,0 +1,125 @@
+package io.github.resetsai.witherstorm.flex;
+
+import io.github.resetsai.witherstorm.flex.motion.StormRig;
+import io.github.resetsai.witherstorm.flex.volume.StormEditsWindow;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+
+/** Native additions in verified authored air. Their actual shape is never replaced with a cube. */
+final class StormFixtures implements BlockGetter {
+    static final int LIMIT=512;
+    private static final int LOCAL=15, MASK=(1<<LOCAL)-1;
+    private static final Direction[] DIRECTIONS=Direction.values();
+
+    record Part(BlockState state,int owner) {}
+    final StormEditsWindow base;
+    final Map<BlockPos,Part> parts;
+    private final BlockState[] palette;
+
+    private StormFixtures(StormEditsWindow base,Map<BlockPos,Part> parts) {
+        this.base=base;
+        this.parts=Map.copyOf(parts);
+        palette=Palette.STATES;
+    }
+
+    private static final class Palette {
+        // This is reached only for an accepted frame after the asset has loaded.
+        static final BlockState[] STATES=StormGenerator.states(StormAssets.load().join().design().volume());
+    }
+
+    static boolean supported(BlockState state) {
+        return !state.isAir() && !state.hasBlockEntity() && state.getFluidState().isEmpty()
+                && state.getRenderShape()==RenderShape.MODEL && Block.stateById(Block.getId(state))==state;
+    }
+
+    static long encode(BlockPos p,BlockState state) {
+        var b=StormSupport.GRID;
+        return ((long)Block.getId(state)<<LOCAL) | (p.getX()-b.x0()) | (p.getY()-b.y0())<<5 | (p.getZ()-b.z0())<<10;
+    }
+
+    /** A face-connected component needs one unambiguous original owner on both endpoints. */
+    static StormFixtures read(StormEditsWindow base,long[] encoded) {
+        if (encoded.length==0) return new StormFixtures(base,Map.of());
+        if (encoded.length>LIMIT) return null;
+        var b=StormSupport.GRID;
+        var additions=new HashMap<BlockPos,BlockState>();
+        for (long entry:encoded) {
+            int value=(int)entry&MASK;
+            if (entry>>>LOCAL>Integer.MAX_VALUE) return null;
+            var state=Block.stateById((int)(entry>>>LOCAL));
+            int x=b.x0()+(value&31),y=b.y0()+(value>>5&31),z=b.z0()+(value>>10);
+            if (!b.contains(x,y,z) || base.volume().stateAt(x,y,z)!=0 || !supported(state)
+                    || Block.getId(state)!=(int)(entry>>>LOCAL)
+                    || additions.put(new BlockPos(x,y,z),state)!=null) return null;
+        }
+        var result=new HashMap<BlockPos,Part>();
+        var seen=new HashSet<BlockPos>();
+        var component=new ArrayList<BlockPos>();
+        var h=base.bounds();
+        for (var start:additions.keySet()) {
+            if (!seen.add(start)) continue;
+            component.clear();
+            component.add(start);
+            int owner=-1;
+            for (int i=0;i<component.size();i++) for (var d:DIRECTIONS) {
+                var p=component.get(i).relative(d);
+                if (additions.containsKey(p)) {
+                    if (seen.add(p)) component.add(p);
+                    continue;
+                }
+                int x=p.getX(), y=p.getY(), z=p.getZ();
+                if (!h.contains(x,y,z)) return null;
+                int next=base.groupAt(x,y,z);
+                if (next>=0) {
+                    if (owner>=0 && next!=owner) return null;
+                    owner=next;
+                }
+            }
+            if (owner<0) return null;
+            for (var p:component) result.put(p,new Part(additions.get(p),owner));
+        }
+        return new StormFixtures(base,result);
+    }
+
+    int state(BlockPos p) {
+        var extra=parts.get(p);
+        // Keep the 0..255 SVOL palette disjoint from native registry IDs.
+        return extra!=null?256+Block.getId(extra.state):base.stateAt(p.getX(),p.getY(),p.getZ());
+    }
+
+    int group(BlockPos p) {
+        var extra=parts.get(p);
+        return extra!=null?extra.owner:base.groupAt(p.getX(),p.getY(),p.getZ());
+    }
+
+    StormRig.Skin corner(StormRig rig,int owner,int x,int y,int z) {
+        int common=owner;
+        var p=new BlockPos.MutableBlockPos();
+        for (int i=0;i<8 && common!=0;i++)
+            common=StormRig.common(common,group(p.set(x-(i&1),y-(i>>1&1),z-(i>>2))));
+        return rig.surface(owner,common,x,y,z);
+    }
+
+    @Override public BlockState getBlockState(BlockPos p) {
+        var extra=parts.get(p);
+        if (extra!=null) return extra.state;
+        int x=p.getX(),y=p.getY(),z=p.getZ();
+        // This read-only getter is for model neighbors. Authoritative requests use StormSupport.realState.
+        return base.bounds().contains(x,y,z)?palette[base.stateAt(x,y,z)]:Blocks.AIR.defaultBlockState();
+    }
+    @Override public FluidState getFluidState(BlockPos p) { return getBlockState(p).getFluidState(); }
+    @Override public BlockEntity getBlockEntity(BlockPos p) { return null; }
+    @Override public int getHeight() { return base.bounds().y1()-base.bounds().y0(); }
+    @Override public int getMinBuildHeight() { return base.bounds().y0(); }
+}

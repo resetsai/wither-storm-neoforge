@@ -21,9 +21,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Vector3d;
 
 /** A single immutable material-and-pose version. No entity classification and no world reads per corner. */
-record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame frame,StormEditsWindow cells) {
+record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame frame,StormFixtures cells) {
     private static final BlockPos MIN=new BlockPos(-6,-594,987),MAX=new BlockPos(10,-573,1003);
-    private static final Bounds GRID=new Bounds(-6,-594,987,11,-572,1004);
+    static final Bounds GRID=new Bounds(-6,-594,987,11,-572,1004);
     private static final Bounds HALO=StormPatch.halo(GRID);
     private static Source source;
     private static Level replica;
@@ -33,22 +33,17 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     BlockPos min() { return MIN; }
     BlockPos max() { return MAX; }
     boolean includes(BlockPos p) { return GRID.contains(p.getX(),p.getY(),p.getZ()); }
-    int state(BlockPos p) { return includes(p)?cells.stateAt(p.getX(),p.getY(),p.getZ()):-1; }
-    private static final class Palette {
-        // This is reached only for an accepted frame, after the shared authored asset has loaded.
-        static final BlockState[] STATES=StormGenerator.states(StormAssets.load().join().design().volume());
-    }
+    int state(BlockPos p) { return includes(p)?cells.state(p):-1; }
     BlockState realState(BlockPos p) {
-        int value=state(p);
-        if (value<0) throw new IllegalArgumentException("Unverified body cell "+p);
-        return Palette.STATES[value];
+        if (!includes(p)) throw new IllegalArgumentException("Unverified body cell "+p);
+        return cells.getBlockState(p);
     }
-    int group(BlockPos p) { return includes(p)?cells.groupAt(p.getX(),p.getY(),p.getZ()):-2; }
+    int group(BlockPos p) { return includes(p)?cells.group(p):-2; }
     Vec3 corner(BlockPos p,int bits) {
         int owner=group(p);
         if (owner<0 || bits<0 || bits>=8) throw new IllegalArgumentException("Invalid body corner");
         int x=p.getX()+(bits&1),y=p.getY()+(bits>>1&1),z=p.getZ()+(bits>>2);
-        var skin=StormPatch.corner(frame.rig(),cells,owner,x,y,z);
+        var skin=cells.corner(frame.rig(),owner,x,y,z);
         var v=frame.project(skin,new Vector3d(x,y,z));
         return new Vec3(v.x+origin.getX(),v.y+origin.getY(),v.z+origin.getZ());
     }
@@ -116,8 +111,8 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         final WeakHashMap<ServerPlayer,Long> sent=new WeakHashMap<>();
         long revision;
         boolean dirty=true;
-        long[] air;
-        StormEditsWindow valid;
+        long[] air,fixtures;
+        StormFixtures valid;
         StormSupport accepted;
         Vec3 center;
 
@@ -133,7 +128,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
             accepted=null;
             dirty=true;
             valid=null;
-            air=null;
+            air=fixtures=null;
             Arrays.fill(chunks,null);
         }
 
@@ -150,7 +145,8 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         private long[] verify() {
             var p=new BlockPos.MutableBlockPos();
             long[] changes=new long[0];
-            int n=0;
+            int n=0,count=0;
+            long[] extras=new long[0];
             for (int y=HALO.y0();y<HALO.y1();y++) for (int z=HALO.z0();z<HALO.z1();z++)
                 for (int x=HALO.x0();x<HALO.x1();x++) {
                     int i=(x>>4)-(HALO.x0()>>4)+2*((z>>4)-(HALO.z0()>>4));
@@ -162,10 +158,17 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                         if (!real.isAir() && !real.isCollisionShapeFullBlock(body,p)) return null;
                         continue;
                     }
+                    if (expected.isAir() && StormFixtures.supported(real)) {
+                        if (count>=StormFixtures.LIMIT || !GRID.contains(x,y,z)) return null;
+                        if (count==extras.length) extras=Arrays.copyOf(extras,Math.max(16,2*count));
+                        extras[count++]=StormFixtures.encode(p,real);
+                        continue;
+                    }
                     if (!real.is(Blocks.AIR) || expected.isAir() || n==StormScarPacket.LIMIT) return null;
                     if (n==changes.length) changes=Arrays.copyOf(changes,Math.max(16,n*2));
                     changes[n++]=p.asLong();
                 }
+            fixtures=Arrays.copyOf(extras,count);
             return Arrays.copyOf(changes,n);
         }
 
@@ -176,9 +179,9 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                 long start=System.nanoTime();
                 air=verify();
                 revision=Math.max(stage.serverTime(),revision+1);
-                valid=air==null?null:air.length==0?authored:material(base,air);
-                LogUtils.getLogger().info("STORM_SUPPORT_SCAN revision={} holes={} volume={} us={}",revision,
-                        air==null?-1:air.length,HALO.volume(),(System.nanoTime()-start)/1000);
+                valid=air==null?null:StormFixtures.read(air.length==0?authored:material(base,air),fixtures);
+                LogUtils.getLogger().info("STORM_SUPPORT_SCAN revision={} holes={} additions={} volume={} us={}",revision,
+                        valid==null?-1:air.length,valid==null?-1:fixtures.length,HALO.volume(),(System.nanoTime()-start)/1000);
             }
             if (valid==null) { accepted=null; return; }
             accepted=new StormSupport(id,stage.serverTime(),revision,stage.origin(),frame,valid);
@@ -191,11 +194,11 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                     || !stage.origin().equals(accepted.origin) || stage.divisor()!=1
                     || player.distanceToSqr(center)>128.*128) {
                 if (sent.remove(player)!=null)
-                    PacketDistributor.sendToPlayer(player,new StormSupportPacket(stage,0,null));
+                    PacketDistributor.sendToPlayer(player,new StormSupportPacket(stage,0,null,null));
                 return;
             }
             boolean full=initial || sent.getOrDefault(player,-1L)!=revision || stage.serverTime()%40==0;
-            PacketDistributor.sendToPlayer(player,new StormSupportPacket(stage,revision,full?air:null));
+            PacketDistributor.sendToPlayer(player,new StormSupportPacket(stage,revision,full?air:null,full?fixtures:null));
             sent.put(player,revision);
         }
     }
@@ -216,10 +219,14 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         }
         var rig=StormAssets.load().getNow(null);
         if (rig==null) return;
-        StormEditsWindow verified;
-        if (packet.air()!=null) verified=material(new StormEdits(rig.design().volume()),packet.air());
-        else if (mirror!=null && mirror.id.equals(stage.id()) && mirror.revision==packet.revision()) verified=mirror.cells;
-        else { clearClient(); return; }
+        StormFixtures verified;
+        if (mirror!=null && mirror.id.equals(stage.id()) && mirror.revision==packet.revision()) verified=mirror.cells;
+        else {
+            var air=packet.air();
+            if (air==null) { clearClient(); return; }
+            verified=StormFixtures.read(material(new StormEdits(rig.design().volume()),air),packet.fixtures());
+            if (verified==null) { clearClient(); return; }
+        }
         // Sample exactly the accepted server endpoint. Never extrapolate between packets.
         var view=stage.render(rig,stage.liveUpdates()?1:0,0);
         replica=level;
