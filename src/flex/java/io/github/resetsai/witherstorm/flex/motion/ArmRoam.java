@@ -31,6 +31,20 @@ final class ArmRoam {
             // shoulder first, then the wrist. Overlapping windows leave no echo at
             // six-tick intervals. Weights integrate to one on each station.
             double root=0,middle=0,tip=0;
+            // A longer, heavier arm needs a wider impulse. Tilt the same
+            // parabolic window toward the shoulder or the trailing wrist.
+            if (group<4) {
+                int count=group==2?20:24;
+                for (int i=0;i<=count;i++) {
+                    double y=pose.armLoad(2*i+lag)*(i+1)*(count+1-i);
+                    double tilt=(i*2.-count)*.8/count;
+                    root+=y*(1-tilt);
+                    middle+=y;
+                    tip+=y*(1+tilt);
+                }
+                double sum=(count+1.)*(count+2)*(count+3)/6;
+                return new Brace(root/sum,middle/sum,tip/sum);
+            }
             for (int i=0;i<17;i++) {
                 double y=pose.armLoad(2*i+lag);
                 // Triangular filters around ticks 12, 16, 20. Normalize
@@ -80,8 +94,11 @@ final class ArmRoam {
             // The shoulder lifts during anticipation. Keep steering in azimuth while
             // the distal curl finishes the previous swing instead of changing direction as one.
             double follow=brace.travel(u);
-            pitch+=(west?6.0:5.0)*follow;
-            fan+=(west?7.3:5.8)*follow;
+            // When the west shoulder is already lifted over the shell, keep
+            // its recoil broadside. This only changes the free animation.
+            if (west) follow*=1-.48*ArmPath.smooth((-low-.30)/.54);
+            pitch+=(west?6.0:4.7)*follow;
+            fan+=(west?7.3:5.45)*follow;
             double yaw=Math.toRadians(fan), tilt=Math.toRadians(pitch);
             double breadth=Math.cos(tilt);
             axis.set(side*breadth*Math.cos(yaw),Math.sin(tilt),breadth*Math.sin(yaw));
