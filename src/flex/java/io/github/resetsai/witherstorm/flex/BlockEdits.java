@@ -36,7 +36,7 @@ final class BlockEdits {
             Blocks.PURPUR_BLOCK,Blocks.SEA_LANTERN,Blocks.CRYING_OBSIDIAN,Blocks.DEEPSLATE,Blocks.OBSIDIAN,
             Blocks.POLISHED_BLACKSTONE_BRICKS,Blocks.CHISELED_POLISHED_BLACKSTONE,Blocks.DEEPSLATE_BRICKS,
             Blocks.DEEPSLATE_TILES,Blocks.PISTON,Blocks.STICKY_PISTON,Blocks.OAK_DOOR,Blocks.IRON_DOOR,Blocks.FURNACE,
-            Blocks.STONE_PRESSURE_PLATE);
+            Blocks.STONE_PRESSURE_PLATE,Blocks.GLASS);
 
     static boolean ordinary(Block block) {
         return block.getClass() == Block.class && BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("minecraft")

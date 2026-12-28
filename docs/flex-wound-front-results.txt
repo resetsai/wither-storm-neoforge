@@ -1,0 +1,7 @@
+# gtmotion5
+WOUND_LINER sealed=0 layers=1,1,3,3,1 glassRemaining=55 resealed=0
+WOUND_EXCLUDE protected=both nativeAir=ok foreign=ok devicesAndCovers=10 attached=5
+FLEX_SHELL blocks=4 light=0/6/14/0 stoneDrops=4 placed=4 woodDrops=0
+WOUND_BENT yaw=49.99632827245336 coveredFrames=144 coldReads=2 local=43->44->45 glass=blocked
+WOUND_FACES masks=64 maxTissueLookups=7 sources=targetToNeighbor
+All 141 required tests passed :)

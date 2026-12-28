@@ -27,8 +27,8 @@ public final class ShellBlockTests {
             final ServerPlayer player = PlayerFixture.make(world, "ShellMiner");
             final BlockPos local = new BlockPos(10, 1, 2);
             final BlockPos at = origin.offset(local);
-            final int[] levels = {0, 6, 14};
-            final List<Block> materials = List.of(ShellBlocks.PLATE.get(), ShellBlocks.VEIN.get(), ShellBlocks.NODE.get());
+            final int[] levels = {0, 6, 14, 0};
+            final List<Block> materials = List.of(ShellBlocks.PLATE.get(), ShellBlocks.VEIN.get(), ShellBlocks.NODE.get(), ShellBlocks.STORM.get());
             int step;
 
             private ProjectedGrid.Hit look(BlockPos target) {
@@ -88,7 +88,7 @@ public final class ShellBlockTests {
                     }
                 }
                 if (step < materials.size() * 4) return false;
-                LogUtils.getLogger().info("FLEX_SHELL blocks=3 light=0/6/14 stoneDrops=3 placed=3 woodDrops=0");
+                LogUtils.getLogger().info("FLEX_SHELL blocks=4 light=0/6/14/0 stoneDrops=4 placed=4 woodDrops=0");
                 return true;
             }
 

@@ -138,12 +138,45 @@ public final class ShellTextures {
         ImageIO.write(image, "PNG", dir.resolve(name + ".png").toFile());
     }
 
+    // Broken concentric ridges, occasional violet mineral inclusions. These
+    // stay subdued when the same block covers a large area.
+    private static void storm(Path dir,int variant,String suffix) throws IOException {
+        int[] basalt = {0x0B0B12,0x101018,0x15151E,0x1B1A25,0x22212F,0x2A2938,0x383549,0x49435D};
+        int[][] ridges = {
+                {1,1,1,2,2,3,3,3,4,4,4,3,3,2,1},
+                {1,1,2,2,2,2,1,1,0,0,0,0,1,1,1},
+                {1,1,1,1,0,0,0,0,1,1,2,2,2,1,1}
+        };
+        var image = new BufferedImage(SIZE,SIZE,BufferedImage.TYPE_INT_ARGB);
+        for (int row=0; row<SIZE; row++) for (int col=0; col<SIZE; col++) {
+            int x=col%15, y=row%15;
+            int k=x==0 || y==0 ? 0 : variant;
+            int scatter = (x*23 + y*47 + x*y*17 + k*7)%29;
+            int seam = Math.floorMod(y-ridges[k][x]-(y>=7 ? 8-x/6 : 0),15);
+            int tone = switch (seam) {
+                case 0 -> 0;
+                case 1 -> 5;
+                case 2,3 -> 4;
+                case 4,5 -> 3;
+                default -> 2;
+            };
+            if (scatter<4) tone++;
+            if (scatter>22 || (x+y/3+k)%7==0) tone--;
+            int color=basalt[Math.clamp(tone,0,7)];
+            if (seam==0 && (x+5*k)%15<4 && x!=0) color=mix(color,0x723AAF,scatter<6?204:100);
+            if (seam==1 && x==5+2*k) color=0x59446E;
+            image.setRGB(col,row,0xff000000|color);
+        }
+        ImageIO.write(image,"PNG",dir.resolve("storm_block"+suffix+".png").toFile());
+    }
+
     public static void main(String[] args) throws IOException {
         var dir = Path.of(args.length == 0 ? "src/flex/resources/assets/witherstorm/textures/block" : args[0]);
         Files.createDirectories(dir);
         for (int i = 0; i < 3; i++) {
             String suffix = i == 0 ? "" : "_" + (i + 1);
             write(dir, "night_plate" + suffix, i, false, false);
+            storm(dir,i,suffix);
             if (i < 2) write(dir, "crystal_vein" + suffix, i, true, false);
         }
         write(dir, "pulse_node", 0, true, true);

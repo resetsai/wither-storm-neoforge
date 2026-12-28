@@ -13,6 +13,9 @@ public final class ShellBlocks {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("witherstorm");
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("witherstorm");
 
+    /** The visual shell of a captured block. The original state stays in its own grid cell. */
+    public static final DeferredBlock<Block> STORM = material("storm_block", MapColor.COLOR_BLACK,
+            SoundType.DEEPSLATE, 3.5f, 9, 0);
     public static final DeferredBlock<Block> PLATE = material("night_plate", MapColor.COLOR_BLACK,
             SoundType.DEEPSLATE, 3.5f, 7, 0);
     public static final DeferredBlock<Block> VEIN = material("crystal_vein", MapColor.TERRACOTTA_PURPLE,
@@ -29,7 +32,7 @@ public final class ShellBlocks {
     }
 
     public static boolean isShell(Block block) {
-        return block == PLATE.get() || block == VEIN.get() || block == NODE.get();
+        return block == STORM.get() || block == PLATE.get() || block == VEIN.get() || block == NODE.get();
     }
 
     public static void register(IEventBus modBus) {

@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "witherstorm:block/storm_block"
+      },
+      {
+        "model": "witherstorm:block/storm_block_2"
+      },
+      {
+        "model": "witherstorm:block/storm_block_3"
+      }
+    ]
+  }
+}
