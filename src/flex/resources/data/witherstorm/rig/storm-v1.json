@@ -1,0 +1,357 @@
+{
+  "manifest": "db8a4fdcaac5a79eaa72ffd497c8e7c229ea21724130cc35911f8cce43146555",
+  "arms": [
+    {
+      "index": 2,
+      "id": "arm_w",
+      "radii": [
+        119,
+        114,
+        108,
+        103,
+        93,
+        85,
+        74,
+        64,
+        54,
+        44,
+        36,
+        28,
+        21,
+        15,
+        8
+      ],
+      "root": 0.09,
+      "authoredRoll": -6
+    },
+    {
+      "index": 3,
+      "id": "arm_e",
+      "radii": [
+        122,
+        117,
+        113,
+        108,
+        105,
+        96,
+        82,
+        72,
+        61,
+        50,
+        39,
+        30,
+        19,
+        12,
+        7
+      ],
+      "root": 0.08,
+      "authoredRoll": 9
+    },
+    {
+      "index": 4,
+      "id": "whip_1",
+      "radii": [
+        82,
+        78,
+        69,
+        56,
+        46,
+        34,
+        25,
+        18,
+        10
+      ],
+      "root": 0.14,
+      "authoredRoll": 14
+    },
+    {
+      "index": 5,
+      "id": "whip_2",
+      "radii": [
+        66,
+        59,
+        50,
+        43,
+        34,
+        27,
+        20,
+        10
+      ],
+      "root": 0.24,
+      "authoredRoll": -8
+    },
+    {
+      "index": 6,
+      "id": "whip_3",
+      "radii": [
+        72,
+        65,
+        55,
+        46,
+        37,
+        28,
+        20,
+        9
+      ],
+      "root": 0.22,
+      "authoredRoll": -5
+    },
+    {
+      "index": 7,
+      "id": "whip_4",
+      "radii": [
+        87,
+        78,
+        68,
+        55,
+        42,
+        31,
+        19,
+        10
+      ],
+      "root": 0.2,
+      "authoredRoll": 12
+    },
+    {
+      "index": 8,
+      "id": "whip_5",
+      "radii": [
+        74,
+        66,
+        56,
+        47,
+        38,
+        29,
+        22,
+        15,
+        8
+      ],
+      "root": 0.2,
+      "authoredRoll": 13
+    },
+    {
+      "index": 9,
+      "id": "whip_6",
+      "radii": [
+        77,
+        68,
+        59,
+        48,
+        40,
+        31,
+        24,
+        17,
+        9
+      ],
+      "root": 0.15,
+      "authoredRoll": -10
+    },
+    {
+      "index": 16,
+      "id": "inner_01",
+      "radii": [
+        33,
+        34,
+        29,
+        25,
+        23,
+        19,
+        15,
+        9
+      ],
+      "root": 0.06,
+      "authoredRoll": 0
+    },
+    {
+      "index": 17,
+      "id": "inner_02",
+      "radii": [
+        32,
+        29,
+        25,
+        24,
+        22,
+        20,
+        18,
+        10
+      ],
+      "root": 0.06,
+      "authoredRoll": 0
+    },
+    {
+      "index": 18,
+      "id": "inner_03",
+      "radii": [
+        25,
+        26,
+        23,
+        19,
+        17,
+        9
+      ],
+      "root": 0.1,
+      "authoredRoll": 0
+    },
+    {
+      "index": 19,
+      "id": "inner_04",
+      "radii": [
+        26,
+        24,
+        22,
+        21,
+        16,
+        10
+      ],
+      "root": 0.09,
+      "authoredRoll": 0
+    },
+    {
+      "index": 20,
+      "id": "inner_05",
+      "radii": [
+        30,
+        30,
+        27,
+        28,
+        24,
+        22,
+        18,
+        15,
+        12,
+        7
+      ],
+      "root": 0.06,
+      "authoredRoll": 0
+    }
+  ],
+  "heads": [
+    {
+      "index": 10,
+      "id": "head_west",
+      "open": false,
+      "neck": -256,
+      "hinge": -161
+    },
+    {
+      "index": 12,
+      "id": "head_middle",
+      "open": true,
+      "neck": -300,
+      "hinge": -160
+    },
+    {
+      "index": 14,
+      "id": "head_east",
+      "open": false,
+      "neck": -236,
+      "hinge": -161
+    }
+  ],
+  "palette": [
+    {
+      "rgb": 0,
+      "emission": 0
+    },
+    {
+      "rgb": 3420230,
+      "emission": 0
+    },
+    {
+      "rgb": 2235702,
+      "emission": 0
+    },
+    {
+      "rgb": 2696759,
+      "emission": 0
+    },
+    {
+      "rgb": 10515681,
+      "emission": 0
+    },
+    {
+      "rgb": 5252480,
+      "emission": 0.14
+    },
+    {
+      "rgb": 14868190,
+      "emission": 0
+    },
+    {
+      "rgb": 16767487,
+      "emission": 1.0
+    },
+    {
+      "rgb": 1841703,
+      "emission": 0
+    },
+    {
+      "rgb": 1053210,
+      "emission": 0
+    },
+    {
+      "rgb": 7349665,
+      "emission": 0
+    },
+    {
+      "rgb": 12074162,
+      "emission": 0
+    },
+    {
+      "rgb": 16763786,
+      "emission": 1.0
+    },
+    {
+      "rgb": 3487301,
+      "emission": 0
+    },
+    {
+      "rgb": 16524017,
+      "emission": 0.86
+    },
+    {
+      "rgb": 16737791,
+      "emission": 0.79
+    },
+    {
+      "rgb": 16731903,
+      "emission": 1.0
+    },
+    {
+      "rgb": 14480639,
+      "emission": 0.62
+    },
+    {
+      "rgb": 15001576,
+      "emission": 0
+    },
+    {
+      "rgb": 15426973,
+      "emission": 0
+    },
+    {
+      "rgb": 10957353,
+      "emission": 0
+    },
+    {
+      "rgb": 14710537,
+      "emission": 0
+    },
+    {
+      "rgb": 16750688,
+      "emission": 1.0
+    },
+    {
+      "rgb": 12862905,
+      "emission": 0
+    },
+    {
+      "rgb": 15591391,
+      "emission": 0
+    },
+    {
+      "rgb": 12024503,
+      "emission": 0
+    }
+  ]
+}

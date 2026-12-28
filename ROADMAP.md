@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 玩家版 0.3.0 | [双 Plot 试验台](docs/block-rig.md) | 在同段真实方块上交互。两段各自有网格，不能天然跨段接线 |
 | 开发实验 | [专用服、独立维度、离线几何](docs/architecture-probes.md) | 三类结果来自不同运行。裸物理盒没有提供生物支撑，远端箱子的原版距离校验未通过 |
-| 下一代工程 | **当前主线为 M6.1 至 M6.3 创造模式本体行为**　M5.1 和 M5.3 保留为兼容与发布工作。　[可变控制点与行波](docs/flex-drive.md)和[采掘反馈](docs/flex-mining.md)已接通。 | [生存交互和单箱转移已接通](docs/flex.md)，[搭梯和随动](docs/flex.md#实机复现)已验证，[连续避障](docs/flex-guard-results.txt)已通过，[双客户端联机](docs/flex-pair-results.txt)已通过，[同一存档的综合验收](docs/flex.md#m2-综合验收)已通过 |
+| 下一代工程 | **当前主线为 M6.4、M6.5 原稿整模与协调动作**，同步开发 M6.1 至 M6.3 的实际命中、吸引与修补。整模源来自[建筑提交 65c11af](models/storm-v1/README.md)，见[绑定决策](docs/decisions/0007-authored-model.md)。　M5.1 和 M5.3 保留为兼容与发布工作。　[可变控制点与行波](docs/flex-drive.md)和[采掘反馈](docs/flex-mining.md)已接通。 | [生存交互和单箱转移已接通](docs/flex.md)，[搭梯和随动](docs/flex.md#实机复现)已验证，[连续避障](docs/flex-guard-results.txt)已通过，[双客户端联机](docs/flex-pair-results.txt)已通过，[同一存档的综合验收](docs/flex.md#m2-综合验收)已通过 |
 
 里程碑表达依赖和验收顺序，不预设发布日期。勾选代表该条注明范围内的证据已入库。部分完成的条目保留空框，并在条目下记录已做和未做的部分。每次接手先核对所在分支和实际代码。选择第一个依赖已满足、未被其他人认领的条目。若任务来自更具体的 Issue，优先按其范围工作。
 
