@@ -8,8 +8,13 @@ import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 /** Separate coordinates per test. GameTestServer does not create datapack dimensions. */
 abstract class RigFixture {
@@ -54,7 +59,18 @@ abstract class RigFixture {
         if (done) return;
         try {
             rig.tick(world, grid);
-            installed |= rig.active();
+            if (!installed && rig.active()) {
+                installed = true;
+                // Older GameTest runs broke attached ladders during teardown. The test End
+                // persists across runs, so these may still overlap an otherwise empty site.
+                var previous = grid.getEntitiesOfClass(ItemEntity.class,fixtureVolume(),
+                        item -> item.getItem().is(Items.LADDER));
+                if (!previous.isEmpty()) {
+                    com.mojang.logging.LogUtils.getLogger().info("FLEX_FIXTURE_RECOVER origin={} ladders={}",
+                            origin.toShortString(),previous.size());
+                    previous.forEach(ItemEntity::discard);
+                }
+            }
             if (rig.active() && sample()) {
                 finish();
                 h.succeed();
@@ -68,6 +84,10 @@ abstract class RigFixture {
     abstract boolean sample();
     void cleanup() {}
 
+    private AABB fixtureVolume() {
+        return AABB.encapsulatingFullBlocks(origin.offset(Workshop.MIN),origin.offset(Workshop.max(arm)));
+    }
+
     private void finish() {
         done = true;
         cleanup();
@@ -75,8 +95,12 @@ abstract class RigFixture {
             for (var p : BlockPos.betweenClosed(origin.offset(Workshop.MIN),origin.offset(Workshop.max(arm)))) {
                 if (grid.getBlockEntity(p) instanceof Container c) c.clearContent();
             }
-            for (int y = 8; y >= -2; y--) for (var p : BlockPos.betweenClosed(
-                    origin.offset(-1,y,0),origin.offset(Workshop.max(arm).getX(),y,5))) grid.removeBlock(p.immutable(),false);
+            // Test-only cleanup, after the last assertion. Do not break support blocks first
+            // and let ladders, rails or doors spawn drops in the next run's fixture.
+            for (var p : BlockPos.betweenClosed(origin.offset(Workshop.MIN),origin.offset(Workshop.max(arm))))
+                grid.setBlock(p.immutable(),Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            grid.getEntitiesOfClass(ItemEntity.class,fixtureVolume()).forEach(ItemEntity::discard);
         }
         rig.release();
         loaded.forEach(pos -> world.setChunkForced(pos.x,pos.z,false));

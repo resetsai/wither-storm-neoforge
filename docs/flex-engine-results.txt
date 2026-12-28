@@ -1,0 +1,35 @@
+# gtjoined4
+FLEX_TWIST_LIMITS roll=36 yaw=32 pitch=12 minNormal=0.787349312781983 reserve=0.749646016936844 at41=0.6870241162187122
+ESCAPE_QUERY arm=false age=20 yaw=-0.0 path=4 cost_us=1897 text=露天甲板约 3 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=false age=40 yaw=-0.0 path=0 cost_us=912 text=十二格内没找到同层步行出口。请检查门、地板和头顶净空。
+ESCAPE_QUERY arm=false age=60 yaw=-0.0 path=0 cost_us=505 text=十二格内没找到同层步行出口。请检查门、地板和头顶净空。
+ESCAPE_QUERY arm=false age=80 yaw=-0.0 path=4 cost_us=681 text=露天甲板约 3 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=false age=100 yaw=-0.0 path=0 cost_us=1153 text=十二格内没找到同层步行出口。请检查门、地板和头顶净空。
+ESCAPE_QUERY arm=false age=120 yaw=-0.0 path=4 cost_us=995 text=露天甲板约 3 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=false age=140 yaw=-0.0 path=0 cost_us=882 text=十二格内没找到同层步行出口。请检查门、地板和头顶净空。
+ESCAPE_QUERY arm=false age=160 yaw=-0.0 path=0 cost_us=822 text=十二格内没找到同层步行出口。请检查门、地板和头顶净空。
+ESCAPE_QUERY arm=false age=180 yaw=-0.0 path=0 cost_us=434 text=十二格内没找到同层步行出口。请检查门、地板和头顶净空。
+ESCAPE_QUERY arm=false age=200 yaw=-0.0 path=0 cost_us=271 text=十二格内没找到同层步行出口。请检查门、地板和头顶净空。
+ESCAPE_QUERY arm=false age=240 yaw=-0.0 path=4 cost_us=484 text=露天甲板约 3 格。先向东走，沿绿点前进。移动后可重查。
+FLEX_ESCAPE room=true breach=true door=closed/open roof=grid/world hole=blocked stale=blocked
+FLEX_ESCAPE_GROUND previous=ok jump/fall/gap/removed=denied
+SCAN_AUTH negativeXZ=ok directSection=8 property=ok inventory=live piston=0/.5/removed
+FLEX_GRIP_TEST lift=2.8625913308868043 terminal=(-0.010668346658349037, 0.07089083225032766, -0.028385663405060768) peakLoad=0.11568557824999924 doubleContact=true count=3
+ESCAPE_QUERY arm=true age=20 yaw=2.6899384267454365 path=6 cost_us=6523 text=露天甲板约 5 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=true age=40 yaw=10.290526421044644 path=6 cost_us=6566 text=露天甲板约 5 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=true age=60 yaw=17.889835561372546 path=6 cost_us=3069 text=露天甲板约 5 格。先向东走，沿绿点前进。移动后可重查。
+FLEX_FIXTURE_RECOVER origin=9724, 176, 80 ladders=52
+FLEX_COAT_ROOM rear=2 drop=blocked veto=blocked protected=blocked pistons=blocked occlusion=blocked prepared=canceled held=resumed chest=preserved
+ESCAPE_QUERY arm=true age=80 yaw=25.48893937407585 path=6 cost_us=2959 text=露天甲板约 5 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=true age=100 yaw=32.696195194156545 path=6 cost_us=3093 text=露天甲板约 5 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=true age=120 yaw=40.03266005439224 path=6 cost_us=6630 text=露天甲板约 5 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=true age=140 yaw=44.98215676037559 path=6 cost_us=2859 text=露天甲板约 5 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=true age=160 yaw=44.997188470949744 path=6 cost_us=3499 text=露天甲板约 5 格。先向东走，沿绿点前进。移动后可重查。
+FLEX_ESCAPE arm=true yaw=44.997188470949744 delta=2.5621535323712967 checks=8
+FLEX_BEACON_STOP ticks=1200 gap=hold barrier=held stop=idle core=off/repaired
+ESCAPE_QUERY arm=true age=180 yaw=44.996825740011445 path=10 cost_us=5960 text=露天甲板约 9 格。先向东走，沿绿点前进。移动后可重查。
+ESCAPE_QUERY arm=true age=200 yaw=44.99678688323736 path=1 cost_us=339 text=脚下已是露天甲板。
+FLEX_BEACON transfer=3.314999993258733 lost=held aboard=held reload=idle cap=31.99999999999998
+FLEX_TWIST ticks=747 positive=35.86170038511486 negative=-36.13408450387232 residual=0.17438318304919406 reload=true breach=true chest=2
+All 91 required tests passed :)
+BUILD SUCCESSFUL in 1m 41s

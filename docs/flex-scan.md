@@ -79,3 +79,8 @@ git -C "$lab" apply "$PWD/tools/benchmarks/scan-7c1cef8.patch"
 ```
 
 这次使用 JDK 21 和已下载的缓存，附加 `--offline -x downloadAssets`。原机器另以 `taskset --cpu-list 1,2` 限制 CPU。检查 SCAN_CLOCK、SCAN_AUTH、SCAN_CPU，两项测试应通过。四种实现的标记依次为 original、row、span、section。普通回归只执行现行实现的正确性断言。
+## 合并复验
+
+[91 项完整回归摘录](flex-engine-results.txt)中，真实区块段扫描与抓取均通过。连续加载同一个 GameTest 世界时，还发现机房拆卸会让梯子掉落到下一轮。两次失败都发生在 `coatRoomGuard` 的第一块侧板。要求全部九个测试区块就绪后仍然失败。对停服后的测试末地只读核对，在目标格 (9723, 178, 81) 边缘找到一件梯子，中心约为 (9723.846, 178.422, 82.065)，其 0.25 格宽碰撞盒伸入目标约 0.06 格。
+
+[RigFixture](../src/flexTests/java/io/github/resetsai/witherstorm/flex/RigFixture.java)只在 GameTestServer 使用。首次进入这个独占的试验格网时清掉旧版遗留的梯子物品，出场按测试区域拆除时避免触发邻居连锁掉落。首次恢复这座机房的实验记录有 52 个梯子物品实体。保留[同坐标反例](../src/flexTests/java/io/github/resetsai/witherstorm/flex/GrowthTests.java)，主动放回一件同样的梯子，检查侧面附着被拒。移开后再运行原有权限、设备、活塞及回收断言。普通游戏的掉落物处理和吸附保护没有更改。

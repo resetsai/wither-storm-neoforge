@@ -63,6 +63,17 @@ public final class GrowthTests {
             PlayerFixture.look(player, center.add(0,0,-3), center);
         }
 
+        // CoatSite also inspects a 13-block piston margin, beyond the two motor anchors.
+        // Wait only on the nine overworld chunks the room fixture already requested.
+        boolean roomReady() {
+            for (int x=-1; x<=1; x++) for (int z=-1; z<=1; z++) {
+                var at = anchor.offset(16*x,0,16*z);
+                if (!world.isPositionEntityTicking(at)
+                        || world.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4)==null) return false;
+            }
+            return true;
+        }
+
         void offer(VolumeAccess ctx, BlockPos local) {
             var site = CoatSite.at(rig,local);
             var center = ctx.center(local);
@@ -336,6 +347,7 @@ public final class GrowthTests {
     public static void coatRoomGuard(GameTestHelper h) {
         new Test(h,80) {
             @Override boolean sample() {
+                if (!roomReady()) return false;
                 var ctx = access(player);
                 var rear = new BlockPos(-1,2,1);
                 var second = new BlockPos(-1,2,4);
@@ -344,7 +356,17 @@ public final class GrowthTests {
                 var wall = grid.getBlockState(backing);
                 var chest = grid.getBlockEntity(origin.offset(8,1,4));
                 offer(ctx,rear);
-                h.assertTrue(GrowthRules.candidate(ctx,rear,java.util.Set.of(),java.util.Set.of()), "bad rear panel");
+                // Recreate a saved ladder whose centre was outside this cell, but whose
+                // hitbox extended 0.06 into it. Genuine drops must continue to block coating.
+                var debris = new net.minecraft.world.entity.item.ItemEntity(grid,at.getX()+.846,
+                        at.getY()+.422,at.getZ()+1.065,new ItemStack(Items.LADDER));
+                h.assertTrue(grid.addFreshEntity(debris),"Failed to set up overlapping drop");
+                try {
+                    h.assertTrue(!GrowthRules.candidate(ctx,rear,java.util.Set.of(),java.util.Set.of()),
+                            "Coated over a real drop");
+                } finally { debris.discard(); }
+                h.assertTrue(GrowthRules.candidate(ctx,rear,java.util.Set.of(),java.util.Set.of()), "bad rear panel " +
+                        CoatSite.at(rig,rear).conflict(ctx,java.util.Set.of(),java.util.Set.of()));
                 operator = false;
                 deny(() -> ledger.coat(ctx,source));
                 operator = true;
@@ -411,7 +433,7 @@ public final class GrowthTests {
                         && grid.getBlockState(backing) == wall && chest != null
                         && grid.getBlockEntity(origin.offset(8,1,4)) == chest && grid.isEmptyBlock(target),
                         "room changed outside rear slots");
-                LogUtils.getLogger().info("FLEX_COAT_ROOM rear=2 veto=blocked protected=blocked pistons=blocked "
+                LogUtils.getLogger().info("FLEX_COAT_ROOM rear=2 drop=blocked veto=blocked protected=blocked pistons=blocked "
                         + "occlusion=blocked prepared=canceled held=resumed chest=preserved");
                 return true;
             }
@@ -442,6 +464,7 @@ public final class GrowthTests {
     public static void coatRefund(GameTestHelper h) {
         new Test(h,81) {
             @Override boolean sample() {
+                if (!roomReady()) return false;
                 var ctx = access(player);
                 var rear = new BlockPos(-1,2,1);
                 var at = ctx.address(rear);
