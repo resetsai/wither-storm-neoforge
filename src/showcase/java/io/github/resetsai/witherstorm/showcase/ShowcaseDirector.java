@@ -42,6 +42,10 @@ public final class ShowcaseDirector {
     private static boolean started, setupQueued, tracing, backedUp;
     private static int cursor, delay, traceTick;
     private static volatile Vec3 root;
+    // Unspawned optical mount for kilometre-scale shots. No server move, distance ticket or hit.
+    private static net.minecraft.world.entity.decoration.ArmorStand lens;
+    private static Vec3 lensFrom,lensAt,nextFrom,nextAt;
+    private static int cameraStep,cameraTicks;
     private static int walkLeft;
     private static int waitingGuest;
     private static volatile boolean guestPresent;
@@ -113,6 +117,23 @@ public final class ShowcaseDirector {
         if (server == null || server.isPublished() || !WORLD.equals(server.getWorldData().getLevelName())
                 || mc.level == null || mc.player == null) return;
         UUID id = mc.player.getUUID();
+        if (lens!=null && (lens.level()!=mc.level || lens!=mc.getCameraEntity())) {
+            lens=null;
+            cameraTicks=0;
+        }
+        if (cameraTicks>0) {
+            double u=(double)++cameraStep/cameraTicks;
+            double v=u*u*(3-2*u);
+            moveLens(lensFrom.lerp(nextFrom,v),lensAt.lerp(nextAt,v),false);
+            if (cameraStep==cameraTicks) {
+                lensFrom=nextFrom;
+                lensAt=nextAt;
+                cameraTicks=0;
+            }
+        } else if (lens!=null) {
+            lens.setOldPosAndRot();
+            lens.yHeadRotO=lens.getYHeadRot();
+        }
         if (awaitingVolume > 0) {
             if (!volumeReady) {
                 if (--awaitingVolume == 0) {
@@ -188,7 +209,25 @@ public final class ShowcaseDirector {
             switch (args[0]) {
                 case "origin" -> root = new Vec3(Double.parseDouble(args[1]),
                         Double.parseDouble(args[2]), Double.parseDouble(args[3]));
+                case "lens","glide" -> {
+                    boolean glide=args[0].equals("glide");
+                    int k=glide ? 2:1;
+                    nextFrom=root.add(Double.parseDouble(args[k]),Double.parseDouble(args[k+1]),Double.parseDouble(args[k+2]));
+                    nextAt=root.add(Double.parseDouble(args[k+3]),Double.parseDouble(args[k+4]),Double.parseDouble(args[k+5]));
+                    if (glide) {
+                        if (lens==null || cameraTicks>0) throw new IllegalStateException("Start from a stationary lens");
+                        cameraStep=0;
+                        cameraTicks=Math.max(1,Integer.parseInt(args[1]));
+                    } else {
+                        cameraTicks=0;
+                        if (lens==null) lens=new net.minecraft.world.entity.decoration.ArmorStand(mc.level,0,0,0);
+                        moveLens(lensFrom=nextFrom,lensAt=nextAt,true);
+                        mc.setCameraEntity(lens);
+                    }
+                }
+                case "attach" -> mc.setCameraEntity(mc.player);
                 case "cam" -> {
+                    if (lens!=null) mc.setCameraEntity(mc.player);
                     double[] v = new double[6];
                     for (int i = 0; i < 6; i++) v[i] = Double.parseDouble(args[i + 1]);
                     Vec3 base = root;
@@ -321,6 +360,8 @@ public final class ShowcaseDirector {
                             count,serverClock-begin,(System.nanoTime()-start)/1_000_000L);
                 }
                 case "shot" -> {
+                    var camera=mc.gameRenderer.getMainCamera();
+                    LOG.info("[showcase] VIEW {} fps={} pos={} yaw={} pitch={}",args[1],mc.getFps(),camera.getPosition(),camera.getYRot(),camera.getXRot());
                     if (!args[1].matches("[a-zA-Z0-9_-]+")) throw new IllegalArgumentException("Expected filename stem");
                     Screenshot.grab(mc.gameDirectory, args[1] + ".png", mc.getMainRenderTarget(),
                             result -> LOG.info("[showcase] {}", result.getString()));
@@ -387,6 +428,20 @@ public final class ShowcaseDirector {
             }
         }
         return Vec3.atBottomCenterOf(best);
+    }
+
+    private static void moveLens(Vec3 eye, Vec3 target, boolean cut) {
+        Vec3 line=target.subtract(eye);
+        float yaw=(float)Math.toDegrees(Math.atan2(-line.x,line.z));
+        float pitch=(float)Math.toDegrees(Math.atan2(-line.y,line.horizontalDistance()));
+        lens.setOldPosAndRot();
+        lens.setPos(eye.x,eye.y-lens.getEyeHeight(),eye.z);
+        lens.setYRot(lens.getYRot()+net.minecraft.util.Mth.wrapDegrees(yaw-lens.getYRot()));
+        lens.yHeadRotO=lens.getYHeadRot();
+        lens.setYHeadRot(lens.getYRot());
+        if (cut) lens.yHeadRotO=lens.getYHeadRot();
+        lens.setXRot(pitch);
+        if (cut) lens.setOldPosAndRot();
     }
 
     private static void camera(ServerPlayer p, Vec3 base, double x, double y, double z, double tx, double ty, double tz) {
