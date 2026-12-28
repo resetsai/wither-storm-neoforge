@@ -14,11 +14,14 @@ import org.joml.Vector3d;
 final class Lattice {
     private static final double EPS = 1e-8;
     private static final double MIN_SQUARED = .8 * .8, MAX_SQUARED = 1.2 * 1.2;
+    // Applied only to the sufficient corner certificate. Marginal cases use the original full scan.
+    private static final double GUARD = .001;
     private final int first;
     private final Vec3[] center, up, side;
     private final BlockPos low, high;
     private final Quaterniondc reference;
     private final double y0, z0;
+    private final boolean bounded;
     private boolean safe = true;
     private double minDet = Double.POSITIVE_INFINITY;
 
@@ -73,7 +76,11 @@ final class Lattice {
         center[-first] = pose.start();
         for (int i = -first; i < n-1; i++) center[i+1] = center[i].add(steps[i]);
         for (int i = -first; i > 0; i--) center[i-1] = center[i].subtract(steps[i-1]);
-        checkVolume(low, high, reference);
+        bounded = boundedCoordinates();
+        if (!bounded || !checkVolume(true)) {
+            minDet = Double.POSITIVE_INFINITY;
+            safe = checkVolume(false);
+        }
     }
 
     /** Interpolate the actual shared vertices. This is the path checked by safeTo and SweepGuard. */
@@ -84,6 +91,7 @@ final class Lattice {
         reference = a.reference;
         y0 = a.y0;
         z0 = a.z0;
+        bounded = false; // Interpolated maps are used for collision, not as certified endpoints.
         center = new Vec3[a.center.length];
         up = new Vec3[a.up.length];
         side = new Vec3[a.side.length];
@@ -117,10 +125,19 @@ final class Lattice {
         if (!safe || !other.safe || !low.equals(other.low) || !high.equals(other.high)
                 || y0 != other.y0 || z0 != other.z0) return false;
         if (this == other) return true;
+        return (bounded && other.bounded && transition(other,true)) || transition(other,false);
+    }
+
+    private boolean transition(Lattice other, boolean corners) {
+        int sy = corners ? Math.max(1,high.getY()-low.getY()) : 1;
+        int sz = corners ? Math.max(1,high.getZ()-low.getZ()) : 1;
+        double guard = corners ? GUARD : 0;
         var ex = axis(reference,1,0,0);
         var ey = axis(reference,0,1,0);
         var ez = axis(reference,0,0,1);
         for (int i = low.getX()-first; i <= high.getX()-first; i++) {
+            // Mixed Gram xx loses at most (Var(ax)+Var(bx))/2 by Cauchy-Schwarz.
+            double loss = corners ? .5*(variance(i)+other.variance(i)) : 0;
             for (int a = 0; a <= 1; a++) for (int b = 0; b <= 1; b++) {
                 var ay = up[i+1-a];
                 var az = side[i+1-b];
@@ -128,13 +145,13 @@ final class Lattice {
                 var bz = other.side[i+1-b];
                 double yy = ay.dot(by)-MIN_SQUARED, zz = az.dot(bz)-MIN_SQUARED;
                 double yz = .5*(ay.dot(bz)+az.dot(by));
-                for (int y = low.getY(); y <= high.getY(); y++) for (int z = low.getZ(); z <= high.getZ(); z++) {
+                for (int y = low.getY(); y <= high.getY(); y += sy) for (int z = low.getZ(); z <= high.getZ(); z += sz) {
                     Vec3 ax = vertex(i+1,y+a,z+b).subtract(vertex(i,y+a,z+b));
                     Vec3 bx = other.vertex(i+1,y+a,z+b).subtract(other.vertex(i,y+a,z+b));
-                    if (!positive(ax.dot(bx)-MIN_SQUARED,yy,zz,
-                            (ax.dot(by)+ay.dot(bx))*.5,(ax.dot(bz)+az.dot(bx))*.5,yz)
+                    if (!positive(ax.dot(bx)-MIN_SQUARED-loss,yy,zz,
+                            (ax.dot(by)+ay.dot(bx))*.5,(ax.dot(bz)+az.dot(bx))*.5,yz,guard)
                             || !positive(ex.dot(bx),ey.dot(by),ez.dot(bz),(ex.dot(by)+ey.dot(bx))*.5,
-                            (ex.dot(bz)+ez.dot(bx))*.5,(ey.dot(bz)+ez.dot(by))*.5)) return false;
+                            (ex.dot(bz)+ez.dot(bx))*.5,(ey.dot(bz)+ez.dot(by))*.5,guard)) return false;
                 }
             }
         }
@@ -149,8 +166,33 @@ final class Lattice {
     boolean safe() { return safe; }
     double minDet() { return minDet; }
 
-    /** Test every distinct Jacobian of the six tetrahedra, including those in empty cells. */
-    private void checkVolume(BlockPos low, BlockPos high, Quaterniondc reference) {
+    private boolean boundedCoordinates() {
+        if (!(Math.abs(y0) <= 128 && Math.abs(z0) <= 128 && low.getY() >= -128 && low.getZ() >= -128
+                && high.getY() <= 128 && high.getZ() <= 128)) return false;
+        for (int i = 0; i < center.length; i++) {
+            if (!(center[i].lengthSqr() <= 1e16 && up[i].lengthSqr() <= 4 && side[i].lengthSqr() <= 4))
+                return false;
+        }
+        return true;
+    }
+
+    /**
+     * For fixed X and permutation, only dx varies: dc + (y+a-y0)du + (z+b-z0)dv.
+     * Use independent endpoint weights with means y and z. Averaging the four corner
+     * Gram matrices adds Var(dx) only to xx. Bound each scalar variance by range²/4.
+     * See docs/flex-lattice-cost.md for the mixed term, roundoff and fallback.
+     */
+    private double variance(int i) {
+        double y = high.getY()-low.getY(), z = high.getZ()-low.getZ();
+        return .25*(y*y*up[i+1].distanceToSqr(up[i]) + z*z*side[i+1].distanceToSqr(side[i]));
+    }
+
+    /** Certify every tetrahedron including empty cells. Determinant and common frame are affine. */
+    private boolean checkVolume(boolean corners) {
+        int sy = corners ? Math.max(1,high.getY()-low.getY()) : 1;
+        int sz = corners ? Math.max(1,high.getZ()-low.getZ()) : 1;
+        double guard = corners ? GUARD : 0;
+        boolean valid = true;
         var ex = axis(reference, 1, 0, 0);
         var ey = axis(reference, 0, 1, 0);
         var ez = axis(reference, 0, 0, 1);
@@ -158,33 +200,39 @@ final class Lattice {
             var du = up[i+1].subtract(up[i]);
             var dv = side[i+1].subtract(side[i]);
             var dc = center[i+1].subtract(center[i]);
+            double loss = corners ? variance(i) : 0;
             // If y precedes x in the permutation, dF/dy uses the left plane and dF/dx crosses at y+1.
             for (int a = 0; a <= 1; a++) for (int b = 0; b <= 1; b++) {
                 Vec3 dy = up[i+1-a], dz = side[i+1-b];
                 var cross = dy.cross(dz);
                 double yz = dy.dot(dz);
-                for (int y = low.getY(); y <= high.getY(); y++) {
+                for (int y = low.getY(); y <= high.getY(); y += sy) {
                     var row = dc.add(du.scale(y+a-y0));
-                    for (int z = low.getZ(); z <= high.getZ(); z++) {
+                    for (int z = low.getZ(); z <= high.getZ(); z += sz) {
                         var dx = row.add(dv.scale(z+b-z0));
                         double det = dx.dot(cross);
                         minDet = Math.min(minDet, det);
                         double xx = dx.lengthSqr(), xy = dx.dot(dy), xz = dx.dot(dz);
                         // Sylvester's criterion on J^T J - m^2 I and M^2 I - J^T J.
                         // Strict bounds leave a margin at the exact limit.
-                        safe &= det > 0
-                                && positive(xx-MIN_SQUARED, 1-MIN_SQUARED, 1-MIN_SQUARED, xy, xz, yz)
-                                && positive(MAX_SQUARED-xx, MAX_SQUARED-1, MAX_SQUARED-1, -xy,-xz,-yz)
+                        valid &= det > guard
+                                && positive(xx-MIN_SQUARED-loss, 1-MIN_SQUARED, 1-MIN_SQUARED, xy, xz, yz,guard)
+                                && positive(MAX_SQUARED-xx, MAX_SQUARED-1, MAX_SQUARED-1, -xy,-xz,-yz,guard)
                                 // Strong monotonicity in a common frame implies injectivity on a convex box.
                                 && positive(ex.dot(dx), ey.dot(dy), ez.dot(dz), (ex.dot(dy)+ey.dot(dx))*.5,
-                                        (ex.dot(dz)+ez.dot(dx))*.5, (ey.dot(dz)+ez.dot(dy))*.5);
+                                        (ex.dot(dz)+ez.dot(dx))*.5, (ey.dot(dz)+ez.dot(dy))*.5,guard);
+                        if (corners && !valid) return false;
                     }
                 }
             }
         }
+        return valid;
     }
 
-    private static boolean positive(double x, double y, double z, double xy, double xz, double yz) {
+    private static boolean positive(double x, double y, double z, double xy, double xz, double yz, double guard) {
+        x -= guard;
+        y -= guard;
+        z -= guard;
         return x > 0 && x*y > xy*xy && x*y*z + 2*xy*xz*yz - x*yz*yz - y*xz*xz - z*xy*xy > 1e-12;
     }
 
