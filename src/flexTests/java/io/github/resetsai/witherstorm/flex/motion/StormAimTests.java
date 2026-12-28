@@ -1,0 +1,178 @@
+package io.github.resetsai.witherstorm.flex.motion;
+
+import static io.github.resetsai.witherstorm.flex.motion.StormScore.*;
+
+import java.nio.file.Path;
+import java.util.Locale;
+import org.joml.Intersectiond;
+import org.joml.Vector2d;
+import org.joml.Vector3d;
+
+/** Offline numerical tests with the authentic bind pose, motion score and every accepted eye. */
+public final class StormAimTests {
+    private static void require(boolean valid,String message) {
+        if (!valid) throw new AssertionError(message);
+    }
+
+    private static Vector3d onRay(StormFrame p,int i,double d) {
+        return p.eye(i).fma(d,p.forward(i));
+    }
+
+    private static void current(StormRig rig) {
+        int n=0;
+        double max=0;
+        for (int i=0;i<3;i++) for (int k=0;k<200;k+=3) {
+            var frame=rig.frame(sample(k,new Cue(Beat.MOVE,0,i,12,-8,-1,18)));
+            var h=frame.action().head(i);
+            for (double range:new double[]{.02,.5,25,48*32,300*64,1_000_000}) {
+                var p=onRay(frame,i,range);
+                var a=StormAim.solve(frame,i,p);
+                var actual=StormAim.measure(frame,i,p);
+                max=Math.max(max,Math.max(Math.abs(h.yaw()-a.yaw()),Math.abs(h.pitch()-a.pitch())));
+                require(a.reachable() && Math.abs(a.range()-range)<1e-8 && actual.within(1e-8)
+                        && Math.abs(actual.distance()-range)<1e-8,"pivot inversion");
+                n++;
+            }
+            require(!StormAim.solve(frame,i,frame.eye(i)).reachable(),"target in glass");
+            var rear=onRay(frame,i,-400);
+            require(!StormAim.solve(frame,i,rear).reachable() && !StormAim.measure(frame,i,rear).within(20),
+                    "behind plane");
+        }
+        require(max<1e-9,"offset error "+max);
+        System.out.printf("CURRENT inversions=%d maxAngle=%.4g%n",n,max);
+    }
+
+    private static void sweep(StormRig rig) {
+        int live=0,bright=0,plans=0;
+        double miss=0,angle=0,fixed=0;
+        for (int i=0;i<3;i++) for (int j=0;j<4;j++) {
+            double start=1007.375+j*81;
+            var old=new Cue(Beat.MOVE,start-72,i,14,-8,-1,891);
+            var prior=rig.frame(sample(start,old));
+            double range=new double[]{7,32*6,32*48,128*512}[j];
+            var pose=rig.frame(sample(start+85,new Cue(Beat.PULL,start,i,j%2==0?11:-13,j<2?7:-9,-1,82)));
+            var target=onRay(pose,i,range);
+            var plan=StormAim.plan(prior,i,target,start,821+j);
+            require(plan.reachable() && plan.head()==i,"failed reachable "+plan);
+            plans++;
+            for (int frame=0;frame<=duration(Beat.PULL)*2;frame++) {
+                double t=start+.5*frame;
+                var steer=StormAim.track(rig,t,plan.cue(),target);
+                var action=interrupt(t,old,steer);
+                var result=action.head(i);
+                if (frame<=64 || frame>=294) require(steer.equals(plan.cue()),"steering leaked");
+                for (int k=0;k<3;k++) if (k!=i) require(action.head(k).power()==0,"lead switched");
+                if (result.charge()<.92 && result.power()==0) continue;
+                var actual=rig.frame(action);
+                var m=StormAim.measure(actual,i,target);
+                var a=StormAim.solve(actual,i,target);
+                require(m.within(1e-7) && a.reachable() && Math.abs(m.power()-result.power())<1e-10,
+                        "lock failed "+plan+" frame="+frame+" "+m);
+                miss=Math.max(miss,m.miss());
+                angle=Math.max(angle,m.error());
+                bright++;
+                if (m.power()>0) {
+                    var still=rig.frame(interrupt(t,old,plan.cue()));
+                    var mf=StormAim.measure(still,i,target);
+                    fixed=Math.max(fixed,mf.miss());
+                    require(mf.miss()<=plan.maxMiss(),"invalid fixed-cue bound");
+                    live++;
+                }
+            }
+        }
+        require(live==12*119 && miss<1e-7,"power or lock");
+        System.out.printf("TRACK plans=%d bright=%d powering=%d miss=%.4g error=%.4g fixed=%.6f%n",
+                plans,bright,live,miss,angle,fixed);
+    }
+
+    private static void selection(StormRig rig) {
+        var standing=rig.frame(sample(812,idle()));
+        for (int i=0;i<3;i++) {
+            var pivot=rig.frame(sample(85,new Cue(Beat.PULL,0,i,0,0,-1,24)));
+            var target=onRay(pivot,i,32*64.);
+            var chosen=StormAim.plan(standing,-1,target,902,22);
+            require(chosen.reachable() && chosen.head()==i,"automatic head choice "+chosen);
+            var exact=rig.frame(sample(902+84,StormAim.track(rig,902+84,chosen.cue(),target)));
+            require(StormAim.measure(exact,i,target).within(1e-7),"auto aim failed");
+            System.out.printf("AUTO chosen=%d yaw=%.4f pitch=%.4f maxMiss=%.5f%n",
+                    chosen.head(),chosen.cue().yaw(),chosen.cue().pitch(),chosen.maxMiss());
+            var invalid=StormAim.plan(standing,i,new Vector3d(0,0,-1000),902,841);
+            require(!invalid.reachable() && !invalid.reason().isBlank(),"target behind");
+            require(!StormAim.plan(standing,i,pivot.eye(i),902,41).reachable(),"inside emitter envelope");
+            require(!StormAim.plan(standing,i,new Vector3d(0,3000,1200),902,41).reachable(),"pitch stop");
+        }
+        require(!StormAim.plan(standing,3,new Vector3d(),0,1).reachable(),"missing fourth head");
+        require(!StormAim.plan(standing,0,new Vector3d(Double.NaN,0,0),0,1).reachable(),"non-finite");
+        var neutral=new Vector3d(26,-421,1062);
+        var near=StormAim.plan(standing,1,neutral,0,9);
+        require(!near.reachable(),"middle branch switch at short range");
+        System.out.println("NEAR "+near.reason());
+    }
+
+    /** Test an integer world block surface. The actual eye segment must stop at a nearer wall. */
+    private static void surface(StormRig rig) {
+        var frame=rig.frame(sample(91,new Cue(Beat.SEARCH,0,2,12,-7,-1,13)));
+        for (int divisor:new int[]{1,24,32,128}) {
+            double x=(Math.floor(29./divisor)+.5)*divisor;
+            double y=(Math.floor(-421./divisor)+.5)*divisor;
+            double z=(Math.ceil(1051./divisor)+40)*divisor;
+            var target=new Vector3d(x,y,z);
+            var plan=StormAim.plan(frame,1,target,900,77);
+            require(plan.reachable(),"block surface "+plan);
+            double peak=0;
+            for (int j=69;j<=127;j++) {
+                var c=StormAim.track(rig,900+j,plan.cue(),target);
+                var actual=rig.frame(sample(900+j,c));
+                var f=actual.forward(1);
+                var start=actual.eye(1);
+                var min=new Vector3d(target).sub(.5*divisor,.5*divisor,0);
+                var max=new Vector3d(min).add(divisor,divisor,divisor);
+                var first=new Vector2d();
+                require(Intersectiond.intersectRayAab(start,f,min,max,first),"missed target block");
+                var surface=new Vector3d(start).fma(first.x,f);
+                peak=Math.max(peak,surface.distance(target)/divisor);
+                require(StormAim.measure(actual,1,target).power()>0,"window");
+                var wall=new Vector2d();
+                require(Intersectiond.intersectRayAab(start,f,min.sub(0,0,2*divisor),max.sub(0,0,2*divisor),wall)
+                        && wall.x>0 && wall.y<first.x,"first obstacle must win");
+            }
+            require(peak<1e-8,"block surface miss");
+            System.out.printf("SURFACE divisor=%d target=(%.1f,%.1f,%.1f) yaw=%.4f pitch=%.4f errorWorld=%.3g fixedWorld<=%.4f%n",
+                    divisor,x/divisor,y/divisor,z/divisor,plan.cue().yaw(),plan.cue().pitch(),peak,plan.maxMiss()/divisor);
+        }
+    }
+
+    private static void moving(StormRig rig) {
+        double max=0;
+        int n=0;
+        for (int i=0;i<3;i++) {
+            var ref=rig.frame(sample(91,new Cue(Beat.PULL,0,i,-8,3,-1,88)));
+            var target=onRay(ref,i,2560);
+            var fixed=StormAim.plan(rig.rest(),i,target,0,736);
+            require(fixed.reachable(),"moving target baseline");
+            for (int t=69;t<128;t++) {
+                var point=new Vector3d(target).add((t-95)*4,32*Math.sin(.1*t),18*Math.cos(.17*t));
+                var cue=StormAim.track(rig,t,fixed.cue(),point);
+                var actual=rig.frame(sample(t,cue));
+                var hit=StormAim.measure(actual,i,point);
+                max=Math.max(max,hit.miss());
+                require(hit.within(1e-8),"lost moving target");
+                var far=new Vector3d(point).add(0,5000,0);
+                var blocked=rig.frame(sample(t,StormAim.track(rig,t,cue,far)));
+                require(!StormAim.measure(blocked,i,far).within(.1),"unreachable target accepted");
+                n++;
+            }
+        }
+        System.out.printf("MOVING samples=%d miss=%.4g%n",n,max);
+    }
+
+    public static void main(String[] args) throws Exception {
+        Locale.setDefault(Locale.ROOT);
+        var rig=new StormRig(StormDesign.from(Path.of(args[0])));
+        current(rig);
+        sweep(rig);
+        selection(rig);
+        surface(rig);
+        moving(rig);
+    }
+}
