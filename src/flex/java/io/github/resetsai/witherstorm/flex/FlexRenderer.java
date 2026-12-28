@@ -101,12 +101,13 @@ public final class FlexRenderer {
     }
 
     private record Texel(Vec3 p, float u, float v) {}
-    private record Corner(int index, float u, float v) {}
-    private record Tri(Corner a, Corner b, Corner c, int color, int light, BlockPos source) {}
+    private record Corner(int index, float u, float v, int color, int block, int sky) {}
+    private record Tri(Corner a, Corner b, Corner c, BlockPos source) {}
 
     /** Geometry topology and texture coordinates are reused until a block changes. */
     private static final class Mesh {
         final CellGrid cells;
+        final FlexLighting lighting;
         final List<Tri> faces = new ArrayList<>(), chests = new ArrayList<>();
         private final Map<Vec3,Integer> ids = new HashMap<>();
         private final List<Vec3> local = new ArrayList<>();
@@ -114,6 +115,7 @@ public final class FlexRenderer {
 
         Mesh(Minecraft mc, CellGrid cells) {
             this.cells = cells;
+            lighting = new FlexLighting(cells);
             RandomSource random = RandomSource.create();
             for (var cell : cells.occupied()) {
                 var state = cell.state();
@@ -226,13 +228,16 @@ public final class FlexRenderer {
             if (det < 1e-14) return;
             var dualU = v.cross(normal).scale(1/det);
             var dualV = normal.cross(u).scale(1/det);
+            var face = Direction.getNearest(normal.x,normal.y,normal.z);
             for (var t : Facet.cut(List.of(q[0].p,q[1].p,q[2].p,q[3].p))) {
-                destination.add(new Tri(corner(t.a(),q,dualU,dualV),corner(t.b(),q,dualU,dualV),
-                        corner(t.c(),q,dualU,dualV),tint,light,owner));
+                destination.add(new Tri(corner(t.a(),q,dualU,dualV,owner,face,tint,light),
+                        corner(t.b(),q,dualU,dualV,owner,face,tint,light),
+                        corner(t.c(),q,dualU,dualV,owner,face,tint,light),owner));
             }
         }
 
-        private Corner corner(Vec3 point, Texel[] q, Vec3 u, Vec3 v) {
+        private Corner corner(Vec3 point, Texel[] q, Vec3 u, Vec3 v, BlockPos owner, Direction face, int tint, int light) {
+            var sample = lighting.sample(owner,face,point);
             int index = ids.computeIfAbsent(point, p -> {
                 local.add(p);
                 return local.size()-1;
@@ -240,7 +245,8 @@ public final class FlexRenderer {
             var d = point.subtract(q[0].p);
             double x = u.dot(d), y = v.dot(d);
             return new Corner(index, (float) (q[0].u + x*(q[1].u-q[0].u) + y*(q[3].u-q[0].u)),
-                    (float) (q[0].v + x*(q[1].v-q[0].v) + y*(q[3].v-q[0].v)));
+                    (float) (q[0].v + x*(q[1].v-q[0].v) + y*(q[3].v-q[0].v)), sample.shade(tint),
+                    Math.max(light,sample.block()),sample.sky());
         }
 
         void prepare(Lattice map, Vec3 eye) {
@@ -255,23 +261,23 @@ public final class FlexRenderer {
                 var b = world[tri.b.index];
                 var c = world[tri.c.index];
                 if (last != tri.source) {
-                    int ambient = LevelRenderer.getLightColor(mc.level, BlockPos.containing(a.add(eye)));
-                    light = LightTexture.pack(Math.max(tri.light, LightTexture.block(ambient)),LightTexture.sky(ambient));
+                    light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(a.add(eye)));
                     last = tri.source;
                 }
                 var normal = b.subtract(a).cross(c.subtract(a)).normalize();
-                vertex(matrix, out, a, tri.a, tri.color, light, normal);
-                vertex(matrix, out, b, tri.b, tri.color, light, normal);
-                vertex(matrix, out, c, tri.c, tri.color, light, normal);
+                vertex(matrix, out, a, tri.a, light, normal);
+                vertex(matrix, out, b, tri.b, light, normal);
+                vertex(matrix, out, c, tri.c, light, normal);
                 // Entity render types use QUADS. A repeated last vertex emits one real triangle.
-                vertex(matrix, out, c, tri.c, tri.color, light, normal);
+                vertex(matrix, out, c, tri.c, light, normal);
             }
         }
     }
 
-    private static void vertex(PoseStack.Pose pose, VertexConsumer out, Vec3 p, Corner uv, int tint, int light, Vec3 normal) {
+    private static void vertex(PoseStack.Pose pose, VertexConsumer out, Vec3 p, Corner uv, int ambient, Vec3 normal) {
+        int light = LightTexture.pack(Math.max(uv.block,LightTexture.block(ambient)),Math.min(uv.sky,LightTexture.sky(ambient)));
         out.addVertex(pose, (float)p.x, (float)p.y, (float)p.z)
-                .setColor(tint | 0xFF000000).setUv(uv.u, uv.v).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setColor(uv.color | 0xFF000000).setUv(uv.u, uv.v).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light).setNormal(pose, (float)normal.x, (float)normal.y, (float)normal.z);
     }
 }

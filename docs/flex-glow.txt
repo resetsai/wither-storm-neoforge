@@ -1,0 +1,353 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule announceAdvancements false
+/time set 10000
+/weather clear
+origin 80 118 160
+cam 34 19 39 21 1 3
+wait 60
+/flex arm 80 118 160
+wait 105
+fov 43
+wait 8
+shot glowrest
+/time set 13750
+wait 45
+shot glownight
+/time set 5200
+wait 45
+audit
+cam 38 25 -15 13 3 -12
+fov 54
+/flex bend 112
+wait 320
+/flex pitch 9
+wait 72
+shot glowbend
+/time set 14010
+wait 40
+shot glowmoon
+/time set 3500
+wait 38
+audit
+wait 24
+/flex extend 12
+wait 73
+cam 45 32 -21 19 2 -8
+fov 60
+wait 103
+audit
+wait 83
+cam 35 23 38 22 2 -3
+fov 44
+wait 113
+shot bloomstretch
+audit
+wait 12
+/flex extend 0
+wait 65
+audit
+cam 46.7 5 -0.5 42.6 1.5 3.4
+fov 34
+wait 23
+shot bloombite
+/summon minecraft:item 122.5 119.85 163.37 {Item:{id:"minecraft:emerald",count:5},Motion:[0.0d,0.0d,0.116d],PickupDelay:40}
+wait 36
+/flex grip
+wait 22
+shot bloomhold
+cam 51 9 -3.2 42 3.75 3
+fov 49
+wait 15
+/flex pitch 19
+wait 31
+shot bloomraise
+cam 46.5 12 0 41.5 7.9 3.7
+fov 36
+wait 14
+shot bloomraised
+wait 9
+/flex drop
+wait 42
+audit
+/flex pitch 0
+wait 78
+audit
+/gamerule sendCommandFeedback false
+/gamerule keepInventory true
+/time set 6600
+feet 122.5 119.12 163 90 12
+/gamemode survival
+hud on
+fov 77
+wait 24
+trace on
+audit
+/flex sway 6
+wait 27
+shot glowwalktip
+track 2 1.8 3
+walkWest 113.8 130
+audit
+shot glowwalkthin
+track 2 1.8 3
+walkWest 104 130
+audit
+shot glowwalkrib
+track 2 1.8 3
+walkWest 94 130
+audit
+shot glowwalkmid
+track 2 1.8 3
+walkWest 83 145
+audit
+shot glowwalkroot
+trace off
+/flex sway 0
+wait 22
+audit
+trace on
+/flex sway 10
+track 0.6 6 3
+wait 5
+walkWest 80.86 96
+audit
+track 30.5 2 3
+wait 15
+shot glowwalkladder
+audit
+trace off
+/flex bend 70
+wait 210
+shot glowwalkroof
+audit
+/flex bend 0
+wait 215
+track off
+/clear @s
+/item replace entity @s hotbar.0 with chest 2
+/item replace entity @s hotbar.1 with oak_door 1
+/item replace entity @s hotbar.2 with sticky_piston
+/item replace entity @s hotbar.3 with stone 4
+/item replace entity @s hotbar.4 with lever
+/item replace entity @s hotbar.5 with diamond_axe
+/item replace entity @s hotbar.6 with diamond_pickaxe
+feet 84.0 119.07 162.47 0 32
+fov 82
+select 0
+track 3.5 1 3.66
+wait 16
+shot realpairbefore
+audit
+use
+wait 15
+shot realpairone
+track 4.5 1 3.66
+wait 16
+audit
+use
+wait 20
+shot realpairboth
+inspect 84 119 163
+audit
+track 4.5 1.6 3.4
+select 7
+/flex sway 8
+wait 31
+use
+wait 18
+shot realpairopen
+audit
+/execute in witherstorm:workshop run item replace block 15 111 3 container.0 with diamond 3
+/execute in witherstorm:workshop run item replace block 16 111 3 container.0 with gold_ingot 5
+wait 20
+shot realpairload
+take
+wait 10
+take
+wait 17
+shot realpairempty
+audit
+inspect 84 119 163
+close
+wait 10
+select 1
+track 7.45 1 2.5
+wait 21
+shot realdooraim
+audit
+use
+wait 14
+track 7.1 1.5 2.50
+wait 14
+shot realdoorclosed
+audit
+select 7
+use
+wait 15
+shot realdooropen
+audit
+inspect 87 119 162
+select 0
+track 7.1 1.5 2.50
+wait 14
+use
+wait 16
+shot realdooractive
+audit
+track 7.5 2.32 2.05
+wait 16
+shot realdoorupper
+audit
+use
+wait 14
+track 7.1 2.36 2.50
+wait 14
+shot realdoorclose
+audit
+select 5
+dig on
+wait 52
+dig off
+wait 12
+shot realdoorgone
+audit
+/flex sway 0
+wait 50
+track off
+inspect 87 119 162
+feet 89.66 119.07 162.5 90 12
+wait 14
+select 2
+track 6.55 1 2.47
+wait 17
+shot realpistonaim
+audit
+use
+wait 15
+shot realpiston
+select 3
+track 7.45 1 2.48
+wait 13
+audit
+use
+wait 13
+shot realpayload
+select 4
+track 6.55 2 2.50
+wait 13
+audit
+use
+wait 18
+track 6.52 2.17 2.48
+select 1
+wait 12
+shot realhandle
+audit
+inspect 89 119 162
+/gamerule sendCommandFeedback true
+/flex sway 9
+wait 23
+use
+wait 21
+shot realextended
+audit
+/execute in witherstorm:workshop if block 20 111 2 minecraft:stone if block 18 111 2 minecraft:sticky_piston[extended=true] in minecraft:overworld run flex status
+wait 23
+use
+wait 17
+shot realpulled
+audit
+/execute in witherstorm:workshop if block 19 111 2 minecraft:stone if block 20 111 2 minecraft:air if block 18 111 2 minecraft:sticky_piston[extended=false] in minecraft:overworld run flex status
+/flex sway 0
+wait 40
+/gamerule sendCommandFeedback false
+feet 87.6 119.06 163.53 180 33
+fov 94
+track 7.5 1.5 2.5
+wait 20
+shot realstroke
+audit
+/item replace entity @s hotbar.4 with lever
+feet 85.48 119.06 163.51 180 56
+select 4
+track 5.5 1 2.45
+wait 14
+audit
+use
+wait 12
+select 1
+track 5.5 1.16 2.52
+wait 12
+shot realgroundlever
+audit
+use
+wait 20
+track 6.7 1.52 2.49
+wait 12
+shot realup
+audit
+track 5.5 1.16 2.52
+wait 12
+use
+wait 20
+track 6.7 1.52 2.49
+wait 14
+shot realdown
+audit
+/gamerule sendCommandFeedback true
+/execute in witherstorm:workshop if block 19 111 2 minecraft:stone if block 20 111 2 minecraft:air if block 18 111 2 minecraft:sticky_piston[extended=false] in minecraft:overworld run flex status
+/flex sway 8
+track 5.5 1.16 2.52
+wait 24
+use
+wait 16
+/execute in witherstorm:workshop if block 20 111 2 minecraft:stone if block 18 111 2 minecraft:sticky_piston[extended=true] in minecraft:overworld run flex status
+track 7.5 1.4 2.5
+wait 18
+audit
+track off
+feet 87.50 119.07 163.62 180 38
+track 7.5 1.54 2.5
+wait 62
+hud off
+wait 6
+shot activestroke
+audit
+hud on
+track 5.5 1.16 2.52
+wait 14
+audit
+use
+wait 17
+/execute in witherstorm:workshop if block 19 111 2 minecraft:stone if block 20 111 2 minecraft:air if block 18 111 2 minecraft:sticky_piston[extended=false] in minecraft:overworld run flex status
+track 7.5 1.54 2.5
+wait 20
+hud off
+wait 5
+shot inactivestroke
+audit
+hud on
+track off
+feet 85.48 119.06 163.51 180 56
+track 5.5 1.16 2.52
+wait 16
+audit
+use
+wait 16
+/execute in witherstorm:workshop if block 19 111 2 minecraft:stone if block 20 111 2 minecraft:air if block 18 111 2 minecraft:sticky_piston[extended=false] in minecraft:overworld run flex status
+track off
+feet 87.50 119.07 163.62 180 38
+track 7.5 1.54 2.5
+wait 26
+hud off
+wait 6
+shot retractedstroke
+audit
+hud on
+track off
+/flex sway 0
+wait 46
+inspect 87 119 163
+quit

@@ -1,0 +1,297 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · 集成服 · 第二版长臂修复后复测、搭建双箱、橡木门和黏性活塞
+[showcase] 10 /flex arm 80 118 160
+FLEX_INSTALL id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee dim=witherstorm:workshop origin=12, 110, 0
+FLEX_WAKE id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=0 tickets=4 wait=36 mass=514/307/168
+[showcase] 14 shot glowrest
+[showcase] 17 shot glownight
+FLEX_AUDIT step=1 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=200 angle=-0.0 player=Dev feet=(114.0, 135.37999999523163, 199.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=1 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v200 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249638329, 118.49813446514845, 163.0) growth=历史附着 0 格，禁生长 0 格
+[showcase] 23 /flex bend 112
+[showcase] 25 /flex pitch 9
+[showcase] 27 shot glowbend
+[showcase] 30 shot glowmoon
+FLEX_AUDIT step=2 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=714 angle=112.36381331508233 player=Dev feet=(118.0, 141.37999999523163, 145.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=2 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v714 · 运行 · 4 张票 · 实测偏航 112.36° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(100.79472010850249, 121.53451371860989, 132.18929254674222) growth=历史附着 0 格，禁生长 0 格
+[showcase] 35 /flex extend 12
+FLEX_AUDIT step=3 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1208 angle=42.81418261100009 player=Dev feet=(125.0, 148.37999999523163, 139.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=3 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v1208 · 运行 · 4 张票 · 实测偏航 42.81° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(120.01882941648766, 118.45945924197979, 147.31353419502426) growth=历史附着 0 格，禁生长 0 格
+[showcase] 45 shot bloomstretch
+FLEX_AUDIT step=4 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1422 angle=3.542621949551985E-5 player=Dev feet=(115.0, 139.37999999523163, 198.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=4 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v1422 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 112.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(129.28000248959214, 118.4978771982303, 162.9999856772426) growth=历史附着 0 格，禁生长 0 格
+[showcase] 48 /flex extend 0
+FLEX_AUDIT step=5 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1509 angle=3.542622600929666E-5 player=Dev feet=(115.0, 139.37999999523163, 198.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=5 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v1509 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 空闲 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.0000024960361, 118.49813553539086, 162.99998737617884) growth=历史附着 0 格，禁生长 0 格
+[showcase] 54 shot bloombite
+[showcase] 55 /summon minecraft:item 122.5 119.85 163.37 {Item:{id:"minecraft:emerald",count:5},Motion:[0.0d,0.0d,0.116d],PickupDelay:40}
+[showcase] 57 /flex grip
+FLEX_GRIP item=7aa94256-8bc9-4ace-b293-45ba07189164 count=5 contacts=BlockPos{x=42, y=0, z=3}+BlockPos{x=42, y=1, z=4} pos=(122.5, 118.99823887313144, 163.87498821025292) load=0.12
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1591 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887319448
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1592 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887319448
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1593 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1594 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1595 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1596 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1597 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1598 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887319448
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1600 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887328763
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1601 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1603 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1604 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1606 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887319448
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1607 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887319448
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1608 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887319448
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1609 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1614 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1615 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1616 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+[showcase] 59 shot bloomhold
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1617 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1619 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1621 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1623 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1624 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1627 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887319448
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1632 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1634 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1636 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1638 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1639 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1641 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887319448
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1644 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+[showcase] 63 /flex pitch 19
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1645 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327423
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1647 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=118.99823887327422
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1649 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=119.26380203553151
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1651 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=119.51517452121219
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1652 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=119.64121268736665
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1657 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=120.27055404585047
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1658 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=120.39628041670889
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1659 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=120.52195862842038
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1662 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=120.89867595197248
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1663 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=121.02412616961561
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1664 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=121.14952222991026
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1666 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=121.40011082787454
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1667 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=121.52529557035592
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1669 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=121.77543760415516
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1670 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=121.9004033546815
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1671 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=122.02527929135303
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1672 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=122.15008669853763
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1674 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=122.39945373804458
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1675 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=122.52400345397074
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1676 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=122.64846726384874
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1678 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=122.89710553197492
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1679 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=123.02127943367027
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1680 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=123.14535879345476
+[showcase] 65 shot bloomraise
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1682 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=123.39321695039746
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1684 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=123.64066594463446
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1685 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=123.76421768582532
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1686 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=123.88766847811829
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1688 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=124.13419281928147
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1689 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=124.2573003213886
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1690 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=124.38027532198686
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1691 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=124.50312510206464
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1692 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=124.62583475239732
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1693 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=124.74845167947937
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1694 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=124.87092480761206
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1695 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=124.99327779213375
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1696 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.11548133423983
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1700 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.60294913523866
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1701 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.72446459883868
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1702 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.75154003499765
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1703 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74714968311163
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1704 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74711134891385
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1706 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726171133318
+[showcase] 69 shot bloomraised
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1708 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726207202818
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1709 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726207633883
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1710 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726205816772
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1711 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726205574612
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1712 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726205708848
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1714 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726205619628
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1715 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726205704674
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1716 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726205629948
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1718 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726205684316
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1719 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.7472620563558
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1720 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.7472620564357
+[showcase] 71 /flex drop
+FLEX_DROP item=7aa94256-8bc9-4ace-b293-45ba07189164 reason=主动释放 pos=(121.569863823036, 125.7472620564265, 163.87498174233684) velocity=(1.071498445526231E-11, -2.9739055662503233E-10, 2.2043025182938436E-9) load=0.03999999941442776
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1721 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.74726205672388
+FLEX_CLIENT_GRIP id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1722 item=7aa94256-8bc9-4ace-b293-45ba07189164 match=true count=5 gap=0.0 contact=true y=125.7472620564265
+FLEX_AUDIT step=6 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1770 angle=6.087420311812632E-5 player=Dev feet=(126.5, 128.37999999523163, 160.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=6 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v1770 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.1983742080282, 125.72707670378342, 162.99998273427494) growth=历史附着 0 格，禁生长 0 格
+[showcase] 74 /flex pitch 0
+FLEX_AUDIT step=7 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1857 angle=3.5426226010145016E-5 player=Dev feet=(126.5, 128.37999999523163, 160.0) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=7 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v1857 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.99999486665364, 118.49812815357298, 162.99998737618012) growth=历史附着 0 格，禁生长 0 格
+FLEX_AUDIT step=8 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=1918 angle=3.5426226010145016E-5 player=Dev feet=(122.5, 118.99824251918243, 163.0) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=8 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v1918 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.99999486665364, 118.49812815357298, 162.99998737618012) growth=历史附着 0 格，禁生长 0 格
+[showcase] 87 /flex sway 6
+[showcase] 89 shot glowwalktip
+FLEX_AUDIT step=9 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=2010 angle=0.3525109948923833 player=Dev feet=(113.45194943963807, 118.99876939573254, 162.47681014713694) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=9 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v2010 · 运行 · 4 张票 · 实测偏航 0.35° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.99972153439404, 118.49812710977153, 162.86611562135934) growth=历史附着 0 格，禁生长 0 格
+[showcase] 93 shot glowwalkthin
+FLEX_AUDIT step=10 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=2076 angle=-4.664147204250088 player=Dev feet=(103.53584569610291, 118.99919531588604, 163.55202936747304) ground=false wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=10 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v2076 · 运行 · 4 张票 · 实测偏航 -4.66° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.95145781340848, 118.49760917791771, 164.7890031018053) growth=历史附着 0 格，禁生长 0 格
+[showcase] 97 shot glowwalkrib
+FLEX_AUDIT step=11 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=2141 angle=5.896605184709385 player=Dev feet=(93.61903285022139, 118.99971477171037, 162.71693817841222) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=11 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v2141 · 运行 · 4 张票 · 实测偏航 5.90° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.9223578162793, 118.4973299028122, 160.7375516421248) growth=历史附着 0 格，禁生长 0 格
+[showcase] 101 shot glowwalkmid
+FLEX_AUDIT step=12 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=2210 angle=-3.669570303237723 player=Dev feet=(82.61839679775032, 119.00025103002254, 162.95542073019035) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=1, 0, 3
+FLEX_STATE step=12 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v2210 · 运行 · 4 张票 · 实测偏航 -3.67° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.96989228632839, 118.49782124253197, 164.40972416193387) growth=历史附着 0 格，禁生长 0 格
+[showcase] 105 shot glowwalkroot
+[showcase] 107 /flex sway 0
+FLEX_AUDIT step=13 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=2251 angle=-1.7094522964531278E-8 player=Dev feet=(82.61824601008522, 119.00018256881135, 162.95084708519948) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=1, 0, 3
+FLEX_STATE step=13 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v2251 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.9999948666561, 118.49812815317274, 163.00000001393013) growth=历史附着 0 格，禁生长 0 格
+[showcase] 111 /flex sway 10
+FLEX_AUDIT step=14 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=2345 angle=8.313360565068114 player=Dev feet=(80.53116640910923, 125.00039454006539, 162.9957595960472) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=0, 6, 2
+FLEX_STATE step=14 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v2345 · 运行 · 4 张票 · 实测偏航 8.31° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.84567478602666, 118.49654377511959, 159.81209959251314) growth=历史附着 0 格，禁生长 0 格
+[showcase] 118 shot glowwalkladder
+FLEX_AUDIT step=15 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=2372 angle=9.374818137993277 player=Dev feet=(80.53117320769506, 125.00042557296402, 162.9941952142185) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=miss
+FLEX_STATE step=15 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v2372 · 运行 · 4 张票 · 实测偏航 9.37° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.80399852812866, 118.49611225823888, 159.40914692379127) growth=历史附着 0 格，禁生长 0 格
+[showcase] 121 /flex bend 70
+[showcase] 123 shot glowwalkroof
+FLEX_AUDIT step=16 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=2600 angle=69.99988054084997 player=Dev feet=(80.53106173983936, 125.0011801983199, 162.97032900972522) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=3, 7, 1
+FLEX_STATE step=16 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v2600 · 运行 · 4 张票 · 实测偏航 70.00° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(113.84253891769582, 118.40949853914037, 139.30335020338518) growth=历史附着 0 格，禁生长 0 格
+[showcase] 125 /flex bend 0
+[showcase] 141 shot realpairbefore
+FLEX_AUDIT step=17 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=3199 angle=2.4906002790426607E-5 player=Dev feet=(84.0000002302076, 119.00013068901909, 162.4699985668872) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=3, 0, 3
+FLEX_STATE step=17 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v3199 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 质量 989，承重格 965，根部质量 989，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249602633, 118.4981355357244, 162.99997072685707) growth=历史附着 0 格，禁生长 0 格
+FLEX_PLACE v=3203 local=3, 1, 3 item=Block{minecraft:chest}[facing=north,type=single,waterlogged=false] remaining=1
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=3203 tickets=4 wait=36 mass=515/307/168
+[showcase] 145 shot realpairone
+FLEX_AUDIT step=18 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=3248 angle=-0.0 player=Dev feet=(84.00000051211342, 119.00012259186397, 162.46999638805877) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 0, 3
+FLEX_STATE step=18 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v3248 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 990，承重格 965，根部质量 990，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249626211, 118.49813240293945, 163.0) growth=历史附着 0 格，禁生长 1 格
+FLEX_PLACE v=3251 local=4, 1, 3 item=Block{minecraft:chest}[facing=north,type=right,waterlogged=false] remaining=0
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=3251 tickets=4 wait=36 mass=516/307/168
+[showcase] 151 shot realpairboth
+[showcase] INSPECT at=(84.00000046348262, 119.00012228777531, 162.46999638805877) pos=84, 119, 163 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 1=1 minecraft:oak_door/0 2=1 minecraft:sticky_piston/0 3=4 minecraft:stone/0 4=1 minecraft:lever/0 5=1 minecraft:diamond_axe/0 6=1 minecraft:diamond_pickaxe/0
+FLEX_AUDIT step=19 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=3284 angle=-0.0 player=Dev feet=(84.00000052811161, 119.00012275008581, 162.46999638805877) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=false aim=4, 1, 3
+FLEX_STATE step=19 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v3284 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 991，承重格 965，根部质量 991，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249656266, 118.49813807149624, 163.0) growth=历史附着 0 格，禁生长 2 格
+[showcase] 156 /flex sway 8
+FLEX_OPEN v=3332 local=4, 1, 3 menu=OptionalInt[1] slots=54
+[showcase] 160 shot realpairopen
+FLEX_AUDIT step=20 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=3359 angle=-7.719090172819478 player=Dev feet=(84.006358823533, 119.00046210536419, 162.49427757966114) ground=true wall=0 cargo=0 chest=0 diamonds=0 bricks=0 menu=true aim=4, 1, 3
+FLEX_STATE step=20 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v3359 · 运行 · 4 张票 · 实测偏航 -7.72° · 长度 100.0% · 质量 991，承重格 965，根部质量 991，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.86698541200397, 118.49678118416752, 165.95999563556651) growth=历史附着 0 格，禁生长 2 格
+[showcase] 162 /execute in witherstorm:workshop run item replace block 15 111 3 container.0 with diamond 3
+[showcase] 163 /execute in witherstorm:workshop run item replace block 16 111 3 container.0 with gold_ingot 5
+[showcase] 165 shot realpairload
+[showcase] 170 shot realpairempty
+FLEX_AUDIT step=21 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=3782 angle=3.1291804901840417 player=Dev feet=(83.99747478301894, 119.00008360311828, 162.46146994881042) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=true aim=4, 1, 3
+FLEX_STATE step=21 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v3782 · 运行 · 4 张票 · 实测偏航 3.13° · 长度 100.0% · 质量 991，承重格 965，根部质量 991，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.97808560460005, 118.49791344693641, 161.79694987640983) growth=历史附着 0 格，禁生长 2 格
+[showcase] INSPECT at=(83.99661573003783, 119.00006868863791, 162.45819797589672) pos=84, 119, 163 state=Block{minecraft:air} menu=io.github.resetsai.witherstorm.flex.FlexMenus$1 inv= 1=1 minecraft:oak_door/0 2=1 minecraft:sticky_piston/0 3=4 minecraft:stone/0 4=1 minecraft:lever/0 5=1 minecraft:diamond_axe/0 6=1 minecraft:diamond_pickaxe/0 7=3 minecraft:diamond/0 8=5 minecraft:gold_ingot/0
+[showcase] 178 shot realdooraim
+FLEX_AUDIT step=22 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=3839 angle=5.422534540092255 player=Dev feet=(83.99529122127943, 119.00004572806863, 162.45151630923678) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 0, 2
+FLEX_STATE step=22 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v3839 · 运行 · 4 张票 · 实测偏航 5.42° · 长度 100.0% · 质量 991，承重格 965，根部质量 991，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.93441039590176, 118.49746154833133, 160.9208512865271) growth=历史附着 0 格，禁生长 2 格
+FLEX_PLACE v=3843 local=7, 1, 2 item=Block{minecraft:oak_door}[facing=east,half=lower,hinge=left,open=false,powered=false] remaining=0
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=3843 tickets=4 wait=36 mass=518/307/168
+[showcase] 184 shot realdoorclosed
+FLEX_AUDIT step=23 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=3885 angle=-6.090329270188545 player=Dev feet=(84.00497549337767, 119.0003843363777, 162.48843218282562) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 1, 2
+FLEX_STATE step=23 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v3885 · 运行 · 4 张票 · 实测偏航 -6.09° · 长度 100.0% · 质量 993，承重格 965，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.91712720341998, 118.49730261530753, 165.33758560139083) growth=历史附着 0 格，禁生长 4 格
+[showcase] 189 shot realdooropen
+FLEX_AUDIT step=24 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=3916 angle=-7.431363231706627 player=Dev feet=(84.00612301042293, 119.00045199942345, 162.494059072444) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 1, 2
+FLEX_STATE step=24 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v3916 · 运行 · 4 张票 · 实测偏航 -7.43° · 长度 100.0% · 质量 993，承重格 965，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.87678156003389, 118.49687674494196, 165.84876695497118) growth=历史附着 0 格，禁生长 4 格
+[showcase] INSPECT at=(84.00593268225353, 119.00044161630906, 162.49338697457983) pos=87, 119, 162 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 2=1 minecraft:sticky_piston/0 3=4 minecraft:stone/0 4=1 minecraft:lever/0 5=1 minecraft:diamond_axe/0 6=1 minecraft:diamond_pickaxe/0 7=3 minecraft:diamond/0 8=5 minecraft:gold_ingot/0
+FLEX_DOOR v=4024 local=7, 1, 2 open=true
+[showcase] 197 shot realdooractive
+FLEX_AUDIT step=25 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=4049 angle=-2.532321848644399 player=Dev feet=(84.00199368867698, 119.00022445376257, 162.4765845470865) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=miss
+FLEX_STATE step=25 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v4049 · 运行 · 4 张票 · 实测偏航 -2.53° · 长度 100.0% · 质量 993，承重格 965，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.98564033069984, 118.49800030103162, 163.97404895433684) growth=历史附着 0 格，禁生长 4 格
+[showcase] 201 shot realdoorupper
+FLEX_AUDIT step=26 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=4078 angle=-7.7828736473547835 player=Dev feet=(84.00641454047704, 119.00046566847402, 162.4945381533123) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 2, 2
+FLEX_STATE step=26 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v4078 · 运行 · 4 张票 · 实测偏航 -7.78° · 长度 100.0% · 质量 993，承重格 965，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.86478377540426, 118.49676961315821, 165.98430978129153) growth=历史附着 0 格，禁生长 4 格
+FLEX_DOOR v=4081 local=7, 2, 2 open=false
+[showcase] 207 shot realdoorclose
+FLEX_AUDIT step=27 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=4124 angle=-1.5465356195843472 player=Dev feet=(84.00165525865022, 119.00021683278399, 162.4773737629336) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 2, 2
+FLEX_STATE step=27 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v4124 · 运行 · 4 张票 · 实测偏航 -1.55° · 长度 100.0% · 质量 993，承重格 965，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.99468372835105, 118.49809279925506, 163.59189244524404) growth=历史附着 0 格，禁生长 4 格
+FLEX_BREAK v=4146 local=7, 2, 2 material=Block{minecraft:oak_door}[facing=east,half=upper,hinge=left,open=false,powered=false] drops=1 damage=1
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=4146 tickets=4 wait=36 mass=516/307/168
+[showcase] 214 shot realdoorgone
+FLEX_AUDIT step=28 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=4209 angle=2.8266238521466307 player=Dev feet=(83.99770755087098, 119.00008557924977, 162.4603103315363) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=miss
+FLEX_STATE step=28 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v4209 · 运行 · 4 张票 · 实测偏航 2.83° · 长度 100.0% · 质量 991，承重格 965，根部质量 991，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.98219844508738, 118.49794907318419, 161.91669656456995) growth=历史附着 0 格，禁生长 4 格
+[showcase] 216 /flex sway 0
+[showcase] INSPECT at=(84.00000043515531, 119.00012265360128, 162.46999640998328) pos=87, 119, 162 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 2=1 minecraft:sticky_piston/0 3=4 minecraft:stone/0 4=1 minecraft:lever/0 5=1 minecraft:diamond_axe/1 6=1 minecraft:diamond_pickaxe/0 7=3 minecraft:diamond/0 8=5 minecraft:gold_ingot/0
+[showcase] 225 shot realpistonaim
+FLEX_AUDIT step=29 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=4486 angle=5.1746688391837564E-36 player=Dev feet=(89.66000004923944, 118.999879758428, 162.5) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=6, 0, 2
+FLEX_STATE step=29 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v4486 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 质量 991，承重格 965，根部质量 991，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249650255, 118.49813692652124, 163.0) growth=历史附着 0 格，禁生长 4 格
+FLEX_PLACE v=4490 local=6, 1, 2 item=Block{minecraft:sticky_piston}[extended=false,facing=east] remaining=0
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=4490 tickets=4 wait=36 mass=517/307/168
+[showcase] 229 shot realpiston
+FLEX_AUDIT step=30 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=4536 angle=-0.0 player=Dev feet=(89.65999998446844, 118.99988000815611, 162.50000000000003) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 0, 2
+FLEX_STATE step=30 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v4536 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 992，承重格 965，根部质量 992，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249634957, 118.49813454499723, 163.0) growth=历史附着 0 格，禁生长 5 格
+FLEX_PLACE v=4540 local=7, 1, 2 item=Block{minecraft:stone} remaining=3
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=4540 tickets=4 wait=36 mass=518/307/168
+[showcase] 236 shot realpayload
+FLEX_AUDIT step=31 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=4583 angle=-0.0 player=Dev feet=(89.66000001054994, 118.99987991292464, 162.50000000000003) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=6, 1, 2
+FLEX_STATE step=31 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v4583 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249634836, 118.4981341413247, 163.0) growth=历史附着 0 格，禁生长 5 格
+FLEX_PLACE v=4588 local=6, 2, 2 item=Block{minecraft:lever}[face=floor,facing=west,powered=false] remaining=0
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=4588 tickets=4 wait=36 mass=519/307/168
+[showcase] 246 shot realhandle
+FLEX_AUDIT step=32 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=4636 angle=-0.0 player=Dev feet=(89.66000000424886, 118.9998799416511, 162.50000000000003) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=6, 2, 2
+FLEX_STATE step=32 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v4636 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 994，承重格 966，根部质量 994，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249673134, 118.49814193607865, 163.0) growth=历史附着 0 格，禁生长 6 格
+[showcase] INSPECT at=(89.66000003013502, 118.99987983455856, 162.50000000000003) pos=89, 119, 162 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 3=3 minecraft:stone/0 5=1 minecraft:diamond_axe/1 6=1 minecraft:diamond_pickaxe/0 7=3 minecraft:diamond/0 8=5 minecraft:gold_ingot/0
+[showcase] 250 /flex sway 9
+[System] [CHAT] e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v4961 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 994，承重格 966，根部质量 994，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+FLEX_SWITCH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee version=4988 at=6, 2, 2 ok=true
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=4988 tickets=4 wait=36 mass=518/307/168
+[showcase] 254 shot realextended
+FLEX_AUDIT step=33 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=5018 angle=-8.815560745894093 player=Dev feet=(89.67451773197908, 119.00019516337461, 162.66507281385108) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=miss
+FLEX_STATE step=33 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v5018 · 运行 · 4 张票 · 实测偏航 -8.82° · 长度 100.0% · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.82663374004494, 118.49636124188103, 166.377858935113) growth=历史附着 0 格，禁生长 6 格
+[showcase] 256 /execute in witherstorm:workshop if block 20 111 2 minecraft:stone if block 18 111 2 minecraft:sticky_piston[extended=true] in minecraft:overworld run flex status
+[showcase] 260 shot realpulled
+FLEX_AUDIT step=34 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=5077 angle=5.779502536450655 player=Dev feet=(89.64895793321098, 118.999787031863, 162.39704453221972) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=miss
+FLEX_STATE step=34 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v5077 · 运行 · 4 张票 · 实测偏航 5.78° · 长度 100.0% · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.92534329527865, 118.49736612242215, 160.7810158292646) growth=历史附着 0 格，禁生长 6 格
+[showcase] 262 /execute in witherstorm:workshop if block 19 111 2 minecraft:stone if block 20 111 2 minecraft:air if block 18 111 2 minecraft:sticky_piston[extended=false] in minecraft:overworld run flex status
+[showcase] 263 /flex sway 0
+[System] [CHAT] e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v5083 · 运行 · 4 张票 · 实测偏航 7.09° · 长度 100.0% · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+[showcase] 270 shot realstroke
+FLEX_AUDIT step=35 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=5171 angle=2.0130009759391156E-5 player=Dev feet=(87.60000000000056, 118.9999684696313, 163.53000000000006) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 0, 2
+FLEX_STATE step=35 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v5171 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249646773, 118.4981367370905, 162.9999735812637) growth=历史附着 0 格，禁生长 6 格
+FLEX_AUDIT step=36 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=5764 angle=6.595504475206333E-6 player=Dev feet=(85.4800000748186, 119.00005911928442, 163.5100002634724) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=5, 0, 2
+FLEX_STATE step=36 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v5764 · 运行 · 4 张票 · 实测偏航 0.00° · 长度 100.0% · 质量 993，承重格 966，根部质量 993，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.0000024964728, 118.49813673702381, 162.99998199438198) growth=历史附着 0 格，禁生长 6 格
+FLEX_PLACE v=5774 local=5, 1, 2 item=Block{minecraft:lever}[face=floor,facing=north,powered=false] remaining=0
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=5774 tickets=4 wait=36 mass=519/307/168
+[showcase] 283 shot realgroundlever
+FLEX_AUDIT step=37 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=5812 angle=-0.0 player=Dev feet=(85.47999965576993, 119.00005939185513, 163.5099985179574) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=5, 1, 2
+FLEX_STATE step=37 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v5812 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 994，承重格 966，根部质量 994，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249673134, 118.49814193590525, 163.0) growth=历史附着 0 格，禁生长 7 格
+FLEX_SWITCH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee version=5816 at=5, 1, 2 ok=true
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=5816 tickets=4 wait=36 mass=520/307/168
+[showcase] 289 shot realup
+FLEX_AUDIT step=38 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=5859 angle=-0.0 player=Dev feet=(85.47999963123782, 119.00005929731279, 163.5099985179574) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=6, 1, 2
+FLEX_STATE step=38 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v5859 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 995，承重格 966，根部质量 995，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249648464, 118.4981364897673, 163.0) growth=历史附着 0 格，禁生长 7 格
+FLEX_SWITCH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee version=5882 at=5, 1, 2 ok=true
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=5882 tickets=4 wait=36 mass=519/307/168
+[showcase] 297 shot realdown
+FLEX_AUDIT step=39 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=5933 angle=-0.0 player=Dev feet=(85.47999958268097, 119.00005929417189, 163.5099985179574) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=6, 1, 2
+FLEX_STATE step=39 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v5933 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 994，承重格 966，根部质量 994，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(124.00000249646378, 118.49813635429383, 163.0) growth=历史附着 0 格，禁生长 7 格
+[showcase] 300 /execute in witherstorm:workshop if block 19 111 2 minecraft:stone if block 20 111 2 minecraft:air if block 18 111 2 minecraft:sticky_piston[extended=false] in minecraft:overworld run flex status
+[System] [CHAT] e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v5941 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 994，承重格 966，根部质量 994，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+[showcase] 301 /flex sway 8
+[System] [CHAT] e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6126 · 运行 · 4 张票 · 实测偏航 -0.00° · 长度 100.0% · 质量 994，承重格 966，根部质量 994，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+FLEX_SWITCH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee version=6161 at=5, 1, 2 ok=true
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=6161 tickets=4 wait=36 mass=520/307/168
+[showcase] 306 /execute in witherstorm:workshop if block 20 111 2 minecraft:stone if block 18 111 2 minecraft:sticky_piston[extended=true] in minecraft:overworld run flex status
+[System] [CHAT] e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6181 · 运行 · 4 张票 · 实测偏航 2.44° · 长度 100.0% · 质量 995，承重格 966，根部质量 995，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+FLEX_AUDIT step=40 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=6210 angle=-5.1885837119423766 player=Dev feet=(85.47468351197094, 119.00000220463761, 163.5354722767049) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=6, 1, 2
+FLEX_STATE step=40 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6210 · 运行 · 4 张票 · 实测偏航 -5.19° · 长度 100.0% · 质量 995，承重格 966，根部质量 995，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.93982584845581, 118.497540772462, 164.9923845413873) growth=历史附着 0 格，禁生长 7 格
+[showcase] 316 shot activestroke
+FLEX_AUDIT step=41 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=6302 angle=5.649646784527944 player=Dev feet=(87.52145420037388, 119.00021656728484, 163.48063718925678) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 1, 2
+FLEX_STATE step=41 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6302 · 运行 · 4 张票 · 实测偏航 5.65° · 长度 100.0% · 质量 995，承重格 966，根部质量 995，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.92867175074493, 118.49741816635546, 160.83107870247997) growth=历史附着 0 格，禁生长 7 格
+FLEX_AUDIT step=42 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=6332 angle=7.724766165734331 player=Dev feet=(87.52506485250494, 119.0003060053139, 163.45412007474587) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=6, 1, 2
+FLEX_STATE step=42 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6332 · 运行 · 4 张票 · 实测偏航 7.72° · 长度 100.0% · 质量 995，承重格 966，根部质量 995，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.86685240753995, 118.49678332635881, 160.03883685853683) growth=历史附着 0 格，禁生长 7 格
+[showcase] 324 /execute in witherstorm:workshop if block 19 111 2 minecraft:stone if block 20 111 2 minecraft:air if block 18 111 2 minecraft:sticky_piston[extended=false] in minecraft:overworld run flex status
+[showcase] 329 shot inactivestroke
+FLEX_AUDIT step=43 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=6399 angle=-6.889352205545853 player=Dev feet=(87.50510447574044, 118.9998692788232, 163.58931534805436) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 1, 2
+FLEX_STATE step=43 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6399 · 运行 · 4 张票 · 实测偏航 -6.89° · 长度 100.0% · 质量 995，承重格 966，根部质量 995，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.89399647375177, 118.49706536559982, 165.64313419976529) growth=历史附着 0 格，禁生长 7 格
+FLEX_AUDIT step=44 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=6746 angle=-4.6231986114149475 player=Dev feet=(85.4748021608852, 119.00000446943055, 163.53576996312867) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=5, 1, 2
+FLEX_STATE step=44 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6746 · 运行 · 4 张票 · 实测偏航 -4.62° · 长度 100.0% · 质量 995，承重格 966，根部质量 995，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.9522116496531, 118.49765752695139, 164.7757923427782) growth=历史附着 0 格，禁生长 7 格
+FLEX_SWITCH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee version=6749 at=5, 1, 2 ok=true
+FLEX_REWEIGH id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee origin=12, 110, 0 pose=6749 tickets=4 wait=36 mass=519/307/168
+[showcase] 339 /execute in witherstorm:workshop if block 19 111 2 minecraft:stone if block 20 111 2 minecraft:air if block 18 111 2 minecraft:sticky_piston[extended=false] in minecraft:overworld run flex status
+[System] [CHAT] e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6775 · 运行 · 4 张票 · 实测偏航 -7.99° · 长度 100.0% · 质量 994，承重格 966，根部质量 994，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+[showcase] 346 shot retractedstroke
+FLEX_AUDIT step=45 id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee v=6828 angle=2.7021793049112106 player=Dev feet=(87.51655353960169, 119.00008285542035, 163.51422340000585) ground=true wall=0 cargo=0 chest=0 diamonds=3 bricks=0 menu=false aim=7, 1, 2
+FLEX_STATE step=45 status=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6828 · 运行 · 4 张票 · 实测偏航 2.70° · 长度 100.0% · 质量 994，承重格 966，根部质量 994，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000 tip=(123.9836524792793, 118.4979848215507, 161.9607851563314) growth=历史附着 0 格，禁生长 7 格
+[showcase] 350 /flex sway 0
+[System] [CHAT] e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee · 工作区 12, 110, 0 · v6840 · 运行 · 4 张票 · 实测偏航 5.54° · 长度 100.0% · 质量 994，承重格 966，根部质量 994，分量 1，承重连通 · 抓取 主动释放 · 速度 0.0000 格/刻 · 单位质量受力 0.0000
+[showcase] INSPECT at=(87.50762457162446, 118.99997245396925, 163.57187528094417) pos=87, 119, 163 state=Block{minecraft:air} menu=net.minecraft.world.inventory.InventoryMenu inv= 0=1 minecraft:oak_door/0 3=3 minecraft:stone/0 5=1 minecraft:diamond_axe/1 6=1 minecraft:diamond_pickaxe/0 7=3 minecraft:diamond/0 8=5 minecraft:gold_ingot/0
+FLEX_RELEASE id=e58f2d99-e8b4-4215-8652-fcfc9b3cc0ee pose=6897 ticketsRemoved=4 handles=0
+BUILD SUCCESSFUL in 6m 49s

@@ -1,0 +1,24 @@
+MC 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · JDK 21 · GameTest 隔离末地 · 活塞中间态、双箱、门、轨道、原版模板、发光和落脚
+FLEX_WALK_VALIDATED traces=3 oldRejected=3 supported=accepted history=4
+FLEX_LIGHT source=15 adjacent=14 far=9 wall=0 glass=9 sky=15 slab=0 samples=3600
+MECH_OVERHANG directions=6 sweep=ok support=ok progressOnly=ok remove=ok
+FLEX_WALK_BLOCKED corner=blocked wall=blocked gap=blocked air=blocked rise=blocked
+FLEX_LIGHT_AO clear=1.0 corner=0.40000004 middle=0.75 diagonal=0/13
+FLEX_DECK_FALL height=12 steps=27 gapFall=1.7072806887546506 count=7
+FLEX_SHELL blocks=3 light=0/6/14 stoneDrops=3 placed=3 woodDrops=0
+NATIVE_PATTERN moving=false grid=minecraft:the_end yawDelta=0.0 turn4=0.0 turn8=0.0 matched=18 rejected=8 overworldMatches=0
+FLEX_DECK_FREE lift=.16 wall=.375 release=(0.1, 0.12, 0.0) step=(0.09999999962747097, 0.08000000000000185, 0.0) count=4
+MECH_CART launch=1 samples=28 x=2.5->9.73678029445 yawDelta=0.0 crossings=2 signal=on cargo=7 displayEntity=false
+MECH_DOOR static+turn yaw=13.688084348985699 closed/open/closed halvesChecked=24 manual=lower+upper
+NATIVE_PATTERN moving=true grid=minecraft:the_end yawDelta=9.508410574370316 turn4=1.1334217437320981 turn8=1.1333361706600975 matched=18 rejected=8 overworldMatches=0
+MECH_PAIR static+turn yaw=13.684233885235932 lanes=3->4,7->8 combined=54 items=2+3 clearance=match/blocked/match menu=54 single=ok
+MECH_PISTON static+turn yaw=13.689245849363932 lanes=3->4,7->8 lid=open/blocked/open endpoints=ok movingSamples=32 collisionMismatches=0
+BUILD_PISTON yaw=22.001310507582065 lanes=3->4,7->8 orientation=east sticky=pulled normal=left boundary=denied fragile=denied
+MECH_ACCESS slots=54 users=2 sameSlot=once veto=USE/OPEN/KEEP_OPEN range=partner covered=denied lock=denied replaced=both sameUUID=denied lease=expired items=3+5 doorVeto=both iron=denied malformed=denied
+MECH_CART launch=2 samples=28 x=2.5->9.73678029445 yawDelta=22.399912412407648 crossings=2 signal=on cargo=7 displayEntity=false
+MECH_CART_RESET launches=2 off=true
+BUILD_PAIR yaw=22.001272858220496 doors=2 drops=2 chest=54->27 diamonds=3 goldDrops=2 nbt=denied veto=4 multi=2
+BUILD_RAIL moving=true builtYaw=22.491409196339944 rideDelta=12.000974022362195 crossings=2 corner=NW reload=ok power=off/on/off detector=off/on/off veto=ok support=protected drops=1+1+1
+BUILD_RAIL moving=false builtYaw=-0.0 rideDelta=0.0 crossings=2 corner=NW reload=ok power=off/on/off detector=off/on/off veto=ok support=protected drops=1+1+1
+All 48 required tests passed :)
+BUILD SUCCESSFUL in 1m 4s

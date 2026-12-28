@@ -69,12 +69,34 @@ public final class FlexBodies {
             var move = space.collide(from,delta,p.maxUpStep(),p.onGround());
             if (!space.intersects(from.move(delta).deflate(.015)) && move.distanceToSqr(delta) < .035*.035) return false;
         }
+        // The packet contains the result of gravity, carry and a possible step, not the original
+        // downward input. Even a few micrometres uphill disables stepping in a direct replay.
+        for (var grid : rig.recent) if (walkOnContact(grid,from,delta,p.maxUpStep())) return false;
         // If the server surface moved into the start box, allow a move out of it.
         var current = new SurfaceMotion(rig.projected());
         boolean reject = !current.intersects(from.deflate(.015)) || current.intersects(from.move(delta).deflate(.015));
         if (reject) com.mojang.logging.LogUtils.getLogger().debug("FLEX_CORRECT v={} start={} requested={}",
                 rig.version(),from.getCenter(),delta);
         return reject;
+    }
+
+    /** Prove a short walk on one server pose, with no horizontal forgiveness or extra history. */
+    static boolean walkOnContact(ProjectedGrid grid, AABB from, Vec3 delta, double step) {
+        final double contact = .001, eps = 1e-6;
+        if (!(step > 0 && Math.abs(delta.y) <= contact && delta.horizontalDistanceSqr() > 0
+                && delta.horizontalDistanceSqr() <= .25)) return false;
+        var space = new SurfaceMotion(grid);
+        var to = from.move(delta);
+        var start = space.support(from,contact,contact);
+        var end = space.support(to,contact,contact);
+        if (start == null || end == null) return false;
+        // Resolve only the vertical discrepancy between the packet and this pose's real faces.
+        var standing = from.move(0,start.point().y-from.minY,0);
+        var landed = to.move(0,end.point().y-to.minY,0);
+        if (space.intersects(standing.deflate(eps)) || space.intersects(landed.deflate(eps))) return false;
+        var replay = space.collide(standing,new Vec3(delta.x,-contact,delta.z),Math.min(step,contact),true);
+        return replay.x == delta.x && replay.z == delta.z
+                && Math.abs(standing.minY+replay.y-landed.minY) <= eps;
     }
 
     /** Local players send their resulting movement normally. Applying this on the server as well would double it. */
