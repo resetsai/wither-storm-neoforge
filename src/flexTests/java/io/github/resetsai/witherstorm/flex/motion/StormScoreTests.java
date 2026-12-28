@@ -18,6 +18,64 @@ public final class StormScoreTests {
     private static final double[] acceleration=new double[12];
 
     private StormScoreTests() {}
+
+    private static void watch() {
+        for (int i=0;i<3;i++) {
+            double lo=180,hi=-180,min=1,max=0,pitch=0,speed=0,acc=0;
+            double prior=0;
+            int down=0, open=0;
+            Head old=null;
+            for (int t=0;t<24000;t++) {
+                Head h=sample(t,idle()).head(i);
+                lo=Math.min(lo,h.yaw()); hi=Math.max(hi,h.yaw());
+                min=Math.min(min,h.gape()); max=Math.max(max,h.gape());
+                pitch+=h.pitch();
+                if (h.pitch()<-5) down++;
+                if (h.gape()>.36) open++;
+                require(h.charge()>.064 && h.power()==0,"idle eye");
+                if (old!=null) {
+                    double step=h.yaw()-old.yaw();
+                    speed=Math.max(speed,Math.abs(step));
+                    if (t>1) acc=Math.max(acc,Math.abs(step-prior));
+                    prior=step;
+                }
+                old=h;
+            }
+            System.out.printf("WATCH head=%d yaw=%.2f..%.2f pitch=%.3f jaw=%.3f..%.3f low=%d open=%d yawSpeed=%.3f yawAccel=%.3f%n",
+                    i,lo,hi,pitch/24000,min,max,down,open,speed,acc);
+            require(hi-lo>20 && down>500 && open>700 && speed<.95 && acc<.12,"idle silhouette");
+            var shot=new Cue(Beat.PULL,0,i,18,-12,-1,15);
+            var hurt=new Cue(Beat.HURT,84,i,0,0,i*2+10,9);
+            for (int t=84;t<=130;t++) {
+                var response=interrupt(t,shot,hurt);
+                for (int j=0;j<3;j++) {
+                    var eye=response.head(j);
+                    require(eye.power()==0,"hurt replayed payment");
+                    if (t>=98) require((eye.charge()==0)==(i==j),"wrong eye on injury");
+                }
+            }
+        }
+    }
+
+    private static void rhythmLag() {
+        for (var beat:Beat.values()) for (int lag:new int[]{0,6,13,20,28}) {
+            if (beat==Beat.IDLE) continue;
+            var cue=new Cue(beat,63.125,2,8,2,14,0);
+            for (double t:new double[]{cue.start(),cue.start()+duration(beat)}) {
+                double d=.0001;
+                for (double s:new double[]{t-d,t,t+d}) {
+                    var r=sample(s,cue).rhythm(lag);
+                    var ambient=sample(s,idle()).rhythm(lag);
+                    require(r.glance()==ambient.glance() && r.nod()==ambient.nod(),"gaze reset");
+                    require(r.notice()+r.wind()+r.strike()+r.settle()<1e-10,"rhythm seam");
+                }
+            }
+        }
+        var cue=new Cue(Beat.PULL,0,1,18,12,-1,88);
+        require(sample(77,cue).rhythm().strike()==1 && sample(77,cue).rhythm(20).strike()<.11,
+                "missing follow-through");
+    }
+
     private static void require(boolean valid,String message) {
         if (!valid) throw new AssertionError(message);
     }
@@ -339,6 +397,8 @@ public final class StormScoreTests {
         Locale.setDefault(Locale.ROOT);
         bounds();
         independent();
+        watch();
+        rhythmLag();
         lock();
         interrupts();
         if (args.length==1 && args[0].equals("--paths")) model();

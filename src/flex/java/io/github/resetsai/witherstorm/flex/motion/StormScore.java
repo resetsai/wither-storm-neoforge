@@ -58,7 +58,7 @@ public final class StormScore {
         return new Pose(sample(ticks,previous),to,ticks-next.start);
     }
 
-    private static double ease(double u) {
+    static double ease(double u) {
         if (u<=0) return 0;
         if (u>=1) return 1;
         return u*u*u*(10+u*(6*u-15));
@@ -71,14 +71,14 @@ public final class StormScore {
         return t<=c ? 1 : ease((d-t)/(d-c));
     }
 
-    private static double wave(double t,double period,double phase) {
+    static double wave(double t,double period,double phase) {
         return Math.sin(t*(2*Math.PI/period)+phase);
     }
 
-    private static double mix(double a,double b,double t) { return a+(b-a)*t; }
+    static double mix(double a,double b,double t) { return a+(b-a)*t; }
 
     // Keep fine movement linear while easing excursions near the stops.
-    private static double limit(double x,double stop) {
+    static double limit(double x,double stop) {
         double free=stop*.8;
         if (Math.abs(x)<=free) return x;
         double width=stop-free;
@@ -103,7 +103,7 @@ public final class StormScore {
 
         private Pose(Pose a,Pose b,double elapsed) {
             before=a; after=b; blend=elapsed;
-            double t=ease(elapsed/22);
+            double t=ease(elapsed/INTERRUPT_TICKS);
             cue=b.cue; clock=b.clock; age=b.age; hand=b.hand; accent=b.accent;
             dx=mix(a.dx,b.dx,t); dy=mix(a.dy,b.dy,t); dz=mix(a.dz,b.dz,t);
             yaw=mix(a.yaw,b.yaw,t); pitch=mix(a.pitch,b.pitch,t); roll=mix(a.roll,b.roll,t);
@@ -125,15 +125,27 @@ public final class StormScore {
             var body=StormBody.sample(clock,cue,hand,accent);
             dx=body.dx(); dy=body.dy(); dz=body.dz();
             yaw=body.yaw(); pitch=body.pitch(); roll=body.roll();
-            for (int i=0;i<3;i++) heads[i]=perform(i);
+            for (int i=0;i<3;i++) heads[i]=StormHeads.sample(i,clock,cue,age,hand,accent);
         }
 
         public double clock() { return clock; }
         /** The envelope can bridge actions even though the old attack authority ends immediately. */
         public StormRhythm rhythm() {
-            if (before==null) return StormRhythm.sample(clock,cue);
-            var x=before.rhythm();
-            var y=after.rhythm();
+            return rhythm(0);
+        }
+        StormRhythm rhythm(double lag) {
+            if (before==null) {
+                var gaze=StormRhythm.sample(clock-lag,cue);
+                double left=duration(cue.beat)-age;
+                if (lag==0 || cue.beat==Beat.IDLE || left>=72) return gaze;
+                // Bring delayed impulses back to the same rest boundary as the
+                // leader. The ambient glance keeps its delay across cue changes.
+                var pulse=StormRhythm.sample(clock-lag*ease(left/72),cue);
+                return new StormRhythm(pulse.notice(),pulse.wind(),pulse.strike(),pulse.settle(),
+                        gaze.glance(),gaze.nod());
+            }
+            var x=before.rhythm(lag);
+            var y=after.rhythm(lag);
             double u=ease(blend/22);
             return new StormRhythm(mix(x.notice(),y.notice(),u),mix(x.wind(),y.wind(),u),
                     mix(x.strike(),y.strike(),u),mix(x.settle(),y.settle(),u),x.glance(),x.nod());
@@ -152,103 +164,6 @@ public final class StormScore {
             return arc((age-delay)/(duration(beat)-17),0,.39,.57,1);
         }
         public Head head(int i) { return heads[i]; }
-
-        private Head perform(int i) {
-            // Different periods, breath phases and attention shifts for the three head mounts.
-            double h=clock+i*31, phase=i*2.13;
-            double y=3.3*wave(h,187+i*17,phase)+1.4*wave(h,93+i*8,.6);
-            double p=2.2*wave(h,153+i*14,1.3)+.88*wave(h,72+i*9,phase);
-            double r=1.6*wave(h,161+i*7,1.9)+.8*wave(h,115,phase);
-            double jaw=(i==1?.48:.164)+.086*wave(h,138+i*13,1)+.038*wave(h,71+i*9,phase);
-            double eye=.08+.026*wave(h,92+i*9,.4), power=0;
-            // A glancing fix, a pause and a smaller check on return. Idle attention is not
-            // keyed to a cue seed, so changing the seed between actions never resets the eyes.
-            double q=(clock+123*i)/(251+i*47.);
-            double u=q-Math.floor(q);
-            double glance=arc(u,.04,.16,.24,.39), check=arc(u,.30,.42,.46,.60);
-            double glanceSide=i==0?-1:1;
-            y+=glanceSide*(5.2*glance-3.1*check);
-            p+=i==1 ? -2.7*glance+1.6*check : 2.4*glance-1.6*check;
-            r-=glanceSide*(1.9*glance-.8*check);
-            eye+=.105*glance+.05*check;
-            jaw+=.125*check+.054*glance;
-            boolean lead=i==cue.lead;
-            double offset=lead ? 0 : (i+3-cue.lead)%3==1 ? 8 : 15;
-            double t=age-offset;
-            double aim=Math.clamp(cue.yaw,-18,18), elevation=Math.clamp(cue.pitch,-12,12);
-            // Followers turn along the lead, so the necks tend to stay in separate lanes.
-            double weight=lead ? 1 : (Math.abs(i-cue.lead)==1?.67:.34);
-            switch (cue.beat) {
-                case SEARCH -> {
-                    double near=arc(t,0,34,55,96), far=arc(t,57,112,137,182), settle=arc(t,117,166,171,202);
-                    y+=hand*accent*weight*(12*near-10*far)+.48*aim*weight*settle;
-                    p+=weight*(-5*near+4*far+.61*elevation*settle);
-                    r+=hand*weight*(-4*near+3*far);
-                    eye+=.21*weight*(near+far); jaw+=.14*weight*far;
-                }
-                case PULL, SWEEP, BITE -> {
-                    boolean bite=cue.beat==Beat.BITE, sweep=cue.beat==Beat.SWEEP;
-                    double hold=sweep ? arc(t,0,54,164,206)
-                            : bite ? arc(t,0,35,69,106) : arc(t,0,46,132,168);
-                    double load=sweep ? arc(t,7,47,54,84)
-                            : bite ? arc(t,0,29,34,57) : arc(t,0,21,23,48);
-                    double recoil=sweep ? arc(t,153,176,178,205)
-                            : bite ? arc(t,61,78,79,106) : arc(t,131,148,149,168);
-                    double pan=sweep ? hand*accent*(2*ease((t-73)/94)-1) : 0;
-                    double gaze=weight*((sweep?.73:1)*aim+9.6*pan);
-                    y=mix(y,gaze,hold)+hand*weight*(-3*load+1.8*recoil);
-                    if (!lead) y+=glanceSide*(3.3*glance-2.1*check)*hold;
-                    p=mix(p,elevation*weight,hold)+weight*((bite?6.7:3.4)*load-3.1*recoil);
-                    r=mix(r,weight*(1.9*pan+hand*.75),hold)+hand*weight*(3.3*load-3*recoil);
-                    if (lead) {
-                        if (bite) {
-                            // Close once along a single C2 arc. Avoid blending the closing
-                            // jaw twice, which used to spend its speed before contact.
-                            if (t<=51) jaw=mix(jaw,1,ease((t-13)/31));
-                            else if (t<65) jaw=mix(1,.012,ease((t-51)/14));
-                            else jaw=mix(jaw,.012,arc(t,51,65,79,114));
-                            eye+=.34*arc(t,14,44,53,79);
-                            power=arc(t,60,65,69,75);
-                        } else {
-                            double charge=sweep ? arc(t,27,73,151,190) : arc(t,19,60,118,149);
-                            jaw=mix(jaw,.96,sweep ? arc(t,10,66,158,207) : arc(t,11,60,128,171));
-                            eye=mix(eye,1,charge);
-                            power=sweep ? arc(t,83,95,149,161) : arc(t,68,76,116,128);
-                        }
-                    } else {
-                        jaw=mix(jaw,.16+.22*weight,hold);
-                        eye+=.28*weight*hold;
-                    }
-                }
-                case HURT -> {
-                    boolean local=cue.affected/2==5+i;
-                    double j=age-(local?0:6+4*Math.abs(i-cue.lead));
-                    double shock=arc(j,0,15,17,45), rebound=arc(j,26,58,60,102);
-                    double strength=local?1:lead?.7:.45;
-                    y-=strength*hand*(10*shock-4.1*rebound);
-                    p+=strength*(8*shock-5*rebound);
-                    r+=strength*hand*(7*shock-3*rebound);
-                    jaw=mix(jaw,.76,strength*shock);
-                    jaw=mix(jaw,.034,rebound);
-                    eye*=local ? 1-arc(j,0,9,47,105) : 1-.44*shock;
-                }
-                case GUARD -> {
-                    double close=arc(t,0,39,86,142);
-                    y=mix(y,(i-1)*5.5+aim*.42,close);
-                    p=mix(p,-7+elevation*.32,close);
-                    r=mix(r,(1-i)*3.25,close);
-                    jaw=mix(jaw,.055,close); eye+=close*.31;
-                }
-                case MOVE -> {
-                    double watch=arc(t,0,57,139,220);
-                    y=mix(y,aim*weight*.82,watch); p=mix(p,elevation*.58+2,watch);
-                    r+=weight*(2.1*wave(t,149,1.2)-1.9*hand)*watch;
-                    jaw=mix(jaw,.22,watch);
-                }
-                default -> { }
-            }
-            return new Head(limit(y,24),limit(p,17),limit(r,11),jaw,eye,power);
-        }
 
         /** Branch IDs are the zero-based indices of the authored volume groups. */
         public Bend bend(int group,double s) {
