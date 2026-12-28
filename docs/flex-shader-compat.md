@@ -84,3 +84,17 @@ javap -c -cp loader-4.0.46.jar net.neoforged.fml.loading.VersionSupportMatrix
 [Sodium 0.8.15 VertexBufferWriter](https://github.com/CaffeineMC/sodium/blob/8cd84c26d1c06a5816e9c6656945882a2e13f0a3/common/src/api/java/net/caffeinemc/mods/sodium/api/vertex/buffer/VertexBufferWriter.java#L41-L83) 的 `tryOf(consumer,format)` 能检测当前消费者和顶点格式是否支持批量拷贝。`sodium$push` 要求有界连续数据和有效的 MemoryStack，调用后源内容不保证保留。它能减少逐顶点接口开销，仍须算姿态、上传 VBO 和栅格化。若场景由像素填充主导，多一份 CPU 暂存未必更快，须与直接提交实测比较。
 
 本版 [IrisApi](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/api/java/net/irisshaders/iris/api/v0/IrisApi.java) 提供文字顶点和若干状态入口，未见向任意活动包插入 G-buffer 程序或托管变换反馈的公共扩展点。自制整套包能单独约定合成，无法保证与玩家已有包并存。跨帧变换反馈需要独立管理光栅丢弃和 GL 状态，当前无此依赖。
+
+## 公开接口的实机边界
+
+Sodium 0.8.15 + Iris 1.8.14-beta.1 和未改动的 MakeUp Ultra Fast 9.6b 在 1∶1 远景实测。开包、`-Dwitherstorm.bulk=true` 后记录 `STORM_BULK active=VertexBufferWriter`，首批 8,192 个 POSITION_COLOR 顶点。仍沿用 `GameRenderer.getPositionColorShader()`。这是可选的 CPU 批写方式，不是 Iris 自定义世界程序执行许可。暂不默认开启。
+
+[ShadowRenderer.java 469–471](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/shadows/ShadowRenderer.java#L469-L471) 调用地形渲染层。Sodium 的 [LevelRendererMixin.java 123–132](https://github.com/CaffeineMC/sodium/blob/8cd84c26d1c06a5816e9c6656945882a2e13f0a3/common/src/main/java/net/caffeinemc/mods/sodium/mixin/core/render/world/LevelRendererMixin.java#L123-L132) 继续派发事件。实测 MakeUp 有不透明、裁切、带 mipmap 的裁切和半透明四个阴影阶段，事件矩阵 p33=1。只在 AFTER_ENTITIES 计数会漏掉它们。可见性裁剪需要各自的视锥。
+
+`StormPipeline.pack()` 未知时选择更保守的标准绘制。只有 `shadowCasting()` 明确确认活动包和阴影阶段，或 `receiving()` 明确确认活动包和非阴影阶段，才允许相应的额外受光处理。
+
+### 眼束对附近实面的局部受光
+
+第一轮只处理已加载、无动态形状的完整不透明面。按真实眼轴与世界第一实面作交点，在眼到交点段另测原稿实际形状，遇到未知体积不打光。受光颜色通过带深度测试的透明几何融入活动包，权重取决于眼亮度、入射角和距离。没有写入原版光照、隐形光源、方块状态或服务器授权。光影包停用、状态不明、静态量尺或受伤熄灯时不补光。可用 `-Dwitherstorm.noSpill=true` 对照。
+
+在 1∶32、原点 (80,165,160)、MakeUp 9.6b 黄昏时，新建测试石墙 z=203，冻结同一帧比较开关此层。实机亮斑出现在 x≈80.96、y≈148.29 的石面处。新增遮挡后第一实面变为 z=198。此版本每束最多查 4,800 格，贴面半径 0.72～2.52 格。窄柱、半透明材料和已穿过镜头侧边的体积光还需要逐条光线的遮挡测试。这里检验的是局部可见颜色，未验证全局间接光。

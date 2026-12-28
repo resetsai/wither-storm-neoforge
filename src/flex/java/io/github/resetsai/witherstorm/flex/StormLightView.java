@@ -90,11 +90,13 @@ public final class StormLightView {
     // batch for all three heads, without requesting extra colour attachments.
     private static final class Bridge implements AutoCloseable,StormLightRings.Sink {
         final StormLightRings rings=new StormLightRings();
+        final StormLightSurface surface=new StormLightSurface();
         final Matrix4f identity=new Matrix4f();
         final ByteBufferBuilder scratch=new ByteBufferBuilder(3*StormLightRings.MAX_VERTICES*16);
         final VertexBuffer batch=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
         final StormBulk writer=new StormBulk(8192);
         boolean bulk;
+        boolean skipSurface;
         BufferBuilder output;
         boolean logged;
 
@@ -177,6 +179,17 @@ public final class StormLightView {
                 if (!light.visible(event.getProjectionMatrix(),length)) continue;
                 if (pack) {
                     bridge.collect(light,event,length);
+                    if (!bridge.skipSurface && StormPipeline.receiving() && !Boolean.getBoolean("witherstorm.noSpill")) {
+                        try {
+                            var level=net.minecraft.client.Minecraft.getInstance().level;
+                            if (level!=null) bridge.surface.collect(level,view,state,event,i,light,bridge);
+                        } catch (StormBulk.FailedBatch partial) {
+                            throw partial;
+                        } catch (RuntimeException unavailable) {
+                            bridge.skipSurface=true;
+                            LogUtils.getLogger().warn("Local incident light omitted until reload",unavailable);
+                        }
+                    }
                     continue;
                 }
                 var mesh=meshes[i];
