@@ -1,0 +1,142 @@
+[M4 b3ed5f0]
+ROOT g=11 voxels=1307173 teeth=25296 faces=10518 contactPairs=58
+ROOT_POINTS g=11 set=socket count=10822 extent=[-81.69,81.72;-88.60,-61.39;-193.66,-167.36]
+ROOT_POINTS g=11 set=molar count=28 extent=[-81.30,79.65;-59.61,-59.40;-157.07,-151.68]
+ROOT_POINTS g=11 set=teeth count=34370 extent=[-81.73,81.73;-71.61,-59.39;-157.65,-9.35]
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-160 n=4219 drop=0.743 rigid=5.418 rms=6.206 max=10.416
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-140 n=1569 drop=-0.000 rigid=18.964 rms=19.807 max=21.405
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-120 n=2675 drop=0.075 rigid=22.760 rms=23.654 max=26.036
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-100 n=3789 drop=10.961 rigid=36.903 rms=27.563 max=28.657
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-80 n=890 drop=22.830 rigid=45.253 rms=24.381 max=27.790
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-60 n=3774 drop=37.080 rigid=53.637 rms=18.408 max=22.463
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-40 n=7240 drop=67.862 rigid=68.424 rms=1.117 max=4.994
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-20 n=10214 drop=72.632 rigid=72.632 rms=0.002 max=0.044
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-160 n=19977 drop=0.040 rigid=2.236 rms=16.427 max=25.300
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-140 n=18603 drop=0.041 rigid=12.743 rms=21.649 max=29.415
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-120 n=18333 drop=2.620 rigid=22.836 rms=26.951 max=29.413
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-100 n=18041 drop=11.269 rigid=32.572 rms=26.819 max=28.357
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-80 n=18877 drop=24.681 rigid=42.745 rms=22.419 max=27.484
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-60 n=17987 drop=42.220 rigid=52.664 rms=13.689 max=22.095
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-40 n=18390 drop=59.786 rigid=61.974 rms=4.252 max=11.874
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-20 n=21959 drop=71.858 rigid=71.858 rms=0.000 max=0.014
+ROOT_TET g=11 t=889 min=0.588190 max=1.276131 weak=0 negative=0 local=82.97,-70.21,-146.76 source=-193,-281,821
+ROOT_GAP g=11 t=889 molarCells=3074 upperCandidates=12532 near=891 tests=490 lowerBound=1.793343 originalPairs=2.245159
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-160 n=4219 drop=0.858 rigid=6.009 rms=6.738 max=11.780
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-140 n=1569 drop=-0.000 rigid=21.545 rms=22.781 max=24.619
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-120 n=2675 drop=0.086 rigid=25.864 rms=27.207 max=29.947
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-100 n=3789 drop=12.623 rigid=41.940 rms=31.774 max=33.022
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-80 n=890 drop=26.245 rigid=51.435 rms=28.118 max=32.045
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-60 n=3774 drop=42.520 rigid=60.965 rms=21.226 max=25.908
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-40 n=7240 drop=77.160 rigid=77.776 rms=1.285 max=5.748
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-20 n=10214 drop=82.560 rigid=82.560 rms=0.002 max=0.050
+ROOT_TET g=11 t=884 min=0.575516 max=1.318882 weak=0 negative=0 local=82.97,-70.21,-146.76 source=-193,-281,821
+ROOT_GAP g=11 t=884 molarCells=3074 upperCandidates=11764 near=1184 tests=490 lowerBound=2.026179 originalPairs=2.572846
+ROOT_TET g=11 t=899 min=0.824917 max=1.135586 weak=0 negative=0 local=84.06,-70.14,-159.75 source=-188,-280,809
+ROOT_GAP g=11 t=899 molarCells=3074 upperCandidates=8132 near=267 tests=115 lowerBound=0.196950 originalPairs=0.196950
+ROOT_TET g=11 t=872 min=0.643794 max=1.318882 weak=0 negative=0 local=79.42,-60.41,-151.70 source=-197,-272,815
+ROOT_GAP g=11 t=872 molarCells=3074 upperCandidates=21149 near=1177 tests=583 lowerBound=2.102119 originalPairs=2.543409
+ROOT g=15 voxels=1307139 teeth=25251 faces=10134 contactPairs=44
+ROOT_POINTS g=15 set=socket count=10420 extent=[-81.68,81.64;-88.50,-61.41;-193.62,-167.38]
+ROOT_POINTS g=15 set=molar count=19 extent=[-80.73,77.11;-59.59,-59.53;-157.16,-152.06]
+ROOT_POINTS g=15 set=teeth count=33939 extent=[-81.69,81.69;-71.59,-59.41;-157.62,-9.38]
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-160 n=4186 drop=0.666 rigid=5.400 rms=5.945 max=10.141
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-140 n=1556 drop=0.000 rigid=18.963 rms=19.802 max=21.334
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-120 n=2629 drop=0.075 rigid=22.755 rms=23.652 max=26.036
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-100 n=3755 drop=10.972 rigid=36.923 rms=27.567 max=28.644
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-80 n=811 drop=22.853 rigid=45.262 rms=24.370 max=27.802
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-60 n=3739 drop=37.006 rigid=53.599 rms=18.445 max=22.414
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-40 n=7182 drop=67.860 rigid=68.420 rms=1.116 max=5.095
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-20 n=10081 drop=72.625 rigid=72.626 rms=0.002 max=0.035
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-160 n=19545 drop=0.028 rigid=2.217 rms=16.343 max=24.945
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-140 n=18381 drop=0.041 rigid=12.731 rms=21.639 max=29.404
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-120 n=18006 drop=2.615 rigid=22.835 rms=26.952 max=29.401
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-100 n=17765 drop=11.268 rigid=32.577 rms=26.822 max=28.350
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-80 n=18610 drop=24.681 rigid=42.741 rms=22.418 max=27.463
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-60 n=17734 drop=42.205 rigid=52.658 rms=13.700 max=22.117
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-40 n=18183 drop=59.793 rigid=61.975 rms=4.240 max=11.867
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-20 n=21532 drop=71.856 rigid=71.856 rms=0.000 max=0.012
+ROOT_TET g=15 t=889 min=0.671118 max=1.276937 weak=0 negative=0 local=-84.37,-70.23,-167.47 source=199,-337,804
+ROOT_GAP g=15 t=889 molarCells=3090 upperCandidates=4885 near=645 tests=184 lowerBound=1.384570 originalPairs=2.237335
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-160 n=4186 drop=0.769 rigid=5.962 rms=6.553 max=11.424
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-140 n=1556 drop=-0.000 rigid=21.546 rms=22.775 max=24.537
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-120 n=2629 drop=0.086 rigid=25.858 rms=27.205 max=29.947
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-100 n=3755 drop=12.635 rigid=41.964 rms=31.778 max=33.007
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-80 n=811 drop=26.271 rigid=51.445 rms=28.105 max=32.058
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-60 n=3739 drop=42.436 rigid=60.922 rms=21.268 max=25.852
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-40 n=7182 drop=77.157 rigid=77.770 rms=1.284 max=5.865
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-20 n=10081 drop=82.553 rigid=82.553 rms=0.002 max=0.040
+ROOT_TET g=15 t=884 min=0.659028 max=1.319844 weak=0 negative=0 local=-75.98,-63.12,-160.39 source=210,-332,809
+ROOT_GAP g=15 t=884 molarCells=3090 upperCandidates=3225 near=735 tests=305 lowerBound=1.536494 originalPairs=2.560834
+ROOT_TET g=15 t=899 min=0.931344 max=1.031661 weak=0 negative=0 local=-85.07,-70.21,-164.55 source=199,-337,807
+ROOT_GAP g=15 t=899 molarCells=3090 upperCandidates=3922 near=257 tests=79 lowerBound=0.198469 originalPairs=0.198469
+[J5 hingeY=-96 startZ=-151.5 width=42]
+ROOT g=11 voxels=1307173 teeth=25296 faces=10518 contactPairs=58
+ROOT_POINTS g=11 set=socket count=10822 extent=[-81.69,81.72;-88.60,-61.39;-193.66,-167.36]
+ROOT_POINTS g=11 set=molar count=28 extent=[-81.30,79.65;-59.61,-59.40;-157.07,-151.68]
+ROOT_POINTS g=11 set=teeth count=34370 extent=[-81.73,81.73;-71.61,-59.39;-157.65,-9.35]
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-160 n=4219 drop=1.127 rigid=9.529 rms=15.823 max=18.869
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-140 n=1569 drop=15.806 rigid=23.085 rms=7.557 max=9.673
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-120 n=2675 drop=24.181 rigid=26.881 rms=3.296 max=6.309
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-100 n=3789 drop=41.024 rigid=41.024 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-80 n=890 drop=49.375 rigid=49.375 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-60 n=3774 drop=57.758 rigid=57.758 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-40 n=7240 drop=72.545 rigid=72.545 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=889 gape=0.8662 tooth z=-20 n=10214 drop=76.753 rigid=76.753 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-160 n=19977 drop=0.553 rigid=6.346 rms=11.672 max=18.643
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-140 n=18603 drop=8.931 rigid=16.864 rms=9.693 max=15.748
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-120 n=18333 drop=25.939 rigid=26.957 rms=2.047 max=6.162
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-100 n=18041 drop=36.694 rigid=36.694 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-80 n=18877 drop=46.866 rigid=46.866 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-60 n=17987 drop=56.785 rigid=56.785 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-40 n=18390 drop=66.096 rigid=66.096 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=889 gape=0.8662 gum z=-20 n=21959 drop=75.979 rigid=75.979 rms=0.000 max=0.000
+ROOT_TET g=11 t=889 min=0.582879 max=1.586157 weak=0 negative=0 local=84.06,-70.14,-159.75 source=-188,-280,809
+ROOT_GAP g=11 t=889 molarCells=3074 upperCandidates=11312 near=558 tests=475 lowerBound=1.792610 originalPairs=2.248466
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-160 n=4219 drop=1.304 rigid=11.584 rms=18.179 max=21.650
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-140 n=1569 drop=18.490 rigid=26.997 rms=8.713 max=11.154
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-120 n=2675 drop=28.186 rigid=31.316 rms=3.796 max=7.271
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-100 n=3789 drop=47.392 rigid=47.392 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-80 n=890 drop=56.887 rigid=56.887 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-60 n=3774 drop=66.417 rigid=66.417 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-40 n=7240 drop=83.228 rigid=83.228 rms=0.000 max=0.000
+ROOT_OPEN g=11 t=884 gape=1.0000 tooth z=-20 n=10214 drop=88.012 rigid=88.012 rms=0.000 max=0.000
+ROOT_TET g=11 t=884 min=0.574706 max=1.679921 weak=0 negative=0 local=83.99,-68.97,-157.60 source=-189,-279,811
+ROOT_GAP g=11 t=884 molarCells=3074 upperCandidates=8987 near=576 tests=446 lowerBound=2.024815 originalPairs=2.575506
+ROOT_TET g=11 t=899 min=0.813206 max=1.146450 weak=0 negative=0 local=84.06,-70.14,-159.75 source=-188,-280,809
+ROOT_GAP g=11 t=899 molarCells=3074 upperCandidates=8166 near=268 tests=118 lowerBound=0.196999 originalPairs=0.196999
+ROOT_TET g=11 t=872 min=0.633172 max=1.679921 weak=0 negative=0 local=79.92,-66.71,-152.00 source=-195,-278,815
+ROOT_GAP g=11 t=872 molarCells=3074 upperCandidates=14423 near=509 tests=514 lowerBound=2.105950 originalPairs=2.580779
+ROOT g=15 voxels=1307139 teeth=25251 faces=10134 contactPairs=44
+ROOT_POINTS g=15 set=socket count=10420 extent=[-81.68,81.64;-88.50,-61.41;-193.62,-167.38]
+ROOT_POINTS g=15 set=molar count=19 extent=[-80.73,77.11;-59.59,-59.53;-157.16,-152.06]
+ROOT_POINTS g=15 set=teeth count=33939 extent=[-81.69,81.69;-71.59,-59.41;-157.62,-9.38]
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-160 n=4186 drop=1.049 rigid=9.522 rms=15.844 max=19.044
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-140 n=1556 drop=15.802 rigid=23.085 rms=7.563 max=9.671
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-120 n=2629 drop=24.177 rigid=26.877 rms=3.288 max=6.304
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-100 n=3755 drop=41.044 rigid=41.044 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-80 n=811 drop=49.384 rigid=49.384 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-60 n=3739 drop=57.720 rigid=57.720 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-40 n=7182 drop=72.541 rigid=72.541 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=889 gape=0.8662 tooth z=-20 n=10081 drop=76.747 rigid=76.747 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-160 n=19545 drop=0.537 rigid=6.337 rms=11.690 max=18.607
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-140 n=18381 drop=8.921 rigid=16.853 rms=9.691 max=15.769
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-120 n=18006 drop=25.939 rigid=26.956 rms=2.045 max=6.167
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-100 n=17765 drop=36.698 rigid=36.698 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-80 n=18610 drop=46.862 rigid=46.862 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-60 n=17734 drop=56.779 rigid=56.779 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-40 n=18183 drop=66.097 rigid=66.097 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=889 gape=0.8662 gum z=-20 n=21532 drop=75.978 rigid=75.978 rms=0.000 max=0.000
+ROOT_TET g=15 t=889 min=0.668817 max=1.573921 weak=0 negative=0 local=-84.37,-70.23,-167.47 source=199,-337,804
+ROOT_GAP g=15 t=889 molarCells=3090 upperCandidates=4378 near=251 tests=188 lowerBound=1.437210 originalPairs=2.249943
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-160 n=4186 drop=1.214 rigid=11.573 rms=18.211 max=21.860
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-140 n=1556 drop=18.485 rigid=26.998 rms=8.720 max=11.153
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-120 n=2629 drop=28.180 rigid=31.310 rms=3.788 max=7.264
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-100 n=3755 drop=47.416 rigid=47.416 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-80 n=811 drop=56.897 rigid=56.897 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-60 n=3739 drop=66.374 rigid=66.374 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-40 n=7182 drop=83.222 rigid=83.222 rms=0.000 max=0.000
+ROOT_OPEN g=15 t=884 gape=1.0000 tooth z=-20 n=10081 drop=88.005 rigid=88.005 rms=0.000 max=0.000
+ROOT_TET g=15 t=884 min=0.647168 max=1.665105 weak=0 negative=0 local=-81.88,-68.94,-152.50 source=205,-337,818
+ROOT_GAP g=15 t=884 molarCells=3090 upperCandidates=533 near=218 tests=305 lowerBound=1.557388 originalPairs=2.568934
+ROOT_TET g=15 t=899 min=0.926724 max=1.048229 weak=0 negative=0 local=-85.07,-70.21,-164.55 source=199,-337,807
+ROOT_GAP g=15 t=899 molarCells=3090 upperCandidates=4335 near=259 tests=82 lowerBound=0.198830 originalPairs=0.198830

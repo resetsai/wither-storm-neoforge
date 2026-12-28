@@ -15,9 +15,11 @@ def main():
     parser.add_argument("data", type=Path, nargs="?", default=root / "models/storm-v1/data")
     parser.add_argument("--sources", type=Path, default=root / "src/flex/java",
                         help="Java source root of an archived rig for the same model")
-    parser.add_argument("--idle", action="store_true", help="compare 4/8/12 second idle windows")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--roots", action="store_true", help="check the real jaw cells, hinges and rear tooth clearance")
+    modes.add_argument("--idle", action="store_true", help="compare 4/8/12 second idle windows")
     args = parser.parse_args()
-    tool = "StormIdlePulse" if args.idle else "StormJawTrace"
+    tool = "StormIdlePulse" if args.idle else "StormJawRoot" if args.roots else "StormJawTrace"
     libraries = [dependency("org.joml", "joml", "1.10.5"), dependency("com.google.code.gson", "gson", "2.10.1")]
     with tempfile.TemporaryDirectory(prefix="storm-angles-") as out:
         subprocess.run(["javac", "--release", "21", "-Xlint:all", "-cp", os.pathsep.join(libraries),
