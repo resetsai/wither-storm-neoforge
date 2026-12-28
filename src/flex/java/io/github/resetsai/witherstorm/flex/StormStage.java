@@ -374,16 +374,17 @@ final class StormStage extends SavedData {
                     yield work.dig(owner,g,a,b);
                 }
                 case "halt" -> work.stop(g);
-                case "rehearse","fire" -> {
+                case "rehearse","fire","hunt" -> {
                     stage.transition(time);
                     require(stage.volley==null && !work.beam.armed(),"上次试射或取料尚未结束");
                     boolean live=cmd.equals("fire");
-                    var order=StormVolley.request(owner,stage.packet(time),work.frame(),g,a,live);
+                    var order=cmd.equals("hunt")?StormVolley.hunt(owner,stage.packet(time),work.frame(),g,a)
+                            :StormVolley.request(owner,stage.packet(time),work.frame(),g,a,live);
                     stage.prior(time);
                     stage.cue=order.cue;
                     stage.volley=order;
-                    yield (live?"授权试射，命中指定位置时允许局部爆破":"排练，不破坏地形")
-                            +" · "+g+" 号头瞄准 "+a.toShortString();
+                    yield (live?"授权试射，命中指定位置时允许局部爆破":cmd.equals("hunt")?"按名单索敌排练，不破坏地形":"排练，不破坏地形")
+                            +" · "+g+" 号头"+(cmd.equals("hunt")?"观察中心 ":"瞄准 ")+a.toShortString();
                 }
                 case "strike" -> stage.strike(owner,g,a,time);
                 default -> throw new IllegalArgumentException("未知动作");
@@ -447,7 +448,7 @@ final class StormStage extends SavedData {
                 .then(argument("from",BlockPosArgument.blockPos()).then(argument("to",BlockPosArgument.blockPos())
                     .executes(c->order(c.getSource(),"dig",getInteger(c,"group"),null,
                             BlockPosArgument.getBlockPos(c,"from"),BlockPosArgument.getBlockPos(c,"to")))))));
-        for (String op:new String[]{"rehearse","fire"})
+        for (String op:new String[]{"rehearse","fire","hunt"})
             root.then(literal(op).then(argument("head",integer(0,2))
                     .then(argument("cell",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),op,
                             getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"cell"),null)))));

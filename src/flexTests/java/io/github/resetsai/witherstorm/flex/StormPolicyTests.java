@@ -90,6 +90,7 @@ public final class StormPolicyTests {
             run(h,alice,false,"stormconfig revoke");
             run(h,alice,false,"stormconfig manager "+b.getUUID());
             run(h,alice,false,"flex storm fire 1 "+at);
+            run(h,alice,false,"flex storm hunt 1 "+at);
             run(h,alice,false,"flex storm stop");
             run(h,alice,false,"flex build "+at);
             run(h,bob,false,"stormconfig mode all");
@@ -98,6 +99,22 @@ public final class StormPolicyTests {
             run(h,alice,false,"stormconfig type allow invalid:missing");
             run(h,alice,false,"stormconfig player allow 0-0-0-0-1");
             run(h,alice,true,"stormconfig range 18");
+            var live=h.spawn(EntityType.WOLF,1,1,1);
+            try {
+                live.setOwnerUUID(b.getUUID());
+                run(h,alice,true,"stormconfig type allow minecraft:wolf");
+                var center=live.blockPosition().east(12);
+                h.assertTrue(StormHunt.eligible(world,center,live),"active wolf missing");
+                run(h,alice,true,"stormconfig range 8");
+                h.assertTrue(!StormHunt.eligible(world,center,live),"live radius ignored");
+                run(h,alice,true,"stormconfig range 18");
+                run(h,alice,true,"stormconfig type deny minecraft:wolf");
+                h.assertTrue(!StormHunt.eligible(world,center,live),"live blacklist ignored");
+                run(h,alice,true,"stormconfig type allow minecraft:wolf");
+                h.assertTrue(StormHunt.eligible(world,center,live),"revoked blacklist");
+                live.setOwnerUUID(a.getUUID());
+                h.assertTrue(!StormHunt.eligible(world,center,live),"manager pet followed");
+            } finally { live.discard(); }
             run(h,alice,true,"stormconfig mode all");
             run(h,alice,true,"stormconfig player allow "+a.getUUID());
             run(h,alice,true,"stormconfig type allow minecraft:wolf");
