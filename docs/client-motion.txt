@@ -1,0 +1,196 @@
+[11:55:25] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 1 /gamerule sendCommandFeedback false
+[11:55:26] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 2 /gamerule doDaylightCycle false
+[11:55:26] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 3 /gamerule keepInventory true
+[11:55:26] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 4 /time set 3000
+[11:55:26] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 5 origin 80 96 160
+[11:55:26] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 6 cam 19 8 17 6 2 0
+[11:55:27] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 7 wait 60
+[11:55:30] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 8 /blockrig build 80 96 160
+[11:55:30] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 9 wait 70
+[11:55:33] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 10 shot decorated
+[11:55:34] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 11 view bare
+[11:55:34] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 12 wait 6
+[11:55:34] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 13 shot naked
+[11:55:34] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 14 view plates
+[11:55:35] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 15 /blockrig bend -18
+[11:55:35] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 16 /blockrig pitch 12
+[11:55:35] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 17 wait 92
+[11:55:40] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 18 shot sidebent
+[11:55:47] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 19 /blockrig bend 0
+[11:55:47] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 20 /blockrig pitch 0
+[11:55:47] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 21 /blockrig shift 0
+[11:55:47] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 22 cam 19 7 18 7 2 0
+[11:55:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 23 fov 48
+[11:55:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 24 hud off
+[11:55:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 25 wait 94
+[11:55:56] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 27 wait 11
+[11:55:57] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 28 /blockrig bend -18
+[11:55:57] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 29 /blockrig pitch 12
+[11:55:57] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 30 /blockrig shift 2
+[11:55:57] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 31 wait 75
+[11:56:01] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 32 view bare
+[11:56:01] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 33 wait 22
+[11:56:03] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 34 view plates
+[11:56:03] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 35 wait 11
+[11:56:03] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 36 /blockrig bend 18
+[11:56:04] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 37 /blockrig pitch -8
+[11:56:04] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 38 wait 102
+[11:56:09] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 39 /blockrig bend 0
+[11:56:09] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 40 /blockrig pitch 0
+[11:56:09] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 41 /blockrig shift 0
+[11:56:10] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 42 wait 100
+[11:56:24] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 44 /gamemode survival
+[11:56:24] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 45 hud on
+[11:56:24] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 46 fov 66
+[11:56:25] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 47 feet 92.5 97.08 160.7 97.5 10
+[11:56:25] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 48 trace on
+[11:56:25] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=0 forward=false ct=1352 cx=92.5 cy=96.99408335859876 cz=160.7 cg=true climbC=false st=1352 sx=92.49993566123655 sy=96.99408364576892 sz=160.70140973291527 sg=true climbS=false
+[11:56:25] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 49 wait 18
+[11:56:25] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=4 forward=false ct=1356 cx=92.5 cy=96.99408335859876 cz=160.7 cg=true climbC=false st=1356 sx=92.49993566123655 sy=96.99408364576881 sz=160.70140973291527 sg=true climbS=false
+[11:56:25] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=8 forward=false ct=1360 cx=92.5 cy=96.99408335859876 cz=160.7 cg=true climbC=false st=1361 sx=92.49993566123655 sy=96.99408364576867 sz=160.7014097329152 sg=true climbS=false
+[11:56:26] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=12 forward=false ct=1364 cx=92.5 cy=96.99408335859876 cz=160.7 cg=true climbC=false st=1364 sx=92.49993566123655 sy=96.99408364576858 sz=160.70140973291527 sg=true climbS=false
+[11:56:26] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=16 forward=false ct=1368 cx=92.5 cy=96.99408335859876 cz=160.7 cg=true climbC=false st=1369 sx=92.49993566123655 sy=96.99408364576844 sz=160.7014097329152 sg=true climbS=false
+[11:56:26] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=20 forward=false ct=1372 cx=92.5 cy=96.99408335859876 cz=160.7 cg=true climbC=false st=1373 sx=92.49993566123655 sy=96.99408364576892 sz=160.70140973291527 sg=true climbS=false
+[11:56:26] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 50 /blockrig shift 2
+[11:56:26] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=24 forward=false ct=1376 cx=92.49995443582387 cy=96.99408712925664 cz=160.731573791825 cg=true climbC=false st=1377 sx=92.49994623222591 sy=96.99409353291414 sz=160.77960817463546 sg=true climbS=false
+[11:56:26] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 51 wait 80
+[11:56:26] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=28 forward=false ct=1381 cx=92.49993201335718 cy=96.99410345158812 cz=160.86693865540042 cg=true climbC=false st=1380 sx=92.49992639323077 sy=96.9941036342813 sz=160.88413939401218 sg=true climbS=false
+[11:56:27] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=32 forward=false ct=1385 cx=92.49992018730714 cy=96.99410373574234 cz=161.00813476559276 cg=true climbC=false st=1385 sx=92.4999144517405 sy=96.99410390356 sz=161.05941256423134 sg=true climbS=false
+[11:56:27] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=36 forward=false ct=1389 cx=92.49991580413449 cy=96.99410378622015 cz=161.15109079798867 cg=true climbC=false st=1388 sx=92.49991217122371 sy=96.99410386353527 sz=161.1644713153049 sg=true climbS=false
+[11:56:27] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=40 forward=false ct=1393 cx=92.49991422642671 cy=96.99410379610896 cz=161.2938514246274 cg=true climbC=false st=1392 sx=92.49991401258809 sy=96.99410385911465 sz=161.30452379409977 sg=true climbS=false
+[11:56:27] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=44 forward=false ct=1397 cx=92.49991263569046 cy=96.99411382473235 cz=161.43617275586783 cg=true climbC=false st=1396 sx=92.49991110881852 sy=96.9941137891934 sz=161.44452883268664 sg=true climbS=false
+[11:56:27] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=48 forward=false ct=1401 cx=92.49991257925726 cy=96.99411403382565 cz=161.5789624710585 cg=true climbC=false st=1400 sx=92.49991083463264 sy=96.99411409394976 sz=161.5845434075524 sg=true climbS=false
+[11:56:28] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=52 forward=false ct=1405 cx=92.49991260379161 cy=96.99411402001442 cz=161.72198140250885 cg=true climbC=false st=1404 sx=92.49991092779992 sy=96.99411401868856 sz=161.72454262597225 sg=true climbS=false
+[11:56:28] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=56 forward=false ct=1409 cx=92.49991260201077 cy=96.99411398910034 cz=161.86454205969625 cg=true climbC=false st=1408 sx=92.49991094265711 sy=96.99411398909812 sz=161.86454211029914 sg=true climbS=false
+[11:56:28] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=60 forward=false ct=1413 cx=92.49991259965172 cy=96.99411397846123 cz=162.00454149320316 cg=true climbC=false st=1412 sx=92.4999126044462 sy=96.99411397845988 sz=162.00454149536097 sg=true climbS=false
+[11:56:28] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=64 forward=false ct=1417 cx=92.49991259658356 cy=96.99411397393298 cz=162.1473386480741 cg=true climbC=false st=1417 sx=92.4999125911315 sy=96.99411396802923 sz=162.17954471852437 sg=true climbS=false
+[11:56:28] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=68 forward=false ct=1421 cx=92.49991259737183 cy=96.9941139721747 cz=162.28454030500734 cg=true climbC=false st=1420 sx=92.49991260593819 sy=96.99411397217337 sz=162.2845403071563 sg=true climbS=false
+[11:56:29] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=72 forward=false ct=1423 cx=92.49991256089592 cy=96.99411397348031 cz=162.42782512739154 cg=true climbC=false st=1425 sx=92.49991263076981 sy=96.99411396987726 sz=162.4595431900836 sg=true climbS=false
+[11:56:29] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=76 forward=false ct=1427 cx=92.49991254226941 cy=96.99411397471341 cz=162.56727629782188 cg=true climbC=false st=1429 sx=92.49991261635282 sy=96.99411397058368 sz=162.59954268209964 sg=true climbS=false
+[11:56:29] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=80 forward=false ct=1431 cx=92.49989341302756 cy=96.9941142353659 cz=162.69036776546446 cg=true climbC=false st=1432 sx=92.49989339186752 sy=96.99411423536651 sz=162.69036670947793 sg=true climbS=false
+[11:56:29] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=84 forward=false ct=1435 cx=92.49989063973693 cy=96.99411467606141 cz=162.70109896485405 cg=true climbC=false st=1436 sx=92.49989950328128 sy=96.99411491229827 sz=162.70195902929174 sg=true climbS=false
+[11:56:29] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=88 forward=false ct=1440 cx=92.49989063973693 cy=96.99411467606141 cz=162.70109896485405 cg=true climbC=false st=1440 sx=92.49990514002673 sy=96.99411419287816 sz=162.70184579923057 sg=true climbS=false
+[11:56:30] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=92 forward=false ct=1444 cx=92.49989063973693 cy=96.99411467606141 cz=162.70109896485405 cg=true climbC=false st=1444 sx=92.49990626256528 sy=96.99411472321 sz=162.7018032544732 sg=true climbS=false
+[11:56:30] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=96 forward=false ct=1448 cx=92.49989063973693 cy=96.99411467606141 cz=162.70109896485405 cg=true climbC=false st=1448 sx=92.49990693221517 sy=96.99411463792123 sz=162.70178360567763 sg=true climbS=false
+[11:56:30] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=100 forward=false ct=1452 cx=92.49989063973693 cy=96.99411467606141 cz=162.70109896485405 cg=true climbC=false st=1453 sx=92.49990756860284 sy=96.99411447157784 sz=162.70178415946282 sg=true climbS=false
+[11:56:30] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=104 forward=false ct=1456 cx=92.49989063973693 cy=96.99411467606141 cz=162.70109896485405 cg=true climbC=false st=1456 sx=92.4999075054558 sy=96.99411459425743 sz=162.70178377853807 sg=true climbS=false
+[11:56:30] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 52 /blockrig bend 15
+[11:56:30] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=108 forward=false ct=1460 cx=92.50017238580304 cy=96.99411476677174 cz=162.6948120809603 cg=true climbC=false st=1460 sx=92.50017240596428 sy=96.99411476677237 sz=162.6948124842636 sg=true climbS=false
+[11:56:30] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 53 /blockrig pitch 12
+[11:56:31] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=112 forward=false ct=1464 cx=92.50206917742076 cy=96.99676533475004 cz=162.63040243773816 cg=true climbC=false st=1465 sx=92.50046680689913 sy=97.00861593872209 sz=162.59257282123463 sg=true climbS=false
+[11:56:31] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 54 forward on
+[11:56:31] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=116 forward=true ct=1468 cx=92.40594274095726 cy=97.04674415036293 cz=162.50915711291705 cg=true climbC=false st=1468 sx=92.40589214480438 sy=97.05472729714293 sz=162.4951146225091 sg=true climbS=false
+[11:56:31] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 55 wait 23
+[11:56:31] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=120 forward=true ct=1472 cx=91.67209409525962 cy=97.11244338577748 cz=162.32089276121152 cg=true climbC=false st=1473 sx=91.66966863014878 sy=97.1395112064928 sz=162.2806709949307 sg=true climbS=false
+[11:56:31] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=124 forward=true ct=1476 cx=90.81420244524922 cy=97.16085145542486 cz=162.15193618674815 cg=true climbC=false st=1477 sx=91.01687339069395 sy=97.19258401922997 sz=162.13115589920258 sg=true climbS=false
+[11:56:31] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=128 forward=true ct=1480 cx=89.9400338752798 cy=97.18349094493927 cz=162.0210500796863 cg=true climbC=false st=1480 sx=89.93840753493699 sy=97.18909856477731 sz=162.0131485753235 sg=true climbS=false
+[11:56:31] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=132 forward=true ct=1484 cx=89.06111188465162 cy=97.17688891104535 cz=161.9325434304484 cg=true climbC=false st=1484 sx=89.0592348741304 sy=97.18091267948004 sz=161.92691338064793 sg=true climbS=false
+[11:56:32] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=136 forward=true ct=1488 cx=88.1803745682549 cy=97.14039072741402 cz=161.89176190108938 cg=true climbC=false st=1489 sx=88.38194220506472 sy=97.16727854421534 sz=161.87825317864954 sg=true climbS=false
+[11:56:32] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=140 forward=true ct=1492 cx=87.30015361666479 cy=97.0735027846051 cz=161.88200366520113 cg=true climbC=false st=1492 sx=87.2982274650467 sy=97.07413973974603 sz=161.88112470062492 sg=true climbS=false
+[11:56:32] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 56 shot step3d
+[11:56:32] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=144 forward=true ct=1496 cx=86.4228641177759 cy=96.99977504198256 cz=161.90568949254023 cg=true climbC=false st=1497 sx=86.41760881717624 sy=96.99611619776823 sz=161.91087649193858 sg=true climbS=false
+[11:56:32] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 57 wait 37
+[11:56:32] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=148 forward=true ct=1500 cx=85.56076247221353 cy=96.999972096427 cz=161.950517692203 cg=true climbC=false st=1501 sx=85.56076158046024 sy=96.99997484051416 sz=161.95055393050495 sg=true climbS=false
+[11:56:32] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=152 forward=true ct=1504 cx=84.6987030835327 cy=96.99997706134346 cz=161.99897809866084 cg=true climbC=false st=1504 sx=84.69870262544976 sy=96.99997903100808 sz=161.9989879882836 sg=true climbS=false
+[11:56:33] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=156 forward=true ct=1508 cx=83.83664745035577 cy=96.99998236262942 cz=162.047761310926 cg=true climbC=false st=1508 sx=83.83664762493784 sy=96.9999835986279 sz=162.04777508474317 sg=true climbS=false
+[11:56:33] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=160 forward=true ct=1512 cx=82.97459215094246 cy=96.99998766390142 cz=162.09657321197324 cg=true climbC=false st=1513 sx=82.97459233845603 sy=96.99998769471594 sz=162.09658868059998 sg=true climbS=false
+[11:56:33] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=164 forward=true ct=1516 cx=82.11253688119179 cy=96.99999296517218 cz=162.1453876626841 cg=true climbC=false st=1516 sx=82.1125370050984 sy=96.99999245560055 sz=162.1454039288758 sg=true climbS=false
+[11:56:33] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=168 forward=true ct=1520 cx=81.4875047878189 cy=96.99999680328108 cz=162.19420237743162 cg=true climbC=true st=1521 sx=81.48750489493521 sy=96.99999611601804 sz=162.19421911186157 sg=true climbS=true
+[11:56:33] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=172 forward=true ct=1524 cx=81.4875076594485 cy=97.4703958460286 cz=162.22864840663422 cg=false climbC=true st=1524 sx=81.48750760023968 sy=97.47039542644778 sz=162.22866434972144 sg=false climbS=true
+[11:56:34] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=176 forward=true ct=1528 cx=81.48751053358336 cy=97.94079537197112 cz=162.26038886801987 cg=false climbC=true st=1528 sx=81.48751037377139 sy=97.94079471881804 sz=162.2604038976334 sg=false climbS=true
+[11:56:34] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=180 forward=true ct=1532 cx=81.4875134065998 cy=98.41119489791367 cz=162.29333858026584 cg=false climbC=true st=1532 sx=81.48751314755187 sy=98.4111944739404 sz=162.29335333008373 sg=false climbS=true
+[11:56:34] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=184 forward=true ct=1536 cx=81.48751627911459 cy=98.88159442385623 cz=162.32683067753072 cg=false climbC=true st=1536 sx=81.48751614252711 sy=98.88159422720612 sz=162.3268447918875 sg=false climbS=true
+[11:56:34] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 58 shot atladder
+[11:56:34] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=188 forward=true ct=1540 cx=81.48751915129372 cy=99.35199394979878 cz=162.3606857082594 cg=false climbC=true st=1541 sx=81.48751885981166 sy=99.35199372591605 sz=162.36069948274158 sg=false climbS=true
+[11:56:34] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 59 wait 27
+[11:56:34] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=192 forward=true ct=1544 cx=81.48752202317061 cy=99.82239347574134 cz=162.39486758698982 cg=false climbC=true st=1544 sx=81.48752176628375 sy=99.82239333492168 sz=162.3948807905087 sg=false climbS=true
+[11:56:35] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=196 forward=true ct=1548 cx=81.487524894986 cy=100.29279300168389 cz=162.4291159452744 cg=false climbC=true st=1548 sx=81.48752461804827 sy=100.29279290651989 sz=162.42912865543852 sg=false climbS=true
+[11:56:35] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=200 forward=true ct=1552 cx=81.48752776678549 cy=100.76319252762644 cz=162.4633814159233 cg=false climbC=true st=1552 sx=81.48752645852565 sy=100.64559249192455 sz=162.4548077413479 sg=true climbS=true
+[11:56:35] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=204 forward=true ct=1556 cx=81.48753064233908 cy=101.23359205356897 cz=162.4976157793694 cg=false climbC=true st=1556 sx=81.48753018723583 sy=101.23359200270382 sz=162.49762750857096 sg=false climbS=true
+[11:56:35] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=208 forward=true ct=1560 cx=81.48753351431182 cy=101.70399157951152 cz=162.53169400242368 cg=false climbC=true st=1560 sx=81.48753300676071 sy=101.70399156475514 sz=162.53170523343866 sg=false climbS=true
+[11:56:36] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=212 forward=true ct=1564 cx=81.48753638601245 cy=102.17439110545408 cz=162.56606645193304 cg=false climbC=true st=1565 sx=81.48753582609564 sy=102.17439112711821 sz=162.56607718545942 sg=false climbS=true
+[11:56:36] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=216 forward=true ct=1568 cx=81.48753651215091 cy=102.64479109950898 cz=162.60048136598542 cg=false climbC=true st=1568 sx=81.48753589986703 sy=102.64479115763827 sz=162.60049160206222 sg=false climbS=true
+[11:56:36] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 60 shot highladder
+[11:56:36] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=220 forward=true ct=1572 cx=81.48753647843941 cy=103.11519110866428 cz=162.6347441118015 cg=false climbC=true st=1572 sx=81.48753581354926 sy=103.11519120309745 sz=162.6347538480068 sg=false climbS=true
+[11:56:36] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 61 wait 6
+[11:56:36] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=224 forward=true ct=1576 cx=81.48753644873047 cy=103.58559111781958 cz=162.66891973708238 cg=false climbC=true st=1576 sx=81.48753573101303 sy=103.58559124846434 sz=162.66892897431245 sg=false climbS=true
+[11:56:36] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=228 forward=true ct=1580 cx=81.47775209393521 cy=104.05599112697487 cz=162.7030454743919 cg=false climbC=false st=1581 sx=81.47775132255151 sy=104.05599129248282 sz=162.70305421638957 sg=false climbS=false
+[11:56:36] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 62 forward off
+[11:56:36] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 63 wait 4
+[11:56:36] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=232 forward=false ct=1584 cx=81.47753639701598 cy=103.99999664272873 cz=162.72960500806965 cg=true climbC=false st=1584 sx=81.47753564165642 sy=103.9999968363501 sz=162.72961381010623 sg=true climbS=false
+[11:56:37] [Server thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] TRACE tick=236 forward=false ct=1588 cx=81.47753639701598 cy=103.99999664142975 cz=162.73273471753473 cg=true climbC=false st=1588 sx=81.47753564475964 sy=103.99999683836731 sz=162.73274352068546 sg=true climbS=false
+[11:56:37] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 64 trace off
+[11:56:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 66 feet 84.5 97.08 162.5 0 30
+[11:56:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 67 wait 15
+[11:56:49] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 68 /give @s minecraft:cobblestone 9
+[11:56:49] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 69 wait 22
+[11:56:51] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 70 use
+[11:56:51] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 71 wait 19
+[11:56:52] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 72 shot boxin
+[11:56:52] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 73 supply
+[11:56:52] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 74 wait 24
+[11:56:53] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 75 shot boxout
+[11:56:54] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 76 close
+[11:56:54] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 77 wait 12
+[11:56:54] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 78 /gamemode creative
+[11:56:55] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 79 hud off
+[11:56:55] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 80 fov 54
+[11:56:55] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 81 cam 9 -5 11 4 -1 1
+[11:56:55] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 82 wait 18
+[11:56:56] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 83 shot undera
+[11:56:56] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 84 /blockrig feed
+[11:56:57] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 85 wait 5
+[11:56:57] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 86 /blockrig feed
+[11:56:57] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 87 wait 5
+[11:56:57] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 88 /blockrig feed
+[11:56:58] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 89 wait 5
+[11:56:58] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 90 /blockrig feed
+[11:56:58] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 91 wait 5
+[11:56:58] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 92 /blockrig feed
+[11:56:59] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 93 wait 5
+[11:56:59] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 94 /blockrig feed
+[11:56:59] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 95 wait 5
+[11:56:59] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 96 /blockrig feed
+[11:57:00] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 97 wait 5
+[11:57:00] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 98 /blockrig feed
+[11:57:00] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 99 wait 5
+[11:57:00] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 100 /blockrig feed
+[11:57:01] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 101 wait 5
+[11:57:01] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 102 wait 14
+[11:57:02] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 103 shot underb
+[11:57:22] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 105 hud on
+[11:57:22] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 106 fov 66
+[11:57:22] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 107 cam 3.5 0.6 8.6 3.5 0.5 4.5
+[11:57:22] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 108 wait 15
+[11:57:23] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 109 shot facehit
+[11:57:23] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 110 attack
+[11:57:23] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 111 wait 24
+[11:57:25] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 112 shot facebroken
+[11:57:25] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 113 cam 6.4 1.6 8.9 3.5 0.5 4.5
+[11:57:25] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 114 wait 16
+[11:57:26] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 115 shot facehole
+[11:57:26] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 116 hud off
+[11:57:38] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 118 /give @s minecraft:deepslate_tiles 1
+[11:57:38] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 119 cam 3.5 0.6 8.25 3.5 0.5 4.5
+[11:57:38] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 120 hud on
+[11:57:38] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 121 wait 12
+[11:57:39] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 122 shot repair0
+[11:57:39] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 123 use
+[11:57:39] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 124 wait 19
+[11:57:40] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 125 shot repair1
+[11:57:40] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 126 hud off
+[11:57:41] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 127 cam 15 7 19 6 1.8 1.2
+[11:57:41] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 128 fov 38
+[11:57:41] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 129 wait 28
+[11:57:42] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 130 shot assembled
+[11:58:00] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 132 quit
+[12:02:23] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] reopening Showcase-60e46775-2d9b-4fa6-95b2-8d73d959905c
+[12:02:36] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 5 shot reloaded
+[12:02:36] [IO-Worker-4/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] Saved screenshot as reloaded.png
+[12:02:37] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 9 shot reloadedunder
+[12:02:37] [IO-Worker-7/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] Saved screenshot as reloadedunder.png
+[12:02:38] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 11 /blockrig bend -18
+[12:02:38] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 12 /blockrig pitch -8
+[12:02:38] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 13 /blockrig shift 4
+[12:02:44] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 15 shot reloadedmove
+[12:02:44] [IO-Worker-4/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] Saved screenshot as reloadedmove.png

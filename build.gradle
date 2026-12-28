@@ -5,10 +5,23 @@ plugins {
     id 'idea'
 }
 
-// Keep Sable and the physics experiments out of normal builds and saves.
-if (providers.gradleProperty("sableLab").isPresent()) {
-    layout.buildDirectory.set(file("build/sable-lab"))
-    apply from: "gradle/sable-lab.gradle"
+// Keep the previous entity demo available only as an explicit historical build.
+def legacy = providers.gradleProperty("legacyTendril").isPresent()
+def lab = providers.gradleProperty("sableLab").isPresent()
+def showcase = providers.gradleProperty("showcase").isPresent()
+def profile = (legacy ? "legacy" : "blocks") + (lab ? "-lab" : "") + (showcase ? "-showcase" : "")
+layout.buildDirectory.set(file("build/" + profile))
+if (legacy) {
+    sourceSets.main.java.setSrcDirs(["src/legacy/java"])
+    sourceSets.main.resources.setSrcDirs(["src/legacy/resources"])
+    if (lab) sourceSets.main.java.srcDir("src/legacy/lab")
+}
+if (!legacy || lab) apply from: "gradle/sable-lab.gradle"
+if (lab) {
+    sourceSets.main.java.srcDir("src/sableLab/java")
+    sourceSets.main.resources.srcDir("src/sableLab/resources")
+    if (!legacy) sourceSets.main.java.srcDir("src/blockTests/java")
+    tasks.named("jar") { archiveClassifier.set("lab") }
 }
 
 tasks.named('wrapper', Wrapper).configure {
@@ -20,14 +33,10 @@ tasks.named('wrapper', Wrapper).configure {
     distributionType = Wrapper.DistributionType.BIN
 }
 
-version = mod_version
+version = legacy ? '0.2.0' : mod_version
 group = mod_group_id
 
-if (providers.gradleProperty("showcase").isPresent()) {
-    layout.buildDirectory.set(file(providers.gradleProperty("sableLab").isPresent()
-            ? "build/sable-showcase" : "build/showcase"))
-    sourceSets.main.java.srcDir("src/showcase/java")
-}
+if (showcase) sourceSets.main.java.srcDir("src/showcase/java")
 
 // Exclude even after switching profiles in an existing incremental build.
 tasks.named("jar") { exclude("io/github/resetsai/witherstorm/showcase/**") }
@@ -72,6 +81,7 @@ neoForge {
             if (project.providers.gradleProperty("showcase").isPresent()) {
                 gameDirectory = project.file("run/showcase")
                 systemProperty 'witherstorm.showcase', 'true'
+                if (legacy) systemProperty 'witherstorm.legacy', 'true'
                 programArguments.addAll "--width", "1280", "--height", "720"
             }
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
@@ -89,7 +99,7 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
-            gameDirectory = project.file("run/gametest")
+            gameDirectory = project.file(legacy ? "run/gametest-legacy" : "run/gametest-blocks")
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
@@ -171,12 +181,12 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
-            mod_version            : mod_version,
+            mod_version            : project.version.toString(),
     ]
     inputs.properties replaceProperties
     expand replaceProperties
-    from "src/main/templates"
-    into "build/generated/sources/modMetadata"
+    from(legacy ? "src/legacy/templates" : "src/main/templates")
+    into layout.buildDirectory.dir("generated/sources/modMetadata")
 }
 // Include the output of "generateModMetadata" as an input directory for the build
 // this works with both building through Gradle and the IDE.

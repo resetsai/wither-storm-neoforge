@@ -1,9 +1,5 @@
 import java.security.MessageDigest
 
-sourceSets.main.java.srcDir("src/sableLab/java")
-sourceSets.main.resources.srcDir("src/sableLab/resources")
-tasks.named("jar") { archiveClassifier.set("lab") }
-
 // Resolve only the pinned NeoForge release. Companion is nested in it at runtime.
 repositories {
     exclusiveContent {

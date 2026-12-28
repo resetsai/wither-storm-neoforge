@@ -1,3 +1,5 @@
+> **0.2.0 历史对照**　[当前 0.3.0 纯方块试验](block-rig.md)。本页 10 项旧记录保留作对照。当前旧版测试额外包含两个通行试验。
+
 # 连续触手的实现与验证
 
 ## 为什么关节拉开时不会露缝
@@ -17,6 +19,6 @@
 
 ## 实机画面复现
 
-普通玩家可直接用首页指令。开发录制使用 `./gradlew -Pshowcase runClient`。首次启动前可将 [director.txt](director.txt) 复制到 `run/showcase/director.txt`。录制模式会新建本地单人世界，在种子 1 的海边固定相机、运行指令并将截图保存在 `run/showcase/screenshots`。该脚本从短触手开始，依次生长、弯曲、挖穿、带伤转动、修复。用可信的本地脚本，斜杠开头的行会作为该测试世界的玩家指令运行。正式 JAR 排除了录制程序。
+普通玩家可直接用首页指令。开发录制使用 `./gradlew -PlegacyTendril -Pshowcase runClient`。首次启动前可将 [director.txt](director.txt) 复制到 `run/showcase/director.txt`。录制模式会新建本地单人世界，在种子 1 的海边固定相机、运行指令并将截图保存在 `run/showcase/screenshots`。该脚本从短触手开始，依次生长、弯曲、挖穿、带伤转动、修复。用可信的本地脚本，斜杠开头的行会作为该测试世界的玩家指令运行。正式 JAR 排除了录制程序。
 
 第一人称镜头使用游戏攻击键，远景姿态和近景的 20 格贯穿洞由命令控制。工程的纹理源程序位于 `tools/Skin.java`，可用 JDK 21 运行 `java tools/Skin.java preview.png` 生成一份贴图查看。

@@ -33,10 +33,11 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = "witherstorm", value = Dist.CLIENT)
 public final class ShowcaseDirector {
     private static final Logger LOG = LogUtils.getLogger();
-    private static final String WORLD = "Showcase-" + UUID.randomUUID();
+    private static final String REOPEN = System.getProperty("witherstorm.reopen");
+    private static final String WORLD = "Showcase-" + (REOPEN == null ? UUID.randomUUID() : UUID.fromString(REOPEN));
     private static final Path SCRIPT = Path.of("director.txt");
-    private static boolean started, setupQueued;
-    private static int cursor, delay;
+    private static boolean started, setupQueued, tracing;
+    private static int cursor, delay, traceTick;
     private static volatile Vec3 root;
 
     @SubscribeEvent
@@ -52,6 +53,11 @@ public final class ShowcaseDirector {
             mc.options.tutorialStep = TutorialSteps.NONE;
             mc.options.fov().set(48);
             mc.options.bobView().set(false);
+            if (REOPEN != null) {
+                LOG.info("[showcase] reopening {}", WORLD);
+                mc.createWorldOpenFlows().openWorld(WORLD, mc::stop);
+                return;
+            }
             GameRules rules = new GameRules();
             rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
             rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
@@ -67,11 +73,18 @@ public final class ShowcaseDirector {
 
         IntegratedServer server = mc.getSingleplayerServer();
         if (server == null || server.isPublished() || !WORLD.equals(server.getWorldData().getLevelName())
-                || mc.level == null || mc.player == null || mc.screen != null) return;
+                || mc.level == null || mc.player == null) return;
         UUID id = mc.player.getUUID();
+        if (tracing && traceTick++ % 4 == 0) trace(mc, server, id, traceTick - 1);
+        if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen)) return;
         if (!setupQueued) {
             setupQueued = true;
             delay = 80;
+            if (!Boolean.getBoolean("witherstorm.legacy")) {
+                root = mc.player.position();
+                LOG.info("[showcase] ready at {}", root);
+                return;
+            }
             server.execute(() -> {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
                 if (player == null) return;
@@ -111,6 +124,39 @@ public final class ShowcaseDirector {
                     });
                 }
                 case "fov" -> mc.options.fov().set(Integer.parseInt(args[1]));
+                case "feet" -> {
+                    double x = Double.parseDouble(args[1]);
+                    double y = Double.parseDouble(args[2]);
+                    double z = Double.parseDouble(args[3]);
+                    float yaw = Float.parseFloat(args[4]);
+                    float pitch = Float.parseFloat(args[5]);
+                    server.execute(() -> {
+                        var player = server.getPlayerList().getPlayer(id);
+                        if (player == null) return;
+                        player.getAbilities().flying = false;
+                        player.onUpdateAbilities();
+                        player.connection.teleport(x, y, z, yaw, pitch);
+                    });
+                }
+                case "forward" -> mc.options.keyUp.setDown(args[1].equals("on"));
+                case "trace" -> {
+                    tracing = args[1].equals("on");
+                    traceTick = 0;
+                }
+                case "use" -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey());
+                case "view" -> mc.getEntityRenderDispatcher().setRenderHitBoxes(args[1].equals("bare"));
+                case "close" -> mc.player.closeContainer();
+                case "supply" -> {
+                    if (mc.gameMode != null && mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu) {
+                        for (var slot : menu.slots) {
+                            if (slot.container == mc.player.getInventory() && slot.getItem().is(net.minecraft.world.item.Items.COBBLESTONE)) {
+                                mc.gameMode.handleInventoryMouseClick(menu.containerId, slot.index, 0,
+                                    net.minecraft.world.inventory.ClickType.QUICK_MOVE, mc.player);
+                                break;
+                            }
+                        }
+                    }
+                }
                 case "attack" -> net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
                 case "hud" -> mc.options.hideGui = !args[1].equals("on");
                 case "wait" -> delay = Integer.parseInt(args[1]);
@@ -130,6 +176,24 @@ public final class ShowcaseDirector {
         } catch (Exception e) {
             LOG.warn("[showcase] invalid director input", e);
         }
+    }
+
+    private static void trace(Minecraft mc, IntegratedServer server, UUID id, int sample) {
+        var client = mc.player;
+        Vec3 pos = client.position();
+        boolean grounded = client.onGround();
+        boolean climbing = client.onClimbable();
+        boolean forward = mc.options.keyUp.isDown();
+        long clientTime = mc.level.getGameTime();
+        // Snapshot each side on its own thread. The two game clocks can differ.
+        server.execute(() -> {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player == null) return;
+            Vec3 remote = player.position();
+            LOG.info("[showcase] TRACE tick={} forward={} ct={} cx={} cy={} cz={} cg={} climbC={} st={} sx={} sy={} sz={} sg={} climbS={}",
+                sample, forward, clientTime, pos.x, pos.y, pos.z, grounded, climbing,
+                player.serverLevel().getGameTime(), remote.x, remote.y, remote.z, player.onGround(), player.onClimbable());
+        });
     }
 
     private static Vec3 findClearing(ServerLevel level, BlockPos center) {

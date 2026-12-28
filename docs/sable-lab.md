@@ -1,3 +1,5 @@
+> **0.2.0 历史对照**　[当前 0.3.0 纯方块试验](block-rig.md)。本页 10 项旧记录保留作对照。当前旧版测试额外包含两个通行试验。
+
 # Sable 移动方块实验
 
 Minecraft 1.21.1 · NeoForge 21.1.269 · JDK 21 · [Sable NeoForge 2.0.7](https://modrinth.com/mod/sable/version/vmXpTRHT)
@@ -6,9 +8,9 @@ Minecraft 1.21.1 · NeoForge 21.1.269 · JDK 21 · [Sable NeoForge 2.0.7](https:
 
 ## 如何复现
 
-1. 用完整 JDK 21，进入仓库根目录。运行 `./gradlew -PsableLab runGameTestServer`。Windows PowerShell 运行 `.\gradlew.bat -PsableLab runGameTestServer`。
-2. 首次运行需下载依赖和游戏资源。实验使用 `run/gametest` 作为工作目录，测试服创建临时世界。不要在其中放入个人存档。
-3. 检查终端或 `run/gametest/logs/latest.log` 中的 `MOTION_OK`、`GROWTH_OK`、`JOINT tick=200` 以及 `All 10 required tests passed`。测试中的时间单位是游戏刻，执行这些刻所用的现实时间不能用来推算正式服的帧率或每刻耗时。
+1. 用完整 JDK 21，进入仓库根目录。运行 `./gradlew -PlegacyTendril -PsableLab runGameTestServer`。Windows PowerShell 运行 `.\gradlew.bat -PlegacyTendril -PsableLab runGameTestServer`。
+2. 首次运行需下载依赖和游戏资源。实验使用 `run/gametest-legacy` 作为工作目录，测试服创建临时世界。不要在其中放入个人存档。
+3. 检查终端或 `run/gametest-legacy/logs/latest.log` 中的 `MOTION_OK`、`GROWTH_OK`、`JOINT tick=200` 以及 `All 12 required tests passed`。测试中的时间单位是游戏刻，执行这些刻所用的现实时间不能用来推算正式服的帧率或每刻耗时。
 
 `gradle/sable-lab.gradle` 从 Modrinth 固定的版本地址获取发行版，校验 SHA-512，并仅为编译提取嵌套的 Companion API。运行时使用未改动的 Sable 发行版。本项目未打包或再分发 Sable。正式构建使用 `./gradlew build`，不要带实验参数。若要分发整合包，应另行核对 Sable 的 PolyForm Shield 1.0.0 许可。
 

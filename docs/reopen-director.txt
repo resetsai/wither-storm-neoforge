@@ -1,0 +1,16 @@
+origin 80 96 160
+cam 15 7 19 6 1.8 1.2
+fov 38
+wait 45
+shot reloaded
+cam 9 -5 11 4 -1 1
+fov 54
+wait 20
+shot reloadedunder
+cam 19 8 17 6 2 0
+/blockrig bend -18
+/blockrig pitch -8
+/blockrig shift 4
+wait 110
+shot reloadedmove
+quit

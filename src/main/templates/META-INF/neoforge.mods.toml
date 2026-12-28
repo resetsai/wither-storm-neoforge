@@ -46,7 +46,7 @@ displayName="${mod_name}" #mandatory
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-Flexible voxel tendril prototype for Minecraft 1.21.1. Use /tendril spawn to start.
+Interactive block assembly mechanics test for Minecraft 1.21.1. Use /blockrig build in a test world.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.
@@ -91,3 +91,10 @@ Flexible voxel tendril prototype for Minecraft 1.21.1. Use /tendril spawn to sta
 # stop your mod loading on the server for example.
 #[features.${mod_id}]
 #openGLVersion="[3.2,)"
+
+[[dependencies.${mod_id}]]
+    modId="sable"
+    type="required"
+    versionRange="[2.0.7]"
+    ordering="AFTER"
+    side="BOTH"

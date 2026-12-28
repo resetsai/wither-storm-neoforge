@@ -1,53 +1,53 @@
-# 凋零风暴 · Wither Storm
+# 凋零风暴技术研究 · 纯方块试验台 0.3.0
 
-Minecraft Java 版 1.21.1 模组，使用 NeoForge 21.1.269 和 JDK 21。模组 ID 为 `witherstorm`。
+本版围绕一个可走、可爬、可在运动中操作的双段结构验证技术。实际材料、容器和红石保存在 Sable 的 Plot。世界存档只额外记录两个区域 UUID、锚点和电机目标。没有身体实体，也没有完整首领、自动吞噬地形或剧情任务。
 
-0.2.0 是可玩的单条柔性触手原型。它会摆动，能逐节生长、弯曲、伸缩和逐格挖穿。尚未实现完整首领。普通模组无需安装 Sable。
+- [原作百科与出处](docs/story-storm.md)
+- [原作特性的工程取舍](docs/feature-plan.md)
+- [实现、实测数据与边界](docs/block-rig.md)
+- [服务端日志摘录](docs/blockrig-results.txt) · [完整客户端路线与采样](docs/client-motion.txt)
 
-## 在游戏里看
+## 安装和试玩
 
-将 `witherstorm-0.2.0.jar` 放入 Minecraft 1.21.1 的 NeoForge 实例 `mods` 目录，移走同一模组的旧版。建议在开阔地创建允许命令的创造模式测试存档。面朝北方（−Z），稍微抬头，依次输入以下指令。生成位置在你北面 22 格、偏西 7 格，触手会向东弯曲。
+使用 Java 21、Minecraft 1.21.1、NeoForge 21.1.269。把 `witherstorm-0.3.0.jar` 和 [Sable NeoForge 2.0.7](https://modrinth.com/mod/sable/version/vmXpTRHT) 放入测试实例的 mods 目录。不要同时安装 0.2.0。本版没有旧版实体注册，不建议在含旧触手的存档上直接切换。Sable 单独下载，未随本项目打包。Sable 作者提醒某些模组可能不兼容，请使用独立测试世界。
+
+新建允许命令的创造模式世界，站在开阔平地，使用下列指令。第一条在玩家上方 12 格、西侧 7 格建立试验台。飞上去观察，活动臂朝东，梯墙朝西。每个维度仅允许一座。创建前检查活动范围内是否有方块、实体或其他移动结构。避开山体、树木和玩家建筑。
 
 ```mcfunction
-/tendril spawn ~-7 ~-1 ~-22
-/tendril grow 9
-/tendril stretch 111
-/tendril bend 132
+/blockrig build ~-7 ~12 ~
+/blockrig shift 2
+/blockrig bend 15
+/blockrig pitch 12
+/blockrig status
 ```
 
-靠近至正常挖掘距离，瞄准表皮短按左键，每次破坏一格。朝同一处连续点击可以挖穿。伤口跟随触手运动，生长、读档均保留。用 `/tendril heal` 修复，或 `/tendril remove` 移除整条触手。
-
-| 命令 | 效果 |
+| 指令 | 功能 |
 | --- | --- |
-| `/tendril spawn [坐标]` | 在指定位置生成，省略坐标时位于脚下 |
-| `/tendril grow [节数]` | 默认加 1 节，初始 18 节，最长 36 节，每 4 游戏刻增加一节 |
-| `/tendril bend <0–150>` | 设定目标弯曲角度，短而粗的触手会限制弯曲幅度，另有摆动 |
-| `/tendril stretch <80–140>` | 将基础节距调整到指定百分比，弯曲和伸缩均在 30 游戏刻内过渡 |
-| `/tendril cut [格子编号]` | 省略编号时沿视线选取最远 128 格内的格子，可用于远距离演示 |
+| `/blockrig build <x> <y> <z>` | 生成双段试验台，根部为西侧梯墙底部。需要已加载的空旷范围。 |
+| `/blockrig shift 0..4` | 沿世界 Z 正方向平移到指定偏移，单位格。 |
+| `/blockrig bend -18..18` | 水平偏航角，单位度。 |
+| `/blockrig pitch -12..12` | 活动臂上抬或下俯，单位度。 |
+| `/blockrig feed` | 从试验台的箱子扣一块普通圆石，附着到主体下方安全空位，最多九格。 |
+| `/blockrig status` | 读取当前根部和活动臂的实测姿态。 |
 
-指令需要权限等级 2，编辑对象按当前维度内已加载触手的根部距离选择。普通攻击无需指令权限。表皮由局部体素组成，用一个控制实体同步整条触手。当前玩家可以穿过表皮，无法站在上面、直接放置箱子或运行红石。真实方块的物理验证在独立实验中进行。
+指令需要权限等级 2。平移和两种角度都可以设回 0。从东端沿平台走向西墙，转弯时注意随视角修正方向。原版 F3+B 可临时隐藏紫色侧带并显示调试框。可以在两块刚性平台内部进行普通建造。**不要把同一台机器跨关节搭设**。两边没有天然红石邻接，转动可能产生挤压或缝隙。当前试验台没有自动拆除指令，避免连同玩家机器一起清除。
 
-## 本地开发
+## 开发
 
-安装 JDK 21，用 IntelliJ IDEA 打开工程根目录，将 Gradle JVM 设为 JDK 21。首次同步需要联网下载依赖。
+```sh
+./gradlew build
+./gradlew runClient
+./gradlew -PsableLab runGameTestServer
+```
 
-| 操作 | Windows PowerShell | Linux / macOS |
-| --- | --- | --- |
-| 启动开发客户端 | `.\gradlew.bat runClient` | `./gradlew runClient` |
-| 构建模组 | `.\gradlew.bat build` | `./gradlew build` |
+Windows 使用 `.\gradlew.bat`。首次运行需联网下载依赖。构建结果位于 `build/blocks/libs/`。Sable 发行版锁定 SHA-512 并只提取嵌套的 Companion 用于编译。发布前应自行核对 [PolyForm Shield 1.0.0](https://github.com/ryanhcode/sable/blob/main/LICENSE.md) 条款。测试使用 `run/gametest-blocks` 专用世界并在固定地点创建试验场，不要放入私人存档。
 
-启动后在模组列表中查找 Wither Storm，或在 `run/logs/latest.log` 中搜索 `Wither Storm initialized`。构建成功后可在 `build/libs/` 找到 JAR。
+## 复现游戏录像
 
-## 工程结构
+复制 [脚本](docs/blockrig-director.txt) 为 `run/showcase/director.txt`，再运行 `./gradlew -Pshowcase runClient`。该开发模式自动创建独立的单人世界，在当前测试世界以玩家权限执行脚本，包含飞行相机、按键、命令、截图和退出。只使用可信脚本。测试脚本中的单次 `feet` 定位是各试验的起点，行走过程中只注入原版按键。新建世界与使用 `witherstorm.reopen` JVM 属性指定既有 Showcase 测试世界 UUID 的路线分别记录在 [主脚本](docs/blockrig-director.txt)和[重开脚本](docs/reopen-director.txt)。发行包排除脚本处理程序。
 
-- 模组入口位于 `src/main/java/io/github/resetsai/witherstorm/WitherStorm.java`。
-- 在 `gradle.properties` 修改版本和模组信息。
-- 在 `src/main/templates/META-INF/neoforge.mods.toml` 配置依赖。
+## 旧版隔离
 
-工程基于 [NeoForge 官方 MDK](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle/tree/90b2b51b593c2dd1f03c6267000d2dd9c1f3cf66)，模板许可见 TEMPLATE_LICENSE.txt。
+0.2.0 的独立体素触手只作历史对照，代码在 `src/legacy`，使用 `./gradlew -PlegacyTendril runClient` 才启用旧版。原有 10 项实验可与通行对照一起通过 `./gradlew -PlegacyTendril -PsableLab runGameTestServer` 运行。[旧版记录](docs/legacy-0.2.md)的轴向添加截面不能用于现有玩家机器。新版本只在选定底面附着，保持既有局部格子的位置。
 
-## Sable 物理实验
-
-在 JDK 21 下运行 `./gradlew -PsableLab runGameTestServer`，Windows PowerShell 使用 `.\gradlew.bat -PsableLab runGameTestServer`。首次运行需联网。十项测试覆盖静态对照、移动平台交互、动态增块、六段关节、同步破坏与修复、网格闭合、贯穿洞命中和读档。详见[实测记录](docs/sable-lab.md)。
-
-实验代码位于 `src/sableLab`。普通构建不加载 Sable，正式 JAR 也不包含测试结构。客户端实测了独立触手，Sable 关节与真实方块联动在服务端测试。详见[连续表皮实现与实机复现](docs/tendril.md)。
+基于 NeoForge 官方 MDK，模板授权见 TEMPLATE_LICENSE.txt。

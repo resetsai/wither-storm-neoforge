@@ -1,0 +1,132 @@
+/gamerule sendCommandFeedback false
+/gamerule doDaylightCycle false
+/gamerule keepInventory true
+/time set 3000
+origin 80 96 160
+cam 19 8 17 6 2 0
+wait 60
+/blockrig build 80 96 160
+wait 70
+shot decorated
+view bare
+wait 6
+shot naked
+view plates
+/blockrig bend -18
+/blockrig pitch 12
+wait 92
+shot sidebent
+/blockrig bend 0
+/blockrig pitch 0
+/blockrig shift 0
+cam 19 7 18 7 2 0
+fov 48
+hud off
+wait 94
+
+wait 11
+/blockrig bend -18
+/blockrig pitch 12
+/blockrig shift 2
+wait 75
+view bare
+wait 22
+view plates
+wait 11
+/blockrig bend 18
+/blockrig pitch -8
+wait 102
+/blockrig bend 0
+/blockrig pitch 0
+/blockrig shift 0
+wait 100
+
+/gamemode survival
+hud on
+fov 66
+feet 92.5 97.08 160.7 97.5 10
+trace on
+wait 18
+/blockrig shift 2
+wait 80
+/blockrig bend 15
+/blockrig pitch 12
+forward on
+wait 23
+shot step3d
+wait 37
+shot atladder
+wait 27
+shot highladder
+wait 6
+forward off
+wait 4
+trace off
+
+feet 84.5 97.08 162.5 0 30
+wait 15
+/give @s minecraft:cobblestone 9
+wait 22
+use
+wait 19
+shot boxin
+supply
+wait 24
+shot boxout
+close
+wait 12
+/gamemode creative
+hud off
+fov 54
+cam 9 -5 11 4 -1 1
+wait 18
+shot undera
+/blockrig feed
+wait 5
+/blockrig feed
+wait 5
+/blockrig feed
+wait 5
+/blockrig feed
+wait 5
+/blockrig feed
+wait 5
+/blockrig feed
+wait 5
+/blockrig feed
+wait 5
+/blockrig feed
+wait 5
+/blockrig feed
+wait 5
+wait 14
+shot underb
+
+hud on
+fov 66
+cam 3.5 0.6 8.6 3.5 0.5 4.5
+wait 15
+shot facehit
+attack
+wait 24
+shot facebroken
+cam 6.4 1.6 8.9 3.5 0.5 4.5
+wait 16
+shot facehole
+hud off
+
+/give @s minecraft:deepslate_tiles 1
+cam 3.5 0.6 8.25 3.5 0.5 4.5
+hud on
+wait 12
+shot repair0
+use
+wait 19
+shot repair1
+hud off
+cam 15 7 19 6 1.8 1.2
+fov 38
+wait 28
+shot assembled
+
+quit
