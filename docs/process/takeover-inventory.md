@@ -18,6 +18,7 @@
 | 009 | [0009-local-damage.md](../decisions/0009-local-damage.md) | 只有实际原格破坏才记局部缺口；无总血条 |
 | 010 | [0010-pack-lighting.md](../decisions/0010-pack-lighting.md) | 关包不改原版受光；不接管天空雾天气 |
 | 011 | [0011-storm-protection.md](../decisions/0011-storm-protection.md) | 不锁定、不伤害自身和当前配对玩家 |
+| 012 | [0012-sparse-wound-ledger.md](../decisions/0012-sparse-wound-ledger.md) | 原稿固定底稿 + 稀疏伤口清单；未加载视为未知且保留已核实伤口；畸形 NBT 不清空原账本 |
 
 决策 001 已被 002 取代。改上表任何一条规则，先追加新的决策记录，再改代码。需要用户拍板的设计问题记在 [待用户拍板的问题](open-questions.md)，拍板前不能写成已采纳决策。
 

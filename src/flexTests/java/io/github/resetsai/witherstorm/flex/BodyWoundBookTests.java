@@ -48,16 +48,24 @@ public final class BodyWoundBookTests {
         h.assertTrue(book.query(SOLID_X, SOLID_Y, SOLID_Z, true) == Status.INTACT,
                 "Authored solid must default to INTACT without per-cell allocation");
 
-        // Real dig in test world paired with verified StormEdits dig.
+        // Real dig in test world paired with verified StormEdits dig via the direct StormEdits entrypoint.
+        var unverified = StormEdits.verified(book.volume());
+        h.assertTrue(book.observe(unverified, SOLID_X, SOLID_Y, SOLID_Z, true) == Decision.IGNORED_UNLOADED,
+                "Unreconciled StormEdits section must be rejected as unloaded");
+        h.assertTrue(book.reconcileVerified(unverified, Section.at(SOLID_X, SOLID_Y, SOLID_Z), true) == 0,
+                "Unreconciled StormEdits reconcile must record nothing");
+
         h.setBlock(probePos, Blocks.AIR.defaultBlockState());
         var dig = edits.dig(SOLID_X, SOLID_Y, SOLID_Z);
         h.assertTrue(dig.changed(), "Expected StormEdits dig change");
-        boolean actualIsAir = h.getBlockState(probePos).isAir()
-                && edits.stateAt(SOLID_X, SOLID_Y, SOLID_Z) == 0;
-        var first = book.observe(SOLID_X, SOLID_Y, SOLID_Z, true, true, actualIsAir, false);
-        var repeat = book.observe(SOLID_X, SOLID_Y, SOLID_Z, true, true, actualIsAir, false);
+        h.assertTrue(h.getBlockState(probePos).isAir() && edits.stateAt(SOLID_X, SOLID_Y, SOLID_Z) == 0,
+                "Expected air after dig in both test world and StormEdits");
+        var first = book.observe(edits, SOLID_X, SOLID_Y, SOLID_Z, true);
+        var repeat = book.observe(edits, SOLID_X, SOLID_Y, SOLID_Z, true);
         h.assertTrue(first == Decision.RECORDED, "Expected RECORDED, got " + first);
         h.assertTrue(repeat == Decision.ALREADY_RECORDED, "Expected ALREADY_RECORDED, got " + repeat);
+        h.assertTrue(book.reconcileVerified(edits, Section.at(SOLID_X, SOLID_Y, SOLID_Z), true) == 0,
+                "Repeat reconcileVerified must not duplicate existing wound");
         h.assertTrue(book.woundCount() == 1 && book.sectionCount() == 1, "Expected 1 sparse wound in 1 section");
         h.assertTrue(book.isWound(SOLID_X, SOLID_Y, SOLID_Z), "Wound lookup failed");
         h.assertTrue(book.query(SOLID_X, SOLID_Y, SOLID_Z, true) == Status.WOUND, "Query status must be WOUND");
@@ -166,18 +174,12 @@ public final class BodyWoundBookTests {
         h.assertTrue(reloaded.book.query(SOLID_X, SOLID_Y, SOLID_Z, false) == Status.WOUND,
                 "Reloaded wound lost while chunk unloaded");
 
-        // Reject tampered digest.
+        // Reject tampered digest and preserve existing wounds.
         var badHash = saved.copy();
         badHash.putString("Sha256", "0000000000000000000000000000000000000000000000000000000000000000");
-        boolean rejectedHash = false;
-        try {
-            reloaded.book.read(badHash);
-        } catch (IllegalStateException expected) {
-            rejectedHash = true;
-        }
-        h.assertTrue(rejectedHash, "Tampered Sha256 was accepted");
+        assertRejectedPreserves(h, reloaded.book, badHash, "Tampered Sha256");
 
-        // Reject native air slot injected into save tag.
+        // Reject native air slot injected into save tag and preserve existing wounds.
         var badSlot = new CompoundTag();
         badSlot.putInt("Format", BodyWoundBook.FORMAT);
         badSlot.putString("Sha256", book.volume().sha256());
@@ -190,17 +192,69 @@ public final class BodyWoundBookTests {
         entry.putIntArray("Slots", new int[]{BodyWoundBook.slot(AIR_X, AIR_Y, AIR_Z)});
         sections.add(entry);
         badSlot.put("Sections", sections);
-        boolean rejectedAir = false;
-        try {
-            reloaded.book.read(badSlot);
-        } catch (IllegalStateException expected) {
-            rejectedAir = true;
-        }
-        h.assertTrue(rejectedAir, "Native air coordinate in NBT was accepted");
+        assertRejectedPreserves(h, reloaded.book, badSlot, "Native air coordinate in NBT");
 
-        LogUtils.getLogger().info("FLEX_BODY_WOUND reload=ok count={} badHash=rejected nativeAirNbt=rejected",
+        // Reject wrong ListTag element type (MC getList silently returns empty list and would clear wounds).
+        var wrongListType = new CompoundTag();
+        wrongListType.putInt("Format", BodyWoundBook.FORMAT);
+        wrongListType.putString("Sha256", book.volume().sha256());
+        var stringList = new net.minecraft.nbt.ListTag();
+        stringList.add(net.minecraft.nbt.StringTag.valueOf("not-a-section"));
+        wrongListType.put("Sections", stringList);
+        assertRejectedPreserves(h, reloaded.book, wrongListType, "Wrong Sections ListTag element type");
+
+        // Reject malformed section entry missing Slots.
+        var malformedSection = new CompoundTag();
+        malformedSection.putInt("Format", BodyWoundBook.FORMAT);
+        malformedSection.putString("Sha256", book.volume().sha256());
+        var badList = new net.minecraft.nbt.ListTag();
+        var incomplete = new CompoundTag();
+        var solidSec = Section.at(SOLID_X, SOLID_Y, SOLID_Z);
+        incomplete.putInt("X", solidSec.x());
+        incomplete.putInt("Y", solidSec.y());
+        incomplete.putInt("Z", solidSec.z());
+        badList.add(incomplete);
+        malformedSection.put("Sections", badList);
+        assertRejectedPreserves(h, reloaded.book, malformedSection, "Malformed section entry");
+
+        // Reject out-of-order slots inside an otherwise valid authored solid section.
+        int slotA = BodyWoundBook.slot(SOLID_X, SOLID_Y, SOLID_Z);
+        int slotB = BodyWoundBook.slot(SOLID_X2, SOLID_Y2, SOLID_Z2);
+        int high = Math.max(slotA, slotB), low = Math.min(slotA, slotB);
+        h.assertTrue(high > low, "Test slots must be distinct");
+        var outOfOrder = new CompoundTag();
+        outOfOrder.putInt("Format", BodyWoundBook.FORMAT);
+        outOfOrder.putString("Sha256", book.volume().sha256());
+        var unorderedList = new net.minecraft.nbt.ListTag();
+        var unorderedEntry = new CompoundTag();
+        unorderedEntry.putInt("X", solidSec.x());
+        unorderedEntry.putInt("Y", solidSec.y());
+        unorderedEntry.putInt("Z", solidSec.z());
+        unorderedEntry.putIntArray("Slots", new int[]{high, low});
+        unorderedList.add(unorderedEntry);
+        outOfOrder.put("Sections", unorderedList);
+        assertRejectedPreserves(h, reloaded.book, outOfOrder, "Out-of-order slots");
+
+        LogUtils.getLogger().info("FLEX_BODY_WOUND reload=ok count={} badHash=rejected nativeAirNbt=rejected "
+                + "wrongListType=rejected malformedSection=rejected outOfOrder=rejected",
                 reloaded.book.woundCount());
         h.succeed();
+    }
+
+    private static void assertRejectedPreserves(
+            GameTestHelper h, BodyWoundBook book, CompoundTag invalid, String label) {
+        boolean rejected = false;
+        try {
+            book.read(invalid);
+        } catch (IllegalStateException expected) {
+            rejected = true;
+        }
+        h.assertTrue(rejected, label + " was accepted");
+        h.assertTrue(book.woundCount() == 2 && book.sectionCount() == 1,
+                label + " altered wound count: " + book.woundCount());
+        h.assertTrue(book.isWound(SOLID_X, SOLID_Y, SOLID_Z)
+                && book.isWound(SOLID_X2, SOLID_Y2, SOLID_Z2),
+                label + " lost existing verified wounds");
     }
 
     @GameTest(template = "joint", timeoutTicks = 200)

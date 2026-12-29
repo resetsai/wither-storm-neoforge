@@ -150,6 +150,41 @@ public final class BodyWoundBook {
     }
 
     /**
+     * Authoritative entry backed directly by a StormEdits state snapshot/projection.
+     * Unknown or unreconciled cells (state &lt; 0) are treated as unloaded and never
+     * assumed to be air or wounds.
+     */
+    public synchronized Decision observe(
+            StormEdits edits, int x, int y, int z, boolean authoritative) {
+        Objects.requireNonNull(edits);
+        require(volume.sha256().equals(edits.volume().sha256()), "原稿摘要不匹配");
+        if (!authoritative) return Decision.IGNORED_NON_AUTHORITY;
+        if (!inside(x, y, z)) return Decision.IGNORED_OUT_OF_BOUNDS;
+        int state = edits.stateAt(x, y, z);
+        if (state < 0) return Decision.IGNORED_UNLOADED;
+        return observe(x, y, z, true, true, state == 0, false);
+    }
+
+    /**
+     * Reconciles one section directly against a StormEdits instance. Cells returning
+     * state &lt; 0 (UNKNOWN or unreconciled section) are skipped without clearing existing wounds.
+     */
+    public synchronized int reconcileVerified(
+            StormEdits edits, Section section, boolean authoritative) {
+        Objects.requireNonNull(edits);
+        Objects.requireNonNull(section);
+        require(volume.sha256().equals(edits.volume().sha256()), "原稿摘要不匹配");
+        if (!authoritative) return 0;
+        var window = edits.window(section.bounds());
+        return reconcileSection(section, true, true, (x, y, z, baseState, baseGroup) -> {
+            int state = window.stateAt(x, y, z);
+            if (state < 0) return Cell.UNKNOWN;
+            if (state == 0) return Cell.AIR;
+            return new Cell(state, window.groupAt(x, y, z));
+        });
+    }
+
+    /**
      * Reconciles one already loaded authoritative section atomically. If reading throws or
      * exceeds the sparse ledger budget, existing entries in this section remain untouched.
      *
@@ -256,15 +291,19 @@ public final class BodyWoundBook {
                 "原体伤口账本格式不兼容");
         require(tag.contains("Sha256", Tag.TAG_STRING) && volume.sha256().equals(tag.getString("Sha256")),
                 "原体伤口账本与当前原稿摘要不匹配");
-        require(tag.contains("Sections", Tag.TAG_LIST), "原体伤口账本缺少节清单");
-
-        var list = tag.getList("Sections", Tag.TAG_COMPOUND);
+        Tag rawSections = tag.get("Sections");
+        require(rawSections instanceof ListTag, "原体伤口账本缺少节清单");
+        var list = (ListTag) rawSections;
+        require(list.isEmpty() || list.getElementType() == Tag.TAG_COMPOUND,
+                "原体伤口账本节清单元素类型无效");
         require(list.size() <= MAX_SECTIONS, "原体伤口账本节数超出上限");
 
         Map<Section, int[]> parsed = new HashMap<>();
         int total = 0;
         for (int i = 0; i < list.size(); i++) {
-            var entry = list.getCompound(i);
+            Tag rawEntry = list.get(i);
+            require(rawEntry instanceof CompoundTag, "原体伤口账本节记录类型无效");
+            var entry = (CompoundTag) rawEntry;
             require(entry.contains("X", Tag.TAG_INT) && entry.contains("Y", Tag.TAG_INT)
                     && entry.contains("Z", Tag.TAG_INT) && entry.contains("Slots", Tag.TAG_INT_ARRAY),
                     "原体伤口账本节记录不完整");

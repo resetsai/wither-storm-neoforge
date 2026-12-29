@@ -1,6 +1,6 @@
 # 3,000 格原稿稀疏伤口账本（任务 06 / M6.3）
 
-本记录对应 `docs/process/next-tasks/06-body-sparse-wounds.md` 与用户拍板的第 2 条（Q1 = A：原稿固定底稿 + 稀疏伤口清单）。
+本记录对应 `docs/process/next-tasks/06-body-sparse-wounds.md` 与用户拍板的[决策 012](decisions/0012-sparse-wound-ledger.md)（Q1 = A：原稿固定底稿 + 稀疏伤口清单）。
 
 **本篇记录什么：** `BodyWoundBook` 的稀疏登记规则、反例拒绝、NBT 往返校验，以及在 `GameTestServer` 上用 `StormAssets` / `StormEdits` 和测试世界真实方块完成的 6 项 GameTest 验证。
 
@@ -10,10 +10,12 @@
 
 - 底稿：`StormVolume` 只读按需点查，不为 4,293,537,655 个原稿实心格建逐格 `HashMap`。原稿实心格（`stateAt > 0`）默认属于身体组织（`Status.INTACT`），原生空气（`stateAt == 0`）默认属于 `Status.NATIVE_AIR`。
 - 例外清单：按 `StormEdits.Section` 稀疏存储已核实伤口，每节为按原版 YZX 槽位升序排列的 `int[]`（0..4095）。预算上限与 `StormEdits` 一致：`MAX_WOUNDS = 1,048,576`、`MAX_SECTIONS = 65,536`。
-- 登记条件：`observe(x, y, z, loaded, authoritative, actualIsAir, hasBlockEntity)` 仅在 `authoritative && loaded && inside && baseState > 0 && actualIsAir && !hasBlockEntity` 时登记为伤口，返回 `Decision.RECORDED`（重复登记返回 `ALREADY_RECORDED`）。
+- 登记条件：
+  - `observe(x, y, z, loaded, authoritative, actualIsAir, hasBlockEntity)` 仅在 `authoritative && loaded && inside && baseState > 0 && actualIsAir && !hasBlockEntity` 时登记为伤口，返回 `Decision.RECORDED`（重复登记返回 `ALREADY_RECORDED`）。
+  - `observe(StormEdits edits, x, y, z, authoritative)` 与 `reconcileVerified(StormEdits edits, Section section, boolean authoritative)` 直接读取 `StormEdits` 核验后的状态；未对账或 `state < 0`（`UNKNOWN`）一律视为未加载拒绝。
 - 未知语义：区块未加载或超出 `body_v1` 边界时，`query` 返回 `Status.UNKNOWN`（已有已核实伤口仍返回 `Status.WOUND`），`observe` 返回 `IGNORED_UNLOADED` / `IGNORED_OUT_OF_BOUNDS`，绝不猜成空气或新伤口，也绝不清除已有已核实伤口。
 - 节级对账：`reconcileSection` 原子扫描一节 4096 格；`Cell.UNKNOWN` 与原生空气忽略；读取抛异常或超出预算时不污染既有伤口记录。
-- 持久化：`save()` / `read(CompoundTag)` 只保存格式版本、原稿 `Sha256` 摘要和有序节槽位数组，不保存方块、NBT 或库存。加载时拒绝格式不符、摘要不匹配、重复节、乱序/重复槽位以及原生空气坐标。
+- 持久化：`save()` / `read(CompoundTag)` 只保存格式版本、原稿 `Sha256` 摘要和有序节槽位数组，不保存方块、NBT 或库存。读取时直接检查 `tag.get("Sections") instanceof ListTag` 及其元素类型（`list.isEmpty() || list.getElementType() == Tag.TAG_COMPOUND`），避免 MC 1.21.1 `getList` 在类型不符时静默返回空列表清空已有伤口；拒绝格式不符、摘要不匹配、重复节、畸形节、乱序/重复槽位以及原生空气坐标，且任何失败均**不修改**原账本状态。
 - 边界：`StormScars` 保持 display-only（无 `setBlock`）；`StormEdits` 保持只做稀疏投影。本账本不写方块、不移动材料、不生成物品、不改仓库计数。
 
 ## GameTest 与真实原体维的差别
@@ -24,13 +26,14 @@
 
 - 动手前对照：实现前原体维没有组织伤口账本，`StormScars` 仅用于缺口外观显示，真实挖空原稿实心后无处查询已核实的可修补伤口登记。
 - 仍须拒绝的反例（均由 `BodyWoundBookTests` 覆盖）：
+  - 未对账的 `StormEdits.verified` 节（`IGNORED_UNLOADED` / 0 变更）
   - 原稿原生空气被挖空或观察（`IGNORED_NATIVE_AIR`）
   - 玩家在原稿空气处新放方块再挖掉（`IGNORED_NATIVE_AIR`，不赋予组织身份）
   - 未加载区块或越界格（`IGNORED_UNLOADED` / `IGNORED_OUT_OF_BOUNDS`，保留已有伤口）
   - 非权威维度或仅投影变化（`IGNORED_NON_AUTHORITY`）
   - 挖空失败、事件取消后仍非空气，或带方块实体（`IGNORED_NOT_AIR`）
   - `reconcileSection` 遇 `Cell.UNKNOWN` 或回调中途抛异常（原子回滚、不泄漏部分伤口）
-  - NBT 摘要篡改或混入原生空气槽位（`read` 抛 `IllegalStateException` 拒绝）
+  - NBT 摘要篡改、混入原生空气槽位、错误 `ListTag` 元素类型（`StringTag`）、畸形节缺 `Slots`、乱序槽位（全部拒绝且断言原有 2 个伤口完好保留）
 
 ## 新增测试与日志标记
 
@@ -40,7 +43,7 @@
 - `nativeAirAndPlayerPlacedRejected` — `FLEX_BODY_WOUND nativeAir=rejected playerPlace=rejected count=0`
 - `unloadedAndUnknownPreserveState` — `FLEX_BODY_WOUND unloaded=unknown newRejected=true existingPreserved=true count=1`
 - `nonAuthorityAndFailedDigRejected` — `FLEX_BODY_WOUND nonAuthority=rejected failedDig=rejected blockEntity=rejected`
-- `saveAndReloadRoundTrip` — `FLEX_BODY_WOUND reload=ok count=2 badHash=rejected nativeAirNbt=rejected`
+- `saveAndReloadRoundTrip` — `FLEX_BODY_WOUND reload=ok count=2 badHash=rejected nativeAirNbt=rejected wrongListType=rejected malformedSection=rejected outOfOrder=rejected`
 - `sectionReconcileAtomic` — `FLEX_BODY_WOUND reconcileAtomic=ok added=1 unknownIgnored=true`
 
 ## 未验证项
