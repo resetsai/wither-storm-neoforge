@@ -1,6 +1,7 @@
 # 最近一次交接
 
 - 分支：`cursor/stock-wound-repair-0caa`
+- 提交：`c43ac8f2`
 - 基线：`feat/flexible-volume` 的 `8da40f4`
 - 路线图：M6.3，Issue #3。整条验收未满足，保持空框。
 
