@@ -126,7 +126,11 @@ def check(text, already_pulled=False):
     return f'ENGAGE 4 grants / {len(samples)} impulses / {count+2} launches / {count} marked / 2 revoked'
 
 
-def sides(text):
+def sides(text, order=None):
+    delays = []
+    if order:
+        require('WING_' not in text, 'Mixed checkpoints')
+        text = text.replace('[Dev] ORDER_', '[Dev] WING_')
     require('[showcase] ready' in text and 'BUILD SUCCESSFUL' in text and 'BUILD FAILED' not in text
             and 'Stopping volume presentation' not in text and '原点 80, 530, 160' in text
             and '基准 monsters · 观察半径 20 格' in text, 'Side setup')
@@ -152,18 +156,43 @@ def sides(text):
         for part, shoot in ((lift, False), (threat, True)):
             subject, = identities(part, 'Husk')
             grant, = times(part, 'engage')
-            require(any('op=engage ' in line and f'观察中心 {aim} · 头号 {h} ·' in line
+            head = '轮换' if order else h
+            require(any('op=engage ' in line and f'观察中心 {aim} · 头号 {head} ·' in line
                         for line in part.splitlines()), wing+' grant')
             lock = one(part, 'STORM_PATROL_LOCK')
             end = one(part, 'STORM_PATROL_END')
             job = one(part, 'STORM_ENGAGE')
             hunt = one(part, 'STORM_HUNT')
-            require(int(lock['t']) == int(job['t']) == grant+32 and lock['stage'] == end['stage']
-                    and int(end['t']) == grant+32+(83 if shoot else 96)
+            delay = int(lock['t'])-grant
+            scans = int(lock['scans'])
+            if order == 'before':
+                require(scans == (3 if h == '0' else 2) and 16*(scans-1) <= delay-32 <= 22*(scans-1)
+                        and 'autoMask' not in lock, wing+' baseline rotation')
+            else:
+                require(delay == 32 and scans == 1, wing+' first observation')
+                if order == 'after':
+                    require(int(lock['autoMask']) == 1 << int(h), wing+' reachable heads')
+            expected_end = delay+83 if shoot else (172 if order else 128)
+            require(lock['t'] == job['t'] and lock['stage'] == end['stage']
+                    and int(end['t']) == grant+expected_end
                     and lock['h'] == job['h'] == h and lock['n'] == end['locks'] == '1', wing+' schedule')
+            if order:
+                delays.append(delay)
+                if not shoot:
+                    status, = times(part, 'watching')
+                    stop = one(part, 'STORM_WITHDRAW')
+                    require(status == grant+110 and int(stop['t']) == int(lock['t'])+96 and stop['h'] == h
+                            and float(stop['age']) == 96 and end['aborted'] == '1', wing+' release')
+                    x, y, z = (int(v)+.5 for v in aim.split(', '))
+                    pos, = positions(part, 'Husk')
+                    if order == 'before':
+                        require(pos == (x, y-1, z), wing+' moved before force')
+                    else:
+                        require(pos[1] > y and pos[2] < z-1 and (pos[0]-x)*(1-int(h)) > 0,
+                                wing+' pull delayed')
             require(subject == hunt['subject'] == job['subject'] and aim == hunt['aim']
                     and job['action'] == ('shot' if shoot else 'pull') and job['escaped'] == 'false'
-                    and job['threat'] == str(shoot).lower() and float(hunt['evidence']) == (0.132 if shoot else 0),
+                    and job['threat'] == str(shoot).lower() and isclose(float(hunt['evidence']), .22*(1-delay/80) if shoot else 0),
                     wing+' priority')
         pull = one(lift, 'STORM_PULL_LOCK')
         draft = one(lift, 'STORM_DRAFT_END')
@@ -189,7 +218,7 @@ def sides(text):
                 and [int(v['age']) for v in (start, hit, finish)] == [72, 11, 83]
                 and hit['result'] == 'marked' and not events(threat, 'STORM_DRAFT_ECHO')
                 and health(threat) == [20, 18.08] and health(threat, 'Cow') == [10, 9], wing+' discharge')
-    return 'ENGAGE sides / 4 grants / 48 impulses / 2 direct hits'
+    return 'ENGAGE sides / 4 grants / 48 impulses / 2 direct hits' + (f' / {order} {delays}' if order else '')
 
 
 def escaped(text):
@@ -281,6 +310,7 @@ if __name__ == '__main__':
     cli.add_argument('--negatives', action='store_true')
     cli.add_argument('--sides', type=Path, help='west and east with their own targets')
     cli.add_argument('--escaped', type=Path, help='live shot after a real escape')
+    cli.add_argument('--order', type=Path, nargs=2, metavar=('BEFORE', 'AFTER'), help='rotation on the same flanks')
     args = cli.parse_args()
     for path, early in ((args.late, False), (args.early, True)):
         log = path.read_text(encoding='utf-8')
@@ -298,6 +328,20 @@ if __name__ == '__main__':
                        ('result=marked', 'result=blocked'), ('18.08f', '20.0f'), ('9.0f', '8.0f'),
                        ('STORM_DRAFT_ECHO ', 'missing ')]
             print(reject(log, changes, sides), 'side negative controls rejected')
+    if args.order:
+        for case, path in zip(('before', 'after'), args.order):
+            log = path.read_text(encoding='utf-8')
+            print(path.name, sides(log, case))
+            if args.negatives:
+                changes = [('头号 轮换', '头号 0'), ('frames=24', 'frames=23'),
+                           ('old=PULL age=96', 'old=PULL age=95'), ('age=11', 'age=12'),
+                           ('Marked 170 chunks', 'Marked 175 chunks'), ('ORDER_EAST_LIFT', 'ORDER_WEST_LIFT')]
+                if case == 'after':
+                    changes += [('autoMask=1', 'autoMask=3'), ('autoMask=4', 'autoMask=1'),
+                                ('scans=1', 'scans=2')]
+                else:
+                    changes += [('scans=3', 'scans=2'), ('scans=2', 'scans=1')]
+                print(reject(log, changes, lambda t: sides(t, case)), 'negative controls rejected')
     if args.escaped:
         log = args.escaped.read_text(encoding='utf-8')
         print(args.escaped.name, escaped(log))

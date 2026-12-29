@@ -1,0 +1,141 @@
+origin 80 530 160
+hud off
+/time set 6500
+/gamerule doMobLoot false
+/gamerule doDaylightCycle false
+/difficulty normal
+cam 0 -259 0 0 -259 1
+wait 87
+/flex storm show 80 530 160 1
+wait 62
+/stormconfig range 20
+/stormconfig status
+draftAudit true
+/say ORDER_WEST_PREP
+cam -353 -298 1084 -371 -306 1100
+wait 81
+/forceload add -336 1024 -177 1295
+wait 575
+lens -408 -302 1104 -371 -307 1098
+fov 32
+wait 21
+/tick freeze
+wait 14
+/flex storm status
+/say ORDER_WEST_LIFT
+/summon minecraft:husk -291.5 222.5 1260.5 {Tags:["WestLift"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=WestLift,limit=1] UUID
+/data get entity @e[tag=WestLift,limit=1] Health
+/flex storm patrol engage -1 -292 223 1260
+/tick step 110
+wait 219
+/data get entity @e[tag=WestLift,limit=1] Pos
+/flex storm patrol status
+shot AutoWestLiftLive
+/tick step 62
+wait 150
+/flex storm patrol stop
+/data get entity @e[tag=WestLift,limit=1] Health
+/kill @e[tag=WestLift]
+/tick step 48
+wait 113
+/say ORDER_WEST_THREAT
+/summon minecraft:husk -291.5 222.5 1260.5 {Tags:["WestShot"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=WestShot,limit=1] UUID
+/data get entity @e[tag=WestShot,limit=1] Health
+/summon minecraft:cow -304.5 222.5 1263.5 {Tags:["WestCow"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b,NoAI:1b}
+/data get entity @e[tag=WestCow,limit=1] UUID
+/data get entity @e[tag=WestCow,limit=1] Health
+/flex storm patrol engage -1 -292 223 1260
+/damage @e[tag=WestCow,limit=1] 1 minecraft:mob_attack by @e[tag=WestShot,limit=1]
+/tick step 109
+wait 227
+/flex storm patrol status
+lens -428 -295 1087 -337 -307 1012
+fov 54
+wait 31
+shot AutoWestFlightLive
+/tick step 2
+wait 28
+lens -349 -304 1108 -349 -309 1040
+fov 44
+wait 32
+shot AutoWestFaceLive
+/tick step 61
+wait 142
+/flex storm patrol status
+/data get entity @e[tag=WestCow,limit=1] Health
+/data get entity @e[tag=WestShot,limit=1] Health
+/flex storm patrol stop
+/kill @e[tag=WestShot]
+/kill @e[tag=WestCow]
+/forceload remove -336 1024 -177 1295
+/tick unfreeze
+wait 70
+/say ORDER_EAST_PREP
+cam 341 -352 1104 358 -360 1117
+wait 81
+/forceload add 336 1040 495 1311
+wait 575
+lens 395 -354 1123 358 -361 1113
+fov 32
+wait 21
+/tick freeze
+wait 14
+/flex storm status
+/say ORDER_EAST_LIFT
+/summon minecraft:husk 438.5 168.5 1277.5 {Tags:["EastLift"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=EastLift,limit=1] UUID
+/data get entity @e[tag=EastLift,limit=1] Health
+/flex storm patrol engage -1 438 169 1277
+/tick step 110
+wait 219
+/data get entity @e[tag=EastLift,limit=1] Pos
+/flex storm patrol status
+shot AutoEastLiftLive
+/tick step 62
+wait 150
+/flex storm patrol stop
+/data get entity @e[tag=EastLift,limit=1] Health
+/kill @e[tag=EastLift]
+/tick step 48
+wait 113
+/say ORDER_EAST_THREAT
+/summon minecraft:husk 438.5 168.5 1277.5 {Tags:["EastShot"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=EastShot,limit=1] UUID
+/data get entity @e[tag=EastShot,limit=1] Health
+/summon minecraft:cow 451.5 168.5 1280.5 {Tags:["EastCow"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b,NoAI:1b}
+/data get entity @e[tag=EastCow,limit=1] UUID
+/data get entity @e[tag=EastCow,limit=1] Health
+/flex storm patrol engage -1 438 169 1277
+/damage @e[tag=EastCow,limit=1] 1 minecraft:mob_attack by @e[tag=EastShot,limit=1]
+/tick step 109
+wait 227
+/flex storm patrol status
+lens 416 -344 1102 332 -364 1028
+fov 54
+wait 31
+shot AutoEastFlightLive
+/tick step 2
+wait 28
+lens 342 -360 1119 342 -364 1056
+fov 44
+wait 32
+shot AutoEastFaceLive
+/tick step 61
+wait 142
+/flex storm patrol status
+/data get entity @e[tag=EastCow,limit=1] Health
+/data get entity @e[tag=EastShot,limit=1] Health
+/flex storm patrol stop
+/kill @e[tag=EastShot]
+/kill @e[tag=EastCow]
+/forceload remove 336 1040 495 1311
+/tick unfreeze
+wait 70
+/say ORDER_DONE
+draftAudit false
+/stormconfig reset
+/flex storm stop
+wait 24
+quit
