@@ -46,3 +46,7 @@ STORM_LEASE t=2506 cols=0 users=0 tickets=[]
 [showcase] 47 trace off
 STORM_LOCAL t=2508 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
 核对失败，未证实在观察段结束后撤票及完全释放来源
+
+已在邻片停步的扫掠试验（隔离夹具，有顶棚和无阻挡，用同一 1∶1 原稿运动）
+PATCH_STOP_VETO t=2490 ceiling=barrier startClear=true endClear=false
+PATCH_STOP cell=BlockPos{x=-942, y=-334, z=236} steps=8 rise=14.842873674557758 drift=1.8060080732374114E-5

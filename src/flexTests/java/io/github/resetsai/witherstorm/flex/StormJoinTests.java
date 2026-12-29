@@ -27,6 +27,64 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void stopOnRisingNeighbour(GameTestHelper h) {
+        hold(h,true);
+        hold(h,false);
+        h.succeed();
+    }
+
+    private static void hold(GameTestHelper h,boolean underRoof) {
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.getMinecraft(h.getLevel());
+        var a=read(edits,new BlockPos(-945,-334,239));
+        var foot=new BlockPos(-942,-334,236); // beyond -949 + 6
+        var first=rig.frame(StormScore.sample(2487,StormScore.idle()));
+        var sample=new StormSupport(id,2487,1,BlockPos.ZERO,first,a);
+        var start=sample.corner(foot,2).lerp(sample.corner(foot,7),.5);
+        // The joint fixture has a real barrier ceiling at local height 22.
+        // Keep both hulls in the same loaded columns, moving just the start Y.
+        var origin=h.absolutePos(new BlockPos(6,underRoof?16:2,3)).subtract(BlockPos.containing(start));
+        var before=grid(new StormSupport(id,2487,1,origin,first,a));
+        var box=AABB.ofSize(start.add(Vec3.atLowerCornerOf(origin)).add(0,.9f,0),.6f,1.8f,.6f);
+        var surface=new SurfaceMotion(before);
+        var floor=surface.support(box,.25,.25);
+        h.assertTrue(floor!=null && floor.cell().equals(foot),"Missing outer start");
+        box=box.move(0,floor.point().y-box.minY,0);
+        var material=surface.supportAtCentre(box,.18,.025);
+        h.assertTrue(material!=null,"Missing underfoot centre");
+        double y=box.minY,worst=0;
+        for (int t=2488;t<=2495;t++) {
+            var next=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),a);
+            var after=new ContactGrid<>(before.cells,new StormChart(next,before.cells));
+            var step=new StormPassage(before,after).move(p,box);
+            if (underRoof && t==2490) {
+                var shift=after.map.project(material.local()).subtract(before.map.project(material.local()));
+                var end=box.move(shift);
+                var ceiling=BlockPos.containing(end.getCenter().x,end.maxY-1e-5,end.getCenter().z);
+                h.assertTrue(step==null && h.getLevel().isPositionEntityTicking(ceiling)
+                        && h.getLevel().getBlockState(ceiling).is(net.minecraft.world.level.block.Blocks.BARRIER)
+                        && h.getLevel().noCollision(p,box) && !h.getLevel().noCollision(p,end),
+                        "Did not veto the actual ceiling");
+                LogUtils.getLogger().info("PATCH_STOP_VETO t={} ceiling=barrier startClear=true endClear=false",t);
+                return;
+            }
+            h.assertTrue(step!=null && step.y>0,"Lost rising contact at "+t);
+            box=box.move(step);
+            var target=new SurfaceMotion(after);
+            var hit=target.support(box,1e-5,1e-5);
+            var center=target.supportAtCentre(box,.18,.025);
+            h.assertTrue(hit!=null && hit.cell().equals(foot) && center!=null
+                    && !target.intersects(box.deflate(1e-5)),"Displaced after stopping at "+t);
+            worst=Math.max(worst,material.local().distanceTo(center.local()));
+            before=after;
+        }
+        LogUtils.getLogger().info("PATCH_STOP cell={} steps=8 rise={} drift={}",foot,box.minY-y,worst);
+        h.assertTrue(box.minY-y>10 && worst<.001,"Left the material underfoot");
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void twoAcceptedSources(GameTestHelper h) {
         var rig=StormAssets.load().join();
         var edits=new StormEdits(rig.design().volume());
