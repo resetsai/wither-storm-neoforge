@@ -56,6 +56,7 @@ final class StormStage extends SavedData {
     private BlockPos focus;
     private StormVolley volley;
     private StormPatrol patrol;
+    private StormDraft draft;
     private boolean firing;
     private long bondRevision;
 
@@ -185,6 +186,7 @@ final class StormStage extends SavedData {
         }
         StormShotLink.clear(world,watching);
         focus=null;
+        stopDraft();
         if (work!=null) work.reset();
     }
 
@@ -274,7 +276,7 @@ final class StormStage extends SavedData {
 
     private void revokeUnsafe(ServerLevel world,long time) {
         if (mode!=StormPacket.Mode.LIVE || work==null) return;
-        if (focus!=null && !work.permitted(world,focus)) withdraw(time);
+        if (focus!=null && !work.permitted(world,focus) || draft!=null && !draft.valid(world,packet(time))) withdraw(time);
         if (volley!=null && volley.revoked(world)) {
             volley.cancel(world,watching,"已取消，目标离场、名单或观察半径已改变");
             if (volley.cue.equals(cue)) withdraw(time);
@@ -298,6 +300,7 @@ final class StormStage extends SavedData {
             stage.work().tick(world,stage.packet(time),rig);
             var display=stage.display(time);
             StormSupport.accept(world,display,stage.work().frame());
+            if (stage.draft!=null) stage.draft.tick(world,display,stage.work);
             stage.publish(world,display);
             if (stage.volley!=null) {
                 stage.firing=true;
@@ -372,9 +375,15 @@ final class StormStage extends SavedData {
         return player;
     }
 
+    private void stopDraft() {
+        if (draft!=null) draft.end();
+        draft=null;
+    }
+
     private void prior(long time) {
         prior=focus==null?packet(time).current(time):packet(time).aimed(work().frame().rig(),time);
         focus=null;
+        stopDraft();
         if (work!=null) work.beam.reset();
     }
 
@@ -457,41 +466,47 @@ final class StormStage extends SavedData {
                 return success(src,cmd,time,sizes);
             }
             String info="整模 "+stage.mode+" · "+stage.packet(time).current(time).beat()+" · 1/"+stage.divisor+
-                    " · 原点 "+stage.origin.toShortString()+" · "+stage.work().status();
+                    " · 原点 "+stage.origin.toShortString()+" · "+stage.work().status()+(stage.draft==null?"":" · "+stage.draft.status());
             return success(src,cmd,time,info);
         } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
     }
 
-    private String strike(ServerPlayer player,int head,BlockPos pos,long time,int radius,boolean corner) {
+    private String strike(ServerPlayer player,int head,BlockPos pos,long time,int radius,String command) {
         transition(time);
         var world=player.serverLevel();
         var w=work();
         require(volley==null && patrol==null,"请等上次试射结束或停止巡视");
-        require(!w.beam.armed(),"上一次光束尚未结算");
+        require(!w.beam.armed() && draft==null,"上一次光束尚未结算");
+        boolean corner=command.equals("corner");
+        boolean pull=command.equals("draft");
         var frame=w.frame();
         require(w.permitted(world,pos),"光束目标与本体或配对玩家重合，或无法确认安全");
         var target=StormPacket.target(pos,origin,divisor);
         var plan=StormAim.plan(frame,head,target,time,id.getLeastSignificantBits()+time);
         require(plan.reachable(),plan.reason());
         require(frame.eye(plan.head()).distance(target)<StormRay.MAX*divisor,"超出光束射程");
-        durable(world);
-        w.ready(world);
+        if (!pull) {
+            durable(world);
+            w.ready(world);
+        }
         var outgoing=packet(time).aimed(frame.rig(),time);
         StormLift lift=null;
-        if (radius>0) {
-            require(divisor==1,"成片取料暂限 1∶1 试验");
+        if (radius>0 || pull) {
+            require(divisor==1,"本次牵引仅限 1∶1 试验");
             var rig=frame.rig();
             var aligned=rig.frame(StormScore.sample(time+94,StormAim.track(rig,time+94,plan.cue(),target)));
             var toEye=aligned.eye(plan.head()).sub(target);
             var face=net.minecraft.core.Direction.getNearest(toEye.x,toEye.y,toEye.z);
             var turn=corner?StormLift.secondary(face,new Vec3(toEye.x,toEye.y,toEye.z)):null;
-            lift=new StormLift(player,id,pos,face,radius,turn);
+            if (pull) draft=new StormDraft(player,packet(time),pos,plan.cue(),aligned);
+            else lift=new StormLift(player,id,pos,face,radius,turn);
         }
-        w.beam.arm(player,pos,plan.cue(),lift);
+        if (!pull) w.beam.arm(player,pos,plan.cue(),lift);
         prior=outgoing;
         cue=plan.cue();
         focus=pos.immutable();
         changed();
+        if (pull) return "授权 "+plan.head()+" 号头在瞄点 24 格内试验受力，不拆方块";
         if (lift!=null) return "授权 "+plan.head()+" 号头牵引半径 "+radius+(corner?" 的单拐角 · ":" 的表层 · ")+lift.status();
         return "授权 "+plan.head()+" 号头瞄准 "+pos.toShortString()+" · 仅拆取这一格，遮挡即停";
     }
@@ -528,7 +543,7 @@ final class StormStage extends SavedData {
                 case "halt" -> work.stop(g);
                 case "watch","mark" -> {
                     stage.transition(time);
-                    require(stage.patrol==null && stage.volley==null && !work.beam.armed(),
+                    require(stage.patrol==null && stage.volley==null && stage.draft==null && !work.beam.armed(),
                             "请等试射和取料结束，或先停止上次巡视");
                     var patrol=new StormPatrol(owner,stage.packet(time),g,a,cmd.equals("mark"));
                     stage.prior(time);
@@ -545,7 +560,7 @@ final class StormStage extends SavedData {
                 case "rehearse","fire","hunt" -> {
                     require(stage.patrol==null,"请先停止巡视");
                     stage.transition(time);
-                    require(stage.volley==null && !work.beam.armed(),"上次试射或取料尚未结束");
+                    require(stage.volley==null && stage.draft==null && !work.beam.armed(),"上次试射或取料尚未结束");
                     boolean live=cmd.equals("fire");
                     var order=cmd.equals("hunt")?StormVolley.hunt(owner,stage.packet(time),work.frame(),g,a)
                             :StormVolley.request(owner,stage.packet(time),work.frame(),g,a,live);
@@ -555,7 +570,7 @@ final class StormStage extends SavedData {
                     yield (live?"授权试射，命中指定位置时允许局部爆破":cmd.equals("hunt")?"按名单索敌排练，不破坏地形":"排练，不破坏地形")
                             +" · "+g+" 号头"+(cmd.equals("hunt")?"观察中心 ":"瞄准 ")+a.toShortString();
                 }
-                case "strike","lift","corner" -> stage.strike(owner,g,a,time,radius,cmd.equals("corner"));
+                case "strike","lift","corner","draft" -> stage.strike(owner,g,a,time,radius,cmd);
                 default -> throw new IllegalArgumentException("未知动作");
             };
             stage.refresh=true;
@@ -636,8 +651,8 @@ final class StormStage extends SavedData {
                                 BlockPosArgument.getBlockPos(c,"cell"),null,getInteger(c,"radius")))
                         .then(literal("corner").executes(c->order(c.getSource(),"corner",getInteger(c,"head"),null,
                                 BlockPosArgument.getBlockPos(c,"cell"),null,getInteger(c,"radius"))))))));
-        root.then(literal("strike").then(argument("head",integer(-1,2))
-                .then(argument("cell",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"strike",
+        for (String action:new String[]{"strike","draft"}) root.then(literal(action).then(argument("head",integer(-1,2))
+                .then(argument("cell",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),action,
                         getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"cell"),null)))));
         return root;
     }

@@ -63,7 +63,7 @@ final class StormBeam {
 
     private static Vec3 vec(Vector3dc v) { return new Vec3(v.x(),v.y(),v.z()); }
 
-    private static StormRay cast(ServerLevel world,Vec3 source,Vec3 direction,double length,
+    static StormRay cast(ServerLevel world,Vec3 source,Vec3 direction,double length,
                                  StormFrame frame,int head,int divisor,StormWindow window) {
         var ray=StormRay.cast(world,source,direction,length);
         // The emitter is exactly on the outside of its glass. Exclude only the

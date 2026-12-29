@@ -251,6 +251,6 @@ final class StormWork {
     }
 
     String status() {
-        return cut.status()+" · "+(beam.armed()?"单格光束待执行":"光束未授权")+" · "+supply.status();
+        return cut.status()+" · "+(beam.armed()?"单格光束待执行":"未授权光束拆格")+" · "+supply.status();
     }
 }
