@@ -212,13 +212,25 @@ final class StormWorkset {
             if (nearby.size()>=CAP) continue;
             var local=point.subtract(Vec3.atLowerCornerOf(stage.origin()));
             if (!near(point)) continue;
-            var result=StormSpatial.ray(frame,new Vector3d(local.x,local.y+.8,local.z),
-                    new Vector3d(local.x,local.y-8,local.z));
-            if (result.status()!=StormSpatial.Status.HIT) continue;
-            var hit=result.hit();
-            // Do not materialise a new obstacle around somebody already below a late surface.
-            if (hit.inside() || hit.normal().y()<=0 || hit.point().y()>local.y+1e-5) continue;
-            var site=new BlockPos(hit.x(),hit.y(),hit.z());
+            // The current pose can already have risen through a delayed packet's
+            // foot position. Prefer an exact support witnessed on a recent pose
+            // of this same chart. No earlier pose grants motion or a new contact.
+            BlockPos hint=joinable && present(active,point,8) && active.site!=null
+                    ? StormFloor.recentFoot(candidate,active.accepted) : null;
+            BlockPos site;
+            if (hint!=null) {
+                var offset=hint.subtract(active.site);
+                if (Math.abs(offset.getX())<4 && Math.abs(offset.getY())<4 && Math.abs(offset.getZ())<4) continue;
+                site=hint;
+            } else {
+                var result=StormSpatial.ray(frame,new Vector3d(local.x,local.y+.8,local.z),
+                        new Vector3d(local.x,local.y-8,local.z));
+                if (result.status()!=StormSpatial.Status.HIT) continue;
+                var hit=result.hit();
+                // Do not materialise a new obstacle around somebody already below a late surface.
+                if (hit.inside() || hit.normal().y()<=0 || hit.point().y()>local.y+1e-5) continue;
+                site=new BlockPos(hit.x(),hit.y(),hit.z());
+            }
             var box=StormPatch.halo(StormSupport.area(site));
             if (overlap(jaw.halo,box) || nearby.containsKey(site)) continue;
             boolean sharedCandidate=nearby.values().stream().anyMatch(s->overlap(s.halo,box));
@@ -237,8 +249,8 @@ final class StormWorkset {
             }
             fresh.touched=now;
             nearby.put(site,fresh);
-            LogUtils.getLogger().info("STORM_PATCH_OPEN t={} group={} site={} loaded={} active={}",
-                    now,hit.group(),site.toShortString(),fresh.chunks.length,nearby.size());
+            LogUtils.getLogger().info("STORM_PATCH_OPEN t={} group={} site={} loaded={} active={} witness={}",
+                    now,fresh.accepted.group(site),site.toShortString(),fresh.chunks.length,nearby.size(),hint!=null);
             break; // At most one new material snapshot per accepted tick.
         }
         pending.finish(last);
@@ -246,12 +258,15 @@ final class StormWorkset {
 
     void publish(ServerPlayer player,StormPacket stage,boolean initial) {
         var current=nearest(player.position());
+        StormFloor.expire(player,current==null?null:current.accepted);
         var old=previous.get(player);
         if (old!=null && current!=old) {
             // Deliver both confirmed poses for one transition. A lost old revision
             // never authorises an inferred leg of motion.
-            if (joinable && aligned(old,current) && StormJoin.paired(old.accepted,current.accepted))
+            if (joinable && aligned(old,current) && StormJoin.paired(old.accepted,current.accepted)) {
                 old.publish(player,stage,false);
+                StormFloor.offer(player,old.accepted,current.accepted);
+            }
             old.sent.remove(player);
             previous.remove(player);
             if (current==null) PacketDistributor.sendToPlayer(player,new StormSupportPacket(stage,0,null,null));

@@ -23,6 +23,7 @@ public final class StormFloor {
     private static final class Patches {
         final WeakReference<Level> level;
         final LinkedHashMap<Bounds,History> histories=new LinkedHashMap<>(8,.75f,true);
+        final WeakHashMap<ServerPlayer,Endpoint> offers=new WeakHashMap<>();
         Patches(Level level) { this.level=new WeakReference<>(level); }
         History forSample(Level level,StormSupport sample) {
             var h=histories.computeIfAbsent(sample.cells().grid,k->new History(level));
@@ -224,12 +225,81 @@ public final class StormFloor {
                 .support(e.getBoundingBox().move(x,0,z),distance+.001,.025)!=null;
     }
 
+    /** A player packet can be the last confirmed displacement on the old
+     * chart plus a walk on the new chart at the common endpoint. Both sides
+     * must have been sent together. Replaying the new chart backwards, or
+     * accepting a move solely because it ends on the current surface, would
+     * skip the old swept volume. */
+    record Endpoint(StormSupport old,StormSupport arrival,AABB start) {
+        boolean matches(History history,ServerPlayer player,AABB from,Vec3 delta,
+                        StormSupport observed,StormSupport previous) {
+            if (!start.equals(from) || !physical(player) || player.getAbilities().flying || delta.lengthSqr()>100
+                    || !arrival.sameStream(observed) || !old.sameStream(previous)
+                    || previous.tick()!=observed.tick() || history==null || !old.sameStream(history.source)
+                    || !StormJoin.paired(old,arrival)) return false;
+            long age=observed.tick()-arrival.tick();
+            if (age<0 || age>=3 || history.source.tick()<old.tick()
+                    || history.source.tick()>observed.tick()) return false;
+            var past=history.recent.descendingIterator();
+            for (long t=history.source.tick(); t>old.tick() && past.hasNext(); t--) past.next();
+            if (!past.hasNext()) return false;
+            var last=past.next();
+            var deck=new SurfaceMotion(last);
+            // The starting foot, not just the last step, must still be
+            // within the original three-tick validation budget.
+            while (past.hasNext() && ++age<=3) {
+                var first=past.next();
+                var early=new SurfaceMotion(first);
+                if (early.support(from,EPS,EPS)==null || early.intersects(from.deflate(EPS))) continue;
+                var carry=history.travel(player,first,from,last);
+                if (carry==null) continue;
+                var edge=from.move(carry);
+                if (history.overlap.test(old,last,arrival,edge)
+                        && history.overlap.test(old,last,arrival,from.move(delta))
+                        && history.walked(player,edge,deck,delta.subtract(carry))) return true;
+            }
+            return false;
+        }
+    }
+
+    static void offer(ServerPlayer player,StormSupport old,StormSupport next) {
+        var patches=CURRENT.get();
+        if (patches==null || patches.level.get()!=player.level()) return;
+        var h=patches.histories.get(old.cells().grid);
+        if (h==null || !old.sameStream(h.source)) return;
+        h.accept(old);
+        if (h.grid==null || h.source!=old) return;
+        patches.offers.put(player,new Endpoint(old,next,player.getBoundingBox()));
+    }
+
+    static void expire(ServerPlayer player,StormSupport current) {
+        var patches=CURRENT.get();
+        if (patches==null || patches.level.get()!=player.level()) return;
+        var proposal=patches.offers.get(player);
+        if (proposal!=null && (!proposal.arrival.sameStream(current)
+                || current.tick()-proposal.arrival.tick()>=3)) patches.offers.remove(player);
+    }
+
+    private static boolean crossing(ServerPlayer player,AABB from,Vec3 delta,History h) {
+        var patches=CURRENT.get();
+        var previous=patches.offers.remove(player);
+        if (previous==null || !previous.arrival.sameStream(h.source)) return false;
+        var old=patches.histories.get(previous.old.cells().grid);
+        var confirmed=StormSupport.continuing(player.level(),previous.old);
+        boolean match=previous.matches(old,player,from,delta,h.source,confirmed);
+        if (Boolean.getBoolean("witherstorm.showcase")) com.mojang.logging.LogUtils.getLogger().debug(
+                "STORM_CROSS_CHECK from={} now={} sameBox={} verified={} shift={}",
+                previous.arrival.tick(),h.source.tick(),from.equals(previous.start),match,delta);
+        return match;
+    }
+
     /** Additional server-side rejection only. Never turns a vanilla rejection into acceptance. */
     static boolean crossed(ServerPlayer p,AABB from,double x,double y,double z) {
         var h=history(p,from.minmax(from.move(x-from.getCenter().x,y-from.minY,z-from.getCenter().z)));
         if (h==null || h.grid==null || p.isPassenger()) return false;
         var delta=new Vec3(x-from.getCenter().x,y-from.minY,z-from.getCenter().z);
-        return !h.matches(p,from,delta) && FlexBodies.crossed(p,from,delta,h.grid,h.recent,h.rides,h.source.tick());
+        return !crossing(p,from,delta,h) && !h.matches(p,from,delta)
+                && FlexBodies.crossed(p,from,delta,h.grid,h.recent,h.rides,h.source.tick());
     }
 
     /** End-of-tick floor witness. Airborne actors are tracked near a moving floor only
@@ -237,6 +307,29 @@ public final class StormFloor {
     @SubscribeEvent
     public static void after(EntityTickEvent.Post event) {
         remember(event.getEntity());
+    }
+
+    /** Only a scheduling hint for an already loaded overlapping window. In
+     * particular this never permits a transit, a movement or a world write. */
+    static BlockPos recentFoot(Entity actor,StormSupport observed) {
+        var patches=CURRENT.get();
+        if (patches==null || patches.level.get()!=actor.level() || !actor.onGround() || !physical(actor))
+            return null;
+        return recentFoot(actor.getBoundingBox(),observed,patches.histories.get(observed.cells().grid));
+    }
+
+    static BlockPos recentFoot(AABB box,StormSupport observed,History h) {
+        if (h==null || !observed.sameStream(h.source) || observed.cells().site==null
+                || observed.mode()!=StormPacket.Mode.LIVE || !observed.cells().parts.isEmpty()) return null;
+        var poses=h.recent.descendingIterator();
+        long age=observed.tick()-h.source.tick();
+        if (age<0) return null;
+        while (poses.hasNext() && age++<=3) {
+            var surface=new SurfaceMotion(poses.next());
+            var foot=surface.support(box,EPS,EPS);
+            if (foot!=null && !surface.intersects(box.deflate(EPS))) return foot.cell();
+        }
+        return null;
     }
 
     static void remember(Entity e) {

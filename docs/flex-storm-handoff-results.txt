@@ -50,3 +50,29 @@ STORM_LOCAL t=2508 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0
 已在邻片停步的扫掠试验（隔离夹具，有顶棚和无阻挡，用同一 1∶1 原稿运动）
 PATCH_STOP_VETO t=2490 ceiling=barrier startClear=true endClear=false
 PATCH_STOP cell=BlockPos{x=-942, y=-334, z=236} steps=8 rise=14.842873674557758 drift=1.8060080732374114E-5
+
+第三档，加入足底预取提示后、加入服务端双片首步复算前的失败样本。
+FLEX_CORRECT v=2397 start=(32.13130511058546, 176.6315551655746, 333.36589034174676) requested=(0.0, -0.37663049823865435, 0.0)
+STORM_PATCH_OPEN t=2427 group=2 site=-953, -334, 240 loaded=2 active=2 witness=true
+STORM_FOOT_TRANSFER side=client tick=2427 from=-949, -334, 240 to=-953, -334, 240 token=3
+STORM_FOOT_TRANSFER side=server tick=2427 from=-949, -334, 240 to=-953, -334, 240 token=246
+FLEX_CORRECT v=2428 start=(32.88008304590269, 160.9032761278553, 333.98208315821967) requested=(0.1423958743073257, -0.23052736891295922, 0.0010255345672476324)
+FOOT_PLANE time=2446 at=2445 token=3 revision=2389 grounded=true error=0.0 local=(-948.114090691439, -333.0, 236.7627514896969)
+FOOT actor=server age=51 pose=2446 pos=(34.98473940386177, 156.88424194163323, 338.43405591015124) ground=true speedY=-0.1552320045166016 mark=(32.17010300144284, 156.72141304363214, 347.0559824142574) count=0 face=-949, -334, 236@2445
+STORM_PATCH_OPEN t=2447 group=2 site=-949, -334, 236 loaded=4 active=3 witness=true
+STORM_FOOT_TRANSFER side=client tick=2447 from=-949, -334, 240 to=-949, -334, 236 token=3
+FOOT actor=client age=51 pose=2447 pos=(35.25621845096506, 157.13546804502263, 339.6379145146519) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-
+FLEX_CORRECT v=2448 start=(34.98473940386177, 157.78424191779138, 338.43405591015124) requested=(0.2714790471032913, 0.2512261033893992, 1.203858604500681)
+FLEX_CORRECT v=2449 start=(34.98473940386177, 157.78424191779138, 338.43405591015124) requested=(0.0, 0.0, 0.0)
+FLEX_CORRECT v=2451 start=(34.98473940386177, 157.78424191779138, 338.43405591015124) requested=(0.0, 0.0, 0.0)
+FLEX_CORRECT v=2453 start=(34.98473940386177, 157.78424191779138, 338.43405591015124) requested=(0.0, 0.0, 0.0)
+FLEX_CORRECT v=2455 start=(34.98473940386177, 157.78424191779138, 338.43405591015124) requested=(0.0, 0.0, 0.0)
+核对失败，存在位置校正
+
+以其中第 2448 刻的原位移和上一个样本第 2501 刻的脚底做独立 GameTest 回放。
+PATCH_OWNER start=2445 endpoint=2447 accepted=2448 stale2449=refused delta=(0.2714790471032913, 0.2512261033893992, 1.203858604500681)
+PATCH_HINT seen=2501 emitted=2498 hint=BlockPos{x=-943, y=-334, z=236} ray=HIT hit=Hit[x=-944, y=-340, z=232, state=3, group=2, axis=-1, sign=0, distance=0.0, point=(-9.329E+2 -2.649E+2  2.366E+2), normal=( 0.000E+0  0.000E+0  0.000E+0), inside=true]
+PATCH_STOP_VETO t=2490 ceiling=barrier startClear=true endClear=false
+PATCH_STOP cell=BlockPos{x=-942, y=-334, z=236} steps=8 rise=14.842873673349992 drift=1.8054200134230247E-5
+========= 30 GAME TESTS COMPLETE IN 9.673 s ======================
+All 30 required tests passed :)

@@ -27,6 +27,55 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void firstPacketAfterSwitch(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var a=new BlockPos(-949,-334,240);
+        var b=a.north(4);
+        var old=read(edits,a);
+        var next=read(edits,b);
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"PatchOwner"));
+        var shift=h.absolutePos(new BlockPos(8,7,10)).subtract(new BlockPos(34,156,338));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var at=new Vec3(34.98473940386177,156.88424194163323,338.43405591015124)
+                .add(Vec3.atLowerCornerOf(shift));
+        var box=AABB.ofSize(at.add(0,.9f,0),.6f,1.8f,.6f);
+        var delta=new Vec3(.2714790471032913,.2512261033893992,1.203858604500681);
+        var outgoing=new StormFloor.History(h.getLevel());
+        var incoming=new StormFloor.History(h.getLevel());
+        StormFloor.Endpoint crossing=null;
+        for (int t=2445;t<=2448;t++) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            outgoing.accept(new StormSupport(id,t,2389,origin,frame,old));
+            if (t>=2447) incoming.accept(new StormSupport(id,t,2447,origin,frame,next));
+            if (t==2447) crossing=new StormFloor.Endpoint(outgoing.source,incoming.source,box);
+        }
+        var current=incoming.source;
+        h.assertTrue(!incoming.matches(p,box,delta),"Guessed old pose from new chart");
+        h.assertTrue(crossing.matches(outgoing,p,box,delta,current,outgoing.source),"Lost real t2445-47 crossing");
+        for (var bad:java.util.List.of(delta.add(0,.01,0),delta.add(0,-.01,0),delta.add(1,0,0),
+                new Vec3(0,0,0),new Vec3(0,-3,0)))
+            h.assertTrue(!crossing.matches(outgoing,p,box,bad,current,outgoing.source),"Accepted unproven transfer");
+        h.assertTrue(!crossing.matches(outgoing,p,box.move(.001,0,0),delta,current,outgoing.source)
+                && !crossing.matches(outgoing,p,box,delta,current,null)
+                && !crossing.matches(outgoing,p,box,delta,current,crossing.old()),
+                "Reused stale or lost contact");
+        p.getAbilities().flying=true;
+        h.assertTrue(!crossing.matches(outgoing,p,box,delta,current,outgoing.source),"Applied while flying");
+        p.getAbilities().flying=false;
+        var replaced=new StormSupport(id,2448,2448,origin,current.frame(),next);
+        h.assertTrue(!crossing.matches(outgoing,p,box,delta,replaced,outgoing.source),"New revision used old pairing");
+        var later=rig.frame(StormScore.sample(2449,StormScore.idle()));
+        outgoing.accept(new StormSupport(id,2449,2389,origin,later,old));
+        incoming.accept(new StormSupport(id,2449,2447,origin,later,next));
+        h.assertTrue(!crossing.matches(outgoing,p,box,delta,incoming.source,outgoing.source),
+                "Extended history beyond t2445");
+        LogUtils.getLogger().info("PATCH_OWNER start=2445 endpoint=2447 accepted=2448 stale2449=refused delta={}",delta);
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void stopOnRisingNeighbour(GameTestHelper h) {
         hold(h,true);
         hold(h,false);
@@ -82,6 +131,43 @@ public final class StormJoinTests {
         }
         LogUtils.getLogger().info("PATCH_STOP cell={} steps=8 rise={} drift={}",foot,box.minY-y,worst);
         h.assertTrue(box.minY-y>10 && worst<.001,"Left the material underfoot");
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void risingFootIsOnlyAHint(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,240);
+        var source=read(edits,site);
+        var id=UUID.randomUUID();
+        var origin=new BlockPos(1000,480,160);
+        var history=new StormFloor.History(h.getLevel());
+        // Real 1:1 arm, delayed client foot observed by the server at t=2501.
+        var feet=new Vec3(67.09348071903143,214.32315702310606,396.57443661575576);
+        var box=AABB.ofSize(feet.add(0,.9f,0),.6f,1.8f,.6f);
+        for (int t=2498;t<=2501;t++)
+            history.accept(new StormSupport(id,t,2391,origin,rig.frame(StormScore.sample(t,StormScore.idle())),source));
+        var current=history.source;
+        var local=feet.subtract(Vec3.atLowerCornerOf(origin));
+        var ray=io.github.resetsai.witherstorm.flex.motion.StormSpatial.ray(current.frame(),
+                new org.joml.Vector3d(local.x,local.y+.8,local.z),new org.joml.Vector3d(local.x,local.y-8,local.z));
+        var hint=StormFloor.recentFoot(box,current,history);
+        LogUtils.getLogger().info("PATCH_HINT seen=2501 emitted=2498 hint={} ray={} hit={}",
+                hint,ray.status(),ray.hit());
+        h.assertTrue(ray.hit()==null || ray.hit().inside() || ray.hit().point().y()>local.y+1e-5
+                || ray.hit().normal().y()<=0,"New discovery already possible");
+        h.assertTrue(new BlockPos(-943,-334,236).equals(hint),"No historical support");
+        h.assertTrue(StormFloor.recentFoot(box.move(0,.01,0),current,history)==null
+                && StormFloor.recentFoot(box.move(0,-.01,0),current,history)==null,"Unproved contact");
+        h.assertTrue(edits.dig(hint.getX(),hint.getY(),hint.getZ()).changed(),"Bad test cell");
+        for (var stale:java.util.List.of(
+                new StormSupport(id,2502,2391,origin,rig.frame(StormScore.sample(2502,StormScore.idle())),source),
+                new StormSupport(id,2501,2392,origin,current.frame(),source),
+                new StormSupport(id,2501,2391,origin,current.frame(),read(edits,site)),
+                new StormSupport(UUID.randomUUID(),2501,2391,origin,current.frame(),source),
+                new StormSupport(id,2501,2391,origin,current.frame(),source,0,StormPacket.Mode.BIND)))
+            h.assertTrue(StormFloor.recentFoot(box,stale,history)==null,"Stale support rediscovered");
+        h.succeed();
     }
 
     @GameTest(template="joint",timeoutTicks=300)
