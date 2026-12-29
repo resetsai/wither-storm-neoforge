@@ -153,6 +153,45 @@ public final class ArmPath {
         return Double.isFinite(best)?s:rawS;
     }
 
+    // Closed bounds include the high corners of the final material cell.
+    // Pick exact extrema of each signed plane by the signs of its normal.
+    private double extent(int j,StormVolume.Bounds box,boolean maximum) {
+        Vector3d n=normal[j];
+        return plane((n.x>=0)==maximum?box.x1():box.x0(),
+                     (n.y>=0)==maximum?box.y1():box.y0(),
+                     (n.z>=0)==maximum?box.z1():box.z0(),raw[j],n);
+    }
+
+    long candidates(StormVolume.Bounds box) {
+        if (raw.length>Long.SIZE) return 0;
+        long result=0;
+        for (int j=1;j<raw.length;j++) {
+            if (j>1 && extent(j-1,box,true)<-1.e-9) continue;
+            if (j<raw.length-1 && extent(j,box,false)>1.e-9) continue;
+            result|=1L<<j;
+        }
+        return result;
+    }
+
+    // A single admissible chart is independent of chord distance. Keep the
+    // general path for overlapping charts (including ties), or a missing chart.
+    double coordinate(long candidates,int x,int y,int z) {
+        int match=0;
+        double a=0,b=0;
+        for (long left=candidates;left!=0;left&=left-1) {
+            int j=Long.numberOfTrailingZeros(left);
+            double lo=plane(x,y,z,raw[j-1],normal[j-1]);
+            if (lo<0 && j>1) continue;
+            double hi=plane(x,y,z,raw[j],normal[j]);
+            if ((hi>0 && j<raw.length-1) || lo<=hi) continue;
+            if (match!=0) return coordinate(x,y,z);
+            match=j;
+            a=lo;
+            b=hi;
+        }
+        return match==0?coordinate(x,y,z):length[match-1]+fraction(match,a,b)*(length[match]-length[match-1]);
+    }
+
     // The hit-test interval and the vertex binder must use identical planes.
     int markers() { return raw.length; }
     Vector3dc marker(int i) { return raw[i]; }

@@ -76,7 +76,7 @@ public final class ExactAudit {
                 if (value!=0) common=StormRig.common(common,value>>8);
             }
             if (common!=group) joins++;
-            if (common!=group || n==1 || n%257==0) {
+            if (group>=2 || n==1 || n%257==0) {
                 tested++;
                 var skin=k==0?a:k==1?b:k==2?c:d;
                 if (!skin.equals(rig.surface(group,common,X,Y,Z))) throw new AssertionError("Split seam");

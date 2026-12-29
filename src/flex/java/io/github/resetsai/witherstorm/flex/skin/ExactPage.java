@@ -39,12 +39,14 @@ public final class ExactPage {
         final long[] keys=new long[values.length];
         long next;
     }
+    private static final int[] STRIDE={1,65,65*65};
     private static final ThreadLocal<Cache> CACHE=ThreadLocal.withInitial(Cache::new);
 
     public void emitFast(ExactQuadSink sink) {
         Cache cache=group<2?null:CACHE.get();
         long generation=cache==null?0:++cache.next<<2;
         int x0=bounds.x0()&~63,y0=bounds.y0()&~63,z0=bounds.z0()&~63;
+        var vertex=group<2?null:rig.surface(group,bounds);
         var k=new Skin[4];
         for (int i=0;i<data.length;i++) {
             int m=data[i],e=extra[i];
@@ -57,16 +59,16 @@ public final class ExactPage {
                 continue;
             }
             int u=(axis+(sign>0?1:2))%3;
+            // Step in the 65³ corner index. Recover xyz only on cache misses.
+            int base=(m&63)+65*(((m>>6)&63)+65*((m>>12)&63))+(sign>0?STRIDE[axis]:0);
+            int du=STRIDE[u]*width,dv=STRIDE[3-axis-u]*height;
             for (int j=0;j<4;j++) {
-                int a=(j==1 || j==2)?width:0,b=j>=2?height:0,c=sign>0?1:0;
-                int X=x+(axis==0?c:u==0?a:b);
-                int Y=y+(axis==1?c:u==1?a:b);
-                int Z=z+(axis==2?c:u==2?a:b);
                 int code=common==null?0:(common[i]>>(2*j))&3;
-                int slot=X-x0+65*(Y-y0+65*(Z-z0));
+                int slot=base+((j==1 || j==2)?du:0)+(j>=2?dv:0);
                 if (cache.keys[slot]!=(generation|code)) {
                     cache.keys[slot]=generation|code;
-                    cache.values[slot]=rig.surface(group,code==0?group:code==1?0:StormRig.family(group),X,Y,Z);
+                    int X=x0+slot%65,Y=y0+slot/65%65,Z=z0+slot/(65*65);
+                    cache.values[slot]=vertex.at(code==0?group:code==1?0:StormRig.family(group),X,Y,Z);
                     sink.bound(X,Y,Z,cache.values[slot]);
                 }
                 k[j]=cache.values[slot];

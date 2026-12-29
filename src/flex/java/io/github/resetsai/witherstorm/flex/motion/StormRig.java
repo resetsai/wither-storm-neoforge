@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex.motion;
 
+import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.util.List;
 import java.util.Objects;
 import org.joml.Quaterniond;
@@ -83,6 +84,22 @@ public final class StormRig {
         return bind(common,x,y,z);
     }
 
+    @FunctionalInterface public interface Surface {
+        Skin at(int common,int x,int y,int z);
+    }
+
+    /** Restrict candidate arm segments while preserving the owner and binding of each corner. */
+    public Surface surface(int owner,Bounds box) {
+        var path=paths[owner];
+        if (path==null) return (common,x,y,z)->surface(owner,common,x,y,z);
+        long candidates=path.candidates(box);
+        return (common,x,y,z)->{
+            if (common!=owner || x<box.x0() || x>box.x1() || y<box.y0() || y>box.y1()
+                    || z<box.z0() || z>box.z1()) return surface(owner,common,x,y,z);
+            return armSkin(path,path.coordinate(candidates,x,y,z));
+        };
+    }
+
     public StormDesign design() { return design; }
     public List<ArmPath> arms() { return branches; }
     public ArmPath arm(int group) { return paths[group]; }
@@ -154,10 +171,13 @@ public final class StormRig {
             return new Skin(f,0,turn((depth-h.rootDepth)/(cheek-h.rootDepth),h.cheekRamp()));
         }
         var a=paths[f];
-        double s=a.coordinate(x,y,z);
+        return armSkin(a,a.coordinate(x,y,z));
+    }
+
+    private static Skin armSkin(ArmPath a,double s) {
         double k=a.station(s);
         int i=Math.min(a.last()-1,(int)k);
-        return new Skin(f,i,k-i);
+        return new Skin(a.group(),i,k-i);
     }
 
     public StormFrame rest() { return new StormFrame(this,null,null); }

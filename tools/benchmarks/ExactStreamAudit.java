@@ -386,9 +386,25 @@ public final class ExactStreamAudit implements ExactQuadSink {
                 label,pages,rects,units,draw,nativeFaces,mixed,error);
     }
 
+    private static void fingerprint(StormExactData data) throws java.security.NoSuchAlgorithmException {
+        var hash=java.security.MessageDigest.getInstance("SHA-256");
+        var bytes=java.nio.ByteBuffer.allocate(64*1024).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        var words=bytes.asIntBuffer();
+        for (var batch:data.batches) {
+            int size=batch.count*StormExactData.WORDS;
+            for (int from=0;from<size;from+=words.capacity()) {
+                int n=Math.min(size-from,words.capacity());
+                words.clear().put(batch.words,from,n);
+                hash.update(bytes.array(),0,n*Integer.BYTES);
+            }
+        }
+        System.out.println("EXACT_WORDS littleEndianSHA256="+java.util.HexFormat.of().formatHex(hash.digest()));
+    }
+
     public static void main(String[] args) throws Exception {
         atlas();
         var data=new StormExactData(new StormRig(StormDesign.from(Path.of(args[0]))));
+        fingerprint(data);
         // The real-world lighting control slab must use the same material
         // as the 13 x 13 patch directly under these camera positions.
         var volume=data.rig.design().volume();

@@ -32,6 +32,8 @@ final class StormSpanBounds {
     private final StormFrame rest;
     private final int family;
     private Bucket[] active=new Bucket[4];
+    // Only live during one page's emission. The retained array is sparse.
+    private Bucket[] lookup=new Bucket[StormRig.CAPACITY*BANDS];
     private int count;
     private WeakReference<StormFrame> cached;
     double x,y,z,u,v,w;
@@ -43,9 +45,13 @@ final class StormSpanBounds {
     }
 
     private Bucket find(int key) {
-        for (int j=count-1;j>=0;j--) if (active[j].key==key) return active[j];
+        if (lookup[key]!=null) return lookup[key];
         if (count==active.length) active=java.util.Arrays.copyOf(active,count*2);
-        return active[count++]=new Bucket(key);
+        return lookup[key]=active[count++]=new Bucket(key);
+    }
+
+    void finish() {
+        lookup=null;
     }
 
     void include(StormRig.Skin k,int[] xyz) {

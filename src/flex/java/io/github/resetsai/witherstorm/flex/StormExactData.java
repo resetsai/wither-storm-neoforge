@@ -95,6 +95,7 @@ final class StormExactData {
                 var page=source.get(i);
                 active=spans[i]=new Span(page.bounds(),family,count,rest);
                 page.emitFast(this);
+                if (active.tight!=null) active.tight.finish();
                 active.end=count;
             }
             excluded=null;
