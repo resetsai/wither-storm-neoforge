@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
 
@@ -20,13 +21,23 @@ record TissueRepair(BlockPos local,BlockState state) {
     static TissueRepair install(GrowthLedger ledger,VolumeAccess ctx,ItemEntity item) {
         if (!(item.getItem().getItem() instanceof BlockItem block)) return null;
         var state = block.getBlock().defaultBlockState();
+        return install(ledger,ctx,state,item,item.position());
+    }
+
+    /** One leftover warehouse block. No item entity is created or consumed. */
+    static TissueRepair installStock(GrowthLedger ledger,VolumeAccess ctx,BlockState state) {
+        return install(ledger,ctx,state,null,ctx.player().getEyePosition());
+    }
+
+    private static TissueRepair install(GrowthLedger ledger,VolumeAccess ctx,BlockState state,
+            ItemEntity item,Vec3 from) {
         var rig = ctx.rig();
         var cells = rig.projected().cells;
         if (!BeamExcavation.natural(state) || !ctx.live() || ctx.grid().noSave
                 || rig.core.denial(cells,rig.connectivity())!=null || GrowthRules.current(ctx)!=cells) return null;
         var local = ledger.tissue.wounds().stream()
                 .filter(p -> ledger.front(rig,p).reason()==WoundFront.Reason.READY)
-                .min(Comparator.<BlockPos>comparingDouble(p -> ctx.center(p).distanceToSqr(item.position()))
+                .min(Comparator.<BlockPos>comparingDouble(p -> ctx.center(p).distanceToSqr(from))
                         .thenComparing(BlockPos::compareTo)).orElse(null);
         if (local==null || !clear(ledger,ctx,item,local) || !safeStroke(cells,local)) return null;
         // A veto on the chosen cell never authorizes a fallback placement elsewhere.
@@ -41,7 +52,7 @@ record TissueRepair(BlockPos local,BlockState state) {
     private static boolean clear(GrowthLedger ledger,VolumeAccess ctx,ItemEntity item,BlockPos local) {
         var grid = ctx.grid();
         var at = ctx.address(local);
-        if (!ctx.live() || grid.noSave || !BeamExcavation.delivered(ctx.player(),item)
+        if (!ctx.live() || grid.noSave || item!=null && !BeamExcavation.delivered(ctx.player(),item)
                 || !ctx.rig().contains(local) || !grid.isPositionEntityTicking(at)
                 || !grid.getWorldBorder().isWithinBounds(at) || !grid.mayInteract(ctx.player(),at)
                 || grid.getBlockEntity(at)!=null || grid.captureBlockSnapshots || grid.restoringBlockSnapshots
@@ -91,7 +102,7 @@ record TissueRepair(BlockPos local,BlockState state) {
                 var absolute = ctx.address(p);
                 if (!grid.hasChunkAt(absolute) || grid.getBlockState(absolute)!=previous.getBlockState(p)) return false;
             }
-            item.discard();
+            if (item!=null) item.discard();
             committed = true;
         } finally {
             // Never undo a third party's replacement, even on veto.
