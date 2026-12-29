@@ -4,7 +4,9 @@ import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import java.lang.management.ManagementFactory;
@@ -17,6 +19,7 @@ import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -44,6 +47,147 @@ public final class StormTunnelTests {
         return times[15];
     }
 
+    private static String occupyReason(ServerLevel w,BlockPos cell) {
+        if (!w.isInWorldBounds(cell) || !w.getWorldBorder().isWithinBounds(cell)) return "out of bounds "+cell;
+        if (w.getChunkSource().getChunkNow(cell.getX()>>4,cell.getZ()>>4)==null) return "unloaded "+cell;
+        if (!w.isPositionEntityTicking(cell)) return "not ticking "+cell;
+        var spaces=SubLevelContainer.getContainer(w);
+        if (spaces.inBounds(cell)) return "in sublevel "+cell+" plot="+spaces.getPlot(new ChunkPos(cell));
+        if (!w.isEmptyBlock(cell)) return "block "+cell+" "+w.getBlockState(cell);
+        if (!TendrilTrace.loaded(w,cell)) return "unready "+cell;
+        return null;
+    }
+
+    private static String rayDetail(ServerLevel w,SubLevel rigid,Vec3 from,Vec3 path,StormRay ray) {
+        var hit=from.add(path.scale(Math.max(0,ray.length())));
+        var cell=ray.block()!=null?ray.block():BlockPos.containing(hit);
+        var plot=rigid.getPlot();
+        return "ray="+ray+" from="+from+" hit="+hit+" cell="+cell+" state="+w.getBlockState(cell)
+                +" loaded="+TendrilTrace.loaded(w,cell)+" ticking="+w.isPositionEntityTicking(cell)
+                +" inSublevel="+SubLevelContainer.getContainer(w).inBounds(cell)
+                +" plotCenter="+plot.getCenterBlock()+" pose="+rigid.logicalPose()
+                +" dim="+w.dimension().location()+" seed="+w.getSeed()
+                +" corridor="+corridorDetail(w,from,path,16)
+                +" plot="+plotDetail(w,rigid);
+    }
+
+    private static int[] queryChunks() {
+        var box=queryBox();
+        return new int[] {
+            ((int)Math.floor(box.minX))>>4, ((int)Math.floor(box.maxX-1e-6))>>4,
+            ((int)Math.floor(box.minZ))>>4, ((int)Math.floor(box.maxZ-1e-6))>>4
+        };
+    }
+
+    private static boolean plotOverlaps(SubLevel body,AABB region) {
+        var bounds=body.getPlot().getBoundingBox();
+        var local=new BoundingBox3d(region).transformInverse(body.logicalPose());
+        return !(local.minX>=bounds.maxX()+1 || local.maxX<=bounds.minX()
+                || local.minY>=bounds.maxY()+1 || local.maxY<=bounds.minY()
+                || local.minZ>=bounds.maxZ()+1 || local.maxZ<=bounds.minZ());
+    }
+
+    private static String leftoverReason(ServerLevel w) {
+        var spaces=SubLevelContainer.getContainer(w);
+        var box=queryBox();
+        var found=new ArrayList<String>();
+        for (var body:spaces.getAllSubLevels()) {
+            if (plotOverlaps(body,box))
+                found.add("sublevel "+body.getUniqueId()+" pose="+body.logicalPose()
+                        +" box="+body.getPlot().getBoundingBox());
+        }
+        var min=BlockPos.containing(box.minX,box.minY,box.minZ);
+        var max=BlockPos.containing(box.maxX-1e-6,box.maxY-1e-6,box.maxZ-1e-6);
+        int blocks=0;
+        for (var cell:BlockPos.betweenClosed(min,max)) {
+            if (spaces.inBounds(cell)) continue;
+            if (w.getChunkSource().getChunkNow(cell.getX()>>4,cell.getZ()>>4)==null) {
+                found.add("unloaded leftover scan "+cell);
+                break;
+            }
+            if (!w.isEmptyBlock(cell)) {
+                found.add("block "+cell+" "+w.getBlockState(cell));
+                if (++blocks>=8) break;
+            }
+        }
+        return found.isEmpty()?null:found.toString();
+    }
+
+    private static String siteDetail(ServerLevel w) {
+        var spaces=SubLevelContainer.getContainer(w);
+        var range=queryChunks();
+        var chunks=new StringBuilder();
+        for (int x=range[0];x<=range[1];x++) for (int z=range[2];z<=range[3];z++) {
+            var chunk=w.getChunkSource().getChunkNow(x,z);
+            var sample=new BlockPos((x<<4)+8,AT.getY(),(z<<4)+8);
+            chunks.append(' ').append(x).append(',').append(z)
+                    .append(chunk==null?"/unloaded":w.isPositionEntityTicking(sample)?"/ticking":"/cold");
+        }
+        var leftovers=new ArrayList<String>();
+        var box=queryBox();
+        for (var body:spaces.getAllSubLevels()) {
+            if (!plotOverlaps(body,box)) continue;
+            leftovers.add(body.getUniqueId()+" pose="+body.logicalPose()+" box="+body.getPlot().getBoundingBox()
+                    +" chunks="+body.getPlot().getLoadedChunks().size());
+        }
+        return "dim="+w.dimension().location()+" seed="+w.getSeed()+" at="+AT
+                +" ticking="+w.isPositionEntityTicking(AT)+" loaded="+TendrilTrace.loaded(w,AT)
+                +" inSublevel="+spaces.inBounds(AT)+" empty="+w.isEmptyBlock(AT)
+                +" sublevels="+spaces.getLoadedCount()+" origin="+spaces.getOrigin()
+                +" chunks="+chunks+" leftovers="+leftovers+" leftoverReason="+leftoverReason(w);
+    }
+
+    private static String corridorDetail(ServerLevel w,Vec3 from,Vec3 path,double reach) {
+        var found=new ArrayList<String>();
+        for (double t=0;t<=reach && found.size()<8;t+=0.5) {
+            var cell=BlockPos.containing(from.add(path.scale(t)));
+            var reason=occupyReason(w,cell);
+            if (reason!=null) found.add(reason);
+        }
+        return found.isEmpty()?"clear":found.toString();
+    }
+
+    private static AABB queryBox() {
+        // Ring, ±8 ray corridor, cube radius 8, and the short post-impulse drift.
+        return new AABB(AT.getX()-R-2,AT.getY()-R-2,AT.getZ()-10,
+                AT.getX()+R+10,AT.getY()+R+3,AT.getZ()+11);
+    }
+
+    private static boolean chunkTicking(ServerLevel w,int cx,int cz) {
+        if (w.getChunkSource().getChunkNow(cx,cz)==null) return false;
+        return w.isPositionEntityTicking(new BlockPos((cx<<4)+8,AT.getY(),(cz<<4)+8));
+    }
+
+    private static boolean siteReady(ServerLevel w) {
+        var range=queryChunks();
+        for (int x=range[0];x<=range[1];x++) for (int z=range[2];z<=range[3];z++) if (!chunkTicking(w,x,z)) return false;
+        return TendrilTrace.loaded(w,AT);
+    }
+
+    private static int missingHolders(ServerLevel w,SubLevel rigid) {
+        var spaces=SubLevelContainer.getContainer(w);
+        int missing=0;
+        for (var holder:rigid.getPlot().getLoadedChunks()) {
+            var chunk=holder.getChunk();
+            if (chunk==null || spaces.getChunkHolder(chunk.getPos())==null) missing++;
+        }
+        return missing;
+    }
+
+    private static boolean plotReady(ServerLevel w,SubLevel rigid,BlockPos center) {
+        var plot=rigid.getPlot();
+        var holder=SubLevelContainer.getContainer(w).getChunkHolder(new ChunkPos(center));
+        if (holder==null || holder.getChunk()==null || !holder.getChunk().getPos().equals(new ChunkPos(center))) return false;
+        if (plot.getLoadedChunks().isEmpty() || missingHolders(w,rigid)!=0) return false;
+        return holder.getChunk().getBlockState(center).isAir();
+    }
+
+    private static String plotDetail(ServerLevel w,SubLevel rigid) {
+        var plot=rigid.getPlot();
+        return "loaded="+plot.getLoadedChunks().size()+" missingHolders="+missingHolders(w,rigid)
+                +" box="+plot.getBoundingBox()+" pose="+rigid.logicalPose();
+    }
+
     private static void probe(GameTestHelper h,SubLevel rigid,BlockPos center) {
         var w=h.getLevel();
         var origin=Vec3.atCenterOf(center);
@@ -58,6 +202,7 @@ public final class StormTunnelTests {
         var cp=new ChunkPos(center);
         var holders=plot.getLoadedChunks().size();
         var holder=SubLevelContainer.getContainer(w).getChunkHolder(cp);
+        LogUtils.getLogger().info("STORM_TUNNEL_PROBE {}",plotDetail(w,rigid)+" "+siteDetail(w));
         h.assertTrue(plot.contains(cp) && holder!=null && holder.getChunk().getPos().equals(cp)
                 && holder.getChunk().getBlockState(center).isAir(),"Unverified tunnel column");
         var open=StormRay.cast(w,a,path,16);
@@ -68,7 +213,11 @@ public final class StormTunnelTests {
                 point,path,open,free,stop,edge==StormShotSweep.UNKNOWN,sample(w,a,b,0),sample(w,a,b,8));
         h.assertTrue(!open.stopped() && open.block()==null && free,"Hollow plot swallowed ray or cube");
         h.assertTrue(StormRay.cast(w,a.add(side.scale(R-.54)),path,16).stopped(),"Narrow slit passed");
-        h.assertTrue(!StormRay.cast(w,a.add(side.scale(R-.8)),path,16).stopped(),"Off-axis clearance rejected");
+        var offFrom=a.add(side.scale(R-.8));
+        var off=StormRay.cast(w,offFrom,path,16);
+        if (off.stopped() || off.block()!=null)
+            LogUtils.getLogger().error("STORM_TUNNEL_OFFAXIS {}",rayDetail(w,rigid,offFrom,path,off));
+        h.assertTrue(!off.stopped() && off.block()==null,"Off-axis clearance rejected");
         h.assertTrue(stop.stopped() && edge==StormShotSweep.UNKNOWN,"Rim missed");
         try {
             h.assertTrue(w.setBlockAndUpdate(center,Blocks.GLASS.defaultBlockState()),"Shutter insertion failed");
@@ -82,59 +231,110 @@ public final class StormTunnelTests {
         h.assertTrue(holders==plot.getLoadedChunks().size(),"Query allocated a plot chunk");
     }
 
-    @GameTest(template="joint",batch="stormTunnel",timeoutTicks=180)
+    @GameTest(template="joint",batch="stormTunnel",timeoutTicks=280)
     public static void openTunnel(GameTestHelper h) {
         var w=h.getLevel();
         h.assertTrue(w.getServer() instanceof GameTestServer,"GameTest only");
         var forced=new ArrayList<ChunkPos>();
-        var home=new ChunkPos(AT);
-        for (int x=-2;x<=2;x++) for (int z=-2;z<=2;z++) {
-            var p=new ChunkPos(home.x+x,home.z+z);
+        var range=queryChunks();
+        for (int x=range[0];x<=range[1];x++) for (int z=range[2];z<=range[3];z++) {
+            var p=new ChunkPos(x,z);
             if (w.setChunkForced(p.x,p.z,true)) forced.add(p);
         }
         Runnable release=()->{ for (var c:forced) w.setChunkForced(c.x,c.z,false); };
-        h.runAfterDelay(30,()->{
-            var cells=new ArrayList<BlockPos>();
-            boolean pending=false;
+        var cells=new ArrayList<BlockPos>();
+        var bodyRef=new ServerSubLevel[1];
+        Runnable close=()->{
+            if (bodyRef[0]!=null) {
+                SubLevelContainer.getContainer(w).removeSubLevel(bodyRef[0],SubLevelRemovalReason.REMOVED);
+                bodyRef[0]=null;
+            }
+        };
+        Runnable scrub=()->{
+            close.run();
+            for (var b:cells) if (w.getBlockState(b).is(Blocks.STONE)) w.removeBlock(b,false);
+            release.run();
+        };
+        int[] waited={0};
+        Runnable[] assemble=new Runnable[1];
+        Runnable[] readyPlot=new Runnable[1];
+        assemble[0]=()->{
+            waited[0]++;
+            if (!siteReady(w)) {
+                if (waited[0]>=200) {
+                    LogUtils.getLogger().error("STORM_TUNNEL_UNREADY {}",siteDetail(w));
+                    scrub.run();
+                    h.fail("Tunnel site not ticking");
+                    return;
+                }
+                h.runAfterDelay(1,()->assemble[0].run());
+                return;
+            }
+            boolean handed=false;
             try {
+                LogUtils.getLogger().info("STORM_TUNNEL_SITE wait={} {}",waited[0],siteDetail(w));
+                var leftover=leftoverReason(w);
+                if (leftover!=null) LogUtils.getLogger().error("STORM_TUNNEL_LEFTOVER {}",leftover);
+                h.assertTrue(leftover==null,"Leftover tunnel site");
                 for (int x=-R;x<=R;x++) for (int y=-R;y<=R;y++) {
                     if (Math.max(Math.abs(x),Math.abs(y))!=R) continue;
                     for (int z=-2;z<=2;z++) {
                         var cell=AT.offset(x,y,z);
-                        h.assertTrue(TendrilTrace.loaded(w,cell) && w.isEmptyBlock(cell),"Occupied tunnel");
+                        var reason=occupyReason(w,cell);
+                        if (reason!=null) LogUtils.getLogger().error("STORM_TUNNEL_OCCUPIED {}",reason);
+                        h.assertTrue(reason==null,"Occupied tunnel");
                         cells.add(cell);
                     }
                 }
                 for (var b:cells) w.setBlockAndUpdate(b,Blocks.STONE.defaultBlockState());
                 var anchor=AT.below(R);
-                var body=SubLevelAssemblyHelper.assembleBlocks(w,anchor,cells,BoundingBox3i.from(cells));
-                Runnable close=()->SubLevelContainer.getContainer(w).removeSubLevel(body,SubLevelRemovalReason.REMOVED);
-                try {
-                    var center=body.getPlot().getCenterBlock().above(R);
-                    h.assertTrue(body.logicalPose().transformPosition(Vec3.atCenterOf(center)).distanceTo(Vec3.atCenterOf(AT))<.01,
-                            "Unexpected tunnel center");
-                    probe(h,body,center);
-                    var initial=body.logicalPose().transformPosition(Vec3.atCenterOf(center.south(8)));
-                    RigidBodyHandle.of(body).addLinearAndAngularVelocity(new Vector3d(11,1,0),new Vector3d(.19,.25,.34));
-                    h.runAfterDelay(9,()->{
-                        try {
-                            var p=body.logicalPose().transformPosition(Vec3.atCenterOf(center));
-                            var end=body.logicalPose().transformPosition(Vec3.atCenterOf(center.south(8)));
-                            h.assertTrue(p.distanceTo(Vec3.atCenterOf(AT))>2 && end.subtract(p).distanceTo(
-                                    initial.subtract(Vec3.atCenterOf(AT)))>.3,"Missing linear or angular motion");
-                            probe(h,body,center);
-                        } finally { close.run(); release.run(); }
-                        h.succeed();
-                    });
-                    pending=true;
-                } finally { if (!pending) close.run(); }
+                bodyRef[0]=SubLevelAssemblyHelper.assembleBlocks(w,anchor,cells,BoundingBox3i.from(cells));
+                var assembled=bodyRef[0].getPlot().getCenterBlock().above(R);
+                h.assertTrue(bodyRef[0].logicalPose().transformPosition(Vec3.atCenterOf(assembled)).distanceTo(Vec3.atCenterOf(AT))<.01,
+                        "Unexpected tunnel center");
+                waited[0]=0;
+                handed=true;
+                readyPlot[0].run();
             } finally {
-                if (!pending) {
-                    for (var b:cells) if (w.getBlockState(b).is(Blocks.STONE)) w.removeBlock(b,false);
-                    release.run();
-                }
+                if (!handed) scrub.run();
             }
-        });
+        };
+        readyPlot[0]=()->{
+            waited[0]++;
+            var body=bodyRef[0];
+            var center=body.getPlot().getCenterBlock().above(R);
+            if (!plotReady(w,body,center) || !siteReady(w)) {
+                if (waited[0]>=40) {
+                    LogUtils.getLogger().error("STORM_TUNNEL_PLOT {}",plotDetail(w,body)+" "+siteDetail(w));
+                    scrub.run();
+                    h.fail("Tunnel plot not ready");
+                    return;
+                }
+                h.runAfterDelay(1,()->readyPlot[0].run());
+                return;
+            }
+            boolean scheduled=false;
+            try {
+                LogUtils.getLogger().info("STORM_TUNNEL_READY wait={} {}",waited[0],plotDetail(w,body));
+                probe(h,body,center);
+                var initial=body.logicalPose().transformPosition(Vec3.atCenterOf(center.south(8)));
+                RigidBodyHandle.of(body).addLinearAndAngularVelocity(new Vector3d(11,1,0),new Vector3d(.19,.25,.34));
+                h.runAfterDelay(9,()->{
+                    try {
+                        var p=body.logicalPose().transformPosition(Vec3.atCenterOf(center));
+                        var end=body.logicalPose().transformPosition(Vec3.atCenterOf(center.south(8)));
+                        h.assertTrue(p.distanceTo(Vec3.atCenterOf(AT))>2 && end.subtract(p).distanceTo(
+                                initial.subtract(Vec3.atCenterOf(AT)))>.3,"Missing linear or angular motion");
+                        probe(h,body,center);
+                    } finally { scrub.run(); }
+                    h.succeed();
+                });
+                scheduled=true;
+            } finally {
+                if (!scheduled) scrub.run();
+            }
+        };
+        h.runAfterDelay(1,assemble[0]);
     }
 
 
