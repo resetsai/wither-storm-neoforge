@@ -186,6 +186,17 @@ final class StormWorkset {
         return sent;
     }
 
+    // A late actor position can lie close to the centre of the CURRENT
+    // pose even when the last verified foot is already near its edge.
+    // This is only a scheduling hint. No inner-body ray fallback, new ticket
+    // or transfer without the existing full geometric and ownership checks.
+    static boolean frontier(StormSupport sample,BlockPos foot) {
+        var site=sample.cells().site;
+        if (site==null || foot==null || !sample.includes(foot) || sample.state(foot)<=0) return false;
+        var offset=foot.subtract(site);
+        return Math.abs(offset.getX())>=4 || Math.abs(offset.getY())>=4 || Math.abs(offset.getZ())>=4;
+    }
+
     void note(Entity e) {
         if (e.level()!=jaw.world || !e.isAlive() || e.noPhysics || e.isSpectator() || e.isPassenger()) return;
         long time=jaw.world.getGameTime();
@@ -193,8 +204,9 @@ final class StormWorkset {
         var local=nearest(at);
         if (present(local,at,9)) {
             local.touched=time;
-            if (interior(local,at) || local.accepted.mode()!=StormPacket.Mode.BIND
-                    && (!joinable || !e.onGround())) return;
+            if (local.accepted.mode()==StormPacket.Mode.BIND || local.site==null) {
+                if (interior(local,at)) return;
+            } else if (!joinable || !e.onGround()) return;
         }
         if (present(jaw,at,16) || cooldown.getOrDefault(e.getUUID(),Long.MIN_VALUE)>time) return;
         if (jaw.body.getChunkSource().getLoadedChunksCount()==0) return;
@@ -249,7 +261,11 @@ final class StormWorkset {
             if (cooldown.size()>4*MAX_PROBES) cooldown.pollFirstEntry();
             var point=candidate.position();
             var active=nearest(point);
-            if (interior(active,point)) { active.touched=now; continue; }
+            boolean central=interior(active,point);
+            if (central) {
+                active.touched=now;
+                if (!joinable || active.site==null) continue;
+            }
             if (nearby.size()>=CAP) continue;
             var local=point.subtract(Vec3.atLowerCornerOf(stage.origin()));
             if (!near(point)) continue;
@@ -260,10 +276,10 @@ final class StormWorkset {
                     ? StormFloor.recentFoot(candidate,active.accepted,visit) : null;
             BlockPos site;
             if (hint!=null) {
-                var offset=hint.subtract(active.site);
-                if (Math.abs(offset.getX())<4 && Math.abs(offset.getY())<4 && Math.abs(offset.getZ())<4) continue;
+                if (!frontier(active.accepted,hint)) continue;
                 site=hint;
             } else {
+                if (central) continue;
                 var result=StormSpatial.ray(frame,new Vector3d(local.x,local.y+.8,local.z),
                         new Vector3d(local.x,local.y-8,local.z));
                 if (result.status()!=StormSpatial.Status.HIT) continue;
@@ -290,9 +306,9 @@ final class StormWorkset {
             }
             fresh.touched=now;
             nearby.put(site,fresh);
-            LogUtils.getLogger().info("STORM_PATCH_OPEN t={} group={} site={} loaded={} active={} witness={} queuedFoot={}",
+            LogUtils.getLogger().info("STORM_PATCH_OPEN t={} group={} site={} loaded={} active={} witness={} queuedFoot={} central={}",
                     now,fresh.accepted.group(site),site.toShortString(),fresh.chunks.length,nearby.size(),
-                    hint!=null,hint!=null && !candidate.onGround());
+                    hint!=null,hint!=null && !candidate.onGround(),central);
             break; // At most one new material snapshot per accepted tick.
         }
         pending.finish(last);

@@ -233,6 +233,33 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void centralButNearEdge(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,240);
+        var a=read(edits,site);
+        var id=UUID.randomUUID();
+        var origin=new BlockPos(1000,480,160);
+        var history=new StormFloor.History(h.getLevel());
+        var at=new Vec3(42.23833471588163,168.51338623246536,362.57900591105454);
+        var box=AABB.ofSize(at.add(0,.9f,0),.6f,1.8f,.6f);
+        for(int tick=2468;tick<=2470;tick++) {
+            var frame=rig.frame(StormScore.sample(tick,StormScore.idle()));
+            var s=new StormSupport(id,tick,2388,origin,frame,a);
+            history.accept(s);
+            var foot=StormFloor.recentFoot(box,s,history);
+            double gap=at.distanceTo(s.center());
+            LogUtils.getLogger().info("PATCH_FRONT t={} distance={} foot={}",tick,gap,foot);
+            h.assertTrue(site.east(4).equals(foot) && StormWorkset.frontier(s,foot)
+                    && !StormWorkset.frontier(s,site.east(3)) && !StormWorkset.frontier(s,null)
+                    && !StormWorkset.frontier(s,foot.above()) && !StormWorkset.frontier(s,site.east(8)),
+                    "Wrong scheduling witness");
+            if (tick==2469) h.assertTrue(gap<4,"Expected a central case");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void recreatedActor(GameTestHelper h) {
         var world=h.getLevel();
         var idle=StormScore.idle();

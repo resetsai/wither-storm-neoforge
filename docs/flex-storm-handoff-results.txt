@@ -275,3 +275,9 @@ All 37 required tests passed :)
 PATCH_RESPAWN sameId=true sameUUID=true legacy=shared receipt=isolated foot=isolated
 ========= 38 GAME TESTS COMPLETE IN 7.352 s ======================
 All 38 required tests passed :)
+
+PATCH_FRONT t=2468 distance=4.401974596685529 foot=BlockPos{x=-945, y=-334, z=240}
+PATCH_FRONT t=2469 distance=3.9577753896217005 foot=BlockPos{x=-945, y=-334, z=240}
+PATCH_FRONT t=2470 distance=4.102177794622437 foot=BlockPos{x=-945, y=-334, z=240}
+========= 39 GAME TESTS COMPLETE IN 7.256 s ======================
+All 39 required tests passed :)
