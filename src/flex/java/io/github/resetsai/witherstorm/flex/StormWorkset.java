@@ -1,12 +1,14 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.StormFootprint;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormSpatial;
 import io.github.resetsai.witherstorm.flex.skin.StormPatch;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.lang.ref.WeakReference;
 import java.util.LinkedHashMap;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
@@ -20,14 +22,44 @@ import org.joml.Vector3d;
 /** Server-thread only. A surface witness is a hint, never a grant of occupancy. */
 final class StormWorkset {
     static final int CAP=4,TTL=40;
-    private static final int MAX_PENDING=128,MAX_PROBES=4;
+    private static final int MAX_PROBES=4;
     private final StormSupport.Source jaw;
     private final LinkedHashMap<BlockPos,StormSupport.Source> nearby=new LinkedHashMap<>();
     private final WeakHashMap<ServerPlayer,StormSupport.Source> previous=new WeakHashMap<>();
-    private final WeakHashMap<Entity,Long> cooldown=new WeakHashMap<>();
-    private final LinkedHashMap<UUID,WeakReference<Entity>> pending=new LinkedHashMap<>();
+    private final LinkedHashMap<UUID,Long> cooldown=new LinkedHashMap<>();
+    private final Visitors pending=new Visitors();
+    private StormFootprint footprint;
+    private BlockPos origin;
+    private StormFrame pose;
+
+    /** Keep only the next four IDs in cyclic order, independent of entity tick order.
+     * The ordering pivot is immutable while a key remains in the tree. */
+    static final class Visitors {
+        private UUID pivot;
+        private final TreeMap<UUID,WeakReference<Entity>> next=new TreeMap<>((a,b)->{
+            if (pivot!=null) {
+                int wrap=Boolean.compare(a.compareTo(pivot)<=0,b.compareTo(pivot)<=0);
+                if (wrap!=0) return wrap;
+            }
+            return a.compareTo(b);
+        });
+        void submit(Entity actor) {
+            var id=actor.getUUID();
+            if (next.size()>=MAX_PROBES && next.comparator().compare(next.lastKey(),id)<=0) return;
+            next.put(id,new WeakReference<>(actor));
+            if (next.size()>MAX_PROBES) next.pollLastEntry();
+        }
+        int size() { return next.size(); }
+        Entity poll() { return next.pollFirstEntry().getValue().get(); }
+        void finish(UUID last) {
+            next.clear();
+            if (last!=null) pivot=last;
+        }
+    }
 
     StormWorkset(StormSupport.Source fixed) { jaw=fixed; }
+
+    int queued() { return pending.size(); }
 
     StormSupport.Source get(BlockPos site) { return site==null?jaw:nearby.get(site); }
 
@@ -72,11 +104,16 @@ final class StormWorkset {
             s.touched=time;
             return;
         }
-        if (present(jaw,at,16) || pending.size()>=MAX_PENDING
-                || cooldown.getOrDefault(e,Long.MIN_VALUE)>time) return;
+        if (present(jaw,at,16) || cooldown.getOrDefault(e.getUUID(),Long.MIN_VALUE)>time) return;
         if (jaw.body.getChunkSource().getLoadedChunksCount()==0) return;
-        var id=e.getUUID();
-        if (!pending.containsKey(id)) pending.put(id,new WeakReference<>(e));
+        if (pose!=null && !near(at)) return;
+        pending.submit(e);
+    }
+
+    private boolean near(Vec3 at) {
+        if (footprint==null) footprint=new StormFootprint(pose);
+        else footprint.update(pose);
+        return footprint.near(at.x-origin.getX(),at.y-origin.getY(),at.z-origin.getZ(),8);
     }
 
     private static boolean overlap(Bounds a,Bounds b) {
@@ -85,6 +122,8 @@ final class StormWorkset {
     }
 
     void update(StormPacket stage,StormFrame frame) {
+        origin=stage.origin();
+        pose=frame;
         jaw.update(stage,frame);
         long now=jaw.world.getGameTime();
         var it=nearby.values().iterator();
@@ -98,18 +137,20 @@ final class StormWorkset {
             s.update(stage,frame);
             if (s.accepted==null) { s.invalidate(); it.remove(); }
         }
-        int probes=Math.min(pending.size(),MAX_PROBES);
-        while (probes-->0) {
-            var candidate=pending.pollFirstEntry().getValue().get();
+        UUID last=null;
+        while (pending.size()!=0) {
+            var candidate=pending.poll();
+            if (candidate!=null) last=candidate.getUUID();
             if (candidate==null || candidate.level()!=jaw.world || !candidate.isAlive()
                     || candidate.noPhysics || candidate.isSpectator() || candidate.isPassenger()) continue;
-            cooldown.put(candidate,now+4);
+            cooldown.put(last,now+4);
+            if (cooldown.size()>4*MAX_PROBES) cooldown.pollFirstEntry();
             var point=candidate.position();
             var active=nearest(point);
             if (present(active,point,9)) { active.touched=now; continue; }
             if (nearby.size()>=CAP) continue;
             var local=point.subtract(Vec3.atLowerCornerOf(stage.origin()));
-            if (local.lengthSqr()>7000.*7000) continue;
+            if (!near(point)) continue;
             var result=StormSpatial.ray(frame,new Vector3d(local.x,local.y+.8,local.z),
                     new Vector3d(local.x,local.y-8,local.z));
             if (result.status()!=StormSpatial.Status.HIT) continue;
@@ -129,6 +170,7 @@ final class StormWorkset {
                     now,hit.group(),site.toShortString(),fresh.chunks.length,nearby.size());
             break; // At most one new material snapshot per accepted tick.
         }
+        pending.finish(last);
     }
 
     void publish(ServerPlayer player,StormPacket stage,boolean initial) {

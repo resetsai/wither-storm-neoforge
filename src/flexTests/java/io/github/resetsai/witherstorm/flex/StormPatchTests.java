@@ -22,6 +22,31 @@ public final class StormPatchTests {
     private static final BlockPos MARK=new BlockPos(-949,-334,245);
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void cyclicEntityAdmission(GameTestHelper h) {
+        var visitors=new StormWorkset.Visitors();
+        var actors=new ArrayList<net.minecraft.world.entity.Entity>();
+        for (int i=0;i<257;i++) {
+            var actor=EntityType.ITEM.create(h.getLevel());
+            actor.setUUID(new UUID(i-128L,i));
+            actors.add(actor);
+        }
+        var reached=new java.util.HashSet<UUID>();
+        for (int i=0;i<65;i++) {
+            for (var e:actors) visitors.submit(e);
+            h.assertTrue(visitors.size()==4,"Unbounded pending queue");
+            UUID last=null;
+            while (visitors.size()>0) {
+                last=visitors.poll().getUUID();
+                reached.add(last);
+            }
+            visitors.finish(last);
+        }
+        h.assertTrue(reached.size()==257,"Fixed visitation order starved a candidate");
+        LogUtils.getLogger().info("PATCH_FAIR reached={} probesPerTick=4 batches=65",reached.size());
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void largeCoordinatesMovingArm(GameTestHelper h) {
         var rig=StormAssets.load().join();
         var material=new StormEdits(rig.design().volume());
@@ -107,6 +132,14 @@ public final class StormPatchTests {
                         }
                     }
 
+                // Fixed update order with more distant items than the old queue could fit.
+                work.update(stage,rig.rest());
+                for (int i=0;i<257;i++) {
+                    var remote=EntityType.ITEM.create(world);
+                    remote.setPos(-5900+i,50,-5770);
+                    work.note(remote);
+                }
+                h.assertTrue(work.queued()==0,"Remote entities consumed the local probe budget");
                 var actor=EntityType.PIG.create(world);
                 var buried=EntityType.COW.create(world);
                 buried.setPos(Vec3.atCenterOf(site).add(0,-1,0));

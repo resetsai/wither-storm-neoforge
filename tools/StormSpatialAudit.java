@@ -63,11 +63,14 @@ public final class StormSpatialAudit {
     private void bounds(StormFrame[] frames,boolean quick) {
         int[] index={0};
         var poses=Arrays.stream(frames).map(StormSpatialBounds::new).toList();
+        var reach=Arrays.stream(frames).map(StormFootprint::new).toList();
         volume.forEach((x,y,z,X,Y,Z,s,g)->{
             if (++index[0]%(quick?991:127)!=0) return;
             int frame=random.nextInt(frames.length);
             int i=random.nextInt(x,X+1),j=random.nextInt(y,Y+1),k=random.nextInt(z,Z+1);
             var position=frames[frame].deform(skin(g,i,j,k),new Vector3d(i,j,k));
+            var at=frames[frame].project(skin(g,i,j,k),new Vector3d(i,j,k));
+            require(reach.get(frame).near(at.x,at.y,at.z,0),"Coarse screen dropped a corner of "+g);
             var bounds=poses.get(frame);
             for (int d:new int[]{0,2,24,192}) {
                 int a=Math.min(i,X-1),b=Math.min(j,Y-1),c=Math.min(k,Z-1);
@@ -286,6 +289,20 @@ public final class StormSpatialAudit {
                 }
             }
         }
+        var reach=new StormFootprint(frames[0]);
+        long[] samples=new long[count*3];
+        int rejected=0;
+        for (int i=0;i<samples.length;i++) {
+            var f=frames[i%count];
+            long start=System.nanoTime();
+            reach.update(f);
+            for (int j=0;j<1024;j++) if (!reach.near(5400+j,55,j-512,8)) rejected++;
+            samples[i]=System.nanoTime()-start;
+        }
+        Arrays.sort(samples);
+        System.out.printf(Locale.ROOT,"SPATIAL envelope=%d frames=%d farReject=%d/%d updateAnd1k_p50_us=%.1f p95_us=%.1f%n",
+                reach.regions(),samples.length,rejected,samples.length*1024,
+                samples[samples.length/2]/1.e3,samples[samples.length*95/100]/1.e3);
         require(excursion>1000,"missing large gestures");
         System.out.printf(Locale.ROOT,"SPATIAL frames=%d groups=21 giant_displacement=%.2f vertices=%d seams=%d faces=%d checks=%d%n",
                 count,excursion,vertices,seams,faces,checks);
