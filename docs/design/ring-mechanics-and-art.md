@@ -193,4 +193,3 @@
 - **完整动态参考片**：[ring-motion-reference.mp4](../media/ring-design/ring-motion-reference.mp4)（H.264，演示 ACT 1 独立倾角与转身反差 → ACT 2 引力滞后拖尾与差速暗缝 → ACT 3 受击地震波、触手拨浪与回流补伤 → ACT 4 超限碎块化吸入仓库与打击惯性抛落）。
 
 ![四幕动态参考分镜关键帧总览](../media/ring-design/motion-keyframes.jpg)
-
