@@ -61,6 +61,7 @@ public final class ExactPage {
                 if (cache.keys[slot]!=(generation|code)) {
                     cache.keys[slot]=generation|code;
                     cache.values[slot]=rig.surface(group,code==0?group:code==1?0:StormRig.family(group),X,Y,Z);
+                    sink.bound(X,Y,Z,cache.values[slot]);
                 }
                 k[j]=cache.values[slot];
             }

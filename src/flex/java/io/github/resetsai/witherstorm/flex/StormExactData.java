@@ -144,16 +144,12 @@ final class StormExactData {
             words[s+4]=Float.floatToRawIntBits((float)b.mix());
             words[s+5]=Float.floatToRawIntBits((float)c.mix());
             words[s+6]=Float.floatToRawIntBits((float)d.mix());
-            if (family==0) return;
-            for (int j=0;j<4;j++) {
-                int i=j==1 || j==2?w:0,k=j>=2?h:0,n=sign>0?1:0;
-                xyz[0]=x+(axis==0?n:u==0?i:k);
-                xyz[1]=y+(axis==1?n:u==1?i:k);
-                xyz[2]=z+(axis==2?n:u==2?i:k);
-                var sk=j==0?a:j==1?b:j==2?c:d;
-                active.reach.include(rest,family,sk,xyz);
-                active.tight.include(sk,xyz);
-            }
+        }
+
+        @Override public void bound(int x,int y,int z,Skin skin) {
+            xyz[0]=x;xyz[1]=y;xyz[2]=z;
+            active.reach.include(rest,family,skin,xyz);
+            active.tight.include(skin,xyz);
         }
     }
 

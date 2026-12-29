@@ -7,6 +7,12 @@ import io.github.resetsai.witherstorm.flex.motion.StormRig.Skin;
  * Use ExactPage.light(ao,corner) for VolumeSurface-compatible brightness. */
 @FunctionalInterface
 public interface ExactQuadSink {
+    /** Called once per cache miss, including distinct bindings of a shared position.
+     * A conservative page bound can include an omitted quad but must include
+     * every corner that is emitted. Fixed groups use exact page bounds.
+     */
+    default void bound(int x,int y,int z,Skin skin) {}
+
     void quad(int x,int y,int z,int axis,int sign,int width,int height,int state,int ao,
               Skin a,Skin b,Skin c,Skin d);
 }

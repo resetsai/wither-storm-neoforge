@@ -21,6 +21,24 @@ public final class ExactStreamAudit implements ExactQuadSink {
     private long area,windows;
     private int editedX,editedY,editedZ;
     private StormExactData.Batch editable;
+    private final int[] pageAt=new int[65*65*65];
+    private final Skin[] binding=new Skin[pageAt.length];
+    private int token,x0,y0,z0,emitted,observed;
+    private boolean dynamic;
+
+    private int slot(int x,int y,int z) {
+        if (x<x0 || y<y0 || z<z0 || x>x0+64 || y>y0+64 || z>z0+64)
+            throw new AssertionError("Corner outside page");
+        return x-x0+65*(y-y0+65*(z-z0));
+    }
+
+    @Override public void bound(int x,int y,int z,Skin skin) {
+        int index=slot(x,y,z);
+        pageAt[index]=token;
+        binding[index]=skin;
+        observed++;
+    }
+
 
     private void corner(int slot,Skin k) {
         if ((words[start+2]>>>(8+slot*6)&63)!=k.first()
@@ -54,6 +72,16 @@ public final class ExactStreamAudit implements ExactQuadSink {
     @Override public void quad(int x,int y,int z,int axis,int sign,int w,int h,int state,int ao,
                                Skin a,Skin b,Skin c,Skin d) {
         int u=(axis+(sign<0?2:1))%3;
+        if (dynamic) for (int j=0;j<4;j++) {
+            int da=j==1 || j==2?w:0, db=j>=2?h:0, dc=sign>0?1:0;
+            int i=slot(x+(axis==0?dc:u==0?da:db),
+                       y+(axis==1?dc:u==1?da:db),
+                       z+(axis==2?dc:u==2?da:db));
+            Skin expected=switch (j) { case 0 -> a; case 1 -> b; case 2 -> c; default -> d; };
+            if (pageAt[i]!=token || !expected.equals(binding[i]))
+                throw new AssertionError("Corner missing from bound or using a different skin");
+            emitted++;
+        }
         boolean split=false;
         for (int j=0;j<h && !split;j++) for (int i=0;i<w;i++)
             if (window(x+(axis==0?0:u==0?i:j),y+(axis==1?0:u==1?i:j),z+(axis==2?0:u==2?i:j))) {
@@ -89,6 +117,11 @@ public final class ExactStreamAudit implements ExactQuadSink {
                 if (span.first!=at) throw new AssertionError("Bad page boundary");
                 start=span.first*7;
                 end=span.end*7;
+                token++;
+                dynamic=batch.family!=0;
+                x0=span.bounds.x0()&~63;
+                y0=span.bounds.y0()&~63;
+                z0=span.bounds.z0()&~63;
                 batch.source.get(i).emitFast(this);
                 if (start!=end) throw new AssertionError("Extra surface");
                 at=span.end;
@@ -107,6 +140,8 @@ public final class ExactStreamAudit implements ExactQuadSink {
         }
         if (data.units!=44_712_048 || area+windows!=data.units || windows==0 || editable==null)
             throw new AssertionError("Wrong area");
+        if (emitted==0 || observed==0 || observed>=emitted) throw new AssertionError("No bound reuse");
+        System.out.printf("BOUND_CORNERS dynamic=%d evaluated=%d%n",emitted,observed);
         long intact=countFaces();
         int[] old=Arrays.copyOf(editable.words,editable.count*7);
         editable.pack((x,y,z)->x==editedX && y==editedY && z==editedZ);
