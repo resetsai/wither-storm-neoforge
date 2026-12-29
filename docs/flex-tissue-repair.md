@@ -58,7 +58,7 @@ FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:calcite} stock=0
 
 任务 01 要求在测试末地工坊夹具上，用仓库余料依次补上两处已登记伤口。一次 `healFromStock` 只提交一块。第二块必须等第一块进入下一张有效网格快照后才能成为修复源。选材仍走 `peekNatural` 字典序，选伤口仍走操作者眼睛最近、平局按局部坐标。未改决策 003、004、005，也未改公共选面。open-questions 第 11 条仍待用户拍板，本次沿用现有做法。
 
-动手前当前树没有覆盖“两块余料依次补上两处已登记伤口”的 GameTest。先加入 `TissueStockMultiWoundTests`。夹具号现为 485、486、487：`main` 上 `TissueStockRepairTests` 用 480/481；并行草稿 PR #15 的 `TissueDisconnectRepairTests` 用 482/483；PR #14 的 `TissueStockGlassTests` 用 490–494。实现未改。第一次本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到：
+动手前当前树没有覆盖“两块余料依次补上两处已登记伤口”的 GameTest。先加入 `TissueStockMultiWoundTests`。夹具号现为 485、486、487：`main` 上 `TissueStockRepairTests` 用 480/481，`TissueStockGlassTests` 用 490–494；并行草稿 PR #15 的 `TissueDisconnectRepairTests` 用 482/483。实现未改。第一次本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到：
 
 ```text
 stockchainedlayerwaitssnapshot failed ... Second leftover did not fill the next layer
@@ -89,7 +89,7 @@ stockmultiwoundrejected failed ... Reload copied leftover or lost the remaining 
 2 required tests failed
 ```
 
-恢复正确断言后，同一实现、同一命令得到 `All 361 required tests passed`。当前树日志标记：
+恢复正确断言后，同一实现、同一命令得到 `All 361 required tests passed`（rebase 前基线）。rebase 到 `main` 的 `300e0fb` 后，同命令得到 `All 366 required tests passed`。当前树日志标记：
 
 ```text
 FLEX_STOCK_MULTI first=19, 1, 1 second=26, 1, 1 leftover=2 consumed=2 stock=0 assimilated=2 shell=storm_block sameTick=blocked oneStock=blocked replay=0 reload=ok
@@ -126,7 +126,7 @@ FLEX_STOCK_GLASS diagonal=ignored nativeAir=empty stock=0
 
 拒绝时仓库余料仍在，伤口保持空气，玻璃不被余料替换。成功时只消耗与落格相同的一份，外观仍走同化。弯曲中的真实余料落格、原体维玻璃、运输途中新放玻璃、客户端和专用服未验证。这里的“重载”是 `FlexRig.save` / `FlexRig.read` 往返，不是区块卸载或存档重载；后两项未验证。
 
-第二审后只改测试和文档。半包覆改为盖住下、上、西，只留东面，并断言 `source==EAST`。对角改为封住东、下，只留紧挨对角玻璃的西、上，并断言仍能补、已同化、表面为风暴方块。夹具槽位仍是 490–494：`main` 上 `TissueStockRepairTests` 用 480/481；并行草稿 PR #16 用 482–484，PR #15 用 482/483，都不占用 490–494。`run(465)` 与 `timeoutTicks = 500` 沿用同类修补测试；本轮加长后的重载用例仍在时限内结束。
+第二审后只改测试和文档。半包覆改为盖住下、上、西，只留东面，并断言 `source==EAST`。对角改为封住东、下，只留紧挨对角玻璃的西、上，并断言仍能补、已同化、表面为风暴方块。夹具槽位仍是 490–494：`main` 上 `TissueStockRepairTests` 用 480/481；并行草稿 PR #16 现用 485–487，PR #15 用 482/483，都不占用 490–494。`run(465)` 与 `timeoutTicks = 500` 沿用同类修补测试；本轮加长后的重载用例仍在时限内结束。
 
 为证明新断言会失败，临时把半包覆改成断言西面、把对角改成断言拒绝，未提交该破坏。本地 `./gradlew -Pflex -PsableLab runGameTestServer`：
 
