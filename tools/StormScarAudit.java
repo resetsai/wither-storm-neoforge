@@ -23,6 +23,8 @@ public final class StormScarAudit {
     private static double translated,relative;
     private static final Bounds TEST=new Bounds(-4,-590,989,7,-577,1001);
     private static final Bounds ARM=new Bounds(-957,-340,237,-933,-326,255);
+    private static final Bounds WEST=new Bounds(-316,-236,936,-313,-233,940);
+    private static final Bounds EAST=new Bounds(346,-297,942,349,-294,946);
     private record Vertex(int x,int y,int z,int axis,int sign,int state,int ao,StormRig.Skin skin) {}
     private record Face(int slot,int face,Vertex[] vertices) {}
 
@@ -42,7 +44,8 @@ public final class StormScarAudit {
             int i=count[batch]++;
             if ((i&3)==0) {
                 int a=x-(axis==0 && sign>0?1:0), b=y-(axis==1 && sign>0?1:0), c=z-(axis==2 && sign>0?1:0);
-                collect=TEST.contains(a,b,c) || ARM.contains(a,b,c);
+                collect=TEST.contains(a,b,c) || ARM.contains(a,b,c)
+                        || WEST.contains(a,b,c) || EAST.contains(a,b,c);
                 if (collect) selected.add(new Face(batch,i>>2,new Vertex[4]));
             }
             if (collect) selected.getLast().vertices[i&3]=new Vertex(x,y,z,axis,sign,state,ao,skin);
@@ -61,6 +64,8 @@ public final class StormScarAudit {
         var pages=new SurfacePages(rig,oracle);
         var stats=StormPatch.bake(rig,edits.window(StormPatch.halo(TEST)),TEST,pages);
         var arm=StormPatch.bake(rig,edits.window(StormPatch.halo(ARM)),ARM,pages);
+        for (var edge:new Bounds[]{WEST,EAST})
+            check(StormPatch.bake(rig,edits.window(StormPatch.halo(edge)),edge,pages).complete(),"eye oracle");
         pages.finish();
         check(arm.complete() && arm.faces()>40,"empty arm");
         check(stats.complete() && stats.faces()>40,"empty sample");
@@ -82,6 +87,21 @@ public final class StormScarAudit {
         }
     }
 
+    private static void eyes(StormRig rig,VolumeSurface.Detail detail,VolumeSurface.NativeArea exact) {
+        for (var region:StormEyeLayout.REGIONS) {
+            var layout=new StormEyeLayout(rig,region);
+            int covered=0,total=0;
+            for (int k=0;k<region.size();k++) if (layout.material[k]!=0) {
+                total++;
+                // The same two-cell clearance required by StormScarIndex.Plan.add.
+                if (exact.contains(region.cx(k),region.cy(k),region.cz(k),2)) covered++;
+            }
+            System.out.printf(Locale.ROOT,"SCAR_EYE detail=%s head=%d accepted=%d/%d%n",
+                    detail,region.head(),covered,total);
+            check(covered==total && total>0,"Missing exact eye material "+region.head());
+        }
+    }
+
     private static void run(StormRig rig,VolumeSurface.Detail detail) {
         var geometry=new VolumeSurface(rig,detail);
         var index=new StormScarIndex(geometry.nativeArea());
@@ -90,12 +110,27 @@ public final class StormScarAudit {
         var stats=geometry.bake(pages);
         pages.finish();
         var exact=geometry.nativeArea();
+        eyes(rig,detail,exact);
         for (int x=-952;x<=-940;x++) for (int z=243;z<=248;z++)
             check(exact.contains(x,-334,z,9),"arm reach has coarse parents");
         var original=truth(rig,new StormEdits(rig.design().volume()));
         var shown=new HashMap<Vertex,Integer>();
         base.include(shown,null);
         check(original.equals(shown),"intact material differs");
+        // The two replayed side-eye chips, then one cell deeper. Compare with
+        // a fresh native bake, including exposed neighbours, AO and bindings.
+        var rim=index.plan(rig,(x,y,z)->true);
+        for (int depth=0;depth<2;depth++) {
+            check(rim.add(-315,-235,938-depth) && rim.add(347,-296,944-depth),"oblique rim rejected");
+            var newFaces=new Recorder(null);
+            var target=new SurfacePages(rig,newFaces);
+            int count=rim.bake(target);
+            target.finish();
+            shown.clear();
+            base.include(shown,rim.hide());
+            newFaces.include(shown,null);
+            check(count>0 && truth(rig,rim.edits()).equals(shown),"damaged oblique eye differs");
+        }
         long start=System.nanoTime();
         var plan=index.plan(rig,(x,y,z)->true);
         int n=0;

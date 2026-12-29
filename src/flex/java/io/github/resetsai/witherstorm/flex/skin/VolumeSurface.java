@@ -162,8 +162,10 @@ public final class VolumeSurface {
                 mouth(g,range);
                 for (int j=g;j<g+2;j++) model.forGroup(j,(x,y,z,X,Y,Z,state,group)->{
                     if (state!=6 && (state<14 || state>17)) return;
-                    // Keep the entire air channel near each tooth, including the last molar.
-                    int margin=state==6 || state==17 ? 6:2;
+                    // Preserve the last molar, the oblique eye rim and two native neighbours
+                    // needed by scars. An 8-cell OVERVIEW parent just misses the east rim at six.
+                    boolean eye=state>=14 && state<=16;
+                    int margin=eye && detail==Detail.OVERVIEW ? 7 : 6;
                     mask(x-margin,y-margin,z-margin,X+margin,Y+margin,Z+margin);
                 });
             }
