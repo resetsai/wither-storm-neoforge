@@ -98,7 +98,7 @@ public final class StormLiftTests {
         var receipts=pay(lift);
         h.assertTrue(receipts.size()==1 && breaks==2,"Debit or cancellation mismatch");
         var receipt=receipts.getFirst();
-        lift.acknowledge(receipt.source());
+        lift.acknowledge(receipt.source(),world.getGameTime());
         h.assertTrue(lift.paid()==1 && lift.safe(world,op) && world.isEmptyBlock(receipt.source())
                 && receipt.cargo().state().is(Blocks.OAK_LOG),"Wrong material");
         var supply=new StageSupply(stage);
@@ -108,7 +108,8 @@ public final class StormLiftTests {
         var restored=new StageSupply(stage);
         restored.load(world);
         h.assertTrue(restored.credited()==1 && restored.units().size()==1
-                && restored.units().getFirst().id().equals(receipt.id()),"Lost receipt on reload");
+                && restored.units().getFirst().id().equals(receipt.id())
+                && new FlowPath.Peel(Direction.NORTH,2).equals(restored.units().getFirst().peel()),"Lost receipt on reload");
         op.setPos(Vec3.atBottomCenterOf(SITE.above()));
         h.assertTrue(!lift.safe(world,op),"Crossed bonded support after the first debit");
         op.setPos(Vec3.atCenterOf(SITE).add(5,0,0));

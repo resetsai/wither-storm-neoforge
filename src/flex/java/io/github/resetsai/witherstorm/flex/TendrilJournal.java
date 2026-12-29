@@ -49,6 +49,7 @@ final class TendrilJournal {
         tag.putInt("Group",receipt.group());
         tag.putLong("Source",receipt.source().asLong());
         tag.put("Cargo",receipt.cargo().save());
+        if (receipt.peel()!=null) tag.putByte("Peel",receipt.peel().packed());
         return tag;
     }
 
@@ -66,7 +67,8 @@ final class TendrilJournal {
         require(in.available()==4 && in.readInt()==(int)checksum.getValue(),"触手收据校验失败");
         var cargo = BlockCargo.read(tag.getCompound("Cargo"));
         var result = new TendrilCut.Receipt(tag.getUUID("Id"),tag.getInt("Group"),tag.getUUID("Operator"),
-                BlockPos.of(tag.getLong("Source")),cargo);
+                BlockPos.of(tag.getLong("Source")),cargo,
+                tag.contains("Peel")?FlowPath.Peel.unpack(tag.getByte("Peel")):null);
         require(encode(result).equals(tag) && TendrilCut.source(result.group()) && (TendrilCut.group(result.group())?BeamExcavation.natural(cargo.state()):StormLift.material(cargo.state())),
                 "触手收据材料、版本或归属不符");
         return result;

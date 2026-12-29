@@ -141,7 +141,7 @@ final class StormBeam {
             if (!receipt.isEmpty()) {
                 light=new StormPacket.Light(head,ray.length(),true);
                 if (shot.lift!=null) {
-                    shot.lift.acknowledge(receipt.getFirst().source());
+                    shot.lift.acknowledge(receipt.getFirst().source(),world.getGameTime());
                     if (!shot.lift.done()) {
                         order=shot;
                         return receipt;

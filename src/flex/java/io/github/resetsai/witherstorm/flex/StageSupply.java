@@ -31,6 +31,7 @@ final class StageSupply {
             row.putDouble("Y",unit.origin().y);
             row.putDouble("Z",unit.origin().z);
             row.put("Cargo",cargo.save());
+            if (unit.peel()!=null) row.putByte("Peel",unit.peel().packed());
             return row;
         }
     }
@@ -123,7 +124,8 @@ final class StageSupply {
             var id=row.getUUID("Id");
             var p=BlockPos.of(row.getLong("Source"));
             var start=new Vec3(row.getDouble("X"),row.getDouble("Y"),row.getDouble("Z"));
-            var unit=new FlowPath.Unit(id,row.getLong("Born"),Vec3.atCenterOf(p),start);
+            var unit=new FlowPath.Unit(id,row.getLong("Born"),Vec3.atCenterOf(p),start,
+                    row.contains("Peel")?FlowPath.Peel.unpack(row.getByte("Peel")):null);
             var cargo=BlockCargo.read(row.getCompound("Cargo"));
             require(ids.contains(id) && !hands.contains(id) && unit.born()<=clock && near(unit.source(),start)
                     && StormLift.material(cargo.state())
@@ -151,7 +153,7 @@ final class StageSupply {
 
     private static boolean same(TendrilCut.Receipt a,TendrilCut.Receipt b) {
         return a.id().equals(b.id()) && a.source().equals(b.source()) && a.group()==b.group()
-                && a.operator().equals(b.operator()) && a.cargo().save().equals(b.cargo().save());
+                && Objects.equals(a.peel(),b.peel()) && a.operator().equals(b.operator()) && a.cargo().save().equals(b.cargo().save());
     }
 
     /** False leaves an unmatched or back-pressured receipt with its original owner. */
@@ -185,7 +187,7 @@ final class StageSupply {
                     || !TendrilTrace.loaded(world,held.source())) return false;
             var checked=cut.pending(world);
             require(checked!=null && same(held,checked),"触手交付收据已变化");
-            var unit=new FlowPath.Unit(held.id(),clock,source,point);
+            var unit=new FlowPath.Unit(held.id(),clock,source,point,held.peel());
             failed=true;
             ids.add(file,held.id());
             flights.put(held.id(),new Flight(unit,held.source(),held.cargo()));

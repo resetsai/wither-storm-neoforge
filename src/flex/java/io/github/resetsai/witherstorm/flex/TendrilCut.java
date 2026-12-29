@@ -29,7 +29,14 @@ import net.neoforged.neoforge.common.CommonHooks;
 /** One transient controller per rig. Sweeps must come from consecutive accepted server poses. */
 final class TendrilCut {
     record Sweep(Vec3 from,Vec3 to) {}
-    record Receipt(UUID id,int group,UUID operator,BlockPos source,BlockCargo cargo) {}
+    record Receipt(UUID id,int group,UUID operator,BlockPos source,BlockCargo cargo,FlowPath.Peel peel) {
+        Receipt(UUID id,int group,UUID operator,BlockPos source,BlockCargo cargo) {
+            this(id,group,operator,source,cargo,null);
+        }
+        Receipt {
+            require(peel==null || group==10 || group==12 || group==14,"表面牵引凭据归属错误");
+        }
+    }
 
     private static final int TICKS=2400, POINTS=64, CUTS=256, RANGE=128;
     private static final class Permit {
@@ -38,7 +45,7 @@ final class TendrilCut {
         final long opened;
         final int duration;
         final BooleanSupplier sight;
-        boolean lift;
+        FlowPath.Peel peel;
         final Set<BlockPos> removed = new HashSet<>();
         long tick = Long.MIN_VALUE;
         boolean[] sealed;
@@ -115,7 +122,7 @@ final class TendrilCut {
     void aperture(ServerPlayer operator,int head,BlockPos target,BooleanSupplier clear,StormLift lift) {
         require(lift==null || target.equals(lift.next()),"未经确认的牵引面");
         aperture(operator,head,target,clear);
-        permits.get(10+2*head).lift=lift!=null;
+        if (lift!=null) permits.get(10+2*head).peel=lift.peel();
     }
 
     private String authorize(ServerPlayer operator,int group,BlockPos a,BlockPos b,int duration,BooleanSupplier clear) {
@@ -274,14 +281,14 @@ final class TendrilCut {
                 || world.captureBlockSnapshots || world.restoringBlockSnapshots || !world.capturedBlockSnapshots.isEmpty()
                 || !hit.equals(first(world,path)) || !world.mayInteract(owner,p)
                 || owner.blockActionRestricted(world,p,owner.gameMode.getGameModeForPlayer())
-                || world.getBlockState(p)!=expected || !(permit.lift?StormLift.material(expected):BeamExcavation.natural(expected))
+                || world.getBlockState(p)!=expected || !(permit.peel!=null?StormLift.material(expected):BeamExcavation.natural(expected))
                 || expected.hasBlockEntity() || world.getBlockEntity(p)!=null) return false;
         for (var side : Direction.values()) {
             var q = p.relative(side);
             if (!TendrilTrace.loaded(world,q) || world.getBlockEntity(q)!=null) return false;
             var neighbor = world.getBlockState(q);
             if (!neighbor.getFluidState().isEmpty() || !neighbor.isAir()
-                    && (side==hit.face() || !(permit.lift?StormLift.material(neighbor):BeamExcavation.natural(neighbor)))) return false;
+                    && (side==hit.face() || !(permit.peel!=null?StormLift.material(neighbor):BeamExcavation.natural(neighbor)))) return false;
         }
         return current(world,group,permit) && permit.sight.getAsBoolean() && protection.clear(world,group,p);
     }
@@ -296,7 +303,7 @@ final class TendrilCut {
         var owner = permit.owner;
         if (CommonHooks.fireBlockBreak(world,owner.gameMode.getGameModeForPlayer(),owner,p,state).isCanceled()
                 || !clear(world,group,permit,path,hit,state) || !cargo.matches(world,p)) return null;
-        var receipt = new Receipt(UUID.randomUUID(),group,permit.owner.getUUID(),p,cargo);
+        var receipt = new Receipt(UUID.randomUUID(),group,permit.owner.getUUID(),p,cargo,permit.peel);
         journal.prepare(receipt);
         cargo.remove(world,p);
         GrowthChunk.confirm(world,p,Blocks.AIR.defaultBlockState());

@@ -29,11 +29,11 @@ public final class FlexEvents {
         @SubscribeEvent
         public static void registerPayloads(RegisterPayloadHandlersEvent event) {
             BeamLink.register(event.registrar("flex10"));
+            event.registrar("flow2").playToClient(FlowPacket.TYPE,FlowPacket.CODEC,
+                    (packet,ctx)->FlowReplica.receive(ctx.player().level(),packet));
             event.registrar("flex10")
                     .playToClient(StormPacket.TYPE,StormPacket.CODEC,
                             (packet,ctx)->StormView.receive(ctx.player().level(),packet))
-                    .playToClient(FlowPacket.TYPE,FlowPacket.CODEC,
-                            (packet,ctx)->FlowReplica.receive(ctx.player().level(),packet))
                     .playToClient(LandingPacket.TYPE, LandingPacket.CODEC,
                             (packet, ctx) -> Replica.landing(ctx.player().level(),packet.waiting()))
                     .playToClient(FramePacket.TYPE, FramePacket.CODEC,

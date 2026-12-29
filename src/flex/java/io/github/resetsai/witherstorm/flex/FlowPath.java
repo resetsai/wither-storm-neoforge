@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
 import java.util.UUID;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -8,13 +9,44 @@ import net.minecraft.world.phys.Vec3;
 final class FlowPath {
     static final double DEFAULT_RADIUS = 50;
     private static final int LIFT = 10;
+    private static final int BREAKUP = 24;
     private static final double TAU = 2*Math.PI;
 
+    /** One additional byte only for material from a surface order. Delay
+     * counts the other planned debits, never grants or reserves their blocks. */
+    record Peel(Direction face,int delay) {
+        Peel {
+            if (face==null || delay<0 || delay>24) throw new IllegalArgumentException("Invalid peel");
+        }
+        byte packed() { return (byte)(delay<<3|face.get3DDataValue()); }
+        static Peel unpack(byte payload) {
+            int value=Byte.toUnsignedInt(payload);
+            if ((value&7)>=6) throw new IllegalArgumentException("Invalid peel axis");
+            return new Peel(Direction.from3DDataValue(value&7),value>>>3);
+        }
+        Vec3 offset(long seed,double age) {
+            double t=age-delay;
+            if (t<=0) return Vec3.ZERO;
+            // Keep all centres on one face at first. Independent normal
+            // distances then open the joints without shrinking any cube.
+            var axis=Vec3.atLowerCornerOf(face.getNormal());
+            if (t<=LIFT) return axis.scale(2*ease(t/LIFT));
+            double lag=(seed>>>7)&7;
+            double split=ease(Math.clamp((t-LIFT-lag)/(BREAKUP-lag),0,1));
+            double rise=face.getStepY()==0 ? 3*ease(Math.min(1,(t-LIFT)/BREAKUP)) : 0;
+            return axis.scale(2+split*(1.75+1.5*noise(seed,20))).add(0,rise,0);
+        }
+    }
+
     // The launch center fixes the source bearing even if the body later passes over the old source.
-    record Unit(UUID id,long born,Vec3 source,Vec3 origin) {
+    record Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel) {
+        Unit(UUID id,long born,Vec3 source,Vec3 origin) { this(id,born,source,origin,null); }
         Unit(UUID id,long born,Vec3 source) { this(id,born,source,null); }
+        int separation() { return peel==null?LIFT:LIFT+BREAKUP+peel.delay; }
         Unit {
-            if (id==null || born<0 || !valid(source) || origin!=null && !valid(origin))
+            if (id==null || born<0 || !valid(source) || origin!=null && !valid(origin)
+                    || peel!=null && (origin==null || source.x!=Math.floor(source.x)+.5
+                    || source.y!=Math.floor(source.y)+.5 || source.z!=Math.floor(source.z)+.5))
                 throw new IllegalArgumentException("Invalid flow source");
         }
     }
@@ -55,7 +87,7 @@ final class FlowPath {
         if (unit.origin==null) return (int)Math.ceil(240+ring*3);
         double x = unit.source.x-unit.origin.x, z = unit.source.z-unit.origin.z;
         double radial = Math.abs(Math.sqrt(x*x+z*z)-ring);
-        return LIFT+48+(int)Math.ceil(2.35*(radial+Math.abs(unit.source.y-unit.origin.y)+.5*ring));
+        return unit.separation()+48+(int)Math.ceil(2.35*(radial+Math.abs(unit.source.y-unit.origin.y)+.5*ring));
     }
 
     static Sample sample(Unit unit,Vec3 center,double radius,double tick) {
@@ -68,12 +100,14 @@ final class FlowPath {
         double age = tick-unit.born;
         if (age<=0) return unit.source;
         // Extract vertically before moving laterally past the adjacent blocks.
-        if (age<=LIFT) return unit.source.add(0,2*ease(age/LIFT),0);
+        if (unit.peel==null && age<=LIFT) return unit.source.add(0,2*ease(age/LIFT),0);
         long bits = seed(unit.id);
+        int free=unit.separation();
+        if (unit.peel!=null && age<=free) return unit.source.add(unit.peel.offset(bits,age));
         int band = (int)(bits&3);
         double lane = radius*(1+.12*band);
         int enter = travel(unit,lane);
-        double t = Math.min(1,(age-LIFT)/(enter-LIFT));
+        double t = Math.min(1,(age-free)/(enter-free));
         double bearing = unit.origin==null ? Math.PI*noise(bits,2)
                 : StrictMath.atan2(unit.source.z-unit.origin.z,unit.source.x-unit.origin.x);
         double omega = (.345-.024*band+.035*noise(bits,12))/lane;
@@ -96,7 +130,8 @@ final class FlowPath {
         double envelope = 16*t*t*(1-t)*(1-t);
         double spin = TAU*(.86*t+.5*noise(bits,43));
         double wind = envelope*(2.45+.7*noise(bits,53));
-        return unit.source.add(0,2,0).lerp(ring,ease(t))
+        var departure=unit.peel==null?unit.source.add(0,2,0):unit.source.add(unit.peel.offset(bits,free));
+        return departure.lerp(ring,ease(t))
                 .add(wind*StrictMath.cos(spin),1.2*envelope,wind*StrictMath.sin(spin));
     }
 

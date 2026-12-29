@@ -9,8 +9,8 @@ cam 12 -388 1080 -17.5 -412.5 1092.5
 wait 92
 /forceload add 32 1168 111 1279
 wait 570
-lens -40 -405 1089 -17.5 -412.5 1092.5
-fov 38
+lens -29 -413 1079 -17.5 -411 1090
+fov 31
 wait 12
 /flex storm status
 /tick freeze
@@ -21,14 +21,26 @@ wait 8
 /flex storm lift 1 62 247 1252 2
 /tick step 73
 wait 156
-shot LiftPrev1
+shot PeelPrepare
 /tick step 5
 wait 20
-shot LiftMid1
+shot PeelCorners
 /flex storm status
-/tick step 22
-wait 54
-shot LiftTail1
+/tick step 5
+wait 22
+shot PeelTogether
+/tick step 5
+wait 22
+shot PeelHalf
+/tick step 5
+wait 22
+shot PeelRise
+/tick step 17
+wait 50
+shot PeelFray
+/tick step 7
+wait 26
+shot PeelSplit
 /flex storm status
 /execute if block 62 247 1252 air run say LIFT_CENTRE
 /say LIFT_BACK

@@ -64,13 +64,14 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             var p = unit.source();
             boolean voxel = centered(p.x) && centered(p.y) && centered(p.z);
             int origin = unit.origin()==null ? 0 : center.equals(unit.origin()) ? 2 : 4;
-            b.writeByte(origin | (voxel ? 1 : 0));
+            b.writeByte(origin | (voxel ? 1 : 0) | (unit.peel()==null?0:8));
             if (voxel) {
                 writeOffset(b,p.x,center.x);
                 writeOffset(b,p.y,center.y);
                 writeOffset(b,p.z,center.z);
             } else b.writeVec3(p);
             if (origin==4) b.writeVec3(unit.origin());
+            if (unit.peel()!=null) b.writeByte(unit.peel().packed());
         }
         for (var id : removed) b.writeUUID(id);
     }
@@ -105,11 +106,13 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
                 var id = b.readUUID();
                 long age = b.readVarLong();
                 int flags = b.readUnsignedByte();
-                if (age<0 || age>tick || flags>5) throw new DecoderException("Invalid flow birth");
+                boolean peel=(flags&8)!=0;
+                flags&=~8;
+                if (age<0 || age>tick || flags>5 || peel && flags!=3 && flags!=5) throw new DecoderException("Invalid flow birth");
                 var source = (flags&1)==0 ? b.readVec3() : new Vec3(readOffset(b,center.x),
                         readOffset(b,center.y),readOffset(b,center.z));
                 var origin = flags>=4 ? b.readVec3() : flags>=2 ? center : null;
-                added.add(new FlowPath.Unit(id,tick-age,source,origin));
+                added.add(new FlowPath.Unit(id,tick-age,source,origin,peel?FlowPath.Peel.unpack(b.readByte()):null));
             }
             for (int i=0;i<m;i++) removed.add(b.readUUID());
             return new FlowPacket(structure,serial,tick,base,revision,center,radius,added,removed);

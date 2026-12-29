@@ -22,6 +22,7 @@ final class StormLift {
     private final ArrayDeque<BlockPos> queue=new ArrayDeque<>();
     private final UUID stage;
     private final long bond;
+    private long paidAt=Long.MIN_VALUE;
     final Direction face;
     final int size,budget,resistance;
 
@@ -65,6 +66,7 @@ final class StormLift {
             var p=pending.removeFirst();
             require(player.distanceToSqr(Vec3.atCenterOf(p))<=128.*128 && world.mayInteract(player,p)
                     && StormStage.permittedTarget(world,stage,p),"表面包含未授权、被占用或未知的格子");
+            require(read(world,p.relative(face,2)).isAir(),"牵引面前方缺少两格脱离空间");
             load+=weight(samples.get(p));
             for (var side:SIDES) {
                 var q=p.relative(side);
@@ -88,7 +90,9 @@ final class StormLift {
     BlockPos next() { return queue.getLast(); }
     int paid() { return size-queue.size(); }
     boolean done() { return queue.isEmpty(); }
-    void acknowledge(BlockPos source) {
+    FlowPath.Peel peel() { return new FlowPath.Peel(face,queue.size()-1); }
+    void acknowledge(BlockPos source,long time) {
+        paidAt=time;
         require(next().equals(source),"光束实材与原格不一致");
         queue.removeLast();
         samples.put(source,Blocks.AIR.defaultBlockState());
@@ -96,6 +100,7 @@ final class StormLift {
 
     boolean safe(ServerLevel world,ServerPlayer owner) {
         if (StormStage.bondVersion(world,stage)!=bond || done()) return false;
+        if (paidAt!=Long.MIN_VALUE && world.getGameTime()-paidAt>1) return false;
         for (var sample:samples.entrySet()) {
             var p=sample.getKey();
             if (!TendrilTrace.loaded(world,p) || world.getBlockState(p)!=sample.getValue()
