@@ -111,9 +111,13 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         if (previous==null || previous.mode!=StormPacket.Mode.LIVE || previous.cells.site==null
                 || wanted.tick<=previous.tick
                 || !wanted.sameStream(previous) || !latest.sameStream(previous)
-                || latest.tick-wanted.tick<=3 || latest.tick-previous.tick>6
+                || latest.tick-wanted.tick<=3 || latest.tick-previous.tick>6+3
                 || !chain(history,previous,latest,unused->{})) return null;
-        for (var pose:history) if (pose.tick==previous.tick+3
+        // Keep each replay within six real material steps. A packet burst
+        // may contain more if its last three poses can wait for the next
+        // simulation tick. Never expose those pending poses as fresh ground.
+        long seek=Math.max(previous.tick+3,latest.tick-3);
+        for (var pose:history) if (pose.tick==seek
                 && previous.center().distanceToSqr(pose.center())<=81) return pose;
         return null;
     }

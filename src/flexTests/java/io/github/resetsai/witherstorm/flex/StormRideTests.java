@@ -370,4 +370,50 @@ public final class StormRideTests {
         h.assertTrue(StormSupport.latestReachable(history,a,b,end)==null,"Missing frame in active burst");
         h.succeed();
     }
+
+    /** A client clock realignment can obscure intermediate poses. There is
+     * no valid catch-up from 2408 straight to 2419 in this recording. */
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void delayedArmBurst(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var id=UUID.randomUUID();
+        var edits=new StormEdits(rig.design().volume());
+        var player=FakePlayerFactory.getMinecraft(h.getLevel());
+        for (int x=-951;x<=-947;x++) for (int z=238;z<=243;z++)
+            h.assertTrue(edits.dig(x,-334,z).changed(),"Missing original plate");
+        var site=new BlockPos(-949,-334,241);
+        var cells=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(site))),new long[0],site);
+        var offset=h.absolutePos(new BlockPos(8,15,8)).subtract(new BlockPos(32,170,334));
+        var origin=new BlockPos(1000,480,160).offset(offset);
+        var from=AABB.ofSize(Vec3.atLowerCornerOf(offset).add(32.75705473963018,169.67979906223889+.9f,
+                334.4015869281891),.6f,1.8f,.6f);
+        var hist=new StormFloor.History(h.getLevel());
+        var history=new java.util.ArrayList<StormSupport>();
+        ContactGrid<?> first=null,last=null;
+        Vec3 prior=null;
+        for (int t=2408;t<=2419;t++) {
+            var sample=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
+            history.add(sample);
+            hist.accept(sample);
+            if (t==2408) first=hist.grid;
+            if (t==2413) last=hist.grid;
+            if (t!=2416) continue;
+            var chosen=StormSupport.latestReachable(history,history.getFirst(),history.get(1),sample);
+            h.assertTrue(chosen==history.get(5),"Missed a timely endpoint");
+            prior=hist.travel(player,first,from,last);
+            h.assertTrue(prior!=null && hist.matches(player,from,prior),"Unproven first hold");
+            var gap=new java.util.ArrayList<>(history);
+            gap.remove(7);
+            h.assertTrue(StormSupport.latestReachable(gap,history.getFirst(),history.get(1),sample)==null,
+                    "Used an incomplete sequence");
+        }
+        h.assertTrue(StormSupport.latestReachable(history,history.getFirst(),history.get(1),history.getLast())==null
+                && hist.travel(player,first,from,hist.grid)==null,"Unbounded clock jump");
+        var second=StormSupport.latestReachable(history,history.get(5),history.get(6),history.getLast());
+        var next=hist.travel(player,last,from.move(prior),hist.grid);
+        h.assertTrue(second==history.getLast() && next!=null && hist.matches(player,from.move(prior),next),
+                "Unproven second hold");
+        LogUtils.getLogger().info("PATCH_BURST first={} second={} 2408->2413->2419 fullJump=blocked",prior,next);
+        h.succeed();
+    }
 }
