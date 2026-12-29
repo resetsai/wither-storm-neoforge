@@ -321,4 +321,53 @@ public final class StormRideTests {
         }
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void coalescedRise(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var id=UUID.randomUUID();
+        var edits=new StormEdits(rig.design().volume());
+        var player=FakePlayerFactory.getMinecraft(h.getLevel());
+        for (int x=-951;x<=-947;x++) for (int z=238;z<=243;z++)
+            h.assertTrue(edits.dig(x,-334,z).changed(),"Missing original plate");
+        var site=new BlockPos(-949,-334,241);
+        var cells=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(site))),new long[0],site);
+        var offset=h.absolutePos(new BlockPos(8,8,8)).subtract(new BlockPos(55,202,394));
+        var origin=new BlockPos(1000,480,160).offset(offset);
+        var from=AABB.ofSize(Vec3.atLowerCornerOf(offset).add(55.44763356577133,202.53507881450673,
+                394.04549100183044),.6f,1.8f,.6f);
+        var requested=new Vec3(1.8695823849013848,3.8365396934763396,2.68381431647299);
+        var hist=new StormFloor.History(h.getLevel());
+        var history=new java.util.ArrayList<StormSupport>();
+        ContactGrid<?> first=null,last=null,median=null;
+        for (int t=2491;t<=2497;t++) {
+            var sample=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
+            history.add(sample);
+            hist.accept(sample);
+            if (t==2491) first=hist.grid;
+            if (t==2493) last=hist.grid;
+            if (t==2494) median=hist.grid;
+        }
+        // A real two-frame displacement whose endpoint has just aged out.
+        // The old packet must still fail. No change to server tolerances.
+        var direct=hist.travel(player,first,from,last);
+        h.assertTrue(direct!=null && direct.distanceToSqr(requested)<1.e-10
+                && !hist.matches(player,from,requested)
+                && FlexBodies.crossed(player,from,requested,hist.grid,hist.recent,hist.rides,hist.source.tick()),
+                "Stale carry was accepted");
+        var a=history.getFirst();
+        var b=history.get(2);
+        var end=history.getLast();
+        h.assertTrue(!StormSupport.catchUp(history,a,b,end),"Would overtake the reach budget");
+        var chosen=StormSupport.latestReachable(history,a,b,end);
+        h.assertTrue(chosen==history.get(3),"Missing intermediate endpoint");
+        var travel=hist.travel(player,first,from,median);
+        h.assertTrue(travel!=null && hist.matches(player,from,travel)
+                && !hist.matches(player,from,travel.add(0,.15,0)),"Invalid correction allowance");
+        LogUtils.getLogger().info("PATCH_BURST old={} refused=true confirmed={} move={} checked={}",
+                b.tick(),chosen.tick(),travel,end.tick());
+        history.remove(4);
+        h.assertTrue(StormSupport.latestReachable(history,a,b,end)==null,"Missing frame in active burst");
+        h.succeed();
+    }
 }

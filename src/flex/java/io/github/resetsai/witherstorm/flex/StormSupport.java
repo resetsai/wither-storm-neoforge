@@ -94,9 +94,28 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         // A newly discovered local patch can be appreciably faster than a broad jaw pose.
         // Consume a complete short burst now if the last confirmed endpoint is reachable.
         // All legs still pass History.travel, including the per-step and total-distance caps.
-        if (catchUp(supplied,previous,wanted,mirror)) return mirror;
+        var reached=latestReachable(supplied,previous,wanted,mirror);
+        if (reached!=null) return reached;
         var step=advance(supplied,previous,wanted);
         return mirror.tick-step.tick<=3 ? step : wanted;
+    }
+
+    /** The latest frame may already be too far away even though the middle
+     * of this same confirmed burst is reachable. Do not send an endpoint the
+     * current server poses have already superseded. Full sweeps and packet
+     * validation are still mandatory. No synthetic pose, extrapolation or
+     * history extension when a frame or revision is missing. */
+    static StormSupport latestReachable(Iterable<StormSupport> history,StormSupport previous,
+                                        StormSupport wanted,StormSupport latest) {
+        if (catchUp(history,previous,wanted,latest)) return latest;
+        if (previous==null || previous.mode!=StormPacket.Mode.LIVE || previous.cells.site==null
+                || wanted.tick<=previous.tick
+                || !wanted.sameStream(previous) || !latest.sameStream(previous)
+                || latest.tick-wanted.tick<=3 || latest.tick-previous.tick>6
+                || !chain(history,previous,latest,unused->{})) return null;
+        for (var pose:history) if (pose.tick==previous.tick+3
+                && previous.center().distanceToSqr(pose.center())<=81) return pose;
+        return null;
     }
 
     static boolean catchUp(Iterable<StormSupport> supplied,StormSupport previous,StormSupport wanted,
