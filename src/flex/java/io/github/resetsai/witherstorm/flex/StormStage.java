@@ -162,6 +162,9 @@ final class StormStage extends SavedData {
             // Revoke synchronously. A transfer and revocation in one tick must not
             // restore a cached shot at the newly protected subject's old position.
             var world=src.getServer().overworld();
+            // Delegated configuration is not permission to change a live shot's
+            // recipient. Even a same-tick grant and reversal consumes this permit.
+            if (patrol!=null && patrol.marked) endPatrol(world,"配置已修改，实测授权失效",true);
             if (work!=null) work.recheckTargets(world);
             revokeUnsafe(world,world.getGameTime());
         }
@@ -243,7 +246,7 @@ final class StormStage extends SavedData {
         patrol=null;
         if (volley!=null) {
             volley.cancel(world,watching,reason);
-            if (volley.cue.equals(cue) && volley.pending()) withdraw(time);
+            if (volley.cue.equals(cue)) withdraw(time);
             volley=null;
         }
     }
@@ -275,6 +278,7 @@ final class StormStage extends SavedData {
             volley.cancel(world,watching,"已取消，目标离场、名单或观察半径已改变");
             if (volley.cue.equals(cue)) withdraw(time);
             volley=null;
+            if (patrol!=null && patrol.marked) endPatrol(world,"当前目标已失效",true);
         }
     }
 
@@ -297,8 +301,10 @@ final class StormStage extends SavedData {
                 stage.firing=true;
                 try {
                     if (!stage.volley.tick(world,display,stage.work().frame(),stage.watching)) {
-                        if (stage.volley.pending() && stage.cue.equals(stage.volley.cue)) stage.withdraw(time);
+                        if (stage.volley.cancelled() && stage.cue.equals(stage.volley.cue)) stage.withdraw(time);
                         stage.volley=null;
+                        if (stage.patrol!=null && stage.patrol.marked)
+                            stage.endPatrol(world,"本次单体试射授权已用尽",true);
                     }
                 } finally { stage.firing=false; }
             } else stage.scan(display);
@@ -502,15 +508,16 @@ final class StormStage extends SavedData {
                     yield work.dig(owner,g,a,b);
                 }
                 case "halt" -> work.stop(g);
-                case "watch" -> {
+                case "watch","mark" -> {
                     stage.transition(time);
                     require(stage.patrol==null && stage.volley==null && !work.beam.armed(),
                             "请等试射和取料结束，或先停止上次巡视");
-                    var patrol=new StormPatrol(owner,stage.packet(time),g,a);
+                    var patrol=new StormPatrol(owner,stage.packet(time),g,a,cmd.equals("mark"));
                     stage.prior(time);
                     stage.cue=new Cue(Beat.IDLE,time,1,0,0,-1,time);
                     stage.patrol=patrol;
-                    yield "巡视排练，不伤害、不破坏 · "+patrol.status(time);
+                    yield (patrol.marked?"只允许对首个锁定活体造成一次试验伤害，不破坏地形":"巡视排练，不伤害、不破坏")
+                            +" · "+patrol.status(time);
                 }
                 case "unwatch" -> {
                     stage.endPatrol(world,"管理员停止",false);
@@ -595,6 +602,9 @@ final class StormStage extends SavedData {
         root.then(literal("patrol")
                 .then(literal("status").executes(c->order(c.getSource(),"watching",0,null,null,null)))
                 .then(literal("stop").executes(c->order(c.getSource(),"unwatch",0,null,null,null)))
+                .then(literal("mark").then(argument("head",integer(-1,2))
+                        .then(argument("center",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"mark",
+                                getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"center"),null)))))
                 .then(literal("start").then(argument("head",integer(-1,2))
                         .then(argument("center",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"watch",
                                 getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"center"),null))))));

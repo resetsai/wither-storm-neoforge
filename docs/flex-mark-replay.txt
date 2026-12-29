@@ -1,0 +1,122 @@
+origin 80 810 160
+hud off
+/time set 6500
+/difficulty normal
+cam 0 -532 0 0 -532 1
+wait 66
+/flex storm show 80 810 160 1
+cam 70 -536 1107 42 -540 1180
+wait 85
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+wait 660
+lens 142 -528 1157 40 -537 1111
+fov 68
+wait 17
+/stormconfig status
+/stormconfig range 36
+/summon minecraft:pig 122.5 270 1340.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntPig"]}
+/stormconfig mode none
+/stormconfig type allow minecraft:pig
+/flex storm patrol mark 1 122 270 1340
+wait 6
+/stormconfig range 24
+/say MARK_ONE
+/flex storm patrol mark 1 122 270 1340
+wait 138
+/data get entity @e[tag=huntPig,limit=1] Health
+/flex storm patrol status
+/say MARK_MOVED
+/flex storm patrol mark 1 122 270 1340
+wait 68
+/tp @e[tag=huntPig,limit=1] 143.5 270 1340.5
+wait 69
+/data get entity @e[tag=huntPig,limit=1] Health
+/tp @e[tag=huntPig,limit=1] 122.5 270 1340.5
+wait 33
+/say MARK_WALL
+/flex storm patrol mark 1 122 270 1340
+wait 62
+/fill 102 240 1332 142 313 1332 minecraft:granite keep
+wait 73
+/data get entity @e[tag=huntPig,limit=1] Health
+/fill 102 240 1332 142 313 1332 air replace minecraft:granite
+wait 21
+/say MARK_CHANGE
+/flex storm patrol mark 1 122 270 1340
+wait 58
+/stormconfig type deny minecraft:pig
+/stormconfig type allow minecraft:pig
+wait 86
+/data get entity @e[tag=huntPig,limit=1] Health
+/say MARK_IN_FLIGHT
+/tick freeze
+wait 8
+/flex storm patrol mark 1 122 270 1340
+wait 5
+/tick step 107
+wait 182
+shot Mark2InFlight
+/flex storm patrol status
+/stormconfig manager Dev
+/stormconfig revoke
+/tick unfreeze
+wait 46
+/data get entity @e[tag=huntPig,limit=1] Health
+/say MARK_BODYGUARD
+/tick freeze
+wait 8
+/flex storm patrol mark 1 122 270 1340
+wait 5
+/tick step 107
+wait 186
+/summon minecraft:cow 122.5 270 1336.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntCow"]}
+/tick unfreeze
+wait 44
+/data get entity @e[tag=huntCow,limit=1] Health
+/data get entity @e[tag=huntPig,limit=1] Health
+/tp @e[tag=huntCow,limit=1] 153 276 1349
+/say MARK_POST_WALL
+/tick freeze
+wait 8
+/flex storm patrol mark 1 122 270 1340
+wait 5
+/tick step 107
+wait 190
+/fill 119 269 1334 125 273 1334 minecraft:granite keep
+/tick unfreeze
+wait 42
+/data get entity @e[tag=huntPig,limit=1] Health
+/execute if block 122 270 1334 minecraft:granite run say MARK_SOLID
+/fill 119 269 1334 125 273 1334 air replace minecraft:granite
+wait 16
+/say MARK_FRESH
+/flex storm patrol mark 1 122 270 1340
+wait 137
+/data get entity @e[tag=huntPig,limit=1] Health
+/flex storm patrol status
+/tp @e[tag=huntPig,limit=1] 153 276 1349
+/stormconfig type allow minecraft:wolf
+/stormconfig manager 00000000-0000-0000-0000-000000000002
+/summon minecraft:wolf 122.5 270 1340.5 {Owner:[I;0,0,0,1],NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntWolf"]}
+wait 10
+/say MARK_PET
+/data get entity @e[tag=huntWolf,limit=1] Health
+/tick freeze
+wait 8
+/flex storm patrol mark 1 122 270 1340
+wait 5
+/tick step 107
+wait 186
+/data modify entity @e[tag=huntWolf,limit=1] Owner set value [I;0,0,0,2]
+/tick unfreeze
+wait 50
+/data get entity @e[tag=huntWolf,limit=1] Health
+/flex storm patrol status
+/stormconfig revoke
+/stormconfig reset
+/flex storm stop
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+wait 20
+quit

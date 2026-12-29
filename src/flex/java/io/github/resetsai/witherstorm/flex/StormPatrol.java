@@ -12,10 +12,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
-/** Temporary observation warrant. One head and at most one inert launch per motion.
+/** Temporary observation warrant. One head and at most one launch per motion.
  * A reload restores neither this object nor a cached target or launch privilege. */
 final class StormPatrol {
     private static final long LIFETIME=2400;
+    private static final long MARK_LIFETIME=400;
+    private static final double MARK_RADIUS=24;
+    final boolean marked;
     private final ServerPlayer operator;
     private final UUID stage;
     private final long epoch,start;
@@ -24,7 +27,8 @@ final class StormPatrol {
     private long checked,next;
     private int scans,locks,aborted;
 
-    StormPatrol(ServerPlayer operator,StormPacket stage,int requested,BlockPos center) {
+    StormPatrol(ServerPlayer operator,StormPacket stage,int requested,BlockPos center,boolean marked) {
+        this.marked=marked;
         this.operator=operator;
         this.stage=stage.id();
         this.epoch=stage.epoch();
@@ -32,13 +36,18 @@ final class StormPatrol {
         this.next=start+12;
         this.requested=requested;
         this.center=center.immutable();
+        require(!marked || StormStage.huntRange(operator.serverLevel())<=MARK_RADIUS,
+                "单体实测请先将观察半径调至 8～24 格");
         require(requested>=-1 && requested<=2 && valid(operator.serverLevel(),stage),
                 "请在活动的 1∶1 风暴附近指定 96 格内已激活的主世界观察点");
     }
 
+    private long lifetime() { return marked?MARK_LIFETIME:LIFETIME; }
+
     boolean valid(ServerLevel world,StormPacket state) {
         long now=world.getGameTime();
-        if (now!=state.serverTime() || now<checked || now>checked+1 || now-start>=LIFETIME
+        if (now!=state.serverTime() || now<checked || now>checked+1 || now-start>=lifetime()
+                || marked && StormStage.huntRange(world)>MARK_RADIUS
                 || !stage.equals(state.id()) || epoch!=state.epoch() || state.mode()!=StormPacket.Mode.LIVE
                 || state.divisor()!=1 || world.noSave || world!=world.getServer().overworld()
                 || operator.serverLevel()!=world || operator.isRemoved() || operator.hasDisconnected()
@@ -52,13 +61,14 @@ final class StormPatrol {
 
     StormVolley scan(StormPacket state,StormFrame frame) {
         long time=state.serverTime();
+        if (marked && locks>0) return null;
         if (time<next || time-state.cue().start()<StormScore.INTERRUPT_TICKS) return null;
         // A quiet scan visits one eye only. A complete rotation still shares the
         // same action track, acquisition budget and one head's firing authority.
         int head=requested<0?(scans+1)%3:requested;
         scans++;
         next=time+16+Math.floorMod(stage.hashCode()+scans*5,7);
-        var order=StormVolley.observe(operator,state,frame,head,center);
+        var order=StormVolley.observe(operator,state,frame,head,center,marked);
         if (order==null) return null;
         locks++;
         next=time+StormScore.duration(StormScore.Beat.PULL)+12+Math.floorMod(stage.hashCode()+locks*11,29);
@@ -73,8 +83,8 @@ final class StormPatrol {
     }
 
     String status(long time) {
-        return "观察中心 "+center.toShortString()+" · 头号 "+(requested<0?"轮换":requested)
-                +" · 已观察 "+scans+" 次，锁定 "+locks+" 次，撤销 "+aborted+" 次 · 剩余 "+Math.max(0,start+LIFETIME-time)+" 刻";
+        return (marked?"限一次实测，观察中心 ":"观察中心 ")+center.toShortString()+" · 头号 "+(requested<0?"轮换":requested)
+                +" · 已观察 "+scans+" 次，锁定 "+locks+" 次，撤销 "+aborted+" 次 · 剩余 "+Math.max(0,start+lifetime()-time)+" 刻";
     }
 
     void end(long time,String reason,boolean notify) {

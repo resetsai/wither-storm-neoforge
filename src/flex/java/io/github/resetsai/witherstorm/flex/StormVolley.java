@@ -27,7 +27,7 @@ final class StormVolley {
     private StormShot shot;
     private StormFrame previous;
     private long last;
-    private boolean done,patrol;
+    private boolean done,patrol,marked;
 
     private StormVolley(ServerPlayer owner,BlockPos target,BlockState expected,boolean armed,
                         StormPacket state,StormScore.Cue cue,StormHunt hunt) {
@@ -74,20 +74,24 @@ final class StormVolley {
         return request;
     }
 
-    static StormVolley observe(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center) {
+    static StormVolley observe(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
+                               boolean marked) {
         var world=owner.serverLevel();
         var hunt=StormHunt.scan(owner,stage,frame,head,center,true);
         if (hunt==null || world.getBlockEntity(hunt.aim())!=null) return null;
         var request=new StormVolley(owner,hunt.aim(),world.getBlockState(hunt.aim()),false,stage,hunt.cue(),hunt);
         request.patrol=true;
+        request.marked=marked;
         return request.valid(world)?request:null;
     }
 
-    boolean pending() { return shot==null; }
+    boolean cancelled() { return shot==null || shot.state()==StormShot.State.CANCELLED; }
 
     boolean revoked(ServerLevel world) {
-        return pending() && (!StormStage.permittedTarget(world,stage.id(),target)
-                || hunt!=null && !StormHunt.eligible(world,hunt.center(),hunt.subject()));
+        if (marked && (!StormHunt.eligible(world,hunt.center(),hunt.subject())
+                || StormStage.huntRange(world)>24)) return true;
+        return shot==null && (!StormStage.permittedTarget(world,stage.id(),target)
+                || !marked && hunt!=null && !StormHunt.eligible(world,hunt.center(),hunt.subject()));
     }
 
     private boolean valid(ServerLevel world) {
@@ -101,7 +105,7 @@ final class StormVolley {
 
     private void report(String result) {
         LogUtils.getLogger().info("STORM_VOLLEY id={} h={} target={} live={} age={} result={}",
-                stage.id(),cue.lead(),target.toShortString(),armed,last-stage.serverTime(),result);
+                stage.id(),cue.lead(),target.toShortString(),armed || marked,last-stage.serverTime(),result);
         if (!patrol && !owner.hasDisconnected() && !owner.isRemoved()) owner.sendSystemMessage(Component.literal(result));
     }
 
@@ -145,13 +149,17 @@ final class StormVolley {
                 return cancel(world,audience,"口腔受阻或靶线偏离，取消发射");
             Vec3 from=origin.add(vec(StormDischarge.mouth(frame,cue.lead())));
             var axis=vec(frame.forward(cue.lead()));
-            shot=hunt==null
-                    ? StormShot.launch(owner,stage.id(),stage.epoch(),cue.lead(),from,axis,target,armed,false)
-                    : StormShot.launchDry(owner,stage.id(),stage.epoch(),cue.lead(),from,axis,target);
+            if (hunt==null)
+                shot=StormShot.launch(owner,stage.id(),stage.epoch(),cue.lead(),from,axis,target,armed,false);
+            else if (marked)
+                shot=StormShot.launchMarked(owner,stage.id(),stage.epoch(),cue.lead(),from,axis,target,
+                        hunt.subject(),hunt.center());
+            else
+                shot=StormShot.launchDry(owner,stage.id(),stage.epoch(),cue.lead(),from,axis,target);
             if (shot==null) return cancel(world,audience,"飞行授权失效，取消发射");
             StormShotLink.publish(world,shot,audience);
             previous=frame;
-            report((armed?"已发射":"已模拟发射")+" · "+cue.lead()+" 号头");
+            report((marked?"已放出单体试射":armed?"已发射":"已模拟发射")+" · "+cue.lead()+" 号头");
             return true;
         }
         Vec3 from=shot.position().subtract(origin);
