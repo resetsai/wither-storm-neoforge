@@ -1,7 +1,7 @@
 # 最近一次交接
 
 - 分支：`cursor/open-questions-research-bdc3`
-- 提交：rebase 到 `main` 的 `93dc2d7` 之后，以本分支 HEAD 为准
+- 提交：`d0bc6a0`（第一轮调查）、`935227d`（已拍板与五个追问）、`5048219`（玻璃对照基线）、`a0c63c6`（多伤口基线）。基线改到 `93dc2d7` 的提交随后补上
 - 基线：`main` 的 `93dc2d7`
 - 路线图：M6.3 待拍板问题。本次记录已拍板项，并调查五个追问。不改玩法代码，不勾选路线图。
 
@@ -20,7 +20,7 @@
 
 ## 验证
 
-- 文档相对链接和 `git diff --check` 在提交前执行。
+- 文档相对链接、`git diff --check`、`python3 -B tools/check_takeover.py`、`python3 -B tools/check_gametest_baseline.py` 已通过。基线文件为 368。
 - 本轮没有重跑构建或 GameTest。第一轮全量 358、玻璃对照全量 363、多伤口对照全量 366、断开接回对照全量 368，都不能写成这一轮的新证据。
 - 未做集成服、专用服、真实客户端。
 
