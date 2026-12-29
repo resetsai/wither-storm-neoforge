@@ -242,17 +242,41 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
      * Only a grounded client with the exact last foot box can consume this
      * short, *already received* chain. It still undergoes every passage,
      * terrain and packet check. Never advance a pending two-chart endpoint. */
-    static StormSupport rider(Level level,StormSupport old) {
+    static StormSupport rider(Level level,StormSupport old,long exactAt) {
         var wanted=continuing(level,old);
         if (level!=replica || !level.isClientSide || latest==null || mirror==null
                 || !sequence || transfer!=null || latest.liveUpdates() || latest.pressure()!=null
                 || latest.focus()!=null || latest.cue().beat()!=StormScore.Beat.IDLE)
             return wanted;
         var chosen=confirmedStep(supplied,old,wanted,mirror);
+        if (chosen==wanted) chosen=nextFromSole(supplied,old,wanted,mirror,level.getGameTime(),exactAt);
         if (chosen!=wanted && Boolean.getBoolean("witherstorm.showcase"))
             LogUtils.getLogger().debug("STORM_RIDER_STEP from={} nominal={} requested={} revision={}",
                     old.tick,wanted.tick,chosen.tick,chosen.revision);
         return chosen;
+    }
+
+    /** A three-step carry can leave the nominal clock two ticks behind
+     * the actual sole on the next tick. Require that precise contact and
+     * every received pose, including the preceding local tick. Never
+     * advance more than two poses here, or more than four past nominal. */
+    static StormSupport nextFromSole(Iterable<StormSupport> poses,StormSupport old,StormSupport wanted,
+                                    StormSupport newest,long local,long heldAt) {
+        if (old==null || wanted==null || newest==null || heldAt!=local-1 || wanted.tick!=local
+                || old.tick!=local+2 || newest.tick<=old.tick || newest.tick-old.tick>2
+                || !wanted.sameStream(old) || !newest.sameStream(old)) return wanted;
+        long expected=heldAt;
+        for (var sample:poses) {
+            if (sample.tick<heldAt) continue;
+            if (sample.tick!=expected++ || !sample.sameStream(old)
+                    || sample.tick==local && sample!=wanted
+                    || sample.tick==old.tick && sample!=old
+                    || sample.tick==newest.tick && sample!=newest) return wanted;
+            if (sample==newest) break;
+        }
+        // Re-use all ordinary chart, distance, presence and stream gates.
+        // The subsequent History.travel still has to prove each swept leg.
+        return expected==newest.tick+1 && confirmedStep(poses,old,old,newest)==newest ? newest : wanted;
     }
 
     static StormSupport confirmedStep(Iterable<StormSupport> poses,StormSupport old,

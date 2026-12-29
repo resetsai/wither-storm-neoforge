@@ -952,4 +952,67 @@ public final class StormJoinTests {
         LogUtils.getLogger().info("PATCH_OWNER loaded=true missing=false unload=false reopen=false changed=false");
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void actualSoleAfterMergedFrame(GameTestHelper h) {
+        // Trial 17. A normal three-step carry landed on 2444 before
+        // local 2442. Without using the precise earlier foot, the first
+        // walk packet reached 2449 still moving on the expired 2444 pose.
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,240);
+        var cells=read(edits,site);
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SoleClock"));
+        var start=new Vec3(32.7578295896005,156.70162171542,342.18353114331654);
+        var shift=h.absolutePos(new BlockPos(6,6,6)).subtract(BlockPos.containing(start));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
+        var history=new StormFloor.History(h.getLevel());
+        var id=UUID.randomUUID();
+        var poses=new java.util.ArrayList<StormSupport>();
+        var charts=new ContactGrid<?>[9];
+        for (int i=0;i<charts.length;i++) {
+            var frame=rig.frame(StormScore.sample(2441+i,StormScore.idle()));
+            poses.add(new StormSupport(id,2441+i,2387,origin,frame,cells));
+            history.accept(poses.getLast());
+            charts[i]=history.grid;
+        }
+        var recent=poses.subList(0,6);
+        var old=poses.get(3);
+        var nominal=poses.get(1);
+        var next=poses.get(5);
+        var contact=new SurfaceMotion(charts[3]).support(box,1.e-5,1.e-5);
+        h.assertTrue(contact!=null && contact.cell().equals(new BlockPos(-950,-334,241)),
+                "Recorded sole not on the original arm");
+        var stale=new Vec3(.0978652689708639,-.005768254126451211,.005127673027288893);
+        h.assertTrue(StormSupport.confirmedStep(recent,old,nominal,next)==nominal
+                && !history.matches(p,box,stale),"Granted authority to expired 2444");
+        h.assertTrue(StormSupport.nextFromSole(recent,old,nominal,next,2442,2441)==next,
+                "Ignored complete sequence and previous sole");
+        var carry=history.travel(p,charts[3],box,charts[5]);
+        h.assertTrue(carry!=null && history.matches(p,box,carry),"Two verified legs not traversable");
+        var active=box.move(carry);
+        var walk=new SurfaceMotion(charts[5]).collide(active,new Vec3(stale.x,-.08,stale.z),.08,true);
+        h.assertTrue(Math.abs(walk.x-stale.x)<1.e-5 && Math.abs(walk.z-stale.z)<1.e-5
+                && history.matches(p,active,walk) && !history.matches(p,active,walk.add(0,.001,0)),
+                "Expected a verified ordinary walk only");
+        for (int i=0;i<recent.size();i++) {
+            var missing=new java.util.ArrayList<>(recent);
+            missing.remove(i);
+            h.assertTrue(StormSupport.nextFromSole(missing,old,nominal,next,2442,2441)==nominal,
+                    "Invented frame "+i);
+        }
+        var changed=new java.util.ArrayList<>(recent);
+        changed.set(4,new StormSupport(id,2445,2387,origin,poses.get(4).frame(),read(edits,site)));
+        h.assertTrue(StormSupport.nextFromSole(changed,old,nominal,next,2442,2441)==nominal
+                && StormSupport.nextFromSole(recent,old,nominal,next,2442,Long.MIN_VALUE)==nominal
+                && StormSupport.nextFromSole(recent,old,nominal,next,2442,2440)==nominal
+                && StormSupport.nextFromSole(recent,old,nominal,next,2443,2442)==nominal
+                && StormSupport.nextFromSole(poses,old,nominal,poses.get(6),2442,2441)==nominal
+                && StormSupport.nextFromSole(recent,poses.get(2),nominal,next,2442,2441)==nominal,
+                "Missed expiry, missing sole, revision change or travel horizon");
+        LogUtils.getLogger().info("PATCH_SOLE previous=2441 local=2442 sole=2444 chosen=2446 server=2449 " +
+                "stale=false carry={} walk={} missing=6",carry,walk);
+        h.succeed();
+    }
 }

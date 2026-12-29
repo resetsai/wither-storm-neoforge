@@ -33,7 +33,7 @@ public final class StormFloor {
         }
     }
 
-    private record Contact(AABB body,ContactGrid<?> grid,long tick,boolean grounded) {}
+    private record Contact(AABB body,ContactGrid<?> grid,long tick,boolean grounded,long exactAt) {}
 
     /** A history belongs to one level on its own simulation thread. Neither snapshots nor
      * contacts retain entities or the world. In particular a reconnect starts from scratch. */
@@ -554,8 +554,11 @@ public final class StormFloor {
         double distance=grounded ? .025 : StormPassage.MAX_REACH;
         if (!h.grid.bounds.intersects(body.expandTowards(0,-distance,0).inflate(.03))) return;
         var motion=new SurfaceMotion(h.grid);
-        if (motion.support(body,distance,grounded ? .025 : EPS)!=null && !motion.intersects(body.deflate(EPS))) {
-            h.feet.put(e,new Contact(body,h.grid,h.source.tick(),grounded));
+        var foot=motion.support(body,distance,grounded ? .025 : EPS);
+        if (foot!=null && !motion.intersects(body.deflate(EPS))) {
+            long exact=grounded && e.level().isClientSide && Math.abs(foot.point().y-body.minY)<=EPS
+                    ? e.level().getGameTime() : Long.MIN_VALUE;
+            h.feet.put(e,new Contact(body,h.grid,h.source.tick(),grounded,exact));
             if (grounded && e.level().isClientSide) StormFootPhase.remember(e,h.source);
         }
     }
@@ -582,7 +585,7 @@ public final class StormFloor {
         var box=e.getBoundingBox();
         boolean sameBox=box.equals(previous.body());
         boolean held=sameBox && previous.grounded() && h.grid==previous.grid() && e.level().isClientSide;
-        var next=held?StormSupport.rider(e.level(),h.source):StormSupport.continuing(e.level(),h.source);
+        var next=held?StormSupport.rider(e.level(),h.source,previous.exactAt()):StormSupport.continuing(e.level(),h.source);
         // The old final pose can reach the client one frame before its
         // paired incoming material. No carry remains. Keep the old history
         // separate and prove the same occupied box before recording a join.
