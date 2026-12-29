@@ -56,4 +56,62 @@ FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:calcite} stock=0
 
 到口实物仍看 `TissueRepairTests`。用真实主世界方解石、光束移动实体和测试末地工坊验证。授权管理员由测试构造。未验证真实客户端、完整进程重启、专用服、双人，以及 3,000 格原体维上的余料修补。
 
+## 玻璃衬里上的余料落格
+
+任务 02 在同一测试末地工坊夹具上补真实落格对照。伤口仍是 `(19,1,1)`。四面组织邻居换成真实 `minecraft:glass` 后，空腔内部保持空气；半包覆只留枚举顺序最后的东面，精确断言修复源是东面；拆掉西面玻璃后先补开口，再向内补；对角玻璃旁只留西、上两面，封住东、下后仍能补；`FlexRig.save` / `FlexRig.read` 往返后玻璃仍阻断，拆开一面后同一 `access(player)` 能落格。写入玻璃后都等到下一张有效网格快照再调用 `healFromStock`。未改 `WoundFront`、`TissueRepair`、决策 003，也未削弱 `TissueStockRepairTests.stockRepairRejected` 里“玻璃覆盖伤口则拒绝”的断言。
+
+先加入 `TissueStockGlassTests`，当时修补实现未改。本地第一次 `./gradlew -Pflex -PsableLab runGameTestServer`：
+
+```text
+stockglassbreach failed ... Breach veto left material in both places
+1 required tests failed
+FLEX_STOCK_GLASS sealed=blocked glass=4 nativeAir=empty stock=1 world=0 reload=ledger
+FLEX_STOCK_GLASS half=filled source=exposed glass=west stock=0 assimilated=1
+FLEX_STOCK_GLASS reload=blocked glass=4 stock=1 world=0
+FLEX_STOCK_GLASS diagonal=ignored nativeAir=empty stock=0
+```
+
+`sealed`、`half`、`reload`、`diagonal` 在实现前已经通过，记为对照。`stockglassbreach` 失败是测试在写入仓库余料后又用 `rig.growth` 覆盖了测试台账，否决前仓库已被清空，不是余料穿过玻璃。把余料写回结构台账后再跑同命令：`All 363 required tests passed`。日志标记：
+
+```text
+FLEX_STOCK_GLASS sealed=blocked glass=4 nativeAir=empty stock=1 world=0 reload=ledger
+FLEX_STOCK_GLASS half=filled source=exposed glass=west stock=0 assimilated=1
+FLEX_STOCK_GLASS breach=west opening=filled interior=filled glass=3 stock=0 veto=rollback
+FLEX_STOCK_GLASS reload=blocked glass=4 stock=1 world=0
+FLEX_STOCK_GLASS diagonal=ignored nativeAir=empty stock=0
+```
+
+拒绝时仓库余料仍在，伤口保持空气，玻璃不被余料替换。成功时只消耗与落格相同的一份，外观仍走同化。弯曲中的真实余料落格、原体维玻璃、运输途中新放玻璃、客户端和专用服未验证。这里的“重载”是 `FlexRig.save` / `FlexRig.read` 往返，不是区块卸载或存档重载；后两项未验证。
+
+第二审后只改测试和文档。半包覆改为盖住下、上、西，只留东面，并断言 `source==EAST`。对角改为封住东、下，只留紧挨对角玻璃的西、上，并断言仍能补、已同化、表面为风暴方块。夹具槽位仍是 490–494：`main` 上 `TissueStockRepairTests` 用 480/481；并行草稿 PR #16 用 482–484，PR #15 用 482/483，都不占用 490–494。`run(465)` 与 `timeoutTicks = 500` 沿用同类修补测试；本轮加长后的重载用例仍在时限内结束。
+
+为证明新断言会失败，临时把半包覆改成断言西面、把对角改成断言拒绝，未提交该破坏。本地 `./gradlew -Pflex -PsableLab runGameTestServer`：
+
+```text
+stockglasshalf failed ... Half lining blocked the exposed face
+stockglassdiagonal failed ... Diagonal glass blocked repair or native air was filled
+2 required tests failed
+FLEX_STOCK_GLASS sealed=blocked glass=4 nativeAir=empty south=empty stock=1 world=0 reload=ledger
+FLEX_STOCK_GLASS breach=west opening=filled interior=filled glass=3 stock=0 veto=rollback source=west
+FLEX_STOCK_GLASS reload=flexrig-save-read blocked=1 opening=filled interior=filled glass=3 stock=0 source=west
+```
+
+恢复正确断言后，同命令得到 `All 363 required tests passed`。日志标记：
+
+```text
+FLEX_STOCK_GLASS sealed=blocked glass=4 nativeAir=empty south=empty stock=1 world=0 reload=ledger
+FLEX_STOCK_GLASS half=filled source=east glass=down,up,west stock=0 assimilated=1
+FLEX_STOCK_GLASS breach=west opening=filled interior=filled glass=3 stock=0 veto=rollback source=west
+FLEX_STOCK_GLASS reload=flexrig-save-read blocked=1 opening=filled interior=filled glass=3 stock=0 source=west
+FLEX_STOCK_GLASS diagonal=ignored source=up nativeAir=empty south=empty stock=0 assimilated=1
+```
+
 本地三次柔性 GameTest 中 `StormTunnelTests.openTunnel` 未失败。提交 `fd8d96f9` 的 GitHub CI 有两次：push 场次 [52513600749](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52513600749) 得到 `All 358 required tests passed`；PR 场次 [52513627305](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52513627305) 仅 `opentunnel` 失败。失败日志为 `opentunnel failed at -11140215, -60, 12259719! Off-axis clearance rejected`，坐标仍是已知不稳定点 `(64584.5, 236.5, 136.5)`。同场次里 `FLEX_STOCK_REPAIR` 成功与拒绝标记都出现。本次不改 `StormTunnelTests`。
+
+第二审提交 `1f4bb3c` 的 GitHub CI 两次都失败，五条 `FLEX_STOCK_GLASS` 标记都出现。push 场次 [52535615408](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52535615408) 仅 `opentunnel` 失败，日志 `opentunnel failed at 2724593, -60, -12177119! Off-axis clearance rejected`。PR 场次 [52535625317](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52535625317) 仅 `crossingwithinonetick` 失败，日志 `crossingwithinonetick failed at -13226160, -60, -4218621! Wrong marked damage DRAFT`，同刻 `STORM_CROSS mode=DRAFT` 的 `health=8.0 impacts=1`，本地同标记为 `health=10.0 impacts=0`。`main` 的 `24d652d` push 场次 [52527117361](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52527117361) 也仅 `opentunnel` 失败，日志 `Occupied tunnel`。本次不改 `StormTunnelTests` 或 `StormShotMotionTests`。
+
+提交 `04e54ac` 的 PR 场次 [52537652395](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52537652395) 得到 `All 363 required tests passed`。同提交 push 场次 [52537645340](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52537645340) 仅 `opentunnel` 失败，日志 `opentunnel failed at 6921279, -60, -4193267! Occupied tunnel`。五条 `FLEX_STOCK_GLASS` 标记都出现。
+
+提交 `319fb2b` 的 push 场次 [52539758490](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539758490) 通过。同提交 PR 场次 [52539768530](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539768530) 仅 `opentunnel` 失败，日志 `opentunnel failed at 3582494, -60, -7782566! Occupied tunnel`。五条 `FLEX_STOCK_GLASS` 标记都出现。以上 GitHub CI 提交号都是 rebase 前的哈希。
+
+PR #17 与 PR #18 合入后，本分支 rebase 到 `main` 的 `2ce6f0f`。本地再跑质量手册第 6 节：Sable GameTest `All 12 required tests passed`，柔性 GameTest `All 363 required tests passed`。五条 `FLEX_STOCK_GLASS` 标记与第二审恢复后的记录一致。rebase 后新头提交的自托管 CI 尚未回报。

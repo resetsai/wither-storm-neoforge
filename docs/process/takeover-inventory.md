@@ -29,9 +29,9 @@
 | Sable 工程臂 | `SableMotor.java`、`GridLease.java` | `DriveTests`、`SupportTests`；Sable GameTest | 用物理代理代替玩家脚下的真实表面 |
 | 伤口判定 | `WoundFront.java` | `WoundFrontTests`、`TissueSectionsTests`、`InvariantGuardTests` | 删掉 `GLASS`/`GLASS_FACE`/`PROTECTED`；让空气或玻璃传递修复源 |
 | 组织账本 | `TissueBook.java`、`GrowthLedger.java` | `TissueTests`、`TissueIdentityTests` | 按方块种类或外观推断组织身份 |
-| 修复落格 | `TissueRepair.java` | `TissueRepairTests`、`TissueStockRepairTests` | 绕过 `WoundFront.Reason.READY`；去掉快照与回滚；仓库与世界同时持有同一份余料 |
+| 修复落格 | `TissueRepair.java` | `TissueRepairTests`、`TissueStockRepairTests`、`TissueStockGlassTests` | 绕过 `WoundFront.Reason.READY`；去掉快照与回滚；仓库与世界同时持有同一份余料 |
 | 同化与采集 | `TissueHarvest.java`、`TissueBook.java` | `TissueIdentityTests`、`TissueTransferTests` | 普通拆取掉出原容器内容；未同化材料走销毁规则 |
-| 玻璃衬里 | `WoundFront.java`、决策 003 | `WoundFrontTests.linerBreach`、`bentOuterWall` | 玻璃只改外观、不阻断修复 |
+| 玻璃衬里 | `WoundFront.java`、决策 003 | `WoundFrontTests.linerBreach`、`bentOuterWall`、`TissueStockGlassTests` | 玻璃只改外观、不阻断修复 |
 | 缺口显示 | `StormScars.java` | `tools/check_takeover.py` 禁止其中出现 `setBlock` | 让显示缓存改权威维度 |
 | 材料守恒 | `StormIntake.java`、`StageSupply`、`StormReserve.java` | `StormIntakeTests`、`StageSupplyTests`、`ReserveTests` | 来源与目标同时持有同一份材料 |
 | 主世界支撑与交接 | `StormSupport.java`、`StormJoinTests` | `StormJoinTests`、`StormRideTests`、`docs/flex-storm-lease-handoff.md` | 放宽距离、时限或过期拒绝来换一次通过 |
