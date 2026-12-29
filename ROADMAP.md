@@ -2,7 +2,7 @@
 
 **目标**　在创造模式唤起一座高 3,000 格的完全体。三颗头与十三条触手协调巡视、追踪和攻击。风暴能掀起真实地形，吸引材料修补伤口。玩家可以在主世界沿弯曲的触手走进躯干，搭梯、挖隧道、装机器。表面、内部、建筑与空气一同变形。停下或读档后，玩家仍能打开原来的箱子。
 
-[当前架构](docs/architecture.md) · [决策 002](docs/decisions/0002-unified-volume.md) · [实验边界](docs/architecture-probes.md) · [贡献方法](CONTRIBUTING.md) · [Agent 交接](AGENTS.md)
+[当前架构](docs/architecture.md) · [决策 002](docs/decisions/0002-unified-volume.md) · [实验边界](docs/architecture-probes.md) · [贡献方法](CONTRIBUTING.md) · [Agent 交接](AGENTS.md) · [质量手册](docs/process/codex-quality-playbook.md)
 
 ## 现在从哪里开始
 
@@ -127,7 +127,7 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
   - [ ] **M6.5a 全身原格渲染（#4）**　不论距离，以真实体素逐面确定轮廓、材料、空隙、共享角点和变形权重。先以单独可选的 `EXACT` 在实际客户端验证。当前 `OVERVIEW`、`STANDARD`、`FINE` 仅作过渡和回退。按页缓存、保守剔除和同材平片压缩需对照逐格基准，不能抹掉孔洞、边界、遮蔽或动作差异。相同姿态分别核验自研路径、Sodium、Iris 关包和开包，记录首烘、活跃页、帧时、上传字节、内存、热切换与设备。以 RTX 4070 Laptop 8GB 为验收目标，软件光栅结果单独列出。
     - [逐格表面](docs/flex-storm-exact.md)已按原稿复核 44,712,048 个单位面。[可选渲染器](docs/flex-exact-renderer.md)已在软件光栅下验证自研、开包主视图与阴影几何。继续优化远景遮挡、冷启动、局部编辑重建和显存。没有笔记本实测前不承诺帧率。
   - [ ] **M6.5b 主世界与本体往返（[交互 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7)）**　用同一玩家在 1∶1 的原稿上连续完成下列路线。记录服务端与客户端相同的原格、姿态、库存和实体身份。不得用跨维传送、复制实体或隐形踏板掩盖接缝。
-    1. 从主世界踏上运动触手，走过弯段和臂根、搭梯进入躯干，再跳回原世界。用[下颌随动和跳离](docs/flex-storm-ride.md)和[第 2 臂开孔与承托](docs/flex-storm-nearby.md)作局部对照。按[区块成本](docs/flex-chunk-cost.md)复测冷启动、跨列、共享、远离与释放，另验高延迟、移动中脚下开孔、补回后重新挡路。 已实测[连续两次切换支撑区](docs/flex-storm-handoff.md)后保留同一原格与 5 件物品。需要在[更新滞后和申请超距](docs/flex-storm-ground.md)时提前核实下一片，保持原有距离和时限检查。
+    1. 从主世界踏上运动触手，走过弯段和臂根、搭梯进入躯干，再跳回原世界。用[下颌随动和跳离](docs/flex-storm-ride.md)和[第 2 臂开孔与承托](docs/flex-storm-nearby.md)作局部对照。按[区块成本](docs/flex-chunk-cost.md)复测冷启动、跨列、共享、远离与释放，另验高延迟、移动中脚下开孔、补回后重新挡路。 已实测[连续两次切换支撑区](docs/flex-storm-handoff.md)后保留同一原格与 5 件物品。需要在[更新滞后和申请超距](docs/flex-storm-ground.md)时提前核实下一片，保持原有距离和时限检查。[观察中心交接](docs/flex-storm-lease-handoff.md)已把第十三至二十一档的专项复算和失败实录入库，对应末期提交 `ba06b9e`。第二十一档实机走过两种石面，观察中心没有移交，松键上升没有通过。完整通行仍未验收。
     2. 从外壁挖到内腔，摆放箱子、红石、漏斗与跨边界多方块机器。两人操作同一箱，变形中运货，停机重开保持物品总量和邻接。复测遮挡、超距、权限与原版持物限制。 第 2 臂已完成[放置原格木桶、开桶、存入 17 个圆石、卸载重载并原数取回](docs/flex-native-cell.md)的单人局部试验。
     3. 玩家、原版实体和模组实体走通用接触。分别验收[主世界访客与原格居民](docs/flex-mobile-authority.md)的支撑、寻路、农田、工作站、库存和交易。能站稳不足以证明 AI 能读写方块。禁止按生物注册名补写种地等专用行为。
     4. 对比无人、单人、多人远隔和高速跨区。记录主世界与原稿维度各自的活动区块、票据释放、每刻成本、纠正次数和网络开销。冷区状态未知时不得按空气放行操作。

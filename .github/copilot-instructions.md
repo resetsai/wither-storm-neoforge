@@ -1,6 +1,6 @@
 # 仓库约定
 
-开始前阅读根目录的 [AGENTS.md](../AGENTS.md)、[README](../README.md) 和[路线图](../ROADMAP.md)。以[当前架构](../docs/architecture.md)及[决策 002](../docs/decisions/0002-unified-volume.md)为准。用中文记录进度、测试和局限。
+开始前阅读根目录的 [AGENTS.md](../AGENTS.md)、[README](../README.md)、[路线图](../ROADMAP.md)和[质量手册](../docs/process/codex-quality-playbook.md)。以[当前架构](../docs/architecture.md)及[决策 002](../docs/decisions/0002-unified-volume.md)为准。用中文记录进度、测试和局限。开发线是 `feat/flexible-volume`。
 
 以 `-Pflex` 的 3,000 格原稿为主。保留连续方块地址与唯一库存。玩家建筑、机器、空气和内外壁一起弯曲。不要因玩家施工自动锁直或在机器中间插入新层。Sable 负责工程臂运动代理。整模使用自研姿态和按需接触，不创建身体控制实体。主动索敌遵守[名单和管理权限](../docs/storm-targeting.md)，命中和实际破坏另验。
 

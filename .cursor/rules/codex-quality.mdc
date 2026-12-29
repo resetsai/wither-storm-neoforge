@@ -1,0 +1,45 @@
+---
+description: 本仓库按 Codex 质量与风格开发时必须遵守的硬规则
+alwaysApply: true
+---
+
+# Codex 质量硬规则
+
+先读根目录 `AGENTS.md`，细节见 `docs/process/codex-quality-playbook.md`。文档和交接用中文，保留 Java API、路径、标识符和指令原文。
+
+## 接手
+
+- 开发线是 `feat/flexible-volume`，当前进度以该分支为准。
+- 先跑 `git status --short --branch`、`git log -3 --oneline`、`git remote -v`。
+- 再读 `README.md`、`ROADMAP.md` 顶部、相关决策和实验记录。
+- 一次只做任务写明的一件可回退的事。
+- 主人用口语纠正、否定或撤回时，先抽出约束再改。被否定的方案立即停用。
+
+## 实现
+
+- 先写可复现的失败条件或对照，再改代码。
+- 身体只使用真实方块。不新增控制实体、展示实体库存或第二份库存。
+- 修复必须走 `WoundFront`、组织账本、玻璃衬里（决策 003）和同化外观（决策 004）。
+- 写入方块后要有快照、事件、复查和回滚。禁止只靠一次比较就宣布成功并扣账。
+- 服务端检查遮挡、距离、权限、过期目标和重复提交。
+
+## 验证与声明
+
+- 把离线校验、构建、GameTest、客户端、专用服分开记录。
+- 全量 GameTest 通过数以当次 `All N required tests passed` 为准。专项子集必须标明。
+- 失败场次入库。文档数字必须对应当前树。
+- 不把开发实验、夹具结果或软件渲染写成玩家功能、全尺寸验收或目标显卡结论。
+- 只有整条验收满足才勾选 `ROADMAP.md`。
+- 回答设计问题时，先给当前结论，再分开已验证、未验证和做不到的部分。
+- 提交前按 `docs/process/codex-quality-playbook.md` 第 6 节的命令顺序验证。
+- 开工先读 `docs/process/takeover-inventory.md` 和 `docs/process/handover-latest.md`，并核对 git。
+- 改决策规则必须追加决策记录。增删 GameTest 必须更新基线文件。
+
+## 禁止
+
+- 绕过 `WoundFront`、玻璃衬里、组织账本或同化。
+- 提交说明或截图超出证据。
+- 不记录失败的 GameTest。
+- 留下会删除展示存档的脚本。
+- force-push `feat/flexible-volume`。
+- 把已回滚的路径当成当前文件去“修复”。
