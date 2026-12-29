@@ -30,7 +30,8 @@ public final class StormFrame {
         for (var arm:rig.arms()) arm(arm,control);
         for (int j=0;j<3;j++) {
             var h=rig.head(j);
-            setHead(h,action==null ? new StormScore.Head(0,0,0,h.open()?1:0,0,0):action.head(j));
+            var pose=action==null ? new StormScore.Head(0,0,0,h.open()?1:0,0,0):action.head(j);
+            knots[h.group()]=knots[h.group()+1]=headKnots(h,pose);
         }
     }
 
@@ -41,7 +42,7 @@ public final class StormFrame {
     public Vector3dc station(int group,int index) { return knots[group][index].next; }
     public Quaterniondc orientation(int group,int index) { return knots[group][index].rotation; }
 
-    private void setHead(StormRig.Mount h,StormScore.Head attitude) {
+    private static Knot[] headKnots(StormRig.Mount h,StormScore.Head attitude) {
         var inv=h.basis().conjugate(new Quaterniond());
         var delta=StormRig.rotate(attitude.yaw(),attitude.pitch(),attitude.roll());
         var q=new Quaterniond(h.basis()).mul(delta).mul(inv).normalize();
@@ -50,11 +51,11 @@ public final class StormFrame {
         // Only the middle mandible was built open. Its teeth travel up and back on closure.
         var jaw=new Quaterniond(q).mul(h.basis()).rotateX(h.angle(gape)).mul(inv).normalize();
         var table=new Knot[4];
-        knots[h.group()]=knots[h.group()+1]=table;
         table[0]=new Knot(h.pivot(),h.pivot(),new Quaterniond());
         table[1]=new Knot(h.pivot(),h.pivot(),q);
         table[2]=new Knot(h.hinge(),hinge,q);
         table[3]=new Knot(h.hinge(),hinge,jaw);
+        return table;
     }
 
     private void arm(ArmPath a,Control control) {
@@ -136,7 +137,10 @@ public final class StormFrame {
 
     /** Same reference point, translated centreline and shortest quaternion blend as the vertex shader. */
     public Vector3d deform(StormRig.Skin skin,Vector3d position) {
-        var frames=knots[skin.group()];
+        return deform(knots[skin.group()],skin,position);
+    }
+
+    private static Vector3d deform(Knot[] frames,StormRig.Skin skin,Vector3d position) {
         var a=frames[skin.first()];
         var b=frames[skin.first()+1];
         double w=skin.mix();
@@ -152,15 +156,48 @@ public final class StormFrame {
     /** Each eye is measured from the very same transformed material coordinates as the mesh. */
     public Vector3d eye(int i) {
         var h=rig.head(i);
+        return eye(rig,h,knots[h.group()],root,offset);
+    }
+
+    private static Vector3d eye(StormRig rig,StormRig.Mount h,Knot[] table,Quaterniond root,Vector3dc offset) {
         // All three centre rays exit a stepped iris on its world +Z face, two original
         // lattice planes from the eye. A distance of two is still in glass on both sides.
         var p=h.local(0,0,2/h.forward().z());
-        return project(rig.bind(h.group(),p.x,p.y,p.z),p);
+        return root.transform(deform(table,rig.bind(h.group(),p.x,p.y,p.z),p)).add(offset);
     }
 
     public Vector3d forward(int i) {
         var h=rig.head(i);
-        return root.transform(knots[h.group()][1].rotation.transform(new Vector3d(h.forward()))).normalize();
+        return forward(h,knots[h.group()],root);
+    }
+
+    private static Vector3d forward(StormRig.Mount h,Knot[] table,Quaterniond root) {
+        return root.transform(table[1].rotation.transform(new Vector3d(h.forward()))).normalize();
+    }
+
+    /** Prospective head kinematics. Not a StormFrame, so this cannot be used
+     * for clearance, surface contact, visibility or world-space hit tests. */
+    static final class Preview {
+        private final StormRig rig;
+        private final StormRig.Mount h;
+        private final Quaterniond root;
+        private final Vector3d offset;
+        private final Knot[] table;
+
+        Preview(StormRig rig,StormScore.Pose pose,int index) {
+            this.rig=rig;
+            h=rig.head(index);
+            root=StormRig.rotate(pose.yaw(),pose.pitch(),pose.roll());
+            offset=new Vector3d(pose.dx(),pose.dy(),pose.dz());
+            table=headKnots(h,pose.head(index));
+        }
+
+        Vector3dc offset() { return offset; }
+        Vector3d eye() { return StormFrame.eye(rig,h,table,root,offset); }
+        Vector3d forward() { return StormFrame.forward(h,table,root); }
+        Vector3d projectFace(Vector3d p) {
+            return root.transform(deform(table,new StormRig.Skin(h.group(),0,1),p)).add(offset);
+        }
     }
 
     public void palette(int group,float[] dest) {

@@ -30,6 +30,15 @@ record StormBody(double dx,double dy,double dz,double yaw,double pitch,double ro
                 limit(z+CZ+u*Math.sin(a)-w*Math.cos(a),186,215),yaw,pitch,roll);
     }
 
+    static final int LOCK_FIRST=49,LOCK_LAST=130;
+
+    // The eye follows a translating mount during the entire steady pull.
+    // This exact translation is shared by body animation and the inverse planner.
+    static StormBody steadyPull(double age,double hand) {
+        return new StormBody(4*hand+.72*wave(age,97,.2),-8+1.3*wave(age,127,1),
+                39+2.1*wave(age,149,2),0,0,0);
+    }
+
     static StormBody sample(double clock,Cue cue,double hand,double accent) {
         double t=clock-cue.start();
         var beat=StormRhythm.sample(clock,cue);
@@ -84,12 +93,13 @@ record StormBody(double dx,double dy,double dz,double yaw,double pitch,double ro
                 a-=side*.92*beat.wind(); b+=1.84*lift-.78*beat.notice()+1.13*haul;
                 r+=side*(.92*lift-1.42*haul);
                 var moving=pivot(x,y,z,a,b,r);
-                double steady=arc(t,19,49,130,161), free=1-steady;
+                double steady=arc(t,19,LOCK_FIRST,LOCK_LAST,161), free=1-steady;
+                var locked=steadyPull(t,hand);
                 // The reaction reaches the shoulders after the muzzle has cleared.
                 double recoil=cue.discharge()?arc(t,82,96,98,126):0;
-                return new StormBody(moving.dx*free+steady*(4*hand+.72*wave(t,97,.2)),
-                        moving.dy*free+steady*(-8+1.3*wave(t,127,1)),
-                        moving.dz*free+steady*(39+2.1*wave(t,149,2))-24*recoil,
+                return new StormBody(moving.dx*free+steady*locked.dx,
+                        moving.dy*free+steady*locked.dy,
+                        moving.dz*free+steady*locked.dz-24*recoil,
                         moving.yaw*free,moving.pitch*free,moving.roll*free);
             }
             case SWEEP -> {

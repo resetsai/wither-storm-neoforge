@@ -56,9 +56,7 @@ final class StormDraft implements StormPatrol.Order {
         if (head<0 || head>=3) return null;
         var plan=StormAim.plan(frame,head,target,time,seed);
         if (!plan.reachable()) return null;
-        var rig=frame.rig();
-        var aligned=rig.frame(StormScore.sample(time+94,StormAim.track(rig,time+94,plan.cue(),target)));
-        double range=aligned.eye(head).distance(target);
+        double range=StormAim.range(frame.rig(),plan.cue(),target);
         return range>=40 && range<=RANGE-RADIUS?plan.cue():null;
     }
 

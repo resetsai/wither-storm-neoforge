@@ -38,8 +38,11 @@ public final class StormDischarge {
             double pitch=Math.toDegrees(Math.atan2(d.y,Math.hypot(d.x,d.z))+Math.asin(down(head)/d.length()));
             if (Math.abs(yaw)>18 || Math.abs(pitch)>12) continue;
             var order=cue(head,time,seed^branch,yaw,pitch);
-            var proposed=rig.frame(StormScore.sample(time+RELEASE,order));
-            if (aligned(proposed,order,target)) return order;
+            var proposed=StormScore.sample(time+RELEASE,order);
+            if (proposed.clock()!=order.start()+RELEASE) continue;
+            var headView=new StormFrame.Preview(rig,proposed,head);
+            var muzzle=headView.projectFace(h.local(0,-down(head),DEPTH));
+            if (aligned(proposed.head(head),headView.forward(),muzzle,target)) return order;
         }
         return null;
     }
@@ -49,10 +52,12 @@ public final class StormDischarge {
         if (frame==null || frame.action()==null || order==null || !order.discharge()
                 || frame.action().clock()!=order.start()+RELEASE || target==null || !target.isFinite()) return false;
         int i=order.lead();
-        var state=frame.action().head(i);
+        return aligned(frame.action().head(i),frame.forward(i),mouth(frame,i),target);
+    }
+
+    private static boolean aligned(StormScore.Head state,Vector3d axis,Vector3dc muzzle,Vector3dc target) {
         if (state.gape()<.95 || state.power()<.99 || state.charge()!=0) return false;
-        var axis=frame.forward(i);
-        var d=new Vector3d(target).sub(mouth(frame,i));
+        var d=new Vector3d(target).sub(muzzle);
         double length=d.dot(axis);
         return length>=160 && length<=MAX && d.cross(axis).lengthSquared()<1.e-8;
     }

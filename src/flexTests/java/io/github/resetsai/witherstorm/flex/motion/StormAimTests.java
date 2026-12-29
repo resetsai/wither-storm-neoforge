@@ -171,6 +171,62 @@ public final class StormAimTests {
         System.out.printf("MOVING samples=%d miss=%.4g%n",n,max);
     }
 
+    private static void preview(StormRig rig) {
+        int views=0,roots=0;
+        var initial=rig.frame(sample(900,idle()));
+        for (int h=0;h<3;h++) {
+            var mount=rig.head(h);
+            for (int n=0;n<4;n++) {
+                var start=4312+n*577;
+                var pull=new Cue(Beat.PULL,start,h,0,0,-1,n==3?Long.MAX_VALUE:n);
+                int sign=h==1 ? ((n&1)==0?-1:1) : h-1;
+                for (int k=98;k<=260;k++) {
+                    var pose=sample(start+.5*k,pull);
+                    var root=StormBody.steadyPull(k*.5,sign);
+                    require(pose.dx()==root.dx() && pose.dy()==root.dy() && pose.dz()==root.dz()
+                            && pose.yaw()==0 && pose.pitch()==0 && pose.roll()==0,
+                            "A free or rotated pose entered the steady pull cache");
+                    roots++;
+                }
+                for (var beat:Beat.values()) for (double age:new double[]{.5,23.5,49,72,94.5,130,160}) {
+                    var cue=new Cue(beat,start,h,n%2==0?-16:14,7-n*4,n<2?-1:11+2*h,n*193L);
+                    var pose=sample(start+age,cue);
+                    var accepted=rig.frame(pose);
+                    var predicted=new StormFrame.Preview(rig,pose,h);
+                    require(predicted.eye().equals(accepted.eye(h)) && predicted.offset().equals(accepted.offset())
+                            && predicted.forward().equals(accepted.forward(h)), "Prospective eye drift");
+                    var at=mount.local(0,h==1?-100:-86,-46);
+                    require(predicted.projectFace(at).equals(StormDischarge.mouth(accepted,h)),"Prospective mouth drift");
+                    views++;
+                }
+            }
+            int[] counts=new int[4];
+            for (int z:new int[]{100,145,115,125,135,155,165,175,190,200,230,320,50,15,450})
+                for (int y:new int[]{0,-25,-45,-60,-70,-80,-90,-100,-110,35,-160}) {
+                    var target=mount.local(0,y,z).floor().add(.5,.5,.5);
+                    var pull=StormAim.plan(initial,h,target,900,19);
+                    var shot=StormDischarge.plan(rig,h,target,900,19);
+                    int mask=0;
+                    if (pull.reachable()) {
+                        double d=StormAim.range(rig,pull.cue(),target);
+                        var live=rig.frame(sample(994,StormAim.track(rig,994,pull.cue(),target)));
+                        require(d==live.eye(h).distance(target),"Inconsistent pull reach");
+                        if (d>=40 && d<=168) mask|=1;
+                    }
+                    if (shot!=null) {
+                        require(StormDischarge.aligned(rig.frame(sample(972,shot)),shot,target),
+                                "Preview admitted a misaligned discharge");
+                        require(Double.isNaN(StormAim.range(rig,shot,target)),"Discharge reused as a pull");
+                        mask|=2;
+                    }
+                    counts[mask]++;
+                }
+            int[][] prior={{69,40,43,13},{73,39,42,11},{68,39,44,14}};
+            require(java.util.Arrays.equals(counts,prior[h]),"Changed the reach envelope of head "+h);
+        }
+        System.out.printf("AIM_PREVIEW heads=%d offsets=%d targets=495 shared=38%n",views,roots);
+    }
+
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         var rig=new StormRig(StormDesign.from(Path.of(args[0])));
@@ -179,5 +235,6 @@ public final class StormAimTests {
         selection(rig);
         surface(rig);
         moving(rig);
+        preview(rig);
     }
 }

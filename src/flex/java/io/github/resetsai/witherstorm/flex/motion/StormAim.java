@@ -10,7 +10,14 @@ public final class StormAim {
     private StormAim() {}
 
     private static final double YAW=18, PITCH=12;
-    private static final int FIRST=49,LAST=130,REFERENCE=94;
+    private static final int FIRST=StormBody.LOCK_FIRST,LAST=StormBody.LOCK_LAST,REFERENCE=94;
+    private static final StormBody[] LEFT=offsets(-1),RIGHT=offsets(1);
+
+    private static StormBody[] offsets(int direction) {
+        var offsets=new StormBody[2*(LAST-FIRST)+1];
+        for (int k=0;k<offsets.length;k++) offsets[k]=StormBody.steadyPull(FIRST+.5*k,direction);
+        return offsets;
+    }
     private static final String INVALID="目标坐标或时间无效", BEHIND="目标位于头部基座后方";
     private static final String CLOSE="目标过近或位于眼面以内", SIDE="牵引期间目标超出偏航范围";
     private static final String HEIGHT="牵引期间目标超出俯仰范围", CROSS="目标太近，中央头会在蓄力中途换侧";
@@ -105,11 +112,17 @@ public final class StormAim {
     // In the steady interval the body has no rotational drift. Its translation speed is
     // bounded by 0.13 model units/tick. A half-tick sample has at most 0.033 units of slack.
     private static Plan inspect(StormRig rig,int i,Vector3dc target,double start,long seed) {
-        var probe=new Cue(Beat.PULL,0,i,0,0,-1,seed);
+        // Only a zero-yaw planning probe, never the accepted firing cue. In this
+        // interval the locked root has no rotation or discharge recoil. Cache
+        // translations, not visibility, rig contents, or the result for a target.
+        var offsets=(i==1?(seed&1)==0:i==0)?LEFT:RIGHT;
+        var local=new Vector3d();
+        var mount=rig.head(i);
         double lowY=YAW,highY=-YAW,lowP=PITCH,highP=-PITCH;
         final double pad=.033;
         for (int k=2*FIRST;k<=2*LAST;k++) {
-            var a=solve(rig,sample(k*.5,probe),i,target,pad);
+            var shift=offsets[k-2*FIRST];
+            var a=inverse(mount,local.set(target).sub(shift.dx(),shift.dy(),shift.dz()),pad);
             if (!a.reachable()) return denied(i,a.reason());
             if (i==1) {
                 double margin=Math.toDegrees(Math.asin(pad/((a.range()+184)*Math.cos(Math.toRadians(a.pitch())))));
@@ -123,19 +136,29 @@ public final class StormAim {
         var cue=new Cue(Beat.PULL,start,i,(lowY+highY)*.5,(lowP+highP)*.5,-1,seed);
         // Measure the real aperture at one fully charged frame. A fixed cue keeps the same
         // physical axis and emitter offset at all the other power samples.
-        var reference=rig.frame(sample(start+REFERENCE,cue));
-        var delta=new Vector3d(target).sub(reference.eye(i)).add(reference.offset());
-        var axis=reference.forward(i);
+        var reference=new StormFrame.Preview(rig,sample(start+REFERENCE,cue),i);
+        var delta=new Vector3d(target).sub(reference.eye()).add(reference.offset());
+        var axis=reference.forward();
         double miss=0;
         var d=new Vector3d();
         for (int k=136;k<=256;k++) {
-            var p=sample(k*.5,probe);
+            var p=offsets[k-2*FIRST];
             d.set(delta).sub(p.dx(),p.dy(),p.dz());
             if (d.dot(axis)<=pad) return denied(i,CLOSE);
             miss=Math.max(miss,d.cross(axis).length());
         }
         if (!Double.isFinite(miss)) return denied(i,INVALID);
         return new Plan(i,cue,miss+pad,"");
+    }
+
+    /** Estimate only. The accepted full-body pose and a live world ray still
+     * decide whether the target and each nearby body can actually be pulled. */
+    public static double range(StormRig rig,Cue cue,Vector3dc target) {
+        if (cue==null || cue.beat()!=Beat.PULL || cue.discharge() || target==null || !target.isFinite())
+            return Double.NaN;
+        double tick=cue.start()+REFERENCE;
+        var view=new StormFrame.Preview(rig,sample(tick,track(rig,tick,cue,target)),cue.lead());
+        return view.eye().distance(target);
     }
 
     private static double ease(double u) {
