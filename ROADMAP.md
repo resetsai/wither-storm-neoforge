@@ -13,7 +13,7 @@
 | M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/flex-exact-renderer.md)、[运动牙面](docs/flex-storm-ride.md)、[第 2 臂](docs/flex-storm-nearby.md) | [图形 #4](https://github.com/resetsai/wither-storm-neoforge/issues/4) 继续优化剔除与包内光影。[主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行 |
 | M5 兼容与发布 | [工程臂综合验收](docs/flex.md#m2-综合验收)、[双客户端开箱](docs/flex-pair-results.txt)、[独立服重开](docs/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
 
-里程碑表达依赖和验收顺序，不预设发布日期。勾选代表该条注明范围内的证据已入库。部分完成的条目保留空框，并在条目下记录已做和未做的部分。每次接手先核对所在分支和实际代码。选择第一个依赖已满足、未被其他人认领的条目。若任务来自更具体的 Issue，优先按其范围工作。
+里程碑表达依赖和验收顺序，不预设发布日期。勾选代表该条注明范围内的证据已入库。部分完成的条目保留空框，并在条目下记录已做和未做的部分。开发线是单分支 `main`。每项工作从 `main` 开短命功能分支，用 PR 合入 `main`，合并后删除功能分支。每次接手先核对所在分支和实际代码。选择第一个依赖已满足、未被其他人认领的条目。若任务来自更具体的 Issue，优先按其范围工作。
 
 ## M0 · 保留可复现的对照
 

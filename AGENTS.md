@@ -8,7 +8,7 @@
 2. 读 [README](README.md) 确认可玩范围，读 [ROADMAP](ROADMAP.md) 顶部确定当前任务。按 Issue 或用户要求限定工作范围。没有另行指定时，接手路线图中首个符合依赖的未完成项。
 3. 读[架构](docs/architecture.md)、[决策 002](docs/decisions/0002-unified-volume.md)和[实验记录](docs/architecture-probes.md)，找到对应实现与失败对照。旧版双 Plot 和跨段端口仅作比较。遇到旧说明冲突时按当前决策开发。
 4. 先写可复现的失败条件或对照，再修改代码。保留一个可独立验证的提交范围。不要把已有开发实验表述成玩家功能。
-5. 质量细节、主人偏好、代码与测试风格、任务模板和审查清单见[质量手册](docs/process/codex-quality-playbook.md)、[任务提示模板](docs/process/task-prompt-template.md)和[审查清单](docs/process/review-checklist.md)。开发线是 `feat/flexible-volume`，当前进度以该分支为准。主人用口语纠正时，先抽出约束；被否定或撤回的方案立即停用。
+5. 质量细节、主人偏好、代码与测试风格、任务模板和审查清单见[质量手册](docs/process/codex-quality-playbook.md)、[任务提示模板](docs/process/task-prompt-template.md)和[审查清单](docs/process/review-checklist.md)。开发线是单分支 `main`，当前进度以 `main` 为准。每项工作从 `main` 开短命功能分支，用 PR 合入 `main`，合并后删除功能分支。主人用口语纠正时，先抽出约束；被否定或撤回的方案立即停用。
 6. 再读[接手清单](docs/process/takeover-inventory.md)、[会话交接协议](docs/process/session-handover.md)和[最近一次交接](docs/process/handover-latest.md)。交接笔记与当前 git 不一致时，以 git 为准并先停。
 
 ## 质量硬规则
@@ -90,6 +90,6 @@ python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-*.jar
 
 - 若涉及自定义维度，复现[单人集成服务器试验](docs/architecture-probes.md)。GameTest 中的测试末地与正式自定义维度有区别。不得把专用服、集成服、真实客户端和离线脚本的结果拼成一次端到端验收。
 - 触及玩家或机器的改动，至少报告静止与运动、正例与反例、重载前后的差异。涉及跨维度库存时核对总量。游戏证据附版本、命令、观测点和失败条件。做不到的项要写清范围。
-- 在用户授权的开发分支下，按可独立回退的工作单元验证、提交并及时普通推送，无需等待所有场次。明确列出本次文件，尽快在关联 Issue 或 PR 记录证据、剩余限制和 CI 状态。拒绝推送先核对远端与本地，不强制覆盖。开发分支权限不含合并主线。
+- 在短命功能分支上，按可独立回退的工作单元验证、提交并及时普通推送，无需等待所有场次。明确列出本次文件，尽快在关联 Issue 或 PR 记录证据、剩余限制和 CI 状态。拒绝推送先核对远端与本地，不强制覆盖。功能分支通过指向 `main` 的 PR 合入；合并后删除该功能分支。不要直接向 `main` 堆提交，也不要 force-push `main`。
 - 在 PR 或交接中写明路线图编号、改动、运行结果、未验证项、回退方式及下一项。满足验收再勾选 [ROADMAP](ROADMAP.md) 并更新顶部。改变可玩范围时更新 README，重大设计变化追加带编号的决策记录。
 - 不提交测试世界、完整私人日志、凭据、缓存、第三方 JAR 或个人仓库清单。

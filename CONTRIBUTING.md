@@ -6,12 +6,12 @@
 
 使用 JDK 21、Git 和仓库内的 Gradle Wrapper。静态几何验证使用 Python 3.10 或更高版本，无第三方依赖。首次构建需要联网下载 Minecraft、NeoForge 和 Sable 等依赖。具体版本见 [gradle.properties](gradle.properties) 及 [Sable 锁定脚本](gradle/sable-lab.gradle)。Windows 将 `./gradlew` 换为 `.\gradlew.bat`。
 
-当前主线在 `feat/flexible-volume`。从[整模快速试玩](README.md#快速试玩)开始，使用 `./gradlew -Pflex build` 和 `./gradlew -Pflex runClient`。产物在 `build/flex/libs/`。无 `-Pflex` 的常规构建保留 0.3.0 双 Plot 试验台，产物在 `build/blocks/libs/`。不要把实验版或开发存档当作常规发行包。
+当前主线在单分支 `main`。每项工作从 `main` 开短命功能分支，用 PR 合入 `main`，合并后删除功能分支。从[整模快速试玩](README.md#快速试玩)开始，使用 `./gradlew -Pflex build` 和 `./gradlew -Pflex runClient`。产物在 `build/flex/libs/`。无 `-Pflex` 的常规构建保留 0.3.0 双 Plot 试验台，产物在 `build/blocks/libs/`。不要把实验版或开发存档当作常规发行包。
 
 ## 从 Issue 到 Pull Request
 
 1. 查看现有 Issue 和 PR，确定复现步骤、受影响的版本、路线图编号以及验收范围。使用[故障表单](.github/ISSUE_TEMPLATE/bug_report.yml)或[提案表单](.github/ISSUE_TEMPLATE/feature.yml)。尚未立项的建议可以先说明场景。
-2. 从当前开发基线创建主题分支，例如 `git switch -c feat/m1-1-grid-lifecycle`。一次处理一个可验证问题。保留修复前的失败例和修复后应继续被拒绝的反例。
+2. 从 `main` 创建短命主题分支，例如 `git switch -c feat/m1-1-grid-lifecycle`。一次处理一个可验证问题。保留修复前的失败例和修复后应继续被拒绝的反例。PR 指向 `main`，合并后删除该主题分支。
 3. 按下表运行相关检查。先在独立世界复现。涉及存档格式时给出迁移步骤、备份和回退方法。
 4. 使用[PR 模板](.github/pull_request_template.md)列出关联项、改动、证据与剩余风险。仅在满足整个条目的验收条件时勾选路线图。改变长期设计时在 [docs/decisions](docs/decisions) 记录原因、被替代方案、验证办法和后果，更新链接。
 

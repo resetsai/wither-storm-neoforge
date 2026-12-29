@@ -14,7 +14,7 @@
 - 玩家或开发者能观察到的变化：成功修补后伤口被真实材料填上，仓库少一份，落格外观符合决策 004
 
 ## 基线
-- 开发分支：feat/flexible-volume
+- 开发分支：main
 - 起始提交：接手时的 HEAD
 - 先核对：git status --short --branch；git log -5 --oneline；git remote -v
 - 必读：README.md 可玩范围；ROADMAP.md 顶部；AGENTS.md；docs/process/codex-quality-playbook.md；docs/process/takeover-inventory.md；docs/decisions/0003-wound-lining.md；docs/decisions/0004-assimilation.md；docs/flex-tissue-repair.md

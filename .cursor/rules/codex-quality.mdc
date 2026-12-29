@@ -9,7 +9,7 @@ alwaysApply: true
 
 ## 接手
 
-- 开发线是 `feat/flexible-volume`，当前进度以该分支为准。
+- 开发线是单分支 `main`，当前进度以 `main` 为准。每项工作用短命功能分支，经 PR 合入 `main`，合并后删除功能分支。
 - 先跑 `git status --short --branch`、`git log -3 --oneline`、`git remote -v`。
 - 再读 `README.md`、`ROADMAP.md` 顶部、相关决策和实验记录。
 - 一次只做任务写明的一件可回退的事。
@@ -41,5 +41,5 @@ alwaysApply: true
 - 提交说明或截图超出证据。
 - 不记录失败的 GameTest。
 - 留下会删除展示存档的脚本。
-- force-push `feat/flexible-volume`。
+- force-push `main`。
 - 把已回滚的路径当成当前文件去“修复”。

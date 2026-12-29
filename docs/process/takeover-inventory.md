@@ -2,7 +2,7 @@
 
 本文列出 Codex 留下的子系统、不变量、守护测试，以及未经决策记录不得改动的规则。新会话先读 [AGENTS.md](../../AGENTS.md) 和本文，再改代码。机械检查见 `python3 -B tools/check_takeover.py` 与 `python3 -B tools/check_gametest_baseline.py`。
 
-当前开发线是 `feat/flexible-volume`。玩法基线是 `ba06b9e` 的文件树，经 `6af489d` 前向恢复。
+当前开发线是单分支 `main`。每项工作用短命功能分支，经 PR 合入 `main`，合并后删除功能分支。玩法基线曾是 `ba06b9e` 的文件树，经 `6af489d` 前向恢复。
 
 ## 决策记录
 
