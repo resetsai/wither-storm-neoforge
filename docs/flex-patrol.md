@@ -8,6 +8,7 @@
 | 三头轮流观察同一区域，仍只允许一个动作 | `/flex storm patrol start -1 122 270 1340` |
 | 仅首个合格活体可受一次试验伤害，限隔离世界 | `/flex storm patrol mark 1 122 270 1340` |
 | [按名单在近处授权一束牵引](flex-patrol-pull.md)，限 400 刻 | `/flex storm patrol pull 1 70 290 1300` |
+| [联合巡视](flex-patrol-engage.md)，牵引或一次单体实射，限 400 刻 | `/flex storm patrol engage 1 86 279 1341` |
 | 查看扫描、锁定、撤销计数和剩余时间 | `/flex storm patrol status` |
 | 立即取消巡视和未结算的本轮请求 | `/flex storm patrol stop` |
 

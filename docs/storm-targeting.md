@@ -49,6 +49,8 @@
 
 [近场牵引巡视](flex-patrol-pull.md)沿用同一套主动目标名单，但要验证眼睛在该距离是否够得着。名单控制锁定。周围没有被锁定的实体仍要独立核实保护、距离、遮挡和实际受力，配对者仍受保护。
 
+在[联合巡视](flex-patrol-engage.md)中，刚挣脱的合格活体、近期真正造成伤害的合格活体优先尝试口射。发射声会影响关注顺序，不能单独改变射击优先级。两个动作的可达范围和生效权限各自验证。
+
 - **发现。** 1.21.1 中 `ServerLevel.gameEvent` 在 `GameEventDispatcher.post` 之前经过 NeoForge 的 `VanillaGameEvent`。后者可取消，来源可能为空。在服务端观察事件，遵守[事件取消与优先级](https://docs.neoforged.net/docs/1.21.1/concepts/events/)，不改变其他监听者的结果。全局回调不能赋予风暴全图听力。
 - **归属。** 原版 `Projectile.tick` 的发射事件可带发射者，`Projectile.onHit` 的落点事件可带弹体本身。`LivingEntity` 的受伤事件可能只指向受害者。要分别复核来源、所属世界和目标资格。不能因受保护对象制造了动静，就发起报复性追击。
 - **分工。** 用[头部反解](flex-storm-aim.md)与[臂部控制](flex-arm-director.md)评估角度、净空和先后顺序。某一头跟踪出口时，另一头可以瞄准外露的墙，其他部位继续当前工作。共享目标不等于共享同一个落点。保留[攻击范围重叠](decisions/0008-motion-and-reach.md)，通过调整时机和方向避开邻头、同伴臂和自己的躯干。
