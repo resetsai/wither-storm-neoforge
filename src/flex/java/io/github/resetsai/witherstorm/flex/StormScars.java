@@ -203,63 +203,6 @@ public final class StormScars {
                 revision,holes.size(),count,pending.size());
     }
 
-    record Candidate(BlockPos pos,BlockState authored) {}
-
-    private static boolean hasExposedSupport(ServerLevel body,BlockPos pos) {
-        for (var dir : net.minecraft.core.Direction.values()) {
-            var next = pos.relative(dir);
-            var chunk = body.getChunkSource().getChunkNow(next.getX()>>4,next.getZ()>>4);
-            if (chunk == null) continue;
-            var state = chunk.getBlockState(next);
-            if (state.isAir() || state.is(Blocks.GLASS) || !state.getFluidState().isEmpty()
-                    || chunk.getBlockEntities().containsKey(next)) continue;
-            if (state.isCollisionShapeFullBlock(body,next)) return true;
-        }
-        return false;
-    }
-
-    /** Find one deterministic exposed authored scar inside already-loaded chunks. Never forces loads. */
-    static Candidate findRepairable(ServerLevel body) {
-        var cache = active;
-        if (cache == null || cache.level != body || cache.base == null || cache.palette == null) return null;
-        if (cache.snapshot.length == 0) return null;
-        for (long key : cache.snapshot) {
-            var pos = BlockPos.of(key);
-            var chunk = body.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
-            if (chunk == null || !chunk.getBlockState(pos).is(Blocks.AIR)
-                    || chunk.getBlockEntities().containsKey(pos)) continue;
-            var canonical = cache.base.window(Section.at(pos.getX(),pos.getY(),pos.getZ()).bounds());
-            var authored = cache.palette[canonical.stateAt(pos.getX(),pos.getY(),pos.getZ())];
-            if (authored.isAir() || authored.is(Blocks.GLASS) || authored.hasBlockEntity()) continue;
-            if (!hasExposedSupport(body,pos)) continue;
-            if (!body.getEntities((net.minecraft.world.entity.Entity)null,new net.minecraft.world.phys.AABB(pos),e -> !e.isSpectator()).isEmpty()) continue;
-            return new Candidate(pos.immutable(),authored);
-        }
-        return null;
-    }
-
-    /** Place the real collected block into the verified scar, never conjuring authored material. */
-    static boolean applyRepair(ServerLevel body,Candidate target,BlockState material) {
-        if (body == null || target == null || material == null || body.noSave
-                || body.dimension() != StormGenerator.KEY || !BeamExcavation.natural(material)) return false;
-        var pos = target.pos();
-        var chunk = body.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
-        if (chunk == null || !chunk.getBlockState(pos).is(Blocks.AIR)
-                || chunk.getBlockEntities().containsKey(pos)
-                || !hasExposedSupport(body,pos)
-                || !body.getEntities((net.minecraft.world.entity.Entity)null,new net.minecraft.world.phys.AABB(pos),e -> !e.isSpectator()).isEmpty())
-            return false;
-        boolean ok = body.setBlock(pos,material,net.minecraft.world.level.block.Block.UPDATE_ALL);
-        if (ok && body.getBlockState(pos) == material) {
-            var cache = active;
-            if (cache != null && cache.level == body) {
-                cache.enqueue(Section.at(pos.getX(),pos.getY(),pos.getZ()));
-            }
-            return true;
-        }
-        return false;
-    }
-
     static void publish(ServerPlayer player,StormPacket stage,boolean initial) {
         StormEyeLedger.publish(player,stage,initial);
         var cache=active;

@@ -711,15 +711,6 @@ final class StormStage extends SavedData {
                         BlockPosArgument.getBlockPos(c,"origin"),getInteger(c,"divisor"),"show",null,0,0,0,-1)))));
         for (String cmd:new String[]{"bind","stop","demo","status","measure"})
             root.then(literal(cmd).executes(c->run(c.getSource(),null,0,cmd,null,0,0,0,-1)));
-        root.then(literal("repair").executes(c->{
-            try {
-                var owner=operator(c.getSource());
-                var world=owner.serverLevel();
-                String msg=select(world,null).work().repair(world);
-                c.getSource().sendSuccess(()->Component.literal(msg),false);
-                return 1;
-            } catch (IllegalStateException e) { return fail(c.getSource(),e); }
-        }));
         for (var b:Beat.values()) {
             var name=b.name().toLowerCase(Locale.ROOT);
             var beat=literal(name).executes(c->run(c.getSource(),null,0,name,b,1,7,-9,b==Beat.HURT?3:-1));

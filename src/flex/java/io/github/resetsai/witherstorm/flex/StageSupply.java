@@ -45,7 +45,7 @@ final class StageSupply {
     private ServerLevel world;
     private StageSupplyFile file;
     private boolean busy,failed;
-    private long clock,placed,repaired,lastTick=Long.MIN_VALUE;
+    private long clock,placed,lastTick=Long.MIN_VALUE;
     private Vec3 center;
     private double radius;
 
@@ -70,14 +70,11 @@ final class StageSupply {
     long time() { return clock; }
     long stored() { return reserve.size(); }
     long placed() { return placed; }
-    long repaired() { return repaired; }
     int credited() { return ids.size(); }
     CarryRack.Parcel carrying(UUID player) { return failed ? null : hands.get(player); }
     String status() {
-        String base = failed ? "整模物料暂停核账" : "实收 "+credited()+" 格 · 环流 "+flights.size()
-                +" 格 · 手持 "+hands.size()+" 格 · 放回 "+placed+" 格"
-                +(repaired>0 ? " · 修复 "+repaired+" 格" : "")+" · "+reserve.status();
-        return base;
+        return failed ? "整模物料暂停核账" : "实收 "+credited()+" 格 · 环流 "+flights.size()
+                +" 格 · 手持 "+hands.size()+" 格 · 放回 "+placed+" 格 · "+reserve.status();
     }
 
     List<FlowPath.Unit> units() {
@@ -87,8 +84,8 @@ final class StageSupply {
     }
 
     private void balance() {
-        require(clock>=0 && placed>=0 && repaired>=0 && placed+repaired<=ids.size() && reserve.packed()==0
-                && reserve.size()==(long)ids.size()-flights.size()-hands.size()-placed-repaired,
+        require(clock>=0 && placed>=0 && placed<=ids.size() && reserve.packed()==0
+                && reserve.size()==(long)ids.size()-flights.size()-hands.size()-placed,
                 "整模物料归属或数量不符");
     }
 
@@ -99,7 +96,6 @@ final class StageSupply {
         tag.putUUID("Stage",stage);
         tag.putLong("Clock",clock);
         tag.putLong("Placed",placed);
-        if (repaired>0) tag.putLong("Repaired",repaired);
         tag.put("Spent",ids.save());
         tag.put("Reserve",reserve.save());
         tag.put("Carried",hands.save());
@@ -114,7 +110,6 @@ final class StageSupply {
         ids.load(file,tag.getCompound("Spent"));
         clock=tag.getLong("Clock");
         placed=tag.getLong("Placed");
-        repaired=tag.getLong("Repaired");
         reserve=StormReserve.read(tag.getCompound("Reserve"),stage);
         hands=CarryRack.read(tag);
         var held=tag.getList("Carried",Tag.TAG_COMPOUND);
@@ -271,31 +266,5 @@ final class StageSupply {
                 persist();
             });
         } finally { busy=false; }
-    }
-
-    /** Spend one real collected natural block from reserve to heal one exposed authored scar. */
-    boolean repairScar(ServerLevel body) {
-        if (world == null || failed || busy || world.noSave || body == null || body.noSave
-                || body.dimension() != StormGenerator.KEY) return false;
-        load(world);
-        var material = reserve.peekNatural();
-        if (material == null) return false;
-        var target = StormScars.findRepairable(body);
-        if (target == null) return false;
-        busy = true;
-        try {
-            if (!StormScars.applyRepair(body, target, material)) return false;
-            failed = true;
-            reserve.take(material);
-            repaired++;
-            persist();
-            com.mojang.logging.LogUtils.getLogger().info(
-                    "STORM_SCAR_REPAIR pos={} material={} authored={} repaired={} stored={}",
-                    target.pos().toShortString(), material.getBlock(), target.authored().getBlock(),
-                    repaired, reserve.size());
-            return true;
-        } finally {
-            busy = false;
-        }
     }
 }

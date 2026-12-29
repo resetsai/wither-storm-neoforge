@@ -42,7 +42,6 @@ jobs:
           python3 -B tools/check_storm_pull.py --negatives docs/flex-patrol-pull-results.txt docs/flex-patrol-pull-controls-results.txt
           python3 -B tools/check_storm_engage.py --negatives docs/flex-patrol-engage-results.txt docs/flex-patrol-engage-early-results.txt --sides docs/flex-patrol-sides-results.txt --escaped docs/flex-patrol-escape-results.txt --order docs/flex-patrol-order-before-results.txt docs/flex-patrol-order-results.txt
           python3 -B tools/check_storm_lead.py --negatives docs/flex-patrol-lead-before-results.txt docs/flex-patrol-lead-results.txt
-          python3 -B tools/check_tissue_lining.py --negatives docs/flex-tissue-lining-results.txt
           python3 -B tools/check_height_probe.py docs/flex-height-results.txt
           python3 -B tools/check_flex_column.py docs/flex-column-results.txt
           python3 -B tools/check_flex_column.py --stream docs/flex-column-stream-results.txt

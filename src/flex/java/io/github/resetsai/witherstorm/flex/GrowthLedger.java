@@ -38,7 +38,7 @@ final class GrowthLedger {
     final TissueBook tissue = new TissueBook();
     private boolean initial = true;
     private StormReserve stock = new StormReserve();
-    private boolean toStock, toRepair;
+    private boolean toStock;
 
     StormReserve stock() { return stock; }
     private final Set<BlockPos> grown = new HashSet<>();
@@ -153,12 +153,7 @@ final class GrowthLedger {
     }
 
     Flight beginFlight(VolumeAccess ctx, BlockPos source, boolean store,Consumer<BlockPos> check) {
-        transfer(ctx,source,true,java.util.Objects.requireNonNull(check),store,false);
-        return airborne;
-    }
-
-    Flight beginRepairFlight(VolumeAccess ctx, BlockPos source, Consumer<BlockPos> check) {
-        transfer(ctx,source,true,java.util.Objects.requireNonNull(check),false,true);
+        transfer(ctx,source,true,java.util.Objects.requireNonNull(check),store);
         return airborne;
     }
 
@@ -217,61 +212,31 @@ final class GrowthLedger {
         }
     }
 
-    private BlockPos repairSite(VolumeAccess ctx, BlockPos source) {
-        var rig = ctx.rig();
-        var origin = net.minecraft.world.phys.Vec3.atCenterOf(source);
-        var target = tissue.wounds().stream()
-                .filter(p -> front(rig,p).reason() == WoundFront.Reason.READY)
-                .min(java.util.Comparator.<BlockPos>comparingDouble(p -> ctx.center(p).distanceToSqr(origin))
-                        .thenComparing(BlockPos::compareTo)).orElse(null);
-        require(target != null, "没有可用的裸露修复面");
-        return target;
-    }
-
-    private boolean repairCandidate(VolumeAccess ctx, BlockPos local) {
-        var rig = ctx.rig();
-        var cells = rig.projected().cells;
-        if (!rig.contains(local) || front(rig,local).reason() != WoundFront.Reason.READY
-                || GrowthRules.current(ctx) != cells || !TissueRepair.safeStroke(cells,local)) return false;
-        return GrowthRules.clear(ctx,local)
-                && CoatSite.clearOfWorldPistons(ctx,rig.projected().bounds(local));
-    }
-
-    private boolean validTarget(VolumeAccess ctx, BlockPos local, boolean repair) {
-        return repair ? repairCandidate(ctx,local) : GrowthRules.candidate(ctx,local,reserved,grown);
-    }
-
     private String transfer(VolumeAccess ctx, BlockPos source, boolean coat, Consumer<BlockPos> flight) {
-        return transfer(ctx,source,coat,flight,false,false);
+        return transfer(ctx,source,coat,flight,false);
     }
 
-    private String transfer(VolumeAccess ctx, BlockPos source, boolean coat, Consumer<BlockPos> flight,boolean store,boolean repair) {
+    private String transfer(VolumeAccess ctx, BlockPos source, boolean coat, Consumer<BlockPos> flight,boolean store) {
         require(!busy && !pending(), "已有未结转移，请先恢复");
-        require(!(store && repair), "入仓和修复不能同时指定");
         busy = true;
         try {
             GrowthRules.sourceAccess(ctx,source);
             var material = ctx.world().getBlockState(source).getBlock();
             var sourceBox = ctx.world().getBlockEntity(source);
             var selected = flight == null ? BlockCargo.legacy(material) : BlockCargo.capture(ctx.world(),source);
-            require(!repair || BeamExcavation.natural(selected.state()), "伤口修复仅接受天然实心材料");
             GrowthRules.source(ctx,source,selected,flight != null);
             BlockPos local;
-            if (repair) {
-                local = repairSite(ctx,source);
-                require(repairCandidate(ctx,local), "最近修复面 " + local.toShortString() + " 被占用、遮挡或受限");
-            } else if (coat) {
+            if (coat) {
                 var site = CoatSite.nearest(ctx,grown);
                 local = site.target();
                 String reason = site.conflict(ctx,reserved,grown);
                 if (reason != null) throw new IllegalStateException("最近的外表面 " + local.toShortString() + " · " + reason);
             } else local = next(ctx);
-            require(ctx.permits(local,VolumeActionEvent.Operation.ABSORB)
-                    && (!repair || ctx.permits(local,VolumeActionEvent.Operation.PLACE)), "目标禁止吸附");
+            require(ctx.permits(local,VolumeActionEvent.Operation.ABSORB), "目标禁止吸附");
             require(!NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(ctx.world(),source,
                     selected.state(),ctx.player())).isCanceled(), "来源拒绝移除");
             GrowthRules.source(ctx,source,selected,flight != null);
-            require(validTarget(ctx,local,repair), repair ? "修复位置或玻璃遮挡已变化" : "附着位置已变化");
+            require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
             if (flight != null) flight.accept(local);
             require(ctx.world().hasChunkAt(source) && ctx.world().getBlockEntity(source)==sourceBox,
                     "来源容器已替换，停止吸附");
@@ -279,10 +244,9 @@ final class GrowthLedger {
                     source.immutable(),local,material);
             cargo = selected;
             toStock = store;
-            toRepair = repair;
             record(ctx, Stage.PREPARED);
             GrowthRules.source(ctx,source,selected,flight != null);
-            require(validTarget(ctx,local,repair), repair ? "修复位置或玻璃遮挡已变化" : "附着位置已变化");
+            require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
             if (flight != null) flight.accept(local);
             require(ctx.world().hasChunkAt(source) && ctx.world().getBlockEntity(source)==sourceBox,
                     "来源容器已替换，停止吸附");
@@ -308,23 +272,21 @@ final class GrowthLedger {
 
     private void verify(VolumeAccess ctx) {
         GrowthRules.sourceAccess(ctx,op.source);
-        boolean slotOk = toRepair ? ctx.rig().contains(op.target) : GrowthRules.slot(ctx.rig(),op.target);
         require(op.owner.equals(ctx.player().getUUID()) && op.rig.equals(ctx.rig().id())
-                && slotOk && ctx.grid().isPositionEntityTicking(ctx.address(op.target)),
+                && GrowthRules.slot(ctx.rig(),op.target) && ctx.grid().isPositionEntityTicking(ctx.address(op.target)),
                 "操作员、结构或目标区域不可用");
     }
 
     private void canInstall(VolumeAccess ctx) {
         verify(ctx);
-        require(ctx.world().isEmptyBlock(op.source) && validTarget(ctx,op.target,toRepair),
+        require(ctx.world().isEmptyBlock(op.source) && GrowthRules.candidate(ctx,op.target,reserved,grown),
                 "来源、目标或支撑已变化，材料仍在暂存");
         cargo.destination(ctx.grid(),ctx.address(op.target));
     }
 
     private String install(VolumeAccess ctx, Runnable check) {
         canInstall(ctx);
-        require(ctx.permits(op.target,VolumeActionEvent.Operation.ABSORB)
-                && (!toRepair || ctx.permits(op.target,VolumeActionEvent.Operation.PLACE)), "权限已变化，材料仍在暂存");
+        require(ctx.permits(op.target,VolumeActionEvent.Operation.ABSORB), "权限已变化，材料仍在暂存");
         canInstall(ctx);
         if (check != null) check.run();
         if (toStock) {
@@ -372,8 +334,7 @@ final class GrowthLedger {
     }
 
     private void unclaimed(VolumeAccess ctx) {
-        boolean claimed = toRepair ? !tissue.damaged(op.target) : grown.contains(op.target);
-        require(!claimed && !ctx.grid().getBlockState(ctx.address(op.target)).is(op.material),
+        require(!grown.contains(op.target) && !ctx.grid().getBlockState(ctx.address(op.target)).is(op.material),
                 "目标已有同种材料或交付记录，暂停核账");
     }
 
@@ -401,9 +362,8 @@ final class GrowthLedger {
             // After a refund intent the source might already have been mined. Never place it again.
             if (stage == Stage.REFUNDING) return refunded(ctx);
             // The target may have been placed and subsequently mined. Never replay a write here.
-            boolean protectedTarget = toRepair ? permanent.contains(op.target) : reserved.contains(op.target);
             require(ctx.world().isEmptyBlock(op.source) && cargo.matches(ctx.grid(),at)
-                    && !protectedTarget, "目标交付状态不明确，暂停核账");
+                    && !reserved.contains(op.target), "目标交付状态不明确，暂停核账");
             return finish(ctx);
         } finally {
             busy = false;
@@ -437,7 +397,6 @@ final class GrowthLedger {
             cargo = null;
             receipt = null;
             toStock = false;
-            toRepair = false;
         }
         ctx.rig().setDirty();
         checkpoint.persist(ctx,this);
@@ -466,7 +425,6 @@ final class GrowthLedger {
         tag.putString("Stage",stage.name());
         if (stock.size()!=0) tag.put("Stock",stock.save());
         if (toStock) tag.putBoolean("ToStock",true);
-        if (toRepair) tag.putBoolean("ToRepair",true);
         if (!rack.isEmpty()) tag.put("Carried",rack.save());
         // Missing Permanent means "all old reservations are permanent". Preserve the exact
         // legacy ledger until the two sets differ, including an explicitly empty subset.
@@ -495,8 +453,6 @@ final class GrowthLedger {
                 : new StormReserve();
         rack = CarryRack.read(tag);
         toStock = tag.getBoolean("ToStock");
-        toRepair = tag.getBoolean("ToRepair");
-        require(!(toStock && toRepair),"台账模式冲突");
         if (tag.isEmpty()) return;
         java.util.function.Predicate<BlockPos> inside = rig==null ? p -> Workshop.contains(p,true) : rig::contains;
         tissue.read(tag.getCompound("Tissue"),inside);
@@ -516,7 +472,6 @@ final class GrowthLedger {
         for (long p : tag.getLongArray("Grown")) grown.add(BlockPos.of(p));
         stage = Stage.valueOf(tag.getString("Stage"));
         require(!toStock || stage==Stage.HELD || stage==Stage.PREPARED || stage==Stage.REFUNDING,"入仓凭据阶段错误");
-        require(!toRepair || stage==Stage.HELD || stage==Stage.PREPARED || stage==Stage.INSTALLING || stage==Stage.REFUNDING,"修复凭据阶段错误");
         if (stage == Stage.EMPTY) return;
         require(stage!=Stage.STORED || stock.size()!=0,"缺失已吞入物料");
         var block = BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(tag.getString("Material")))
@@ -529,7 +484,6 @@ final class GrowthLedger {
         if (pending()) {
             cargo = tag.contains("Cargo") ? BlockCargo.read(tag.getCompound("Cargo")) : BlockCargo.legacy(block);
             require(cargo.state().is(block),"台账材料与载荷不一致");
-            require(!toRepair || BeamExcavation.natural(cargo.state()),"修复载荷必须是天然实心材料");
         }
     }
 }

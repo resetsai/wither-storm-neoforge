@@ -17,5 +17,3 @@ for (var item : excavation.tick(world, mouth, hit)) {
 - 同一件物品只能成功一次。新修复位置在下一张有效网格快照中才能继续向相邻伤口生长。方块区块文件和实体区块文件没有跨文件原子提交。进程硬中断和恶意模组主动改写世界不在此处的一致性保证内。
 
 运行 JDK 21 的 `./gradlew -Pflex -PsableLab runGameTestServer`，查看 `TissueRepairTests` 日志。用真实主世界方解石、光束移动实体和测试末地工坊验证。授权管理员及口部由测试构造，台账用 NBT 往返。未验证真实客户端、完整进程重启或多主体共享物料。
-
-经由 `/flex repair <from> <to>` 驱动的持续飞行、玻璃衬里（半包覆/全密封/拆格恢复/途中衬玻璃回退）、弯曲冷重载及同化箱对照实机画面，见[有来源的伤口修复飞行与玻璃衬里](flex-tissue-lining.md)。

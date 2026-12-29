@@ -80,34 +80,6 @@ final class StormReserve {
         loose+=amount;
     }
 
-    /** Pick one deterministic natural solid material currently held in bulk reserve. */
-    BlockState peekNatural() {
-        BlockState best = null;
-        String bestKey = null;
-        for (var entry : bulk.reference2LongEntrySet()) {
-            var state = entry.getKey();
-            if (entry.getLongValue() <= 0 || state.hasBlockEntity() || !state.getFluidState().isEmpty()
-                    || !BeamExcavation.natural(state)) continue;
-            String key = BuiltInRegistries.BLOCK.getKey(state.getBlock()) + "|" + state;
-            if (bestKey == null || key.compareTo(bestKey) < 0) {
-                best = state;
-                bestKey = key;
-            }
-        }
-        return best;
-    }
-
-    /** Spend exactly one natural solid unit after the target world write has been verified. */
-    void take(BlockState state) {
-        require(state != null && !state.hasBlockEntity() && state.getFluidState().isEmpty()
-                && BeamExcavation.natural(state), "仅可从仓库取用天然实心材料");
-        long have = bulk.getLong(state);
-        require(have > 0 && loose > 0, "仓库缺少可用的修复材料");
-        if (have == 1) bulk.removeLong(state);
-        else bulk.put(state, have - 1);
-        loose--;
-    }
-
     void add(BlockCargo cargo,UUID rig,Path root) {
         if (!cargo.state().hasBlockEntity()) {
             add(cargo.state(),1);
