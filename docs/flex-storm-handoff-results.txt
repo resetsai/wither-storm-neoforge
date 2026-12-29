@@ -212,3 +212,37 @@ STORM_LEASE t=2484 cols=0 users=0 tickets=[]
 [showcase] 49 forward off
 [showcase] 51 trace off
 101 个物品取样均为 5 件。
+
+第十档。dd6a783，提前投放。切片 t2412 附近的客户端失足与 t2447 后的纠正。
+STORM_LEASE t=2333 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+STORM_PATCH_OPEN t=2383 group=2 site=-949, -334, 240 loaded=4 active=1 witness=false queuedFoot=false
+FOOT_BEGIN t=2390 pose=2390 mark=-949, -334, 245 pos=(31.335026209237753, 178.96677562337067, 333.5434773748424) depth=2383 item=(29.19645903635228, 178.61342664677147, 332.8303477922519)
+STORM_PATCH_OPEN t=2412 group=2 site=-950, -334, 245 loaded=4 active=2 witness=true queuedFoot=true
+FOOT_CLOCK local=2412 request=2412 latest=2412 ground=true ms=1798516826542
+FOOT_CLOCK local=2413 request=2412 latest=2412 ground=true ms=1798516826544
+FOOT_CLOCK local=2414 request=2412 latest=2412 ground=true ms=1798516826705
+STORM_CROSS_CHECK from=2412 now=2412 sameBox=true verified=true shift=(0.23994567316587734, -1.0768918584288372, 0.3830745244894729)
+FOOT_CLOCK local=2415 request=2412 latest=2412 ground=true ms=1798516826805
+FOOT_CLOCK local=2416 request=2412 latest=2412 ground=true ms=1798516826808
+FOOT_CLOCK local=2417 request=2412 latest=2412 ground=true ms=1798516826810
+FOOT_CLOCK local=2418 request=-1 latest=-1 ground=false ms=1798516826811
+STORM_KEEP t=2420 revision=2412 alternative=2383 held=4.138138937427867 nearest=4.010220873661066
+STORM_KEEP t=2421 revision=2412 alternative=2383 held=4.6598357563833845 nearest=4.232722898770947
+STORM_CROSS_CHECK from=2422 now=2424 sameBox=true verified=false shift=(0.17932308484798654, -0.6517088341626049, 0.0010255345672476324)
+FOOT_PLANE time=2444 at=2443 token=3 revision=2383 grounded=true error=0.0 local=(-945.3741573653253, -333.0, 239.74938570020308)
+FOOT_CLOCK local=2442 request=2442 latest=2446 ground=true ms=1798516828193
+FOOT_PLANE time=2446 at=2443 token=3 revision=2383 grounded=false error=0.0 local=(-945.3741573653253, -333.0, 239.74938570020308)
+FOOT_CLOCK local=2443 request=2443 latest=2446 ground=true ms=1798516828208
+FOOT_CLOCK local=2445 request=2445 latest=2446 ground=true ms=1798516828211
+FLEX_CORRECT v=2447 start=(37.16946148604404, 157.35916432516575, 340.9434945489274) requested=(0.21570473224235087, -0.011507772063168886, 0.005127673027288893)
+FLEX_CORRECT v=2450 start=(37.16946148604404, 157.35916432516575, 340.9434945489274) requested=(0.0, 0.0, 0.0)
+[showcase] 45 forward off
+STORM_LEASE t=2466 cols=0 users=0 tickets=[]
+[showcase] 47 trace off
+97 个物品取样均为 5 件。
+
+第九档原客户端交接目标及隔离回放。
+FOOT actor=client age=52 pose=2472 pos=(44.98758025912869, 172.4717517601746, 368.36092189384556) ground=true speedY=-0.0784000015258789 mark=(39.03631369493178, 173.28772826749645, 370.82449549730273) count=0 face=-
+PATCH_BEFORE from=2470 old=2471 repeat=2471 end=2472 last=2474 stale2475=refused ceiling=refused hole=refused
+========= 36 GAME TESTS COMPLETE IN 6.803 s ======================
+All 36 required tests passed :)

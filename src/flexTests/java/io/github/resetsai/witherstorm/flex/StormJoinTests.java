@@ -185,6 +185,99 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void packetsAheadOfJoin(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,240);
+        var a=read(edits,site);
+        var b=read(edits,site.east(4).south());
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"LastBefore"));
+        // Two real movements predicted on the old surface reached the
+        // server after its offer. The second reused pose 2471.
+        var body=new Vec3(43.40643101225715,170.4203702122856,366.0500353723487);
+        var offset=h.absolutePos(new BlockPos(7,7,6)).subtract(BlockPos.containing(body));
+        var origin=new BlockPos(1000,480,160).offset(offset);
+        var move=Vec3.atLowerCornerOf(offset);
+        var x=body.add(move);
+        var first=new Vec3(44.07930168849202,171.44397940036902,367.1950807967315).add(move);
+        var second=new Vec3(44.29486396777039,171.41030927636655,367.20020846975876).add(move);
+        var end=new Vec3(44.98758025912869,172.4717517601746,368.36092189384556).add(move);
+        var shape=p.getDimensions(p.getPose());
+        var box=shape.makeBoundingBox(x);
+        var old=new StormFloor.History(h.getLevel());
+        var missing=new StormFloor.History(h.getLevel());
+        var next=new StormFloor.History(h.getLevel());
+        for (int t=2470;t<=2472;t++) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            var left=new StormSupport(id,t,2391,origin,frame,a);
+            old.accept(left);
+            if (t!=2471) missing.accept(left);
+            if (t==2472) next.accept(new StormSupport(id,t,2472,origin,frame,b));
+        }
+        var offer=new StormFloor.Endpoint(old.source,next.source,box);
+        var delta=first.subtract(x);
+        h.assertTrue(old.matches(p,box,delta) && !next.matches(p,box,delta)
+                && !offer.matches(old,p,box,delta,next.source,old.source),
+                "Old-only packet mistaken for an arriving motion");
+        var once=offer.preceding(old,p,box,first,next.source,old.source);
+        h.assertTrue(once!=null && once.start().equals(shape.makeBoundingBox(first)) && once.steps()==1,
+                "Lost the verified last outgoing pose");
+        var twice=once.preceding(old,p,once.start(),second,next.source,old.source);
+        h.assertTrue(twice!=null && twice.start().equals(shape.makeBoundingBox(second)) && twice.steps()==2,
+                "Lost a single, independently verified walk on that pose");
+        var last=end.subtract(second);
+        h.assertTrue(twice.matches(old,p,twice.start(),last,next.source,old.source),
+                "Could not finish the original handoff");
+        for (var falseEnd:java.util.List.of(x,end,first.add(0,.01,0),first.add(0,-.01,0),first.add(1,0,0)))
+            h.assertTrue(offer.preceding(old,p,box,falseEnd,next.source,old.source)==null,"Wrong outgoing target");
+        h.assertTrue(offer.preceding(old,p,box.move(.001,0,0),first,next.source,old.source)==null
+                && offer.preceding(old,p,box,first,next.source,null)==null
+                && offer.preceding(missing,p,box,first,next.source,old.source)==null
+                && once.preceding(old,p,box,first,next.source,old.source)==null
+                && once.preceding(old,p,once.start(),first,next.source,old.source)==null
+                && twice.preceding(old,p,twice.start(),first,next.source,old.source)==null
+                && !twice.matches(old,p,box,last,next.source,old.source)
+                && !twice.matches(old,p,twice.start(),last.add(0,.01,0),next.source,old.source),
+                "Reused offer, moved a starting point or inferred a missing pose");
+        p.getAbilities().flying=true;
+        h.assertTrue(offer.preceding(old,p,box,first,next.source,old.source)==null,"Allowed flight");
+        p.getAbilities().flying=false;
+        var headroom=BlockPos.containing(first.add(0,1.7,0));
+        var level=h.getLevel();
+        var air=level.getBlockState(headroom);
+        h.assertTrue(air.isAir(),"Expected unobstructed test space");
+        try {
+            level.setBlock(headroom,net.minecraft.world.level.block.Blocks.BARRIER.defaultBlockState(),2);
+            h.assertTrue(level.noCollision(p,box) && !level.noCollision(p,once.start())
+                    && offer.preceding(old,p,box,first,next.source,old.source)==null,
+                    "Crossed a real ceiling before transfer");
+        } finally {
+            level.setBlock(headroom,air,2);
+        }
+        var replacement=new StormSupport(id,2472,2473,origin,next.source.frame(),b);
+        h.assertTrue(offer.preceding(old,p,box,first,replacement,old.source)==null,
+                "Reused after a material edit");
+        h.assertTrue(edits.dig(-945,-334,241).changed(),"Missing floor at the crossing");
+        var hole=new StormSupport(id,2472,2472,origin,next.source.frame(),read(edits,b.site));
+        h.assertTrue(offer.preceding(old,p,box,first,hole,old.source)==null
+                && new StormFloor.Endpoint(old.source,hole,box)
+                    .preceding(old,p,box,first,hole,old.source)==null,
+                "Reused a proof after an overlapping cell changed");
+        for (int t=2473;t<=2475;t++) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            old.accept(new StormSupport(id,t,2391,origin,frame,a));
+            next.accept(new StormSupport(id,t,2472,origin,frame,b));
+            h.assertTrue((offer.preceding(old,p,box,first,next.source,old.source)!=null)==(t<=2473),
+                    "First leg expiry "+t);
+            h.assertTrue(twice.matches(old,p,twice.start(),last,next.source,old.source)==(t<=2474),
+                    "Original endpoint expiry "+t);
+        }
+        LogUtils.getLogger().info("PATCH_BEFORE from=2470 old=2471 repeat=2471 end=2472 last=2474 stale2475=refused ceiling=refused hole=refused");
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void latePositionBetweenCentres(GameTestHelper h) {
         var rig=StormAssets.load().join();
         var edits=new StormEdits(rig.design().volume());
