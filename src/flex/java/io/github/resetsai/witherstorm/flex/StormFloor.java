@@ -40,6 +40,7 @@ public final class StormFloor {
         final ArrayDeque<ContactGrid<?>> recent=new ArrayDeque<>();
         final RideHistory rides=new RideHistory();
         final WeakHashMap<Entity,Contact> feet=new WeakHashMap<>();
+        final StormJoin.Landing overlap=new StormJoin.Landing();
         StormSupport source, broadSample;
         long lastStep=Long.MIN_VALUE;
         AABB broad;
@@ -281,6 +282,19 @@ public final class StormFloor {
                 && h.source.tick()-previous.tick()<=RideHistory.MAX_BATCH) {
             var step=h.travel(e,previous.grid(),box,h.grid,previous.grounded());
             if (step!=null && step.lengthSqr()>1e-14) {
+                if (h.source.cells().site!=null && h.source.mode()==StormPacket.Mode.LIVE) {
+                    var selected=StormSupport.at(e.level(),e.position());
+                    if (selected==null) return;
+                    if (!selected.sameStream(h.source)) {
+                        if (!h.overlap.test(h.source,h.grid,selected,box.move(step))) return;
+                        if (Boolean.getBoolean("witherstorm.showcase"))
+                            com.mojang.logging.LogUtils.getLogger().debug(
+                                    "STORM_FOOT_TRANSFER side={} tick={} from={} to={} token={}",
+                                    e.level().isClientSide?"client":"server",selected.tick(),
+                                    h.source.cells().site.toShortString(),selected.cells().site.toShortString(),
+                                    e.getId());
+                    }
+                }
                 e.setPos(e.position().add(step));
                 e.hasImpulse=true;
                 return;

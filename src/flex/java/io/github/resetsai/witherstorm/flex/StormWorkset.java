@@ -32,6 +32,9 @@ final class StormWorkset {
     private BlockPos origin;
     private StormFrame pose;
     private boolean shared;
+    private StormPacket.Mode sharedMode;
+    private long sharedEpoch;
+    private boolean joinable;
     private final java.util.IdentityHashMap<StormFixtures,Integer> owners=new java.util.IdentityHashMap<>();
 
     /** Keep only the next four IDs in cyclic order, independent of entity tick order.
@@ -91,8 +94,8 @@ final class StormWorkset {
         return s!=null && s.accepted!=null && s.center.distanceToSqr(at)<=distance*distance;
     }
 
-    // At BIND all cells are in their original chart. A second verified window in
-    // this same address space may answer only after both source identities agree.
+    // A second verified window in the same address space may answer only
+    // after both source identities, endpoint poses and material owners agree.
     private int owner(StormSupport s) {
         var known=owners.get(s.cells());
         if (known!=null) return known;
@@ -108,12 +111,14 @@ final class StormWorkset {
         return n;
     }
 
-    private boolean resting(StormSupport.Source a,StormSupport.Source b) {
+    private boolean aligned(StormSupport.Source a,StormSupport.Source b) {
         if (a==null || b==null || a.site==null || b.site==null || a.body!=b.body
                 || a.accepted==null || b.accepted==null || !a.id.equals(b.id)) return false;
         var left=a.accepted;
         var right=b.accepted;
-        return left.mode()==StormPacket.Mode.BIND && right.mode()==StormPacket.Mode.BIND
+        return left.mode()==right.mode() && (left.mode()==StormPacket.Mode.BIND
+                || joinable && left.mode()==StormPacket.Mode.LIVE
+                    && left.cells().parts.isEmpty() && right.cells().parts.isEmpty())
                 && left.epoch()==right.epoch() && left.tick()==right.tick()
                 && left.origin().equals(right.origin()) && left.frame()==right.frame()
                 && owner(left)>=0 && owner(left)==owner(right)
@@ -122,7 +127,8 @@ final class StormWorkset {
 
     private static boolean interior(StormSupport.Source s,Vec3 at) {
         if (!present(s,at,9)) return false;
-        if (s.site==null || s.accepted.mode()!=StormPacket.Mode.BIND) return true;
+        if (s.site==null) return true;
+        if (s.accepted.mode()!=StormPacket.Mode.BIND) return s.center.distanceToSqr(at)<16;
         return Math.abs(s.center.x-at.x)<4 && Math.abs(s.center.z-at.z)<4
                 && Math.abs(s.center.y-at.y)<6;
     }
@@ -134,7 +140,7 @@ final class StormWorkset {
             if (!present(s,at,24)) continue;
             double e=s.center.distanceToSqr(at);
             // Do not arbitrarily let one of two nearby charts answer for both.
-            if (e<12*12 && d<12*12 && !resting(best,s)) return null;
+            if (e<12*12 && d<12*12 && !aligned(best,s)) return null;
             if (e<d) { best=s; d=e; }
         }
         return best;
@@ -147,7 +153,8 @@ final class StormWorkset {
         var local=nearest(at);
         if (present(local,at,9)) {
             local.touched=time;
-            if (interior(local,at)) return;
+            if (interior(local,at) || local.accepted.mode()!=StormPacket.Mode.BIND
+                    && (!joinable || !e.onGround())) return;
         }
         if (present(jaw,at,16) || cooldown.getOrDefault(e.getUUID(),Long.MIN_VALUE)>time) return;
         if (jaw.body.getChunkSource().getLoadedChunksCount()==0) return;
@@ -167,7 +174,9 @@ final class StormWorkset {
     }
 
     void update(StormPacket stage,StormFrame frame) {
-        if (shared && stage.mode()!=StormPacket.Mode.BIND) {
+        joinable=stage.mode()==StormPacket.Mode.LIVE && !stage.liveUpdates() && stage.pressure()==null;
+        if (shared && (sharedMode!=stage.mode() || sharedEpoch!=stage.epoch()
+                || sharedMode!=StormPacket.Mode.BIND && !joinable)) {
             // Different poses can displace an arm by hundreds of cells. Resolve
             // from scratch instead of carrying across an unproven overlap.
             for (var old:nearby.values()) old.invalidate();
@@ -213,14 +222,18 @@ final class StormWorkset {
             var box=StormPatch.halo(StormSupport.area(site));
             if (overlap(jaw.halo,box) || nearby.containsKey(site)) continue;
             boolean sharedCandidate=nearby.values().stream().anyMatch(s->overlap(s.halo,box));
-            if (sharedCandidate && (stage.mode()!=StormPacket.Mode.BIND || !present(active,point,8))) continue;
+            if (sharedCandidate && (!present(active,point,8) || stage.mode()!=StormPacket.Mode.BIND
+                    && (!joinable || !candidate.onGround() || active.accepted.state(site)<=0))) continue;
             if (!StormSupport.Source.ready(jaw.body,box)) continue;
             var fresh=new StormSupport.Source(jaw.world,jaw.body,stage,frame,site);
             fresh.update(stage,frame);
             if (fresh.accepted==null) break;
             if (sharedCandidate) {
-                if (nearby.values().stream().anyMatch(s->overlap(s.halo,box) && !resting(s,fresh))) break;
+                if (nearby.values().stream().anyMatch(s->overlap(s.halo,box) && !aligned(s,fresh))) break;
+                if (joinable && !StormJoin.paired(active.accepted,fresh.accepted)) break;
                 shared=true;
+                sharedMode=stage.mode();
+                sharedEpoch=stage.epoch();
             }
             fresh.touched=now;
             nearby.put(site,fresh);
@@ -235,6 +248,10 @@ final class StormWorkset {
         var current=nearest(player.position());
         var old=previous.get(player);
         if (old!=null && current!=old) {
+            // Deliver both confirmed poses for one transition. A lost old revision
+            // never authorises an inferred leg of motion.
+            if (joinable && aligned(old,current) && StormJoin.paired(old.accepted,current.accepted))
+                old.publish(player,stage,false);
             old.sent.remove(player);
             previous.remove(player);
             if (current==null) PacketDistributor.sendToPlayer(player,new StormSupportPacket(stage,0,null,null));

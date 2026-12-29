@@ -97,14 +97,24 @@ public final class PerfFloorLanding {
             return s.sameStream(sample);
         }
     }
-    private static final java.util.Deque<Pose> poses=new java.util.ArrayDeque<>();
+    // Different actors can stand on distinct charts at the same tick.
+    // Never discard one observer's accepted history when the other crosses.
+    private static final java.util.Deque<Pose> feet=new java.util.ArrayDeque<>();
+    private static final java.util.Deque<Pose> stone=new java.util.ArrayDeque<>();
 
     private static String contact(StormSupport s,net.minecraft.world.entity.Entity actor) {
+        boolean dropped=actor.getUUID().equals(item);
+        var poses=dropped?stone:feet;
         if (s==null || s.cells().site==null) {
             poses.clear();
             return "-";
         }
-        if (!poses.isEmpty() && !poses.peekFirst().matches(s)) poses.clear();
+        if (!poses.isEmpty() && (!poses.peekFirst().matches(s) || s.tick()<poses.peekFirst().tick()
+                || s.tick()>poses.peekFirst().tick()+1)) poses.clear();
+        if (poses.isEmpty()) {
+            LogUtils.getLogger().info("FOOT_SOURCE actor={} time={} site={} revision={} token={}",
+                    dropped?"item":"server",s.tick(),s.cells().site.toShortString(),s.revision(),actor.getId());
+        }
         if (poses.isEmpty() || poses.peekFirst().tick()!=s.tick()) {
             // Reuse only the immutable material. Never reuse a prior deformation.
             var cells=poses.isEmpty()?StormFloor.material(s):poses.peekFirst().material();
@@ -146,7 +156,8 @@ public final class PerfFloorLanding {
         var p=src.getPlayer();
         var s=StormSupport.at(level,p.position());
         mark=goal;
-        poses.clear();
+        feet.clear();
+        stone.clear();
         if (s==null || s.frame().action()==null || s.state(mark)<=0 || s.state(mark.above())!=0
                 || s.state(mark.west(2))<=0 || s.state(mark.west(2).above())!=0)
             throw new IllegalStateException("Missing real floor");

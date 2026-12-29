@@ -1,0 +1,48 @@
+首轮实测（双实体共享诊断缓存，独立新档）
+STORM_LEASE t=2333 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+STORM_SUPPORT_SCAN revision=2388 holes=0 additions=0 volume=3375 us=848
+STORM_PATCH_OPEN t=2388 group=2 site=-949, -334, 241 loaded=4 active=1
+FOOT_BEGIN t=2393 pose=2393 mark=-949, -334, 245 pos=(31.753238673698377, 177.80218347499587, 333.3934181127213) depth=2388 item=(29.614178327783407, 177.47301232188195, 332.68337172939516)
+FOOT actor=server age=7 pose=2399 pos=(32.22675303782081, 174.9003617330954, 333.4352232137237) ground=true speedY=-0.44749789698341763 mark=(32.46229269473105, 174.3823119009793, 333.454471543449) count=0 face=-949, -334, 245@2398
+STORM_SUPPORT_SCAN revision=2401 holes=0 additions=0 volume=3375 us=832
+STORM_PATCH_OPEN t=2401 group=2 site=-949, -334, 245 loaded=4 active=2
+STORM_FOOT_TRANSFER side=client tick=2401 from=-949, -334, 241 to=-949, -334, 245 body=(32.43051430567239, 174.82082371136127, 333.5319053969791) step=(0.09305876935259505, -0.504347903224982, 0.06663299163648162)
+STORM_SUPPORT_SCAN revision=2424 holes=0 additions=0 volume=3375 us=3869
+STORM_PATCH_OPEN t=2424 group=2 site=-953, -334, 241 loaded=2 active=3
+STORM_FOOT_TRANSFER side=server tick=2424 from=-949, -334, 241 to=-953, -334, 241 body=(29.561624707089273, 162.0865531077807, 332.9604770465705) step=(-0.05770059173424613, -0.461339978618895, 0.28351184194912094)
+STORM_SUPPORT_SCAN revision=2428 holes=0 additions=0 volume=3375 us=746
+STORM_PATCH_OPEN t=2428 group=2 site=-945, -334, 241 loaded=4 active=4
+STORM_FOOT_TRANSFER side=client tick=2428 from=-949, -334, 241 to=-945, -334, 241 body=(38.411963959130205, 161.4473147964214, 336.50833997729563) step=(-0.14195243976805472, -0.8760073807889626, 0.5862296536590748)
+STORM_LOCAL t=2440 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+FOOT actor=server age=51 pose=2443 pos=(41.25962106262451, 156.202227628028, 342.10624207162846) ground=true speedY=-0.0 mark=(32.09319601287001, 156.4558921406063, 345.3380449005699) count=0 face=-942, -334, 239@2443
+FOOT actor=item age=66 pose=2458 pos=(30.105606787061042, 161.82018766878707, 351.661826788039) ground=true speedY=-0.04 mark=(33.89126041490829, 161.19069059739704, 356.1185384612005) count=5 face=-953, -334, 241@2458
+[showcase] 47 trace off
+STORM_LEASE t=2463 cols=0 users=0 tickets=[]
+STORM_LOCAL t=2467 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+窗口 4，旧片东界 -943，向东交接 [(2428, (-945, -334, 241))]，首个界外脚底 (2443, 2443, (-942, -334, 239))，界外 1/13，石料连续 66×5，石料承托 37，无纠正
+已拒绝 9 项负例
+
+隔离回归测试
+PATCH_HANDOFF samePose=2444 contact=BlockPos{x=-946, y=-334, z=245} delta=(0.01177559606730938, 0.04136598649736101, 0.5436872933059931) stale=blocked
+========= 27 GAME TESTS COMPLETE IN 5.651 s ======================
+All 27 required tests passed :)
+
+第二档对照（隔离脚底历史；未出东界，提前失去来源）
+STORM_PATCH_OPEN t=2391 group=2 site=-949, -334, 240 loaded=4 active=1
+FOOT_SOURCE actor=server time=2402 site=-949, -334, 240 revision=2391 token=3
+FOOT_SOURCE actor=item time=2402 site=-949, -334, 240 revision=2391 token=254
+STORM_PATCH_OPEN t=2415 group=2 site=-949, -334, 244 loaded=4 active=2
+STORM_FOOT_TRANSFER side=client tick=2415 from=-949, -334, 240 to=-949, -334, 244 token=3
+FOOT_SOURCE actor=server time=2415 site=-949, -334, 244 revision=2415 token=3
+FOOT_SOURCE actor=item time=2415 site=-949, -334, 244 revision=2415 token=254
+FOOT_SOURCE actor=item time=2420 site=-949, -334, 240 revision=2391 token=254
+FOOT_SOURCE actor=server time=2430 site=-949, -334, 240 revision=2391 token=3
+STORM_PATCH_OPEN t=2432 group=2 site=-953, -334, 239 loaded=2 active=3
+STORM_FOOT_TRANSFER side=server tick=2432 from=-949, -334, 240 to=-953, -334, 239 token=254
+FOOT_SOURCE actor=item time=2432 site=-953, -334, 239 revision=2432 token=254
+FOOT actor=server age=100 pose=2501 pos=(67.09348071903143, 214.32315702310606, 396.57443661575576) ground=true speedY=-0.0784000015258789 mark=(62.81453303354442, 222.7686566233727, 408.754294870546) count=0 face=-943, -334, 236@2498
+FOOT actor=item age=104 pose=2505 pos=(64.24103249008681, 232.50039626154953, 407.58971828064705) ground=true speedY=-0.08 mark=(67.45640115155891, 231.70805558291417, 413.8771335751173) count=5 face=-953, -334, 239@2505
+STORM_LEASE t=2506 cols=0 users=0 tickets=[]
+[showcase] 47 trace off
+STORM_LOCAL t=2508 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+核对失败，未证实在观察段结束后撤票及完全释放来源

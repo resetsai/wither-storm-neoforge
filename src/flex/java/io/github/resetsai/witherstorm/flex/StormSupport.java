@@ -45,6 +45,8 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     private static Source source;
     private static Level replica;
     private static StormSupport mirror;
+    private static StormJoin.Pending transfer;
+    private static StormPacket latest;
     private static long received,arrivalNanos;
     private static boolean sequence;
     private static int frameIndex,arrivalFrame;
@@ -134,7 +136,10 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     static void preceding(Level level,StormSupport previous,StormSupport next,java.util.function.Consumer<StormSupport> use) {
         if (level==null) return;
         if (level.isClientSide) {
-            if (level==replica) chain(supplied,previous,next,use);
+            if (level==replica) {
+                if (transfer!=null && transfer.endpoint()==next) chain(transfer.outgoing(),previous,next,use);
+                else chain(supplied,previous,next,use);
+            }
         } else if (source!=null && source.world==level) {
             var local=active.get(next.cells.site);
             if (local!=null) chain(local.history,previous,next,use);
@@ -209,7 +214,11 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     }
 
     static StormSupport continuing(Level level,StormSupport old) {
-        if (level.isClientSide) return contact(level);
+        if (level.isClientSide) {
+            var requested=contact(level);
+            if (transfer!=null && transfer.available(old,requested)) return transfer.endpoint();
+            return requested;
+        }
         return active==null || old==null?null:recent(level,active.get(old.cells.site));
     }
 
@@ -442,6 +451,8 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     static void clearClient() {
         StormFootPhase.clear();
         mirror=null;
+        transfer=null;
+        latest=null;
         replica=null;
         received=0;
         sequence=false;
@@ -479,7 +490,8 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
             if (verified==null) { clearClient(); return; }
         }
         // Sample exactly the accepted server endpoint. Never extrapolate between packets.
-        var view=stage.render(rig,stage.liveUpdates()?1:0,0);
+        boolean paired=mirror!=null && stage.equals(latest);
+        var view=paired ? mirror.frame : stage.render(rig,stage.liveUpdates()?1:0,0);
         replica=level;
         var next=new StormSupport(stage.id(),stage.serverTime(),packet.revision(),stage.origin(),view,verified,
                 stage.epoch(),stage.mode());
@@ -488,6 +500,10 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         arrivalFrame=frameIndex;
         arrivalNanos=System.nanoTime();
         received=level.getGameTime();
+        if (paired && StormJoin.paired(mirror,next)) {
+            transfer=new StormJoin.Pending(java.util.List.copyOf(supplied),next);
+        } else if (!sequence || transfer!=null && next.tick-transfer.arrival().tick()>3) transfer=null;
+        latest=stage;
         mirror=next;
         if (!sequence) supplied.clear();
         supplied.addLast(mirror);
