@@ -1,0 +1,78 @@
+origin 80 720 160
+hud off
+/time set 6500
+/gamerule doDaylightCycle false
+cam 0 -460 0 0 -460 1
+wait 72
+/flex storm show 80 720 160 1
+wait 42
+/flex storm bind
+cam -62 -489 1061 -25 -489 1008
+wait 216
+/tick freeze
+wait 12
+/tick step 150
+wait 340
+/say JAW_FIELD_BEGIN
+/flex storm clamp open 1
+/tick step 32
+wait 65
+/fill 55 219 1168 55 242 1168 minecraft:oak_log keep
+/fill 57 217 1168 57 242 1168 minecraft:stone keep
+lens -33 -490 1024 -24 -501 1008
+fov 32
+wait 10
+/flex storm clamp test 55 219 1168 24
+/tick step 24
+wait 53
+shot ValidJawPairTop
+lens -27 -486 1024 -24 -500 1008
+fov 31
+wait 8
+shot ValidJawPairGate
+/execute if block 55 219 1168 minecraft:oak_log if block 57 217 1168 minecraft:stone run say JAW_PAIR_SAFE
+/tick step 32
+wait 65
+/fill 57 217 1168 57 242 1168 air replace minecraft:stone
+/flex storm clamp test 55 219 1168 24
+/tick step 18
+wait 42
+/setblock 57 217 1168 minecraft:stone_slab[type=bottom] keep
+/tick step 32
+wait 64
+/execute if block 55 219 1168 minecraft:oak_log if block 57 217 1168 minecraft:stone_slab run say JAW_LATE_SAFE
+/setblock 57 217 1168 air
+/fill 55 219 1168 55 242 1168 air replace minecraft:oak_log
+/fill 67 219 1168 72 219 1168 minecraft:oak_log keep
+lens -11 -486 1024 -14 -501 1008
+fov 34
+wait 10
+/flex storm clamp test 70 219 1168 1
+/tick step 24
+wait 52
+shot ValidJawShortTop
+lens -11 -481 1032 -14 -501 1008
+fov 31
+wait 8
+shot ValidJawShortGate
+/tick step 32
+wait 65
+/fill 59 219 1168 66 219 1168 minecraft:oak_log keep
+/flex storm clamp test 70 219 1168 1
+/tick step 24
+wait 52
+shot ValidJawLongGate
+lens -11 -486 1024 -14 -501 1008
+fov 34
+wait 8
+shot ValidJawLongTop
+/execute if block 59 219 1168 minecraft:oak_log if block 70 219 1168 minecraft:oak_log if block 72 219 1168 minecraft:oak_log run say JAW_BEAM_SAFE
+/tick step 32
+wait 66
+/fill 59 219 1168 72 219 1168 air replace minecraft:oak_log
+/flex storm bind
+/tick step 3
+wait 12
+/say JAW_FIELD_END
+wait 8
+quit
