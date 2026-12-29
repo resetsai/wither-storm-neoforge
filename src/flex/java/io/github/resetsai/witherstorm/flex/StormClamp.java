@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** A single, stationary, full-size material trial. The upper dentition is
@@ -72,7 +71,7 @@ final class StormClamp {
             if (!TendrilTrace.loaded(level,p) || !level.mayInteract(operator,p) || level.getBlockState(p)!=order.cells[i]
                     || level.getBlockEntity(p)!=null || StormStage.nearBond(level,id,p)) return false;
         }
-        return !TendrilTrace.occupied(level,order.region) && !StormSupport.attachmentsIn(level,order.region);
+        return order.field.unchanged(level);
     }
 
     private boolean intact(Job order) { return job==order && valid(order); }
@@ -105,7 +104,7 @@ final class StormClamp {
         checkOwner(owner);
         require(now>=nextRequest,"刚请求过核验，请稍后再试");
         var order=new Job(base,height,false);
-        require(order.lower!=null,"没有相向牙格，无需请求");
+        require(order.lower!=null,order.obstructed?"邻近试件先受力或同时受力，不能拆取":"没有相向牙格，无需请求");
         var original=level.getServer().getLevel(StormGenerator.KEY);
         require(original!=null,"缺少本体材料维度");
         close();
@@ -157,7 +156,8 @@ final class StormClamp {
     private final class Job {
         final BlockPos base,upper,lower;
         final BlockState[] cells;
-        final AABB region;
+        final StormClampField field;
+        final boolean obstructed;
         final long bond=StormStage.bondVersion(level,id);
         final StormBite.Stop stop;
         final int needed;
@@ -181,10 +181,14 @@ final class StormClamp {
                         && level.getBlockEntity(p)==null && !StormStage.nearBond(level,id,p),"试件必须是无设备、无流体的连续实方块，且不与配对者重叠");
                 cells[i]=s;
             }
-            region=new AABB(base).expandTowards(0,length-1,0);
-            require(!TendrilTrace.occupied(level,region) && !StormSupport.attachmentsIn(level,region),"试件触及活动结构");
             var p=base.subtract(origin);
-            stop=tooth.close(p.getX(),p.getY(),p.getZ(),length);
+            var selected=tooth.close(p.getX(),p.getY(),p.getZ(),length);
+            field=new StormClampField(level,id,origin,base,length);
+            var limit=field.resolve(tooth,selected);
+            stop=limit.stop();
+            obstructed=limit.part()>=0;
+            if (obstructed) LogUtils.getLogger().info("STORM_CLAMP_LIMIT head={} requested={} stop={} kind={}",
+                    head,selected.gape(),stop.gape(),stop.kind());
             require(stop.kind()!=StormBite.Kind.INITIAL && stop.kind()!=StormBite.Kind.UNCERTAIN,
                     "已有穿插或无法排除连接区接触");
             var contact=stop.touch();
@@ -249,7 +253,7 @@ final class StormClamp {
             }
             int held=age-APPROACH;
             if (held!=REST && held!=REST+2*BACKOFF+SEAT) return;
-            if (lower==null) { back(stop.kind().name());return; }
+            if (lower==null) { back(obstructed?"邻近试件受力，松口":stop.kind().name());return; }
             if (held==REST && needed!=1) {
                 result="受阻，卸力后再咬";
                 LogUtils.getLogger().info("STORM_CLAMP_RETRY head={} at={} required={}",head,base.toShortString(),needed);
@@ -281,7 +285,7 @@ final class StormClamp {
         job=order;
         if (commit && site!=null && site.base.equals(order.base) && site.cells.length==height)
             deadline=Math.max(deadline,level.getGameTime()+80);
-        result=commit?"实咬":"排练";
+        result=order.obstructed?"邻近试件受力，只停颌":commit?"实咬":"排练";
         LogUtils.getLogger().info("STORM_CLAMP_START head={} at={} height={} trial={} mode={} upper={} lower={} stop={} needed={}",
                 head,base.toShortString(),height,result,job.stop.kind(),job.upper.toShortString(),
                 job.lower==null?"-":job.lower.toShortString(),job.stop.gape(),job.needed);

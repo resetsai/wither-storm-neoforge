@@ -117,13 +117,14 @@ public final class StormClampTests {
         private final StormRig model=StormAssets.load().join();
         private final StormWork work=new StormWork(id,(level,key)->key.equals(player.getUUID())?player:null);
         private final StormBite.Stop stop=new StormBite(model,1).close(-25,-501,1008,24);
-        private final boolean late;
+        private final boolean late,insert;
         private boolean intact=true;
         private int events;
 
-        Column(GameTestHelper h,int index,boolean late) {
+        Column(GameTestHelper h,int index,boolean late,boolean insert) {
             super(h,index);
             this.late=late;
+            this.insert=insert;
         }
 
         @Override boolean sample() {
@@ -151,11 +152,14 @@ public final class StormClampTests {
             }
             h.assertTrue(!work.pinch(player,0,source,24,stop,()->true)
                     && !work.pinch(player,1,source.west(),24,stop,()->true),"Reused a different tooth or post");
+            var field=insert?new StormClampField(world,id,anchor,source,24):null;
             var gate=new Gate(this);
             NeoForge.EVENT_BUS.register(gate);
             boolean paid;
-            try { paid=work.pinch(player,1,source,24,stop,()->intact); }
+            try { paid=work.pinch(player,1,source,24,stop,()->intact && (!insert || field.unchanged(world))); }
             finally { NeoForge.EVENT_BUS.unregister(gate); }
+            if (insert) h.assertTrue(world.getBlockState(source.offset(2,-2,0)).is(Blocks.STONE_SLAB)
+                    && !field.unchanged(world),"Lost late obstacle");
             var supply=work.hand(true).supply();
             h.assertTrue(events==1 && paid!=late && world.isEmptyBlock(source)==paid
                     && world.getBlockState(source.above()).is(Blocks.OAK_LOG)
@@ -171,6 +175,7 @@ public final class StormClampTests {
 
         @Override void cleanup() {
             work.reset();
+            if (insert && source!=null) world.removeBlock(source.offset(2,-2,0),false);
             if (source!=null) for (int i=0;i<24;i++) world.removeBlock(source.above(i),false);
         }
     }
@@ -184,13 +189,17 @@ public final class StormClampTests {
             test.events++;
             test.h.assertTrue(test.work.busy() && !test.work.current(test.world.getGameTime()),
                     "Reentrant work allowed while settling");
-            if (test.late) test.intact=false;
+            if (test.insert) test.world.setBlock(test.source.offset(2,-2,0),Blocks.STONE_SLAB.defaultBlockState(),18);
+            else if (test.late) test.intact=false;
         }
     }
 
     @GameTest(template="joint",timeoutTicks=520)
-    public static void clampOneCredit(GameTestHelper h) { new Column(h,470,false).run(470); }
+    public static void clampOneCredit(GameTestHelper h) { new Column(h,470,false,false).run(470); }
 
     @GameTest(template="joint",timeoutTicks=520)
-    public static void clampLostOpposition(GameTestHelper h) { new Column(h,471,true).run(470); }
+    public static void clampLostOpposition(GameTestHelper h) { new Column(h,471,true,false).run(470); }
+
+    @GameTest(template="joint",timeoutTicks=520)
+    public static void clampLateSlab(GameTestHelper h) { new Column(h,472,true,true).run(470); }
 }

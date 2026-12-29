@@ -62,10 +62,67 @@ public final class StormBite {
         return new Trial(x,y,z,height).close(upper);
     }
 
+    /** Collision boxes are local to the model in the fixed 1:1 trial.
+     * No box in this set can issue a tooth witness or debit any material. */
+    public record Obstacle(double x,double y,double z,double X,double Y,double Z) {
+        public Obstacle {
+            if (!(x>=-32768 && y>=-32768 && z>=-32768 && X<=32768 && Y<=32768 && Z<=32768
+                    && x<X && y<Y && z<Z && X-x<=32 && Y-y<=48 && Z-z<=32))
+                throw new IllegalArgumentException("Invalid jaw obstacle");
+        }
+    }
+
+    /** The earliest stop, and the box which imposed it (-1 for the original
+     * post). A simultaneous load on another face never authorizes extraction. */
+    public record Restraint(Stop stop,int part) {}
+
+    private static final class Budget {
+        int remaining=131072;
+    }
+
+    public Restraint constrain(Stop post,java.util.List<Obstacle> parts) {
+        var earliest=new Restraint(post,-1);
+        if (parts.isEmpty() || post.kind==Kind.INITIAL || post.kind==Kind.UNCERTAIN) return earliest;
+        var unknown=new Restraint(new Stop(Kind.UNCERTAIN,1,null),-1);
+        if (parts.size()>96) return unknown;
+        var work=new Budget();
+        double x=32768,y=x,z=x,X=-x,Y=X,Z=X;
+        var targets=new ArrayList<Trial>(parts.size());
+        for (var p:parts) {
+            x=min(x,p.x);y=min(y,p.y);z=min(z,p.z);
+            X=max(X,p.X);Y=max(Y,p.Y);Z=max(Z,p.Z);
+            if (X-x>32 || Y-y>48 || Z-z>32) return unknown;
+            var t=new Trial(p.x,p.y,p.z,p.X,p.Y,p.Z,work);
+            // At closure the upper jaw and the rest of the model stay in bind.
+            var limits=new StormVolume.Bounds((int)floor(p.x),(int)floor(p.y),(int)floor(p.z),
+                    (int)ceil(p.X),(int)ceil(p.Y),(int)ceil(p.Z));
+            volume.forEach(limits,(a,b,c,d,e,f,s,g)->{ if (g!=mount.group()+1) t.occupied=true; });
+            if (t.occupied) return new Restraint(new Stop(Kind.INITIAL,1,null),targets.size());
+            targets.add(t);
+        }
+        // Cull against the small union once. Only potentially touching raw
+        // boxes need the individual arc bounds, subdivision and 15-axis sweep.
+        var bounds=new Trial(x,y,z,X,Y,Z,work);
+        bounds.parts=targets;
+        volume.forGroup(mount.group()+1,bounds::candidate);
+        if (work.remaining<0) return unknown;
+        for (int i=0;i<targets.size();i++) {
+            var stop=targets.get(i).close(false);
+            if (stop.kind==Kind.INITIAL || stop.kind==Kind.UNCERTAIN) return new Restraint(stop,i);
+            if (stop.kind==Kind.BRUSH && (stop.gape>=earliest.stop.gape
+                    || earliest.part<0 && stop.gape>=post.gape-1.e-8))
+                earliest=new Restraint(new Stop(Kind.BRUSH,max(stop.gape,earliest.stop.gape),null),i);
+        }
+        return earliest;
+    }
+
     private final class Trial {
         private static final double EPS=1.e-8;
         private final double[][] endAxes=new double[3][3];
-        private final int x,y,z;
+        private final double x,y,z;
+        private final Budget budget;
+        private ArrayList<Trial> parts;
+        private boolean occupied;
         private final Vector3d target,p=new Vector3d();
         private final double[] a,t=new double[3];
         private final double[][] r=new double[3][3];
@@ -75,9 +132,14 @@ public final class StormBite {
         private final Vector3d normal=new Vector3d();
 
         Trial(int x,int y,int z,int height) {
+            this(x,y,z,x+1,y+height,z+1,null);
+        }
+
+        Trial(double x,double y,double z,double X,double Y,double Z,Budget budget) {
             this.x=x;this.y=y;this.z=z;
-            a=new double[]{.5,.5*height,.5};
-            target=new Vector3d(x+.5,y+.5*height,z+.5).sub(hinge);
+            this.budget=budget;
+            a=new double[]{.5*(X-x),.5*(Y-y),.5*(Z-z)};
+            target=new Vector3d(x+a[0],y+a[1],z+a[2]).sub(hinge);
             for (int j=0;j<3;j++) {
                 far.transform(temp.zero().setComponent(j,1));
                 for (int i=0;i<3;i++) endAxes[i][j]=temp.get(i);
@@ -156,7 +218,7 @@ public final class StormBite {
         // from the chord. This also bounds the blended dark attachment.
         // If nonrigid material could enter this post, don't grant a bite.
         void candidate(int x0,int y0,int z0,int x1,int y1,int z1,int s,int g) {
-            if (uncertain || mount.open() && (x>=x1 || x<x0)) return;
+            if (uncertain || budget!=null && --budget.remaining<0 || mount.open() && (x>=x1 || x+2*a[0]<=x0)) return;
             c.set((x0+x1)*.5,(y0+y1)*.5,(z0+z1)*.5).sub(hinge);
             h.set((x1-x0)*.5,(y1-y0)*.5,(z1-z0)*.5);
             double plane=c.dot(axis)-target.dot(axis);
@@ -169,6 +231,13 @@ public final class StormBite {
                 double extent=abs(endAxes[i][0])*h.x+abs(endAxes[i][1])*h.y+abs(endAxes[i][2])*h.z;
                 if (target.get(i)-a[i]>max(c.get(i)+h.get(i),e.get(i)+extent)+slack ||
                         target.get(i)+a[i]<min(c.get(i)-h.get(i),e.get(i)-extent)-slack) return;
+            }
+            if (parts!=null) {
+                for (var t:parts) {
+                    if (budget.remaining<0) return;
+                    t.candidate(x0,y0,z0,x1,y1,z1,s,g);
+                }
+                return;
             }
             if (!rigid(x0,y0,z0,x1,y1,z1)) {
                 int n=max(x1-x0,max(y1-y0,z1-z0));
@@ -220,6 +289,7 @@ public final class StormBite {
         }
 
         private boolean clearArc(double from,double to,int steps) {
+            if (budget!=null && --budget.remaining<0) return false;
             lo.set(Double.POSITIVE_INFINITY);
             hi.set(Double.NEGATIVE_INFINITY);
             for (int i=0;i<8;i++) {
@@ -255,11 +325,12 @@ public final class StormBite {
         Stop close(boolean upper) {
             double best=span,ny=0;
             Box chosen=null;
-            volume.forGroup(mount.group()+1,this::candidate);
+            if (budget==null) volume.forGroup(mount.group()+1,this::candidate);
             if (uncertain) return new Stop(Kind.UNCERTAIN,1,null);
             for (var box:candidates) {
                 double u=0;
                 for (int step=0;;step++) {
+                    if (budget!=null && --budget.remaining<0) return new Stop(Kind.UNCERTAIN,1,null);
                     gap(box,u);
                     if (!Double.isFinite(distance)) return new Stop(Kind.UNCERTAIN,1,null);
                     if (distance<=EPS) {
