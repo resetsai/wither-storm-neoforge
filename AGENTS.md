@@ -8,7 +8,7 @@
 2. 读 [README](README.md) 确认可玩范围，读 [ROADMAP](ROADMAP.md) 顶部确定当前任务。按 Issue 或用户要求限定工作范围。没有另行指定时，接手路线图中首个符合依赖的未完成项。
 3. 读[架构](docs/architecture.md)、[决策 002](docs/decisions/0002-unified-volume.md)和[实验记录](docs/architecture-probes.md)，找到对应实现与失败对照。旧版双 Plot 和跨段端口仅作比较。遇到旧说明冲突时按当前决策开发。
 4. 先写可复现的失败条件或对照，再修改代码。保留一个可独立验证的提交范围。不要把已有开发实验表述成玩家功能。
-5. 质量细节、代码与测试风格、任务模板和审查清单见[质量手册](docs/process/codex-quality-playbook.md)、[任务提示模板](docs/process/task-prompt-template.md)和[审查清单](docs/process/review-checklist.md)。开发线是 `feat/flexible-volume`，当前进度以该分支为准。
+5. 质量细节、主人偏好、代码与测试风格、任务模板和审查清单见[质量手册](docs/process/codex-quality-playbook.md)、[任务提示模板](docs/process/task-prompt-template.md)和[审查清单](docs/process/review-checklist.md)。开发线是 `feat/flexible-volume`，当前进度以该分支为准。主人用口语纠正时，先抽出约束；被否定或撤回的方案立即停用。
 
 ## 质量硬规则
 
@@ -21,6 +21,8 @@
 - 完成定义：失败条件已复现或对照已保留；相关检查已跑；文档与证据同步；未验证项已写出；回退方式已写出。
 - 每次提交前至少执行 `git diff --check`。柔性玩法或测试有改动时，再跑柔性构建和 `./gradlew -Pflex -PsableLab runGameTestServer`。文档-only 改动核对相对链接和文中数字。
 - 交接写明：分支和提交、已验证范围、未验证范围、已知失败或反例、回退方式、下一项及其依赖。
+- 回答“能不能做 / 现在怎样工作”时，先给当前结论，再分开已验证、未验证和做不到的部分。不把理论角度、夹具结果或计划写成已经交付的能力。
+- 提交前的完整命令顺序以质量手册第 6 节为准，并与当前 `.github/workflows/build.yml` 一致。
 
 ## 当前产品范围
 

@@ -15,7 +15,8 @@
 - 开发分支：feat/flexible-volume
 - 起始提交：
 - 先核对：git status --short --branch；git log -5 --oneline；git remote -v
-- 必读：README.md 可玩范围；ROADMAP.md 顶部；AGENTS.md；相关 docs/decisions/；对应实验记录
+- 必读：README.md 可玩范围；ROADMAP.md 顶部；AGENTS.md；docs/process/codex-quality-playbook.md；相关 docs/decisions/；对应实验记录
+- 主人原话里的约束、否定和撤回：
 
 ## 约束
 - 遵守 AGENTS.md 的设计硬规则和决策编号。
@@ -31,7 +32,7 @@
 
 ## 验收
 - 必须新增或保持通过的 GameTest：
-- 必须跑的命令：
+- 必须跑的命令（默认用质量手册第 6 节，与当前 CI 一致）：
 - 需要的客户端 / 专用服 / 双人证据：
 - 日志标记：
 - 全量 GameTest 通过数必须与当前 HEAD 一致，并写明是全量还是专项子集。
@@ -59,3 +60,4 @@
 - 失败条件要能在当前树上复现。不要把已经回滚掉的文件路径写成当前任务。
 - 验收命令按改动类型选取，完整列表见质量手册第 6 节。
 - 报告里的“已验证”不得超出实际跑过的层。推送构建通过不等于 GameTest 通过。
+- 若任务是回答设计问题，按质量手册第 1.8 节作答，不把计划写成已交付能力。

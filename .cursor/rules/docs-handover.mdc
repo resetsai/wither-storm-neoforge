@@ -10,7 +10,8 @@ alwaysApply: false
 - 历史“当次 N 项通过”可以保留；写“当前全量”时必须对应当前 HEAD。
 - 路线图部分完成保持空框。README 只写已验证的可玩范围。
 - 决策记录使用 `docs/decisions/` 的下一带编号，写原因、替代方案、验证和后果。
-- 提交说明用中文短句，带 Issue 号，正文可空，证据放进同提交文档。
+- 提交说明用中文短句。有 Issue 时带上编号。正文可空，证据放进同提交文档。
+- 进度报告分开写已验证、失败和下一步。路线图勾选数不能写成整款模组完成百分比。
 - PR 使用 `.github/pull_request_template.md`。报告格式见 `docs/process/task-prompt-template.md`。
 - 审查对照 `docs/process/review-checklist.md`。
 - 改文档后执行 `git diff --check`，并打开新增的相对链接。

@@ -13,6 +13,7 @@ alwaysApply: true
 - 先跑 `git status --short --branch`、`git log -3 --oneline`、`git remote -v`。
 - 再读 `README.md`、`ROADMAP.md` 顶部、相关决策和实验记录。
 - 一次只做任务写明的一件可回退的事。
+- 主人用口语纠正、否定或撤回时，先抽出约束再改。被否定的方案立即停用。
 
 ## 实现
 
@@ -29,6 +30,8 @@ alwaysApply: true
 - 失败场次入库。文档数字必须对应当前树。
 - 不把开发实验、夹具结果或软件渲染写成玩家功能、全尺寸验收或目标显卡结论。
 - 只有整条验收满足才勾选 `ROADMAP.md`。
+- 回答设计问题时，先给当前结论，再分开已验证、未验证和做不到的部分。
+- 提交前按 `docs/process/codex-quality-playbook.md` 第 6 节的命令顺序验证。
 
 ## 禁止
 
