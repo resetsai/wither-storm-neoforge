@@ -271,3 +271,7 @@ FOOT actor=client age=52 pose=2442 pos=(37.38516621828639, 156.44765657694444, 3
 PATCH_NOMINAL local=2442 from=2443 received=2446 carry=(0.03973514959216118, 0.21124423262160263, 1.683078111265786) old2443=refused
 ========= 37 GAME TESTS COMPLETE IN 6.836 s ======================
 All 37 required tests passed :)
+
+PATCH_RESPAWN sameId=true sameUUID=true legacy=shared receipt=isolated foot=isolated
+========= 38 GAME TESTS COMPLETE IN 7.352 s ======================
+All 38 required tests passed :)

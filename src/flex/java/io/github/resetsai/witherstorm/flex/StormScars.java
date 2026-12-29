@@ -9,7 +9,6 @@ import java.util.BitSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -42,7 +41,7 @@ public final class StormScars {
     private final ServerLevel level;
     private final LinkedHashMap<Section,Integer> pending=new LinkedHashMap<>();
     private final Map<Section,long[]> holes=new HashMap<>();
-    private final Map<ServerPlayer,Long> sent=new WeakHashMap<>();
+    private final Map<ServerPlayer,Long> sent=StormSupport.actorMap();
     private StormEdits base;
     private BlockState[] palette;
     private long[] snapshot=EMPTY;

@@ -10,7 +10,7 @@ import java.lang.ref.WeakReference;
 import java.util.LinkedHashMap;
 import java.util.TreeMap;
 import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -26,7 +26,7 @@ final class StormWorkset {
     private static final int MAX_PROBES=4;
     private final StormSupport.Source jaw;
     private final LinkedHashMap<BlockPos,StormSupport.Source> nearby=new LinkedHashMap<>();
-    private final WeakHashMap<ServerPlayer,StormSupport.Source> previous=new WeakHashMap<>();
+    private final Map<ServerPlayer,StormSupport.Source> previous=StormSupport.actorMap();
     private final LinkedHashMap<UUID,Long> cooldown=new LinkedHashMap<>();
     private final Visitors pending=new Visitors();
     private StormFootprint footprint;

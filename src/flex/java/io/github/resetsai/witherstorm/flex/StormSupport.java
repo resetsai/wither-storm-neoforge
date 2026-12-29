@@ -9,7 +9,7 @@ import io.github.resetsai.witherstorm.flex.volume.StormEditsWindow;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.util.Arrays;
 import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,6 +29,13 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame frame,StormFixtures cells) {
         this(id,tick,revision,origin,frame,cells,0,frame.action()==null?StormPacket.Mode.BIND:StormPacket.Mode.LIVE);
     }
+    /** Entity.equals compares reusable network IDs. A contact or material
+     * receipt belongs to one instance, including across player respawns.
+     * Values must not hold the actor. Access stays on the simulation thread. */
+    static <K extends Entity,V> Map<K,V> actorMap() {
+        return new com.google.common.collect.MapMaker().concurrencyLevel(1).weakKeys().makeMap();
+    }
+
     boolean sameStream(StormSupport previous) {
         return previous!=null && id.equals(previous.id) && origin.equals(previous.origin)
                 && revision==previous.revision && epoch==previous.epoch && mode==previous.mode
@@ -366,7 +373,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         final StormEdits base;
         final StormEditsWindow authored;
         final BlockState[] palette;
-        final WeakHashMap<ServerPlayer,Long> sent=new WeakHashMap<>();
+        final Map<ServerPlayer,Long> sent=StormSupport.actorMap();
         long revision;
         boolean dirty=true;
         long[] air,fixtures;

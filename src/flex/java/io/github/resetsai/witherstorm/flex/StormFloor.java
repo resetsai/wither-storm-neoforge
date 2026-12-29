@@ -4,7 +4,7 @@ import java.lang.ref.WeakReference;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
-import java.util.WeakHashMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -23,7 +23,7 @@ public final class StormFloor {
     private static final class Patches {
         final WeakReference<Level> level;
         final LinkedHashMap<Bounds,History> histories=new LinkedHashMap<>(8,.75f,true);
-        final WeakHashMap<ServerPlayer,Endpoint> offers=new WeakHashMap<>();
+        final Map<ServerPlayer,Endpoint> offers=StormSupport.actorMap();
         Patches(Level level) { this.level=new WeakReference<>(level); }
         History forSample(Level level,StormSupport sample) {
             var h=histories.computeIfAbsent(sample.cells().grid,k->new History(level));
@@ -40,7 +40,7 @@ public final class StormFloor {
         final WeakReference<Level> level;
         final ArrayDeque<ContactGrid<?>> recent=new ArrayDeque<>();
         final RideHistory rides=new RideHistory();
-        final WeakHashMap<Entity,Contact> feet=new WeakHashMap<>();
+        final Map<Entity,Contact> feet=StormSupport.actorMap();
         final StormJoin.Landing overlap=new StormJoin.Landing();
         StormSupport source, broadSample;
         long lastStep=Long.MIN_VALUE;

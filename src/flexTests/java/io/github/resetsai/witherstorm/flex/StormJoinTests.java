@@ -233,6 +233,41 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void recreatedActor(GameTestHelper h) {
+        var world=h.getLevel();
+        var idle=StormScore.idle();
+        var rig=StormAssets.load().join();
+        var packet=new StormPacket(UUID.randomUUID(),world.getGameTime(),BlockPos.ZERO,1,
+                StormPacket.Mode.BIND,5,idle,idle);
+        var chart=new StormSupport.Source(world,world,packet,rig.rest(),new BlockPos(-949,-334,240));
+        var profile=new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SameNetworkId");
+        var old=new net.neoforged.neoforge.common.util.FakePlayer(world,profile);
+        var replacement=new net.neoforged.neoforge.common.util.FakePlayer(world,profile);
+        // PlayerList.respawn gives the replacement the same network ID.
+        // Neither fixture joins a world or reuses a real connection.
+        replacement.setId(old.getId());
+        h.assertTrue(old!=replacement && old.equals(replacement)
+                && old.getUUID().equals(replacement.getUUID()),"Expected equal but distinct players");
+        var legacy=new java.util.WeakHashMap<net.minecraft.server.level.ServerPlayer,Long>();
+        legacy.put(old,7L);
+        chart.sent.put(old,7L);
+        h.assertTrue(legacy.getOrDefault(replacement,-1L)==7L
+                && chart.sent.getOrDefault(replacement,-1L)==-1L,
+                "Receipt leaked to a new player instance");
+        chart.sent.put(replacement,9L);
+        h.assertTrue(chart.sent.remove(old)==7L && chart.sent.getOrDefault(replacement,-1L)==9L,
+                "Old cleanup removed the new receipt");
+        var creature=net.minecraft.world.entity.EntityType.COW.create(world);
+        var newBody=net.minecraft.world.entity.EntityType.COW.create(world);
+        newBody.setId(creature.getId());
+        java.util.Map<net.minecraft.world.entity.Entity,Boolean> feet=StormSupport.actorMap();
+        feet.put(creature,true);
+        h.assertTrue(creature.equals(newBody) && !feet.containsKey(newBody),"Lost actor identity");
+        LogUtils.getLogger().info("PATCH_RESPAWN sameId=true sameUUID=true legacy=shared receipt=isolated foot=isolated");
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void packetsAheadOfJoin(GameTestHelper h) {
         var rig=StormAssets.load().join();
         var edits=new StormEdits(rig.design().volume());
