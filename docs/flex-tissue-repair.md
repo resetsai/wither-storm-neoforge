@@ -54,4 +54,6 @@ FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:calcite} stock=0
 
 成功路径：伤口被真实方解石填上，仓库从 1 变为 0，投影表面为 `witherstorm:storm_block`，NBT 往返后不复制。拒绝路径：空仓库、未登记空气、玻璃覆盖、预留格、放置事件否决后回滚，仓库仍持有余料且世界保持空气或玻璃。
 
-到口实物仍看 `TissueRepairTests`。用真实主世界方解石、光束移动实体和测试末地工坊验证。授权管理员由测试构造。未验证真实客户端、完整进程重启、专用服、双人，以及 3,000 格原体维上的余料修补。`StormTunnelTests.openTunnel` 本次未失败。
+到口实物仍看 `TissueRepairTests`。用真实主世界方解石、光束移动实体和测试末地工坊验证。授权管理员由测试构造。未验证真实客户端、完整进程重启、专用服、双人，以及 3,000 格原体维上的余料修补。
+
+本地三次柔性 GameTest 中 `StormTunnelTests.openTunnel` 未失败。提交 `fd8d96f9` 的 GitHub CI 有两次：push 场次 [52513600749](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52513600749) 得到 `All 358 required tests passed`；PR 场次 [52513627305](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52513627305) 仅 `opentunnel` 失败。失败日志为 `opentunnel failed at -11140215, -60, 12259719! Off-axis clearance rejected`，坐标仍是已知不稳定点 `(64584.5, 236.5, 136.5)`。同场次里 `FLEX_STOCK_REPAIR` 成功与拒绝标记都出现。本次不改 `StormTunnelTests`。

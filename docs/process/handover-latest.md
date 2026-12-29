@@ -14,6 +14,7 @@
 - 先写 `TissueStockRepairTests`，复现成功路径失败：`stockwoundrepaired` / `Leftover did not fill the registered wound once`
 - `GrowthLedger.healFromStock` 经 `WoundFront`、组织账本、玻璃衬里和同化落格；写入复查成功后才扣仓库
 - 本地柔性 GameTest：`All 358 required tests passed`
+- GitHub CI：`fd8d96f9` 的 push 场次 358/358 通过；同提交 PR 场次仅 `opentunnel` 失败，日志为 `Off-axis clearance rejected`，坐标 `(64584.5, 236.5, 136.5)`。未改 `StormTunnelTests`
 - 未改决策规则，未改 `StormScars`，未恢复 `09a8e4f`
 
 ## 未验证
