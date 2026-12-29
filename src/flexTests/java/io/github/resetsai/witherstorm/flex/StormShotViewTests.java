@@ -67,25 +67,40 @@ public final class StormShotViewTests {
     @GameTest(template="joint")
     public static void closedEmberShell(GameTestHelper h) {
         class Shell implements StormShotShape.Sink {
-            Vec3[] p=new Vec3[4];
+            final Vec3[] p=new Vec3[4];
+            final boolean[][] faces=new boolean[6][64];
             Vec3 volume=Vec3.ZERO;
-            int vertices,flames;
+            int vertices,tone;
             @Override public void vertex(double x,double y,double z,int color) {
-                h.assertTrue(Math.max(Math.abs(x),Math.max(Math.abs(y),Math.abs(z)))<=8,"Corner outside accepted AABB");
+                h.assertTrue(Math.max(Math.abs(x),Math.max(Math.abs(y),Math.abs(z)))<=8
+                        && x%2==0 && y%2==0 && z%2==0,"Off the 8x8 shell "+new Vec3(x,y,z));
+                if ((vertices&3)==0) tone=color;
+                h.assertTrue(color==tone && (color>>>24)==255,"Not an opaque flat pixel");
                 p[vertices++&3]=new Vec3(x,y,z);
                 if ((vertices&3)!=0) return;
-                var area=p[1].subtract(p[0]).cross(p[3].subtract(p[0]));
-                h.assertTrue(area.lengthSqr()>0 && p[0].add(p[2]).equals(p[1].add(p[3])),"Folded face");
+                var e=p[1].subtract(p[0]);
+                var f=p[3].subtract(p[0]);
+                var area=e.cross(f);
+                h.assertTrue(e.lengthSqr()==4 && f.lengthSqr()==4 && area.lengthSqr()==16
+                        && p[0].add(p[2]).equals(p[1].add(p[3])),"Not a two-block square");
+                int axis=area.x!=0?0:area.y!=0?1:2;
+                int side=area.x+area.y+area.z>0?1:0;
+                for (var point:p) h.assertTrue(area.dot(point)==32,"Internal face or wrong winding");
+                var corner=new double[]{p[0].x,p[0].y,p[0].z};
+                int u=(axis+2-side)%3,v=3-u-axis;
+                int a=(int)(corner[u]+8)/2,b=(int)(corner[v]+8)/2;
+                h.assertTrue(a<8 && b<8 && !faces[axis*2+side][8*b+a],"Duplicate or reversed pixel");
+                faces[axis*2+side][8*b+a]=true;
                 volume=volume.add(area.multiply(p[0]));
-                if (area.z>0 && (color>>>16&255)>220) flames+=Math.round((float)area.z);
             }
         }
         var shell=new Shell();
-        StormShotShape.emit(shell,1);
-        h.assertTrue(shell.volume.equals(new Vec3(3190,3190,3190)) && shell.vertices==StormShotShape.faces()*4
-                && shell.flames==16,"Broken shell or covered vents");
-        LogUtils.getLogger().info("STORM_SHOT_VIEW shell={} faces={} vents={}",shell.volume.x,
-                StormShotShape.faces(),shell.flames);
+        StormShotShape.emit(shell);
+        for (var side:shell.faces) for (boolean pixel:side) h.assertTrue(pixel,"Hole in a face");
+        h.assertTrue(shell.volume.equals(new Vec3(4096,4096,4096)) && shell.vertices==6*64*4
+                && StormShotShape.faces()==6*64,"Broken cube "+shell.volume);
+        LogUtils.getLogger().info("STORM_SHOT_VIEW shell={} faces={} width=16 pixelGrid=8x8",
+                shell.volume.x,StormShotShape.faces());
         h.succeed();
     }
 }

@@ -90,7 +90,7 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
         up=forward.cross(right);
         offset=b.center().subtract(camera);
         scale=b.radius()/8.;
-        StormShotShape.emit(this,.55+.45*Math.sin(b.age()*2.2));
+        StormShotShape.emit(this);
     }
 
     private static int tint(int rgb,double alpha) {
@@ -118,6 +118,17 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
         return ((n^(n>>>31))>>>11)*0x1.0p-53;
     }
 
+    // Four to six screen-independent pixel clusters across. Each lobe has
+    // capped, flat bands and detached hot flecks, with no tapered cone.
+    private void firePixel(Vec3 c,Vec3 d,Vec3 u,Vec3 v,double offsetX,double offsetY,
+                           double z0,double z1,double w,int color) {
+        var a=c.add(u.scale(offsetX)).add(v.scale(offsetY)).subtract(d.scale(z0));
+        var b=a.subtract(d.scale(z1-z0));
+        taper(a,b,u,v,w,w,color,color);
+        for (int end=0;end<2;end++)
+            for (int j=0;j<4;j++) corner(end==0?a:b,u,v,j==0 || j==3?w:-w,j<2?w:-w,color);
+    }
+
     private void flame(StormShotTrack.Sample b) {
         Vec3 d=b.velocity().normalize();
         if (d.lengthSqr()<.9) return;
@@ -125,29 +136,37 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
         double r=b.radius(),clock=b.age()+b.after();
         long seed=b.id().getLeastSignificantBits();
         var center=b.center().subtract(camera);
-        double length=Math.min(b.travelled(),r*10.5),fade=Math.max(0,1-b.after()*.23);
-        if (length>r*.8 && fade>0) {
-            for (int j=0;j<18;j++) {
-                double angle=j*2.39996323+.06*Math.sin(clock*.85+j);
-                double shell=j<4?.27:j<10?.63:.90, width=j<4?.32:j<10?.27:.22;
-                Vec3 l=u.scale(Math.cos(angle)).add(v.scale(Math.sin(angle)));
-                double f=hash(seed+47*j);
-                double size=length*(1.-shell*.43)*(.82+.16*Math.sin(clock*(1.+f)+3.6*j));
-                Vec3 a=center.add(l.scale(r*shell)).subtract(d.scale(r*.51));
-                Vec3 m=center.add(l.scale(r*(shell+.24))).subtract(d.scale(size*.55));
-                Vec3 c=center.add(l.scale(r*(shell*.66+.18*Math.sin(clock+j)))).subtract(d.scale(size));
-                int white=tint(j<4?0xfff1a2:j<10?0xffbd3d:0xff7c1c,fade*(1-shell*.38));
-                int orange=tint(j<4?0xffb629:j<10?0xff7214:0xd43b13,fade*(.89-shell*.51));
-                taper(m,c,u,v,width*r,.008*r,orange,tint(0x891627,0));
-                taper(a,m,u,v,width*r*.91,width*r,white,orange);
+        double length=Math.min(b.travelled(),r*7.8),fade=Math.max(0,1-b.after()*.23);
+        if (length>r && fade>0) {
+            double pixel=r*.4;
+            for (int x=-2;x<=2;x++) for (int y=-2;y<=2;y++) {
+                int rim=x*x+y*y;
+                if (rim>5) continue;
+                long key=seed+129*x+29*y;
+                double f=hash(key);
+                double lobe=r*(6.9-.76*rim)*(.87+.25*Math.sin(clock*(.44+f*.42)+11*f));
+                double end=Math.min(length,lobe),z=.83*r;
+                for (int band=0;band<4 && z<end;band++) {
+                    double lim=Math.min(end,z+r*(.67+f*.7+.29*band));
+                    int color=switch (band) {
+                        case 0 -> rim<=4?0xffef88:0xffca36;
+                        case 1 -> rim<=4?0xffb52c:0xed4e0b;
+                        case 2 -> rim<3?0xff7518:0xe5340d;
+                        default -> 0xb52a14;
+                    };
+                    double half=pixel*(band<2?.50:band==2?.43:.32);
+                    firePixel(center,d,u,v,x*pixel,y*pixel,z,lim,half,tint(color,fade*(.84-band*.12)));
+                    z=lim;
+                }
             }
-            for (int j=0;j<41;j++) {
-                double cycle=clock*(.11+.086*hash(seed+3*j))+hash(seed-5*j);
+            for (int j=0;j<17;j++) {
+                double cycle=clock*(.083+.066*hash(seed+3*j))+hash(seed-5*j);
                 double f=cycle-Math.floor(cycle),angle=6.28*hash((long)Math.floor(cycle)+seed+771*j);
-                double radius=r*(.83+f*(.57+hash(seed-82*j)));
-                var start=center.add(u.scale(radius*Math.cos(angle))).add(v.scale(radius*Math.sin(angle))).subtract(d.scale(f*length));
-                double tail=Math.min(.75*r,length*(1-f));
-                taper(start,start.subtract(d.scale(tail)),u,v,r*(1-f)*.082,.013*r,tint(0xffde55,fade*(1-f)),tint(0xff6617,0));
+                double radius=r*(.83+f*(.27+hash(seed-82*j)));
+                double start=r+f*(length-r);
+                firePixel(center,d,u,v,radius*Math.cos(angle),radius*Math.sin(angle),start,
+                        Math.min(length,start+pixel*.66),pixel*(.25-.15*f),
+                        tint(j%3==0?0xff6a14:0xffce39,fade*(1-f*f)));
             }
         }
         if (b.hit()!=null) impact(b,d,u,v,seed);
