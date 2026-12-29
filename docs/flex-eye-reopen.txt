@@ -1,0 +1,104 @@
+origin 80 660 160
+hud off
+/tick unfreeze
+wait 120
+/flex storm status
+/execute in witherstorm:body_v1 unless loaded 26 -413 1003 run say EYE_STILL_COLD
+lens -20 -414 3350 0 -480 850
+fov 43
+wait 14
+shot EyeColdRestart
+/flex storm draft 1 62 247 1252
+/execute in witherstorm:body_v1 run forceload add 4 1003 47 1011
+wait 300
+/tick freeze
+wait 12
+/execute in witherstorm:body_v1 if block 26 -413 1003 air run say EYE_WOUND_FOUND
+/execute in witherstorm:body_v1 run setblock 26 -413 1011 minecraft:pink_stained_glass
+/tick step 5
+wait 19
+shot EyePaint
+/flex storm draft 1 62 247 1252
+/execute in witherstorm:body_v1 run setblock 26 -413 1010 minecraft:pink_stained_glass
+/execute in witherstorm:body_v1 run setblock 26 -413 1009 minecraft:magenta_stained_glass
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1007 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 run setblock 26 -413 1008 minecraft:pearlescent_froglight[axis=y]
+/tick step 5
+wait 19
+/flex storm draft 1 62 247 1252
+/execute in witherstorm:body_v1 run setblock 26 -413 1008 minecraft:pearlescent_froglight[axis=z]
+/tick step 5
+wait 20
+/flex storm draft 1 62 247 1252
+/tick step 80
+wait 150
+shot EyeRelight
+/execute in witherstorm:body_v1 run fill 44 -416 1009 45 -411 1010 minecraft:magenta_concrete
+/execute in witherstorm:body_v1 run fill 46 -416 1009 47 -411 1009 minecraft:crying_obsidian
+/tick step 5
+wait 18
+shot EyeAll
+/execute in witherstorm:body_v1 run fill 8 -431 1011 43 -396 1011 minecraft:air
+/tick step 7
+wait 32
+shot EyeSevere
+/flex storm draft 1 62 247 1252
+/execute in witherstorm:body_v1 run fill 8 -431 1011 32 -396 1011 minecraft:magenta_stained_glass
+/execute in witherstorm:body_v1 run fill 14 -425 1011 32 -402 1011 minecraft:pink_stained_glass
+/tick step 6
+wait 24
+shot EyeMinor
+/flex storm draft 1 62 247 1252
+/execute in witherstorm:body_v1 run fill 33 -431 1011 33 -396 1011 minecraft:magenta_stained_glass
+/execute in witherstorm:body_v1 run fill 33 -425 1011 33 -402 1011 minecraft:pink_stained_glass
+/tick step 6
+wait 24
+shot EyeThreshold
+/execute in witherstorm:body_v1 run fill 34 -431 1011 43 -396 1011 minecraft:magenta_stained_glass
+/execute in witherstorm:body_v1 run fill 34 -425 1011 37 -402 1011 minecraft:pink_stained_glass
+/tick step 20
+wait 53
+/flex storm draft 1 62 247 1252
+/tick step 78
+wait 144
+shot EyeRenewed
+lens 31 -405 1110 -10 -413 1048
+fov 55
+wait 14
+shot EyeNearAfter
+/flex storm release
+/tick step 32
+wait 53
+/say EYE_INTERRUPTION
+/setblock 62 247 1252 minecraft:stone keep
+/flex storm strike 1 62 247 1252
+/tick step 61
+wait 130
+shot EyeBringUp
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1011 minecraft:air
+/tick step 6
+wait 22
+shot EyeOutB
+/tick step 54
+wait 95
+/execute if block 62 247 1252 minecraft:stone run say EYE_STRIKE_ABORTED
+/setblock 62 247 1252 air
+/flex storm bind
+/tick step 8
+wait 30
+lens 41 -408 1067 26 -413 1012
+fov 54
+wait 22
+shot EyeBindDark
+/execute in witherstorm:body_v1 run fill 26 -413 1010 26 -413 1011 minecraft:pink_stained_glass
+/execute in witherstorm:body_v1 run setblock 26 -413 1009 minecraft:magenta_stained_glass
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1008 minecraft:pearlescent_froglight[axis=z]
+/tick step 11
+wait 32
+shot EyeBindBright
+/execute in witherstorm:body_v1 run forceload remove 4 1003 47 1011
+/forceload remove 32 1168 111 1279
+/flex storm stop
+/tick unfreeze
+wait 24
+quit

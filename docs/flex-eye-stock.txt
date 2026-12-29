@@ -1,0 +1,70 @@
+origin 80 660 160
+hud off
+/time set 6500
+/gamerule doMobLoot false
+/gamerule doDaylightCycle false
+cam 0 -396 0 0 -396 1
+wait 66
+/flex storm show 80 660 160 1
+wait 50
+cam 12 -388 1080 -17.5 -412.5 1092.5
+wait 92
+/execute in witherstorm:body_v1 run forceload add 4 1003 47 1011
+/forceload add 32 1168 111 1279
+wait 235
+/tick freeze
+wait 16
+/flex storm draft 1 62 247 1252
+/tick step 82
+wait 147
+lens 31 -405 1110 -10 -413 1048
+fov 55
+wait 14
+shot EyeStockGlow
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1011 minecraft:air
+/tick step 9
+wait 25
+shot EyeStockOff
+/tick step 42
+wait 70
+/flex storm draft 1 62 247 1252
+/flex storm bind
+/tick step 8
+wait 30
+lens 41 -408 1067 26 -413 1012
+fov 54
+wait 22
+shot EyeStockDark
+/execute in witherstorm:body_v1 run fill 26 -413 1010 26 -413 1011 minecraft:pink_stained_glass
+/execute in witherstorm:body_v1 run setblock 26 -413 1009 minecraft:magenta_stained_glass
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1008 minecraft:pearlescent_froglight[axis=z]
+/tick step 11
+wait 32
+shot EyeStockBright
+/flex storm idle
+/tick step 51
+wait 83
+/execute in witherstorm:body_v1 run fill 8 -431 1011 43 -396 1011 minecraft:air
+/tick step 42
+wait 72
+/flex storm draft 1 62 247 1252
+/execute in witherstorm:body_v1 run fill 8 -431 1011 43 -396 1011 minecraft:magenta_stained_glass
+/execute in witherstorm:body_v1 run fill 14 -425 1011 37 -402 1011 minecraft:pink_stained_glass
+/tick step 7
+wait 27
+/flex storm draft 1 62 247 1252
+/tick step 78
+wait 125
+lens 31 -405 1110 -10 -413 1048
+fov 55
+wait 14
+shot EyeStockRenew
+/flex storm release
+/tick step 10
+wait 32
+/execute in witherstorm:body_v1 run forceload remove 4 1003 47 1011
+/forceload remove 32 1168 111 1279
+/flex storm stop
+/tick unfreeze
+wait 24
+quit
