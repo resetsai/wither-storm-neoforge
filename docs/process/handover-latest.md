@@ -1,36 +1,20 @@
 # 最近一次交接
 
-- 分支：`cursor/player-fill-rehit-aa56`
-- 提交：`069dfa1` 补强玩家填料对照断言并记录 CI 失败场次 (#3)；本交接补提交号
-- 基线：`main` 的 `243ff48`
-- 路线图：M6.3，Issue #3。本次不勾选路线图。
+- 分支：`gemini/body-sparse-wounds`
+- 基线：`main` 的 `a85fba4`（PR #20 合入后 371 项基线；PR #19 已将工作流切回 GitHub 官方托管并发 `ubuntu-latest` 运行器）
+- 路线图：M6.3（Task 06 / #3）。不勾选 `ROADMAP.md`。
+- 决策记录：[决策 012](../decisions/0012-sparse-wound-ledger.md)（用户拍板 `open-questions.md` 第 2 条 Q1 = A）。
 
 ## 本任务
 
-在测试末地工坊夹具上证明：玩家用普通方块填上的已登记伤口不会被余料覆盖，也不会自动变成同化组织；该填料被再挖开后，伤口重新可修；仓库无天然余料、或现场没有可修补伤口时，空手或无来源状态不能自愈。用户已选定 open-questions 第 12 条方案 A。未改修补实现，未改决策规则。
+交付 `BodyWoundBook` 稀疏伤口账本与 6 项 `BodyWoundBookTests` GameTest，并根据 PR #22 交叉代码审查完成 4 项修复：
 
-## 已完成
+1. 修复 `BodyWoundBook.read()` 的 NBT 列表元素类型校验漏洞：直接检查 `tag.get("Sections") instanceof ListTag` 及其元素类型（`list.isEmpty() || list.getElementType() == Tag.TAG_COMPOUND`），逐项校验 `CompoundTag`，且仅在全量解析校验通过后原子替换账本状态。
+2. 新增正式架构决策记录 `docs/decisions/0012-sparse-wound-ledger.md`，并在 `docs/process/open-questions.md` 第 2 条和 `docs/process/takeover-inventory.md` 指向该 ADR。
+3. 新增直接结合 `StormEdits` 的权威入口 `observe(StormEdits, x, y, z, authoritative)` 与 `reconcileVerified(StormEdits, Section, boolean)`；补强 `BodyWoundBookTests`，在 `saveAndReloadRoundTrip` 中增加错误列表元素类型、畸形节、乱序槽位反例，且每次拒绝后显式断言原有 2 个伤口完好保留。
+4. Rebase 到最新 `origin/main`（`a85fba4`），同步 `docs/process/gametest-baseline.txt` 至 377 项（主线 371 + 新增 6）。
 
-- 新增 `TissuePlayerFillTests`：`playerFillRejected`、`playerFillRehit`、`noStockWoundOpen`
-- 夹具槽位 520、521、522
-- GameTest 基线改为 371（`main` 的 `243ff48` 为 368，本分支加 3 条）
-- 第一次全量：`All 371 required tests passed`。三条断言在实现前已经成立，记为对照
-- 质量手册第 6 节：离线检查、默认构建、柔性构建、Sable GameTest `All 12 required tests passed`、柔性 GameTest `All 371 required tests passed`
-- 审查后补强断言：无余料路径核对空手与无在途载荷；台账读回后再调用 `healFromStock` 时复查仓库、伤口和同化没有副作用。补强后本地再跑全量柔性 GameTest，得到 `All 371 required tests passed`
-- 未改 `WoundFront`、`TissueRepair`、`healFromStock`、公共选伤口逻辑、`StormTunnelTests`
-- 提交 `7c8fefd` 的 GitHub CI：push 场次 [52574509007](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574509007) 得到 `All 371 required tests passed`；pull_request 场次 [52574544802](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574544802) 仅 `opentunnel` 失败，日志 `Tunnel site not ticking`，三条 `FLEX_PLAYER_FILL` 标记都出现。本次不改 `StormTunnelTests`
+## 验证
 
-## 未验证
-
-- 真实客户端空手挖掘
-- 专用服、双人、原体维
-- 需要现场客户端日志的 `tools/check_storm_*.py` 未用新实录重跑
-- `7c8fefd` 的 pull_request 场次 `opentunnel` 失败尚未复跑
-
-## 回退
-
-还原本分支相对 `243ff48` 的提交即可。
-
-## 下一项
-
-任务 05 依赖 01。任务 17 依赖 02。任务 09 还依赖 03 与 07。原体维修补仍等 open-questions 第 2 条。
+- 离线守卫：`git diff --check`、`check_takeover.py`、`check_commit_messages.py`、`check_gametest_baseline.py`（377）通过。
+- 全量 GameTest：由 GitHub 官方 `ubuntu-latest` 并发 CI 运行全量 377 项验证。
