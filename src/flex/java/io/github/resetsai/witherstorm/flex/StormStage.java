@@ -362,6 +362,11 @@ final class StormStage extends SavedData {
                         stage.volley=null;
                         if (stage.patrol!=null && stage.patrol.marked())
                             stage.endPatrol(world,"本次单体试射授权已用尽",true);
+                    } else if (stage.cue!=stage.volley.cue) {
+                        // Same start and shoulder, sampled before either end moves.
+                        stage.prior=stage.cue;
+                        stage.cue=stage.volley.cue;
+                        stage.refresh=true;
                     }
                 } finally { stage.firing=false; }
             } else stage.scan(display);

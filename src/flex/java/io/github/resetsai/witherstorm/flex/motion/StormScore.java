@@ -114,6 +114,32 @@ public final class StormScore {
         };
     }
 
+    private static double handedness(Cue cue) {
+        int lane=cue.beat==Beat.HURT ? side(cue.affected) : cue.lead-1;
+        return lane!=0 ? lane : Math.abs(cue.yaw)>1 ? Math.signum(cue.yaw) : (cue.seed&1)==0 ? -1 : 1;
+    }
+
+    /** A lead correction keeps the original wind-up, duration, head, shoulder
+     * and seed. A different shoulder would move the whole body by eight units. */
+    public static boolean sameMount(Cue start,Cue finish) {
+        return start.discharge() && finish.discharge() && start.start==finish.start
+                && start.lead==finish.lead && start.seed==finish.seed && handedness(start)==handedness(finish)
+                && Math.hypot(start.yaw-finish.yaw,start.pitch-finish.pitch)<=4;
+    }
+
+    /** Equal-start discharge cues mean two bearings of the same action. The
+     * first 32 ticks already blended out the preceding action. Leave eight more
+     * ticks for publication, then arrive six ticks before the mouth releases. */
+    public static Cue bearing(double tick,Cue start,Cue finish) {
+        if (!sameMount(start,finish)) return finish;
+        double age=tick-start.start;
+        if (age<=40) return start;
+        if (age>=66) return finish;
+        double u=ease((age-40)/26);
+        return new Cue(start.beat,start.start,start.lead,mix(start.yaw,finish.yaw,u),
+                mix(start.pitch,finish.pitch,u),start.affected,start.seed);
+    }
+
     public static final class Pose {
         private final double dx,dy,dz,yaw,pitch,roll;
         private final Head[] heads=new Head[3];
@@ -154,8 +180,7 @@ public final class StormScore {
             before=after=null;
             blend=0;
             clock=ticks; cue=action; age=t;
-            int lane=cue.beat==Beat.HURT ? side(cue.affected) : cue.lead-1;
-            hand=lane!=0 ? lane : Math.abs(cue.yaw)>1 ? Math.signum(cue.yaw) : (cue.seed&1)==0 ? -1 : 1;
+            hand=handedness(cue);
             accent=.90+.10*((cue.seed>>>1)&255)/255.;
             var body=StormBody.sample(clock,cue,hand,accent);
             dx=body.dx(); dy=body.dy(); dz=body.dz();

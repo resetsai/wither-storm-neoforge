@@ -47,6 +47,15 @@ public final class StormDischarge {
         return null;
     }
 
+    /** Only for estimating time of flight before release. The real launch
+     * remains tied to the measured aperture in the accepted full frame. */
+    public static double distance(StormRig rig,StormScore.Cue order,Vector3dc target) {
+        int head=order.lead();
+        var pose=StormScore.sample(order.start()+RELEASE,order);
+        var view=new StormFrame.Preview(rig,pose,head);
+        return view.projectFace(rig.head(head).local(0,-down(head),DEPTH)).distance(target);
+    }
+
     /** Always remeasure after the server has accepted the current material pose. */
     public static boolean aligned(StormFrame frame,StormScore.Cue order,Vector3dc target) {
         if (frame==null || frame.action()==null || order==null || !order.discharge()

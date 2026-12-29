@@ -15,7 +15,8 @@ import net.minecraft.world.phys.Vec3;
 final class StormShot {
     enum State { FLYING,HIT,CANCELLED,EXPIRED }
     static final int LIMIT=24;
-    private static final double RADIUS=8, SPEED=16;
+    static final double SPEED=16;
+    private static final double RADIUS=8;
     private final UUID id=UUID.randomUUID(), stage;
     private final long epoch, start;
     private final ServerPlayer owner;

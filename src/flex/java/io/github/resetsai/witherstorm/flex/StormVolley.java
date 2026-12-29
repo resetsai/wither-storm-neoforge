@@ -18,12 +18,13 @@ import org.joml.Vector3dc;
 /** One transient order on one accepted timeline. Cues and saved data never grant fire permission. */
 final class StormVolley implements StormPatrol.Order {
     private final ServerPlayer owner;
-    private final BlockPos target;
-    private final BlockState expected;
+    private BlockPos target;
+    private BlockState expected;
     private final boolean armed;
     private final StormHunt hunt;
     private final StormPacket stage;
-    final StormScore.Cue cue;
+    StormScore.Cue cue;
+    private StormLead lead;
     private StormShot shot;
     private StormFrame previous;
     private long last;
@@ -74,12 +75,13 @@ final class StormVolley implements StormPatrol.Order {
         return request;
     }
 
-    static StormVolley observe(ServerPlayer owner,StormPacket stage,StormHunt hunt,boolean marked) {
+    static StormVolley observe(ServerPlayer owner,StormPacket stage,StormHunt hunt,StormPatrol.Mode mode) {
         var world=owner.serverLevel();
         if (hunt==null || !hunt.cue().discharge() || world.getBlockEntity(hunt.aim())!=null) return null;
         var request=new StormVolley(owner,hunt.aim(),world.getBlockState(hunt.aim()),false,stage,hunt.cue(),hunt);
         request.patrol=true;
-        request.marked=marked;
+        request.marked=mode==StormPatrol.Mode.MARK || mode==StormPatrol.Mode.ENGAGE;
+        if (mode==StormPatrol.Mode.ENGAGE) request.lead=new StormLead(hunt.subject().getBoundingBox().getCenter());
         return request.valid(world)?request:null;
     }
 
@@ -105,6 +107,36 @@ final class StormVolley implements StormPatrol.Order {
                 && owner.mayBuild() && owner.hasPermissions(2) && owner.distanceToSqr(Vec3.atCenterOf(target))<=96.*96
                 && TendrilTrace.loaded(world,target) && world.getBlockState(target)==expected
                 && world.getBlockEntity(target)==null && world.mayInteract(owner,target);
+    }
+
+    /** One additional clear-space test at most. The initial lock, target
+     * policy, original time line and launch budget remain in force. */
+    private void observeLead(ServerLevel world,StormPacket current,StormFrame frame,long age) {
+        var subject=hunt.subject();
+        var memory=StormStage.memory(world,stage.id());
+        boolean drift=memory!=null && memory.passive(subject,last);
+        lead.sample(age,subject.getBoundingBox().getCenter(),drift);
+        if (age!=StormLead.DECIDE) return;
+        var window=lead;
+        lead=null;
+        var old=StormPacket.target(target,stage.origin(),1);
+        double flight=StormDischarge.distance(frame.rig(),cue,old)/StormShot.SPEED;
+        var point=window.predict(Vec3.atCenterOf(hunt.center()),StormStage.huntRange(world),flight);
+        if (point==null || point.equals(target) || !world.isInWorldBounds(point)
+                || !world.getWorldBorder().isWithinBounds(point) || !TendrilTrace.loaded(world,point)
+                || owner.distanceToSqr(Vec3.atCenterOf(point))>96.*96
+                || !world.getBlockState(point).isAir() || world.getBlockEntity(point)!=null
+                || !world.mayInteract(owner,point) || !StormStage.permittedTarget(world,stage.id(),point)
+                || !new StormMark(subject,hunt.center()).allowed(world,owner,stage.id(),point)) return;
+        var at=StormPacket.target(point,stage.origin(),1);
+        var adjusted=StormDischarge.plan(frame.rig(),cue.lead(),at,stage.serverTime(),cue.seed());
+        if (adjusted==null || !StormScore.sameMount(cue,adjusted)
+                || !hunt.clearAhead(world,current,frame,point)) return;
+        LogUtils.getLogger().info("STORM_LEAD t={} h={} subject={} age={} original={} aim={}",
+                last,cue.lead(),subject.getUUID(),age,target.toShortString(),point.toShortString());
+        target=point;
+        expected=world.getBlockState(point);
+        cue=adjusted;
     }
 
     private void report(String result) {
@@ -133,16 +165,16 @@ final class StormVolley implements StormPatrol.Order {
                 || current.divisor()!=1 || current.mode()!=StormPacket.Mode.LIVE || !cue.equals(current.cue())
                 || !valid(world))
             return cancel(world,audience,"已取消，靶格、时钟、动作或授权已改变");
-        // Revoke on every accepted tick, including the instant of release. Once in flight this
-        // is an inert rehearsal with no steering, target lookup, terrain change or entity damage.
+        // No aim correction after launch. Direct hits still recheck the live grant.
         String revoked=revocation(world);
         if (revoked!=null) return cancel(world,audience,revoked);
         if (tick==last) return true;
         last=tick;
         long age=tick-stage.serverTime();
-        if (patrol && shot==null && (age%4==0 || age==StormDischarge.RELEASE)
-                && !hunt.visible(world,current,frame))
-            return cancel(world,audience,"已取消，巡视目标已被遮挡");
+        if (patrol && shot==null && (age%StormLead.CADENCE==0 || age==StormDischarge.RELEASE)) {
+            if (!hunt.visible(world,current,frame)) return cancel(world,audience,"已取消，巡视目标已被遮挡");
+            if (lead!=null) observeLead(world,current,frame,age);
+        }
         if (age<StormDischarge.RELEASE) return true;
         if (frame.action()==null || frame.action().clock()!=tick)
             return cancel(world,audience,"当前姿态过期，取消发射");

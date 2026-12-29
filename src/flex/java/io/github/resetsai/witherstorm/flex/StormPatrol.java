@@ -84,7 +84,7 @@ final class StormPatrol {
         if (hunt==null) return null;
         boolean shot=hunt.cue().discharge();
         if (shot ? mode==Mode.PULL : !pulling()) return null;
-        Order order=shot?StormVolley.observe(operator,state,hunt,marked()):StormDraft.observe(operator,state,hunt);
+        Order order=shot?StormVolley.observe(operator,state,hunt,mode):StormDraft.observe(operator,state,hunt);
         if (order==null) return null;
         shotClaimed=shot && marked();
         locks++;

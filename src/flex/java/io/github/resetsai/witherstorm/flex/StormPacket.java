@@ -100,7 +100,7 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
     }
 
     Cue current(double tick) {
-        if (mode!=Mode.DEMO) return cue;
+        if (mode!=Mode.DEMO) return StormScore.bearing(tick,prior,cue);
         long elapsed=Math.max(0,(long)Math.floor(tick)-epoch);
         long loop=elapsed/CYCLE;
         long start=epoch+CYCLE*loop;
@@ -150,6 +150,6 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
     StormScore.Pose sample(double tick) {
         if (pressure!=null)
             return StormScore.closure(tick,pressure.head,pressure.gape(tick-serverTime+1));
-        return mode==Mode.DEMO ? StormScore.sample(tick,current(tick)) : StormScore.interrupt(tick,prior,cue);
+        return mode==Mode.DEMO ? StormScore.sample(tick,current(tick)) : StormScore.interrupt(tick,prior,current(tick));
     }
 }

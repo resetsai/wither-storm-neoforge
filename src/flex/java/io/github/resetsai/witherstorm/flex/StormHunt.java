@@ -80,6 +80,13 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
                 +(signals==null?.22*threat:signals.weight(e))+(memory==null?0:memory.bonus(e,time));
     }
 
+    boolean clearAhead(ServerLevel world,StormPacket stage,StormFrame frame,BlockPos point) {
+        if (!StormEyeLedger.canSee(world,cue.lead())) return false;
+        var face=frame.eye(cue.lead());
+        var eye=Vec3.atLowerCornerOf(stage.origin()).add(face.x,face.y,face.z);
+        return sight(world,frame,cue.lead(),eye,Vec3.atCenterOf(point))==Sight.CLEAR;
+    }
+
     boolean visible(ServerLevel world,StormPacket stage,StormFrame frame) {
         if (!StormEyeLedger.canSee(world,cue.lead())) return false;
         var face=frame.eye(cue.lead());
