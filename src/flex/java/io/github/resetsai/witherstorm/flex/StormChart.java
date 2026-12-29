@@ -39,6 +39,36 @@ final class StormChart extends ContactGrid.Chart {
         }
     }
 
+    // Each contact tetra uses the sorted-fraction corner order of project().
+    // At an intermediate time each column is a convex blend of its endpoints.
+    // The determinant is trilinear, so positivity of all eight mixed triples
+    // certifies the entire interpolation, not merely its two instants.
+    boolean positive(CellGrid material,StormChart next) {
+        for (var cell:material.occupied()) {
+            var p=cell.pos();
+            int base=index(p.getX(),p.getY(),p.getZ());
+            for (int i=0;i<ORDERS.length;i++) {
+                int[] o=ORDERS[i];
+                int x=base+stride(o[0]),y=base+stride(o[0]|o[1]),z=base+stride(7);
+                int sign=i==0 || i==3 || i==4 ? 1 : -1;
+                for (int m=0;m<(next==this?1:8);m++) {
+                    var a=(m&1)==0?corners:next.corners;
+                    var b=(m&2)==0?corners:next.corners;
+                    var c=(m&4)==0?corners:next.corners;
+                    if (!(sign*det(a[base],a[x],b[x],b[y],c[y],c[z])>EPS)) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static double det(Vec3 a,Vec3 b,Vec3 c,Vec3 d,Vec3 e,Vec3 f) {
+        double x=b.x-a.x,y=b.y-a.y,z=b.z-a.z;
+        double u=d.x-c.x,v=d.y-c.y,w=d.z-c.z;
+        double p=f.x-e.x,q=f.y-e.y,r=f.z-e.z;
+        return x*(v*r-w*q)+y*(w*p-u*r)+z*(u*q-v*p);
+    }
+
     /** The largest displacement of the corners also bounds every barycentric point. */
     double reach(StormChart next) {
         double far=0;

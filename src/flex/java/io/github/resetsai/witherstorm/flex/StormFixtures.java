@@ -2,6 +2,7 @@ package io.github.resetsai.witherstorm.flex;
 
 import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.volume.StormEditsWindow;
+import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,11 +25,16 @@ final class StormFixtures implements BlockGetter {
 
     record Part(BlockState state,int owner) {}
     final StormEditsWindow base;
+    final Bounds grid;
+    final BlockPos site;
     final Map<BlockPos,Part> parts;
     private final BlockState[] palette;
 
     private StormFixtures(StormEditsWindow base,Map<BlockPos,Part> parts) {
         this.base=base;
+        grid=inside(base);
+        site=grid.equals(StormSupport.GRID)?null:
+                new BlockPos(grid.x0()+StormSupport.R,grid.y0()+StormSupport.R,grid.z0()+StormSupport.R);
         this.parts=Map.copyOf(parts);
         palette=Palette.STATES;
     }
@@ -44,7 +50,16 @@ final class StormFixtures implements BlockGetter {
     }
 
     static long encode(BlockPos p,BlockState state) {
-        var b=StormSupport.GRID;
+        return encode(p,state,StormSupport.GRID);
+    }
+
+    private static Bounds inside(StormEditsWindow base) {
+        var b=base.bounds();
+        return new Bounds(b.x0()+1,b.y0()+1,b.z0()+1,b.x1()-1,b.y1()-1,b.z1()-1);
+    }
+
+    static long encode(BlockPos p,BlockState state,Bounds b) {
+        if (!b.contains(p.getX(),p.getY(),p.getZ())) throw new IllegalArgumentException("Invalid attachment");
         return ((long)Block.getId(state)<<LOCAL) | (p.getX()-b.x0()) | (p.getY()-b.y0())<<5 | (p.getZ()-b.z0())<<10;
     }
 
@@ -52,7 +67,7 @@ final class StormFixtures implements BlockGetter {
     static StormFixtures read(StormEditsWindow base,long[] encoded) {
         if (encoded.length==0) return new StormFixtures(base,Map.of());
         if (encoded.length>LIMIT) return null;
-        var b=StormSupport.GRID;
+        var b=inside(base);
         var additions=new HashMap<BlockPos,BlockState>();
         for (long entry:encoded) {
             int value=(int)entry&MASK;

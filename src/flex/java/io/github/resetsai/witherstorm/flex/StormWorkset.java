@@ -1,0 +1,140 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormSpatial;
+import io.github.resetsai.witherstorm.flex.skin.StormPatch;
+import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
+import java.lang.ref.WeakReference;
+import java.util.LinkedHashMap;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.joml.Vector3d;
+
+/** Server-thread only. A surface witness is a hint, never a grant of occupancy. */
+final class StormWorkset {
+    static final int CAP=4,TTL=40;
+    private static final int MAX_PENDING=128,MAX_PROBES=4;
+    private final StormSupport.Source jaw;
+    private final LinkedHashMap<BlockPos,StormSupport.Source> nearby=new LinkedHashMap<>();
+    private final WeakHashMap<ServerPlayer,StormSupport.Source> previous=new WeakHashMap<>();
+    private final WeakHashMap<Entity,Long> cooldown=new WeakHashMap<>();
+    private final LinkedHashMap<UUID,WeakReference<Entity>> pending=new LinkedHashMap<>();
+
+    StormWorkset(StormSupport.Source fixed) { jaw=fixed; }
+
+    StormSupport.Source get(BlockPos site) { return site==null?jaw:nearby.get(site); }
+
+    void invalidate(BlockPos pos) {
+        jaw.invalidate(pos);
+        for (var s:nearby.values()) s.invalidate(pos);
+    }
+
+    void unloaded(LevelChunk chunk) {
+        jaw.unloaded(chunk);
+        for (var s:nearby.values()) s.unloaded(chunk);
+    }
+
+    private static boolean present(StormSupport.Source s,Vec3 at,double distance) {
+        return s!=null && s.accepted!=null && s.center.distanceToSqr(at)<=distance*distance;
+    }
+
+    StormSupport.Source nearest(Vec3 at) {
+        var best=present(jaw,at,128)?jaw:null;
+        double d=best==null?Double.POSITIVE_INFINITY:best.center.distanceToSqr(at);
+        for (var s:nearby.values()) {
+            if (!present(s,at,24)) continue;
+            double e=s.center.distanceToSqr(at);
+            // Do not arbitrarily let one of two nearby charts answer for both.
+            if (e<12*12 && d<12*12) return null;
+            if (e<d) { best=s; d=e; }
+        }
+        return best;
+    }
+
+    void note(Entity e) {
+        if (e.level()!=jaw.world || !e.isAlive() || e.noPhysics || e.isSpectator() || e.isPassenger()) return;
+        long time=jaw.world.getGameTime();
+        Vec3 at=e.position();
+        for (var s:nearby.values()) if (present(s,at,9)) {
+            s.touched=time;
+            return;
+        }
+        if (present(jaw,at,16) || pending.size()>=MAX_PENDING
+                || cooldown.getOrDefault(e,Long.MIN_VALUE)>time) return;
+        if (jaw.body.getChunkSource().getLoadedChunksCount()==0) return;
+        var id=e.getUUID();
+        if (!pending.containsKey(id)) pending.put(id,new WeakReference<>(e));
+    }
+
+    private static boolean overlap(Bounds a,Bounds b) {
+        return a.x0()<b.x1() && b.x0()<a.x1() && a.y0()<b.y1() && b.y0()<a.y1()
+                && a.z0()<b.z1() && b.z0()<a.z1();
+    }
+
+    void update(StormPacket stage,StormFrame frame) {
+        jaw.update(stage,frame);
+        long now=jaw.world.getGameTime();
+        var it=nearby.values().iterator();
+        while (it.hasNext()) {
+            var s=it.next();
+            if (now-s.touched>TTL) {
+                s.invalidate();
+                it.remove();
+                continue;
+            }
+            s.update(stage,frame);
+            if (s.accepted==null) { s.invalidate(); it.remove(); }
+        }
+        int probes=Math.min(pending.size(),MAX_PROBES);
+        while (probes-->0) {
+            var candidate=pending.pollFirstEntry().getValue().get();
+            if (candidate==null || candidate.level()!=jaw.world || !candidate.isAlive()
+                    || candidate.noPhysics || candidate.isSpectator() || candidate.isPassenger()) continue;
+            cooldown.put(candidate,now+4);
+            var point=candidate.position();
+            var active=nearest(point);
+            if (present(active,point,9)) { active.touched=now; continue; }
+            if (nearby.size()>=CAP) continue;
+            var local=point.subtract(Vec3.atLowerCornerOf(stage.origin()));
+            if (local.lengthSqr()>7000.*7000) continue;
+            var result=StormSpatial.ray(frame,new Vector3d(local.x,local.y+.8,local.z),
+                    new Vector3d(local.x,local.y-8,local.z));
+            if (result.status()!=StormSpatial.Status.HIT) continue;
+            var hit=result.hit();
+            // Do not materialise a new obstacle around somebody already below a late surface.
+            if (hit.inside() || hit.normal().y()<=0 || hit.point().y()>local.y+1e-5) continue;
+            var site=new BlockPos(hit.x(),hit.y(),hit.z());
+            var box=StormPatch.halo(StormSupport.area(site));
+            if (overlap(jaw.halo,box) || nearby.values().stream().anyMatch(s->overlap(s.halo,box))) continue;
+            if (!StormSupport.Source.ready(jaw.body,box)) continue;
+            var fresh=new StormSupport.Source(jaw.world,jaw.body,stage,frame,site);
+            fresh.update(stage,frame);
+            if (fresh.accepted==null) continue;
+            fresh.touched=now;
+            nearby.put(site,fresh);
+            LogUtils.getLogger().info("STORM_PATCH_OPEN t={} group={} site={} loaded={} active={}",
+                    now,hit.group(),site.toShortString(),fresh.chunks.length,nearby.size());
+            break; // At most one new material snapshot per accepted tick.
+        }
+    }
+
+    void publish(ServerPlayer player,StormPacket stage,boolean initial) {
+        var current=nearest(player.position());
+        var old=previous.get(player);
+        if (old!=null && current!=old) {
+            old.sent.remove(player);
+            previous.remove(player);
+            if (current==null) PacketDistributor.sendToPlayer(player,new StormSupportPacket(stage,0,null,null));
+        }
+        if (current==null) return;
+        current.publish(player,stage,initial || old!=current);
+        previous.put(player,current);
+    }
+}

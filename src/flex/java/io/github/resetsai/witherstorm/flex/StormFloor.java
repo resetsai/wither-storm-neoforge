@@ -1,7 +1,9 @@
 package io.github.resetsai.witherstorm.flex;
 
 import java.lang.ref.WeakReference;
+import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,11 +15,21 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
-/** One narrow, full-resolution material window in the Overworld. No entity is added to either level. */
+/** Local full-resolution material windows in the Overworld. No entity is added to either level. */
 @EventBusSubscriber(modid="witherstorm")
 public final class StormFloor {
     private static final double EPS=1e-5;
-    private static final ThreadLocal<History> CURRENT=new ThreadLocal<>();
+    private static final ThreadLocal<Patches> CURRENT=new ThreadLocal<>();
+    private static final class Patches {
+        final WeakReference<Level> level;
+        final LinkedHashMap<Bounds,History> histories=new LinkedHashMap<>(8,.75f,true);
+        Patches(Level level) { this.level=new WeakReference<>(level); }
+        History forSample(Level level,StormSupport sample) {
+            var h=histories.computeIfAbsent(sample.cells().grid,k->new History(level));
+            if (histories.size()>StormWorkset.CAP+1) histories.pollFirstEntry();
+            return h;
+        }
+    }
 
     private record Contact(AABB body,ContactGrid<?> grid,long tick) {}
 
@@ -32,16 +44,11 @@ public final class StormFloor {
         long lastStep=Long.MIN_VALUE;
         AABB broad;
 
-        // This 17 x 22 x 17 lower-jaw patch is one continuous chart. Every authored
-        // corner is within 19 cells of the same reference used by the network interest
-        // test. Use over twice that extent here, then check the exact swept foot box.
+        // Broad phase only. Contact requires the occupied, verified chart.
         boolean nearby(StormSupport sample,AABB box) {
             if (sample!=broadSample) {
                 broadSample=sample;
-                var point=sample.frame().project(sample.frame().rig().bind(13,2,-582,998),
-                        new org.joml.Vector3d(2,-582,998));
-                var center=Vec3.atLowerCornerOf(sample.origin()).add(point.x,point.y,point.z);
-                broad=AABB.ofSize(center,96,96,96);
+                broad=AABB.ofSize(sample.center(),96,96,96);
             }
             return broad.intersects(box);
         }
@@ -108,7 +115,8 @@ public final class StormFloor {
             if (source==sample) return;
             var world=level.get();
             if (world!=null && world.isClientSide && sample!=null && sample.sameStream(source)
-                    && sample.frame().action()!=null && source.tick()<sample.tick()) {
+                    && sample.frame().action()!=null) {
+                if (source.tick()>=sample.tick()) return; // A confirmed batch must not rewind.
                 long time=world.getGameTime();
                 // Several collision requests within one simulation tick must
                 // see one consistent foot pose.
@@ -135,7 +143,10 @@ public final class StormFloor {
             if (sample==null) { grid=null; return; }
             if (!fixed) {
                 var cells=same ? before.cells : material(sample);
-                grid=cells==null ? null : new ContactGrid<>(cells,new StormChart(sample,cells));
+                var chart=cells==null?null:new StormChart(sample,cells);
+                if (chart!=null && sample.cells().site!=null
+                        && !(same?before.map:chart).positive(cells,chart)) chart=null;
+                grid=chart==null?null:new ContactGrid<>(cells,chart);
             }
             if (grid==null) { source=null; return; }
             if (before!=grid && same && sample.tick()==oldTick+1) {
@@ -173,13 +184,12 @@ public final class StormFloor {
     private static History history(Entity e,AABB bounds) {
         var level=e.level();
         if (level.dimension()!=Level.OVERWORLD) return null;
-        var sample=StormSupport.contact(level);
-        var h=CURRENT.get();
-        if (h==null || h.level.get()!=level) {
-            if (sample==null) return null;
-            CURRENT.set(h=new History(level));
-        }
-        if (sample!=null && bounds!=null && !h.nearby(sample,bounds)) return null;
+        var sample=StormSupport.at(level,e.position());
+        if (sample==null) return null;
+        var patches=CURRENT.get();
+        if (patches==null || patches.level.get()!=level) CURRENT.set(patches=new Patches(level));
+        var h=patches.forSample(level,sample);
+        if (bounds!=null && !h.nearby(sample,bounds)) return null;
         h.accept(sample);
         return h;
     }
@@ -238,16 +248,22 @@ public final class StormFloor {
     /** Per simulation tick, independent of how often the actor calls move (including zero). */
     @SubscribeEvent
     public static void before(EntityTickEvent.Pre event) {
+        StormSupport.note(event.getEntity());
         carry(event.getEntity());
     }
 
     static void carry(Entity e) {
-        var h=CURRENT.get();
-        if (h==null || h.level.get()!=e.level() || h.feet.isEmpty()) return;
-        var previous=h.feet.remove(e);
+        var patches=CURRENT.get();
+        if (patches==null || patches.level.get()!=e.level()) return;
+        History h=null;
+        Contact previous=null;
+        for (var candidate:patches.histories.values()) {
+            var step=candidate.feet.remove(e);
+            if (step!=null) { h=candidate; previous=step; }
+        }
         if (previous==null || !physical(e) || !ownsMotion(e) || !e.onGround()
                 || e.getDeltaMovement().y>.05) return;
-        h.accept(StormSupport.contact(e.level()));
+        h.accept(StormSupport.continuing(e.level(),h.source));
         if (h.grid==previous.grid()) return;
         var box=e.getBoundingBox();
         if (!box.equals(previous.body())) return;

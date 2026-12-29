@@ -12,6 +12,7 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,7 +35,12 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
 
     private static final BlockPos MIN=new BlockPos(-6,-594,987),MAX=new BlockPos(10,-573,1003);
     static final Bounds GRID=new Bounds(-6,-594,987,11,-572,1004);
-    private static final Bounds HALO=StormPatch.halo(GRID);
+    static final int R=6;
+    static Bounds area(BlockPos site) {
+        return site==null?GRID:new Bounds(site.getX()-R,site.getY()-R,site.getZ()-R,
+                site.getX()+R+1,site.getY()+R+1,site.getZ()+R+1);
+    }
+    private static StormWorkset active;
     private static Source source;
     private static Level replica;
     private static StormSupport mirror;
@@ -84,20 +90,36 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     static StormSupport advance(Level level,StormSupport previous,StormSupport wanted) {
         if (level!=replica || level==null || mirror==null || wanted==null || !wanted.sameStream(mirror))
             return wanted;
+        // A newly discovered local patch can be appreciably faster than a broad jaw pose.
+        // Consume a complete short burst now if the last confirmed endpoint is reachable.
+        // All legs still pass History.travel, including the per-step and total-distance caps.
+        if (catchUp(supplied,previous,wanted,mirror)) return mirror;
         var step=advance(supplied,previous,wanted);
         return mirror.tick-step.tick<=3 ? step : wanted;
+    }
+
+    static boolean catchUp(Iterable<StormSupport> supplied,StormSupport previous,StormSupport wanted,
+                           StormSupport latest) {
+        return previous!=null && previous.cells.site!=null && wanted.tick>previous.tick
+                && wanted.sameStream(previous) && latest.sameStream(previous) && latest.tick>=wanted.tick
+                && latest.tick-previous.tick>3 && latest.tick-previous.tick<=6
+                && previous.center().distanceToSqr(latest.center())<=81
+                && chain(supplied,previous,latest,unused->{});
     }
 
     static void preceding(Level level,StormSupport previous,StormSupport next,java.util.function.Consumer<StormSupport> use) {
         if (level==null) return;
         if (level.isClientSide) {
             if (level==replica) chain(supplied,previous,next,use);
-        } else if (source!=null && source.world==level) chain(source.history,previous,next,use);
+        } else if (source!=null && source.world==level) {
+            var local=active.get(next.cells.site);
+            if (local!=null) chain(local.history,previous,next,use);
+        }
     }
 
-    BlockPos min() { return MIN; }
-    BlockPos max() { return MAX; }
-    boolean includes(BlockPos p) { return GRID.contains(p.getX(),p.getY(),p.getZ()); }
+    BlockPos min() { return cells.site==null?MIN:cells.site.offset(-R,-R,-R); }
+    BlockPos max() { return cells.site==null?MAX:cells.site.offset(R,R,R); }
+    boolean includes(BlockPos p) { return cells.grid.contains(p.getX(),p.getY(),p.getZ()); }
     int state(BlockPos p) { return includes(p)?cells.state(p):-1; }
     BlockState realState(BlockPos p) {
         if (!includes(p)) throw new IllegalArgumentException("Unverified body cell "+p);
@@ -126,57 +148,90 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
             return sequence && age>=-3 && age<=10 && lag>=-12 && (lag<=3 || burst && lag<=10)
                     && System.nanoTime()-arrivalNanos<=150_000_000L ? mirror : null;
         }
-        var active=source;
-        if (active==null || level!=active.world || active.accepted==null) return null;
-        long age=level.getGameTime()-active.accepted.tick();
-        return age>=0 && age<=1?active.accepted:null;
+        return recent(level,source);
     }
 
-    private static StormEditsWindow material(StormEdits base,long[] air) {
+    private static StormSupport recent(Level level,Source s) {
+        if (s==null || level!=s.world || s.accepted==null) return null;
+        long age=level.getGameTime()-s.accepted.tick();
+        return age>=0 && age<=1?s.accepted:null;
+    }
+
+    static void note(Entity e) {
+        if (!e.level().isClientSide && active!=null) active.note(e);
+    }
+
+    static StormSupport at(Level level,Vec3 at) {
+        if (level==null) return null;
+        if (level.isClientSide) return contact(level);
+        return active==null?null:recent(level,active.nearest(at));
+    }
+
+    static StormSupport continuing(Level level,StormSupport old) {
+        if (level.isClientSide) return contact(level);
+        return active==null || old==null?null:recent(level,active.get(old.cells.site));
+    }
+
+    Vec3 center() {
+        var site=cells.site;
+        int owner=site==null?13:cells.base.volume().groupAt(site.getX(),site.getY(),site.getZ());
+        double x=site==null?2:site.getX()+.5, y=site==null?-582:site.getY()+.5, z=site==null?998:site.getZ()+.5;
+        var point=frame.project(frame.rig().bind(owner,x,y,z),new Vector3d(x,y,z));
+        return Vec3.atLowerCornerOf(origin).add(point.x,point.y,point.z);
+    }
+
+    private static StormEditsWindow material(StormEdits base,long[] air,Bounds halo) {
         var edits=new StormEdits(base.volume());
         for (long encoded:air) {
             var p=BlockPos.of(encoded);
             int x=p.getX(), y=p.getY(), z=p.getZ();
-            if (!HALO.contains(x,y,z) || base.stateAt(x,y,z)<=0 || !edits.dig(x,y,z).changed())
+            if (!halo.contains(x,y,z) || base.stateAt(x,y,z)<=0 || !edits.dig(x,y,z).changed())
                 throw new IllegalArgumentException("Invalid material in support sample");
         }
-        return edits.window(HALO);
+        return edits.window(halo);
     }
 
     static void invalidate(ServerLevel body,BlockPos pos) {
-        if (source!=null && source.body==body && HALO.contains(pos.getX(),pos.getY(),pos.getZ()))
-            source.invalidate();
+        if (source!=null && source.body==body) active.invalidate(pos);
     }
 
     static void unloaded(ServerLevel body,LevelChunk chunk) {
-        if (source!=null && source.body==body)
-            for (var c:source.chunks) if (chunk==c) source.invalidate();
+        if (source!=null && source.body==body) active.unloaded(chunk);
     }
 
     static void reset(ServerLevel world) {
-        if (source!=null && source.world==world) source=null;
+        if (source!=null && source.world==world) { source=null; active=null; }
     }
 
     static void accept(ServerLevel world,StormPacket stage,StormFrame frame) {
-        var body=world.getServer().getLevel(StormGenerator.KEY);
+        accept(world,world.getServer().getLevel(StormGenerator.KEY),stage,frame);
+    }
+
+    static void accept(ServerLevel world,ServerLevel body,StormPacket stage,StormFrame frame) {
         if (stage.divisor()!=1 || body==null || stage.mode()==StormPacket.Mode.STOP) {
             reset(world);
             return;
         }
-        if (source==null || source.world!=world || source.body!=body || !source.id.equals(stage.id()))
-            source=new Source(world,body,stage,frame);
-        source.update(stage,frame);
+        if (source==null || source.world!=world || source.body!=body || !source.id.equals(stage.id())) {
+            source=new Source(world,body,stage,frame,null);
+            active=new StormWorkset(source);
+        }
+        active.update(stage,frame);
     }
 
     static void publish(ServerPlayer player,StormPacket stage,boolean initial) {
         if (source==null || source.world!=player.serverLevel()) return;
-        source.publish(player,stage,initial);
+        active.publish(player,stage,initial);
     }
 
-    private static final class Source {
+    static final class Source {
         final ServerLevel world,body;
         final UUID id;
-        final LevelChunk[] chunks=new LevelChunk[4];
+        final BlockPos site;
+        final Bounds grid,halo;
+        final int countX;
+        final LevelChunk[] chunks;
+        long touched;
         final StormEdits base;
         final StormEditsWindow authored;
         final BlockState[] palette;
@@ -189,11 +244,32 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         StormSupport accepted;
         Vec3 center;
 
-        Source(ServerLevel world,ServerLevel body,StormPacket stage,StormFrame frame) {
+        Source(ServerLevel world,ServerLevel body,StormPacket stage,StormFrame frame,BlockPos site) {
+            this.site=site;
+            grid=area(site);
+            halo=StormPatch.halo(grid);
+            countX=((halo.x1()-1)>>4)-(halo.x0()>>4)+1;
+            chunks=new LevelChunk[countX*(((halo.z1()-1)>>4)-(halo.z0()>>4)+1)];
             this.world=world; this.body=body; id=stage.id();
             base=new StormEdits(frame.rig().design().volume());
-            authored=base.window(HALO);
+            authored=base.window(halo);
             palette=StormGenerator.states(base.volume());
+        }
+
+        static boolean ready(ServerLevel level,Bounds box) {
+            if (box.y0()<level.getMinBuildHeight() || box.y1()>level.getMaxBuildHeight()) return false;
+            for (int z=box.z0()>>4;z<=(box.z1()-1)>>4;z++)
+                for (int x=box.x0()>>4;x<=(box.x1()-1)>>4;x++)
+                    if (level.getChunkSource().getChunkNow(x,z)==null) return false;
+            return true;
+        }
+
+        void unloaded(LevelChunk chunk) {
+            for (var c:chunks) if (chunk==c) { invalidate(); return; }
+        }
+
+        void invalidate(BlockPos pos) {
+            if (halo.contains(pos.getX(),pos.getY(),pos.getZ())) invalidate();
         }
 
         void invalidate() {
@@ -207,8 +283,8 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         }
 
         private boolean loaded() {
-            for (int i=0;i<4;i++) {
-                var chunk=body.getChunkSource().getChunkNow((HALO.x0()>>4)+(i&1),(HALO.z0()>>4)+(i>>1));
+            for (int i=0;i<chunks.length;i++) {
+                var chunk=body.getChunkSource().getChunkNow((halo.x0()>>4)+i%countX,(halo.z0()>>4)+i/countX);
                 if (chunk==null) return false;
                 dirty|=chunks[i]!=chunk;
                 chunks[i]=chunk;
@@ -221,9 +297,9 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
             long[] changes=new long[0];
             int n=0,count=0;
             long[] extras=new long[0];
-            for (int y=HALO.y0();y<HALO.y1();y++) for (int z=HALO.z0();z<HALO.z1();z++)
-                for (int x=HALO.x0();x<HALO.x1();x++) {
-                    int i=(x>>4)-(HALO.x0()>>4)+2*((z>>4)-(HALO.z0()>>4));
+            for (int y=halo.y0();y<halo.y1();y++) for (int z=halo.z0();z<halo.z1();z++)
+                for (int x=halo.x0();x<halo.x1();x++) {
+                    int i=(x>>4)-(halo.x0()>>4)+countX*((z>>4)-(halo.z0()>>4));
                     var c=chunks[i];
                     var real=c.getBlockState(p.set(x,y,z));
                     var expected=palette[authored.stateAt(x,y,z)];
@@ -233,9 +309,9 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                         continue;
                     }
                     if (expected.isAir() && StormFixtures.supported(real)) {
-                        if (count>=StormFixtures.LIMIT || !GRID.contains(x,y,z)) return null;
+                        if (count>=StormFixtures.LIMIT || !grid.contains(x,y,z)) return null;
                         if (count==extras.length) extras=Arrays.copyOf(extras,Math.max(16,2*count));
-                        extras[count++]=StormFixtures.encode(p,real);
+                        extras[count++]=StormFixtures.encode(p,real,grid);
                         continue;
                     }
                     if (!real.is(Blocks.AIR) || expected.isAir() || n==StormScarPacket.LIMIT) return null;
@@ -253,17 +329,16 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                 long start=System.nanoTime();
                 air=verify();
                 revision=Math.max(stage.serverTime(),revision+1);
-                valid=air==null?null:StormFixtures.read(air.length==0?authored:material(base,air),fixtures);
+                valid=air==null?null:StormFixtures.read(air.length==0?authored:material(base,air,halo),fixtures);
                 LogUtils.getLogger().info("STORM_SUPPORT_SCAN revision={} holes={} additions={} volume={} us={}",revision,
-                        valid==null?-1:air.length,valid==null?-1:fixtures.length,HALO.volume(),(System.nanoTime()-start)/1000);
+                        valid==null?-1:air.length,valid==null?-1:fixtures.length,halo.volume(),(System.nanoTime()-start)/1000);
             }
             if (valid==null) { accepted=null; history.clear(); return; }
             var next=new StormSupport(id,stage.serverTime(),revision,stage.origin(),frame,valid,stage.epoch(),stage.mode());
             if (!next.sameStream(accepted) || accepted.tick+1!=next.tick) history.clear();
             history.addLast(accepted=next);
             while (history.size()>RideHistory.MAX_BATCH+2) history.removeFirst();
-            var point=frame.project(frame.rig().bind(13,2,-582,998),new Vector3d(2,-582,998));
-            center=Vec3.atLowerCornerOf(stage.origin()).add(point.x,point.y,point.z);
+            center=accepted.center();
         }
 
         void publish(ServerPlayer player,StormPacket stage,boolean initial) {
@@ -275,7 +350,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                 return;
             }
             boolean full=initial || sent.getOrDefault(player,-1L)!=revision || stage.serverTime()%40==0;
-            PacketDistributor.sendToPlayer(player,new StormSupportPacket(stage,revision,full?air:null,full?fixtures:null));
+            PacketDistributor.sendToPlayer(player,new StormSupportPacket(stage,revision,full?air:null,full?fixtures:null,site));
             sent.put(player,revision);
         }
     }
@@ -299,11 +374,23 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         var rig=StormAssets.load().getNow(null);
         if (rig==null) return;
         StormFixtures verified;
-        if (mirror!=null && mirror.id.equals(stage.id()) && mirror.revision==packet.revision()) verified=mirror.cells;
+        var site=packet.site();
+        if (site!=null && rig.design().volume().groupAt(site.getX(),site.getY(),site.getZ())<0) {
+            clearClient();
+            return;
+        }
+        if (mirror!=null && mirror.id.equals(stage.id()) && mirror.revision==packet.revision()
+                && mirror.origin.equals(stage.origin()) && java.util.Objects.equals(site,mirror.cells.site)) verified=mirror.cells;
         else {
             var air=packet.air();
             if (air==null) { clearClient(); return; }
-            verified=StormFixtures.read(material(new StormEdits(rig.design().volume()),air),packet.fixtures());
+            try {
+                verified=StormFixtures.read(material(new StormEdits(rig.design().volume()),air,StormPatch.halo(area(site))),
+                        packet.fixtures());
+            } catch (IllegalArgumentException bad) {
+                clearClient();
+                return;
+            }
             if (verified==null) { clearClient(); return; }
         }
         // Sample exactly the accepted server endpoint. Never extrapolate between packets.
