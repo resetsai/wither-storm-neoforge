@@ -1,41 +1,44 @@
 # 最近一次交接
 
-- 分支：`cursor/stock-multi-wound-2169`
-- 提交：`f0efbb1`（第一轮玩法与证据）、`d990a47`（第二审测试与文档）、`717a744`（交接补号）、`7ac9e65`（交接写明第二审提交号）、`4488832`（rebase 后基线与全量 366）
-- 基线：`main` 的 `300e0fb`
-- 路线图：M6.3，Issue #3。本次只做任务 01：工坊两处伤口用余料逐块补上。
+- 分支：`cursor/disconnect-reroot-1f06`
+- 基线：`main` 的 `24d652d`
+- 路线图：M6.3。本次只补工坊断开/接回的余料修补证据，不勾选路线图。
 
 ## 本任务
 
-在测试末地工坊夹具上，用仓库余料依次补上两处已登记伤口。一次调用只提交一块。第二块须等第一块进入下一张有效网格快照。选材、选伤口和存档方式沿用现有余料修补，不改公共选面。open-questions 第 11 条仍待拍板。第二审后只改测试和文档。本分支已 rebase 到 `300e0fb`。
+在测试末地工坊长臂上证明：承重断开后，未连根远端伤口为 `DISCONNECTED`，`healFromStock` 拒绝且不扣账；真实石头接回并连根后，该伤口才能被余料补上。两侧箱子库存保持 3+5。不改选伤口逻辑，不改 `StormTunnelTests`，不改 `ConnectivityTests.severAndRepair`。未改修补实现，未改决策规则。
 
 ## 已完成
 
-- 新增 `TissueStockMultiWoundTests`：`stockTwoWoundsRepaired`、`stockChainedLayerWaitsSnapshot`、`stockMultiWoundRejected`
-- 夹具槽位改为 485、486、487，避开 `main` 的 480/481 与 490–494、PR #15 的 482/483
-- 成功路径先放 1 份余料；新快照后核对 `snapshotFilled(chosen)`、另一处仍 `READY`、外壳为风暴方块，且不能再补第二格
-- 拒绝路径在仓库仍为 1 时做 `GrowthLedger.save` / `read` 往返，覆盖 `StormReserve`
-- 未改 `healFromStock`、`TissueRepair` 选面、`peekNatural`、`TissueStockRepairTests` 既有两则用例
-- 第一轮第一次全量柔性 GameTest：3 项失败，原因是测试夹具，不是实现连补两格
-- 第二审对照：临时改坏快照与往返断言后，`2 required tests failed`；恢复后全量柔性 GameTest：`All 361 required tests passed`（rebase 前基线）
-- rebase 到 `300e0fb` 后，GameTest 基线改为 366；本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 366 required tests passed`
-- `verify_flex.py --gametest` 与 `check_gametest_baseline.py --gametest` 均为 366
-- 未勾选 M6.3
+- 新增 `TissueDisconnectRepairTests.severedStockRejected`、`rerootedStockRepaired`
+- GameTest 基线 360
+- 第一场：`severedStockRejected` 通过；`rerootedStockRepaired` 因测试重读台账丢掉余料失败
+- 第二场：连根伤口已补上；失败是对空气伤口调用 `rooted`
+- 第三场及提交前全量柔性 GameTest：`All 360 required tests passed`。未改修补实现
+- 更新 `docs/flex-tissue-repair.md`、`docs/flex-connectivity.md`
+
+## 验证
+
+离线：`git diff --check`；`check_flex_grid.py`、`check_flexible_room.py`；`unittest` 43 项；第 6 节入库日志与几何检查通过。`check_flex_gate.py` 负对照打印 `GATE_NO_WAIT FAIL`，脚本退出 0。
+
+构建：`./gradlew build` 成功；`./gradlew -Pflex verifySableRelease build` 成功；`verify_flex.py --jar` 通过。
+
+GameTest：`./gradlew -PsableLab runGameTestServer` 得到 `All 12 required tests passed`。`./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 360 required tests passed`。`verify_flex.py --gametest` 与 `check_gametest_baseline.py --gametest` 均为 360。
+
+其余 `tools/check_*.py`：能离线跑的原稿/几何检查通过；`check_storm_projectiles.py` 得到 `All 1 required tests passed`。需要完整客户端或集成服日志的脚本，仓库里只有回放脚本或摘录，本次没有新开客户端，记未验证。`check_storm_solar.py` 需要捕获目录，本次没有。
+
+客户端、专用服、双人：未跑。
 
 ## 未验证
 
-- 真实客户端、专用服、集成服、双人
-- 3,000 格原体维余料修补
-- `/flex swallow` 接线、`StageSupply` 改投
-- 需要完整客户端或 showcase 日志的 check 脚本：仓库只有摘录或排练脚本，本次无法用完整现场日志复核
-- `check_storm_solar.py` 与 `check_storm_foot_clock.py` 缺少当次捕获目录或日志
-- 任务 04 并行改动尚未合入本分支
-- rebase 后新头提交的自托管 push 与 pull_request CI 尚未回报
+- 真实客户端断开实录、专用服、双人、原体维断开
+- 需要完整客户端日志的 `check_storm_*` 脚本
+- `check_storm_solar.py` 捕获目录
 
 ## 回退
 
-还原本分支相对 `300e0fb` 的提交即可。
+还原本分支相对 `24d652d` 的提交即可。
 
 ## 下一项
 
-任务 05 依赖 01。任务 03、04 仍可并行。任务 02 已由 PR #14 合入 `main`。`openTunnel` 已由 PR #17 合入 `main`。
+任务 05 依赖 01。01–04 可并行。原体维修补仍等 open-questions 第 2 条。`openTunnel` 另开任务。open-questions 第 11 条仍未拍板，本次维持现有余料修补做法。
