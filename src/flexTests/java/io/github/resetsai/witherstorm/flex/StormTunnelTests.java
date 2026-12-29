@@ -201,7 +201,7 @@ public final class StormTunnelTests {
         h.assertTrue(holders==plot.getLoadedChunks().size(),"Query allocated a plot chunk");
     }
 
-    @GameTest(template="joint",batch="stormTunnel",timeoutTicks=240)
+    @GameTest(template="joint",batch="stormTunnel",timeoutTicks=280)
     public static void openTunnel(GameTestHelper h) {
         var w=h.getLevel();
         h.assertTrue(w.getServer() instanceof GameTestServer,"GameTest only");
@@ -234,7 +234,7 @@ public final class StormTunnelTests {
         assemble[0]=()->{
             waited[0]++;
             if (!siteReady(w)) {
-                if (waited[0]>=160) {
+                if (waited[0]>=200) {
                     LogUtils.getLogger().error("STORM_TUNNEL_UNREADY {}",siteDetail(w));
                     scrub.run();
                     h.fail("Tunnel site not ticking");

@@ -44,6 +44,8 @@ All 358 required tests passed
 
 本机连续 10 次新鲜世界全量均为 `All 358 required tests passed`。夹具等到实体刻的 tick 数为 53、70、47、54、63、62、58、59、60、79，全部超过原来的 30 刻。随后不删世界再跑一场，`wait=76`，仍是 358。
 
+修复后第一次 push CI [52537042953](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52537042953) 全量 358 通过，但夹具等到实体刻用了 `wait=156`。当时等待上限是 160，余量只有 4 刻。因此把等待上限提到 200，并把测试超时提到 280，给装配、plot 就绪和运动探测留出余量。偏轴阈值不变。
+
 ## 未验证
 
 真实客户端、专用服真人、双人。CI 的 push 与 pull_request 场次以当次 PR 为准。
