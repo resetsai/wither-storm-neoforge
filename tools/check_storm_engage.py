@@ -3,8 +3,9 @@
 import argparse
 from pathlib import Path
 import re
+from math import isclose
 
-from check_storm_escape import coord, events, one, require
+from check_storm_escape import common, contact, coord, events, one, require
 from check_storm_pull import identities, positions, times
 
 
@@ -191,6 +192,60 @@ def sides(text):
     return 'ENGAGE sides / 4 grants / 48 impulses / 2 direct hits'
 
 
+def escaped(text):
+    common(text, 165, live=True)
+    require('基准 all · 观察半径 20 格' in text and not events(text, 'STORM_LEAD')
+            and 'Stopping volume presentation' not in text and times(text, 'stop')
+            and all(not times(text, op) for op in ('watch', 'hunt', 'mark', 'fire', 'lift', 'strike')),
+            'Unexpected mode, aim or grant')
+    subject, other, again, last = identities(text, 'Pig')
+    lost = one(text, 'STORM_ESCAPE')
+    require(lost['id'] == subject == again == last and subject != other and float(lost['bonus']) == .24
+            and lost['head'] == '1' and lost['type'] == 'entity.minecraft.pig', 'Escape identity')
+    left = int(lost['t'])
+    trail = events(text, 'STORM_DRAFT_ECHO')
+    require(times(text, 'draft') == [left-88] and [int(t['t']) for t in trail] == list(range(left-4, left))
+            and all(t['id'] == subject for t in trail)
+            and [int(d['applications']) for d in events(text, 'STORM_DRAFT_END')] == [4, 0],
+            'Initial force or post-stop impulse')
+    grants = times(text, 'engage')
+    first, second = events(text, 'STORM_PATROL_LOCK')
+    start, later = int(first['t']), int(second['t'])
+    require(grants == [start-32, later-32] and start-left == 112 and later-left == 278
+            and first['stage'] == second['stage'] and first['h'] == second['h'] == '1', 'Window or expiry')
+    rank = one(text, 'STORM_ESCAPE_RANK')
+    early, late = events(text, 'STORM_HUNT')
+    require(int(rank['t']) == start and float(rank['plain']) < float(rank['bestOther']) < float(rank['finalScore'])
+            and isclose(float(early['score']), float(rank['finalScore']))
+            and isclose(float(early['escape']), .24*(1-(start-left)/160))
+            and isclose(float(early['score']), float(rank['plain']) + float(early['escape']))
+            and float(late['escape']) == 0, 'Escape did not reverse raw scores or expire')
+    shot, pull = events(text, 'STORM_ENGAGE')
+    for lock, job, selection, actor in ((first, shot, early, subject), (second, pull, late, other)):
+        require(lock['t'] == job['t'] and job['subject'] == actor == selection['subject']
+                and job['h'] == '1' and job['threat'] == 'false' and selection['eligible'] == '2'
+                and float(selection['evidence']) == 0 and selection['drift'] == 'false'
+                and job['escaped'] == str(actor == subject).lower()
+                and job['action'] == ('shot' if actor == subject else 'pull'), 'Wrong action')
+    release, end = events(text, 'STORM_VOLLEY')
+    hit = one(text, 'STORM_SHOT_HIT')
+    path = positions(text, 'Pig')
+    require(len(path) == 7 and path[-1] == path[-2] and all(0 < b[2]-a[2] < 18 for a, b in zip(path[1:5], path[2:6])),
+            'Unverified movement or unsteady subject')
+    contact(hit, path[-1])
+    require(release['target'] == end['target'] == early['aim'] == hit['target'] == '86, 190, 1341'
+            and hit['result'] == 'marked' and [int(v['age']) for v in (release, hit, end)] == [72, 10, 82]
+            and end['id'] == release['id'] == first['stage'] and release['h'] == end['h'] == hit['head'] == '1'
+            and health(text, 'Pig') == [10, 10, 8, 10, 8, 10], 'Direct contact')
+    a, b = events(text, 'STORM_PATROL_END')
+    wind = one(text, 'STORM_PULL_LOCK')
+    require(a['reason'] == '本次单体试射授权已用尽' and int(a['t']) == start+82
+            and wind['subject'] == other and wind['aim'] == late['aim'] == '74, 190, 1334'
+            and int(wind['t']) == later and b['reason'] == '管理员停止' and int(b['t']) == later+16,
+            'Not stopped before second pull')
+    return 'ENGAGE escape / 4 impulses / priority at +112 / hit / expired at +278 / stop before force'
+
+
 def negatives(text, early):
     replacements = [
         ('联合实测请先', 'missing'), ('ENGAGE_THREAT', 'ENGAGE_OTHER'), ('BUILD SUCCESSFUL', 'failed'),
@@ -225,6 +280,7 @@ if __name__ == '__main__':
     cli.add_argument('early', type=Path, help='second target enters during the first field')
     cli.add_argument('--negatives', action='store_true')
     cli.add_argument('--sides', type=Path, help='west and east with their own targets')
+    cli.add_argument('--escaped', type=Path, help='live shot after a real escape')
     args = cli.parse_args()
     for path, early in ((args.late, False), (args.early, True)):
         log = path.read_text(encoding='utf-8')
@@ -242,3 +298,15 @@ if __name__ == '__main__':
                        ('result=marked', 'result=blocked'), ('18.08f', '20.0f'), ('9.0f', '8.0f'),
                        ('STORM_DRAFT_ECHO ', 'missing ')]
             print(reject(log, changes, sides), 'side negative controls rejected')
+    if args.escaped:
+        log = args.escaped.read_text(encoding='utf-8')
+        print(args.escaped.name, escaped(log))
+        if args.negatives:
+            changes = [('STORM_ESCAPE ', 'missing '), ('escaped=true', 'escaped=false'),
+                       ('action=shot', 'action=pull'), ('evidence=0.0', 'evidence=0.1'),
+                       ('live=true', 'live=false'), ('bonus=0.24', 'bonus=0.1'),
+                       ('applications=0', 'applications=1'), ('result=marked', 'result=blocked'),
+                       ('impact=(', 'impact=(0, 0, 0) old=('), ('8.0f', '7.0f'),
+                       ('eligible=2', 'eligible=1'), ('bestOther=', 'bestOther=0 other='),
+                       ('STORM_DRAFT_ECHO ', 'missing '), ('STORM_PULL_LOCK ', 'missing ')]
+            print(reject(log, changes, escaped), 'escape negative controls rejected')

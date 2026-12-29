@@ -39,14 +39,14 @@ def contact(hit, feet):
             'Impact is outside the reported subject')
 
 
-def common(text, tickets):
+def common(text, tickets, live=False):
     marks = re.findall(r'\[Dev: (Marked|Unmarked) (\d+) chunks in Overworld from (.+?) (?:for force loading|to be force loaded)\]', text)
     require([e[1:] for e in marks if e[0] == 'Marked'] == [e[1:] for e in marks if e[0] == 'Unmarked']
             and sum(int(e[1]) for e in marks if e[0] == 'Unmarked') == tickets, 'Temporary chunks left loaded')
     require('BUILD SUCCESSFUL' in text and '[showcase] ready' in text and 'BUILD FAILED' not in text,
             'Incomplete client run')
     require(not events(text, 'STORM_SUPPLY') and not events(text, 'STORM_MARK_HIT')
-            and all(v['live'] == 'false' for v in events(text, 'STORM_VOLLEY')), 'Unexpected damage or intake')
+            and all(v['live'] == str(live).lower() for v in events(text, 'STORM_VOLLEY')), 'Unexpected damage or intake')
     # Every impulse in both replays slows lateral motion, lifts the pig and
     # accelerates it towards the eye. All three changes are server observations.
     for sample in events(text, 'STORM_DRAFT_ECHO'):
