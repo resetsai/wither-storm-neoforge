@@ -24,6 +24,7 @@ public final class StormFloor {
         final WeakReference<Level> level;
         final LinkedHashMap<Bounds,History> histories=new LinkedHashMap<>(8,.75f,true);
         final Map<ServerPlayer,Endpoint> offers=StormSupport.actorMap();
+        final Map<ServerPlayer,Arrival> arrivals=StormSupport.actorMap();
         Patches(Level level) { this.level=new WeakReference<>(level); }
         History forSample(Level level,StormSupport sample) {
             var h=histories.computeIfAbsent(sample.cells().grid,k->new History(level));
@@ -316,6 +317,64 @@ public final class StormFloor {
         }
     }
 
+    /** A verified seam can suggest a new observation centre, never a
+     * movement. Only consume after vanilla has accepted the position. */
+    record Arrival(Endpoint crossing,StormSupport sent,Vec3 target) {
+        /** A second movement can arrive on the first pose of the new
+         * chart. There is no motion history there yet. Verify an exact
+         * same-pose walk from the accepted endpoint, on both real faces. */
+        boolean repeat(ServerPlayer player,AABB from,Vec3 step,History next,History old,StormSupport prior) {
+            if (sent!=crossing.arrival || next==null || next.source!=sent || next.grid==null
+                    || !next.transitions.isEmpty() || next.recent.size()!=1 || next.recent.getFirst()!=next.grid
+                    || old==null || old.source!=crossing.old || prior!=old.source
+                    || !physical(player) || player.getAbilities().flying || !(step.horizontalDistanceSqr()>0)
+                    || !from.equals(player.getDimensions(player.getPose()).makeBoundingBox(target))) return false;
+            return old.overlap.test(prior,old.grid,sent,from)
+                    && old.overlap.test(prior,old.grid,sent,from.move(step))
+                    && next.walked(player,from,new SurfaceMotion(next.grid),step);
+        }
+
+        boolean confirmed(ServerPlayer player,History history,StormSupport current,StormSupport old) {
+            if (sent!=current || old==null || current==null || history==null
+                    || current.tick()!=old.tick() || current.frame()!=old.frame()
+                    || !crossing.arrival.sameStream(current) || !crossing.old.sameStream(old)
+                    || !old.sameStream(history.source) || history.source.tick()>old.tick()
+                    || !physical(player) || player.getAbilities().flying) return false;
+            long age=current.tick()-crossing.arrival.tick();
+            long offset=history.source.tick()-crossing.arrival.tick();
+            if (age<0 || age+1>3 || offset<0) return false;
+            var it=history.recent.descendingIterator();
+            for (int i=0;i<offset && it.hasNext();i++) it.next();
+            if (!it.hasNext()) return false;
+            var joint=it.next();
+            var body=player.getBoundingBox();
+            var at=player.getDimensions(player.getPose()).makeBoundingBox(target);
+            if (Math.abs(body.getXsize()-crossing.start.getXsize())>EPS
+                    || Math.abs(body.getYsize()-crossing.start.getYsize())>EPS
+                    || Math.abs(body.getZsize()-crossing.start.getZsize())>EPS
+                    || !history.overlap.test(crossing.old,joint,crossing.arrival,at)
+                    || !history.overlap.test(crossing.old,joint,crossing.arrival,body)) return false;
+            // Additional same-pose walking can arrive in the same batch.
+            // Recheck the actual box and the entire short displacement.
+            return body.equals(at) || history.walked(player,at,new SurfaceMotion(joint),player.position().subtract(target));
+        }
+    }
+
+    /** Consumed once, before the next material publication. */
+    static Arrival takeArrival(ServerPlayer p) {
+        var patches=CURRENT.get();
+        if (patches==null || patches.level.get()!=p.level()) return null;
+        var proof=patches.arrivals.remove(p);
+        if (proof==null) return null;
+        var active=StormSupport.at(p);
+        if (proof.sent!=active || active.tick()+1!=p.level().getGameTime()) return null;
+        var source=StormSupport.nativeSource(p.serverLevel(),active);
+        if (source==null || source.accepted!=active || source.sent.getOrDefault(p,-1L)!=active.revision()) return null;
+        var old=proof.crossing.old;
+        var history=patches.histories.get(old.cells().grid);
+        return proof.confirmed(p,history,active,StormSupport.continuing(p.level(),old))?proof:null;
+    }
+
     static void offer(ServerPlayer player,StormSupport old,StormSupport next) {
         var patches=CURRENT.get();
         if (patches==null || patches.level.get()!=player.level()) return;
@@ -329,6 +388,7 @@ public final class StormFloor {
     static void expire(ServerPlayer player,StormSupport current) {
         var patches=CURRENT.get();
         if (patches==null || patches.level.get()!=player.level()) return;
+        patches.arrivals.remove(player);
         var proposal=patches.offers.get(player);
         if (proposal!=null && (!proposal.arrival.sameStream(current)
                 || current.tick()-proposal.arrival.tick()>=3)) patches.offers.remove(player);
@@ -341,7 +401,8 @@ public final class StormFloor {
         var old=patches.histories.get(previous.old.cells().grid);
         var confirmed=StormSupport.continuing(player.level(),previous.old);
         boolean match=previous.matches(old,player,from,delta,h.source,confirmed);
-        if (!match) {
+        if (match) patches.arrivals.put(player,new Arrival(previous,h.source,new Vec3(x,y,z)));
+        else {
             var next=previous.preceding(old,player,from,new Vec3(x,y,z),h.source,confirmed);
             if (next!=null) {
                 patches.offers.put(player,next);
@@ -357,13 +418,27 @@ public final class StormFloor {
         return match;
     }
 
+    private static boolean repeat(ServerPlayer player,AABB from,Vec3 delta,History h) {
+        var patches=CURRENT.get();
+        var proof=patches.arrivals.get(player);
+        if (proof==null || proof.sent!=h.source) return false;
+        var old=proof.crossing.old;
+        if (!proof.repeat(player,from,delta,h,patches.histories.get(old.cells().grid),
+                StormSupport.continuing(player.level(),old))) return false;
+        if (Boolean.getBoolean("witherstorm.showcase"))
+            com.mojang.logging.LogUtils.getLogger().debug("STORM_CROSS_STEP t={} shift={}",h.source.tick(),delta);
+        return true;
+    }
+
     /** Additional server-side rejection only. Never turns a vanilla rejection into acceptance. */
     static boolean crossed(ServerPlayer p,AABB from,double x,double y,double z) {
         var h=history(p,from.minmax(from.move(x-from.getCenter().x,y-from.minY,z-from.getCenter().z)));
         if (h==null || h.grid==null || p.isPassenger()) return false;
         var delta=new Vec3(x-from.getCenter().x,y-from.minY,z-from.getCenter().z);
-        return !crossing(p,from,delta,h,x,y,z) && !h.matches(p,from,delta)
-                && FlexBodies.crossed(p,from,delta,h.grid,h.recent,h.rides,h.source.tick());
+        if (crossing(p,from,delta,h,x,y,z) || h.matches(p,from,delta) || repeat(p,from,delta,h)) return false;
+        boolean rejected=FlexBodies.crossed(p,from,delta,h.grid,h.recent,h.rides,h.source.tick());
+        if (rejected) CURRENT.get().arrivals.remove(p);
+        return rejected;
     }
 
     /** End-of-tick floor witness. Airborne actors are tracked near a moving floor only
@@ -434,9 +509,17 @@ public final class StormFloor {
                 || previous.grounded() && e.getDeltaMovement().y>.05) return;
         var box=e.getBoundingBox();
         boolean sameBox=box.equals(previous.body());
-        h.accept(sameBox && previous.grounded() && h.grid==previous.grid() && e.level().isClientSide
-                ? StormSupport.rider(e.level(),h.source)
-                : StormSupport.continuing(e.level(),h.source));
+        boolean held=sameBox && previous.grounded() && h.grid==previous.grid() && e.level().isClientSide;
+        var next=held?StormSupport.rider(e.level(),h.source):StormSupport.continuing(e.level(),h.source);
+        // The old final pose can reach the client one frame before its
+        // paired incoming material. No carry remains. Keep the old history
+        // separate and prove the same occupied box before recording a join.
+        if (held && next!=null && h.source!=null && h.source.tick()==next.tick()
+                && !next.sameStream(h.source) && h.overlap.test(h.source,h.grid,next,box)) {
+            transfer(e,h.source,next);
+            return;
+        }
+        h.accept(next);
         if (!sameBox || h.grid==previous.grid()) return;
         if (h.grid!=null && previous.grid().cells==h.grid.cells && h.source.tick()>previous.tick()
                 && h.source.tick()-previous.tick()<=RideHistory.MAX_BATCH) {
@@ -447,12 +530,7 @@ public final class StormFloor {
                     if (selected==null) return;
                     if (!selected.sameStream(h.source)) {
                         if (!h.overlap.test(h.source,h.grid,selected,box.move(step))) return;
-                        if (Boolean.getBoolean("witherstorm.showcase"))
-                            com.mojang.logging.LogUtils.getLogger().debug(
-                                    "STORM_FOOT_TRANSFER side={} tick={} from={} to={} token={}",
-                                    e.level().isClientSide?"client":"server",selected.tick(),
-                                    h.source.cells().site.toShortString(),selected.cells().site.toShortString(),
-                                    e.getId());
+                        transfer(e,h.source,selected);
                     }
                 }
                 e.setPos(e.position().add(step));
@@ -465,6 +543,14 @@ public final class StormFloor {
         // specific contact only, and never detach them from an ordinary solid floor.
         if (h.grid!=null && new SurfaceMotion(h.grid).support(box,.025,.025)!=null) return;
         if (e.level().noCollision(e,box.move(0,-EPS*2,0))) e.setOnGround(false);
+    }
+
+    private static void transfer(Entity e,StormSupport old,StormSupport next) {
+        if (Boolean.getBoolean("witherstorm.showcase"))
+            com.mojang.logging.LogUtils.getLogger().debug(
+                    "STORM_FOOT_TRANSFER side={} tick={} from={} to={} token={}",
+                    e.level().isClientSide?"client":"server",next.tick(),
+                    old.cells().site.toShortString(),next.cells().site.toShortString(),e.getId());
     }
 
     private StormFloor() {}

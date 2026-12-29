@@ -1,0 +1,590 @@
+[showcase] creating Showcase-<redacted>
+[showcase] 1 origin 1000 480 160
+[showcase] 2 hud off
+[showcase] 3 fov 73
+[showcase] 4 /time set 3000
+[showcase] 5 /forceload add 1000 160
+[showcase] 6 cam -948.5 -329 245.5 -948.5 -334 245.5
+[showcase] 7 wait 100
+[showcase] 8 /flex storm show 1000 480 160 1
+[showcase] 9 /flex storm bind
+[showcase] 10 wait 585
+STORM_SURFACE tier=STANDARD boxes=976066 samples=52207475 occupied=5743646 faces=810311 lit=57424 bytes=90754832 ms=1742
+STORM_VIEW_READY mode=BIND origin=1000, 480, 160 divisor=1 time=280
+[showcase] 11 /stormlocal start
+[showcase] 12 cam -948.5 -329 245.5 -948.5 -334 246
+[showcase] 13 wait 12
+[showcase] 14 /flex storm window touch
+STORM_LEASE t=787 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+[System] [CHAT] 已申请原格 -949, -334, 245 的 4 列，最长 1200 刻，请保持飞行等待 ready
+[showcase] 15 wait 360
+STORM_SUPPORT_SCAN revision=798 holes=0 additions=0 volume=3375 us=3369
+STORM_PATCH_OPEN t=798 group=2 site=-949, -334, 245 loaded=4 active=1 witness=false queuedFoot=false central=false
+[showcase] 16 /flex storm window ready
+[showcase] 17 wait 18
+[showcase] 18 /stormsense
+[showcase] 19 wait 25
+[showcase] 20 /flex storm window leave
+STORM_LEASE t=1205 cols=0 users=0 tickets=[]
+[showcase] 21 wait 90
+[showcase] 22 cam -950 -217 180 -949 -334 245
+[showcase] 23 until 2170
+STORM_LOCAL t=2000 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2020 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2040 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2060 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2080 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2100 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2120 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2140 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2160 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+[showcase] 24 /flex storm idle
+[showcase] 25 until 2330
+STORM_LOCAL t=2180 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2200 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2220 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2240 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2260 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2280 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2300 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2320 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+[showcase] 26 /stormfoot visitTouch
+STORM_LEASE t=2334 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+STORM_LOCAL t=2335 all=576 holders=576 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+[System] [CHAT] 已申请原格 -949, -334, 242 的 4 列，最长 1200 刻，请保持飞行等待 ready
+[showcase] 27 until 2340
+STORM_LOCAL t=2338 all=576 holders=576 full=0 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_LOCAL t=2340 all=576 holders=576 full=0 ticking=0 entity=0 noise=16 generated=16 force=0
+[showcase] 28 /stormfoot high
+[showcase] 29 until 2348
+STORM_LOCAL t=2351 all=576 holders=576 full=1 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_SUPPORT_SCAN revision=2351 holes=0 additions=0 volume=3375 us=766
+STORM_PATCH_OPEN t=2351 group=2 site=-947, -334, 248 loaded=2 active=1 witness=false queuedFoot=false central=false
+[showcase] 30 /stormfoot high
+[showcase] 31 until 2359
+STORM_LOCAL t=2360 all=576 holders=576 full=1 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_LOCAL t=2362 all=576 holders=576 full=3 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_LOCAL t=2363 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+[showcase] 32 /stormfoot high
+[showcase] 33 until 2370
+[showcase] 34 /stormfoot high
+[showcase] 35 until 2383
+STORM_LOCAL t=2380 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+[showcase] 36 /stormfoot focus
+[showcase] 37 until 2398
+STORM_LOCAL t=2400 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+[showcase] 38 /stormfoot focus
+[showcase] 39 until 2409
+STORM_SUPPORT_SCAN revision=2405 holes=0 additions=0 volume=3375 us=687
+STORM_PATCH_OPEN t=2405 group=2 site=-949, -334, 240 loaded=4 active=1 witness=false queuedFoot=false central=false
+[showcase] 40 /stormfoot focus
+[showcase] 41 until 2418
+STORM_LOCAL t=2420 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+[showcase] 42 /stormfoot arm
+FOOT_BEGIN t=2422 pose=2422 mark=-949, -334, 245 pos=(33.16818429151584, 162.92451401729662, 337.42969111234447) depth=2405 item=(31.023706668907096, 162.8144805022314, 336.7971872098359)
+FOOT_SOURCE actor=server time=2422 site=-949, -334, 240 revision=2405 token=3
+FOOT_CLOCK local=2422 request=2422 latest=2422 ground=false ms=1798519968127
+FOOT_CLOCK local=2423 request=2422 latest=2422 ground=false ms=1798519968162
+FOOT actor=server age=1 pose=2422 pos=(33.16818429151584, 162.92451401729662, 337.42969111234447) ground=false speedY=0.0 mark=(33.16818429151584, 162.22451401729663, 337.42969111234447) count=0 face=-
+FOOT_SOURCE actor=item time=2422 site=-949, -334, 240 revision=2405 token=250
+FOOT actor=item age=1 pose=2422 pos=(31.023706668907096, 162.7744805022314, 336.7971872098359) ground=false speedY=-0.0392 mark=(33.16818429151584, 162.22451401729663, 337.42969111234447) count=5 face=-
+FOOT_CLOCK local=2424 request=2422 latest=2422 ground=false ms=1798519968226
+FOOT actor=server age=2 pose=2423 pos=(33.16818429151584, 162.69088201125413, 337.42969111234447) ground=false speedY=-0.0784000015258789 mark=(33.12130719444616, 161.73995639063241, 337.70040624666353) count=0 face=-
+FOOT actor=item age=2 pose=2423 pos=(31.023706668907096, 162.6952805022314, 336.7971872098359) ground=false speedY=-0.07761599999999999 mark=(33.12130719444616, 161.73995639063241, 337.70040624666353) count=5 face=-
+FOOT actor=server age=3 pose=2424 pos=(33.16818429151584, 162.69088201125413, 337.42969111234447) ground=false speedY=-0.1552320045166016 mark=(33.0693317420762, 161.26743322889763, 337.97743777462495) count=0 face=-
+FOOT actor=item age=3 pose=2424 pos=(31.023706668907096, 162.5776645022314, 336.7971872098359) ground=false speedY=-0.11526368 mark=(33.0693317420762, 161.26743322889763, 337.97743777462495) count=5 face=-
+FOOT actor=server age=4 pose=2425 pos=(33.16818429151584, 162.69088201125413, 337.42969111234447) ground=false speedY=-0.230527368912964 mark=(33.012784879029255, 160.80848217974457, 338.2612558442182) count=0 face=-
+FOOT actor=item age=4 pose=2425 pos=(31.023706668907096, 162.42240082223142, 336.7971872098359) ground=false speedY=-0.15215840639999997 mark=(33.012784879029255, 160.80848217974457, 338.2612558442182) count=5 face=-
+FOOT_CLOCK local=2425 request=2425 latest=2426 ground=false ms=1798519968293
+[showcase] 43 trace on
+FOOT actor=server age=5 pose=2426 pos=(33.16818429151584, 162.46035464234117, 337.42969111234447) ground=false speedY=-0.30431682745754424 mark=(32.95224775185767, 160.36463267153871, 338.552426457798) count=0 face=-
+FOOT actor=item age=5 pose=2426 pos=(31.023706668907096, 162.2302424158314, 336.7971872098359) ground=false speedY=-0.18831523827199997 mark=(32.95224775185767, 160.36463267153871, 338.552426457798) count=5 face=-
+FOOT_CLOCK local=2426 request=2426 latest=2427 ground=false ms=1798519968338
+[showcase] TRACE tick=0 forward=false ct=2427 cx=33.16818429151584 cy=162.15603781488363 cz=337.42969111234447 cg=false climbC=false st=2427 sx=33.16818429151584 sy=162.15603781488363 sz=337.42969111234447 sg=false climbS=false
+FOOT actor=server age=6 pose=2427 pos=(33.16818429151584, 162.15603781488363, 337.42969111234447) ground=false speedY=-0.37663049823865513 mark=(32.8883617506375, 159.93738513560558, 338.8515697333472) count=0 face=-
+FOOT actor=item age=6 pose=2427 pos=(31.023706668907096, 162.00192717755942, 336.7971872098359) ground=false speedY=-0.22374893350655997 mark=(32.8883617506375, 159.93738513560558, 338.8515697333472) count=5 face=-
+FOOT_CLOCK local=2427 request=2427 latest=2428 ground=false ms=1798519968380
+FOOT actor=server age=7 pose=2428 pos=(33.16818429151584, 161.77940731664498, 337.42969111234447) ground=false speedY=-0.44749789698341763 mark=(32.82182377300671, 159.52821011913758, 339.1593534784173) count=0 face=-
+FOOT actor=item age=7 pose=2428 pos=(31.023706668907096, 161.73817824405288, 336.7971872098359) ground=false speedY=-0.25847395483642877 mark=(32.82182377300671, 159.52821011913758, 339.1593534784173) count=5 face=-
+FOOT_CLOCK local=2428 request=2428 latest=2428 ground=false ms=1798519968410
+FOOT actor=server age=8 pose=2429 pos=(33.16818429151584, 161.33190941966157, 337.42969111234447) ground=false speedY=-0.5169479491049732 mark=(32.75338144779067, 159.13854735340541, 339.4764867465261) count=0 face=-
+FOOT actor=item age=8 pose=2429 pos=(31.023706668907096, 161.43970428921645, 336.7971872098359) ground=false speedY=-0.2925044757397002 mark=(32.75338144779067, 159.13854735340541, 339.4764867465261) count=5 face=-
+FOOT_CLOCK local=2429 request=2429 latest=2430 ground=false ms=1798519968472
+[showcase] 44 wait 7
+FOOT actor=server age=9 pose=2430 pos=(33.16818429151584, 160.8149614705566, 337.42969111234447) ground=false speedY=-0.5850090015087522 mark=(32.68382832058137, 158.76980477713954, 339.80371337903125) count=0 face=-
+FOOT actor=item age=9 pose=2430 pos=(31.023706668907096, 161.10719981347674, 336.7971872098359) ground=false speedY=-0.32585438622490615 mark=(32.68382832058137, 158.76980477713954, 339.80371337903125) count=5 face=-
+FOOT_CLOCK local=2430 request=2430 latest=2430 ground=false ms=1798519968504
+[showcase] TRACE tick=4 forward=false ct=2431 cx=33.16818429151584 cy=160.22995246904784 cz=337.42969111234447 cg=false climbC=false st=2431 sx=33.16818429151584 sy=160.22995246904784 sz=337.42969111234447 sg=false climbS=false
+FOOT actor=server age=10 pose=2431 pos=(33.16818429151584, 160.22995246904784, 337.42969111234447) ground=false speedY=-0.6517088341626173 mark=(32.61399900360584, 158.42335751579208, 340.1418055358383) count=0 face=-
+FOOT actor=item age=10 pose=2431 pos=(31.023706668907096, 160.74134542725184, 336.7971872098359) ground=false speedY=-0.358537298500408 mark=(32.61399900360584, 158.42335751579208, 340.1418055358383) count=5 face=-
+FOOT_CLOCK local=2431 request=2431 latest=2432 ground=false ms=1798519968565
+FOOT actor=server age=11 pose=2432 pos=(33.16818429151584, 159.57824363488524, 337.42969111234447) ground=false speedY=-0.7170746714356033 mark=(32.54476433884571, 158.10054690421333, 340.49155729707445) count=0 face=-
+FOOT actor=item age=11 pose=2432 pos=(31.023706668907096, 160.34280812875144, 336.7971872098359) ground=false speedY=-0.3905665525303998 mark=(32.54476433884571, 158.10054690421333, 340.49155729707445) count=5 face=-
+FOOT_CLOCK local=2432 request=2432 latest=2433 ground=false ms=1798519968617
+FOOT actor=server age=12 pose=2433 pos=(33.16818429151584, 158.86116896344964, 337.42969111234447) ground=false speedY=-0.7811331932098841 mark=(32.477026660752244, 157.80267970336095, 340.85377847337645) count=0 face=-
+FOOT actor=item age=12 pose=2433 pos=(31.023706668907096, 159.91224157622105, 336.7971872098359) ground=false speedY=-0.42195522147979175 mark=(32.477026660752244, 157.80267970336095, 340.85377847337645) count=5 face=-
+FOOT_CLOCK local=2433 request=2433 latest=2434 ground=false ms=1798519968668
+FOOT actor=server age=13 pose=2434 pos=(33.16818429151584, 158.08003577023976, 337.42969111234447) ground=false speedY=-0.8439105457704985 mark=(32.411714964536145, 157.53102665104097, 341.22928783751007) count=0 face=-
+FOOT actor=item age=13 pose=2434 pos=(31.023706668907096, 159.45028635474125, 336.7971872098359) ground=false speedY=-0.4527161170501959 mark=(32.411714964536145, 157.53102665104097, 341.22928783751007) count=5 face=-
+FOOT_CLOCK local=2434 request=2434 latest=2435 ground=true ms=1798519968720
+[showcase] TRACE tick=8 forward=false ct=2435 cx=33.16818429151584 cy=157.7542435200974 cz=337.42969111234447 cg=true climbC=false st=2435 sx=33.16818429151584 sy=157.7542435200974 sz=337.42969111234447 sg=true climbS=false
+FOOT_PLANE time=2435 at=2434 token=3 revision=2405 grounded=true error=0.0 local=(-949.0961222869267, -333.0, 241.40465773095383) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=14 pose=2435 pos=(33.16818429151584, 157.7542435200974, 337.42969111234447) ground=true speedY=-0.0784000015258789 mark=(32.349780811926905, 157.28682117328614, 341.6189064992093) count=0 face=-950, -334, 241@2434
+FOOT actor=item age=14 pose=2435 pos=(31.023706668907096, 158.95757023769104, 336.7971872098359) ground=false speedY=-0.48286179470919194 mark=(32.349780811926905, 157.28682117328614, 341.6189064992093) count=5 face=-
+FOOT_CLOCK local=2435 request=2435 latest=2435 ground=true ms=1798519968777
+FOOT_PLANE time=2436 at=2435 token=3 revision=2405 grounded=true error=0.0 local=(-949.0959565466429, -333.0, 241.40396483711183) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=15 pose=2436 pos=(33.09913766274513, 157.50771484726698, 337.81773300351455) ground=true speedY=-0.1552320045166016 mark=(32.29219242905708, 157.07125809267436, 342.02345143940374) count=0 face=-950, -334, 241@2435
+FOOT_CLOCK local=2436 request=2436 latest=2436 ground=true ms=1798519968805
+FOOT actor=item age=15 pose=2436 pos=(31.023706668907096, 158.43470844298184, 336.7971872098359) ground=false speedY=-0.512404558815008 mark=(32.29219242905708, 157.07125809267436, 342.02345143940374) count=5 face=-
+FOOT_PLANE time=2437 at=2436 token=3 revision=2405 grounded=true error=0.0 local=(-949.0957886308071, -333.0, 241.40326535899666) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=16 pose=2437 pos=(33.034340510301064, 157.2898014404735, 338.2206967984948) ground=true speedY=-0.230527368912964 mark=(32.23992932276212, 156.88549233447046, 342.4437290474559) count=0 face=-950, -334, 241@2436
+FOOT actor=item age=16 pose=2437 pos=(31.023706668907096, 157.88230388416684, 336.7971872098359) ground=false speedY=-0.5413564676387079 mark=(32.23992932276212, 156.88549233447046, 342.4437290474559) count=5 face=-
+FOOT_CLOCK local=2437 request=2437 latest=2437 ground=true ms=1798519968856
+[showcase] 45 turn -87 42
+FOOT_PLANE time=2438 at=2437 token=3 revision=2405 grounded=true error=0.0 local=(-949.0956184732328, -333.0, 241.4025592693404) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=17 pose=2438 pos=(32.97477126961312, 157.10165734943328, 338.6393892746379) ground=true speedY=-0.0784000015258789 mark=(32.19397722848413, 156.73063761374888, 342.88052866319924) count=0 face=-950, -334, 241@2437
+FOOT actor=item age=17 pose=2438 pos=(31.023706668907096, 157.30094741652815, 336.7971872098359) ground=false speedY=-0.5697293382859338 mark=(32.19397722848413, 156.73063761374888, 342.88052866319924) count=5 face=-
+STORM_RIDER_STEP from=2437 nominal=2438 requested=2439 revision=2405
+FOOT_CLOCK local=2438 request=2438 latest=2439 ground=true ms=1798519968922
+[showcase] TRACE tick=12 forward=false ct=2439 cx=32.875256293548524 cy=156.81908651662823 cz=339.52709580798864 cg=true climbC=false st=2439 sx=32.97477126961312 sy=157.10165734943328 sz=338.6393892746379 sg=false climbS=false
+FOOT_PLANE time=2439 at=2439 token=3 revision=2405 grounded=true error=0.0 local=(-949.0952711693631, -333.0, 241.40112715420435) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=18 pose=2439 pos=(32.875256293548524, 156.81908651662823, 339.52709580798864) ground=true speedY=-0.0 mark=(32.15532303536315, 156.60776508707283, 343.3346161340528) count=0 face=-950, -334, 241@2439
+FOOT actor=item age=18 pose=2439 pos=(31.023706668907096, 157.02467649576604, 336.7971872098359) ground=true speedY=-0.0 mark=(32.15532303536315, 156.60776508707283, 343.3346161340528) count=5 face=-952, -334, 239@2439
+STORM_LOCAL t=2440 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_RIDER_STEP from=2439 nominal=2439 requested=2440 revision=2405
+FOOT_CLOCK local=2439 request=2439 latest=2440 ground=true ms=1798519968989
+FOOT_PLANE time=2440 at=2440 token=3 revision=2405 grounded=true error=0.0 local=(-949.0950938954643, -333.0, 241.40040108889232) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=19 pose=2440 pos=(32.8372782840534, 156.72675698649257, 339.9976125504924) ground=true speedY=-0.0 mark=(32.12494968894663, 156.51790197089275, 343.8067273904135) count=0 face=-950, -334, 241@2440
+FOOT actor=item age=19 pose=2440 pos=(30.981765348923147, 156.93744665617606, 337.27170395986025) ground=true speedY=-0.04 mark=(32.12494968894663, 156.51790197089275, 343.8067273904135) count=5 face=-952, -334, 239@2440
+STORM_RIDER_STEP from=2440 nominal=2440 requested=2441 revision=2405
+FOOT_CLOCK local=2440 request=2440 latest=2441 ground=true ms=1798519969048
+FOOT_PLANE time=2441 at=2440 token=3 revision=2405 grounded=false error=0.0 local=(-949.0950938954643, -333.0, 241.40040108889232) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=20 pose=2441 pos=(32.8372782840534, 156.72675698649257, 339.9976125504924) ground=false speedY=-0.0784000015258789 mark=(32.10383107172515, 156.46203012901532, 344.29756204245257) count=0 face=-950, -334, 241@2440
+FOOT actor=item age=20 pose=2441 pos=(30.94894819036236, 156.8841759003845, 337.76499068460225) ground=true speedY=-0.08 mark=(32.10383107172515, 156.46203012901532, 344.29756204245257) count=5 face=-952, -334, 239@2441
+FOOT_PLANE time=2442 at=2441 token=3 revision=2405 grounded=true error=0.0 local=(-949.0949141270199, -333.0, 241.39966833692887) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=21 pose=2442 pos=(32.80845347105978, 156.66838839238795, 340.4868505248611) ground=true speedY=-0.0 mark=(32.09292824352434, 156.44108018083347, 344.80778181806807) count=0 face=-950, -334, 241@2441
+FOOT actor=item age=21 pose=2442 pos=(30.92621552939909, 156.86579555618027, 338.2777099582141) ground=true speedY=-0.12 mark=(32.09292824352434, 156.44108018083347, 344.80778181806807) count=5 face=-952, -334, 239@2442
+STORM_RIDER_STEP from=2441 nominal=2441 requested=2443 revision=2405
+FOOT_CLOCK local=2441 request=2441 latest=2443 ground=true ms=1798519969113
+[showcase] 46 wait 4
+FOOT_CLOCK local=2442 request=2442 latest=2443 ground=true ms=1798519969115
+[showcase] TRACE tick=16 forward=false ct=2443 cx=32.78209798538849 cy=156.65716429838872 cz=341.5241357326025 cg=true climbC=false st=2443 sx=32.78209798538849 sy=156.65716429838872 sz=341.5241357326025 sg=true climbS=false
+FOOT_PLANE time=2443 at=2443 token=3 revision=2405 grounded=true error=0.0 local=(-949.0945468944777, -333.0, 241.3981827927633) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=22 pose=2443 pos=(32.78209798538849, 156.65716429838872, 341.5241357326025) ground=true speedY=-0.0784000015258789 mark=(32.09319601287001, 156.4558921406063, 345.3380449005699) count=0 face=-950, -334, 241@2443
+FOOT actor=item age=22 pose=2443 pos=(30.914521662562386, 156.88314596694957, 338.8105207644821) ground=true speedY=-0.0 mark=(32.09319601287001, 156.4558921406063, 345.3380449005699) count=5 face=-952, -334, 239@2443
+STORM_RIDER_STEP from=2443 nominal=2443 requested=2444 revision=2405
+FOOT_CLOCK local=2443 request=2443 latest=2444 ground=true ms=1798519969188
+FOOT_PLANE time=2444 at=2444 token=3 revision=2405 grounded=true error=0.0 local=(-949.0943593485549, -333.0, 241.3974300520008) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=23 pose=2444 pos=(32.786454653004675, 156.70589903810105, 342.0734853720933) ground=true speedY=-0.0784000015258789 mark=(32.10556849327264, 156.50721749981273, 345.8889943405253) count=0 face=-950, -334, 241@2444
+FOOT actor=item age=23 pose=2444 pos=(30.91480031803536, 156.93697865435186, 339.36406689565064) ground=true speedY=-0.04 mark=(32.10556849327264, 156.50721749981273, 345.8889943405253) count=5 face=-952, -334, 239@2444
+FOOT_PLANE time=2445 at=2444 token=3 revision=2405 grounded=true error=0.0 local=(-949.0943593485549, -333.0, 241.3974300520008) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=24 pose=2445 pos=(32.786454653004675, 156.70589903810105, 342.0734853720933) ground=true speedY=-0.0784000015258789 mark=(32.130926405698744, 156.59558956433173, 346.4613855064774) count=0 face=-950, -334, 241@2444
+STORM_RIDER_STEP from=2444 nominal=2444 requested=2445 revision=2405
+FOOT actor=item age=24 pose=2445 pos=(30.92793100177668, 157.02782585082048, 339.9391042713938) ground=true speedY=-0.08 mark=(32.130926405698744, 156.59558956433173, 346.4613855064774) count=5 face=-952, -334, 239@2445
+FOOT_CLOCK local=2444 request=2444 latest=2445 ground=true ms=1798519969259
+FOOT_CLOCK local=2445 request=2445 latest=2445 ground=true ms=1798519969260
+FOOT_PLANE time=2446 at=2445 token=3 revision=2405 grounded=true error=0.0 local=(-949.094169239343, -333.0, 241.39667076782558) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=25 pose=2446 pos=(32.80369052450254, 156.79164716836846, 342.64427687434943) ground=true speedY=-0.1552320045166016 mark=(32.17010300144284, 156.72141304363214, 347.0559824142574) count=0 face=-950, -334, 241@2445
+FOOT actor=item age=25 pose=2446 pos=(30.954745539211324, 157.15609064160455, 340.53639734727494) ground=true speedY=-0.12 mark=(32.17010300144284, 156.72141304363214, 347.0559824142574) count=5 face=-952, -334, 239@2446
+STORM_RIDER_STEP from=2445 nominal=2446 requested=2447 revision=2405
+FOOT_CLOCK local=2446 request=2446 latest=2447 ground=true ms=1798519969333
+[showcase] 47 forward on
+[showcase] TRACE tick=20 forward=false ct=2447 cx=32.880041479733336 cy=157.0757093893177 cz=343.8532039681072 cg=true climbC=false st=2447 sx=32.880041479733336 sy=157.0757093893177 sz=343.8532039681072 sg=true climbS=false
+FOOT_PLANE time=2447 at=2447 token=3 revision=2405 grounded=true error=0.0 local=(-949.0937817448311, -333.0, 241.39513285137807) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=26 pose=2447 pos=(32.880041479733336, 157.0757093893177, 343.8532039681072) ground=true speedY=-0.230527368912964 mark=(32.223852349177946, 156.8850059975057, 347.6735093844885) count=0 face=-950, -334, 241@2447
+FOOT actor=item age=26 pose=2447 pos=(30.995994565051024, 157.32208854344145, 341.1566718107798) ground=true speedY=-0.0 mark=(32.223852349177946, 156.8850059975057, 347.6735093844885) count=5 face=-952, -334, 239@2447
+FOOT_PLANE time=2448 at=2447 token=3 revision=2405 grounded=true error=0.0 local=(-949.0937817448311, -333.0, 241.39513285137807) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=27 pose=2448 pos=(32.880041479733336, 157.0757093893177, 343.8532039681072) ground=true speedY=-0.0784000015258789 mark=(32.29276312900265, 157.08648371987564, 348.3147747529922) count=0 face=-950, -334, 241@2447
+FOOT actor=item age=27 pose=2448 pos=(31.05225625918795, 157.52592930408213, 341.8007402820552) ground=true speedY=-0.04 mark=(32.29276312900265, 157.08648371987564, 348.3147747529922) count=5 face=-952, -334, 239@2448
+STORM_RIDER_STEP from=2447 nominal=2447 requested=2448 revision=2405
+FOOT_CLOCK local=2447 request=2447 latest=2448 ground=true ms=1798519969421
+FOOT_CLOCK local=2448 request=2448 latest=2448 ground=true ms=1798519969423
+FOOT_PLANE time=2449 at=2448 token=3 revision=2405 grounded=true error=0.0 local=(-948.8712249788599, -333.0, 241.34547774935598) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=28 pose=2449 pos=(33.189652631903776, 157.2563035222319, 344.5031268491044) ground=true speedY=-0.1552320045166016 mark=(32.377360368699385, 157.32591257552258, 348.980492385415) count=0 face=-949, -334, 241@2448
+FOOT actor=item age=28 pose=2449 pos=(31.12404493906132, 157.76767361599443, 342.46932123445157) ground=true speedY=-0.08 mark=(32.377360368699385, 157.32591257552258, 348.980492385415) count=5 face=-952, -334, 239@2449
+STORM_RIDER_STEP from=2448 nominal=2449 requested=2450 revision=2405
+FOOT_CLOCK local=2449 request=2449 latest=2450 ground=true ms=1798519969487
+FOOT_PLANE time=2450 at=2450 token=3 revision=2405 grounded=true error=0.0 local=(-948.7098843281424, -333.0, 241.30703631011343) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=29 pose=2450 pos=(33.53778078480803, 157.75148669300887, 345.8603246222379) ground=true speedY=-0.230527368912964 mark=(32.47809129203017, 157.60334480249242, 349.6712385942418) count=0 face=-949, -334, 241@2450
+FOOT actor=item age=29 pose=2450 pos=(31.21179587478136, 158.04736879544367, 343.1629952483706) ground=true speedY=-0.12 mark=(32.47809129203017, 157.60334480249242, 349.6712385942418) count=5 face=-952, -334, 239@2450
+STORM_RIDER_STEP from=2450 nominal=2450 requested=2451 revision=2405
+FOOT_CLOCK local=2450 request=2450 latest=2451 ground=true ms=1798519969548
+[showcase] 48 wait 45
+[showcase] TRACE tick=24 forward=true ct=2451 cx=33.84217304754199 cy=158.04627183382587 cz=346.5790129201071 cg=true climbC=false st=2451 sx=33.84217304754199 sy=158.04627183382587 sz=346.5790129201071 sg=true climbS=false
+FOOT_PLANE time=2451 at=2451 token=3 revision=2405 grounded=true error=0.0 local=(-948.5343158350149, -333.0, 241.26608970558735) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=30 pose=2451 pos=(33.84217304754199, 158.04627183382587, 346.5790129201071) ground=true speedY=-0.0784000015258789 mark=(32.59527664464764, 157.91881701312033, 350.3874517552868) count=0 face=-949, -334, 241@2451
+FOOT actor=item age=30 pose=2451 pos=(31.315813272956696, 158.3650475884721, 343.8822046166778) ground=true speedY=-0.0 mark=(32.59527664464764, 157.91881701312033, 350.3874517552868) count=5 face=-952, -334, 239@2451
+FOOT_PLANE time=2452 at=2451 token=3 revision=2405 grounded=true error=0.0 local=(-948.5343158350149, -333.0, 241.26608970558735) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=31 pose=2452 pos=(33.84217304754199, 158.04627183382587, 346.5790129201071) ground=true speedY=-0.0784000015258789 mark=(32.729179786644465, 158.27234729808873, 351.12942227303563) count=0 face=-949, -334, 241@2451
+FOOT actor=item age=31 pose=2452 pos=(31.436345229350568, 158.72072483722422, 344.6272434048328) ground=true speedY=-0.04 mark=(32.729179786644465, 158.27234729808873, 351.12942227303563) count=5 face=-952, -334, 239@2452
+STORM_RIDER_STEP from=2451 nominal=2451 requested=2452 revision=2405
+FOOT_CLOCK local=2451 request=2451 latest=2452 ground=true ms=1798519969611
+FOOT_CLOCK local=2452 request=2452 latest=2452 ground=true ms=1798519969613
+FOOT_PLANE time=2453 at=2452 token=3 revision=2405 grounded=true error=0.0 local=(-948.1632107012844, -333.0, 241.18082998807662) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=32 pose=2453 pos=(34.381513555564034, 158.3587026503077, 347.3280827878531) ground=true speedY=-0.1552320045166016 mark=(32.880013148402895, 158.66393224483244, 351.89728719870925) count=0 face=-949, -334, 241@2452
+FOOT actor=item age=32 pose=2453 pos=(31.573591143500863, 159.11439438918748, 345.3982520643473) ground=true speedY=-0.08 mark=(32.880013148402895, 158.66393224483244, 351.89728719870925) count=5 face=-952, -334, 239@2453
+STORM_RIDER_STEP from=2452 nominal=2453 requested=2454 revision=2405
+FOOT_CLOCK local=2453 request=2453 latest=2454 ground=true ms=1798519969670
+FOOT_PLANE time=2454 at=2454 token=3 revision=2405 grounded=true error=0.0 local=(-947.9723926424172, -333.0, 241.1367881422525) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=33 pose=2454 pos=(34.892468643267215, 159.1466902122963, 348.8863286622462) ground=true speedY=-0.230527368912964 mark=(33.047932375400876, 159.09354404982946, 352.6910258340299) count=0 face=-948, -334, 241@2454
+FOOT actor=item age=33 pose=2454 pos=(31.727695863454468, 159.54602617145412, 346.1952130162386) ground=true speedY=-0.12 mark=(33.047932375400876, 159.09354404982946, 352.6910258340299) count=5 face=-952, -334, 239@2454
+FOOT_PLANE time=2455 at=2454 token=3 revision=2405 grounded=true error=0.0 local=(-947.9723926424172, -333.0, 241.1367881422525) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=34 pose=2455 pos=(34.892468643267215, 159.1466902122963, 348.8863286622462) ground=true speedY=-0.0784000015258789 mark=(33.23303041426465, 159.56112765601833, 353.51045536193146) count=0 face=-948, -334, 241@2454
+FOOT actor=item age=34 pose=2455 pos=(31.898743771271313, 160.015563289848, 347.017946260368) ground=true speedY=-0.0 mark=(33.23303041426465, 159.56112765601833, 353.51045536193146) count=5 face=-952, -334, 239@2455
+STORM_RIDER_STEP from=2454 nominal=2454 requested=2456 revision=2405
+FOOT_CLOCK local=2454 request=2454 latest=2456 ground=true ms=1798519969784
+[showcase] TRACE tick=28 forward=true ct=2455 cx=35.47235020043014 cy=160.0832219198956 cz=350.54591057131535 cg=true climbC=false st=2456 sx=35.47235020043014 sy=160.0832219198956 sz=350.54591057131535 sg=true climbS=false
+FOOT_CLOCK local=2455 request=2455 latest=2456 ground=true ms=1798519969785
+FOOT_PLANE time=2456 at=2456 token=3 revision=2405 grounded=true error=0.0 local=(-947.5869027755955, -333.0, 241.05154263351466) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=35 pose=2456 pos=(35.68698287361234, 160.06143943517105, 350.55103824434264) ground=true speedY=-0.0 mark=(33.43533153607473, 160.06659791807215, 354.35522650734214) count=0 face=-948, -334, 241@2456
+FOOT actor=item age=35 pose=2456 pos=(32.08675280515794, 160.5229191556751, 347.8661050136876) ground=true speedY=-0.04 mark=(33.43533153607473, 160.06659791807215, 354.35522650734214) count=5 face=-952, -334, 239@2456
+STORM_RIDER_STEP from=2456 nominal=2456 requested=2457 revision=2405
+FOOT_CLOCK local=2456 request=2456 latest=2457 ground=true ms=1798519969844
+FOOT_PLANE time=2457 at=2457 token=3 revision=2405 grounded=true error=0.0 local=(-947.393119058345, -333.0, 241.00924071434326) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=36 pose=2457 pos=(36.11012501009016, 160.57310295305928, 351.41967507599946) ground=true speedY=-0.0784000015258789 mark=(33.65478529416362, 160.60983679845907, 355.22481923123314) count=0 face=-948, -334, 241@2457
+FOOT actor=item age=36 pose=2457 pos=(32.29166841534457, 161.06797464305174, 348.7391713805182) ground=true speedY=-0.08 mark=(33.65478529416362, 160.60983679845907, 355.22481923123314) count=5 face=-952, -334, 239@2457
+FOOT_PLANE time=2458 at=2457 token=3 revision=2405 grounded=true error=0.0 local=(-947.393119058345, -333.0, 241.00924071434326) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=37 pose=2458 pos=(36.11012501009016, 160.57310295305928, 351.41967507599946) ground=true speedY=-0.0784000015258789 mark=(33.89126041490829, 161.19069059739704, 356.1185384612005) count=0 face=-948, -334, 241@2457
+FOOT actor=item age=37 pose=2458 pos=(32.513357452100685, 161.6505752799338, 349.6364520580739) ground=true speedY=-0.12 mark=(33.89126041490829, 161.19069059739704, 356.1185384612005) count=5 face=-952, -334, 239@2458
+STORM_RIDER_STEP from=2457 nominal=2457 requested=2458 revision=2405
+FOOT_CLOCK local=2457 request=2457 latest=2458 ground=true ms=1798519969911
+FOOT_CLOCK local=2458 request=2458 latest=2458 ground=true ms=1798519969913
+[showcase] TRACE tick=32 forward=true ct=2459 cx=36.765527148566534 cy=161.0973249469796 cz=352.3169259324323 cg=true climbC=false st=2459 sx=36.55011616809209 sy=161.12078740619364 sz=352.311798259405 sg=true climbS=false
+FOOT_PLANE time=2459 at=2458 token=3 revision=2405 grounded=true error=0.0 local=(-947.0046796059381, -333.0, 240.9264340904619) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=38 pose=2459 pos=(36.765527148566534, 161.0973249469796, 352.3169259324323) ground=true speedY=-0.0 mark=(34.144538621371, 161.80896721999693, 357.03550986189066) count=0 face=-948, -334, 240@2458
+FOOT actor=item age=38 pose=2459 pos=(32.75160198564935, 162.2705284761571, 350.55707408052814) ground=true speedY=-0.0 mark=(34.144538621371, 161.80896721999693, 357.03550986189066) count=5 face=-952, -334, 239@2459
+STORM_LOCAL t=2460 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_RIDER_STEP from=2458 nominal=2459 requested=2460 revision=2405
+FOOT_CLOCK local=2459 request=2459 latest=2460 ground=true ms=1798519970003
+FOOT_PLANE time=2460 at=2458 token=3 revision=2405 grounded=false error=0.0 local=(-947.0046796059381, -333.0, 240.9264340904619) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=39 pose=2460 pos=(36.765527148566534, 161.0973249469796, 352.3169259324323) ground=false speedY=-0.0784000015258789 mark=(34.414310020985624, 162.46443443410573, 357.9746778925055) count=0 face=-948, -334, 240@2458
+FOOT actor=item age=39 pose=2460 pos=(33.006094673989814, 162.92760174365944, 351.4999828522479) ground=true speedY=-0.04 mark=(34.414310020985624, 162.46443443410573, 357.9746778925055) count=5 face=-952, -334, 239@2460
+FOOT_PLANE time=2461 at=2460 token=3 revision=2405 grounded=true error=0.0 local=(-946.8093864863081, -333.0, 240.88471468120355) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=40 pose=2461 pos=(37.479090470771155, 162.32354340008644, 354.16218065840854) ground=true speedY=-0.0784000015258789 mark=(34.70042888229915, 163.1569697399337, 358.9351619387296) count=0 face=-947, -334, 240@2460
+FOOT actor=item age=40 pose=2461 pos=(33.27669210809417, 163.6216727946124, 352.4642988019023) ground=true speedY=-0.08 mark=(34.70042888229915, 163.1569697399337, 358.9351619387296) count=5 face=-952, -334, 239@2461
+STORM_RIDER_STEP from=2460 nominal=2460 requested=2462 revision=2405
+FOOT_CLOCK local=2460 request=2460 latest=2462 ground=true ms=1798519970073
+FOOT_CLOCK local=2461 request=2461 latest=2462 ground=true ms=1798519970075
+FOOT_PLANE time=2462 at=2462 token=3 revision=2405 grounded=true error=0.0 local=(-946.4180282151488, -333.0, 240.8052636841549) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=41 pose=2462 pos=(38.47283043560431, 163.66858752681551, 356.09694778242493) ground=true speedY=-0.0 mark=(35.00324168720351, 163.88675090170545, 359.91670868788106) count=0 face=-947, -334, 240@2462
+FOOT actor=item age=41 pose=2462 pos=(33.563739785920816, 164.35292038864674, 353.4497704657898) ground=true speedY=-0.12 mark=(35.00324168720351, 163.88675090170545, 359.91670868788106) count=5 face=-952, -334, 239@2462
+STORM_RIDER_STEP from=2462 nominal=2462 requested=2463 revision=2405
+FOOT_CLOCK local=2462 request=2462 latest=2463 ground=true ms=1798519970148
+[showcase] TRACE tick=36 forward=true ct=2463 cx=38.99442635415068 cy=164.39491912289128 cz=357.0943579912201 cg=true climbC=false st=2463 sx=38.99442635415068 sy=164.39491912289128 sz=357.0943579912201 sg=true climbS=false
+FOOT_PLANE time=2463 at=2463 token=3 revision=2405 grounded=true error=0.0 local=(-946.2220096547456, -333.0, 240.7660867873929) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=42 pose=2463 pos=(38.99442635415068, 164.39491912289128, 357.0943579912201) ground=true speedY=-0.0784000015258789 mark=(35.323157146146286, 164.6540037864279, 360.91910822395323) count=0 face=-947, -334, 240@2463
+FOOT actor=item age=42 pose=2463 pos=(33.867645866867434, 165.12157169289463, 354.4561897479731) ground=true speedY=-0.0 mark=(35.323157146146286, 164.6540037864279, 360.91910822395323) count=5 face=-952, -334, 239@2463
+FOOT_PLANE time=2464 at=2463 token=3 revision=2405 grounded=true error=0.0 local=(-946.2220096547456, -333.0, 240.7660867873929) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=43 pose=2464 pos=(38.99442635415068, 164.39491912289128, 357.0943579912201) ground=true speedY=-0.0784000015258789 mark=(35.66057445312151, 165.4589586284857, 361.942114578355) count=0 face=-947, -334, 240@2463
+FOOT actor=item age=43 pose=2464 pos=(34.18880955162047, 165.92785839406463, 355.4833124152485) ground=true speedY=-0.04 mark=(35.66057445312151, 165.4589586284857, 361.942114578355) count=5 face=-952, -334, 239@2464
+STORM_RIDER_STEP from=2463 nominal=2463 requested=2465 revision=2405
+FOOT_CLOCK local=2463 request=2463 latest=2465 ground=true ms=1798519970220
+FOOT_CLOCK local=2464 request=2464 latest=2465 ground=true ms=1798519970222
+FOOT_PLANE time=2465 at=2465 token=3 revision=2405 grounded=true error=0.0 local=(-945.8286320314849, -333.0, 240.68999509797223) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=44 pose=2465 pos=(40.08942580339078, 165.95630920359264, 359.14918951961) ground=true speedY=-0.0 mark=(36.01588873648893, 166.3018571017796, 362.985438790045) count=0 face=-946, -334, 240@2465
+FOOT actor=item age=44 pose=2465 pos=(34.52762696981793, 166.77202381769104, 356.5308510657366) ground=true speedY=-0.08 mark=(36.01588873648893, 166.3018571017796, 362.985438790045) count=5 face=-952, -334, 239@2465
+STORM_RIDER_STEP from=2465 nominal=2465 requested=2466 revision=2405
+FOOT_CLOCK local=2465 request=2465 latest=2466 ground=true ms=1798519970286
+FOOT_PLANE time=2466 at=2466 token=3 revision=2405 grounded=true error=0.0 local=(-945.6316848803955, -333.0, 240.65253809770738) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=45 pose=2466 pos=(40.66339259811424, 166.7919424053428, 360.2053284460664) ground=true speedY=-0.0784000015258789 mark=(36.3894915391939, 167.18295425370985, 364.0487480803415) count=0 face=-946, -334, 240@2466
+FOOT actor=item age=45 pose=2466 pos=(34.884491750669014, 167.65432485409644, 357.5984742724098) ground=true speedY=-0.12 mark=(36.3894915391939, 167.18295425370985, 364.0487480803415) count=5 face=-952, -334, 239@2466
+STORM_RIDER_STEP from=2466 nominal=2466 requested=2467 revision=2405
+FOOT_CLOCK local=2466 request=2466 latest=2467 ground=true ms=1798519970347
+[showcase] TRACE tick=40 forward=true ct=2467 cx=41.25558329386644 cy=167.66453088659472 cz=361.2803304868986 cg=true climbC=false st=2467 sx=41.25558329386644 sy=167.66453088659472 sz=361.2803304868986 sg=true climbS=false
+FOOT_PLANE time=2467 at=2467 token=3 revision=2405 grounded=true error=0.0 local=(-945.4344167693075, -333.0, 240.61567337761127) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=46 pose=2467 pos=(41.25558329386644, 167.66453088659472, 361.2803304868986) ground=true speedY=-0.0784000015258789 mark=(36.78176950447744, 168.1025186519164, 365.1316672563815) count=0 face=-946, -334, 240@2467
+FOOT actor=item age=46 pose=2467 pos=(35.259793673595375, 168.57503207824416, 358.6858079779693) ground=true speedY=-0.0 mark=(36.78176950447744, 168.1025186519164, 365.1316672563815) count=5 face=-952, -334, 239@2467
+FOOT_PLANE time=2468 at=2467 token=3 revision=2405 grounded=true error=0.0 local=(-945.4344167693075, -333.0, 240.61567337761127) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=47 pose=2468 pos=(41.25558329386644, 167.66453088659472, 361.2803304868986) ground=true speedY=-0.0784000015258789 mark=(37.19310307518231, 169.06083259749238, 366.2337801508045) count=0 face=-946, -334, 240@2467
+FOOT actor=item age=47 pose=2468 pos=(35.65391733221901, 169.53442993613814, 359.79243692588057) ground=true speedY=-0.04 mark=(37.19310307518231, 169.06083259749238, 366.2337801508045) count=5 face=-952, -334, 239@2468
+STORM_RIDER_STEP from=2467 nominal=2467 requested=2468 revision=2405
+FOOT_CLOCK local=2467 request=2467 latest=2468 ground=true ms=1798519970416
+FOOT_CLOCK local=2468 request=2468 latest=2468 ground=true ms=1798519970418
+FOOT_PLANE time=2469 at=2468 token=3 revision=2405 grounded=true error=0.0 local=(-945.0394134849352, -333.0, 240.54409959760457) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=48 pose=2469 pos=(42.08193608576302, 168.54299534458454, 362.37889899595757) ground=true speedY=-0.0 mark=(37.623865207745155, 170.05819240631422, 367.3546311008764) count=0 face=-946, -334, 240@2468
+FOOT actor=item age=48 pose=2469 pos=(36.06724081268554, 170.53281699935977, 360.91790613085266) ground=true speedY=-0.08 mark=(37.623865207745155, 170.05819240631422, 367.3546311008764) count=5 face=-952, -334, 239@2469
+FOOT_PLANE time=2470 at=2468 token=3 revision=2405 grounded=false error=0.0 local=(-945.0394134849352, -333.0, 240.54409959760457) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=49 pose=2470 pos=(42.08193608576302, 168.54299534458454, 362.37889899595757) ground=false speedY=-0.0784000015258789 mark=(38.0744201021019, 171.09490876013797, 368.4937264700194) count=0 face=-946, -334, 240@2468
+FOOT actor=item age=49 pose=2470 pos=(36.500134387453244, 171.5705062893402, 362.0617223918067) ground=true speedY=-0.12 mark=(38.0744201021019, 171.09490876013797, 368.4937264700194) count=5 face=-952, -334, 239@2470
+STORM_RIDER_STEP from=2468 nominal=2469 requested=2470 revision=2405
+FOOT_CLOCK local=2469 request=2469 latest=2470 ground=true ms=1798519970513
+FOOT_CLOCK local=2470 request=2470 latest=2470 ground=true ms=1798519970514
+[showcase] TRACE tick=44 forward=true ct=2471 cx=43.360567067990445 cy=170.47412784290526 cz=364.6185434835938 cg=true climbC=false st=2471 sx=43.360567067990445 sy=170.47412784290526 sz=364.6185434835938 sg=true climbS=false
+FOOT_PLANE time=2471 at=2470 token=3 revision=2405 grounded=true error=0.0 local=(-944.6429727584048, -333.0, 240.4740086001601) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=50 pose=2471 pos=(43.360567067990445, 170.47412784290526, 364.6185434835938) ground=true speedY=-0.0 mark=(38.54512194882841, 172.1713071291299, 369.6505362144428) count=0 face=-945, -334, 240@2470
+FOOT actor=item age=50 pose=2471 pos=(36.9529592257785, 172.64782567298124, 363.2233558501122) ground=true speedY=-0.0 mark=(38.54512194882841, 172.1713071291299, 369.6505362144428) count=5 face=-952, -334, 239@2471
+STORM_RIDER_STEP from=2470 nominal=2471 requested=2472 revision=2405
+FOOT_CLOCK local=2471 request=2471 latest=2472 ground=true ms=1798519970578
+FOOT_PLANE time=2472 at=2472 token=3 revision=2405 grounded=true error=0.0 local=(-944.4436771328808, -333.0, 240.4391669055313) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=51 pose=2472 pos=(44.502347303235815, 172.59246740856148, 366.9207863616527) ground=true speedY=-0.0784000015258789 mark=(39.03631369493178, 173.28772826749645, 370.82449549730273) count=0 face=-945, -334, 240@2472
+FOOT actor=item age=51 pose=2472 pos=(37.42606612223032, 173.76511833124394, 364.4022415956048) ground=true speedY=-0.04 mark=(39.03631369493178, 173.28772826749645, 370.82449549730273) count=5 face=-952, -334, 239@2472
+STORM_RIDER_STEP from=2472 nominal=2472 requested=2473 revision=2405
+FOOT_CLOCK local=2472 request=2472 latest=2473 ground=true ms=1798519970640
+FOOT_PLANE time=2473 at=2473 token=3 revision=2405 grounded=true error=0.0 local=(-944.24438603113, -333.0, 240.40598234161752) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=52 pose=2473 pos=(45.21149299858052, 173.69329613862595, 368.098775925288) ground=true speedY=-0.0784000015258789 mark=(39.5483258297877, 174.44452878390794, 372.01500635249465) count=0 face=-945, -334, 240@2473
+FOOT actor=item age=52 pose=2473 pos=(37.91979424465358, 174.92274330234642, 365.5977813225804) ground=true speedY=-0.08 mark=(39.5483258297877, 174.44452878390794, 372.01500635249465) count=5 face=-952, -334, 239@2473
+FOOT_PLANE time=2474 at=2473 token=3 revision=2405 grounded=true error=0.0 local=(-944.24438603113, -333.0, 240.40598234161752) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=53 pose=2474 pos=(45.21149299858052, 173.69329613862595, 368.098775925288) ground=true speedY=-0.0784000015258789 mark=(40.08147519277435, 175.64208178841358, 373.2214393998797) count=0 face=-945, -334, 240@2473
+FOOT actor=item age=53 pose=2474 pos=(38.434469903062876, 176.12107610122652, 366.8093450376612) ground=true speedY=-0.12 mark=(40.08147519277435, 175.64208178841358, 373.2214393998797) count=5 face=-952, -334, 239@2474
+STORM_RIDER_STEP from=2473 nominal=2473 requested=2475 revision=2405
+FOOT_CLOCK local=2473 request=2473 latest=2475 ground=true ms=1798519970720
+FOOT_CLOCK local=2474 request=2474 latest=2475 ground=true ms=1798519970721
+[showcase] TRACE tick=48 forward=true ct=2475 cx=46.692318180090886 cy=176.0130567471781 cz=370.5002425669722 cg=true climbC=false st=2475 sx=46.692318180090886 sy=176.0130567471781 sz=370.5002425669722 sg=true climbS=false
+FOOT_PLANE time=2475 at=2475 token=3 revision=2405 grounded=true error=0.0 local=(-943.8445913112547, -333.0, 240.34222493735476) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=54 pose=2475 pos=(46.692318180090886, 176.0130567471781, 370.5002425669722) ground=true speedY=-0.0 mark=(40.63606380420697, 176.8807776175709, 374.4431356133964) count=0 face=-944, -334, 240@2475
+FOOT actor=item age=54 pose=2475 pos=(38.97040534101106, 177.36050941694728, 368.0362728210783) ground=true speedY=-0.0 mark=(40.63606380420697, 176.8807776175709, 374.4431356133964) count=5 face=-952, -334, 239@2475
+STORM_RIDER_STEP from=2475 nominal=2475 requested=2476 revision=2405
+FOOT_CLOCK local=2475 request=2475 latest=2476 ground=true ms=1798519970794
+FOOT_PLANE time=2476 at=2476 token=3 revision=2405 grounded=true error=0.0 local=(-943.6444164233719, -333.0, 240.31100616155953) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=55 pose=2476 pos=(47.46435299628095, 177.23284152262025, 371.72167602139825) ground=true speedY=-0.0784000015258789 mark=(41.21237772474734, 178.16102356804961, 375.6794079226237) count=0 face=-944, -334, 240@2476
+FOOT actor=item age=55 pose=2476 pos=(39.52789755454885, 178.64145282334783, 369.27787642239076) ground=true speedY=-0.04 mark=(41.21237772474734, 178.16102356804961, 375.6794079226237) count=5 face=-952, -334, 239@2476
+FOOT_PLANE time=2477 at=2476 token=3 revision=2405 grounded=true error=0.0 local=(-943.6444164233719, -333.0, 240.31100616155953) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=56 pose=2477 pos=(47.46435299628095, 177.23284152262025, 371.72167602139825) ground=true speedY=-0.0784000015258789 mark=(41.81068341617703, 179.48307323808476, 376.92950775411566) count=0 face=-944, -334, 240@2476
+FOOT actor=item age=56 pose=2477 pos=(40.10722461110522, 179.96416289417303, 370.53340585719496) ground=true speedY=-0.08 mark=(41.81068341617703, 179.48307323808476, 376.92950775411566) count=5 face=-952, -334, 239@2477
+STORM_SUPPORT_SCAN revision=2478 holes=0 additions=0 volume=3375 us=760
+STORM_PATCH_OPEN t=2478 group=2 site=-944, -334, 240 loaded=4 active=2 witness=true queuedFoot=true central=false
+STORM_RIDER_STEP from=2476 nominal=2476 requested=2477 revision=2405
+FOOT_CLOCK local=2476 request=2476 latest=2477 ground=true ms=1798519970891
+FOOT_CLOCK local=2477 request=2477 latest=2477 ground=true ms=1798519970892
+STORM_CROSS_BEFORE end=2478 now=2478 replay=1 shift=(0.7935519450020863, 1.2600641184424148, 1.2344975578962476)
+STORM_CROSS_BEFORE end=2478 now=2478 replay=2 shift=(0.21556229503104163, -0.03834163501298349, 0.005127673027288893)
+FOOT_SOURCE actor=server time=2478 site=-944, -334, 240 revision=2478 token=3
+FOOT actor=server age=57 pose=2478 pos=(48.47346723631408, 178.45456400604968, 372.9613012523218) ground=true speedY=-0.0 mark=(42.43117292174651, 180.84681589786814, 378.1925823683256) count=0 face=-
+FOOT actor=item age=57 pose=2478 pos=(40.70859086940121, 181.3285333665917, 371.80200687029577) ground=true speedY=-0.12 mark=(42.43117292174651, 180.84681589786814, 378.1925823683256) count=5 face=-952, -334, 239@2478
+STORM_FOOT_TRANSFER side=client tick=2478 from=-949, -334, 240 to=-944, -334, 240 token=3
+FOOT actor=server age=58 pose=2479 pos=(48.47346723631408, 178.45456400604968, 372.9613012523218) ground=false speedY=-0.0784000015258789 mark=(43.07395881363419, 182.25205854487717, 379.4677365490475) count=0 face=-
+FOOT actor=item age=58 pose=2479 pos=(41.33212219684618, 182.73437582939587, 373.0827825002146) ground=true speedY=-0.0 mark=(43.07395881363419, 182.25205854487717, 379.4677365490475) count=5 face=-952, -334, 239@2479
+FOOT_CLOCK local=2478 request=2478 latest=2479 ground=true ms=1798519970997
+FOOT_CLOCK local=2479 request=2479 latest=2479 ground=true ms=1798519970999
+STORM_LOCAL t=2480 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_CROSS_CHECK from=2478 now=2480 sameBox=true verified=true shift=(0.815012244157387, 1.299511802460671, 1.2460006441714313)
+[showcase] TRACE tick=52 forward=true ct=2479 cx=49.288479480471466 cy=179.75407580851035 cz=374.2073018964932 cg=true climbC=false st=2480 sx=49.288479480471466 sy=179.75407580851035 sz=374.2073018964932 sg=true climbS=false
+FOOT_PLANE time=2480 at=2479 token=3 revision=2478 grounded=true error=0.0 local=(-942.8416334109537, -333.0, 240.19179208763794) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=59 pose=2480 pos=(50.12527810264431, 181.09358529897463, 375.4646327455912) ground=true speedY=-0.0784000015258789 mark=(43.739114187323196, 183.69856411170568, 380.7540448873784) count=0 face=-943, -334, 240@2479
+FOOT actor=item age=59 pose=2480 pos=(41.97790608082754, 184.18145785601067, 374.3748052735359) ground=true speedY=-0.04 mark=(43.739114187323196, 183.69856411170568, 380.7540448873784) count=5 face=-952, -334, 239@2480
+FOOT_PLANE time=2481 at=2479 token=3 revision=2478 grounded=false error=0.0 local=(-942.8416334109537, -333.0, 240.19179208763794) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=60 pose=2481 pos=(50.12527810264431, 181.09358529897463, 375.4646327455912) ground=false speedY=-0.1552320045166016 mark=(44.42667312358651, 185.18605038077865, 382.05055410685975) count=0 face=-943, -334, 240@2479
+FOOT actor=item age=60 pose=2481 pos=(42.645992106227105, 185.66950189556889, 375.67711951144844) ground=true speedY=-0.08 mark=(44.42667312358651, 185.18605038077865, 382.05055410685975) count=5 face=-952, -334, 239@2481
+STORM_RIDER_STEP from=2479 nominal=2479 requested=2482 revision=2478
+FOOT_CLOCK local=2479 request=2479 latest=2482 ground=true ms=1798519971077
+STORM_RIDER_STEP from=2479 nominal=2480 requested=2482 revision=2478
+FOOT_CLOCK local=2480 request=2480 latest=2482 ground=true ms=1798519971081
+FOOT_PLANE time=2482 at=2482 token=3 revision=2478 grounded=true error=0.0 local=(-942.4377414778696, -333.0, 240.13424939370546) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=61 pose=2482 pos=(52.55109653151971, 185.39149504784496, 379.29022711934965) ground=true speedY=-0.0784000015258789 mark=(45.13663051978364, 186.71418932814856, 383.3562860255063) count=0 face=-943, -334, 240@2482
+FOOT actor=item age=61 pose=2482 pos=(43.33639178921726, 187.19818458767216, 376.9887442764239) ground=true speedY=-0.12 mark=(45.13663051978364, 186.71418932814856, 383.3562860255063) count=5 face=-952, -334, 239@2482
+STORM_RIDER_STEP from=2482 nominal=2481 requested=2483 revision=2478
+FOOT_CLOCK local=2481 request=2481 latest=2483 ground=true ms=1798519971150
+FOOT_PLANE time=2483 at=2482 token=3 revision=2478 grounded=true error=0.0 local=(-942.4377414778696, -333.0, 240.13424939370546) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=62 pose=2483 pos=(52.55109653151971, 185.39149504784496, 379.29022711934965) ground=true speedY=-0.0784000015258789 mark=(45.869012326240465, 188.28264569789638, 384.67033324220165) count=0 face=-943, -334, 240@2482
+FOOT actor=item age=62 pose=2483 pos=(44.049148186431125, 188.7671753923897, 378.30876922713367) ground=true speedY=-0.0 mark=(45.869012326240465, 188.28264569789638, 384.67033324220165) count=5 face=-952, -334, 239@2483
+[showcase] TRACE tick=56 forward=true ct=2482 cx=53.475413564352785 cy=186.8887505187487 cz=380.5843251913532 cg=true climbC=false st=2484 sx=53.475413564352785 sy=186.8887505187487 sz=380.5843251913532 sg=true climbS=false
+FOOT_PLANE time=2484 at=2483 token=3 revision=2478 grounded=true error=0.0 local=(-942.2351887609452, -333.0, 240.1077296453621) group=2 state=Block{minecraft:blackstone}
+FOOT actor=server age=63 pose=2484 pos=(53.475413564352785, 186.8887505187487, 380.5843251913532) ground=true speedY=-0.1552320045166016 mark=(46.623944253518005, 189.89111403598167, 385.9919511158067) count=0 face=-943, -334, 240@2483
+FOOT actor=item age=63 pose=2484 pos=(44.784403989484005, 190.37617368100442, 379.63644677227734) ground=true speedY=-0.04 mark=(46.623944253518005, 189.89111403598167, 385.9919511158067) count=5 face=-952, -334, 239@2484
+STORM_RIDER_STEP from=2483 nominal=2482 requested=2485 revision=2478
+FOOT_CLOCK local=2482 request=2482 latest=2485 ground=true ms=1798519971217
+FOOT_CLOCK local=2483 request=2483 latest=2485 ground=true ms=1798519971218
+FOOT_PLANE time=2485 at=2485 token=3 revision=2478 grounded=true error=0.0 local=(-941.828770550778, -333.0, 240.05744581234552) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=64 pose=2485 pos=(55.389985864147135, 189.9981867550605, 383.1932183692073) ground=true speedY=-0.0 mark=(47.40151468322205, 191.53924025220635, 387.3203765714469) count=0 face=-942, -334, 240@2485
+FOOT actor=item age=64 pose=2485 pos=(45.54226563551769, 192.0248301049884, 380.9710105133031) ground=true speedY=-0.08 mark=(47.40151468322205, 191.53924025220635, 387.3203765714469) count=5 face=-952, -334, 239@2485
+STORM_RIDER_STEP from=2485 nominal=2484 requested=2486 revision=2478
+FOOT_CLOCK local=2484 request=2484 latest=2486 ground=true ms=1798519971287
+FOOT_PLANE time=2486 at=2486 token=3 revision=2478 grounded=true error=0.0 local=(-941.6252150604163, -333.0, 240.03298577387395) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=65 pose=2486 pos=(56.379984721913004, 191.609646624335, 384.5057645642642) ground=true speedY=-0.0784000015258789 mark=(48.201757221415335, 193.2266104281367, 388.6548059169912) count=0 face=-942, -334, 240@2486
+FOOT actor=item age=65 pose=2486 pos=(46.32278597784, 193.71273535219103, 382.31165300020524) ground=true speedY=-0.12 mark=(48.201757221415335, 193.2266104281367, 388.6548059169912) count=5 face=-952, -334, 239@2486
+STORM_RIDER_STEP from=2486 nominal=2485 requested=2487 revision=2478
+FOOT_CLOCK local=2485 request=2485 latest=2487 ground=true ms=1798519971353
+FOOT_CLOCK local=2486 request=2486 latest=2487 ground=true ms=1798519971355
+FOOT_PLANE time=2487 at=2486 token=3 revision=2478 grounded=true error=0.0 local=(-941.6252150604163, -333.0, 240.03298577387395) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=66 pose=2487 pos=(56.379984721913004, 191.609646624335, 384.5057645642642) ground=true speedY=-0.0784000015258789 mark=(49.02465280226937, 194.95275035110234, 389.99439799162315) count=0 face=-942, -334, 240@2486
+FOOT actor=item age=66 pose=2487 pos=(47.125966318069715, 195.4394196532171, 383.6575288716842) ground=true speedY=-0.0 mark=(49.02465280226937, 194.95275035110234, 389.99439799162315) count=5 face=-952, -334, 239@2487
+[showcase] TRACE tick=60 forward=true ct=2486 cx=57.39179711383018 cy=193.25827819676516 cz=385.8228807840451 cg=true climbC=false st=2488 sx=57.39179711383018 sy=193.25827819676516 sz=385.8228807840451 sg=true climbS=false
+FOOT_PLANE time=2488 at=2487 token=3 revision=2478 grounded=true error=0.0 local=(-941.2178705886174, -333.0, 239.9865313965061) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=67 pose=2488 pos=(57.60735941039415, 193.21210821401368, 385.8280084570724) ground=true speedY=-0.1552320045166016 mark=(49.8701322428152, 196.71712504628786, 391.3382772699324) count=0 face=-942, -334, 239@2487
+FOOT actor=item age=67 pose=2488 pos=(47.951758868972256, 197.20435228764384, 385.0077579548959) ground=true speedY=-0.04 mark=(49.8701322428152, 196.71712504628786, 391.3382772699324) count=5 face=-952, -334, 239@2488
+STORM_RIDER_STEP from=2487 nominal=2487 requested=2489 revision=2478
+FOOT_CLOCK local=2487 request=2487 latest=2489 ground=true ms=1798519971424
+FOOT_PLANE time=2489 at=2489 token=3 revision=2478 grounded=true error=0.0 local=(-941.0127470423038, -333.0, 239.96305345393688) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=68 pose=2489 pos=(59.47997030092885, 196.66488910119105, 388.4666923240689) ground=true speedY=-0.0784000015258789 mark=(50.73807920445461, 198.51913830344623, 392.68553690547253) count=0 face=-942, -334, 239@2489
+FOOT actor=item age=68 pose=2489 pos=(48.800069602840985, 199.00694108701876, 386.3614283095145) ground=true speedY=-0.08 mark=(50.73807920445461, 198.51913830344623, 392.68553690547253) count=5 face=-952, -334, 239@2489
+STORM_RIDER_STEP from=2489 nominal=2488 requested=2490 revision=2478
+FOOT_CLOCK local=2488 request=2488 latest=2490 ground=true ms=1798519971491
+FOOT_PLANE time=2490 at=2490 token=3 revision=2478 grounded=true error=0.0 local=(-940.8077526122702, -333.0, 239.9413370081254) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=69 pose=2490 pos=(60.556224072288536, 198.4215503366459, 389.7923411076261) ground=true speedY=-0.0784000015258789 mark=(51.62833349745404, 200.35813219859307, 394.0352417007582) count=0 face=-941, -334, 239@2490
+FOOT actor=item age=69 pose=2490 pos=(49.67076142158651, 200.8465319353525, 387.7175992037991) ground=true speedY=-0.12 mark=(51.62833349745404, 200.35813219859307, 394.0352417007582) count=5 face=-952, -334, 239@2490
+STORM_RIDER_STEP from=2490 nominal=2489 requested=2491 revision=2478
+FOOT_CLOCK local=2489 request=2489 latest=2491 ground=true ms=1798519971544
+[showcase] TRACE tick=64 forward=true ct=2490 cx=61.65346988697756 cy=200.21284029316723 cz=391.1190229287557 cg=true climbC=false st=2491 sx=61.65346988697756 sy=200.21284029316723 sz=391.1190229287557 sg=true climbS=false
+FOOT_PLANE time=2491 at=2491 token=3 revision=2478 grounded=true error=0.0 local=(-940.6023746653412, -333.0, 239.92030323764723) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=70 pose=2491 pos=(61.65346988697756, 200.21284029316723, 391.1190229287557) ground=true speedY=-0.0784000015258789 mark=(52.54069464652309, 202.23338661542283, 395.38643099460313) count=0 face=-941, -334, 239@2491
+FOOT actor=item age=70 pose=2491 pos=(50.56365756741965, 202.72240827213034, 389.0753040141764) ground=true speedY=-0.0 mark=(52.54069464652309, 202.23338661542283, 395.38643099460313) count=5 face=-952, -334, 239@2491
+FOOT_PLANE time=2492 at=2491 token=3 revision=2478 grounded=true error=0.0 local=(-940.6023746653412, -333.0, 239.92030323764723) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=71 pose=2492 pos=(61.65346988697756, 200.21284029316723, 391.1190229287557) ground=true speedY=-0.0784000015258789 mark=(53.474925620105125, 204.14411877587574, 396.73812146231995) count=0 face=-941, -334, 239@2491
+FOOT actor=item age=71 pose=2492 pos=(51.47854520022135, 204.6340558846045, 390.4335530443452) ground=true speedY=-0.04 mark=(53.474925620105125, 204.14411877587574, 396.73812146231995) count=5 face=-952, -334, 239@2492
+STORM_RIDER_STEP from=2491 nominal=2490 requested=2493 revision=2478
+FOOT_CLOCK local=2490 request=2490 latest=2493 ground=true ms=1798519971617
+FOOT_CLOCK local=2491 request=2491 latest=2493 ground=true ms=1798519971619
+FOOT_PLANE time=2493 at=2493 token=3 revision=2478 grounded=true error=0.0 local=(-940.135442058254, -333.0, 240.48049470350594) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=72 pose=2493 pos=(63.91004051374501, 203.89806871825587, 393.77241120927914) ground=true speedY=-0.0 mark=(54.43075661440571, 206.08948279402273, 398.0893098293826) count=0 face=-941, -334, 240@2493
+FOOT actor=item age=72 pose=2493 pos=(52.41517896987075, 206.58057667418495, 391.79133626444934) ground=true speedY=-0.08 mark=(54.43075661440571, 206.08948279402273, 398.0893098293826) count=5 face=-952, -334, 239@2493
+STORM_RIDER_STEP from=2493 nominal=2492 requested=2494 revision=2478
+FOOT_CLOCK local=2492 request=2492 latest=2494 ground=true ms=1798519971677
+FOOT_PLANE time=2494 at=2494 token=3 revision=2478 grounded=true error=0.0 local=(-939.9309489368698, -333.0, 240.46172707799158) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=73 pose=2494 pos=(65.06826044370302, 205.78940962476793, 395.09647982741626) ground=true speedY=-0.0784000015258789 mark=(55.407888776552056, 208.06856927185743, 399.4389755043452) count=0 face=-940, -334, 240@2494
+FOOT actor=item age=73 pose=2494 pos=(53.373284470768425, 208.56086071745557, 393.14762597727616) ground=true speedY=-0.12 mark=(55.407888776552056, 208.06856927185743, 399.4389755043452) count=5 face=-952, -334, 239@2494
+STORM_RIDER_STEP from=2494 nominal=2493 requested=2495 revision=2478
+FOOT_CLOCK local=2493 request=2493 latest=2495 ground=true ms=1798519971752
+FOOT_CLOCK local=2494 request=2494 latest=2495 ground=true ms=1798519971753
+[showcase] TRACE tick=68 forward=true ct=2494 cx=66.24603953674341 cy=207.71187514480695 cz=396.417724541963 cg=true climbC=false st=2495 sx=66.24603953674341 sy=207.71187514480695 sz=396.417724541963 sg=true climbS=false
+FOOT_PLANE time=2495 at=2495 token=3 revision=2478 grounded=true error=0.0 local=(-939.5195203932667, -333.0, 240.42630787372224) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=74 pose=2495 pos=(66.46160183331097, 207.6591558634487, 396.4228522149903) ground=true speedY=-0.0 mark=(56.40599775136525, 210.08040453319148, 400.78608305883733) count=0 face=-940, -334, 240@2495
+FOOT actor=item age=74 pose=2495 pos=(54.352561685939705, 210.5739366385688, 394.5013793377798) ground=true speedY=-0.0 mark=(56.40599775136525, 210.08040453319148, 400.78608305883733) count=5 face=-952, -334, 239@2495
+FOOT_PLANE time=2496 at=2495 token=3 revision=2478 grounded=false error=0.0 local=(-939.5195203932667, -333.0, 240.42630787372224) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=75 pose=2496 pos=(66.46160183331097, 207.6591558634487, 396.4228522149903) ground=false speedY=-0.0784000015258789 mark=(57.42473709378669, 212.12388540526294, 402.1295721434681) count=0 face=-940, -334, 240@2495
+FOOT actor=item age=75 pose=2496 pos=(55.35268813939869, 212.61870355209328, 395.85152833662465) ground=true speedY=-0.04 mark=(57.42473709378669, 212.12388540526294, 402.1295721434681) count=5 face=-952, -334, 239@2496
+STORM_RIDER_STEP from=2495 nominal=2495 requested=2497 revision=2478
+FOOT_CLOCK local=2495 request=2495 latest=2497 ground=true ms=1798519971834
+[showcase] 49 forward off
+FOOT_PLANE time=2497 at=2497 token=3 revision=2478 grounded=true error=0.0 local=(-939.3154212085559, -333.0, 240.40870692531905) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=76 pose=2497 pos=(68.6581308821302, 211.64558125281732, 399.0469917175099) ground=true speedY=-0.1552320045166016 mark=(58.463741257832055, 214.1977166843815, 403.4683481491894) count=0 face=-940, -334, 240@2497
+FOOT actor=item age=76 pose=2497 pos=(56.373321669217546, 214.69386880142292, 397.19697053418304) ground=true speedY=-0.08 mark=(58.463741257832055, 214.1977166843815, 403.4683481491894) count=5 face=-952, -334, 239@2497
+STORM_SUPPORT_SCAN revision=2498 holes=0 additions=0 volume=3375 us=860
+STORM_PATCH_OPEN t=2498 group=2 site=-940, -334, 240 loaded=4 active=3 witness=true queuedFoot=false central=false
+STORM_FOOT_TRANSFER side=client tick=2498 from=-944, -334, 240 to=-940, -334, 240 token=3
+FOOT_CLOCK local=2496 request=2498 latest=2498 ground=true ms=1798519971911
+FOOT_CLOCK local=2497 request=2498 latest=2498 ground=true ms=1798519971912
+FOOT_SOURCE actor=server time=2498 site=-940, -334, 240 revision=2498 token=3
+FOOT actor=server age=77 pose=2498 pos=(68.6581308821302, 211.64558125281732, 399.0469917175099) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-
+FOOT actor=item age=77 pose=2498 pos=(57.41410227488286, 216.79807527160364, 398.536596614035) ground=true speedY=-0.12 mark=(59.522627653597056, 216.3005390168219, 404.8013097469051) count=5 face=-952, -334, 239@2498
+STORM_CROSS_CHECK from=2498 now=2499 sameBox=true verified=true shift=(1.1360081599388394, 2.0335534347414352, 1.3014920170653568)
+FOOT_CLOCK local=2498 request=2498 latest=2499 ground=true ms=1798519971989
+[showcase] TRACE tick=72 forward=false ct=2498 cx=69.85840162660111 cy=213.66262024701254 cz=400.34848373457527 cg=true climbC=false st=2499 sx=69.85840162660111 sy=213.66262024701254 sz=400.34848373457527 sg=true climbS=false
+FOOT_PLANE time=2499 at=2498 token=3 revision=2498 grounded=true error=0.0 local=(-939.1080172820205, -333.0, 240.3872332472694) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=78 pose=2499 pos=(69.89348900183111, 213.65360336142697, 400.34848373457527) ground=true speedY=-0.0 mark=null count=0 face=-940, -334, 240@2498
+FOOT actor=item age=78 pose=2499 pos=(58.474653733048285, 218.9299186793268, 399.86929621692104) ground=true speedY=-0.0 mark=(60.600998462976975, 218.43094626239736, 406.12735466681136) count=5 face=-952, -334, 239@2499
+STORM_LOCAL t=2500 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+FOOT_PLANE time=2500 at=2498 token=3 revision=2498 grounded=false error=0.0 local=(-939.1080172820205, -333.0, 240.3872332472694) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=79 pose=2500 pos=(69.89348900183111, 213.65360336142697, 400.34848373457527) ground=false speedY=-0.0784000015258789 mark=null count=0 face=-940, -334, 240@2498
+FOOT actor=item age=79 pose=2500 pos=(59.55458469754772, 221.0879474801574, 401.1939603600493) ground=true speedY=-0.04 mark=(61.698441925200314, 220.58748539593424, 407.4453820545641) count=5 face=-952, -334, 239@2500
+FOOT_PLANE time=2501 at=2498 token=3 revision=2498 grounded=false error=0.0 local=(-939.1080172820205, -333.0, 240.3872332472694) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=80 pose=2501 pos=(69.89348900183111, 213.65360336142697, 400.34848373457527) ground=false speedY=-0.1552320045166016 mark=null count=0 face=-940, -334, 240@2498
+FOOT_CLOCK local=2499 request=2499 latest=2501 ground=true ms=1798519972066
+[showcase] 50 wait 20
+FOOT_CLOCK local=2500 request=2500 latest=2501 ground=true ms=1798519972071
+FOOT actor=item age=80 pose=2501 pos=(60.653489228829415, 223.27066299084422, 402.50948390089997) ground=true speedY=-0.08 mark=(62.81453303354442, 222.7686566233727, 408.754294870546) count=5 face=-952, -334, 239@2501
+FOOT_PLANE time=2502 at=2500 token=3 revision=2498 grounded=true error=0.0 local=(-939.0831046748777, -333.0, 240.38306177242814) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=81 pose=2502 pos=(72.01308732452867, 217.8530599748841, 402.93010340999655) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-940, -334, 240@2500
+FOOT actor=item age=81 pose=2502 pos=(61.770946742884895, 225.47651973368605, 403.8147680793211) ground=true speedY=-0.12 mark=(63.94883363206816, 224.9729137197001, 410.0530023668319) count=5 face=-952, -334, 239@2502
+FOOT_PLANE time=2503 at=2500 token=3 revision=2498 grounded=false error=0.0 local=(-939.0831046748777, -333.0, 240.38306177242814) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=82 pose=2503 pos=(72.01308732452867, 217.8530599748841, 402.93010340999655) ground=false speedY=-0.1552320045166016 mark=null count=0 face=-940, -334, 240@2500
+FOOT actor=item age=82 pose=2503 pos=(62.90652142228449, 227.7039260176472, 405.1087231427399) ground=true speedY=-0.0 mark=(65.10089195253227, 227.19866460368047, 411.3404226479462) count=5 face=-952, -334, 239@2503
+STORM_RIDER_STEP from=2500 nominal=2501 requested=2503 revision=2498
+FOOT_CLOCK local=2501 request=2501 latest=2503 ground=true ms=1798519972163
+[showcase] TRACE tick=76 forward=false ct=2502 cx=75.2833059618175 cy=224.3428747075165 cz=406.7365106767189 cg=true climbC=false st=2504 sx=72.01308732452867 sy=217.8530599748841 sz=402.93010340999655 sg=false climbS=false
+FOOT_CLOCK local=2502 request=2502 latest=2503 ground=true ms=1798519972168
+FOOT_PLANE time=2504 at=2503 token=3 revision=2498 grounded=true error=0.0 local=(-939.0803476303629, -333.0, 240.38026687919563) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=83 pose=2504 pos=(75.28642428880914, 224.342006964354, 406.7365106767189) ground=true speedY=-0.230527368912964 mark=null count=0 face=-940, -334, 240@2503
+FOOT actor=item age=83 pose=2504 pos=(64.05976129120222, 229.9512448155655, 406.390270939635) ground=true speedY=-0.04 mark=(66.27024178186298, 229.4442722099092, 412.6154852043758) count=5 face=-952, -334, 239@2504
+FOOT_PLANE time=2505 at=2503 token=3 revision=2498 grounded=false error=0.0 local=(-939.0803476303629, -333.0, 240.38026687919563) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=84 pose=2505 pos=(75.28642428880914, 224.342006964354, 406.7365106767189) ground=false speedY=-0.30431682745754424 mark=null count=0 face=-940, -334, 240@2503
+FOOT actor=item age=84 pose=2505 pos=(65.23019683236895, 232.21679486319252, 407.6583476400845) ground=true speedY=-0.08 mark=(67.45640115155891, 231.70805558291417, 413.8771335751173) count=5 face=-952, -334, 239@2505
+FOOT_PLANE time=2506 at=2503 token=3 revision=2498 grounded=true error=0.0 local=(-939.0803476303629, -333.0, 240.38026687919563) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=85 pose=2506 pos=(75.28642428880914, 224.342006964354, 406.7365106767189) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-940, -334, 240@2503
+STORM_RIDER_STEP from=2503 nominal=2503 requested=2506 revision=2498
+FOOT actor=item age=85 pose=2506 pos=(66.41733927674738, 234.4988519961841, 408.9119065383894) ground=true speedY=-0.12 mark=(68.65887067711725, 233.98829120960417, 415.1243280958692) count=5 face=-952, -334, 239@2506
+FOOT_CLOCK local=2503 request=2503 latest=2506 ground=true ms=1798519972314
+FOOT_CLOCK local=2504 request=2504 latest=2506 ground=true ms=1798519972318
+FOOT_CLOCK local=2505 request=2505 latest=2506 ground=true ms=1798519972321
+[showcase] TRACE tick=80 forward=false ct=2506 cx=78.69589502819518 cy=231.01201703983594 cz=410.43864034382955 cg=true climbC=false st=2507 sx=78.69589502819518 sy=231.01201703983594 sz=410.43864034382955 sg=true climbS=false
+FOOT_PLANE time=2507 at=2506 token=3 revision=2498 grounded=true error=0.0 local=(-939.0865494553512, -333.0, 240.37834876523763) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=86 pose=2507 pos=(78.69589502819518, 231.01201703983594, 410.43864034382955) ground=true speedY=-0.1552320045166016 mark=null count=0 face=-940, -334, 240@2506
+FOOT actor=item age=86 pose=2507 pos=(67.62067867495983, 236.79565072484553, 410.1499209105664) ground=true speedY=-0.0 mark=(69.87713165643123, 236.2832145898657, 416.3560487066327) count=5 face=-952, -334, 239@2507
+STORM_RIDER_STEP from=2506 nominal=2506 requested=2508 revision=2498
+FOOT_PLANE time=2508 at=2506 token=3 revision=2498 grounded=false error=0.0 local=(-939.0865494553512, -333.0, 240.37834876523763) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=87 pose=2508 pos=(78.69589502819518, 231.01201703983594, 410.43864034382955) ground=false speedY=-0.230527368912964 mark=null count=0 face=-940, -334, 240@2506
+FOOT_CLOCK local=2506 request=2506 latest=2508 ground=true ms=1798519972428
+FOOT actor=item age=87 pose=2508 pos=(68.83968184153254, 239.10538603538575, 411.3713869111029) ground=true speedY=-0.04 mark=(71.11064402011328, 238.59102203386433, 417.5712978035483) count=5 face=-952, -334, 239@2508
+FOOT_CLOCK local=2507 request=2507 latest=2508 ground=true ms=1798519972432
+FOOT_PLANE time=2509 at=2508 token=3 revision=2498 grounded=true error=0.0 local=(-939.0908627453626, -333.0, 240.3771639859881) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=88 pose=2509 pos=(81.04324094468186, 235.53528872885363, 412.8352201102172) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-940, -334, 240@2508
+FOOT actor=item age=88 pose=2509 pos=(70.07379026038741, 241.42621540385312, 412.57532648974853) ground=true speedY=-0.08 mark=(72.35884422449624, 240.9098726719654, 418.7691031159971) count=5 face=-952, -334, 239@2509
+FOOT_PLANE time=2510 at=2508 token=3 revision=2498 grounded=false error=0.0 local=(-939.0908627453626, -333.0, 240.3771639859881) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=89 pose=2510 pos=(81.04324094468186, 235.53528872885363, 412.8352201102172) ground=false speedY=-0.1552320045166016 mark=null count=0 face=-940, -334, 240@2508
+STORM_RIDER_STEP from=2508 nominal=2508 requested=2510 revision=2498
+FOOT_CLOCK local=2508 request=2508 latest=2510 ground=true ms=1798519972549
+FOOT_CLOCK local=2509 request=2509 latest=2510 ground=true ms=1798519972551
+FOOT actor=item age=89 pose=2510 pos=(71.32241803386043, 243.75626100709331, 413.7607903064203) ground=true speedY=-0.12 mark=(73.62114317218447, 243.23789066131067, 419.94852058712945) count=5 face=-952, -334, 239@2510
+[showcase] TRACE tick=84 forward=false ct=2510 cx=83.44537096546365 cy=240.10303363356476 cz=415.1654790909096 cg=true climbC=false st=2511 sx=83.44537096546365 sy=240.10303363356476 sz=415.1654790909096 sg=true climbS=false
+FOOT_PLANE time=2511 at=2510 token=3 revision=2498 grounded=true error=0.0 local=(-939.0953163096906, -333.0, 240.37605889132868) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=90 pose=2511 pos=(83.44537096546365, 240.10303363356476, 415.1654790909096) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-940, -334, 240@2510
+FOOT actor=item age=90 pose=2511 pos=(72.58494994864144, 246.09361211407332, 414.92686062054344) ground=true speedY=-0.0 mark=(74.89692423626354, 245.57316757207488, 421.1086372340911) count=5 face=-952, -334, 239@2511
+FOOT_PLANE time=2512 at=2510 token=3 revision=2498 grounded=false error=0.0 local=(-939.0953163096906, -333.0, 240.37605889132868) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=91 pose=2512 pos=(83.44537096546365, 240.10303363356476, 415.1654790909096) ground=false speedY=-0.1552320045166016 mark=null count=0 face=-940, -334, 240@2510
+FOOT actor=item age=91 pose=2512 pos=(73.86073972134139, 248.43632764062195, 416.07265413033815) ground=true speedY=-0.04 mark=(76.18554145357177, 247.91376493612967, 422.2485739632856) count=5 face=-952, -334, 239@2512
+FOOT_PLANE time=2513 at=2510 token=3 revision=2498 grounded=true error=0.0 local=(-939.0953163096906, -333.0, 240.37605889132868) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=92 pose=2513 pos=(83.44537096546365, 240.10303363356476, 415.1654790909096) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-940, -334, 240@2510
+FOOT actor=item age=92 pose=2513 pos=(75.14910847465696, 250.7824388508225, 417.1973247376043) ground=true speedY=-0.08 mark=(77.48631794056121, 250.2577169410523, 423.3674883159671) count=5 face=-952, -334, 239@2513
+STORM_RIDER_STEP from=2510 nominal=2510 requested=2513 revision=2498
+FOOT_CLOCK local=2510 request=2510 latest=2513 ground=true ms=1798519972667
+FOOT_CLOCK local=2511 request=2511 latest=2513 ground=true ms=1798519972669
+FOOT_CLOCK local=2512 request=2512 latest=2513 ground=true ms=1798519972669
+FOOT_PLANE time=2514 at=2513 token=3 revision=2498 grounded=true error=0.0 local=(-939.1022513856939, -333.0, 240.37455629949383) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=93 pose=2514 pos=(87.14148631371125, 247.00502319932752, 418.52052853320333) ground=true speedY=-0.1552320045166016 mark=null count=0 face=-940, -334, 240@2513
+FOOT actor=item age=93 pose=2514 pos=(76.44934348315708, 253.12995218905374, 418.3000662143506) ground=true speedY=-0.12 mark=(78.7985445731191, 252.60303325320746, 424.4645771201919) count=5 face=-952, -334, 239@2514
+STORM_RIDER_STEP from=2513 nominal=2513 requested=2515 revision=2498
+FOOT_CLOCK local=2513 request=2513 latest=2515 ground=true ms=1798519972744
+[showcase] TRACE tick=88 forward=false ct=2514 cx=89.66024402926345 cy=251.61717842668673 cz=420.65385207844827 cg=true climbC=false st=2515 sx=89.66024402926345 sy=251.61717842668673 sz=420.65385207844827 sg=true climbS=false
+FOOT_PLANE time=2515 at=2515 token=3 revision=2498 grounded=true error=0.0 local=(-939.1070377632627, -333.0, 240.37366001627095) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=94 pose=2515 pos=(89.66024402926345, 251.61717842668673, 420.65385207844827) ground=true speedY=-0.230527368912964 mark=null count=0 face=-940, -334, 240@2515
+FOOT actor=item age=94 pose=2515 pos=(77.76069721614473, 255.47685222756328, 419.38011474901157) ground=true speedY=-0.0 mark=(80.12147895985265, 254.94770195456857, 425.53907902652105) count=5 face=-952, -334, 239@2515
+FOOT_PLANE time=2516 at=2515 token=3 revision=2498 grounded=true error=0.0 local=(-939.1070377632627, -333.0, 240.37366001627095) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=95 pose=2516 pos=(89.66024402926345, 251.61717842668673, 420.65385207844827) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-940, -334, 240@2515
+FOOT actor=item age=95 pose=2516 pos=(79.0823866943837, 257.8211047156544, 420.4367513518751) ground=true speedY=-0.04 mark=(81.45434472735963, 257.28969257919357, 426.5902769067336) count=5 face=-952, -334, 239@2516
+STORM_RIDER_STEP from=2515 nominal=2514 requested=2517 revision=2498
+FOOT_CLOCK local=2514 request=2514 latest=2517 ground=true ms=1798519972824
+FOOT_CLOCK local=2515 request=2515 latest=2517 ground=true ms=1798519972825
+FOOT_PLANE time=2517 at=2517 token=3 revision=2498 grounded=true error=0.0 local=(-939.1119483731306, -333.00000000000006, 240.37284841322136) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=96 pose=2517 pos=(92.21626593321491, 256.2193328100461, 422.6974196333919) ground=true speedY=-0.1552320045166016 mark=null count=0 face=-940, -334, 240@2517
+FOOT actor=item age=96 pose=2517 pos=(80.41359316802838, 260.1606597176833, 421.4693041015367) ground=true speedY=-0.08 mark=(82.79633112621713, 259.62695923644765, 427.6175000970088) count=5 face=-952, -334, 239@2517
+STORM_RIDER_STEP from=2517 nominal=2516 requested=2518 revision=2498
+FOOT_CLOCK local=2516 request=2516 latest=2518 ground=true ms=1798519972903
+FOOT_CLOCK local=2517 request=2517 latest=2518 ground=true ms=1798519972904
+FOOT_PLANE time=2518 at=2517 token=3 revision=2498 grounded=true error=0.0 local=(-939.1119483731306, -333.00000000000006, 240.37284841322136) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=97 pose=2518 pos=(92.21626593321491, 256.2193328100461, 422.6974196333919) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-940, -334, 240@2517
+FOOT actor=item age=97 pose=2518 pos=(81.75346211511271, 262.49345482823804, 422.47715021659246) ground=true speedY=-0.12 mark=(84.1465929581031, 261.9574438092968, 428.62012646945493) count=5 face=-952, -334, 239@2518
+[showcase] TRACE tick=92 forward=false ct=2518 cx=93.50634548539965 cy=258.5115810426836 cz=423.6838699517651 cg=true climbC=false st=2519 sx=93.50634548539965 sy=258.5115810426836 sz=423.6838699517651 sg=true climbS=false
+FOOT_PLANE time=2519 at=2518 token=3 revision=2498 grounded=true error=0.0 local=(-939.114448494196, -333.0, 240.37247413512497) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=98 pose=2519 pos=(93.50634548539965, 258.5115810426836, 423.6838699517651) ground=true speedY=-0.1552320045166016 mark=null count=0 face=-940, -334, 240@2518
+FOOT actor=item age=98 pose=2519 pos=(83.10110355347007, 264.8174184538179, 423.45971793926674) ground=true speedY=-0.0 mark=(85.5042508176681, 264.2790792170027, 429.59758431837145) count=5 face=-952, -334, 239@2519
+STORM_LOCAL t=2520 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_RIDER_STEP from=2518 nominal=2519 requested=2520 revision=2498
+FOOT_CLOCK local=2519 request=2519 latest=2520 ground=true ms=1798519972986
+FOOT_PLANE time=2520 at=2520 token=3 revision=2498 grounded=true error=0.0 local=(-939.1195346472606, -333.0, 240.37178760030395) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=99 pose=2520 pos=(96.10652829298017, 263.0681793420462, 425.5831674475097) ground=true speedY=-0.230527368912964 mark=null count=0 face=-940, -334, 240@2520
+FOOT actor=item age=99 pose=2520 pos=(84.4555926539906, 267.130473151252, 424.4164882201338) ground=true speedY=-0.04 mark=(86.86839163752427, 266.58979273252476, 430.549354050137) count=5 face=-952, -334, 239@2520
+FOOT_PLANE time=2521 at=2520 token=3 revision=2498 grounded=true error=0.0 local=(-939.1195346472606, -333.0, 240.37178760030395) group=2 state=Block{minecraft:obsidian}
+FOOT actor=server age=100 pose=2521 pos=(96.10652829298017, 263.0681793420462, 425.5831674475097) ground=true speedY=-0.0784000015258789 mark=null count=0 face=-940, -334, 240@2520
+FOOT actor=item age=100 pose=2521 pos=(85.81597063956049, 269.4305390136789, 425.34699619549616) ground=true speedY=-0.08 mark=(88.23806952091263, 268.8875093455676, 431.47496966805) count=5 face=-952, -334, 239@2521
+STORM_RIDER_STEP from=2520 nominal=2520 requested=2521 revision=2498
+FOOT_CLOCK local=2520 request=2520 latest=2521 ground=true ms=1798519973065
+FOOT_CLOCK local=2521 request=2521 latest=2521 ground=true ms=1798519973067
+[showcase] 51 trace off
+STORM_RIDER_STEP from=2521 nominal=2522 requested=2523 revision=2498
+STORM_RIDER_STEP from=2523 nominal=2524 requested=2526 revision=2498
+[showcase] 52 /flex storm window leave
+STORM_LEASE t=2528 cols=0 users=0 tickets=[]
+STORM_LOCAL t=2529 all=576 holders=576 full=0 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_LOCAL t=2530 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+[showcase] 53 cam -950 -217 180 -949 -334 245
+[showcase] 54 /flex storm bind
+[showcase] 55 wait 75
+STORM_LOCAL t=2540 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2560 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2580 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2600 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+[showcase] 56 /flex storm stop
+[showcase] 57 /forceload remove 1000 160
+STORM_LOCAL t=2620 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+[showcase] 58 /stormlocal stop
+[showcase] 59 quit
+BUILD SUCCESSFUL in 2m 51s

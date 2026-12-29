@@ -5,6 +5,7 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormSpatial;
+import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import io.github.resetsai.witherstorm.flex.skin.StormPatch;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,7 +25,7 @@ final class StormLandingLease {
     static final TicketType<UUID> TICKET=TicketType.create("witherstorm_local",UUID::compareTo,30);
     private static final int CAP=4;
     private static final int DURATION=1200;
-    private record Visit(ServerPlayer who,BlockPos site,int group,Set<ChunkPos> footprint,long end) {}
+    private record Visit(ServerPlayer who,BlockPos site,int group,Set<ChunkPos> footprint,long end,Watch watch) {}
     private final HashMap<UUID,Visit> visits=new HashMap<>();
     private final Set<UUID> descended=new HashSet<>();
     private final Set<ChunkPos> held=new HashSet<>();
@@ -71,7 +72,8 @@ final class StormLandingLease {
         }
         stage=current.id();
         body=original;
-        visits.put(id,new Visit(p,site,hit.group(),columns,now+DURATION));
+        visits.put(id,new Visit(p,site,hit.group(),columns,now+DURATION,
+                new Watch(site,current.mode()==StormPacket.Mode.LIVE?current.epoch():-1)));
         refresh(now,true);
         return "已申请原格 "+site.toShortString()+" 的 "+columns.size()+" 列，最长 1200 刻，请保持飞行等待 ready";
     }
@@ -148,11 +150,57 @@ final class StormLandingLease {
         return "已撤回此次原格申请";
     }
 
-    private static boolean near(Visit v,StormPacket current,StormFrame frame) {
-        double x=v.site.getX()+.5,y=v.site.getY()+.5,z=v.site.getZ()+.5;
-        var pos=frame.project(frame.rig().bind(v.group,x,y,z),new Vector3d(x,y,z));
-        var local=v.who.position().subtract(Vec3.atLowerCornerOf(current.origin()));
-        return local.distanceToSqr(pos.x(),pos.y(),pos.z())<=24*24;
+    /** Only an observation ticket follows a verified seam. Keep the original
+     * request, set of columns and absolute deadline for the entire session. */
+    record Watch(BlockPos anchor,long epoch) {
+        boolean valid(long now,long end,BlockPos requested,StormPacket current,StormFrame frame,Vec3 position,int group) {
+            return now<end && (anchor.equals(requested)
+                    || current.mode()==StormPacket.Mode.LIVE && current.epoch()==epoch)
+                    && distanceSq(position,anchor,group,current,frame)<=24*24;
+        }
+
+        Watch next(StormPacket current,StormFrame frame,Vec3 position,int group,Set<ChunkPos> footprint,
+                   long requested,StormFloor.Arrival proof) {
+            if (proof==null || epoch<0 || current.mode()!=StormPacket.Mode.LIVE || current.epoch()!=epoch
+                    || current.divisor()!=1 || current.liveUpdates() || current.pressure()!=null
+                    || current.cue().beat()!=StormScore.Beat.IDLE) return this;
+            var old=proof.crossing().old();
+            var next=proof.sent();
+            var site=next.cells().site;
+            if (site==null || site.equals(anchor) || next.tick()+1!=current.serverTime()
+                    || old.tick()<=requested || next.mode()!=StormPacket.Mode.LIVE || next.epoch()!=epoch
+                    || !next.id().equals(current.id()) || !next.origin().equals(current.origin())
+                    || next.frame().rig()!=frame.rig() || !proof.crossing().arrival().sameStream(next)
+                    || !StormJoin.paired(old,proof.crossing().arrival())
+                    || old.group(anchor)!=group || old.state(anchor)<=0 || old.group(site)!=group
+                    || next.group(anchor)!=group || next.state(anchor)<=0
+                    || next.group(site)!=group || next.state(site)<=0 || next.state(site.above())!=0
+                    || !footprint.containsAll(columns(site))) return this;
+            // The endpoint proves the handoff, never the range. Measure both
+            // centres on the live frame, before the prior request expires.
+            double from=distanceSq(position,anchor,group,current,frame);
+            double to=distanceSq(position,site,group,current,frame);
+            return from<=24*24 && to<=6*6 && to<from ? new Watch(site,epoch) : this;
+        }
+    }
+
+    static double distanceSq(Vec3 position,BlockPos site,int group,StormPacket current,StormFrame frame) {
+        double x=site.getX()+.5,y=site.getY()+.5,z=site.getZ()+.5;
+        var pos=frame.project(frame.rig().bind(group,x,y,z),new Vector3d(x,y,z));
+        return position.subtract(Vec3.atLowerCornerOf(current.origin())).distanceToSqr(pos.x(),pos.y(),pos.z());
+    }
+
+    private static Visit follow(Visit v,StormPacket current,StormFrame frame) {
+        if (v.watch.epoch<0 || v.who.getAbilities().flying || v.who.isSleeping()) return v;
+        var handoff=StormFloor.takeArrival(v.who);
+        var next=v.watch.next(current,frame,v.who.position(),v.group,v.footprint,v.end-DURATION,handoff);
+        if (next==v.watch) return v;
+        LogUtils.getLogger().info("STORM_LEASE_MOVE t={} actor={} joint={} checked={} from={} to={} old={} new={} cols={} end={}",
+                current.serverTime(),v.who.getId(),handoff.crossing().arrival().tick(),handoff.sent().tick(),
+                v.watch.anchor.toShortString(),next.anchor.toShortString(),
+                Math.sqrt(distanceSq(v.who.position(),v.watch.anchor,v.group,current,frame)),
+                Math.sqrt(distanceSq(v.who.position(),next.anchor,v.group,current,frame)),v.footprint.size(),v.end);
+        return new Visit(v.who,v.site,v.group,v.footprint,v.end,next);
     }
 
     void tick(ServerLevel world,ServerLevel original,StormPacket current,StormFrame frame) {
@@ -160,15 +208,16 @@ final class StormLandingLease {
         if(original!=body || !stage.equals(current.id()) || current.mode()==StormPacket.Mode.STOP
                 || current.divisor()!=1) { close(); return; }
         long now=world.getGameTime();
-        boolean changed=visits.values().removeIf(v->{
-            if (now<v.end && present(world,v.who) && near(v,current,frame)) {
+        boolean changed=visits.entrySet().removeIf(entry->{
+            var v=entry.getValue();
+            if (present(world,v.who) && v.watch.valid(now,v.end,v.site,current,frame,v.who.position(),v.group)) {
                 if (descended.contains(v.who.getUUID())) {
                     var s=StormSupport.at(world,v.who.position());
                     // Restore the flight ability voluntarily surrendered by land before
                     // a normal walk runs out of verified chart. Never fill a real hole.
                     if (current.mode()!=StormPacket.Mode.BIND || s==null || s.mode()!=StormPacket.Mode.BIND
                             || !s.id().equals(stage) || s.epoch()!=current.epoch() || atEdge(v.who,s)) restore(v.who);
-                }
+                } else entry.setValue(follow(v,current,frame));
                 return false;
             }
             restore(v.who);

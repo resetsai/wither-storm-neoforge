@@ -233,6 +233,170 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void followAcceptedHandoff(GameTestHelper h) {
+        // Trial 13. Two old-chart packets, the common endpoint, then
+        // two more walk inputs before the next server-level sample.
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,240);
+        var initial=site.south(2);
+        var overlap=site.east(4);
+        var left=read(edits,site);
+        var right=read(edits,overlap);
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"LeaseStep"));
+        var start=new Vec3(41.704959310486835,166.64541452929114,360.3021090860663);
+        var shift=h.absolutePos(new BlockPos(6,5,4)).subtract(BlockPos.containing(start));
+        var offset=Vec3.atLowerCornerOf(shift);
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var first=new Vec3(42.29631899218251,167.51453162973039,361.3739563760831).add(offset);
+        var second=first.add(.21556226490234565,-.030545757785176875,.005127673027288893);
+        var delta=new Vec3(.6097260960761517,.9056309901758368,1.0895936386302765);
+        var end=second.add(delta);
+        var finalPosition=new Vec3(43.33716964028868,168.35830621313232,362.4738053607679).add(offset);
+        var history=new StormFloor.History(h.getLevel());
+        var size=p.getDimensions(p.getPose());
+        var visitor=size.makeBoundingBox(start.add(offset));
+        for (int t=2465;t<=2468;t++) {
+            var chart=rig.frame(StormScore.sample(t,StormScore.idle()));
+            history.accept(new StormSupport(id,t,2388,origin,chart,left));
+        }
+        var next=new StormSupport(id,2468,2468,origin,history.source.frame(),right);
+        var a=new StormFloor.Endpoint(history.source,next,visitor);
+        var b=a.preceding(history,p,visitor,first,next,history.source);
+        h.assertTrue(b!=null,"Old step not verified");
+        var later=rig.frame(StormScore.sample(2469,StormScore.idle()));
+        history.accept(new StormSupport(id,2469,2388,origin,later,left));
+        var sent=new StormSupport(id,2469,2468,origin,later,right);
+        var c=b.preceding(history,p,size.makeBoundingBox(first),second,sent,history.source);
+        h.assertTrue(c!=null && c.matches(history,p,size.makeBoundingBox(second),delta,sent,history.source),
+                "No accepted joint packet");
+        var receipt=new StormFloor.Arrival(c,sent,end);
+        p.setPos(finalPosition);
+        h.assertTrue(receipt.confirmed(p,history,sent,history.source),"Did not retain the actual walking endpoint");
+        p.setPos(finalPosition.add(0,.001,0));
+        h.assertTrue(!receipt.confirmed(p,history,sent,history.source),"Accepted a forged foot");
+        p.setPos(finalPosition);
+        h.assertTrue(!receipt.confirmed(p,history,next,history.source)
+                && !receipt.confirmed(p,history,sent,null),"Used a superseded or missing source");
+        p.getAbilities().flying=true;
+        h.assertTrue(!receipt.confirmed(p,history,sent,history.source),"Accepted in flight");
+        p.getAbilities().flying=false;
+        var idle=StormScore.idle();
+        var clock=new StormPacket(id,2470,origin,1,StormPacket.Mode.LIVE,0,idle,idle);
+        var frame=rig.frame(StormScore.sample(2470,idle));
+        var ticket=new StormLandingLease.Watch(initial,0);
+        var columns=StormLandingLease.columns(initial);
+        var moved=ticket.next(clock,frame,p.position(),2,columns,2327,receipt);
+        h.assertTrue(moved.anchor().equals(overlap) && columns.size()==4
+                && columns.containsAll(StormLandingLease.columns(overlap)),"Added a column or lost the transfer");
+        var late=new StormPacket(id,2471,origin,1,StormPacket.Mode.LIVE,0,idle,idle);
+        h.assertTrue(ticket.next(late,frame,p.position(),2,columns,2327,receipt)==ticket
+                && ticket.next(clock,frame,p.position(),2,columns,2469,receipt)==ticket
+                && ticket.next(clock,frame,p.position(),2,columns,2327,null)==ticket
+                && ticket.next(clock,frame,p.position(),3,columns,2327,receipt)==ticket
+                && ticket.next(clock,frame,p.position(),2,java.util.Set.of(),2327,receipt)==ticket
+                && ticket.next(clock,frame,p.position().add(24,0,0),2,columns,2327,receipt)==ticket,
+                "Late, re-entered, absent, foreign, unapproved or too far");
+        var revoked=new StormLandingLease.Watch(initial,1);
+        h.assertTrue(revoked.next(clock,frame,p.position(),2,columns,2327,receipt)==revoked,"Reused a former epoch");
+        // Reverse direction towards the centre already in use.
+        var byOld=history.source.center();
+        h.assertTrue(ticket.next(clock,frame,byOld,2,columns,2327,receipt)==ticket,"Moved away from a returning visitor");
+        var opposite=new StormFloor.Arrival(new StormFloor.Endpoint(next,a.old(),visitor),history.source,end);
+        var returned=moved.next(clock,frame,byOld,2,columns,2327,opposite);
+        h.assertTrue(returned.anchor().equals(site)
+                && moved.next(clock,frame,sent.center(),2,columns,2327,opposite)==moved,
+                "Reversal failed or recentered away from the visitor");
+        var otherEpoch=new StormPacket(id,2470,origin,1,StormPacket.Mode.LIVE,1,idle,idle);
+        var bind=new StormPacket(id,2470,origin,1,StormPacket.Mode.BIND,0,idle,idle);
+        h.assertTrue(moved.valid(2470,2471,initial,clock,frame,p.position(),2)
+                && !moved.valid(2470,2470,initial,clock,frame,p.position(),2)
+                && !moved.valid(2470,2471,initial,otherEpoch,frame,p.position(),2)
+                && !moved.valid(2470,2471,initial,bind,rig.rest(),p.position(),2)
+                && !moved.valid(2470,2471,initial,clock,frame,p.position().add(0,32,0),2),
+                "Visit outlived its authorised duration, pose or live range");
+        // Actual 1:1 attachment in the authored SVOL, member in group 2,
+        // neighbouring parent in group 0. The sites touch but ownership splits.
+        var member=new BlockPos(-438,-181,122);
+        var parent=member.above();
+        var arm=new StormSupport(id,2468,2388,origin,next.frame(),read(edits,member));
+        var shell=new StormSupport(id,2468,2468,origin,next.frame(),read(edits,parent));
+        h.assertTrue(arm.group(member)==2 && arm.group(parent)==0 && !StormJoin.paired(arm,shell)
+                && StormFloor.material(arm)==null,"Accepted an actual cross-owner seam at the arm root");
+        // Re-entering on the same tick cannot consume a previous receipt.
+        h.assertTrue(ticket.next(clock,frame,p.position(),2,columns,2468,receipt)==ticket,
+                "Replayed previous session after re-entry on the same tick");
+        // Receipt qualification is not inferred from a rejected packet.
+        p.setPos(end.add(1,0,0));
+        h.assertTrue(!receipt.confirmed(p,history,sent,history.source),"Retained an unrelated endpoint");
+        p.setPos(end);
+        h.assertTrue(receipt.confirmed(p,history,sent,history.source),"Did not retain the original endpoint");
+        p.setPos(finalPosition);
+        var release=new StormPacket(id,2494,origin,1,StormPacket.Mode.LIVE,0,idle,idle);
+        var high=rig.frame(StormScore.sample(2494,idle));
+        var stopped=new Vec3(55.4521183518824,188.21476467072358,381.94092302135704).add(offset);
+        double fixed=Math.sqrt(StormLandingLease.distanceSq(stopped,initial,2,release,high));
+        double advanced=Math.sqrt(StormLandingLease.distanceSq(stopped,moved.anchor(),2,release,high));
+        h.assertTrue(fixed>24 && advanced<24 && ticket.next(release,high,stopped,2,columns,2327,receipt)==ticket,
+                "Reused an expired handoff or missed the real radius exit");
+        LogUtils.getLogger().info("PATCH_LEASE accepted=2470 fixed={} handed={} columns={} ageLimit=true",fixed,advanced,columns.size());
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void repeatOnTransferFrame(GameTestHelper h) {
+        // Trial 14. A successful landing followed by a second packet at
+        // exactly 2478, before the first new-chart transition exists.
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,240);
+        var first=read(edits,site);
+        var second=read(edits,site.east(5));
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SeamWalk"));
+        var from=new Vec3(47.65599141416943,177.19700489943162,371.8245152084201);
+        var shift=h.absolutePos(new BlockPos(7,6,6)).subtract(BlockPos.containing(from));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var start=from.add(Vec3.atLowerCornerOf(shift));
+        var move=new Vec3(1.3937017731333512,2.5982404860664587,2.4755364474175963);
+        var end=start.add(move);
+        var stride=new Vec3(.21556229572863117,-.03912231170687619,.005127673027288893);
+        var box=p.getDimensions(p.getPose()).makeBoundingBox(start);
+        var arrived=p.getDimensions(p.getPose()).makeBoundingBox(end);
+        var id=UUID.randomUUID();
+        var a=new StormFloor.History(h.getLevel());
+        var b=new StormFloor.History(h.getLevel());
+        for (int tick=2475;tick<=2478;tick++) {
+            var frame=rig.frame(StormScore.sample(tick,StormScore.idle()));
+            a.accept(new StormSupport(id,tick,2387,origin,frame,first));
+            if (tick==2478) b.accept(new StormSupport(id,tick,2478,origin,frame,second));
+        }
+        var landing=new StormFloor.Endpoint(a.source,b.source,box);
+        h.assertTrue(landing.matches(a,p,box,move,b.source,a.source),"Missing physical joint");
+        var proof=new StormFloor.Arrival(landing,b.source,end);
+        h.assertTrue(a.overlap.test(a.source,a.grid,b.source,arrived.move(stride)),
+                "Not on the same real cell in both charts");
+        h.assertTrue(!b.matches(p,arrived,stride) && FlexBodies.crossed(p,arrived,stride,b.grid,b.recent,b.rides,2478),
+                "The unauthenticated first-pose rejection was not reproduced");
+        h.assertTrue(proof.repeat(p,arrived,stride,b,a,a.source),"Rejected verified first-pose follow-up");
+        for (var delta:java.util.List.of(stride.add(0,.001,0),stride.add(0,-.001,0),
+                new Vec3(0,-.01,0),new Vec3(.501,0,0),new Vec3(0,.5,0)))
+            h.assertTrue(!proof.repeat(p,arrived,delta,b,a,a.source),"Permitted a non-walk movement "+delta);
+        h.assertTrue(!proof.repeat(p,arrived.move(.001,0,0),stride,b,a,a.source)
+                && !proof.repeat(p,arrived,stride,b,a,null)
+                && !proof.repeat(p,arrived,stride,b,null,a.source)
+                && !proof.repeat(p,arrived,stride,a,b,b.source),"Lost endpoint or forged start");
+        p.getAbilities().flying=true;
+        h.assertTrue(!proof.repeat(p,arrived,stride,b,a,a.source),"Flight used a support step");
+        p.getAbilities().flying=false;
+        var later=rig.frame(StormScore.sample(2479,StormScore.idle()));
+        b.accept(new StormSupport(id,2479,2478,origin,later,second));
+        h.assertTrue(!proof.repeat(p,arrived,stride,b,a,a.source),"Reused after the first pose");
+        LogUtils.getLogger().info("PATCH_RESTEP t=2478 rawReject=true both=true accepted=true stride={}",stride);
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void centralButNearEdge(GameTestHelper h) {
         var rig=StormAssets.load().join();
         var edits=new StormEdits(rig.design().volume());
@@ -617,6 +781,55 @@ public final class StormJoinTests {
             h.assertTrue(!StormJoin.paired(old,changed) && !landing.test(old,last,changed,end),
                     "Accepted a different pose or material");
         LogUtils.getLogger().info("PATCH_HANDOFF samePose=2444 contact={} delta={} stale=blocked",foot,delta);
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void sameSurfaceDifferentCadence(GameTestHelper h) {
+        // Trial 15. When the next available tick has latest=2489,
+        // 2486 is the oldest valid goal. Replay the same anchored foot.
+        var rig=StormAssets.load().join();
+        var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-945,-334,240));
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"StepCadence"));
+        var start=new Vec3(52.917984646630586,183.6873920542992,378.1276292560766);
+        var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var body=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
+        var history=new StormFloor.History(h.getLevel());
+        var pose=new StormSupport[9];
+        var charts=new ContactGrid<?>[9];
+        for (int i=0;i<pose.length;i++) {
+            var frame=rig.frame(StormScore.sample(2481+i,StormScore.idle()));
+            pose[i]=new StormSupport(id,2481+i,2474,origin,frame,cells);
+            history.accept(pose[i]);
+            charts[i]=history.grid;
+        }
+        var contact=new SurfaceMotion(charts[0]).support(body,1.e-5,1.e-5);
+        h.assertTrue(contact!=null && contact.cell().equals(new BlockPos(-942,-334,240))
+                && pose[0].realState(contact.cell()).is(net.minecraft.world.level.block.Blocks.OBSIDIAN),
+                "Trial 15 foot must rest on the actual obsidian");
+        var poses=java.util.Arrays.asList(pose);
+        h.assertTrue(StormSupport.chain(poses,pose[0],pose[8],s->{}),"Missing accepted frame");
+        var partial=new java.util.ArrayList<>(poses);
+        partial.remove(2);
+        h.assertTrue(!StormSupport.chain(partial,pose[0],pose[8],s->{}),"Invented a dropped frame");
+        var sum=Vec3.ZERO;
+        double four=0,five=0;
+        for (int i=1;i<pose.length;i++) {
+            var step=history.travel(p,charts[i-1],body.move(sum),charts[i]);
+            h.assertTrue(step!=null,"No adjacent support at "+(2481+i));
+            sum=sum.add(step);
+            var batch=history.travel(p,charts[0],body,charts[i]);
+            if (i<=4) h.assertTrue(batch!=null && batch.distanceToSqr(sum)<1.e-10,"Ordinary carry lost");
+            else h.assertTrue(sum.length()>10 && batch==null,"Accepted an overlong carry");
+            if (i==4) four=sum.length();
+            if (i==5) five=sum.length();
+        }
+        h.assertTrue(StormSupport.latestReachable(poses,pose[0],pose[5],pose[8])==null,
+                "Used stale pose or extended real distance");
+        LogUtils.getLogger().info("PATCH_CADENCE from=2481 first=2486 latest=2489 single=8 four={} five={} eight={}",
+                four,five,sum.length());
         h.succeed();
     }
 }

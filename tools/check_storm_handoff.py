@@ -186,6 +186,141 @@ def post_stop(log):
             "未采样时刻不作推断")
 
 
+def report_timing(log):
+    """Read local actor ticks, including a rejected trial. Never a pass criterion."""
+    from itertools import groupby
+
+    segment = log.partition("FOOT_BEGIN t=")[2].partition("trace off")[0]
+    require(segment and log.count("FOOT_BEGIN t=") == 1, "不能混用多次投放的客户端记录")
+    rows = [(int(t), int(known), g == "true", int(ms)) for t, known, g, ms in re.findall(
+        r"FOOT_CLOCK local=(\d+) request=-?\d+ latest=(-?\d+) ground=(\w+) ms=(\d+)", segment)]
+    first = next((i for i, entry in enumerate(rows) if entry[2]), len(rows))
+    rows = rows[first:]
+    require(len(rows) >= 2, "缺少初次接地后的角色观测")
+    gaps = [(b[3]-a[3], a[0], b[0]) for a, b in zip(rows, rows[1:])]
+    require(min(gaps)[0] >= 0, "系统墙钟回退")
+    elapsed, one, two = max(gaps)
+    groups = [list(group) for known, group in groupby(rows, key=lambda row: row[1]) if known >= 0]
+    require(groups, "没有任何已知姿态")
+    same = max(groups, key=len)
+    print(f"客户端观测，不判通行。接地 {sum(row[2] for row in rows)}/{len(rows)}，"
+          f"墙钟最大间隔 {elapsed} ms（本地 {one}→{two}），"
+          f"最长重复已知姿态 {same[0][1]} 为 {len(same)} 次，跨度 {same[-1][3]-same[0][3]} ms")
+
+
+def check_stone(log):
+    """Require one actual visitor on both original materials. The measured
+    strip runs along authored y=-334 in group 2 and crosses x=-943/-942."""
+    active = log.partition("FOOT_BEGIN t=")[2].partition("trace off")[0]
+    where = {(int(t), int(at)): coords(p) for t, p, at in re.findall(
+        r"FOOT actor=server .*?pose=(\d+) .*?ground=true .*? face=([-\d, ]+)@(\d+)", active)}
+    actor = set(re.findall(r"FOOT_SOURCE actor=server .*?token=(\d+)", active))
+    versions = [(int(t), int(v), coords(p)) for t, p, v in re.findall(
+        r"FOOT_SOURCE actor=server time=(\d+) site=([-\d, ]+) revision=(\d+)", active)]
+    require(len(actor) == 1 and versions, "玩家或材料来源不明")
+    seen = {}
+    for t, at, token, version, error, local, group, material in re.findall(
+            r"FOOT_PLANE time=(\d+) at=(\d+) token=(\d+) revision=(\d+) grounded=true error=(\S+) "
+            r"local=\(([^)]+)\) group=(\d+) state=Block\{minecraft:(\w+)\}", active):
+        if not abs(float(error)) <= 1e-5:
+            continue
+        t, at = int(t), int(at)
+        source = next((v for v in reversed(versions) if v[0] <= t), None)
+        require(source and (t, at) in where and 0 <= t-at <= 3 and at >= source[0] and int(version) == source[1]
+                and token in actor and group == "2", "材料与访客、组号或脚点姿态不符")
+        spot = where[t, at]
+        xyz = tuple(map(float, local.split(", ")))
+        require(len(xyz) == 3 and all(a-1e-5 <= q <= a+1.00001 for a, q in zip(spot, xyz)),
+                "石面脚点与原格不符")
+        require(inside(spot, source[2]) and spot[1] == -334 and t not in seen and
+                material in ("blackstone", "obsidian"), "未核验的第二臂石面")
+        seen[t] = spot, material
+    left = [(t, p) for t, (p, kind) in seen.items() if kind == "blackstone" and p[0] == -943]
+    right = [(t, p) for t, (p, kind) in seen.items() if kind == "obsidian" and p[0] == -942]
+    require(left and right and min(left) < min(right), "未在黑石、黑曜石交界两侧分别实测到同一位玩家")
+    return f"精确石面脚点 {len(seen)}，黑石 {min(left)} → 黑曜石 {min(right)}"
+
+
+def stone_negatives(log):
+    for i, alternative in enumerate((
+        log.replace("group=2 state=Block", "group=3 state=Block"),
+        log.replace("minecraft:blackstone", "minecraft:obsidian"),
+        log.replace("minecraft:obsidian", "minecraft:blackstone"),
+        log.replace("grounded=true", "grounded=false"),
+        re.sub(r"(FOOT_PLANE .*?local=)\(.+?\)", r"\g<1>(0, 0, 0)", log),
+        re.sub(r"(FOOT_PLANE .*?revision=)\d+", r"\g<1>0", log),
+    )):
+        try:
+            check_stone(alternative)
+        except ValueError:
+            continue
+        raise ValueError(f"误收石面反例 {i}")
+    print("已拒绝 6 个石面反例")
+
+
+def check_centres(log):
+    """Narrowly audit the authorised, same-four-column IDLE experiment."""
+    def footprint(point):
+        x, _, z = point
+        return {(a, b) for a in range((x-7)//16, (x+7)//16+1)
+                for b in range((z-7)//16, (z+7)//16+1)}
+
+    active = log.split("/flex storm idle", 1)[-1].partition("trace off")[0]
+    leases = re.findall(r"STORM_LEASE t=(\d+) cols=4 users=1 tickets=([^\r\n]+)", active)
+    origins = re.findall(r"已申请原格 ([-\d, ]+) 的 4 列", active)
+    require(len(leases) == len(origins) == 1 and active.count("STORM_LEASE t=") == 1,
+            "必须是原四列申请的一次有效会话")
+    actor = set(re.findall(r"FOOT_SOURCE actor=server .*?token=(\d+)", active))
+    require(len(actor) == 1, "缺少稳定的服务端访客")
+    centre = coords(origins[0])
+    issued = int(leases[0][0])
+    allowed = {tuple(map(int, p)) for p in re.findall(r"\[(-?\d+), (-?\d+)\]", leases[0][1])}
+    require(len(allowed) == 4 and footprint(centre) == allowed, "原申请和实际持有列不同")
+    transitions = {(int(t), coords(dest)) for t, dest in re.findall(
+        r"STORM_FOOT_TRANSFER side=client tick=(\d+) from=[-\d, ]+ to=([-\d, ]+)", active)}
+    moves = list(re.finditer(
+        r"STORM_LEASE_MOVE t=(\d+) actor=(\d+) joint=(\d+) checked=(\d+) from=([-\d, ]+) to=([-\d, ]+) "
+        r"old=(\S+) new=(\S+) cols=(\d+) end=(\d+)", active))
+    require(moves and len(moves) == active.count("STORM_LEASE_MOVE"), "没有有效观察中心移交")
+    last = issued
+    for row in moves:
+        t, token, joint, checked, first, next_, far, near, count, end = row.groups()
+        joint, checked, t = map(int, (joint, checked, t))
+        new = coords(next_)
+        require(token in actor and last < joint <= checked == t-1 and t-joint <= 3 and
+                t < int(end) == issued+1200, "会话、截止时刻、身份或到包顺序有误")
+        require((joint, new) in transitions and
+                f"STORM_CROSS_CHECK from={joint} now={checked} sameBox=true verified=true" in active[:row.start()],
+                "没有共同端点或实际客户端交接")
+        require(coords(first) == centre and new != centre and inside(new, centre) and
+                count == "4" and footprint(new) <= allowed, "跨度过大、原格未核准或增加了列")
+        require(0 <= float(near) < float(far) <= 24 and float(near) <= 6, "旧中心已过远或新中心不合格")
+        last, centre = t, new
+    return f"同一组四列，实时近距交接 {len(moves)} 次，最终中心 {centre}，截止刻仍为 {issued+1200}"
+
+
+def centre_negatives(log):
+    bad = (
+        log.replace("STORM_LEASE_MOVE", "MISSING"),
+        log.replace("STORM_CROSS_CHECK", "MISSING"),
+        log.replace("STORM_FOOT_TRANSFER side=client", "MISSING"),
+        re.sub(r"(STORM_LEASE_MOVE .*?actor=)\d+", r"\g<1>0", log, count=1),
+        re.sub(r"(STORM_LEASE_MOVE .*?joint=)\d+", r"\g<1>1", log, count=1),
+        re.sub(r"(STORM_LEASE_MOVE .*?end=)\d+", r"\g<1>9999999", log, count=1),
+        re.sub(r"(STORM_LEASE_MOVE .*?from=)[-\d, ]+ to=", r"\g<1>1, 2, 3 to=", log, count=1),
+        re.sub(r"(STORM_LEASE_MOVE .*?old=)\S+", r"\g<1>24.001", log, count=1),
+        re.sub(r"(STORM_LEASE_MOVE .*?new=)\S+", r"\g<1>6.001", log, count=1),
+        re.sub(r"(STORM_LEASE_MOVE .*?cols=)\d+", r"\g<1>5", log, count=1),
+    )
+    for i, alternative in enumerate(bad):
+        try:
+            check_centres(alternative)
+        except ValueError:
+            continue
+        raise ValueError(f"误收移交反例 {i}")
+    print(f"已拒绝 {len(bad)} 项移交反例")
+
+
 def stop_negatives(log):
     before, _, rest = log.partition("forward off")
     for i, part in enumerate((
@@ -245,10 +380,23 @@ if __name__ == "__main__":
     parser.add_argument("log", type=Path)
     parser.add_argument("--negatives", action="store_true")
     parser.add_argument("--stopped", action="store_true", help="另核松键后跨至少八个姿态的界外接触")
+    parser.add_argument("--centres", action="store_true", help="核实观察中心移交和授权列、半径、时限")
+    parser.add_argument("--stone", action="store_true", help="核对原格黑石和黑曜石分界两边的实际接地材料")
+    parser.add_argument("--timing", action="store_true", help="另报首度接地后的逻辑采样间隔，不参与判定")
     opts = parser.parse_args()
     try:
         source = opts.log.read_text(encoding="utf-8", errors="replace")
+        if opts.timing:
+            report_timing(source)
         print(parse(source))
+        if opts.stone:
+            print(check_stone(source))
+            if opts.negatives:
+                stone_negatives(source)
+        if opts.centres:
+            print(check_centres(source))
+            if opts.negatives:
+                centre_negatives(source)
         if opts.stopped:
             print(post_stop(source))
             if opts.negatives:
