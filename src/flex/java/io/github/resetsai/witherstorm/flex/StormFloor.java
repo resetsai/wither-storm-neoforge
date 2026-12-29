@@ -368,10 +368,12 @@ public final class StormFloor {
         if (previous==null || !physical(e) || !ownsMotion(e)
                 || previous.grounded()!=e.onGround()
                 || previous.grounded() && e.getDeltaMovement().y>.05) return;
-        h.accept(StormSupport.continuing(e.level(),h.source));
-        if (h.grid==previous.grid()) return;
         var box=e.getBoundingBox();
-        if (!box.equals(previous.body())) return;
+        boolean sameBox=box.equals(previous.body());
+        h.accept(sameBox && previous.grounded() && h.grid==previous.grid() && e.level().isClientSide
+                ? StormSupport.rider(e.level(),h.source)
+                : StormSupport.continuing(e.level(),h.source));
+        if (!sameBox || h.grid==previous.grid()) return;
         if (h.grid!=null && previous.grid().cells==h.grid.cells && h.source.tick()>previous.tick()
                 && h.source.tick()-previous.tick()<=RideHistory.MAX_BATCH) {
             var step=h.travel(e,previous.grid(),box,h.grid,previous.grounded());

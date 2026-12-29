@@ -2,6 +2,7 @@ package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import io.github.resetsai.witherstorm.flex.skin.StormPatch;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits;
 import io.github.resetsai.witherstorm.flex.volume.StormEditsWindow;
@@ -220,6 +221,40 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
             return requested;
         }
         return active==null || old==null?null:recent(level,active.get(old.cells.site));
+    }
+
+    /** Do not carry on a superseded pose just before a material handoff.
+     * Only a grounded client with the exact last foot box can consume this
+     * short, *already received* chain. It still undergoes every passage,
+     * terrain and packet check. Never advance a pending two-chart endpoint. */
+    static StormSupport rider(Level level,StormSupport old) {
+        var wanted=continuing(level,old);
+        if (level!=replica || !level.isClientSide || latest==null || mirror==null
+                || !sequence || transfer!=null || latest.liveUpdates() || latest.pressure()!=null
+                || latest.focus()!=null || latest.cue().beat()!=StormScore.Beat.IDLE)
+            return wanted;
+        var chosen=confirmedStep(supplied,old,wanted,mirror);
+        if (chosen!=wanted && Boolean.getBoolean("witherstorm.showcase"))
+            LogUtils.getLogger().debug("STORM_RIDER_STEP from={} nominal={} requested={} revision={}",
+                    old.tick,wanted.tick,chosen.tick,chosen.revision);
+        return chosen;
+    }
+
+    static StormSupport confirmedStep(Iterable<StormSupport> poses,StormSupport old,
+                                      StormSupport wanted,StormSupport newest) {
+        if (old==null || wanted==null || newest==null || old.mode!=StormPacket.Mode.LIVE
+                || old.cells.site==null || !old.cells.parts.isEmpty()
+                || !wanted.sameStream(old) || !newest.sameStream(old)
+                || newest.tick<=wanted.tick || newest.tick-wanted.tick>3
+                || wanted.tick<old.tick || newest.tick-old.tick>3
+                || !chain(poses,old,newest,unused->{})
+                || old.center().distanceToSqr(newest.center())>81) return wanted;
+        boolean received=false;
+        for (var step:poses) {
+            if (step==wanted) received=true;
+            if (step==newest) return received?newest:wanted;
+        }
+        return wanted;
     }
 
     Vec3 center() {

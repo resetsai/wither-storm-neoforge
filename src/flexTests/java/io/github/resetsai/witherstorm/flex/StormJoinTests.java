@@ -116,6 +116,75 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void confirmedPoseBeforeRisingSwitch(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,240);
+        var left=read(edits,site);
+        var right=read(edits,site.east(4));
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"StepOwner"));
+        var start=new Vec3(44.74972478111155,172.56494006029834,366.5286843015709);
+        var wanted=new Vec3(1.2205901082830906,2.27460764910424,2.3650879820123123);
+        var shift=h.absolutePos(new BlockPos(8,6,10)).subtract(BlockPos.containing(start));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var box=AABB.ofSize(start.add(Vec3.atLowerCornerOf(shift)).add(0,.9f,0),.6f,1.8f,.6f);
+        var samples=new java.util.ArrayList<StormSupport>();
+        var old=new StormFloor.History(h.getLevel());
+        var next=new StormFloor.History(h.getLevel());
+        // The seventh live trial already had sample 2473 on the client before
+        // switching, but it was still standing on pose 2472 at the next tick.
+        for (int t=2471;t<=2473;t++) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            var s=new StormSupport(id,t,2390,origin,frame,left);
+            samples.add(s);
+            old.accept(s);
+        }
+        var late=samples.get(0);
+        var at=samples.get(1);
+        var newer=samples.get(2);
+        var choice=StormSupport.confirmedStep(samples,late,at,newer);
+        h.assertTrue(choice==newer && StormSupport.confirmedStep(samples,at,at,newer)==newer,
+                "Did not use the received movement");
+        var gap=java.util.List.of(late,newer);
+        h.assertTrue(StormSupport.confirmedStep(gap,late,at,newer)==at
+                && StormSupport.confirmedStep(samples.subList(0,2),late,at,newer)==at,
+                "Inferred a missing sample");
+        var revised=new StormSupport(id,2473,2391,origin,newer.frame(),left);
+        h.assertTrue(StormSupport.confirmedStep(java.util.List.of(late,at,revised),late,at,revised)==at
+                && StormSupport.confirmedStep(samples,newer,at,newer)==at,"Changed or rewound a stream");
+        var replacement=new StormSupport(id,2473,2390,origin,newer.frame(),right);
+        var shifted=new StormSupport(id,2473,2390,origin.east(),newer.frame(),left);
+        var nextEpoch=new StormSupport(id,2473,2390,origin,newer.frame(),left,1,StormPacket.Mode.LIVE);
+        for (var other:java.util.List.of(replacement,shifted,nextEpoch))
+            h.assertTrue(StormSupport.confirmedStep(java.util.List.of(late,at,other),late,at,other)==at,
+                    "Mismatched chart qualified");
+        var queue=old.recent.descendingIterator();
+        var end=queue.next();
+        var from=queue.next();
+        var carry=old.travel(p,from,box,end);
+        h.assertTrue(carry!=null && carry.y>0 && old.matches(p,box,carry),"No verified approach");
+        var arrived=box.move(carry);
+        var remaining=wanted.subtract(carry);
+        StormFloor.Endpoint pair=null;
+        for (int t=2474;t<=2477;t++) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            old.accept(new StormSupport(id,t,2390,origin,frame,left));
+            next.accept(new StormSupport(id,t,2474,origin,frame,right));
+            samples.add(old.source);
+            if (t==2474) pair=new StormFloor.Endpoint(old.source,next.source,arrived);
+            if (t==2475) h.assertTrue(StormSupport.confirmedStep(samples,late,at,old.source)==at,
+                    "Used a chain longer than three ticks");
+            if (t==2476) h.assertTrue(pair.matches(old,p,arrived,remaining,next.source,old.source)
+                    && !pair.matches(old,p,arrived,remaining.add(0,.01,0),next.source,old.source)
+                    && !pair.matches(old,p,box,wanted,next.source,old.source),"Lost verified next step or accepted a spoof");
+        }
+        h.assertTrue(!pair.matches(old,p,arrived,remaining,next.source,old.source),"Kept expired crossing");
+        LogUtils.getLogger().info("PATCH_AHEAD available=2473 carry={} endpoint=2474 accepted=2476 stale2477=refused",carry);
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void stopOnRisingNeighbour(GameTestHelper h) {
         hold(h,true);
         hold(h,false);

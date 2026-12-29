@@ -142,3 +142,30 @@ PATCH_OWNER start=2445 endpoint=2447 accepted=2448 stale2449=refused delta=(0.27
 PATCH_OWNER start=2472 endpoint=2474 accepted=2475 stale2476=refused delta=(1.2205901082830906, 2.27460764910424, 2.3650879820123123)
 ========= 32 GAME TESTS COMPLETE IN 6.844 s ======================
 All 32 required tests passed :)
+
+第七档分段位移回放，原有记录的迟到拒绝不变。
+PATCH_AHEAD available=2473 carry=(0.4920744616538286, 1.1349414433035676, 1.1720582973212004) endpoint=2474 accepted=2476 stale2477=refused
+PATCH_OWNER start=2445 endpoint=2447 accepted=2448 stale2449=refused delta=(0.2714790471032913, 0.2512261033893992, 1.203858604500681)
+PATCH_OWNER start=2472 endpoint=2474 accepted=2475 stale2476=refused delta=(1.2205901082830906, 2.27460764910424, 2.3650879820123123)
+========= 33 GAME TESTS COMPLETE IN 13.02 s ======================
+All 33 required tests passed :)
+
+第八档。相同上升段脚本，一次东行同姿态交接核对通过，紧接着在两个连续时刻再次换片，整场有一次位置校正。
+STORM_PATCH_OPEN t=2350 group=2 site=-947, -334, 248 loaded=2 active=1 witness=false queuedFoot=false
+STORM_PATCH_OPEN t=2404 group=2 site=-949, -334, 240 loaded=4 active=1 witness=false queuedFoot=false
+FOOT_BEGIN t=2423 pose=2423 mark=-949, -334, 245 pos=(33.12130719444616, 162.4399563906324, 337.70040624666353) depth=2404 item=(30.97674513755129, 162.33713966552173, 337.0717556489742)
+STORM_RIDER_STEP from=2470 nominal=2470 requested=2472 revision=2404
+STORM_PATCH_OPEN t=2473 group=2 site=-945, -334, 241 loaded=4 active=2 witness=true queuedFoot=false
+STORM_FOOT_TRANSFER side=client tick=2473 from=-949, -334, 240 to=-945, -334, 241 token=3
+STORM_CROSS_CHECK from=2473 now=2475 sameBox=true verified=true shift=(0.7115049091536108, 1.1022499656234288, 1.1788737886600984)
+FOOT_PLANE time=2475 at=2473 token=3 revision=2473 grounded=true error=0.0 local=(-943.9900963774431, -333.0, 241.0370186773473)
+STORM_CROSS_CHECK from=2480 now=2480 sameBox=true verified=false shift=(2.58057528454799, 5.239569664611537, 4.947420701610952)
+FOOT_PLANE time=2480 at=2479 token=3 revision=2473 grounded=true error=0.0 local=(-942.9868722927991, -333.0, 240.8839210683596)
+FOOT actor=server age=58 pose=2480 pos=(49.87052797962151, 181.127077607507, 376.1223366908245) ground=true speedY=-0.0 mark=(43.739114187323196, 183.69856411170568, 380.7540448873784) count=0 face=-943, -334, 240@2479
+STORM_CROSS_CHECK from=2481 now=2482 sameBox=true verified=false shift=(0.13727008020367037, -0.07840000152589255, 0.0010255345672476324)
+FLEX_CORRECT v=2482 start=(49.87052797962151, 182.02707758366515, 376.1223366908245) requested=(0.13727008020367037, -0.07840000152589255, 0.0010255345672476324)
+STORM_CROSS_CHECK from=2485 now=2486 sameBox=true verified=false shift=(0.0, 0.0, 0.0)
+STORM_LEASE t=2490 cols=0 users=0 tickets=[]
+[showcase] 49 forward off
+[showcase] 51 trace off
+100 个物品取样均为 5 件。
