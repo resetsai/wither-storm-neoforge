@@ -335,3 +335,27 @@ FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:granite} stock=0
 ## 修补格采集、双人争抢与普通掉落物
 
 任务 13、15、16 在同一工坊夹具上补对照，详见 [同化库存的归属与连续修补](flex-tissue-identity.md)、[创造模式拦截](flex-stage-hand.md) 和 [散落物受力与取回](flex-loose-flow.md)。余料补上的格子按决策 004 分开精准采集与普通拆取。两名创造玩家争抢同一在途材料时至多一人得到。普通掉落物和落沙不能补伤口。实现未改。本地全量 `All 377 required tests passed`。
+
+## 拒绝、撤销、断线与旧档不误清空玩家容器
+
+任务 18 在同一工坊夹具上补对照。伤口仍是 `(19,1,1)`。玩家箱子里放 6 颗绿宝石。仓库余料修补、旁观采集、取消的 `BreakEvent`、夹具断线和 `GrowthLedger.save` / `read` 之后，玩家箱子和槽位都还在，不掉落，也不变成同化材料。台账重读会解开同化容器的活绑定；在重新绑定前拒绝采集，绑定恢复后错开准星仍拒绝，旁边玩家箱子和同化箱子里的 4 颗钻石都保持原样。同化箱子若紧挨玩家箱子，`BlockCargo` 因邻格有方块实体而拒绝采集，两只箱子的内容都不动。未改 `TissueHarvest`、存档格式、决策 004，也未削弱 `TissueIdentityTests`、`TissueTransferTests` 与任务 13 测试。不把旧档里无法判别的容器强制改成同化或强制清空。
+
+动手前当前树没有覆盖任务 13 修补格上的拒绝、撤销、断线和旧档重读。先加入 `TissueContainerSafetyTests`。夹具槽位 560 至 564。实现未改。本地全量失败场次：
+
+```text
+neighborchestkeep failed ... Cannot harvest assimilated neighbor
+reloadkeep failed ... Rebound reload lost chest contents or assimilation
+2 required tests failed
+```
+
+当时邻箱与玩家箱子同向，可能联成双箱；测试台账与 `rig.growth` 也不是同一份。邻箱改为朝北、同化后写回 `rig.growth`，重读后的绑定改查活台账。随后误把玩家箱子朝向写成西向，五条都失败：`Player chest was assimilated or not placed`。去掉该朝向断言后，邻箱采集仍失败，因为邻格玩家箱子带方块实体，采集按现有规则拒绝。对照改为断言拒绝且两箱内容保持后，本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 396 required tests passed`。日志标记：
+
+```text
+FLEX_CONTAINER_SAFE rejectKeep=1 playerChest=6 assimilated=0 stock=1 spectator=blocked drops=0
+FLEX_CONTAINER_SAFE cancelKeep=1 playerChest=6 assimilated=0 drops=0
+FLEX_CONTAINER_SAFE disconnectKeep=1 playerChest=6 assimilated=0 stock=1 drops=0
+FLEX_CONTAINER_SAFE reloadKeep=1 playerChest=6 assimilatedChest=4 assimilated=1 drops=0
+FLEX_CONTAINER_SAFE playerChest=6 neighborChest=4 neighborHarvest=blocked assimilatedKept=1
+```
+
+真实断线客户端、完整进程重启、专用服和原体维采集未验证。这里的台账往返不是区块卸载或存档重载。

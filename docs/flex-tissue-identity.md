@@ -54,3 +54,7 @@ FLEX_REPAIR_HARVEST playerChest=ordinary chest=1 gems=6 storm=0 assimilated=0 st
 ```
 
 真实客户端采集、专用服、双人和原体维采集未验证。这里的台账往返是 `GrowthLedger.save` / `read`，不是区块卸载或存档重载。
+
+## 拒绝、撤销、断线与旧档不误清空玩家容器
+
+任务 18 补 `TissueContainerSafetyTests`，槽位 560 至 564。玩家放进修补伤口的箱子在余料修补被拒绝、旁观采集、取消破坏、夹具断线和台账重读后仍保留 6 颗绿宝石。同化邻箱在活绑定解开或邻格仍有玩家箱子时拒绝采集，不波及玩家箱子。详见 [由到口实物或仓库余料修补已登记伤口](flex-tissue-repair.md)。实现未改。本地全量 `All 396 required tests passed`。真实断线客户端和完整进程重启未验证。
