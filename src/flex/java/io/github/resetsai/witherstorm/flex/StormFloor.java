@@ -31,7 +31,7 @@ public final class StormFloor {
         }
     }
 
-    private record Contact(AABB body,ContactGrid<?> grid,long tick) {}
+    private record Contact(AABB body,ContactGrid<?> grid,long tick,boolean grounded) {}
 
     /** A history belongs to one level on its own simulation thread. Neither snapshots nor
      * contacts retain entities or the world. In particular a reconnect starts from scratch. */
@@ -58,13 +58,17 @@ public final class StormFloor {
         /** Replay only genuine adjacent support movements, ending no more than three
          * accepted poses behind. No free flight, duration allowance or arbitrary direction. */
         Vec3 travel(Entity e,ContactGrid<?> first,AABB box,ContactGrid<?> last) {
+            return travel(e,first,box,last,true);
+        }
+
+        Vec3 travel(Entity e,ContactGrid<?> first,AABB box,ContactGrid<?> last,boolean grounded) {
             var step=Vec3.ZERO;
             var at=first;
             int count=0;
             for (var leg:transitions) {
                 if (leg.from!=at) continue;
                 if (++count>RideHistory.MAX_BATCH) return null;
-                var moved=leg.move(e,box.move(step));
+                var moved=grounded ? leg.move(e,box.move(step)) : leg.lift(e,box.move(step),leg.to!=last);
                 if (moved==null) return null;
                 step=step.add(moved);
                 if (step.lengthSqr()>100) return null;
@@ -227,22 +231,25 @@ public final class StormFloor {
         return !h.matches(p,from,delta) && FlexBodies.crossed(p,from,delta,h.grid,h.recent,h.rides,h.source.tick());
     }
 
-    /** Remember actual end-of-tick feet. A spectator, a passenger, a jumping actor and a
-     * remotely simulated replica must never inherit someone else's previous transport. */
+    /** End-of-tick floor witness. Airborne actors are tracked near a moving floor only
+     * so it can intercept them from below. They never inherit a foot carrier. */
     @SubscribeEvent
     public static void after(EntityTickEvent.Post event) {
         remember(event.getEntity());
     }
 
     static void remember(Entity e) {
-        if (!physical(e) || !e.onGround()) return;
+        if (!physical(e)) return;
         var h=history(e,e.getBoundingBox());
-        if (h==null || h.grid==null) return;
+        if (h==null || h.grid==null || !ownsMotion(e)) return;
         var body=e.getBoundingBox();
-        if (!h.grid.bounds.intersects(body.inflate(.03)) || !ownsMotion(e)) return;
+        boolean grounded=e.onGround();
+        if (!grounded && (e.isVehicle() || h.source.frame().action()==null)) return;
+        double distance=grounded ? .025 : StormPassage.MAX_REACH;
+        if (!h.grid.bounds.intersects(body.expandTowards(0,-distance,0).inflate(.03))) return;
         var motion=new SurfaceMotion(h.grid);
-        if (motion.support(body,.025,.025)!=null && !motion.intersects(body.deflate(EPS)))
-            h.feet.put(e,new Contact(body,h.grid,h.source.tick()));
+        if (motion.support(body,distance,grounded ? .025 : EPS)!=null && !motion.intersects(body.deflate(EPS)))
+            h.feet.put(e,new Contact(body,h.grid,h.source.tick(),grounded));
     }
 
     /** Per simulation tick, independent of how often the actor calls move (including zero). */
@@ -261,21 +268,23 @@ public final class StormFloor {
             var step=candidate.feet.remove(e);
             if (step!=null) { h=candidate; previous=step; }
         }
-        if (previous==null || !physical(e) || !ownsMotion(e) || !e.onGround()
-                || e.getDeltaMovement().y>.05) return;
+        if (previous==null || !physical(e) || !ownsMotion(e)
+                || previous.grounded()!=e.onGround()
+                || previous.grounded() && e.getDeltaMovement().y>.05) return;
         h.accept(StormSupport.continuing(e.level(),h.source));
         if (h.grid==previous.grid()) return;
         var box=e.getBoundingBox();
         if (!box.equals(previous.body())) return;
         if (h.grid!=null && previous.grid().cells==h.grid.cells && h.source.tick()>previous.tick()
                 && h.source.tick()-previous.tick()<=RideHistory.MAX_BATCH) {
-            var step=h.travel(e,previous.grid(),box,h.grid);
+            var step=h.travel(e,previous.grid(),box,h.grid,previous.grounded());
             if (step!=null && step.lengthSqr()>1e-14) {
                 e.setPos(e.position().add(step));
                 e.hasImpulse=true;
                 return;
             }
         }
+        if (!previous.grounded()) return;
         // Sleeping entities may skip movement while onGround. Wake them on loss of this
         // specific contact only, and never detach them from an ordinary solid floor.
         if (h.grid!=null && new SurfaceMotion(h.grid).support(box,.025,.025)!=null) return;

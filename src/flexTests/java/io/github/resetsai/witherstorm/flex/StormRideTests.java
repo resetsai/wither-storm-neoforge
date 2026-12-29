@@ -104,4 +104,162 @@ public final class StormRideTests {
         h.assertTrue(!StormSupport.chain(all,first,last,got::add) && got.isEmpty(),"A missing sample cannot permit partial replay");
         h.succeed();
     }
+
+    /** Actual early jump over the six-cell trench beside group 2. Recover the first
+     * rejected upward contact from a free-foot sample, translated to the GT arena. */
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void risingArm(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var material=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,243);
+        for (int x=-950;x<=-948;x++) for (int z=242;z<=243;z++)
+            h.assertTrue(material.dig(x,-334,z).changed(),"Missing original site");
+        var cells=StormFixtures.read(material.window(StormPatch.halo(StormSupport.area(site))),new long[0]);
+        var player=FakePlayerFactory.getMinecraft(h.getLevel());
+        var offset=h.absolutePos(new BlockPos(10,8,10)).subtract(new BlockPos(32,163,352));
+        var origin=new BlockPos(1000,480,160).offset(offset);
+        var id=UUID.randomUUID();
+        var hist=new StormFloor.History(h.getLevel());
+        double[] y={162.63385772340845,162.96705771704268,163.21519371563363,163.3799669974597};
+        for (int t=2459;t<=2463;t++) {
+            var sample=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
+            hist.accept(sample);
+            if (t==2459) continue;
+            var leg=hist.transitions.getLast();
+            var center=Vec3.atLowerCornerOf(offset).add(32.62195233956327,y[t-2460]+.9f,352.7834660962237);
+            var box=AABB.ofSize(center,.6f,1.8f,.6f);
+            var pre=new SurfaceMotion(leg.from);
+            var post=new SurfaceMotion(leg.to);
+            h.assertTrue(!pre.intersects(box.deflate(1e-5)),"Bad precondition at "+t);
+            if (!post.intersects(box.deflate(1e-5))) continue;
+            var old=pre.support(box,2,.001);
+            var reached=post.support(box,.001,2);
+            h.assertTrue(leg.move(player,box)==null,"Ordinary carry would follow an airborne visitor");
+            var lift=leg.lift(player,box);
+            LogUtils.getLogger().info("PATCH_ASCEND t={} old={} next={} step={}",t,old,reached,lift);
+            h.assertTrue(old!=null && reached!=null && lift!=null && lift.y>0 && lift.horizontalDistanceSqr()==0,
+                    "No strictly vertical lift available");
+            var end=box.move(lift);
+            h.assertTrue(post.support(end,1e-5,1e-5)!=null && !post.intersects(end.deflate(1e-5)),
+                    "Not clear above floor");
+            h.assertTrue(leg.lift(player,box.move(0,2,0))==null,"Attached airborne visitor");
+            h.assertTrue(leg.lift(player,box.move(0,-1.2,0))==null,"Started inside surface");
+            h.assertTrue(new StormPassage(leg.to,leg.from).lift(player,end)==null,"Attached to falling floor");
+            // A top slab leaves ~.066 m headroom here. Carrying to the new
+            // surface would put the actor's head inside a real world block.
+            var blocked=BlockPos.containing(box.getCenter().x,box.maxY,box.getCenter().z);
+            var ceiling=net.minecraft.world.level.block.Blocks.STONE_SLAB.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.SlabBlock.TYPE,
+                            net.minecraft.world.level.block.state.properties.SlabType.TOP);
+            var before=h.getLevel().getBlockState(blocked);
+            h.assertTrue(before.isAir(),"Ceiling fixture");
+            try {
+                h.assertTrue(h.getLevel().setBlockAndUpdate(blocked,ceiling)
+                        && h.getLevel().noCollision(player,box) && !h.getLevel().noCollision(player,end),
+                        "Not a real roof obstruction");
+                h.assertTrue(leg.lift(player,box)==null,"Moved through roof");
+            } finally {
+                h.getLevel().setBlockAndUpdate(blocked,before);
+            }
+            LogUtils.getLogger().info("PATCH_ASCEND box={} ceiling={} blocked=true",box,blocked);
+            h.succeed();
+            return;
+        }
+        h.fail("Recorded rising-arm trajectory no longer intersects");
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void airborneHistory(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var material=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,243);
+        for (int x=-950;x<=-948;x++) for (int z=242;z<=243;z++)
+            h.assertTrue(material.dig(x,-334,z).changed(),"Missing original site");
+        var cells=StormFixtures.read(material.window(StormPatch.halo(StormSupport.area(site))),new long[0]);
+        var player=FakePlayerFactory.getMinecraft(h.getLevel());
+        var offset=h.absolutePos(new BlockPos(10,8,10)).subtract(new BlockPos(34,163,352));
+        var origin=new BlockPos(1000,480,160).offset(offset);
+        var id=UUID.randomUUID();
+        var hist=new StormFloor.History(h.getLevel());
+        double[] y={162.81188966970475,163.0600256682957,163.22479895012177,163.30787676792824};
+        for (int t=2459;t<=2463;t++) {
+            var sample=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
+            hist.accept(sample);
+            if (t==2459) continue;
+            var leg=hist.transitions.getLast();
+            var center=Vec3.atLowerCornerOf(offset).add(34.077985500582365,y[t-2460]+.9f,352.607451565279);
+            var box=AABB.ofSize(center,.6f,1.8f,.6f);
+            var pre=new SurfaceMotion(leg.from);
+            var post=new SurfaceMotion(leg.to);
+            var old=pre.support(box,2,1);
+            var reached=post.support(box,.001,2);
+            var lift=leg.lift(player,box);
+            LogUtils.getLogger().info("PATCH_LATE t={} pre={} post={} old={} next={} lift={}", t,
+                    pre.intersects(box.deflate(1e-5)),post.intersects(box.deflate(1e-5)),old,reached,lift);
+            if (t==2461) {
+                h.assertTrue(lift!=null && lift.y>0 && lift.horizontalDistanceSqr()==0
+                        && Math.abs(lift.y+box.minY-reached.point().y)<1e-5,"Missed changing contact");
+                var begin=hist.transitions.getFirst().from;
+                var aggregate=hist.travel(player,begin,box,hist.grid,false);
+                h.assertTrue(aggregate!=null && aggregate.distanceToSqr(lift)<1e-10,
+                        "Failed to bridge preceding clear interval");
+            } else h.assertTrue(lift==null,"Lift from empty or occupied foot rectangle");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void landingReplay(GameTestHelper h) {
+        // Same two recorded takeoffs. An upstream chart ends before landing;
+        // a neighbouring one observes the whole ascent and the next foothold.
+        for (int center:new int[]{246,240}) for (int flight:new int[]{0,1}) runReplay(h,center,flight);
+        h.succeed();
+    }
+
+    private static void runReplay(GameTestHelper h,int center,int flight) {
+        var rig=StormAssets.load().join();
+        var material=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,center);
+        for (int x=-950;x<=-948;x++) for (int z=242;z<=243;z++)
+            h.assertTrue(material.dig(x,-334,z).changed(),"Missing original site");
+        var cells=StormFixtures.read(material.window(StormPatch.halo(StormSupport.area(site))),new long[0]);
+        var player=FakePlayerFactory.getMinecraft(h.getLevel());
+        var offset=h.absolutePos(new BlockPos(10,8,10)).subtract(new BlockPos(32,163,352));
+        var origin=new BlockPos(1000,480,160).offset(offset);
+        var id=UUID.randomUUID();
+        var hist=new StormFloor.History(h.getLevel());
+        var takeoff=flight==0 ? new Vec3(32.62195233956327,162.63385772340845,352.7834660962237)
+                : new Vec3(32.803037525045674,162.6076512363567,352.917640848157);
+        var box=AABB.ofSize(Vec3.atLowerCornerOf(offset).add(takeoff).add(0,.9f,0),.6f,1.8f,.6f);
+        double speed=.33319999363422365;
+        for (int t=2459;t<=2465;t++) {
+            var sample=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
+            hist.accept(sample);
+            if (t==2459) continue;
+            var leg=hist.transitions.getLast();
+            var lift=leg.lift(player,box);
+            var post=new SurfaceMotion(leg.to);
+            if (center==246 && t>=2462) {
+                h.assertTrue(lift==null && post.support(box,1,1)==null,"Extrapolated beyond sampled surface");
+            } else {
+                h.assertTrue(lift!=null && lift.y>0 && lift.horizontalDistanceSqr()==0,
+                        "Lost vertical witness at "+t);
+                box=box.move(lift);
+                h.assertTrue(post.support(box,1e-5,1e-5)!=null,"Unproven foot at "+t);
+            }
+            h.assertTrue(!post.intersects(box.deflate(1e-5)),"Occupied landing at "+t);
+            var drift=post.collide(box,new Vec3(0,speed,0),.6,false);
+            box=box.move(drift);
+            boolean landed=t==2465 && center==240;
+            h.assertTrue(Math.abs(drift.y-(landed?0:speed))<1e-5,"Changed ballistic phase at "+t);
+            if (landed) {
+                var contact=post.support(box,1e-5,1e-5);
+                h.assertTrue(contact!=null && contact.cell().equals(new BlockPos(-954,-334,235)),
+                        "No genuine landing at "+t);
+            }
+            LogUtils.getLogger().info("PATCH_REPLAY center={} flight={} t={} lift={} speed={} dy={} landed={}",
+                    center,flight,t,lift,speed,drift.y,landed);
+            speed=(speed-.08)*.98;
+        }
+    }
 }
