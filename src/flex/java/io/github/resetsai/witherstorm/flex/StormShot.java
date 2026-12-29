@@ -31,6 +31,7 @@ final class StormShot {
     private int age;
     private boolean exploded,resolving;
     private int steps=LIMIT;
+    private StormMark mark;
 
     UUID id() { return id; }
     int lead() { return lead; }
@@ -66,6 +67,17 @@ final class StormShot {
         if (!(distance>0 && distance<=LIMIT*SPEED)) return null;
         shot.steps=Math.min(LIMIT,1+(int)Math.floor(distance/SPEED));
         return shot;
+    }
+
+    /** Reference stays fixed. Only the original living subject can be hurt. */
+    static StormShot launchMarked(ServerPlayer owner,UUID stage,long epoch,int lead,Vec3 origin,
+                                  Vec3 direction,BlockPos aim,net.minecraft.world.entity.LivingEntity subject,
+                                  BlockPos center) {
+        if (center==null || subject==null) return null;
+        var shot=launchDry(owner,stage,epoch,lead,origin,direction,aim);
+        if (shot==null) return null;
+        shot.mark=new StormMark(subject,center);
+        return shot.mark.allowed(shot.level,owner,stage,aim) && shot.ward.live()?shot:null;
     }
 
     private StormShot(ServerPlayer owner,UUID stage,long epoch,int lead,Vec3 origin,Vec3 direction,
@@ -114,10 +126,14 @@ final class StormShot {
             cancel();
             return false;
         }
+        if (mark!=null && (!mark.allowed(world,owner,stage,target) || !ward.live())) {
+            cancel();
+            return false;
+        }
         if (last==now) return true;
         last=now;
         age++;
-        var contact=StormShotSweep.scan(level,position,velocity,RADIUS,target,ward);
+        var contact=StormShotSweep.scan(level,position,velocity,RADIUS,target,ward,mark);
         if (contact==StormShotSweep.UNKNOWN) {
             cancel();
             return false;
@@ -132,10 +148,10 @@ final class StormShot {
         var hit=contact.hit();
         impact=hit.getLocation();
         String reason="rehearsal";
-        if (armed) {
+        if (armed || mark!=null) {
             resolving=true;
             try {
-                reason=resolve(contact,previous);
+                reason=mark==null?resolve(contact,previous):strike(contact,previous);
             } finally {
                 resolving=false;
             }
@@ -143,6 +159,19 @@ final class StormShot {
         LogUtils.getLogger().info("STORM_SHOT_HIT id={} head={} age={} center={} impact={} target={} result={}",
                 id,lead,age,position,impact,target.toShortString(),reason);
         return false;
+    }
+
+    private String strike(StormShotSweep.Contact contact,Vec3 previous) {
+        if (contact.fraction()<=0 || !(contact.hit() instanceof EntityHitResult hit)
+                || hit.getEntity()!=mark.subject()) return "blocked";
+        return mark.hit(level,hit,velocity,()->{
+            if (state!=State.HIT || level.getGameTime()!=last || !valid(level,owner,target)
+                    || !mark.allowed(level,owner,stage,target) || !ward.clearSingle(hit)) return false;
+            var check=StormShotSweep.scan(level,previous,velocity,RADIUS,target,ward,mark);
+            return check.fraction()==contact.fraction() && check.hit() instanceof EntityHitResult e
+                    && e.getEntity()==mark.subject() && hit.getLocation().equals(e.getLocation())
+                    && state==State.HIT && ward.live() && !ward.protectedContact(e.getEntity());
+        });
     }
 
     private String resolve(StormShotSweep.Contact contact,Vec3 previous) {

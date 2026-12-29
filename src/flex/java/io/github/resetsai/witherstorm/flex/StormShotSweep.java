@@ -22,6 +22,7 @@ final class StormShotSweep {
     private final double radius;
     private final BlockPos target;
     private final StormShotWard ward;
+    private StormMark mark;
     private Contact first=CLEAR;
     private int budget=65_536;
     private StormShotSweep(Vec3 from,Vec3 step,double radius,BlockPos target,StormShotWard ward) {
@@ -47,7 +48,13 @@ final class StormShotSweep {
     }
 
     static Contact scan(ServerLevel level,Vec3 from,Vec3 step,double radius,BlockPos target,StormShotWard ward) {
+        return scan(level,from,step,radius,target,ward,null);
+    }
+
+    static Contact scan(ServerLevel level,Vec3 from,Vec3 step,double radius,BlockPos target,
+                        StormShotWard ward,StormMark mark) {
         var test=new StormShotSweep(from,step,radius,target,ward);
+        test.mark=mark;
         var span=new AABB(from,from.add(step)).inflate(radius+1.e-7);
         if (!loaded(level,span.inflate(2))) return UNKNOWN;
         for (var e:level.getEntities((Entity)null,span)) {
@@ -123,8 +130,13 @@ final class StormShotSweep {
                 && ward.protectedContact(e.getEntity())) return;
         // Entities win a tie. On a continuous wall the designated cell wins
         // only an exact tie, never a later intersection behind another block.
-        if (lo==first.fraction && first.hit!=null
-                && (entity==null && (!target.equals(block) || first.hit instanceof EntityHitResult))) return;
+        if (lo==first.fraction && first.hit!=null) {
+            // A marked strike requires an unambiguous first victim. A tied wall
+            // or bystander wins regardless of broadphase iteration order.
+            if (mark!=null) {
+                if (entity==mark.subject()) return;
+            } else if (entity==null && (!target.equals(block) || first.hit instanceof EntityHitResult)) return;
+        }
         var center=from.add(step.scale(lo));
         var point=new Vec3(Mth.clamp(center.x,surface.minX,surface.maxX),
                 Mth.clamp(center.y,surface.minY,surface.maxY),Mth.clamp(center.z,surface.minZ,surface.maxZ));

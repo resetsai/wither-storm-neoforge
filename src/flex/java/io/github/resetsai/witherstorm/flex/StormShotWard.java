@@ -69,6 +69,13 @@ final class StormShotWard {
                 && clearAssembly(danger) && outside();
     }
 
+    boolean clearSingle(net.minecraft.world.phys.EntityHitResult contact) {
+        var at=BlockPos.containing(contact.getLocation());
+        var e=contact.getEntity();
+        return live() && !protectedContact(e) && work.clearBody(level,at,1)
+                && clearAssembly(new AABB(at).inflate(1)) && live() && !protectedContact(e);
+    }
+
     boolean clearContact(HitResult contact) {
         var at=BlockPos.containing(contact.getLocation());
         return clear() && work.clearBody(level,at,1) && clearAssembly(new AABB(at).inflate(1));
