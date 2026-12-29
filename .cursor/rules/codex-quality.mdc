@@ -32,8 +32,9 @@ alwaysApply: true
 - 只有整条验收满足才勾选 `ROADMAP.md`。
 - 回答设计问题时，先给当前结论，再分开已验证、未验证和做不到的部分。
 - 提交前按 `docs/process/codex-quality-playbook.md` 第 6 节的命令顺序验证。
-- 开工先读 `docs/process/takeover-inventory.md` 和 `docs/process/handover-latest.md`，并核对 git。
+- 开工先读 `docs/process/takeover-inventory.md`、`docs/process/handover-latest.md` 和 `docs/process/open-questions.md`，并核对 git。
 - 改决策规则必须追加决策记录。增删 GameTest 必须更新基线文件。
+- 遇到需要拍板的设计问题，写入 `docs/process/open-questions.md` 并在报告中提出，不擅自定。用户拍板后写成 `docs/decisions/` 下的编号决策记录。
 
 ## 禁止
 
