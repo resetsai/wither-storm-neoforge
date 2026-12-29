@@ -23,6 +23,12 @@ public final class ExactPage {
     public int faces() { return data.length; }
     public int units() { return units; }
     public long bytes() { return data.length*(common==null?6L:7L); }
+    boolean sameEncoding(ExactPage other) {
+        return id==other.id && group==other.group && units==other.units && bounds.equals(other.bounds)
+                && java.util.Arrays.equals(data,other.data) && java.util.Arrays.equals(extra,other.extra)
+                && java.util.Arrays.equals(common,other.common);
+    }
+
     public static int light(int ao,int corner) { return 255-((ao>>(2*corner))&3)*39; }
 
     // Several adjacent cells often share a corner. Bind it once per page,

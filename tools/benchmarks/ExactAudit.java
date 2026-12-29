@@ -109,13 +109,34 @@ public final class ExactAudit {
             throw new AssertionError("Does not match the independent face census");
     }
 
+    private static ExactPages measure(StormRig rig,boolean reference) {
+        var timer=java.lang.management.ManagementFactory.getThreadMXBean();
+        boolean supported=timer.isCurrentThreadCpuTimeSupported() && timer.isThreadCpuTimeEnabled();
+        long cpu=supported?timer.getCurrentThreadCpuTime():0;
+        long start=System.nanoTime();
+        var index=reference?ExactPages.build(rig,0):ExactPages.build(rig);
+        double elapsed=(System.nanoTime()-start)*1e-6;
+        double core=supported?(timer.getCurrentThreadCpuTime()-cpu)*1e-6:Double.NaN;
+        System.out.printf("EXACT pages=%d units=%d faces=%d bytes=%d elapsedMs=%.1f coreMs=%.1f reference=%b%n",
+                index.pages().size(),index.units(),index.faces(),index.bytes(),elapsed,core,reference);
+        return index;
+    }
+
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         var rig=new StormRig(StormDesign.from(Path.of(args[0])));
-        long start=System.nanoTime();
-        var index=ExactPages.build(rig);
-        System.out.printf("EXACT pages=%d units=%d faces=%d bytes=%d elapsedMs=%.1f%n",
-                index.pages().size(),index.units(),index.faces(),index.bytes(),(System.nanoTime()-start)*1e-6);
+        boolean reverse=args.length>1 && args[1].equals("--reference-first");
+        var first=measure(rig,reverse);
+        var second=measure(rig,!reverse);
+        var index=reverse?second:first;
+        var full=reverse?first:second;
+        // Compare the encoded owner, material, AO, seam codes, dimensions and order.
+        if (index.sealed==0 || full.sealed!=0 || index.pages().size()!=full.pages().size())
+            throw new AssertionError("Interior elimination changed the page count or was not exercised");
+        for (int i=0;i<full.pages().size();i++)
+            if (!index.pages().get(i).sameEncoding(full.pages().get(i)))
+                throw new AssertionError("Changed encoding of page "+i);
+        System.out.printf("EXACT_SEALED skipped=%d identical=%d%n",index.sealed,full.pages().size());
         new ExactAudit(rig).run(index);
     }
 }

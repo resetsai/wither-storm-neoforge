@@ -17,12 +17,14 @@ public final class ExactPages {
     private final List<ExactPage> pages;
     private final int faces,units;
     private final long bytes;
+    final int sealed;
 
     public List<ExactPage> pages() { return pages; }
     public int faces() { return faces; }
     public int units() { return units; }
     public long bytes() { return bytes; }
     private ExactPages(Builder builder) {
+        sealed=builder.sealed;
         pages=List.copyOf(builder.finished);
         faces=pages.stream().mapToInt(ExactPage::faces).reduce(0,Math::addExact);
         units=pages.stream().mapToInt(ExactPage::units).reduce(0,Math::addExact);
@@ -30,22 +32,49 @@ public final class ExactPages {
     }
 
     public static ExactPages build(StormRig rig) {
+        return build(rig,1_048_576); // At most 4 MiB of transient counters.
+    }
+
+    static ExactPages build(StormRig rig,int counterBudget) {
         var builder=new Builder(rig);
         var b=builder.volume.bounds();
         int X=(b.x0()>>6),Y=b.y0()>>6,Z=b.z0()>>6;
         int nx=((b.x1()-1)>>6)-X+1,ny=((b.y1()-1)>>6)-Y+1;
         var touched=new BitSet();
+        int nz=((b.z1()-1)>>6)-Z+1;
+        // Count the intersections of opaque source boxes with each 64³ page
+        // plus its one-cell halo. SvolIndex rejects overlapping sources, so a
+        // full 66³ count proves there cannot be a visible face. Stay sparse on
+        // very large bounding volumes; skipping this optimization is harmless.
+        int[] full=(long)nx*ny*nz<=counterBudget?new int[nx*ny*nz]:null;
         builder.volume.forEach((x,y,z,u,v,w,s,g)->{
             for (int k=z>>6;k<=(w-1)>>6;k++) for (int j=y>>6;j<=(v-1)>>6;j++) {
                 int base=((k-Z)*ny+(j-Y))*nx-X;
                 touched.set(base+(x>>6),base+((u-1)>>6)+1);
             }
+            if (full==null || builder.glass[s]) return;
+            for (int k=Math.max(Z,(z-1)>>6);k<=Math.min(w>>6,Z+nz-1);k++) {
+                int dz=overlap(z,w,k);
+                for (int j=Math.max(Y,(y-1)>>6);j<=Math.min(v>>6,Y+ny-1);j++) {
+                    int base=((k-Z)*ny+(j-Y))*nx-X,area=dz*overlap(y,v,j);
+                    for (int i=Math.max(X,(x-1)>>6);i<=Math.min(u>>6,X+nx-1);i++)
+                        full[base+i]+=area*overlap(x,u,i);
+                }
+            }
         });
         for (int p=touched.nextSetBit(0);p>=0;p=touched.nextSetBit(p+1)) {
             if (Thread.currentThread().isInterrupted()) throw new CancellationException();
+            if (full!=null && full[p]==ROW*SLICE) {
+                builder.sealed++;
+                continue;
+            }
             builder.page((X+p%nx)*64,(Y+p/nx%ny)*64,(Z+p/(nx*ny))*64);
         }
         return new ExactPages(builder);
+    }
+
+    private static int overlap(int start,int end,int page) {
+        return Math.min(end,page*SIZE+SIZE+1)-Math.max(start,page*SIZE-1);
     }
 
     private static final class Builder implements StormVolume.BoxConsumer {
@@ -57,7 +86,7 @@ public final class ExactPages {
         final short[] grid=new short[SLICE*ROW];
         final int[] quads=new int[6<<BITS],order=new int[6<<BITS];
         final Array[] groups;
-        int x0,y0,z0,count,owners;
+        int x0,y0,z0,count,owners,sealed;
         Builder(StormRig rig) {
             this.rig=rig;
             volume=rig.design().volume();
