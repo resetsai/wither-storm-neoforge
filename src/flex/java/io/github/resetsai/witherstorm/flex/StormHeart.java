@@ -15,6 +15,7 @@ final class StormHeart {
     static final int MAX_VERTICES=4*(STOPS.length-1)*SIDES*WIDTH.length;
     private final int[] rgba=new int[2*SIDES];
     private final float[] depth=new float[SIDES];
+    private final float[] wall=new float[SIDES];
     private final Vector3f[] rings=new Vector3f[SIDES*2];
     private final float[] x=new float[SIDES],y=new float[SIDES];
     StormHeart() {
@@ -38,10 +39,17 @@ final class StormHeart {
         return WIDTH[layer]*(.692f+.296f*smooth((WIDTH[layer]-1.05f)/5.5f));
     }
 
+    // Keep the same through-transmission across a matched pair of surfaces.
+    // With an opaque depth sample in between, only the nearer one contributes.
+    // Signed bias is negative on the near wall and positive on the far wall.
+    static float opacity(float a,float bias) {
+        if (bias<=0) return a*(1+bias);
+        return a+a*bias*(1-a)/(1-a*(1-bias));
+    }
+
     void draw(StormLightShape beam,Matrix4fc project,float length,StormLightRings.Sink writer) {
-        // Only a paid 1:1 close contact can reveal partially collected material.
-        // Suppress the *axial* glare locally. The outer volume and rails still
-        // illuminate it; a locked-on target or an obstruction alone grants nothing.
+        // A paid 1:1 contact has its own axial fade near collected material.
+        // Do not combine it with the view-dependent split for ordinary cores.
         float relief=beam.contact() && beam.aperture()==beam.mouth().radii[0]
                 ? smooth((180f-beam.length())/32f):0f;
         var m=beam.modelView();
@@ -53,6 +61,12 @@ final class StormHeart {
         float slope=.0028f;
         float here=start+slope*Math.clamp(along,0f,length);
         float radius=(float)Math.hypot(p,q);
+        // Full-size, near view only. Keep the survey silhouette, reduced-scale
+        // previews and the independently tested paid-contact fade unchanged.
+        float dz=along-Math.clamp(along,0f,beam.length());
+        float range2=radius*radius+dz*dz;
+        float balance=!beam.contact() && beam.aperture()==beam.mouth().radii[0]
+                ?.91f*(1-smooth((range2-96*96)/(256*256-96*96))):0;
         float strength=smooth((beam.power()-.10f)*1.95f);
         if (strength<=.001f) return;
         for (int layer=0;layer<WIDTH.length;layer++) {
@@ -64,11 +78,16 @@ final class StormHeart {
             // The optical chord vanishes at tangency. Sampling that factor
             // around each shell suppresses visible concentric steps.
             double station=ratio*here;
+            float outside=balance*smooth((radius/(float)station-1f)*2);
+            // For a cone, the sign of (surface - camera) dot normal is
+            // independent of the axial stop. Compute the facing once per rail.
+            double tangent=ratio*(start+slope*along);
             for (int i=0;i<SIDES;i++) {
                 double d=p*x[i]+q*y[i];
                 double length2=p*p+q*q+station*(station+2*d);
                 float factor=(float)Math.min(1,Math.abs(d+station)/Math.sqrt(Math.max(length2,1.e-6)));
                 depth[i]=factor*(.44f+.56f*factor);
+                wall[i]=Math.copySign(outside*smooth(factor*2.5f),(float)(d+tangent));
             }
             int first=0,second=SIDES;
             for (float t:STOPS) {
@@ -83,7 +102,10 @@ final class StormHeart {
                     float stop=ends==null?z:Math.min(z,length*ends[layer*SIDES+i]);
                     float gate=relief>0 ? Math.fma(relief,
                             Math.max(.012f,smooth((Math.abs(stop-beam.length())-10f)/24f))-1,1):1;
-                    rgba[first+i]=TINT[layer]|Math.clamp(Math.round(255*intensity*depth[i]*gate),0,255)<<24;
+                    // Retain the old rounding order on unsplit surfaces.
+                    float alpha=wall[i]==0 ? 255*intensity*depth[i]*gate
+                            :255*opacity(intensity*depth[i]*gate,wall[i]);
+                    rgba[first+i]=TINT[layer]|Math.clamp(Math.round(alpha),0,255)<<24;
                     float rr=stop==z?r:ratio*(start+stop*slope);
                     var v=rings[first+i].set(x[i]*rr,y[i]*rr,stop);
                     StormDepth.project(project,m.transformPosition(v));

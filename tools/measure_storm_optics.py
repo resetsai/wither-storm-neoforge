@@ -54,13 +54,37 @@ def wall(dark, lit):
         print(f"WALL offset={distance} pixel={u},{v} deltaRGB={delta}")
 
 
+def actor(old, candidate, restored):
+    # 1:1 pull, adult husk on the middle axis, frozen at age 77.
+    # An exact return to the first frame is required to rule out a moving camera.
+    a, b, c = (capture(path) for path in (old, candidate, restored))
+    if a.tobytes() != c.tobytes():
+        raise ValueError("Old-renderer control moved during the comparison")
+    def fmt(rgb):
+        return ",".join(f"{v:.1f}" for v in rgb)
+
+    for area, box in (("husk", (572, 358, 582, 413)), ("clear_core", (603, 371, 623, 386)),
+                      ("field", (723, 384, 743, 414))):
+        before, after = (ImageStat.Stat(frame.crop(box)).mean for frame in (a, b))
+        change = max(abs(j-i) for i, j in zip(before, after))
+        print(f"CORE area={area} before={fmt(before)} after={fmt(after)} maxDiff={change:.3f}")
+        if area == "husk":
+            if min(i-j for i, j in zip(before, after)) < 80:
+                raise ValueError("Opacity change did not reveal the actor at this recorded pixel")
+        elif change > 2:
+            raise ValueError(f"Unoccluded {area} changed in this view")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--field", type=Path, nargs=3, metavar=("BROAD", "SPINE", "CANDIDATE"))
     modes.add_argument("--wall", type=Path, nargs=2, metavar=("OFF", "ON"))
+    modes.add_argument("--actor", type=Path, nargs=3, metavar=("OLD", "CANDIDATE", "RESTORED"))
     opt = parser.parse_args()
     if opt.field:
         field(*opt.field)
+    elif opt.actor:
+        actor(*opt.actor)
     else:
         wall(*opt.wall)

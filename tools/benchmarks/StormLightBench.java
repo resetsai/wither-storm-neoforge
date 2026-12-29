@@ -65,7 +65,57 @@ public final class StormLightBench {
 
     private static double startError,endError;
     private static int checked,off;
+    private static void transmission(StormRig rig) {
+        double worst=0;
+        for (int i=0;i<=255;i++) for (int j=0;j<=91;j++) {
+            float a=i/255f,bias=j/100f;
+            float near=StormHeart.opacity(a,-bias),far=StormHeart.opacity(a,bias);
+            require(near>=0 && near<=a && a<=far && far<=1,"Invalid near/far optical split");
+            worst=Math.max(worst,Math.abs((1-near)*(1-far)-(1-a)*(1-a)));
+        }
+        require(worst<2.e-7,"Total through-light changed");
+        var frame=rig.frame(sample(91,new Cue(Beat.PULL,0,1,1,-7,-1,125)));
+        var heart=new StormHeart();
+        var beam=StormLightShape.sample(frame,1,4200,false,1,new Matrix4f(),0,0,0,true);
+        double total=-1;
+        for (int distance:new int[]{350,60,-60}) {
+            beam.modelView().identity().translate(distance,0,-110);
+            var points=new java.util.TreeMap<Float,Integer>();
+            heart.draw(beam,new Matrix4f(),4200,(x,y,z,rgba)->{
+                if (Math.abs(z-28.6f)<.001f && Math.abs(y)<.001f) points.put(x,rgba>>>24);
+            });
+            require(points.size()==2*StormHeart.SHELLS,"Missing ring or duplicated optical sample");
+            double near=1,far=1;
+            for (var e:points.entrySet()) {
+                double transmission=1-e.getValue()/255.;
+                if (Math.abs(e.getKey())<Math.abs(distance)) near*=transmission;
+                else far*=transmission;
+            }
+            if (distance==350) {
+                total=near*far;
+                require(Math.abs(near-far)<1.e-8 && near<.05,"Distant profile changed");
+            } else require(near>.6 && Math.abs(near*far-total)<.001,
+                    "Close actor unreadable or clear core depleted");
+            System.out.printf(Locale.ROOT,"STORM_TRANSMISSION x=%d near=%.6f through=%.7f maxPairError=%.9g%n",
+                    distance,near,near*far,worst);
+        }
+        for (boolean contact:new boolean[]{false,true}) for (int size:new int[]{1,8,32}) {
+            if (!contact && size==1) continue;
+            var other=StormLightShape.sample(frame,1,124,contact,size,new Matrix4f(),0,0,0,true);
+            other.modelView().identity().translate(60,0,-110);
+            var values=new java.util.TreeMap<Float,Integer>();
+            heart.draw(other,new Matrix4f(),4200,(x,y,z,rgba)->{
+                if (Math.abs(z-28.6f)<.001f && Math.abs(y)<.001f) values.put(x,rgba>>>24);
+            });
+            require(values.size()==2*StormHeart.SHELLS,"Incomplete contact or preview core");
+            var alphas=values.values().toArray(Integer[]::new);
+            for (int i=0;i<StormHeart.SHELLS;i++)
+                require(alphas[i].equals(alphas[alphas.length-1-i]),"Biased a paid or scaled beam");
+        }
+    }
+
     private static void narrow(StormRig rig) {
+        transmission(rig);
         var heart=new StormHeart();
         var p=new Matrix4f().perspective(.85f,1.77f,.05f,96);
         var probe=new Probe();
