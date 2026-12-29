@@ -1,0 +1,25 @@
+STORM_LEASE t=2367 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+STORM_LOCAL t=2368 all=576 holders=576 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+java.lang.IllegalStateException: Missing real walk surface
+[System] [CHAT] Missing real walk surface
+STORM_LOCAL t=2400 all=576 holders=576 full=0 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_LOCAL t=2415 all=576 holders=576 full=1 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_LOCAL t=2418 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_LEASE t=2423 cols=0 users=0 tickets=[]
+STORM_LOCAL t=2424 all=576 holders=576 full=0 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_LOCAL t=2427 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+
+FOOT_VISIT t=2333 pos=(31.737210236594137, 157.16012608953972, 366.9987949018571)
+[System] [CHAT] 请移到朝上的原稿面上方
+STORM_LOCAL t=2340 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+
+STORM_SENSE sample=1240 side=server stage=e4a48905-5304-4875-8c3d-b866c91b5f90 t=1240 revision=1218 solid=1177 hash=-1409450078 front=-1 deck=-1 lip=null
+STORM_SENSE sample=1240 side=client stage=e4a48905-5304-4875-8c3d-b866c91b5f90 t=1240 revision=1218 solid=1177 hash=-1409450078 front=-1 deck=-1 lip=null
+FOOT_BEGIN t=2394 pose=2394 mark=-949, -334, 245 pos=(31.8841033203272, 177.38234991251494, 333.3709667217115) depth=2385 item=(29.744870672499133, 177.06116944403584, 332.6621802370929)
+FOOT actor=client age=65 pose=2459 pos=(32.62195233956327, 162.63385772340845, 352.7834660962237) ground=false speedY=0.33319999363422365 mark=(34.144538621371, 161.80896721999693, 357.03550986189066) count=0 face=-
+FOOT actor=client age=66 pose=2460 pos=(32.62195233956327, 162.96705771704268, 352.7834660962237) ground=false speedY=0.24813599859094576 mark=(34.414310020985624, 162.46443443410573, 357.9746778925055) count=0 face=-
+FLEX_CORRECT v=2464 start=(32.62195233956327, 164.27996697361783, 352.7834660962237) requested=(0.0, 0.08307781780646906, 0.0)
+FLEX_CORRECT v=2464 start=(32.62195233956327, 164.27996697361783, 352.7834660962237) requested=(0.0, 0.0, 0.0)
+FOOT actor=client age=70 pose=2464 pos=(32.62195233956327, 163.3799669974597, 352.7834660962237) ground=false speedY=-0.0784000015258789 mark=(35.66057445312151, 165.4589586284857, 361.942114578355) count=0 face=-
+STORM_SENSE sample=2746 side=server stage=e4a48905-5304-4875-8c3d-b866c91b5f90 t=2746 revision=2729 solid=1183 hash=1470890050 front=-1 deck=-1 lip=null
+STORM_SENSE sample=2746 side=client stage=e4a48905-5304-4875-8c3d-b866c91b5f90 t=2746 revision=2729 solid=1183 hash=1470890050 front=-1 deck=-1 lip=null

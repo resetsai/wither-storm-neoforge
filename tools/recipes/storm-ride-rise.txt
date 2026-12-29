@@ -1,0 +1,83 @@
+origin 1000 480 160
+hud off
+fov 73
+/time set 3000
+/forceload add 1000 160
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 100
+/flex storm show 1000 480 160 1
+/flex storm bind
+wait 585
+/stormlocal start
+cam -948.5 -329 245.5 -948.5 -334 246
+wait 12
+/flex storm window touch
+wait 360
+/flex storm window ready
+/execute in witherstorm:body_v1 if block -950 1870 242 minecraft:air if block -950 1870 243 minecraft:air if block -949 1870 242 minecraft:air if block -949 1870 243 minecraft:air if block -948 1870 242 minecraft:air if block -948 1870 243 minecraft:air run clone -950 -334 242 -948 -334 243 -950 1870 242 replace move
+wait 18
+/stormsense
+wait 25
+/flex storm window leave
+wait 90
+cam -950 -217 180 -949 -334 245
+until 2170
+/flex storm idle
+until 2330
+/stormfoot visitTouch
+until 2340
+/stormfoot visit
+until 2348
+/stormfoot visit
+until 2359
+/stormfoot visit
+until 2380
+/stormfoot visit
+until 2392
+/stormfoot trench
+trace on
+wait 23
+forward on
+wait 10
+forward off
+wait 13
+jump on
+wait 3
+jump off
+wait 36
+trace off
+/flex storm window leave
+cam -950 -217 180 -949 -334 245
+/flex storm bind
+wait 75
+cam -948.5 -329 245.5 -948.5 -334 246
+wait 18
+/flex storm window touch
+wait 96
+/flex storm window ready
+/execute in witherstorm:body_v1 if block -950 -334 242 minecraft:air if block -950 -334 243 minecraft:air if block -949 -334 242 minecraft:air if block -949 -334 243 minecraft:air if block -948 -334 242 minecraft:air if block -948 -334 243 minecraft:air run clone -950 1870 242 -948 1870 243 -950 -334 242 replace move
+wait 12
+/stormsense
+cam -948.5 -329 245.5 -948.5 -334 245.5
+/clear @s
+/item replace entity @s weapon.mainhand with minecraft:chest
+wait 16
+use
+wait 12
+/stormnative status
+/clear @s minecraft:chest
+fov 43
+cam -946.45 -330.84 242.65 -948.5 -332.48 245.5
+wait 27
+shot ArmCell
+use
+wait 8
+/stormnative status
+close
+wait 12
+/flex storm window leave
+wait 75
+/flex storm stop
+/forceload remove 1000 160
+/stormlocal stop
+quit
