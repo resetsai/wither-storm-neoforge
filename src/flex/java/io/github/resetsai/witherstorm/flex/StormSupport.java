@@ -297,18 +297,26 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
      * move beyond four past nominal, including the repeated-clock case. */
     static StormSupport nextFromSole(Iterable<StormSupport> poses,StormSupport old,StormSupport wanted,
                                     StormSupport newest,long local,long heldAt) {
-        // Client level time can repeat across two EntityTick events.
-        // The sole already lies exactly on that nominal pose. Only for a
-        // complete four-step receipt would reusing it send an already
-        // expired walk. Replay the existing bounded carry once instead.
+        // The nominal clock can equal the exact sole reached on the
+        // preceding logic step, even when level time itself repeated.
+        // Four newer poses would expire a walk on the unchanged sole.
+        // First verify the actual footprint's own time, then every leg.
         if (old!=null && wanted==old && newest!=null && old.mode==StormPacket.Mode.LIVE
-                && old.cells.site!=null && old.cells.parts.isEmpty() && heldAt==local
+                && old.cells.site!=null && old.cells.parts.isEmpty() && (heldAt==local || heldAt==local-1)
                 && old.tick==local && newest.tick-local==4) {
-            boolean seen=false;
+            long expected=heldAt;
+            StormSupport third=null;
             for (var pose:poses) {
-                if (pose==old) seen=true;
-                if (seen && pose==newest)
-                    return catchUp(poses,old,newest,newest) ? newest : wanted;
+                if (pose.tick<heldAt) continue;
+                if (pose.tick!=expected++ || !pose.sameStream(old)
+                        || pose.tick==local && pose!=old) return wanted;
+                if (pose.tick==local+3) third=pose;
+                if (pose==newest) {
+                    if (catchUp(poses,old,newest,newest)) return newest;
+                    // Do not cross the nine-block threshold. Retain the
+                    // fourth confirmed step for the next logic update.
+                    return third!=null && confirmedStep(poses,old,old,third)==third ? third : wanted;
+                }
             }
             return wanted;
         }

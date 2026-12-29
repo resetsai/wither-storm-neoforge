@@ -1242,4 +1242,62 @@ public final class StormJoinTests {
                 "Used a stale, unheld, replaced or overlong repeat");
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void twoInputsNearRelease(GameTestHelper h) {
+        // Trial 21. Both inputs are emitted before the release. Updating
+        // only when the nominal clock is ahead of the actual sole is late.
+        var rig=StormAssets.load().join();
+        var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-944,-334,240));
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"BeforeRelease"));
+        var start=new Vec3(61.59738021421811,198.18684275454876,389.8719384139461);
+        var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
+        var history=new StormFloor.History(h.getLevel());
+        var poses=new java.util.ArrayList<StormSupport>();
+        var charts=new ContactGrid<?>[7];
+        for (int i=0;i<charts.length;i++) {
+            var frame=rig.frame(StormScore.sample(2489+i,StormScore.idle()));
+            poses.add(new StormSupport(id,2489+i,2476,origin,frame,cells));
+            history.accept(poses.getLast());
+            charts[i]=history.grid;
+        }
+        var stride=new Vec3(.21556229656756187,-.04854762030615234,.005127673027288893);
+        var stale=new Vec3(1.0954012797738386,1.787051623305615,1.3225100838560593);
+        h.assertTrue(!history.matches(p,box.move(stride),stale),"Allowed t2491 at 2495");
+        var old=poses.get(1);
+        var newest=poses.get(5);
+        var arrived=poses.subList(0,6);
+        var selected=StormSupport.nextFromSole(arrived,old,old,newest,2490,2489);
+        var three=poses.get(4);
+        double d=old.center().distanceTo(newest.center());
+        LogUtils.getLogger().info("PATCH_EDGE t=2490 received=2494 chosen={} third={} fourth={}",
+                selected.tick(),old.center().distanceTo(three.center()),d);
+        h.assertTrue(d>9 && selected==three && old.center().distanceToSqr(three.center())<=81,
+                "Missed the intermediate pose inside nine blocks");
+        var next=StormSupport.nextFromSole(arrived,three,poses.get(2),newest,2491,2490);
+        h.assertTrue(next==newest,"Did not use the remaining confirmed leg");
+        for (int i=0;i<6;i++) {
+            var fewer=new java.util.ArrayList<>(arrived);
+            fewer.remove(i);
+            h.assertTrue(StormSupport.nextFromSole(fewer,old,old,newest,2490,2489)==old,
+                    "Lost one of the six required samples");
+        }
+        var input=new Vec3(stride.x,-.08,stride.z);
+        for (int i=4;i<=5;i++) {
+            var step=history.travel(p,charts[i==4?1:4],box,charts[i]);
+            h.assertTrue(step!=null,"No verified displacement before release");
+            var delta=step.add(new SurfaceMotion(charts[i]).collide(box.move(step),input,.08,true));
+            h.assertTrue(history.matches(p,box,delta) && !history.matches(p,box,delta.add(0,.001,0)),
+                    "Failed to replay the walking input on t"+(2489+i));
+            box=box.move(delta);
+        }
+        var release=history.travel(p,charts[5],box,charts[6]);
+        h.assertTrue(release!=null && release.y>0 && history.matches(p,box,release),
+                "Lost the first input-free rise");
+        LogUtils.getLogger().info("PATCH_EDGE release=2495 carry={}",release);
+        h.succeed();
+    }
 }
