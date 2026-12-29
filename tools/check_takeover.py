@@ -20,6 +20,8 @@ DECISIONS = [
     "0009-local-damage.md",
     "0010-pack-lighting.md",
     "0011-storm-protection.md",
+    "0012-sparse-wound-ledger.md",
+    "0013-unattended-intake.md",
 ]
 
 WOUND_REASONS = [
