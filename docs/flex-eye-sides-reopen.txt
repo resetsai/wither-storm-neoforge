@@ -1,0 +1,91 @@
+origin 80 480 160
+hud off
+/tick unfreeze
+wait 110
+/flex storm status
+/execute in witherstorm:body_v1 unless loaded -329 -239 926 unless loaded 329 -293 941 run say BOTH_REOPEN_COLD
+lens -40 -320 3160 0 -320 840
+fov 42
+wait 24
+shot SideReopen
+/flex storm draft 2 429 174 1210
+/execute in witherstorm:body_v1 run forceload add -332 926 -315 938
+/execute in witherstorm:body_v1 run forceload add 329 941 347 949
+wait 250
+/flex storm bind
+wait 20
+/tick freeze
+wait 20
+lens -340 -232 998 -331 -239 933
+fov 52
+wait 15
+shot SideWestDark
+/execute in witherstorm:body_v1 if block -329 -239 926 minecraft:air run say EYE_West_HOLE
+/execute in witherstorm:body_v1 if block -332 -239 934 minecraft:air run setblock -332 -239 934 minecraft:pink_stained_glass
+/execute in witherstorm:body_v1 if block -331 -239 931 minecraft:air run setblock -331 -239 931 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block -331 -239 932 minecraft:air run setblock -331 -239 932 minecraft:magenta_stained_glass
+/execute in witherstorm:body_v1 if block -331 -239 933 minecraft:air run setblock -331 -239 933 minecraft:pink_stained_glass
+/execute in witherstorm:body_v1 if block -331 -239 934 minecraft:air run setblock -331 -239 934 minecraft:pink_stained_glass
+/execute in witherstorm:body_v1 if block -330 -239 928 minecraft:air run setblock -330 -239 928 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block -330 -239 929 minecraft:air run setblock -330 -239 929 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block -330 -239 930 minecraft:air run setblock -330 -239 930 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block -330 -239 931 minecraft:air run setblock -330 -239 931 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block -329 -239 927 minecraft:air run setblock -329 -239 927 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block -329 -239 928 minecraft:air run setblock -329 -239 928 minecraft:pearlescent_froglight[axis=z]
+/tick step 6
+wait 20
+shot SideWestCover
+/execute in witherstorm:body_v1 if block -329 -239 926 minecraft:air run setblock -329 -239 926 minecraft:pearlescent_froglight[axis=z]
+/tick step 7
+wait 20
+shot SideWestBright
+/execute in witherstorm:body_v1 if block -315 -235 938 minecraft:air run setblock -315 -235 938 minecraft:magenta_concrete
+/tick step 9
+wait 25
+shot SideWestFullRepair
+lens 360 -289 1008 331 -293 948
+fov 52
+wait 15
+shot SideEastDark
+/execute in witherstorm:body_v1 if block 329 -293 941 minecraft:air run say EYE_East_HOLE
+/execute in witherstorm:body_v1 if block 330 -293 941 minecraft:air run setblock 330 -293 941 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block 330 -293 942 minecraft:air run setblock 330 -293 942 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block 330 -293 943 minecraft:air run setblock 330 -293 943 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block 330 -293 944 minecraft:air run setblock 330 -293 944 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block 330 -293 945 minecraft:air run setblock 330 -293 945 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block 331 -293 945 minecraft:air run setblock 331 -293 945 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block 331 -293 946 minecraft:air run setblock 331 -293 946 minecraft:pearlescent_froglight[axis=z]
+/execute in witherstorm:body_v1 if block 331 -293 947 minecraft:air run setblock 331 -293 947 minecraft:magenta_stained_glass
+/execute in witherstorm:body_v1 if block 331 -293 948 minecraft:air run setblock 331 -293 948 minecraft:pink_stained_glass
+/execute in witherstorm:body_v1 if block 331 -293 949 minecraft:air run setblock 331 -293 949 minecraft:pink_stained_glass
+/execute in witherstorm:body_v1 if block 332 -293 949 minecraft:air run setblock 332 -293 949 minecraft:pink_stained_glass
+/tick step 6
+wait 20
+shot SideEastCover
+/execute in witherstorm:body_v1 if block 329 -293 941 minecraft:air run setblock 329 -293 941 minecraft:pearlescent_froglight[axis=z]
+/tick step 7
+wait 20
+shot SideEastBright
+/execute in witherstorm:body_v1 if block 347 -296 944 minecraft:air run setblock 347 -296 944 minecraft:magenta_concrete
+/tick step 9
+wait 25
+shot SideEastFullRepair
+/flex storm idle
+/tick step 65
+wait 125
+/flex storm draft 2 429 174 1210
+/tick step 79
+wait 136
+lens -40 -320 3160 0 -320 840
+fov 42
+wait 22
+shot SideAll
+/flex storm release
+/tick step 8
+wait 24
+/execute in witherstorm:body_v1 run forceload remove -332 926 -315 938
+/execute in witherstorm:body_v1 run forceload remove 329 941 347 949
+/flex storm stop
+/tick unfreeze
+wait 24
+quit

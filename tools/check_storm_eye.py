@@ -17,9 +17,9 @@ def verify(first, reopened, stock=None):
         require("[Dev] " + event in reopened, event)
 
     def optics(log):
-        states = list(records(log, "STORM_EYE"))
+        states = [s for s in records(log, "STORM_EYE") if s.get("head", "1") == "1"]
         sequence = [(int(s["absent"]), int(s["area"]), int(s["trip"])) for s in states]
-        seen = list(records(log, "STORM_EYE_VIEW"))
+        seen = [s for s in records(log, "STORM_EYE_VIEW") if s.get("head", "1") == "1"]
         views = [(int(s["area"]), int(s["trip"])) for s in seen]
         for s in states + seen:
             require((s["active"] == "true") == (int(s["trip"]) == 0), "wrong latch state")
@@ -41,7 +41,8 @@ def verify(first, reopened, stock=None):
     require(len(set((m["id"], m["t"]) for m in moves)) == len(moves), "repeated impulse")
     ends = list(records(first, "STORM_DRAFT_END"))
     require(len(ends)==1 and int(ends[0]["applications"])==len(moves), "wrong cancellation count")
-    require(not re.findall("op=draft ", reopened[:reopened.index("trip=0 active=true")]), "unauthorized restart")
+    first_clear = re.search(r"STORM_EYE_VIEW revision=\d+ area=24 trip=0 active=true", reopened)
+    require(first_clear and "op=draft " not in reopened[:first_clear.start()], "unauthorized restart")
 
     def pulls(tag):
         samples = actors[tag]
