@@ -81,7 +81,7 @@ final class StormNativeAction {
         int i=0;
         for(var e:old.parts.entrySet()) entries[i++]=StormFixtures.encode(e.getKey(),e.getValue().state(),old.grid);
         entries[i]=StormFixtures.encode(at,block(),old.grid);
-        var expanded=StormFixtures.read(old.base,entries);
+        var expanded=StormFixtures.read(old.base,entries,old.site);
         require(expanded!=null,"放置格的运动分组不明确");
         var next=new StormSupport(s.id(),s.tick(),s.revision(),s.origin(),s.frame(),expanded,s.epoch(),s.mode());
         var cells=StormFloor.material(next);

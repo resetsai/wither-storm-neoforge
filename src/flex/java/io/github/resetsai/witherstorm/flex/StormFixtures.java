@@ -65,6 +65,13 @@ final class StormFixtures implements BlockGetter {
 
     /** A face-connected component needs one unambiguous original owner on both endpoints. */
     static StormFixtures read(StormEditsWindow base,long[] encoded) {
+        return read(base,encoded,null);
+    }
+
+    /** Only explicitly addressed local frames can carry the shape of an already
+     * verified storage block. The fixed legacy window still rejects all BEs. */
+    static StormFixtures read(StormEditsWindow base,long[] encoded,BlockPos site) {
+        if (site!=null && !inside(base).equals(StormSupport.area(site))) return null;
         if (encoded.length==0) return new StormFixtures(base,Map.of());
         if (encoded.length>LIMIT) return null;
         var b=inside(base);
@@ -75,6 +82,7 @@ final class StormFixtures implements BlockGetter {
             var state=Block.stateById((int)(entry>>>LOCAL));
             int x=b.x0()+(value&31),y=b.y0()+(value>>5&31),z=b.z0()+(value>>10);
             if (!b.contains(x,y,z) || base.volume().stateAt(x,y,z)!=0 || !supported(state)
+                    || site==null && state.hasBlockEntity()
                     || Block.getId(state)!=(int)(entry>>>LOCAL)
                     || additions.put(new BlockPos(x,y,z),state)!=null) return null;
         }

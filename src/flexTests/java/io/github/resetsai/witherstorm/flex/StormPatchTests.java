@@ -21,6 +21,27 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class StormPatchTests {
     private static final BlockPos MARK=new BlockPos(-949,-334,245);
 
+    @GameTest(template="joint")
+    public static void boundedColumns(GameTestHelper h) {
+        int single=0,pairs=0,four=0;
+        for(int x=-24;x< -8;x++) for(int z=-8;z<8;z++) {
+            var site=new BlockPos(x,-334,z);
+            var expected=new java.util.HashSet<net.minecraft.world.level.ChunkPos>();
+            for(int i=-7;i<=7;i++) for(int j=-7;j<=7;j++)
+                expected.add(new net.minecraft.world.level.ChunkPos(site.offset(i,0,j)));
+            var columns=StormLandingLease.columns(site);
+            h.assertTrue(columns.equals(expected),"Wrong negative boundary "+site);
+            switch (columns.size()) {
+                case 1 -> single++;
+                case 2 -> pairs++;
+                case 4 -> four++;
+                default -> h.fail("Unexpected ticket count");
+            }
+        }
+        h.assertTrue(single==4 && pairs==56 && four==196,"Column distribution");
+        h.succeed();
+    }
+
     @GameTest(template="joint",timeoutTicks=300)
     public static void cyclicEntityAdmission(GameTestHelper h) {
         var visitors=new StormWorkset.Visitors();
@@ -180,6 +201,27 @@ public final class StormPatchTests {
             world.setBlock(head,Blocks.AIR.defaultBlockState(),18);
             work.update(stage,rig.rest());
             h.assertTrue(!work.attachmentsIn(reach),"Stale machine footprint");
+            work.invalidate(head);
+            world.setBlock(head,Blocks.BARREL.defaultBlockState(),18);
+            work.update(stage,rig.rest());
+            var patch=work.get(a).accepted;
+            h.assertTrue(patch.realState(head).is(Blocks.BARREL) && patch.group(head)==2
+                    && patch.cells().getBlockEntity(head)==null && world.getBlockEntity(head)!=null,
+                    "Server lost native storage or published an inventory");
+            var eye=Vec3.atCenterOf(head).add(0,3,0);
+            var hit=StormNativeAim.geometry(patch,eye,Vec3.atCenterOf(a));
+            h.assertTrue(hit!=null && hit.pos().equals(head) && hit.face()==net.minecraft.core.Direction.UP,
+                    "Container not ahead of authored skin");
+            var press=new StormNativePress(patch.id(),patch.epoch(),patch.tick(),patch.revision(),a,
+                    head,hit.face(),0,1);
+            h.assertTrue(press.matches(patch),"Local hit");
+            work.invalidate(head);
+            world.setBlock(head,Blocks.AIR.defaultBlockState(),18);
+            work.update(stage,rig.rest());
+            var renewed=work.get(a).accepted;
+            var through=StormNativeAim.geometry(renewed,eye,Vec3.atCenterOf(a));
+            h.assertTrue(!press.matches(renewed) && through!=null && through.pos().equals(a),
+                    "Stale click or phantom storage");
             work.invalidate(a);
             world.setBlock(a,Blocks.BARREL.defaultBlockState(),18);
             work.update(stage,rig.rest());

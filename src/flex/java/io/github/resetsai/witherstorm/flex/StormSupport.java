@@ -342,7 +342,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                     if (real.hasBlockEntity() || c.getBlockEntities().containsKey(p)) {
                         // Only the shape and BlockState of a native, standalone container are sent.
                         // A storage entity never replaces an original body cell.
-                        if (!expected.isAir() || !real.is(Blocks.BARREL)) return null;
+                        if (site==null || !expected.isAir() || !real.is(Blocks.BARREL)) return null;
                         var box=c.getBlockEntity(p,LevelChunk.EntityCreationType.CHECK);
                         if (box==null || box.getClass()!=net.minecraft.world.level.block.entity.BarrelBlockEntity.class
                                 || box.getLevel()!=body || box.getBlockState()!=real || box.isRemoved()
@@ -373,7 +373,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                 long start=System.nanoTime();
                 air=verify();
                 revision=Math.max(stage.serverTime(),revision+1);
-                valid=air==null?null:StormFixtures.read(air.length==0?authored:material(base,air,halo),fixtures);
+                valid=air==null?null:StormFixtures.read(air.length==0?authored:material(base,air,halo),fixtures,site);
                 LogUtils.getLogger().info("STORM_SUPPORT_SCAN revision={} holes={} additions={} volume={} us={}",revision,
                         valid==null?-1:air.length,valid==null?-1:fixtures.length,halo.volume(),(System.nanoTime()-start)/1000);
             }
@@ -430,7 +430,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
             if (air==null) { clearClient(); return; }
             try {
                 verified=StormFixtures.read(material(new StormEdits(rig.design().volume()),air,StormPatch.halo(area(site))),
-                        packet.fixtures());
+                        packet.fixtures(),site);
             } catch (IllegalArgumentException bad) {
                 clearClient();
                 return;
