@@ -12,7 +12,7 @@
 - 玩家或开发者能观察到的变化：
 
 ## 基线
-- 开发分支：feat/flexible-volume
+- 开发分支：main
 - 起始提交：
 - 先核对：git status --short --branch；git log -5 --oneline；git remote -v
 - 必读：README.md 可玩范围；ROADMAP.md 顶部；AGENTS.md；docs/process/codex-quality-playbook.md；相关 docs/decisions/；对应实验记录

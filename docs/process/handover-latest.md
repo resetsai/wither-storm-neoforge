@@ -1,32 +1,29 @@
 # 最近一次交接
 
-- 分支：`cursor/stock-wound-repair-0caa`
-- 提交：`c43ac8f2`
-- 基线：`feat/flexible-volume` 的 `8da40f4`
-- 路线图：M6.3，Issue #3。整条验收未满足，保持空框。
+- 分支：`cursor/main-single-branch-0caa`
+- 基线：`main` 的 `649bffb`
+- 路线图：无玩法编号。本次只改开发线约定。
 
 ## 本任务
 
-在测试维度证明一块真实余料能补进已登记伤口，并且拒绝路径保持拒绝。成功后伤口被真实材料填上，仓库少一份，落格外观符合决策 004。
+从现在起只在单分支 `main` 上集成。每项工作用短命功能分支，经 PR 合入 `main`，合并后删除功能分支。把仓库里仍把 `feat/flexible-volume` 当作当前开发线的规范改到 `main`。历史记录里描述过去事实的文字保留原意。
 
 ## 已完成
 
-- 先写 `TissueStockRepairTests`，复现成功路径失败：`stockwoundrepaired` / `Leftover did not fill the registered wound once`
-- `GrowthLedger.healFromStock` 经 `WoundFront`、组织账本、玻璃衬里和同化落格；写入复查成功后才扣仓库
+- 更新工作流：指向 `main` 的 PR 触发构建与柔性 GameTest
+- 更新 `AGENTS.md`、`.cursor/rules`、`docs/process/*` 现行规范、PR 模板、README、ROADMAP、CONTRIBUTING
+- 未改 `StormTunnelTests.openTunnel`
 - 本地柔性 GameTest：`All 358 required tests passed`
-- GitHub CI：`fd8d96f9` 的 push 场次 358/358 通过；同提交 PR 场次仅 `opentunnel` 失败，日志为 `Off-axis clearance rejected`，坐标 `(64584.5, 236.5, 136.5)`。未改 `StormTunnelTests`
-- 未改决策规则，未改 `StormScars`，未恢复 `09a8e4f`
 
 ## 未验证
 
 - 真实客户端、专用服、双人
-- 完整进程重启、多主体共享物料
-- 3,000 格原体维余料修补与全身自动修补
+- GitHub 分支保护设置未改，只把建议改到 `main`
 
 ## 回退
 
-还原本分支相对 `8da40f4` 的提交即可。不要用显示缓存写方块，也不要直接恢复 `09a8e4f`。
+还原本分支相对 `649bffb` 的提交即可。
 
 ## 下一项
 
-M6.3 仍缺持续吸引后的优先修补、多处战损和原体维证据。依赖现有组织账本、物料仓和决策 003、004。不要开始未授权的全身修补重做。
+M6.3 仍缺持续吸引后的优先修补、多处战损和原体维证据。`openTunnel` 的偶发失败另开任务处理。
