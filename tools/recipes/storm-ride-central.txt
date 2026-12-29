@@ -1,0 +1,73 @@
+origin 80 720 160
+hud off
+/time set 3000
+/forceload add 80 160
+/forceload add 82 1158
+/execute in witherstorm:body_v1 run forceload add -7 986 11 1004
+cam 2.5 -578 1009 2.5 -582 998
+wait 345
+/flex storm show 80 720 160 1
+/flex storm bind
+wait 505
+/fill 80 141 1159 84 141 1165 minecraft:granite keep
+/execute in witherstorm:body_v1 run fill 1 -584 996 3 -579 998 air replace minecraft:sea_lantern
+cam 2.5 -575 1003 2.5 -579 998
+wait 50
+/stormsense
+wait 65
+feet 80.5 142.45 1162.5 180 38
+wait 24
+trace on
+forward on
+wait 39
+forward off
+wait 48
+trace off
+turn 0 42
+forward on
+wait 40
+forward off
+wait 34
+feet 82.4 142.1 1153.5 180 38
+wait 24
+trace on
+wait 16
+wait 16
+wait 17
+trace off
+/time query gametime
+cam 20 -499 982 19 -511 980
+until 4240
+/flex storm idle
+wait 50
+/stormsense
+until 4452
+/stormfoot
+trace on
+wait 20
+wait 30
+wait 34
+wait 12
+forward on
+wait 10
+forward off
+wait 12
+jump on
+wait 3
+jump off
+wait 30
+trace off
+cam 2.5 -575 1003 2.5 -579 998
+/flex storm bind
+wait 35
+/stormsense
+/execute in witherstorm:body_v1 if block 2 -582 998 minecraft:air run say RIDE_HOLE
+/execute in witherstorm:body_v1 run fill 1 -584 996 3 -579 998 minecraft:sea_lantern replace minecraft:air
+wait 45
+/stormsense
+/execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
+/forceload remove 82 1158
+/forceload remove 80 160
+wait 190
+/stormsense
+quit
