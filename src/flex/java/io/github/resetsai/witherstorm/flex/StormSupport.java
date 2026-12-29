@@ -232,6 +232,10 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         return edits.window(halo);
     }
 
+    static double obstacle(ServerLevel world,StormFrame pose,Vec3 from,Vec3 to,double radius) {
+        return source!=null && source.world==world?active.obstacle(pose,from,to,radius):StormBarrier.CLEAR;
+    }
+
     static boolean attachmentsIn(ServerLevel world,AABB region) {
         return source!=null && source.world==world && active.attachmentsIn(region);
     }
@@ -305,6 +309,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         Vec3 center;
         private AABB fixturesBounds;
         private StormSupport inspected;
+        final StormBarrier.Cover cover=new StormBarrier.Cover();
         boolean attachmentsIn(AABB region) {
             if (accepted!=inspected) {
                 fixturesBounds=accepted==null?null:accepted.attachmentBounds();

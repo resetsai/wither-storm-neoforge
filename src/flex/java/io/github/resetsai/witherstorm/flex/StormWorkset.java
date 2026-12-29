@@ -65,6 +65,12 @@ final class StormWorkset {
 
     StormSupport.Source get(BlockPos site) { return site==null?jaw:nearby.get(site); }
 
+    double obstacle(StormFrame pose,Vec3 from,Vec3 to,double radius) {
+        double t=jaw.cover.first(jaw.accepted,pose,from,to,radius);
+        for (var s:nearby.values()) t=Math.min(t,s.cover.first(s.accepted,pose,from,to,radius));
+        return t;
+    }
+
     boolean attachmentsIn(net.minecraft.world.phys.AABB region) {
         if (jaw.attachmentsIn(region)) return true;
         for (var s:nearby.values()) if (s.attachmentsIn(region)) return true;

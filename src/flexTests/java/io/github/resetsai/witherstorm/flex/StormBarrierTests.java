@@ -1,0 +1,152 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.logging.LogUtils;
+import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
+import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.BoundingBox3i;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import io.github.resetsai.witherstorm.flex.motion.StormScore;
+import io.github.resetsai.witherstorm.flex.skin.StormPatch;
+import io.github.resetsai.witherstorm.flex.volume.StormEdits;
+import java.util.ArrayList;
+import java.util.UUID;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.joml.Vector3d;
+
+@GameTestHolder("witherstorm")
+@PrefixGameTestTemplate(false)
+public final class StormBarrierTests {
+    private static final BlockPos SITE=new BlockPos(62184,242,136);
+    private static final Vec3 AXIS=new Vec3(0,0,1);
+    private static boolean beam(ServerLevel level,Vec3 p) {
+        var hit=StormRay.cast(level,p.add(0,0,-14),AXIS,28);
+        return hit.stopped() || hit.block()!=null;
+    }
+    private static StormShotSweep.Contact box(ServerLevel level,Vec3 p) {
+        return StormShotSweep.scan(level,p.add(0,0,-12),AXIS.scale(16),8,SITE);
+    }
+
+    private static boolean draft(ServerLevel level,Vec3 p) {
+        var hit=StormBeam.cast(level,p.add(0,0,-14),AXIS,28,StormAssets.load().join().rest(),1,1,new StormWindow());
+        return hit.stopped() || hit.block()!=null;
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void attachedCover(GameTestHelper h) {
+        var world=h.getLevel();
+        var rig=StormAssets.load().join();
+        var material=new StormEdits(rig.design().volume());
+        var base=material.window(StormPatch.halo(StormSupport.GRID));
+        var left=new BlockPos(2,-578,990);
+        var right=left.east(4);
+        var grid=StormFixtures.read(base,new long[]{StormFixtures.encode(left,Blocks.STONE.defaultBlockState()),
+                StormFixtures.encode(right,Blocks.GLASS.defaultBlockState())});
+        h.assertTrue(grid!=null && grid.parts.size()==2,"Invalid added wall");
+        var origin=new BlockPos(80,720,160);
+        var id=UUID.randomUUID();
+        var stage=new StormPacket(id,0,origin,1,StormPacket.Mode.BIND,0,StormScore.idle(),StormScore.idle());
+        var jaw=new StormSupport.Source(world,world,stage,rig.rest(),null);
+        jaw.accepted=new StormSupport(id,0,1,origin,rig.rest(),grid);
+        var set=new StormWorkset(jaw);
+        var p=Vec3.atCenterOf(left.offset(origin));
+        var a=p.add(0,0,-8);
+        var b=p.add(0,0,8);
+        var first=set.obstacle(null,a,b,0);
+        h.assertTrue(Math.abs(first-7.5/16)<1e-5,"Beam crossed an accepted wall");
+        h.assertTrue(set.obstacle(null,a.add(2,0,0),b.add(2,0,0),0)>1
+                && set.obstacle(null,a.add(4,0,0),b.add(4,0,0),0)<1,"Filled air between two fixtures");
+        h.assertTrue(set.obstacle(null,a.add(-8,0,0),b.add(-8,0,0),8)==0
+                && set.obstacle(null,a.add(-9,0,0),b.add(-9,0,0),8)>1,"Cube width ignored");
+        var next=rig.frame(StormScore.sample(2371,StormScore.idle()));
+        var moving=new StormSupport(id,1,1,origin,next,grid);
+        var centre=moving.corner(left,0).lerp(moving.corner(left,7),.5);
+        var c=centre.add(0,0,-8);
+        var d=centre.add(0,0,8);
+        h.assertTrue(centre.distanceTo(p)>12 && set.obstacle(next,c,d,0)<1
+                && set.obstacle(next,a,b,0)>1,"Did not use the active firing pose");
+        jaw.accepted=moving;
+        h.assertTrue(set.obstacle(null,c,d,0)<1,"Dropped the accepted obstacle");
+        jaw.accepted=new StormSupport(id,2,2,origin,next,StormFixtures.read(base,new long[0]));
+        h.assertTrue(set.obstacle(null,c,d,0)>1,"Removed wall lingered");
+        LogUtils.getLogger().info("STORM_COVER jaw={} first={} gap=clear removed=clear",centre.distanceTo(p),first);
+        h.succeed();
+    }
+
+    private static void lane(GameTestHelper h,ServerLevel w,Vec3 at) {
+        h.assertTrue(draft(w,at) && beam(w,at) && box(w,at)==StormShotSweep.UNKNOWN,"Crossed a moving wall");
+        h.assertTrue(!draft(w,at.add(2,0,0)) && !beam(w,at.add(2,0,0)) && box(w,at.add(7.8,0,0))==StormShotSweep.UNKNOWN,
+                "Cube edge missed despite a clear central ray");
+        h.assertTrue(box(w,at.add(10,0,0))==StormShotSweep.CLEAR,"Unrelated wall stopped the cube");
+        var far=at.add(-4,.1,-15);
+        var diagonal=new Vec3(20,0,20);
+        var ray=StormRay.cast(w,far,diagonal.normalize(),diagonal.length());
+        h.assertTrue(!ray.stopped() && ray.block()==null,"Unrelated wall stopped the beam");
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void movingCover(GameTestHelper h) {
+        var world=h.getLevel();
+        h.assertTrue(world.getServer() instanceof GameTestServer,"GT only");
+        var forced=new ArrayList<ChunkPos>();
+        var home=new ChunkPos(SITE);
+        for (int x=-2;x<=2;x++) for (int z=-2;z<=1;z++) {
+            var pos=new ChunkPos(home.x+x,home.z+z);
+            if (world.setChunkForced(pos.x,pos.z,true)) forced.add(pos);
+        }
+        Runnable release=()->{for (var c:forced) world.setChunkForced(c.x,c.z,false);};
+        h.runAfterDelay(25,()->{
+            var at=Vec3.atCenterOf(SITE);
+            var ahead=SITE.north(3);
+            boolean pending=false;
+            try {
+                h.assertTrue(TendrilTrace.loaded(world,SITE),"Unready lane");
+                h.assertTrue(world.isEmptyBlock(SITE) && world.isEmptyBlock(ahead) && !beam(world,at) && box(world,at)==StormShotSweep.CLEAR,
+                        "Not empty");
+                world.setBlockAndUpdate(SITE,Blocks.STONE.defaultBlockState());
+                var cells=new ArrayList<>(List.of(SITE));
+                var rigid=SubLevelAssemblyHelper.assembleBlocks(world,SITE,cells,BoundingBox3i.from(cells));
+                Runnable remove=()->SubLevelContainer.getContainer(world).removeSubLevel(rigid,SubLevelRemovalReason.REMOVED);
+                try {
+                    var original=rigid.getPlot().getCenterBlock();
+                    lane(h,world,at);
+                    world.setBlockAndUpdate(ahead,Blocks.GRANITE.defaultBlockState());
+                    var first=box(world,at);
+                    h.assertTrue(first.hit() instanceof net.minecraft.world.phys.BlockHitResult hit
+                            && hit.getBlockPos().equals(ahead),"Later obstruction displaced the first hit");
+                    world.setBlockAndUpdate(ahead,Blocks.AIR.defaultBlockState());
+                    RigidBodyHandle.of(rigid).addLinearAndAngularVelocity(new Vector3d(12,1,0),new Vector3d(0,.4,0));
+                    h.runAfterDelay(8,()->{
+                        try {
+                            var moved=rigid.logicalPose().transformPosition(Vec3.atCenterOf(original));
+                            h.assertTrue(moved.distanceTo(at)>2 && !beam(world,at),"Wall did not leave its lane");
+                            lane(h,world,moved);
+                            LogUtils.getLogger().info("STORM_COVER delta={} initial=blocked moved=blocked vacated=clear",
+                                    moved.distanceTo(at));
+                        } finally {
+                            remove.run();
+                            release.run();
+                        }
+                        h.succeed();
+                    });
+                    pending=true;
+                } finally { if (!pending) remove.run(); }
+            } finally {
+                if (!pending) {
+                    if (world.getBlockState(ahead).is(Blocks.GRANITE)) world.removeBlock(ahead,false);
+                    release.run();
+                }
+            }
+        });
+    }
+}

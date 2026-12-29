@@ -67,7 +67,7 @@ final class StormBeam {
 
     static StormRay cast(ServerLevel world,Vec3 source,Vec3 direction,double length,
                                  StormFrame frame,int head,int divisor,StormWindow window) {
-        var ray=StormRay.cast(world,source,direction,length);
+        var ray=StormRay.cast(world,source,direction,length,frame);
         // The emitter is exactly on the outside of its glass. Exclude only the
         // originating plane from the closed-segment test, in source block units.
         double epsilon=1.e-4;

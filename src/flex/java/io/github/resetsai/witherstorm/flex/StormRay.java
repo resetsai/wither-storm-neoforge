@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
@@ -12,10 +13,22 @@ record StormRay(double length,BlockPos block,boolean stopped) {
     static final StormRay CLOSED=new StormRay(0,null,true);
 
     static StormRay cast(ServerLevel world,Vec3 from,Vec3 direction,double reach) {
+        return cast(world,from,direction,reach,null);
+    }
+
+    static StormRay cast(ServerLevel world,Vec3 from,Vec3 direction,double reach,StormFrame pose) {
         if (!(reach>0 && reach<=MAX) || !FlowPath.valid(from)
                 || !(Math.abs(direction.lengthSqr()-1)<1.e-6)) return CLOSED;
         Vec3 end=from.add(direction.scale(reach));
-        if (!FlowPath.valid(end) || TendrilTrace.occupied(world,new AABB(from,end).inflate(EPS))) return CLOSED;
+        if (!FlowPath.valid(end)) return CLOSED;
+        double t=StormBarrier.first(world,pose,from,end,0);
+        if (!(t>0)) return CLOSED;
+        double stop=reach*Math.min(1,t);
+        var result=terrain(world,from,direction,stop);
+        return t<=1 && result.length()+EPS>=stop?new StormRay(stop,null,true):result;
+    }
+
+    private static StormRay terrain(ServerLevel world,Vec3 from,Vec3 direction,double reach) {
         int low=world.getMinBuildHeight(), high=world.getMaxBuildHeight();
         double begin=0,finish=reach;
         // Outside the vanilla build interval the level cannot contain ordinary blocks.

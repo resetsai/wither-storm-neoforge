@@ -64,7 +64,7 @@ final class StormShotSweep {
         }
         int lo=Math.max(level.getMinBuildHeight(),Mth.floor(span.minY)-1);
         int hi=Math.min(level.getMaxBuildHeight()-1,Mth.floor(span.maxY)+1);
-        if (lo>hi) return test.first;
+        if (lo>hi) return test.finish(level);
         int x0=Mth.floor(span.minX)-1,x1=Mth.floor(span.maxX)+1;
         int z0=Mth.floor(span.minZ)-1,z1=Mth.floor(span.maxZ)+1;
         // The entire span is known to be loaded. Empty sections need no voxel
@@ -87,7 +87,14 @@ final class StormShotSweep {
                         }
             }
         }
-        return test.first;
+        return test.finish(level);
+    }
+
+    private Contact finish(ServerLevel world) {
+        // Do not cancel a real first hit because of an obstacle *behind* it.
+        // Uncertain or occupied projected intervals never pay for an impact.
+        var stop=from.add(step.scale(first.fraction));
+        return StormBarrier.first(world,null,from,stop,radius)<=1?UNKNOWN:first;
     }
 
     private boolean cell(ServerLevel level,BlockPos pos,BlockState state) {
