@@ -1,6 +1,6 @@
 # 由到口实物或仓库余料修补已登记伤口
 
-适用于 `-Pflex` 的服务端接入，依赖同化身份、光束拆取和结构物料仓。工坊夹具上已证明：一块真实余料能补进已登记伤口；两块余料能依次补上两处已登记伤口。每成功一块仓库少一份，落格外观符合决策 004。承重断开后，未连根的远端伤口得到 `WoundFront.Reason.DISCONNECTED`，`healFromStock` 拒绝且不扣账；用真实石头接回并连根后，该远端伤口才能被余料补上。全身自动修补、客户端演出和 3,000 格原体维写入不在本次范围。
+适用于 `-Pflex` 的服务端接入，依赖同化身份、光束拆取和结构物料仓。工坊夹具上已证明：一块真实余料能补进已登记伤口；两块余料能依次补上两处已登记伤口。每成功一块仓库少一份，落格外观符合决策 004。承重断开后，未连根的远端伤口得到 `WoundFront.Reason.DISCONNECTED`，`healFromStock` 拒绝且不扣账；用真实石头接回并连根后，该远端伤口才能被余料补上。玩家用普通石头填上的已登记伤口不会被余料覆盖，也不会变成同化组织；再挖开后伤口重新可修。仓库无天然余料、或现场没有可修补伤口时，重复尝试修补不能自愈。全身自动修补、客户端演出和 3,000 格原体维写入不在本次范围。
 
 ## 到口实物
 
@@ -218,3 +218,21 @@ PR #14、#16、#17、#18 合入后，本分支 rebase 到 `main` 的 `932d690`�
 提交 `319fb2b` 的 push 场次 [52539758490](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539758490) 通过。同提交 PR 场次 [52539768530](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539768530) 仅 `opentunnel` 失败，日志 `opentunnel failed at 3582494, -60, -7782566! Occupied tunnel`。五条 `FLEX_STOCK_GLASS` 标记都出现。以上 GitHub CI 提交号都是 rebase 前的哈希。
 
 PR #17 与 PR #18 合入后，本分支 rebase 到 `main` 的 `2ce6f0f`。本地再跑质量手册第 6 节：Sable GameTest `All 12 required tests passed`，柔性 GameTest `All 363 required tests passed`。五条 `FLEX_STOCK_GLASS` 标记与第二审恢复后的记录一致。rebase 后新头提交的自托管 CI 尚未回报。
+
+## 玩家填料、再挖开与无余料
+
+任务 03 在同一测试末地工坊夹具上补三条对照。伤口仍是 `(19,1,1)`。玩家放入真实 `minecraft:stone` 后，伤口为 `OCCUPIED`，石头保持原样且不同化；再挖开后伤口回到 `READY`，余料才能补上并同化。仓库无天然余料时，已登记伤口保持空气。现场没有可修补伤口时，仓库里的余料也不会去填完整组织。写入石头或挖开后都等到下一张有效网格快照再调用 `healFromStock`。未改 `WoundFront`、`TissueRepair`、`healFromStock`、决策 003、004，也未削弱 `TissueTests.identityAndLining`、`WoundFrontTests.excludePlayerAndMachine`、`TissueStockRepairTests`、`TissueRepairTests`。用户已选定 open-questions 第 12 条方案 A：无材料时伤口保持缺口，不新增空手指令。
+
+动手前当前树没有覆盖这三条余料写入路径。`TissueTests.identityAndLining` 只证明玩家石头使判定为 `OCCUPIED`。先加入 `TissuePlayerFillTests`。夹具槽位 520、521、522，避开 480–483、485–487、490–494。实现未改。第一次本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 371 required tests passed`。三条断言在实现前已经成立，记为对照。日志标记：
+
+```text
+FLEX_PLAYER_FILL playerFill=blocked stone=kept assimilated=0 stock=1 world=stone reload=ledger
+FLEX_PLAYER_FILL rehit=filled source=ready stock=0 assimilated=1 shell=storm_block replay=0 reload=ok
+FLEX_PLAYER_FILL noStock=blocked wound=empty stock=0 assimilated=0 intact=blocked reload=ledger
+```
+
+拒绝时玩家石头仍在，仓库计数不变。再挖开后成功修补才扣一份余料。无余料时伤口保持缺口。玻璃、预留、未登记空气和空仓库仍由既有测试拒绝。到口实物路径里，无关掉落物仍由 `TissueRepairTests` 拒绝。真实客户端空手挖掘、专用服、双人和原体维未验证。这里的台账往返是 `GrowthLedger.save` / `read`，不是区块卸载或存档重载。
+
+提交 `7c8fefd` 的 GitHub CI 有两次。push 场次 [52574509007](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574509007) 得到 `All 371 required tests passed`，三条 `FLEX_PLAYER_FILL` 标记都出现。pull_request 场次 [52574544802](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574544802) 得到 `1 required tests failed`，仅 `opentunnel` 失败。失败日志为 `opentunnel failed at 8799201, -60, -4916616! Tunnel site not ticking`，`STORM_TUNNEL_UNREADY` 夹具 `(64584,236,136)` 未 ticking，探测范围内多数区块仍是 cold，`leftovers=[]`。同场次里三条 `FLEX_PLAYER_FILL` 标记都出现。本次不改 `StormTunnelTests`。该失败场次尚未复跑。
+
+审查后在无余料路径补上空手、`Stage=EMPTY` 和无 `Cargo` 断言，并在台账读回后的拒绝调用后再核仓库、伤口和同化。补强后本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 371 required tests passed`。
