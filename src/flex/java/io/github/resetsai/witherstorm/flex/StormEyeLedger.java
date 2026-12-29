@@ -171,6 +171,17 @@ final class StormEyeLedger extends SavedData {
         return ledger;
     }
 
+    // Sight authorizes a *new* live observation, not an existing display or a
+    // projectile in flight. An absent dimension must not turn the neutral
+    // fallback used by old BIND scenes into permission to acquire a subject.
+    static boolean canSee(ServerLevel world,int head) {
+        if (world==null || head<0 || head>=REGIONS.length) return false;
+        var server=world.getServer();
+        if (!server.isSameThread() || server.overworld()!=world) return false;
+        var ledger=current(world,REGIONS[head]);
+        return ledger!=null && !ledger.state.dark();
+    }
+
     static StormEyeMask sample(ServerLevel world,int head) {
         if (head<0 || head>=REGIONS.length) return CLEAR;
         var ledger=current(world,REGIONS[head]);

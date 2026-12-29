@@ -180,6 +180,28 @@ public final class StormEyeTests {
     }
 
     @GameTest(template="joint")
+    public static void sightNeedsRealBody(GameTestHelper h) {
+        var server=h.getLevel().getServer();
+        var world=server.overworld();
+        var body=server.getLevel(StormGenerator.KEY);
+        boolean available=body!=null && body.getChunkSource().getGenerator() instanceof StormGenerator;
+        h.assertTrue(!StormEyeLedger.canSee(null,0) && !StormEyeLedger.canSee(world,-1)
+                && !StormEyeLedger.canSee(world,3),"Invalid head gained sight");
+        int before=available?body.getChunkSource().getLoadedChunksCount():0;
+        for (int i=0;i<3;i++) {
+            h.assertTrue(!StormEyeLedger.canSee(server.getLevel(net.minecraft.world.level.Level.END),i),
+                    "A foreign level gained sight");
+            var sample=StormEyeLedger.sample(world,i);
+            h.assertTrue(!sample.dark() && sample.count()==0,"Unknown material counted as damage");
+            h.assertTrue(StormEyeLedger.canSee(world,i)==available,"Missing body was considered a live eye");
+        }
+        h.assertTrue(!available || before==body.getChunkSource().getLoadedChunksCount(),"Vision loaded body chunks");
+        com.mojang.logging.LogUtils.getLogger().info("STORM_EYE_QUALIFY registered={} chunks={} sample=clear see={}",
+                available,before,StormEyeLedger.canSee(world,1));
+        h.succeed();
+    }
+
+    @GameTest(template="joint")
     public static void apertureNetwork(GameTestHelper h) {
         var id=UUID.randomUUID();
         var all=new BitSet(AREA);
