@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -70,28 +71,70 @@ public final class StormTunnelTests {
                 +" plot="+plotDetail(w,rigid);
     }
 
+    private static int[] queryChunks() {
+        var box=queryBox();
+        return new int[] {
+            ((int)Math.floor(box.minX))>>4, ((int)Math.floor(box.maxX-1e-6))>>4,
+            ((int)Math.floor(box.minZ))>>4, ((int)Math.floor(box.maxZ-1e-6))>>4
+        };
+    }
+
+    private static boolean plotOverlaps(SubLevel body,AABB region) {
+        var bounds=body.getPlot().getBoundingBox();
+        var local=new BoundingBox3d(region).transformInverse(body.logicalPose());
+        return !(local.minX>=bounds.maxX()+1 || local.maxX<=bounds.minX()
+                || local.minY>=bounds.maxY()+1 || local.maxY<=bounds.minY()
+                || local.minZ>=bounds.maxZ()+1 || local.maxZ<=bounds.minZ());
+    }
+
+    private static String leftoverReason(ServerLevel w) {
+        var spaces=SubLevelContainer.getContainer(w);
+        var box=queryBox();
+        var found=new ArrayList<String>();
+        for (var body:spaces.getAllSubLevels()) {
+            if (plotOverlaps(body,box))
+                found.add("sublevel "+body.getUniqueId()+" pose="+body.logicalPose()
+                        +" box="+body.getPlot().getBoundingBox());
+        }
+        var min=BlockPos.containing(box.minX,box.minY,box.minZ);
+        var max=BlockPos.containing(box.maxX-1e-6,box.maxY-1e-6,box.maxZ-1e-6);
+        int blocks=0;
+        for (var cell:BlockPos.betweenClosed(min,max)) {
+            if (spaces.inBounds(cell)) continue;
+            if (w.getChunkSource().getChunkNow(cell.getX()>>4,cell.getZ()>>4)==null) {
+                found.add("unloaded leftover scan "+cell);
+                break;
+            }
+            if (!w.isEmptyBlock(cell)) {
+                found.add("block "+cell+" "+w.getBlockState(cell));
+                if (++blocks>=8) break;
+            }
+        }
+        return found.isEmpty()?null:found.toString();
+    }
+
     private static String siteDetail(ServerLevel w) {
         var spaces=SubLevelContainer.getContainer(w);
-        var home=new ChunkPos(AT);
+        var range=queryChunks();
         var chunks=new StringBuilder();
-        for (int x=-2;x<=2;x++) for (int z=-2;z<=2;z++) {
-            int cx=home.x+x, cz=home.z+z;
-            var chunk=w.getChunkSource().getChunkNow(cx,cz);
-            var sample=new BlockPos((cx<<4)+8,AT.getY(),(cz<<4)+8);
-            chunks.append(' ').append(cx).append(',').append(cz)
+        for (int x=range[0];x<=range[1];x++) for (int z=range[2];z<=range[3];z++) {
+            var chunk=w.getChunkSource().getChunkNow(x,z);
+            var sample=new BlockPos((x<<4)+8,AT.getY(),(z<<4)+8);
+            chunks.append(' ').append(x).append(',').append(z)
                     .append(chunk==null?"/unloaded":w.isPositionEntityTicking(sample)?"/ticking":"/cold");
         }
         var leftovers=new ArrayList<String>();
+        var box=queryBox();
         for (var body:spaces.getAllSubLevels()) {
-            var pose=body.logicalPose();
-            leftovers.add(body.getUniqueId()+" pose="+pose+" box="+body.getPlot().getBoundingBox()
+            if (!plotOverlaps(body,box)) continue;
+            leftovers.add(body.getUniqueId()+" pose="+body.logicalPose()+" box="+body.getPlot().getBoundingBox()
                     +" chunks="+body.getPlot().getLoadedChunks().size());
         }
         return "dim="+w.dimension().location()+" seed="+w.getSeed()+" at="+AT
                 +" ticking="+w.isPositionEntityTicking(AT)+" loaded="+TendrilTrace.loaded(w,AT)
                 +" inSublevel="+spaces.inBounds(AT)+" empty="+w.isEmptyBlock(AT)
                 +" sublevels="+spaces.getLoadedCount()+" origin="+spaces.getOrigin()
-                +" chunks="+chunks+" leftovers="+leftovers;
+                +" chunks="+chunks+" leftovers="+leftovers+" leftoverReason="+leftoverReason(w);
     }
 
     private static String corridorDetail(ServerLevel w,Vec3 from,Vec3 path,double reach) {
@@ -116,45 +159,32 @@ public final class StormTunnelTests {
     }
 
     private static boolean siteReady(ServerLevel w) {
-        var box=queryBox();
-        int x0=((int)Math.floor(box.minX))>>4, x1=((int)Math.floor(box.maxX-1e-6))>>4;
-        int z0=((int)Math.floor(box.minZ))>>4, z1=((int)Math.floor(box.maxZ-1e-6))>>4;
-        for (int x=x0;x<=x1;x++) for (int z=z0;z<=z1;z++) if (!chunkTicking(w,x,z)) return false;
+        var range=queryChunks();
+        for (int x=range[0];x<=range[1];x++) for (int z=range[2];z<=range[3];z++) if (!chunkTicking(w,x,z)) return false;
         return TendrilTrace.loaded(w,AT);
     }
 
-    private static void clearSite(ServerLevel w) {
+    private static int missingHolders(ServerLevel w,SubLevel rigid) {
         var spaces=SubLevelContainer.getContainer(w);
-        var box=queryBox();
-        for (var body:new ArrayList<>(spaces.getAllSubLevels())) {
-            if (body.boundingBox().intersects(box))
-                spaces.removeSubLevel(body,SubLevelRemovalReason.REMOVED);
+        int missing=0;
+        for (var holder:rigid.getPlot().getLoadedChunks()) {
+            var chunk=holder.getChunk();
+            if (chunk==null || spaces.getChunkHolder(chunk.getPos())==null) missing++;
         }
-        var min=BlockPos.containing(box.minX,box.minY,box.minZ);
-        var max=BlockPos.containing(box.maxX-1e-6,box.maxY-1e-6,box.maxZ-1e-6);
-        for (var cell:BlockPos.betweenClosed(min,max)) {
-            if (spaces.inBounds(cell) || w.getChunkSource().getChunkNow(cell.getX()>>4,cell.getZ()>>4)==null) continue;
-            if (!w.isEmptyBlock(cell)) w.removeBlock(cell,false);
-        }
+        return missing;
     }
 
     private static boolean plotReady(ServerLevel w,SubLevel rigid,BlockPos center) {
         var plot=rigid.getPlot();
         var holder=SubLevelContainer.getContainer(w).getChunkHolder(new ChunkPos(center));
         if (holder==null || holder.getChunk()==null || !holder.getChunk().getPos().equals(new ChunkPos(center))) return false;
-        if (plot.getLoadedChunks().size()<3) return false;
+        if (plot.getLoadedChunks().isEmpty() || missingHolders(w,rigid)!=0) return false;
         return holder.getChunk().getBlockState(center).isAir();
     }
 
     private static String plotDetail(ServerLevel w,SubLevel rigid) {
         var plot=rigid.getPlot();
-        var spaces=SubLevelContainer.getContainer(w);
-        int missing=0;
-        for (var holder:plot.getLoadedChunks()) {
-            var chunk=holder.getChunk();
-            if (chunk==null || spaces.getChunkHolder(chunk.getPos())==null) missing++;
-        }
-        return "loaded="+plot.getLoadedChunks().size()+" missingHolders="+missing
+        return "loaded="+plot.getLoadedChunks().size()+" missingHolders="+missingHolders(w,rigid)
                 +" box="+plot.getBoundingBox()+" pose="+rigid.logicalPose();
     }
 
@@ -187,7 +217,7 @@ public final class StormTunnelTests {
         var off=StormRay.cast(w,offFrom,path,16);
         if (off.stopped() || off.block()!=null)
             LogUtils.getLogger().error("STORM_TUNNEL_OFFAXIS {}",rayDetail(w,rigid,offFrom,path,off));
-        h.assertTrue(!off.stopped(),"Off-axis clearance rejected");
+        h.assertTrue(!off.stopped() && off.block()==null,"Off-axis clearance rejected");
         h.assertTrue(stop.stopped() && edge==StormShotSweep.UNKNOWN,"Rim missed");
         try {
             h.assertTrue(w.setBlockAndUpdate(center,Blocks.GLASS.defaultBlockState()),"Shutter insertion failed");
@@ -206,10 +236,8 @@ public final class StormTunnelTests {
         var w=h.getLevel();
         h.assertTrue(w.getServer() instanceof GameTestServer,"GameTest only");
         var forced=new ArrayList<ChunkPos>();
-        var box=queryBox();
-        int x0=((int)Math.floor(box.minX))>>4, x1=((int)Math.floor(box.maxX-1e-6))>>4;
-        int z0=((int)Math.floor(box.minZ))>>4, z1=((int)Math.floor(box.maxZ-1e-6))>>4;
-        for (int x=x0;x<=x1;x++) for (int z=z0;z<=z1;z++) {
+        var range=queryChunks();
+        for (int x=range[0];x<=range[1];x++) for (int z=range[2];z<=range[3];z++) {
             var p=new ChunkPos(x,z);
             if (w.setChunkForced(p.x,p.z,true)) forced.add(p);
         }
@@ -225,7 +253,6 @@ public final class StormTunnelTests {
         Runnable scrub=()->{
             close.run();
             for (var b:cells) if (w.getBlockState(b).is(Blocks.STONE)) w.removeBlock(b,false);
-            clearSite(w);
             release.run();
         };
         int[] waited={0};
@@ -243,10 +270,12 @@ public final class StormTunnelTests {
                 h.runAfterDelay(1,()->assemble[0].run());
                 return;
             }
-            boolean pending=false;
+            boolean handed=false;
             try {
-                clearSite(w);
                 LogUtils.getLogger().info("STORM_TUNNEL_SITE wait={} {}",waited[0],siteDetail(w));
+                var leftover=leftoverReason(w);
+                if (leftover!=null) LogUtils.getLogger().error("STORM_TUNNEL_LEFTOVER {}",leftover);
+                h.assertTrue(leftover==null,"Leftover tunnel site");
                 for (int x=-R;x<=R;x++) for (int y=-R;y<=R;y++) {
                     if (Math.max(Math.abs(x),Math.abs(y))!=R) continue;
                     for (int z=-2;z<=2;z++) {
@@ -264,13 +293,10 @@ public final class StormTunnelTests {
                 h.assertTrue(bodyRef[0].logicalPose().transformPosition(Vec3.atCenterOf(assembled)).distanceTo(Vec3.atCenterOf(AT))<.01,
                         "Unexpected tunnel center");
                 waited[0]=0;
-                pending=true;
+                handed=true;
                 readyPlot[0].run();
-            } catch (RuntimeException e) {
-                scrub.run();
-                throw e;
             } finally {
-                if (!pending) scrub.run();
+                if (!handed) scrub.run();
             }
         };
         readyPlot[0]=()->{
@@ -287,6 +313,7 @@ public final class StormTunnelTests {
                 h.runAfterDelay(1,()->readyPlot[0].run());
                 return;
             }
+            boolean scheduled=false;
             try {
                 LogUtils.getLogger().info("STORM_TUNNEL_READY wait={} {}",waited[0],plotDetail(w,body));
                 probe(h,body,center);
@@ -302,9 +329,9 @@ public final class StormTunnelTests {
                     } finally { scrub.run(); }
                     h.succeed();
                 });
-            } catch (RuntimeException e) {
-                scrub.run();
-                throw e;
+                scheduled=true;
+            } finally {
+                if (!scheduled) scrub.run();
             }
         };
         h.runAfterDelay(1,assemble[0]);

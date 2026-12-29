@@ -30,7 +30,7 @@ opentunnel failed ... Occupied tunnel
 
 ## 修法
 
-开场清理夹具区域和与该区域相交的残留子关卡。强制加载探测会用到的区块后，逐刻等到这些区块进入实体刻，再检查环是否为空。装配后等到 plot 区块就绪再探测。失败路径也拆除子关卡并释放强制票。偏轴阈值、窄缝和边缘断言保持原样。
+强制加载探测会用到的区块后，逐刻等到这些区块进入实体刻。先打印 `siteDetail`，再用 `logicalPose` 和 plot 包围盒检查夹具范围里的残留子关卡与非空格；发现残留就失败，不把别人的方块或子关卡清掉。装配后等到 plot 区块就绪再探测。失败路径只拆除本测试创建的子关卡、环上石头和强制票。偏轴阈值、窄缝和边缘断言保持原样。偏轴断言同时要求射线未停且 `block()==null`。
 
 修复后一次全量日志：
 
@@ -46,11 +46,13 @@ All 358 required tests passed
 
 修复后第一次 push CI [52537042953](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52537042953) 全量 358 通过，但夹具等到实体刻用了 `wait=156`。当时等待上限是 160，余量只有 4 刻。因此把等待上限提到 200，并把测试超时提到 280，给装配、plot 就绪和运动探测留出余量。偏轴阈值不变。
 
-上限调整后的当前提交 `14a40ad`：
+上限调整后、rebase 前的提交 `14a40ad`（rebase 后对应 `3b22743`）：
 
 - push [52539509478](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539509478)：`wait=73`，两次探测姿态与历史通过场次一致，`All 358 required tests passed`
 - pull_request [52539518285](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539518285)：`wait=41`，同样 358 通过
 
+当前基线是 `main` 的 `c69bf29`。按评审去掉无条件清场后，本机连续 10 次新鲜世界全量均为 `All 358 required tests passed`，夹具等待 tick 为 63、55、54、53、68、54、50、54、49、62，且每次 `leftoverReason=null`。不删世界再跑一场，`wait=59`，仍是 358。偏轴断言加上 `block()==null` 后这 11 场都通过。rebase 后的头提交自托管 CI 仍待跑完。
+
 ## 未验证
 
-真实客户端、专用服真人、双人。
+真实客户端、专用服真人、双人。rebase 后新头的自托管 push 与 pull_request 场次。
