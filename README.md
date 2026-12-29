@@ -17,7 +17,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 | 在游戏中 | 已验证的范围 | 还缺什么 |
 | --- | --- | --- |
 | 看整座风暴 | [三头与十三臂](docs/flex-storm-score.md)共享动作时钟。能看到[根部发力](docs/flex-root-motion.md)、[待机巡视](docs/flex-attention.md)、[张颌](docs/flex-jaw-pose.md)和[眼部牵引光](docs/flex-storm-light.md) | 受阻、失手、避让和局部失能需要与每次实际命中一起验证 |
-| 巡视与开火 | [三头轮流观察](docs/flex-patrol.md)，动静、威胁和[刚挣脱光束](docs/flex-draft-escape.md)都会影响选择。飞行中换绑会复核[配对保护](docs/flex-bond.md)。三头共用一种[方形弹体与原版口部材质](docs/flex-shot-face.md) | 无损巡视限 1∶1 的指定观察区，单次最长 2,400 刻。牵引和巡视要分别授权，三头协攻待接入 |
+| 巡视与开火 | [三头轮流观察](docs/flex-patrol.md)，动静、威胁和[刚挣脱光束](docs/flex-draft-escape.md)都会影响选择。飞行中换绑会复核[配对保护](docs/flex-bond.md)。三头共用一种[方形弹体与原版口部材质](docs/flex-shot-face.md) | 无损巡视限 1∶1 的指定观察区，单次最长 2,400 刻。[近场牵引巡视](docs/flex-patrol-pull.md)单独授权，限 400 刻。三头协攻待接入 |
 | 攻击地形 | 在 1∶1 原稿上单独授权[单格拆取](docs/flex-storm-grip.md)或[连片取料](docs/flex-lift.md)。3×3 单层原木全部拆下，双层石墙保留。[两轮靶场对照](docs/flex-shot-flight.md)中一发拆除木屋 243–252 格，首轮石壁最深 8 格 | 地形试射遇实体会停下。口部动作和整栋房屋的破坏量分场验证，多层建筑受力和多臂合围待接入 |
 | 飞入牵引光 | [中心与外圈](docs/flex-draft.md)已在实机测试创造飞行、猪、铁锭和落沙。[三眼](docs/flex-eye.md)各自判断损伤，眼缘缺损削弱局部，眼芯贯穿可使该束停牵，修复后能复明 | 需要指定试验区。持续自主扫掠、三束协同和任意受损形状仍在开发 |
 | 让巨颌咬住实物 | [相向夹咬](docs/flex-bite.md)按上下牙原格和实际止点结算。三头均能咬断木柱底格。中头遇石柱会重咬，遇黑曜石会松口 | 只接收明确授权的竖直试柱。摇头撕扯、整栋楼和运动目标尚未接入 |
@@ -62,6 +62,8 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 **停止前留意委托。** `/flex storm stop` 会停止当前整模并清空它的管理委托和名单配置。只想结束巡视可以用 `/flex storm patrol stop`。看动作无需开通地形破坏。
 
 在[低空靶场](docs/flex-discharge.md)可以用 `rehearse` 对靶排练，`hunt` 按名单选一次活体目标，或用 [`patrol start`](docs/flex-patrol.md) 持续无损巡视。上面的高空观赏机位不适合直接炮击地面。
+
+在近处试牵引，请先查看[试场布置与权限](docs/flex-patrol-pull.md)。`patrol pull` 由可用的眼睛按名单找目标，周围的生物和物品即使未被选中，也可能被卷走。`patrol stop` 可提前停止。普通 `pull` 保持无受力排练。
 
 **只在获准做破坏试验的独立靶场使用以下两项。** `fire` 会炸掉靶格及周围的普通材料。`patrol mark` 只授权一次[活体命中](docs/flex-patrol.md#单次实测与排练分开)。后者要求观察半径 8～24 格，首碰原目标才请求 2 点测试伤害，遇到其他实体或墙面即停，不爆破地形。改变名单不会自动开启任一项。
 

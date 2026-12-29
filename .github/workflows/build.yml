@@ -39,6 +39,7 @@ jobs:
           python3 -B -m unittest discover -s tools -p 'test_*.py'
           python3 -B tools/verify_flex.py --pair
           python3 -B tools/check_storm_escape.py --negatives docs/flex-draft-escape-results.txt docs/flex-draft-escape-controls-results.txt
+          python3 -B tools/check_storm_pull.py --negatives docs/flex-patrol-pull-results.txt docs/flex-patrol-pull-controls-results.txt
           python3 -B tools/check_height_probe.py docs/flex-height-results.txt
           python3 -B tools/check_flex_column.py docs/flex-column-results.txt
           python3 -B tools/check_flex_column.py --stream docs/flex-column-stream-results.txt
