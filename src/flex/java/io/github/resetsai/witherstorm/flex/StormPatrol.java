@@ -16,9 +16,10 @@ import net.minecraft.world.phys.Vec3;
  * A reload restores neither this object nor a cached target or launch privilege. */
 final class StormPatrol {
     private static final long LIFETIME=2400;
-    private static final long MARK_LIFETIME=400;
-    private static final double MARK_RADIUS=24;
-    final boolean marked;
+    private static final long ACTIVE_LIFETIME=400;
+    sealed interface Order permits StormVolley,StormDraft {}
+    enum Mode { WATCH, MARK, PULL }
+    final Mode mode;
     final StormSignals signals;
     private final ServerPlayer operator;
     private final UUID stage;
@@ -28,8 +29,8 @@ final class StormPatrol {
     private long checked,next;
     private int scans,locks,aborted;
 
-    StormPatrol(ServerPlayer operator,StormPacket stage,int requested,BlockPos center,boolean marked) {
-        this.marked=marked;
+    StormPatrol(ServerPlayer operator,StormPacket stage,int requested,BlockPos center,Mode mode) {
+        this.mode=mode;
         this.operator=operator;
         this.stage=stage.id();
         this.epoch=stage.epoch();
@@ -37,19 +38,22 @@ final class StormPatrol {
         this.next=start+12;
         this.requested=requested;
         this.center=center.immutable();
-        require(!marked || StormStage.huntRange(operator.serverLevel())<=MARK_RADIUS,
-                "单体实测请先将观察半径调至 8～24 格");
+        require(!active() || StormStage.huntRange(operator.serverLevel())<=StormDraft.RADIUS,
+                (pulling()?"近场牵引":"单体实测")+"请先将观察半径调至 8～24 格");
         require(requested>=-1 && requested<=2 && valid(operator.serverLevel(),stage),
                 "请在活动的 1∶1 风暴附近指定 96 格内已激活的主世界观察点");
         this.signals=new StormSignals(operator.serverLevel(),this.center);
     }
 
-    private long lifetime() { return marked?MARK_LIFETIME:LIFETIME; }
+    boolean active() { return mode!=Mode.WATCH; }
+    boolean marked() { return mode==Mode.MARK; }
+    boolean pulling() { return mode==Mode.PULL; }
+    private long lifetime() { return active()?ACTIVE_LIFETIME:LIFETIME; }
 
     boolean valid(ServerLevel world,StormPacket state) {
         long now=world.getGameTime();
         if (now!=state.serverTime() || now<checked || now>checked+1 || now-start>=lifetime()
-                || marked && StormStage.huntRange(world)>MARK_RADIUS
+                || active() && StormStage.huntRange(world)>StormDraft.RADIUS
                 || !stage.equals(state.id()) || epoch!=state.epoch() || state.mode()!=StormPacket.Mode.LIVE
                 || state.divisor()!=1 || world.noSave || world!=world.getServer().overworld()
                 || operator.serverLevel()!=world || operator.isRemoved() || operator.hasDisconnected()
@@ -61,16 +65,17 @@ final class StormPatrol {
         return true;
     }
 
-    StormVolley scan(StormPacket state,StormFrame frame) {
+    Order scan(StormPacket state,StormFrame frame) {
         long time=state.serverTime();
-        if (marked && locks>0) return null;
+        if (marked() && locks>0) return null;
         if (time<next || time-state.cue().start()<StormScore.INTERRUPT_TICKS) return null;
         // A quiet scan visits one eye only. A complete rotation still shares the
         // same action track, acquisition budget and one head's firing authority.
         int head=requested<0?(scans+1)%3:requested;
         scans++;
         next=time+16+Math.floorMod(stage.hashCode()+scans*5,7);
-        var order=StormVolley.observe(operator,state,frame,head,center,marked,signals);
+        Order order=pulling()?StormDraft.observe(operator,state,frame,head,center,signals)
+                :StormVolley.observe(operator,state,frame,head,center,marked(),signals);
         if (order==null) return null;
         locks++;
         next=time+StormScore.duration(StormScore.Beat.PULL)+12+Math.floorMod(stage.hashCode()+locks*11,29);
@@ -85,7 +90,12 @@ final class StormPatrol {
     }
 
     String status(long time) {
-        return (marked?"限一次实测，观察中心 ":"观察中心 ")+center.toShortString()+" · 头号 "+(requested<0?"轮换":requested)
+        String prefix=switch (mode) {
+            case WATCH -> "观察中心 ";
+            case MARK -> "限一次实测，观察中心 ";
+            case PULL -> "近场牵引，观察中心 ";
+        };
+        return prefix+center.toShortString()+" · 头号 "+(requested<0?"轮换":requested)
                 +" · 已观察 "+scans+" 次，锁定 "+locks+" 次，撤销 "+aborted+" 次 · 剩余 "+Math.max(0,start+lifetime()-time)+" 刻";
     }
 

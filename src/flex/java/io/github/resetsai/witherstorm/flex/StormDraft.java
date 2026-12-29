@@ -3,6 +3,7 @@ package io.github.resetsai.witherstorm.flex;
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.StormAim;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import java.util.ArrayList;
@@ -20,13 +21,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
 /** A single operator-authorised aperture and a fixed volume. The coordinate
  * never follows an entity. Passive contact does not enter the targeting list. */
-final class StormDraft {
+final class StormDraft implements StormPatrol.Order {
     static final int RADIUS=24, LIMIT=48, RANGE=192;
     static final double MIN_FORCE=.006;
     private final ServerPlayer owner;
+    private final StormHunt lock;
+    private final Zone zone;
     private final BlockPos point;
     private final Vec3 center;
     private final UUID stage;
@@ -38,24 +42,72 @@ final class StormDraft {
     private final ArrayList<Entity> nearby=new ArrayList<>(LIMIT+1);
     private final HashSet<UUID> moved=new HashSet<>();
 
-    StormDraft(ServerPlayer actor,StormPacket state,BlockPos focus,StormScore.Cue aim,StormFrame aligned) {
-        owner=actor;
-        point=focus.immutable();
-        center=Vec3.atCenterOf(point);
-        stage=state.id();
-        epoch=state.epoch();
-        cue=aim;
-        last=state.serverTime();
+    /** A chosen focus never moves or enlarges the operator's area. */
+    record Zone(Vec3 origin,double radius) {
+        Zone {
+            require(radius>=StormPolicy.LOW && radius<=RADIUS,"牵引观察半径必须在 8～24 格内");
+        }
+        boolean covers(Vec3 mid,Vec3 focus) {
+            return mid.distanceToSqr(origin)<=radius*radius && mid.distanceToSqr(focus)<=RADIUS*RADIUS;
+        }
+    }
+
+    static StormScore.Cue plan(StormFrame frame,int head,Vector3dc target,long time,long seed) {
+        if (head<0 || head>=3) return null;
+        var plan=StormAim.plan(frame,head,target,time,seed);
+        if (!plan.reachable()) return null;
+        var rig=frame.rig();
+        var aligned=rig.frame(StormScore.sample(time+94,StormAim.track(rig,time+94,plan.cue(),target)));
+        double range=aligned.eye(head).distance(target);
+        return range>=40 && range<=RANGE-RADIUS?plan.cue():null;
+    }
+
+    static StormDraft observe(ServerPlayer owner,StormPacket state,StormFrame frame,int head,BlockPos center,
+                              StormSignals signals) {
         var world=owner.serverLevel();
-        bond=StormStage.bondVersion(world,stage);
+        var hunt=StormHunt.scan(owner,state,frame,head,center,signals,StormHunt.Use.PULL);
+        if (hunt==null) return null;
+        double radius=StormStage.huntRange(world);
+        if (radius<StormPolicy.LOW || radius>RADIUS) return null;
+        var order=new StormDraft(owner,state,hunt.aim(),hunt.cue(),hunt,radius);
+        if (!order.authorized(world,state)) return null;
+        LogUtils.getLogger().info("STORM_PULL_LOCK t={} stage={} h={} subject={} center={} radius={} aim={}",
+                state.serverTime(),state.id(),head,hunt.subject().getUUID(),center.toShortString(),radius,hunt.aim().toShortString());
+        return order;
+    }
+
+    StormDraft(ServerPlayer actor,StormPacket state,BlockPos focus,StormScore.Cue aim,StormFrame aligned) {
+        this(actor,state,focus,aim,null,RADIUS);
+        var world=owner.serverLevel();
         require(!StormEyeLedger.sample(world,cue.lead()).dark(),"该眼已失能，请修复后重新授权");
-        require(state.divisor()==1 && state.mode()==StormPacket.Mode.LIVE && bond>=0
-                && cue.beat()==StormScore.Beat.PULL && !cue.discharge() && cue.start()==last
-                && allowed(world),"仅允许主世界创造管理员在 96 格内授权已激活的 1∶1 牵引区");
+        require(authorized(world,state),"仅允许主世界创造管理员在 96 格内授权已激活的 1∶1 牵引区");
         var at=StormPacket.target(point,state.origin(),1);
         double range=aligned.eye(cue.lead()).distance(at);
         require(range>=40 && range<=RANGE-RADIUS,"牵引试验中心须离眼面 40～168 格");
     }
+
+    private StormDraft(ServerPlayer actor,StormPacket state,BlockPos focus,StormScore.Cue aim,StormHunt hunt,double radius) {
+        owner=actor;
+        lock=hunt;
+        point=focus.immutable();
+        center=Vec3.atCenterOf(point);
+        zone=new Zone(lock==null?center:Vec3.atCenterOf(lock.center()),radius);
+        stage=state.id();
+        epoch=state.epoch();
+        cue=aim;
+        last=state.serverTime();
+        bond=StormStage.bondVersion(owner.serverLevel(),stage);
+    }
+
+    private boolean authorized(ServerLevel world,StormPacket state) {
+        return state.divisor()==1 && state.mode()==StormPacket.Mode.LIVE && bond>=0
+                && cue.beat()==StormScore.Beat.PULL && !cue.discharge() && cue.start()==last
+                && allowed(world);
+    }
+
+    BlockPos focus() { return point; }
+    StormScore.Cue cue() { return cue; }
+    boolean complete(long time) { return time-cue.start()>128; }
 
     private boolean allowed(ServerLevel world) {
         return !closed && world.getServer().isSameThread() && !world.noSave && world==world.getServer().overworld()
@@ -65,12 +117,30 @@ final class StormDraft {
                 && !owner.hasDisconnected() && owner.isAlive() && !owner.isRemoved()
                 && owner.mayBuild() && owner.isCreative() && owner.hasPermissions(2)
                 && owner.distanceToSqr(center)<=96.*96 && TendrilTrace.loaded(world,point)
-                && world.mayInteract(owner,point) && StormStage.permittedTarget(world,stage,point);
+                && world.mayInteract(owner,point) && StormStage.permittedTarget(world,stage,point)
+                && (lock==null || hasLock(world));
+    }
+
+    private boolean hasLock(ServerLevel world) {
+        var subject=lock.subject();
+        return StormEyeLedger.canSee(world,cue.lead()) && StormStage.huntRange(world)==zone.radius()
+                && StormHunt.eligible(world,lock.center(),subject) && movable(world,stage,subject)
+                && zone.covers(subject.getBoundingBox().getCenter(),center)
+                && world.mayInteract(owner,subject.blockPosition());
+    }
+
+    boolean visible(ServerLevel world,StormPacket state,StormWork work) {
+        if (lock==null) return true;
+        long tick=state.serverTime(),age=tick-(long)cue.start();
+        // Keep the lock through the wind-up and verify sight before every
+        // active step. Individual bodies still require independent ray tests.
+        if (age>118 || age<60 && age%4!=0) return true;
+        return work.current(tick) && lock.visible(world,state,work.frame());
     }
 
     boolean valid(ServerLevel world,StormPacket state) {
         long t=world.getGameTime();
-        return t>=last && t-last<=1 && t-cue.start()<=128 && state.serverTime()==t
+        return t>=last && t-last<=1 && !complete(t) && state.serverTime()==t
                 && state.id().equals(stage) && state.epoch()==epoch && state.divisor()==1
                 && state.mode()==StormPacket.Mode.LIVE && cue.equals(state.cue())
                 && point.equals(state.focus()) && allowed(world);
@@ -115,6 +185,11 @@ final class StormDraft {
                 || e instanceof ItemEntity item && !item.hasPickUpDelay();
     }
 
+    static boolean movable(ServerLevel world,UUID stage,LivingEntity e) {
+        var box=e.getBoundingBox();
+        return box.getXsize()<=4 && box.getYsize()<=5 && box.getZsize()<=4 && candidate(world,stage,e);
+    }
+
     static boolean free(ServerLevel world,StormWork work,StormPacket state,StormFrame frame,AABB box,Vec3 next) {
         if (box.getXsize()>4 || box.getYsize()>5 || box.getZsize()>4) return false;
         var sweep=box.expandTowards(next);
@@ -153,7 +228,10 @@ final class StormDraft {
         if (mask.dark()) return;
         nearby.clear();
         moved.clear();
-        world.getEntities(EntityTypeTest.forClass(Entity.class),AABB.ofSize(center,2*RADIUS,2*RADIUS,2*RADIUS),
+        double diameter=2*zone.radius();
+        var volumeBounds=AABB.ofSize(zone.origin(),diameter,diameter,diameter);
+        if (lock!=null) volumeBounds=volumeBounds.intersect(AABB.ofSize(center,2*RADIUS,2*RADIUS,2*RADIUS));
+        world.getEntities(EntityTypeTest.forClass(Entity.class),volumeBounds,
                 e->true,nearby,LIMIT+1);
         if (nearby.size()>LIMIT) return; // Crowded: do not affect a biased subset.
         int count=0;
@@ -161,7 +239,8 @@ final class StormDraft {
             if (!candidate(world,stage,e)) continue;
             var box=e.getBoundingBox();
             var mid=box.getCenter();
-            if (mid.distanceToSqr(center)>RADIUS*RADIUS || !TendrilTrace.loaded(world,e.blockPosition())) continue;
+            if (!zone.covers(mid,center) || !TendrilTrace.loaded(world,e.blockPosition())
+                    || lock!=null && !world.mayInteract(owner,e.blockPosition())) continue;
             var line=mid.subtract(eye);
             double distance=line.length(),along=line.dot(axis);
             if (!(along>12 && along<state.beam().length() && distance<=RANGE)) continue;

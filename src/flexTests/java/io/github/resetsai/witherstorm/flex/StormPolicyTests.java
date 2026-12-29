@@ -91,6 +91,12 @@ public final class StormPolicyTests {
             run(h,alice,false,"stormconfig manager "+b.getUUID());
             run(h,alice,false,"flex storm fire 1 "+at);
             run(h,alice,false,"flex storm hunt 1 "+at);
+            var dispatch=admin.getServer().getCommands().getDispatcher();
+            String pull="flex storm patrol pull -1 "+at;
+            h.assertTrue(!dispatch.parse(pull,admin).getReader().canRead()
+                    && dispatch.parse(pull,alice).getReader().canRead(),"Patrol pull crossed the permission boundary");
+            run(h,alice,false,pull);
+            run(h,admin,false,pull); // This stage is a 1:2 display, not a physical test.
             run(h,alice,false,"flex storm stop");
             run(h,alice,false,"flex build "+at);
             run(h,bob,false,"stormconfig mode all");

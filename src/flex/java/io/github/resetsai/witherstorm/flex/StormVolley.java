@@ -16,7 +16,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 /** One transient order on one accepted timeline. Cues and saved data never grant fire permission. */
-final class StormVolley {
+final class StormVolley implements StormPatrol.Order {
     private final ServerPlayer owner;
     private final BlockPos target;
     private final BlockState expected;
@@ -77,7 +77,7 @@ final class StormVolley {
     static StormVolley observe(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
                                boolean marked,StormSignals signals) {
         var world=owner.serverLevel();
-        var hunt=StormHunt.scan(owner,stage,frame,head,center,signals);
+        var hunt=StormHunt.scan(owner,stage,frame,head,center,signals,StormHunt.Use.SHOT);
         if (hunt==null || world.getBlockEntity(hunt.aim())!=null) return null;
         var request=new StormVolley(owner,hunt.aim(),world.getBlockState(hunt.aim()),false,stage,hunt.cue(),hunt);
         request.patrol=true;

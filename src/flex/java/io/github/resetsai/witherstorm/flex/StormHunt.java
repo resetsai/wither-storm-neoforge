@@ -22,6 +22,7 @@ import org.joml.Vector3d;
 record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cue cue) {
     private static final int CANDIDATES=64;
     private static final int ATTEMPTS=8;
+    enum Use { SHOT, PULL }
 
     static boolean eligible(ServerLevel world,BlockPos center,LivingEntity subject) {
         double radius=StormStage.huntRange(world);
@@ -46,7 +47,7 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         if (!(length>0 && length<=768)) return Sight.OUT_OF_RANGE;
         var forward=frame.forward(head);
         if (!(forward.x*line.x+forward.y*line.y+forward.z*line.z>.25*length)) return Sight.OUT_OF_VIEW;
-        var terrain=StormRay.cast(world,eye,line.scale(1/length),length);
+        var terrain=StormRay.cast(world,eye,line.scale(1/length),length,frame);
         if (terrain.block()!=null) return Sight.TERRAIN;
         if (terrain.stopped()) {
             // Refine a refusal only. In particular an eye in empty sky above
@@ -91,13 +92,13 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
 
     static StormHunt search(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center) {
         require(StormEyeLedger.canSee(owner.serverLevel(),head),"这只眼已失能或无法核验，不能主动锁定");
-        var sighting=scan(owner,stage,frame,head,center,null);
+        var sighting=scan(owner,stage,frame,head,center,null,Use.SHOT);
         require(sighting!=null,"当前观察区没有符合名单、可见且能从口中瞄准的目标");
         return sighting;
     }
 
     static StormHunt scan(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
-                          StormSignals signals) {
+                          StormSignals signals,Use use) {
         var world=owner.serverLevel();
         if (!StormEyeLedger.canSee(world,head)) return null;
         var reference=Vec3.atCenterOf(center);
@@ -116,6 +117,7 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         long time=world.getGameTime();
         for (var subject:seen) {
             if (!eligible(world,center,subject)) continue;
+            if (use==Use.PULL && !StormDraft.movable(world,stage.id(),subject)) continue;
             double interest=score(subject,eye,StormDischarge.MAX,signals,memory,time);
             if (Double.isFinite(interest)) ranked.add(new Interest(subject,interest));
         }
@@ -125,8 +127,12 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
             var aim=BlockPos.containing(subject.getBoundingBox().getCenter());
             if (!TendrilTrace.loaded(world,aim) || owner.distanceToSqr(Vec3.atCenterOf(aim))>96.*96
                     || !world.mayInteract(owner,aim) || !StormStage.permittedTarget(world,stage.id(),aim)) continue;
-            var cue=StormDischarge.plan(frame.rig(),head,StormPacket.target(aim,stage.origin(),1),
-                    stage.serverTime(),stage.id().getLeastSignificantBits()+stage.serverTime());
+            if (use==Use.PULL && (Vec3.atCenterOf(aim).distanceToSqr(reference)>radius*radius
+                    || world.getBlockEntity(aim)!=null)) continue;
+            var at=StormPacket.target(aim,stage.origin(),1);
+            long seed=stage.id().getLeastSignificantBits()+time;
+            var cue=use==Use.PULL?StormDraft.plan(frame,head,at,time,seed)
+                    :StormDischarge.plan(frame.rig(),head,at,time,seed);
             if (cue==null || sight(world,frame,head,eye,subject.getBoundingBox().getCenter())!=Sight.CLEAR) continue;
             double bonus=memory==null?0:memory.bonus(subject,time);
             if (bonus>0 && ranked.size()>1) {
