@@ -59,9 +59,32 @@ def check(first, cold):
         print(name, "pressure", amounts, "drill", b, "reconnect trip", restarted[0]["trip"])
 
 
+def check_rim(rim):
+    require("STORM_SURFACE tier=STANDARD" in rim, "wrong surface tier")
+    for head, name in (("0", "West"), ("2", "East")):
+        marker = "[Dev] BOTH_" + name + "_RIM"
+        require(marker in rim, "missing original blocks " + name)
+        part = rim.split(marker, 1)[1].split("shot Rim" + name + "Back", 1)[0]
+        writes = list(records(part, "STORM_EYE"))
+        view = list(records(part, "STORM_SCAR_VIEW"))
+        require([int(r["absent"]) for r in writes] == [1, 2, 1, 0], "incorrect eye changes " + name)
+        require(all(r["trip"] == "0" and r["head"] == head for r in writes), "misassigned rim " + name)
+        require([int(r["holes"]) for r in view] == [1, 2, 1, 0], "missed depth change " + name)
+        for r in view:
+            require(r["holes"] == r["exact"] and r["overflow"] == "false", "coarse rim " + name)
+            require((int(r["emitted"]) > 0) == (int(r["holes"]) > 0)
+                    and (int(r["hidden"]) > 0) == (int(r["holes"]) > 0), "missing interior face " + name)
+        counts = [int(r["emitted"]) for r in view]
+        require(counts[0] == counts[2] < counts[1], "interior wall did not deepen " + name)
+        print(name, "eye rim rebuilt faces", [r["emitted"] for r in view])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("first", type=Path)
     parser.add_argument("reopened", type=Path)
+    parser.add_argument("--rim", type=Path)
     args = parser.parse_args()
     check(args.first.read_text(encoding="utf-8"), args.reopened.read_text(encoding="utf-8"))
+    if args.rim:
+        check_rim(args.rim.read_text(encoding="utf-8"))

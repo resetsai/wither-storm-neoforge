@@ -1,0 +1,61 @@
+origin 80 480 160
+hud off
+/tick unfreeze
+cam 0 -232 0 0 -232 1
+wait 71
+/flex storm show 80 480 160 1
+wait 60
+/flex storm bind
+/execute in witherstorm:body_v1 run forceload add -315 938
+/execute in witherstorm:body_v1 run forceload add 347 943 347 944
+wait 239
+/tick freeze
+wait 12
+lens -319 -231 953 -314.5 -234.5 938.5
+fov 41
+wait 22
+/execute in witherstorm:body_v1 if block -315 -235 938 minecraft:magenta_concrete if block -315 -235 937 minecraft:magenta_concrete run say BOTH_West_RIM
+shot RimWestStart
+/execute in witherstorm:body_v1 if block -315 -235 938 minecraft:magenta_concrete run setblock -315 -235 938 minecraft:air
+/tick step 5
+wait 18
+shot RimWestOne
+/execute in witherstorm:body_v1 if block -315 -235 937 minecraft:magenta_concrete run setblock -315 -235 937 minecraft:air
+/tick step 5
+wait 18
+shot RimWestTwo
+/execute in witherstorm:body_v1 if block -315 -235 937 minecraft:air run setblock -315 -235 937 minecraft:magenta_concrete
+/tick step 5
+wait 18
+shot RimWestFill
+/execute in witherstorm:body_v1 if block -315 -235 938 minecraft:air run setblock -315 -235 938 minecraft:magenta_concrete
+/tick step 5
+wait 18
+shot RimWestBack
+lens 352 -292 959 347.5 -295.5 944.5
+fov 41
+wait 22
+/execute in witherstorm:body_v1 if block 347 -296 944 minecraft:magenta_concrete if block 347 -296 943 minecraft:magenta_concrete run say BOTH_East_RIM
+shot RimEastStart
+/execute in witherstorm:body_v1 if block 347 -296 944 minecraft:magenta_concrete run setblock 347 -296 944 minecraft:air
+/tick step 5
+wait 18
+shot RimEastOne
+/execute in witherstorm:body_v1 if block 347 -296 943 minecraft:magenta_concrete run setblock 347 -296 943 minecraft:air
+/tick step 5
+wait 18
+shot RimEastTwo
+/execute in witherstorm:body_v1 if block 347 -296 943 minecraft:air run setblock 347 -296 943 minecraft:magenta_concrete
+/tick step 5
+wait 18
+shot RimEastFill
+/execute in witherstorm:body_v1 if block 347 -296 944 minecraft:air run setblock 347 -296 944 minecraft:magenta_concrete
+/tick step 5
+wait 18
+shot RimEastBack
+/execute in witherstorm:body_v1 run forceload remove -315 938
+/execute in witherstorm:body_v1 run forceload remove 347 943 347 944
+/flex storm stop
+/tick unfreeze
+wait 26
+quit
