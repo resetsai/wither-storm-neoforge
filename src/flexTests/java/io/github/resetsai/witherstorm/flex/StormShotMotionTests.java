@@ -11,13 +11,14 @@ import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -43,6 +44,7 @@ public final class StormShotMotionTests {
     private StormShot shot;
     private Trial mode;
     private int impacts,index;
+    private boolean placed;
 
     @SubscribeEvent public void impact(ProjectileImpactEvent e) {
         if (e.getRayTraceResult().getLocation().distanceToSqr(ORIGIN)>=32*32) return;
@@ -86,7 +88,10 @@ public final class StormShotMotionTests {
         mode=Trial.values()[index++];
         impacts=0;
         h.assertTrue(level.isEmptyBlock(MID),"Lane occupied");
-        if (mode==Trial.TERRAIN) level.setBlock(MID,Blocks.STONE.defaultBlockState(),18);
+        if (mode==Trial.TERRAIN) {
+            placed=level.setBlock(MID,Blocks.STONE.defaultBlockState(),18);
+            h.assertTrue(placed,"Could not place the terrain target");
+        }
         else subject=pig(Vec3.atCenterOf(MID));
         crossing=pig(mode==Trial.DRAFT?ORIGIN.add(8.2,0,10):ORIGIN.add(-12,0,mode==Trial.LATE || mode==Trial.MOVING?23.5:8));
         if (mode==Trial.RIDERS) {
@@ -143,7 +148,17 @@ public final class StormShotMotionTests {
         else {
             h.assertTrue(shot.state()==StormShot.State.HIT,"Missing contact "+mode);
             double z=shot.position().z-ORIGIN.z;
-            h.assertTrue(pays || mode==Trial.EVENT?z>11:z>=0 && z<4,"Wrong contact time "+mode);
+            double expected=switch (mode) {
+                case LATE, EVENT -> 13.55;
+                case MOVING -> 11.55;
+                case DRAFT -> 1.55;
+                case RIDERS -> (12-8-vehicle.getBbWidth()/2.0)*16/24;
+                default -> (12-8-crossing.getBbWidth()/2.0)*16/24;
+            };
+            h.assertTrue(Math.abs(z-expected)<1.e-5,"Wrong contact time "+mode);
+            Vec3 gap=shot.impact().subtract(shot.position());
+            h.assertTrue(Math.max(Math.max(Math.abs(gap.x),Math.abs(gap.y)),Math.abs(gap.z))<=8.000001,
+                    "Contact outside the cube "+mode);
         }
         if (mode==Trial.RIDERS) {
             h.assertTrue(partner.getVehicle()==vehicle && crossing.getVehicle()==vehicle
@@ -161,9 +176,43 @@ public final class StormShotMotionTests {
         }
         if (vehicle!=null) vehicle.discard();
         if (subject!=null) subject.discard();
-        if (mode==Trial.TERRAIN && level.getBlockState(MID).is(Blocks.STONE)) level.removeBlock(MID,false);
+        if (placed && level.getBlockState(MID).is(Blocks.STONE)) level.removeBlock(MID,false);
+        placed=false;
         subject=crossing=null;
         vehicle=null;
+    }
+
+    private void capacity() {
+        var actors=new ArrayList<Entity>();
+        try {
+            for (int i=0;i<=StormShotMotion.LIMIT;i++) {
+                var marker=EntityType.MARKER.create(level);
+                marker.setPos(ORIGIN.add(15,0,0));
+                h.assertTrue(level.addFreshEntity(marker),"Cannot populate motion budget");
+                actors.add(marker);
+            }
+            h.assertTrue(StormShot.launchDry(op,stage,1,1,ORIGIN,DIR,MID)==null,"Partial budget fired");
+        } finally {
+            for (var e:actors) e.discard();
+        }
+        h.assertTrue(StormShot.launchDry(op,stage,1,1,ORIGIN,DIR,MID)!=null,"Budget did not recover");
+    }
+
+    @GameTest(template="joint")
+    public static void crossingIntervals(GameTestHelper h) {
+        // At t=.5 the right bound first reaches -1. A constant-width
+        // approximation at the final centre would report the wrong time.
+        var a=new AABB(-4,-1,0,-2,1,1);
+        var b=new AABB(-4,-1,0,0,1,1);
+        h.assertTrue(StormShotMotion.enter(Vec3.ZERO,DIR,1,a,b)==.5,"Width change");
+        // Just one instant in common. A union of swept bounds would also
+        // report the second case where the X and Z intervals do not overlap.
+        var end=a.move(10,0,0);
+        var step=DIR.scale(4);
+        h.assertTrue(StormShotMotion.enter(Vec3.ZERO,step,1,a.move(0,0,3),end.move(0,0,3))==.5,"Grazing");
+        h.assertTrue(StormShotMotion.enter(Vec3.ZERO,step,1,a.move(0,0,3.001),end.move(0,0,3.001))>1,
+                "Non-simultaneous overlap");
+        h.succeed();
     }
 
     private void step() {
@@ -186,6 +235,7 @@ public final class StormShotMotionTests {
                 clearLane();
             }
             if (index==Trial.values().length) {
+                capacity();
                 h.succeed();
                 return;
             }
