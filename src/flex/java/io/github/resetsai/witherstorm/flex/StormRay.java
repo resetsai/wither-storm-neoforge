@@ -45,12 +45,12 @@ record StormRay(double length,BlockPos block,boolean stopped) {
         if (!TendrilTrace.loaded(world,BlockPos.containing(start))) return new StormRay(begin,null,true);
         if (!world.getBlockState(BlockPos.containing(start)).isAir())
             return new StormRay(begin,BlockPos.containing(start),true);
-        // Trace uses conservative edge and corner rules. For a solid/ambiguous start cell,
-        // a Sable intersection or an unknown column, the beam cannot advance that section.
+        // Keep closed voxel edges and cold-column stops. Rigid obstacles already
+        // limited reach along the ray, not the empty corners of its broad phase.
         for (double t=begin;t<finish;) {
             double next=Math.min(t+4.75,finish);
             var p=from.add(direction.scale(next));
-            var hit=TendrilTrace.first(world,new TendrilCut.Sweep(start,p));
+            var hit=TendrilTrace.terrain(world,new TendrilCut.Sweep(start,p));
             if (hit!=null) {
                 if (hit==TendrilTrace.BLOCKED) return new StormRay(t,null,true);
                 var contact=new AABB(hit.pos()).clip(start,p);

@@ -55,9 +55,16 @@ record TendrilTrace(BlockPos pos,Direction face) {
 
     /** Null means clear. Any initial penetration, unloaded cell or non-air edge graze seals the lane. */
     static TendrilTrace first(ServerLevel world,TendrilCut.Sweep sweep) {
+        if (!valid(sweep) || occupied(world,new AABB(sweep.from(),sweep.to()).inflate(EPS))) return BLOCKED;
+        return terrain(world,sweep);
+    }
+
+    /** Native terrain only. StormRay checks moving obstacles on its entire
+     * sight segment first. Actual material debits must still use first(). */
+    static TendrilTrace terrain(ServerLevel world,TendrilCut.Sweep sweep) {
         if (!valid(sweep)) return BLOCKED;
         Vec3 from = sweep.from(), to = sweep.to();
-        if (at(world,from,Vec3.ZERO)!=null || occupied(world,new AABB(from,to).inflate(EPS))) return BLOCKED;
+        if (at(world,from,Vec3.ZERO)!=null) return BLOCKED;
         if (from.equals(to)) return null;
         // |to-from| <= 6. At most six crossed integer planes on each axis after t=0.
         double[] times = new double[18];

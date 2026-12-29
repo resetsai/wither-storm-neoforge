@@ -88,6 +88,18 @@ public final class StormBarrierTests {
         h.assertTrue(!draft(w,at.add(2,0,0)) && !beam(w,at.add(2,0,0)) && box(w,at.add(7.8,0,0))==StormShotSweep.UNKNOWN,
                 "Cube edge missed despite a clear central ray");
         h.assertTrue(box(w,at.add(10,0,0))==StormShotSweep.CLEAR,"Unrelated wall stopped the cube");
+        var near=at.add(-1,0,-2.5);
+        var across=new Vec3(3,0,3);
+        var direct=StormBarrier.first(w,null,near,near.add(across),0);
+        var crossing=StormRay.cast(w,near,across.normalize(),across.length());
+        var toward=StormRay.cast(w,near.add(-.9,0,0),across.normalize(),across.length());
+        h.assertTrue(direct>1 && !crossing.stopped() && crossing.block()==null
+                && Math.abs(crossing.length()-across.length())<1e-7,"Empty corner blocked a passing ray");
+        h.assertTrue(toward.stopped() && toward.block()==null && toward.length()>0
+                && toward.length()<across.length(),"Shifted ray crossed a solid corner");
+        h.assertTrue(TendrilTrace.first(w,new TendrilCut.Sweep(near,near.add(across)))==TendrilTrace.BLOCKED,
+                "Narrowing the sight test changed the material debit rule");
+        LogUtils.getLogger().info("STORM_COVER_GLANCE length={} toward={}",crossing.length(),toward.length());
         var far=at.add(-4,.1,-15);
         var diagonal=new Vec3(20,0,20);
         var ray=StormRay.cast(w,far,diagonal.normalize(),diagonal.length());
