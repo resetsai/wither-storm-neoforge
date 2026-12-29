@@ -303,6 +303,15 @@ final class StormWork {
                 reason.isEmpty()?"":" · "+reason);
     }
 
+    String repair(ServerLevel world) {
+        require(!busy() && !world.noSave,"世界停止保存或正在处理其他动作");
+        var body=world.getServer().getLevel(StormGenerator.KEY);
+        require(body!=null && !body.noSave,"原体维不可用或未启用保存");
+        supply.load(world);
+        boolean healed=supply.repairScar(body);
+        return (healed?"已用真实余料修补 1 处裸露缺口 · ":"没有可用余料或裸露非玻璃缺口 · ")+supply.status();
+    }
+
     String status() {
         return cut.status()+" · "+(beam.armed()?"单格光束待执行":"未授权光束拆格")+" · "+supply.status();
     }
