@@ -19,7 +19,7 @@
 - 重载用例补了拆面后的正例，并写明这是 `FlexRig.save` / `read` 往返
 - 临时破坏半包覆和对角断言后，全量得到 `2 required tests failed`；恢复后重跑
 - 质量手册第 6 节：离线检查、默认构建、柔性构建、Sable GameTest `All 12 required tests passed`、柔性 GameTest `All 363 required tests passed`
-- 提交 `1f4bb3c` 的 GitHub CI 两次失败：push 仅 `opentunnel`，PR 仅 `crossingwithinonetick`。五条玻璃标记都出现。`main` 的 `24d652d` 同日也因 `opentunnel` 失败。失败场次已写入 `docs/flex-tissue-repair.md`
+- 提交 `1f4bb3c` 的 GitHub CI 两次失败：push 仅 `opentunnel`，PR 仅 `crossingwithinonetick`。提交 `04e54ac` 的 PR 场次 `All 363 required tests passed`，push 场次仍仅 `opentunnel` 失败。五条玻璃标记都出现。`main` 的 `24d652d` 同日也因 `opentunnel` 失败。失败场次已写入 `docs/flex-tissue-repair.md`
 - 未改修补写入路径，未改 `StormTunnelTests`，未改公共选伤口逻辑
 - 槽位 490–494 未与并行 PR #15 / #16 的 482–484 冲突
 
@@ -30,7 +30,7 @@
 - 区块卸载或存档重载后的玻璃阻断
 - 真实客户端、专用服、双人
 - 需要现场客户端日志的 `tools/check_storm_*.py` 未用新实录重跑
-- 本次推送后的 GitHub CI 复跑尚未回报
+- 提交 `04e54ac` 的 push CI 仍因 `opentunnel` 失败，两次检查尚未同时通过
 
 ## 回退
 
