@@ -19,6 +19,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 | 看整座风暴 | [三头与十三臂](docs/flex-storm-score.md)共享动作时钟。能看到[根部发力](docs/flex-root-motion.md)、[待机巡视](docs/flex-attention.md)、[张颌](docs/flex-jaw-pose.md)和[眼部牵引光](docs/flex-storm-light.md) | 受阻、失手、避让和局部失能需要与每次实际命中一起验证 |
 | 攻击地形 | 在 1∶1 原稿上单独授权[眼睛或大触手取走石块](docs/flex-storm-grip.md)。口部可排练及受控试射。[九发测试](docs/flex-shot-flight.md)中一发拆除木屋 243–250 格，石壁最深 8 格 | 这是指定靶场的授权结果。弹体遇到生物会停下，当前试射不结算生物伤害。自主开火、连片撕取和合围尚未全部接通 |
 | 从主世界走进缺口 | [下颌爆坑](docs/flex-storm-scars.md)重开后仍在。玩家不切维度就能走进去，指令补回牙齿后少走 3 格。[运动牙面](docs/flex-storm-ride.md)已测试随动和主动跳离 | TNT 在原稿维度引爆。只在主世界投影旁点燃 [TNT](docs/flex-explosion-test.md) 不会直接炸开身体。快速运动和丢帧仍可能导致失去支撑 |
+| 踩上活动触手 | [第 2 臂中段](docs/flex-storm-nearby.md)在 1∶1 下接住玩家和 5 件石料。玩家可以随动、行走和跳离。静止时移走脚下一格，双端脚底下降一格，回填后还原 | 首次试验提前载入[部分原稿区块](docs/flex-chunk-cost.md)。有两次静止位置纠正。连续跨越臂段和臂根仍要验证 |
 | 放置、挖掘、开箱、运货 | [44 格工程臂](docs/flex.md)已跑通梯道、机房、红石、漏斗和[双人同箱](docs/flex-pair-results.txt)。[机械动力实验](docs/flex-create-lab.md)另验跨弯传动和 60 槽仓库两端存取 17 颗钻石 | 这些是小型回归场景。3,000 格原稿上的触手到躯干通路和随处施工待验 |
 | 生物使用方块 | [原稿维度里的村民](docs/flex-mobile-authority.md)能按原版 AI 认领工作站、收割、补种并保存库存 | 主世界访客即使踩稳，仍可能只读到空气。通用寻路、耕作和跨表面交易尚未打通 |
 | 截住飞行方块 | [服务端试验](docs/flex-stage-hand.md)验证创造玩家空手拦截、带走、放回。整模试过天然材料，工程臂另验箱内物品和损伤值保留 | 真实双端瞄准、多人争抢和整模自动修补还需联调 |

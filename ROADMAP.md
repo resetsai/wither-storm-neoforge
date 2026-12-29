@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/storm-abilities.md)、[名单与委托](docs/storm-management.md)、[中头出膛与取消](docs/flex-discharge.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射和目标排练不能代替持续自主作战 |
 | M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/flex-storm-scars.md)、[环流与仓储](docs/flex-stage-supply.md)、[创造模式拦截](docs/flex-stage-hand.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集 |
-| M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/flex-exact-renderer.md)、[运动牙面](docs/flex-storm-ride.md) | [图形 #4](https://github.com/resetsai/wither-storm-neoforge/issues/4) 继续优化剔除与包内光影。[主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 从下颌扩到活动触手、臂根和躯干 |
+| M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/flex-exact-renderer.md)、[运动牙面](docs/flex-storm-ride.md)、[第 2 臂](docs/flex-storm-nearby.md) | [图形 #4](https://github.com/resetsai/wither-storm-neoforge/issues/4) 继续优化剔除与包内光影。[主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行 |
 | M5 兼容与发布 | [工程臂综合验收](docs/flex.md#m2-综合验收)、[双客户端开箱](docs/flex-pair-results.txt)、[独立服重开](docs/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
 
 里程碑表达依赖和验收顺序，不预设发布日期。勾选代表该条注明范围内的证据已入库。部分完成的条目保留空框，并在条目下记录已做和未做的部分。每次接手先核对所在分支和实际代码。选择第一个依赖已满足、未被其他人认领的条目。若任务来自更具体的 Issue，优先按其范围工作。
@@ -120,7 +120,7 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
   - [ ] **M6.5a 全身原格渲染（#4）**　不论距离，以真实体素逐面确定轮廓、材料、空隙、共享角点和变形权重。先以单独可选的 `EXACT` 在实际客户端验证。当前 `OVERVIEW`、`STANDARD`、`FINE` 仅作过渡和回退。按页缓存、保守剔除和同材平片压缩需对照逐格基准，不能抹掉孔洞、边界、遮蔽或动作差异。相同姿态分别核验自研路径、Sodium、Iris 关包和开包，记录首烘、活跃页、帧时、上传字节、内存、热切换与设备。以 RTX 4070 Laptop 8GB 为验收目标，软件光栅结果单独列出。
     - [逐格表面](docs/flex-storm-exact.md)已按原稿复核 44,712,048 个单位面。[可选渲染器](docs/flex-exact-renderer.md)已在软件光栅下验证自研、开包主视图与阴影几何。继续优化远景遮挡、冷启动、局部编辑重建和显存。没有笔记本实测前不承诺帧率。
   - [ ] **M6.5b 主世界与本体往返（[交互 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7)）**　用同一玩家在 1∶1 的原稿上连续完成下列路线。记录服务端与客户端相同的原格、姿态、库存和实体身份。不得用跨维传送、复制实体或隐形踏板掩盖接缝。
-    1. 从主世界踏上运动触手，走过弯段和臂根、搭梯进入躯干，再跳回原世界。用[下颌随动和跳离](docs/flex-storm-ride.md)作局部对照。复测高延迟、撤票、移动中脚下开孔、补回后重新挡路。
+    1. 从主世界踏上运动触手，走过弯段和臂根、搭梯进入躯干，再跳回原世界。用[下颌随动和跳离](docs/flex-storm-ride.md)和[第 2 臂开孔与承托](docs/flex-storm-nearby.md)作局部对照。按[区块成本](docs/flex-chunk-cost.md)复测冷启动、跨列、共享、远离与释放，另验高延迟、移动中脚下开孔、补回后重新挡路。
     2. 从外壁挖到内腔，摆放箱子、红石、漏斗与跨边界多方块机器。两人操作同一箱，变形中运货，停机重开保持物品总量和邻接。复测遮挡、超距、权限与原版持物限制。
     3. 玩家、原版实体和模组实体走通用接触。分别验收[主世界访客与原格居民](docs/flex-mobile-authority.md)的支撑、寻路、农田、工作站、库存和交易。能站稳不足以证明 AI 能读写方块。禁止按生物注册名补写种地等专用行为。
     4. 对比无人、单人、多人远隔和高速跨区。记录主世界与原稿维度各自的活动区块、票据释放、每刻成本、纠正次数和网络开销。冷区状态未知时不得按空气放行操作。
