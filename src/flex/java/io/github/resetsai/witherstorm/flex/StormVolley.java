@@ -49,6 +49,7 @@ final class StormVolley {
         require(stage.mode()==StormPacket.Mode.LIVE && stage.divisor()==1,"仅在 1∶1 自由动作中试射");
         require(world.getGameTime()==stage.serverTime() && TendrilTrace.loaded(world,target),
                 "靶格必须在主世界已激活的区块");
+        require(StormStage.permittedTarget(world,stage.id(),target),"靶格与本体或配对玩家重合，或无法确认安全");
         var block=world.getBlockState(target);
         require(!block.isAir() && block.getFluidState().isEmpty() && !block.hasBlockEntity()
                         && block.isCollisionShapeFullBlock(world,target),"请指定不含流体和方块实体的实心靶格");
@@ -71,6 +72,13 @@ final class StormVolley {
         var request=new StormVolley(owner,hunt.aim(),world.getBlockState(hunt.aim()),false,stage,hunt.cue(),hunt);
         require(request.valid(world),"请在目标 96 格内使用拥有建造权限的创造管理员");
         return request;
+    }
+
+    boolean pending() { return shot==null; }
+
+    boolean revoked(ServerLevel world) {
+        return pending() && (!StormStage.permittedTarget(world,stage.id(),target)
+                || hunt!=null && !StormHunt.eligible(world,hunt.center(),hunt.subject()));
     }
 
     private boolean valid(ServerLevel world) {
@@ -110,7 +118,7 @@ final class StormVolley {
             return cancel(world,audience,"已取消，靶格、时钟、动作或授权已改变");
         // Revoke on every accepted tick, including the instant of release. Once in flight this
         // is an inert rehearsal with no steering, target lookup, terrain change or entity damage.
-        if (hunt!=null && shot==null && !StormHunt.eligible(world,hunt.center(),hunt.subject()))
+        if (revoked(world))
             return cancel(world,audience,"已取消，目标离场、名单或观察半径已改变");
         if (tick==last) return true;
         last=tick;

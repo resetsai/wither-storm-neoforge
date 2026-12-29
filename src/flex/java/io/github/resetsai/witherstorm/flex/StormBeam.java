@@ -28,6 +28,7 @@ final class StormBeam {
     private StormPacket.Light light;
 
     StormPacket.Light light() { return light; }
+    BlockPos target() { return order==null?null:order.block; }
     boolean armed() { return order!=null; }
     void reset() { order=null; light=null; }
 

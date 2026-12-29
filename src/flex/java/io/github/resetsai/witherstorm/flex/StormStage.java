@@ -115,6 +115,21 @@ final class StormStage extends SavedData {
                 .anyMatch(e->e.level()==world && user.equals(e.getUUID()));
     }
 
+    /** Covers the mount, any rider and the actual block supporting their feet.
+     * Always re-read ownership after protection callbacks and before the debit. */
+    static boolean nearBond(ServerLevel world,UUID id,BlockPos block) {
+        var user=bonded(world,id);
+        if (user==null) return false;
+        var zone=new net.minecraft.world.phys.AABB(block).inflate(1.e-4);
+        return user.getRootVehicle().getSelfAndPassengers().anyMatch(e->
+                e.level()==world && zone.intersects(e.getBoundingBox().expandTowards(0,-.0625,0)));
+    }
+
+    static boolean permittedTarget(ServerLevel world,UUID id,BlockPos pos) {
+        var stage=live(world,id);
+        return stage!=null && stage.work!=null && stage.work.permitted(world,pos);
+    }
+
     static boolean canTarget(ServerLevel world,LivingEntity target) {
         if (target==null || target.level()!=world || world!=world.getServer().overworld()) return false;
         var stage=world.getDataStorage().get(FACTORY,FILE);
@@ -143,6 +158,11 @@ final class StormStage extends SavedData {
             edit.accept(policy);
             if (!java.util.Objects.equals(before,policy.manager())) bondRevision++;
             setDirty();
+            // Revoke synchronously. A transfer and revocation in one tick must not
+            // restore a cached shot at the newly protected subject's old position.
+            var world=src.getServer().overworld();
+            if (work!=null) work.recheckTargets(world);
+            revokeUnsafe(world,world.getGameTime());
         }
         return policy.status();
     }
@@ -214,6 +234,24 @@ final class StormStage extends SavedData {
         setDirty();
     }
 
+    private void withdraw(long time) {
+        int head=cue.lead();
+        prior(time);
+        cue=StormScore.withdraw(time,head);
+        refresh=true;
+        LogUtils.getLogger().info("STORM_WITHDRAW t={} h={} old={} age={}",time,head,prior.beat(),time-prior.start());
+    }
+
+    private void revokeUnsafe(ServerLevel world,long time) {
+        if (mode!=StormPacket.Mode.LIVE || work==null) return;
+        if (focus!=null && !work.permitted(world,focus)) withdraw(time);
+        if (volley!=null && volley.revoked(world)) {
+            volley.cancel(world,watching,"已取消，目标离场、名单或观察半径已改变");
+            if (volley.cue.equals(cue)) withdraw(time);
+            volley=null;
+        }
+    }
+
     static void update(ServerLevel world) {
         var stage=world.getDataStorage().get(FACTORY,FILE);
         if (stage==null || stage.mode==StormPacket.Mode.STOP) return;
@@ -222,6 +260,7 @@ final class StormStage extends SavedData {
             if (!asset.isDone()) return;
             var rig=asset.join();
             long time=world.getGameTime();
+            stage.revokeUnsafe(world,time);
             stage.work().tick(world,stage.packet(time),rig);
             var display=stage.display(time);
             StormSupport.accept(world,display,stage.work().frame());
@@ -229,8 +268,10 @@ final class StormStage extends SavedData {
             if (stage.volley!=null) {
                 stage.firing=true;
                 try {
-                    if (!stage.volley.tick(world,display,stage.work().frame(),stage.watching))
+                    if (!stage.volley.tick(world,display,stage.work().frame(),stage.watching)) {
+                        if (stage.volley.pending() && stage.cue.equals(stage.volley.cue)) stage.withdraw(time);
                         stage.volley=null;
+                    }
                 } finally { stage.firing=false; }
             }
         } catch (RuntimeException error) {
@@ -391,6 +432,7 @@ final class StormStage extends SavedData {
         require(volley==null,"请等上次试射结束");
         require(!w.beam.armed(),"上一次光束尚未结算");
         var frame=w.frame();
+        require(w.permitted(world,pos),"光束目标与本体或配对玩家重合，或无法确认安全");
         var target=StormPacket.target(pos,origin,divisor);
         var plan=StormAim.plan(frame,head,target,time,id.getLeastSignificantBits()+time);
         require(plan.reachable(),plan.reason());

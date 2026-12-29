@@ -52,6 +52,11 @@ final class TendrilCut {
         }
     }
 
+    @FunctionalInterface interface Protection {
+        boolean clear(ServerLevel world,int group,BlockPos block);
+    }
+
+    private final Protection protection;
     private final UUID rig;
     private final BiFunction<ServerLevel,UUID,ServerPlayer> session;
     private final HashMap<Integer,Permit> permits = new HashMap<>();
@@ -63,6 +68,11 @@ final class TendrilCut {
     }
 
     TendrilCut(UUID rig,BiFunction<ServerLevel,UUID,ServerPlayer> session) {
+        this(rig,session,(world,group,block)->true);
+    }
+
+    TendrilCut(UUID rig,BiFunction<ServerLevel,UUID,ServerPlayer> session,Protection protection) {
+        this.protection=Objects.requireNonNull(protection);
         this.rig = Objects.requireNonNull(rig);
         this.session = Objects.requireNonNull(session);
     }
@@ -265,7 +275,7 @@ final class TendrilCut {
             if (!neighbor.getFluidState().isEmpty() || !neighbor.isAir()
                     && (side==hit.face() || !BeamExcavation.natural(neighbor))) return false;
         }
-        return current(world,group,permit) && permit.sight.getAsBoolean();
+        return current(world,group,permit) && permit.sight.getAsBoolean() && protection.clear(world,group,p);
     }
 
     private Receipt debit(ServerLevel world,int group,Permit permit,List<Sweep> path,TendrilTrace hit) {

@@ -44,7 +44,7 @@ final class StormWork {
         this.id=id;
         this.session=session;
         supply=new StageSupply(id);
-        cut=new TendrilCut(id,session);
+        cut=new TendrilCut(id,session,this::canDebit);
         beam=new StormBeam(session);
     }
 
@@ -67,6 +67,40 @@ final class StormWork {
         Vec3 at=Vec3.atLowerCornerOf(target);
         double hi=1.+reach;
         return window.box(accepted,model(at.add(-reach,-reach,-reach)),model(at.add(hi,hi,hi))).clear();
+    }
+
+    // Commands run either before or after this tick's accepted sample. Only the
+    // current sample may debit a block. This test never loads the authored world.
+    boolean permitted(ServerLevel world,BlockPos pos) {
+        long now=world.getGameTime();
+        return accepted!=null && (tick==now || tick==now-1) && clearCell(world,pos,-1);
+    }
+
+    private boolean clearCell(ServerLevel world,BlockPos pos,int arm) {
+        if (StormStage.nearBond(world,id,pos)
+                || StormSupport.attachmentsIn(world,new net.minecraft.world.phys.AABB(pos))) return false;
+        Vec3 at=Vec3.atLowerCornerOf(pos);
+        var a=model(at);
+        var b=model(at.add(1,1,1));
+        return (arm<0?window.box(accepted,a,b):window.contact(accepted,a,b,arm)).clear();
+    }
+
+    /** The source must have been real overworld material outside the body.
+     * Only the arm providing an actual touch may overlap at debit time. */
+    private boolean canDebit(ServerLevel world,int group,BlockPos pos) {
+        return accepted!=null && tick==world.getGameTime()
+                && clearCell(world,pos,TendrilCut.group(group)?group:-1);
+    }
+
+    void recheckTargets(ServerLevel world) {
+        if (director==null || accepted==null) return;
+        for (int g=0;g<controllers.length;g++) if (controllers[g]!=null) {
+            var target=director.target(g);
+            if (target==null) continue;
+            var at=anchor.add(target.x()/divisor,target.y()/divisor,target.z()/divisor);
+            if (!clearCell(world,BlockPos.containing(at),g)) release(g);
+        }
+        if (beam.armed() && !permitted(world,beam.target())) beam.reset();
     }
 
     boolean busy() { return busy; }
@@ -118,6 +152,7 @@ final class StormWork {
                 if (controllers[i]!=null && !present(world,controllers[i])) release(i);
             accepted=state.mode()==StormPacket.Mode.BIND ? rig.rest():director.update(state.sample(rig,tick));
             window.tick(world,state,accepted);
+            recheckTargets(world);
             if (world.noSave) {
                 cut.stop();
                 beam.reset();
@@ -162,6 +197,8 @@ final class StormWork {
         require(present(owner.serverLevel(),owner),"操作者不可用");
         var position=model(target);
         require(FlowPath.valid(target) && position.lengthSquared()<=8192.*8192.,"目标不在整模坐标范围内");
+        require(permitted(owner.serverLevel(),BlockPos.containing(target)),
+                "触手目标与本体或配对玩家重合，或无法确认安全");
         // Retargeting must not carry a previous player's dig authorization along.
         stop(g);
         director.set(g,position);
@@ -188,6 +225,8 @@ final class StormWork {
     String dig(ServerPlayer owner,int g,BlockPos a,BlockPos b) {
         validArm(g);
         require(director.target(g)!=null && controllers[g]==owner,"请先由同一玩家指定这条触手的目标");
+        require(!a.equals(b) || permitted(owner.serverLevel(),a),
+                "拆取点与本体或配对玩家重合，或无法确认安全");
         var contact=new StormContact(accepted,anchor,divisor,g,a,b);
         String result=cut.start(owner,g,a,b);
         contacts[g]=contact;

@@ -83,7 +83,7 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
             var subject=ranked.get(i).subject;
             var aim=BlockPos.containing(subject.getBoundingBox().getCenter());
             if (!TendrilTrace.loaded(world,aim) || owner.distanceToSqr(Vec3.atCenterOf(aim))>96.*96
-                    || !world.mayInteract(owner,aim)) continue;
+                    || !world.mayInteract(owner,aim) || !StormStage.permittedTarget(world,stage.id(),aim)) continue;
             var cue=StormDischarge.plan(frame.rig(),head,StormPacket.target(aim,stage.origin(),1),
                     stage.serverTime(),stage.id().getLeastSignificantBits()+stage.serverTime());
             if (cue==null || !visible(world,frame,head,eye,subject.getBoundingBox().getCenter())) continue;
