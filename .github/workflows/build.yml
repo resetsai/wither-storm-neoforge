@@ -34,6 +34,23 @@ jobs:
           python3 tools/check_flex_grid.py
           python3 tools/check_flexible_room.py
 
+      - name: Test offline tools and validate recorded client runs
+        run: |
+          python3 -B -m unittest discover -s tools -p 'test_*.py'
+          python3 -B tools/verify_flex.py --pair
+          python3 -B tools/check_height_probe.py docs/flex-height-results.txt
+          python3 -B tools/check_flex_column.py docs/flex-column-results.txt
+          python3 -B tools/check_flex_column.py --stream docs/flex-column-stream-results.txt
+          python3 -B tools/check_flex_column_watch.py docs/flex-column-watch-results.txt
+          python3 -B tools/check_flex_column.py --stream docs/flex-column-stream-watch-results.txt
+          python3 -B tools/check_flex_shaft.py docs/flex-shafts-results.txt
+          python3 -B tools/check_flex_gate.py docs/flex-gate-client-results.txt
+          python3 -B tools/check_flex_stall.py docs/flex-stall-results.txt
+          python3 -B tools/check_flex_perf.py docs/flex-tail-arm-results.txt --players 1 --require-controls 5 --table
+          python3 -B tools/check_flex_perf.py docs/flex-tail-room-results.txt --players 2 --require-controls 3 --table
+          python3 -B tools/check_flex_perf.py docs/flex-perf-room-results.txt --require-controls 0 3 --table
+          python3 -B tools/check_flex_perf.py docs/flex-perf-arm-results.txt --require-controls 3 5 9 --wave --table
+
       - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
@@ -47,8 +64,13 @@ jobs:
         run: ./gradlew build
 
       - name: Build opt-in flexible prototype
-        run: ./gradlew -Pflex build
+        run: |
+          ./gradlew -Pflex verifySableRelease build
+          python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-*.jar
 
       - name: Run dedicated server tests
         if: github.event_name == 'workflow_dispatch' && inputs.game_tests
-        run: ./gradlew -Pflex -PsableLab runGameTestServer
+        run: |
+          set -o pipefail
+          ./gradlew -Pflex -PsableLab runGameTestServer | tee "$RUNNER_TEMP/flex-gt.log"
+          python3 -B tools/verify_flex.py --gametest "$RUNNER_TEMP/flex-gt.log"
