@@ -17,11 +17,11 @@
 - 本地连续 10 次新鲜世界柔性 GameTest 均为 `All 358 required tests passed`；复用上一场世界再跑一场仍是 358
 - 已把 `main` 的 `24d652d` 合入本分支，冲突只在本交接文件
 - 第一次 push CI [52537042953](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52537042953) 全量 358 通过，夹具 `wait=156`，接近当时上限 160。已把等待上限提到 200，超时提到 280
+- 提交 `14a40ad` 的 push CI [52539509478](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539509478) 与 pull_request CI [52539518285](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539518285) 均为 `All 358 required tests passed`；夹具等待分别为 73 刻和 41 刻。本提交只补交接记录
 
 ## 未验证
 
 - 真实客户端、专用服真人、双人
-- 本分支 GitHub CI 的 push 与 pull_request 场次，以 PR 页面为准
 
 ## 回退
 

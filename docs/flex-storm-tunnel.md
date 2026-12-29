@@ -46,6 +46,11 @@ All 358 required tests passed
 
 修复后第一次 push CI [52537042953](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52537042953) 全量 358 通过，但夹具等到实体刻用了 `wait=156`。当时等待上限是 160，余量只有 4 刻。因此把等待上限提到 200，并把测试超时提到 280，给装配、plot 就绪和运动探测留出余量。偏轴阈值不变。
 
+上限调整后的当前提交 `14a40ad`：
+
+- push [52539509478](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539509478)：`wait=73`，两次探测姿态与历史通过场次一致，`All 358 required tests passed`
+- pull_request [52539518285](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52539518285)：`wait=41`，同样 358 通过
+
 ## 未验证
 
-真实客户端、专用服真人、双人。CI 的 push 与 pull_request 场次以当次 PR 为准。
+真实客户端、专用服真人、双人。
