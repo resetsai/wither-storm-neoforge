@@ -32,6 +32,7 @@ final class StormShot {
     private boolean exploded,resolving;
     private int steps=LIMIT;
     private StormMark mark;
+    private StormShotMotion motion;
 
     UUID id() { return id; }
     int lead() { return lead; }
@@ -55,7 +56,9 @@ final class StormShot {
                 || !(origin.distanceToSqr(Vec3.atCenterOf(target))<=400*400)
                 || !valid(owner.serverLevel(),owner,target)) return null;
         var shot=new StormShot(owner,stage,epoch,lead,origin,direction,target,armed);
-        return shot.ward.live()?shot:null;
+        if (!shot.ward.live()) return null;
+        shot.motion=StormShotMotion.capture(shot.level,origin,shot.velocity,RADIUS);
+        return shot.motion!=null?shot:null;
     }
 
     /** Snapshot aim only. Air is a valid aim point. No event, explosion or direct damage. */
@@ -100,6 +103,7 @@ final class StormShot {
         if (state==State.FLYING || resolving) {
             state=State.CANCELLED;
             impact=null;
+            motion=null;
         }
     }
 
@@ -133,7 +137,7 @@ final class StormShot {
         if (last==now) return true;
         last=now;
         age++;
-        var contact=StormShotSweep.scan(level,position,velocity,RADIUS,target,ward,mark);
+        var contact=scan(position);
         if (contact==StormShotSweep.UNKNOWN) {
             cancel();
             return false;
@@ -141,14 +145,20 @@ final class StormShot {
         var previous=position;
         position=position.add(velocity.scale(contact.fraction()));
         if (contact==StormShotSweep.CLEAR) {
-            if (age>=steps) state=State.EXPIRED;
+            if (age>=steps) {
+                motion=null;
+                state=State.EXPIRED;
+            } else {
+                motion=StormShotMotion.capture(level,position,velocity,RADIUS);
+                if (motion==null) cancel();
+            }
             return state==State.FLYING;
         }
         state=State.HIT;
         var hit=contact.hit();
         impact=hit.getLocation();
-        String reason="rehearsal";
-        if (armed || mark!=null) {
+        String reason=contact.passive()?"intercepted":"rehearsal";
+        if (!contact.passive() && (armed || mark!=null)) {
             resolving=true;
             try {
                 reason=mark==null?resolve(contact,previous):strike(contact,previous);
@@ -156,9 +166,15 @@ final class StormShot {
                 resolving=false;
             }
         }
+        motion=null;
         LogUtils.getLogger().info("STORM_SHOT_HIT id={} head={} age={} center={} impact={} target={} result={}",
                 id,lead,age,position,impact,target.toShortString(),reason);
         return false;
+    }
+
+    private StormShotSweep.Contact scan(Vec3 from) {
+        var contact=StormShotSweep.scan(level,from,velocity,RADIUS,target,ward,mark);
+        return motion==null?StormShotSweep.UNKNOWN:motion.review(level,from,velocity,RADIUS,target,ward,mark,contact);
     }
 
     private String strike(StormShotSweep.Contact contact,Vec3 previous) {
@@ -167,8 +183,8 @@ final class StormShot {
         return mark.hit(level,hit,velocity,()->{
             if (state!=State.HIT || level.getGameTime()!=last || !valid(level,owner,target)
                     || !mark.allowed(level,owner,stage,target) || !ward.clearSingle(hit)) return false;
-            var check=StormShotSweep.scan(level,previous,velocity,RADIUS,target,ward,mark);
-            return check.fraction()==contact.fraction() && check.hit() instanceof EntityHitResult e
+            var check=scan(previous);
+            return !check.passive() && check.fraction()==contact.fraction() && check.hit() instanceof EntityHitResult e
                     && e.getEntity()==mark.subject() && hit.getLocation().equals(e.getLocation())
                     && state==State.HIT && ward.live() && !ward.protectedContact(e.getEntity());
         });
@@ -184,8 +200,8 @@ final class StormShot {
                 || !target.equals(block.getBlockPos()) || contact.state()!=expected) return "blocked";
         int outcome=StormImpact.apply(level,owner,block,expected,projectile,ward,()->{
             if (state!=State.HIT || !valid(level,owner,target) || level.getBlockState(target)!=expected) return false;
-            var check=StormShotSweep.scan(level,previous,velocity,RADIUS,target,ward);
-            return check.fraction()==contact.fraction() && check.hit() instanceof BlockHitResult again
+            var check=scan(previous);
+            return !check.passive() && check.fraction()==contact.fraction() && check.hit() instanceof BlockHitResult again
                     && again.getBlockPos().equals(target) && check.state()==expected;
         },()->state==State.HIT && authorized(level,owner,target));
         exploded=outcome>0;

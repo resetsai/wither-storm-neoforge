@@ -1,11 +1,13 @@
 package io.github.resetsai.witherstorm.flex;
 
+import java.util.ArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -15,7 +17,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** Translating world-aligned solid cube versus actual collision shapes. Never a centre ray. */
 final class StormShotSweep {
-    record Contact(double fraction,HitResult hit,BlockState state) {}
+    record Contact(double fraction,HitResult hit,BlockState state,boolean passive) {
+        Contact(double fraction,HitResult hit,BlockState state) { this(fraction,hit,state,false); }
+    }
     static final Contact UNKNOWN=new Contact(-1,null,null);
     static final Contact CLEAR=new Contact(1,null,null);
     private final Vec3 from,step;
@@ -53,12 +57,25 @@ final class StormShotSweep {
 
     static Contact scan(ServerLevel level,Vec3 from,Vec3 step,double radius,BlockPos target,
                         StormShotWard ward,StormMark mark) {
+        return scan(level,from,step,radius,target,ward,mark,null);
+    }
+
+    static Contact excluding(ServerLevel level,Vec3 from,Vec3 step,double radius,BlockPos target,
+                             StormShotWard ward,StormMark mark) {
+        return scan(level,from,step,radius,target,ward,mark,mark.subject());
+    }
+
+    private static Contact scan(ServerLevel level,Vec3 from,Vec3 step,double radius,BlockPos target,
+                                StormShotWard ward,StormMark mark,Entity exclude) {
         var test=new StormShotSweep(from,step,radius,target,ward);
         test.mark=mark;
         var span=new AABB(from,from.add(step)).inflate(radius+1.e-7);
         if (!loaded(level,span.inflate(2))) return UNKNOWN;
-        for (var e:level.getEntities((Entity)null,span)) {
-            if (e.isSpectator() || e.isRemoved()) continue;
+        var actors=new ArrayList<Entity>();
+        level.getEntities(EntityTypeTest.forClass(Entity.class),span,
+                e->e!=exclude && !e.isSpectator() && !e.isRemoved(),actors,StormShotMotion.LIMIT+1);
+        if (actors.size()>StormShotMotion.LIMIT) return UNKNOWN;
+        for (var e:actors) {
             if (--test.budget<0) return UNKNOWN;
             test.intersect(e.getBoundingBox(),null,null,e);
         }
