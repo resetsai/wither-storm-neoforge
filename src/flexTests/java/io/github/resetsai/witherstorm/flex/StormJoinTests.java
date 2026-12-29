@@ -1015,4 +1015,93 @@ public final class StormJoinTests {
                 "stale=false carry={} walk={} missing=6",carry,walk);
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void lastReachableBeforeDelivery(GameTestHelper h) {
+        // Trial 18. Both histories are continuous. A packet ending at
+        // 2480 still matches server tick 2483, but not its actual 2484 arrival.
+        var rig=StormAssets.load().join();
+        var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-944,-334,240));
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"StepArrival"));
+        var start=new Vec3(49.741714664564086,178.22692222743322,373.0852057391172);
+        var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
+        var history=new StormFloor.History(h.getLevel());
+        var poses=new java.util.ArrayList<StormSupport>();
+        var charts=new ContactGrid<?>[8];
+        for (int i=0;i<charts.length;i++) {
+            var frame=rig.frame(StormScore.sample(2477+i,StormScore.idle()));
+            poses.add(new StormSupport(id,2477+i,2475,origin,frame,cells));
+            history.accept(poses.getLast());
+            charts[i]=history.grid;
+        }
+        var startPose=poses.getFirst();
+        var desired=poses.get(2);
+        var latest=poses.get(6);
+        var arrived=poses.subList(0,7);
+        var oldStep=new Vec3(2.0766879983855233,4.086942355168816,3.750316727699328);
+        var early=new StormFloor.History(h.getLevel());
+        arrived.forEach(early::accept);
+        h.assertTrue(early.matches(p,box,oldStep) && !history.matches(p,box,oldStep)
+                && FlexBodies.crossed(p,box,oldStep,history.grid,history.recent,history.rides,history.source.tick()),
+                "The expired 2480 packet must remain invalid at 2484");
+        var movement=history.travel(p,charts[0],box,charts[4]);
+        h.assertTrue(movement!=null,"Could not follow four individual legs");
+        var step=new SurfaceMotion(charts[4]).collide(box.move(movement),
+                new Vec3(.215562296565, -.08, .005127673027288893),.08,true);
+        var full=movement.add(step);
+        var choice=StormSupport.latestReachable(arrived,startPose,desired,latest);
+        double four=startPose.center().distanceTo(poses.get(4).center());
+        LogUtils.getLogger().info("PATCH_DELIVERY chosen={} real=2484 four={} movement={} step={}",
+                choice==null?-1:choice.tick(),four,movement,step);
+        h.assertTrue(choice==poses.get(4) && four<=9 && history.matches(p,box,full)
+                && !history.matches(p,box,full.add(0,.001,0)),"Missed the fresher in-budget endpoint");
+        var gap=new java.util.ArrayList<>(arrived);
+        gap.remove(5);
+        h.assertTrue(StormSupport.latestReachable(gap,startPose,desired,latest)==null,"Skipped a missing pose");
+        var after=box.move(full);
+        var end=history.travel(p,charts[4],after,charts[6]);
+        h.assertTrue(end!=null && history.matches(p,after,end),"No second verified displacement");
+        // Shift the same foot by one material tick. Crossing eight
+        // blocks is not the limit for a fully swept carry. Over ten
+        // blocks must still be refused even with all poses supplied.
+        var one=history.travel(p,charts[0],box,charts[1]);
+        h.assertTrue(one!=null,"Lost first leg");
+        var shifted=box.move(one);
+        var overEight=history.travel(p,charts[1],shifted,charts[5]);
+        h.assertTrue(overEight!=null && overEight.length()>8 && overEight.length()<=10
+                && history.matches(p,shifted,overEight),"Valid move above eight was lost");
+        var last=history.travel(p,charts[5],shifted.move(overEight),charts[6]);
+        h.assertTrue(last!=null,"Lost fifth leg");
+        var tooFar=overEight.add(last);
+        h.assertTrue(tooFar.length()>10 && history.travel(p,charts[1],shifted,charts[6])==null
+                && !history.matches(p,shifted,tooFar),"Composed an overlong displacement");
+        h.assertTrue(history.travel(p,charts[0],box,charts[3]).length()<8 && movement.length()<8,
+                "Missed the lower control");
+        double below=0,above=Double.POSITIVE_INFINITY;
+        int advanced=0,shorter=0;
+        for (int t=2477;t<=2491;t++) {
+            var span=new java.util.ArrayList<StormSupport>();
+            for (int j=t;j<=t+6;j++) span.add(new StormSupport(id,j,2475,origin,
+                    rig.frame(StormScore.sample(j,StormScore.idle())),cells));
+            var a=span.getFirst();
+            var selected=StormSupport.latestReachable(span,a,span.get(2),span.getLast());
+            double d=a.center().distanceTo(span.get(4).center());
+            if (d<=9) {
+                below=Math.max(below,d);
+                advanced++;
+            } else {
+                above=Math.min(above,d);
+                shorter++;
+            }
+            h.assertTrue(selected==span.get(d<=9?4:3) && selected.center().distanceToSqr(a.center())<=81,
+                    "Changed the distance cap at "+t);
+        }
+        h.assertTrue(advanced>0 && shorter>0,"Missing controls across nine");
+        LogUtils.getLogger().info("PATCH_DELIVERY_LIMIT centreFour={}/{} distances={}/{} feet={}/{}/{}",
+                advanced,shorter,below,above,movement.length(),overEight.length(),tooFar.length());
+        h.succeed();
+    }
 }

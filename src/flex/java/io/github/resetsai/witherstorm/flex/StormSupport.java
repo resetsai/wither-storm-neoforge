@@ -127,9 +127,23 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         // may contain more if its last three poses can wait for the next
         // simulation tick. Never expose those pending poses as fresh ground.
         long seek=Math.max(previous.tick+3,latest.tick-3);
-        for (var pose:history) if (pose.tick==seek
-                && previous.center().distanceToSqr(pose.center())<=81) return pose;
-        return null;
+        StormSupport first=null;
+        for (var pose:history) {
+            if (pose.tick==seek && previous.center().distanceToSqr(pose.center())<=81) {
+                first=pose;
+                // Preserve the existing split for longer bursts. Only
+                // a short (up to six poses) catch-up is retimed.
+                if (latest.tick-seek<3 || latest.tick-previous.tick>6) break;
+            }
+            // The oldest valid endpoint can expire in transit. Keep a
+            // one-tick delivery margin only when the adjacent, already
+            // received pose fits the same six-leg and nine-block budgets.
+            if (first!=null && pose.tick==seek+1) {
+                if (previous.center().distanceToSqr(pose.center())<=81) return pose;
+                break;
+            }
+        }
+        return first;
     }
 
     static boolean catchUp(Iterable<StormSupport> supplied,StormSupport previous,StormSupport wanted,
