@@ -80,6 +80,12 @@ public final class StormView {
     }
     private StormView() {}
 
+    static boolean nativeTiles(StormPacket state) {
+        return !tileFailed && "EXACT".equals(System.getProperty("witherstorm.detail"))
+                && state.divisor()==1 && !Boolean.getBoolean("witherstorm.noExactTiles")
+                && StormPipeline.receiving() && net.minecraft.client.renderer.GameRenderer.getRendertypeEntityCutoutNoCullShader()!=null;
+    }
+
     // Never submit an authored shader while Iris may be rendering a pack.
     static boolean stock() {
         return StormPipeline.basic() || shader==null && (net.neoforged.fml.ModList.get().isLoaded("iris")
@@ -363,11 +369,9 @@ public final class StormView {
         }
         void draw(Minecraft mc,RenderLevelStageEvent event,StormPacket state,StormFrame view) {
             boolean stock=stock();
-            boolean tile=!tileFailed && stock && "EXACT".equals(System.getProperty("witherstorm.detail"))
-                    && state.divisor()==1 && !Boolean.getBoolean("witherstorm.noExactTiles")
-                    && StormPipeline.receiving() && net.minecraft.client.renderer.GameRenderer.getRendertypeEntityCutoutNoCullShader()!=null;
-            if (tile) {
+            if (stock && nativeTiles(state)) {
                 try {
+                    StormTileLight.ACTIVE.begin(mc.level,event.getCamera().getPosition(),event.getModelViewMatrix());
                     draw(mc,event,state,view,true,true);
                     return;
                 } catch (RuntimeException error) {
@@ -375,6 +379,8 @@ public final class StormView {
                     if (exact!=null) exact.dropTiles();
                     if (compat!=null) compat.dropTiles();
                     LogUtils.getLogger().warn("Native atlas unavailable, retaining exact faces until reload",error);
+                } finally {
+                    StormTileLight.ACTIVE.end();
                 }
             }
             draw(mc,event,state,view,stock,false);

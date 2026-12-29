@@ -118,8 +118,44 @@ public final class ExactStreamAudit implements ExactQuadSink {
                 data.pages,data.batches.size(),area,windows,segments,corners,data.bytes,removed);
     }
 
+    private static void lighting() {
+        int n=0;
+        var points=new Vector3f[]{new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f()};
+        var seen=new Vector3f();
+        var normal=new Vector3f();
+        var eye=new Vector3f(5.125f,-3.875f,.5f);
+        for (int i=0;i<12;i++) {
+            var view=new Matrix4f().translate(.03f,-.02f,.04f)
+                    .rotateX((float)(Math.PI*(i-5)/13)).rotateY((float)(Math.PI*i/6)).rotateZ(.08f);
+            var inverse=new Matrix4f(view).invert();
+            for (int axis=0;axis<3;axis++) for (int side=0;side<2;side++) {
+                int u=(axis+2-side)%3,v=3-axis-u;
+                normal.zero().setComponent(axis,side*2-1);
+                view.transformDirection(normal);
+                for (int j=0;j<4;j++) {
+                    points[j].zero().setComponent(axis,side).setComponent(u,j==1||j==2?1:0)
+                            .setComponent(v,j<2?0:1).sub(eye);
+                    view.transformPosition(points[j]);
+                }
+                if (!StormAtlas.lightPosition(inverse,points,normal,seen))
+                    throw new AssertionError("Near face skipped");
+                seen.add(eye);
+                if ((int)Math.floor(seen.get(axis))!=side*2-1 || (int)Math.floor(seen.get(u))!=0
+                        || (int)Math.floor(seen.get(v))!=0)
+                    throw new AssertionError("Light lookup not beside the face "+seen);
+                n++;
+            }
+        }
+        for (float v:new float[]{Float.NaN, Float.POSITIVE_INFINITY, -32.005f, 128.5f}) {
+            for (var point:points) point.set(v,0,0);
+            if (StormAtlas.lightPosition(new Matrix4f(),points,normal.set(0,1,0),seen))
+                throw new AssertionError("Invalid light sample reached the level");
+        }
+        System.out.println("HOST_LIGHT faceQueries="+n+" invalidRejected=4");
+    }
 
     private static void atlas() {
+        lighting();
         int directions=0;
         // Native cube orientation. U points to camera-right on vertical faces.
         // V points down, except for cap faces where it follows the +/-Z axis.
@@ -289,6 +325,16 @@ public final class ExactStreamAudit implements ExactQuadSink {
     public static void main(String[] args) throws Exception {
         atlas();
         var data=new StormExactData(new StormRig(StormDesign.from(Path.of(args[0]))));
+        // The real-world lighting control slab must use the same material
+        // as the 13 x 13 patch directly under these camera positions.
+        var volume=data.rig.design().volume();
+        for (int x=-955;x<=-943;x++) for (int z=239;z<=251;z++) {
+            int material=volume.stateAt(x,-334,z);
+            if (volume.groupAt(x,-334,z)!=2 || volume.stateAt(x,-333,z)!=0
+                    || !"minecraft:blackstone".equals(volume.palette().get(material)))
+                throw new AssertionError("Near light control no longer matches this surface");
+        }
+        System.out.println("HOST_CONTROL group=2 blackstone=169");
         new ExactStreamAudit().run(data);
         camera(data,"near",57,new Vector3d(-946.2,-329.9,248.5),new Vector3d(-948.5,-333.6,245.5));
         camera(data,"side",43,new Vector3d(-946.45,-330.84,242.65),new Vector3d(-948.5,-332.48,245.5));

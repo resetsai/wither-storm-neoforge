@@ -27,7 +27,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
-/** Native baked attachments share the body's material knots. No client world reads or block entity creation. */
+/** Native baked attachments share the body's material knots. No material reads from the host or live block entities. */
 final class StormFixtureView {
     private static StormFixtures previous;
     private static List<Cell> mesh=List.of();
@@ -138,8 +138,14 @@ final class StormFixtureView {
             }
         }
         if (mesh.isEmpty()) return;
-        draw(mc,event,stage,frame,false);
-        draw(mc,event,stage,frame,true);
+        boolean local=StormView.nativeTiles(stage);
+        try {
+            if (local) StormTileLight.ACTIVE.begin(mc.level,event.getCamera().getPosition(),event.getPoseStack().last().pose());
+            draw(mc,event,stage,frame,false);
+            draw(mc,event,stage,frame,true);
+        } finally {
+            if (local) StormTileLight.ACTIVE.end();
+        }
     }
 
     private static void draw(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame,boolean chest) {
@@ -168,10 +174,11 @@ final class StormFixtureView {
                 points[1].sub(points[0],normal).cross(points[2].sub(points[0],second));
                 if (normal.lengthSquared()<1e-14f) continue;
                 normal.normalize();
+                int light=StormTileLight.ACTIVE.sample(points,normal,face.light);
                 for (int i=0;i<4;i++) {
                     var v=points[i];
                     out.addVertex(v.x,v.y,v.z,face.tint,face.v[i].u,face.v[i].v,OverlayTexture.NO_OVERLAY,
-                            face.light,normal.x,normal.y,normal.z);
+                            light,normal.x,normal.y,normal.z);
                 }
             }
         }

@@ -138,6 +138,7 @@ final class StormTiles implements AutoCloseable {
                 tints++;
             }
         }
+        int sample=low==255?0:StormTileLight.ACTIVE.sample(face,normal,light[state]);
         for (int v=0;v<4;v++) {
             var p=StormDepth.project(projection,face[v]);
             if (high>0) {
@@ -146,7 +147,7 @@ final class StormTiles implements AutoCloseable {
             }
             if (low==255) continue;
             int k=(state*6+axis*2+side)*8+2*v;
-            out.addVertex(p.x,p.y,p.z,StormAtlas.light(shade[v]),uv[k],uv[k+1],OverlayTexture.NO_OVERLAY,light[state],
+            out.addVertex(p.x,p.y,p.z,StormAtlas.light(shade[v]),uv[k],uv[k+1],OverlayTexture.NO_OVERLAY,sample,
                     normal.x,normal.y,normal.z);
         }
         if (++submitted%LIMIT==0) flush();

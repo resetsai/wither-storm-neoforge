@@ -1,8 +1,8 @@
 package io.github.resetsai.witherstorm.flex;
 
 /**
- * Near opaque unit tiles for the stock Iris route. Coordinates are computed
- * from the undeformed quad, independently of skinning or the receiving view.
+ * Texture coordinates come from the undeformed quad. Lighting uses the
+ * skinned surface in the active camera view.
  */
 final class StormAtlas {
     private static final double RANGE=32;
@@ -23,6 +23,15 @@ final class StormAtlas {
     }
 
     private StormAtlas() {}
+
+    // Apply the inverse render camera, not the model transform. The input
+    // corners include the actual bone deformation and projection offset.
+    static boolean lightPosition(org.joml.Matrix4fc inverse,org.joml.Vector3f[] face,
+                                 org.joml.Vector3fc normal,org.joml.Vector3f result) {
+        result.set(face[0]).add(face[1]).add(face[2]).add(face[3]).mul(.25f).fma(.0625f,normal);
+        inverse.transformPosition(result);
+        return near(result.lengthSquared());
+    }
 
     static boolean near(double squared) { return squared<=RANGE*RANGE; }
     static boolean material(int state) { return state>0 && state<28 && (state<14 || state>16); }
