@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex.mixin;
 
+import io.github.resetsai.witherstorm.flex.BodyWoundWatch;
 import io.github.resetsai.witherstorm.flex.StormScars;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -14,7 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class AuthoredSection {
     @Inject(method="setBlockState", at=@At("RETURN"))
     private void witherstorm$observe(BlockPos pos,BlockState next,boolean moving,CallbackInfoReturnable<BlockState> result) {
-        if (result.getReturnValue()!=null)
-            StormScars.observe((LevelChunk)(Object)this,pos);
+        if (result.getReturnValue()!=null) {
+            var chunk = (LevelChunk)(Object)this;
+            StormScars.observe(chunk, pos);
+            BodyWoundWatch.observe(chunk, pos);
+        }
     }
 }
