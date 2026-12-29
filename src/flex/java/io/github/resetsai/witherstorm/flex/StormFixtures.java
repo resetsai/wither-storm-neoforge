@@ -45,8 +45,9 @@ final class StormFixtures implements BlockGetter {
     }
 
     static boolean supported(BlockState state) {
-        return !state.isAir() && (!state.hasBlockEntity() || state.is(Blocks.BARREL)) && state.getFluidState().isEmpty()
-                && state.getRenderShape()==RenderShape.MODEL && Block.stateById(Block.getId(state))==state;
+        return !state.isAir() && (!state.hasBlockEntity() || StormStorage.accepts(state)) && state.getFluidState().isEmpty()
+                && (state.getRenderShape()==RenderShape.MODEL || state.is(Blocks.CHEST))
+                && Block.stateById(Block.getId(state))==state;
     }
 
     static long encode(BlockPos p,BlockState state) {

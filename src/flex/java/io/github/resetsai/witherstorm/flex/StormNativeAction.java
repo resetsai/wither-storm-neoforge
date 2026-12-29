@@ -18,7 +18,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
@@ -69,6 +70,10 @@ final class StormNativeAction {
     }
 
     private BlockState block() {
+        if (stack.is(Items.CHEST)) {
+            var facing=request.face().getAxis().isHorizontal()?request.face():p.getDirection().getOpposite();
+            return Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING,facing);
+        }
         return stack.is(Items.BARREL)?Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING,request.face())
                                    :Blocks.STONE.defaultBlockState();
     }
@@ -143,6 +148,7 @@ final class StormNativeAction {
     }
 
     private boolean available() {
+        if (!StormStorage.isolated(body,at,block())) return false;
         var path=footprint.inflate(1);
         if (!world.hasChunksAt(BlockPos.containing(path.minX,path.minY,path.minZ),
                 BlockPos.containing(path.maxX,path.maxY,path.maxZ))
@@ -189,9 +195,9 @@ final class StormNativeAction {
                 changes.addAll(body.capturedBlockSnapshots);
                 body.capturedBlockSnapshots.clear();
             }
-            if (state.is(Blocks.BARREL)) {
-                require(created instanceof BarrelBlockEntity b && b.getClass()==BarrelBlockEntity.class
-                        && b.getLootTable()==null && b.isEmpty(),"木桶未就绪");
+            if (StormStorage.accepts(state)) {
+                require(created instanceof RandomizableContainerBlockEntity b && StormStorage.matches(state,b)
+                        && b.getLootTable()==null && b.isEmpty(),"原格存储块未就绪");
                 empty=created.saveWithFullMetadata(body.registryAccess());
             } else require(created==null,"未知方块实体");
             require(changes.size()==1 && changes.getFirst().getPos().equals(at)
@@ -219,30 +225,31 @@ final class StormNativeAction {
         LogUtils.getLogger().info("STORM_NATIVE_PLACE t={} pos={} state={}",s.tick(),at.toShortString(),state);
     }
 
-    private boolean bound(BarrelBlockEntity box) {
+    private boolean bound(RandomizableContainerBlockEntity box) {
         return !box.isRemoved() && box.getLevel()==body && box.getBlockPos().equals(at)
-                && chunk.getBlockEntities().get(at)==box && chunk.getBlockState(at).is(Blocks.BARREL)
+                && chunk.getBlockEntities().get(at)==box && StormStorage.matches(chunk.getBlockState(at),box)
+                && StormStorage.isolated(body,at,chunk.getBlockState(at))
                 && chunk.getBlockState(at)==box.getBlockState() && box.getLootTable()==null;
     }
 
     // Opening a vanilla barrel flips OPEN synchronously, invalidating the
     // chart before the next accepted frame. Only bridge that one mutation
     // after rereading the identical loaded chunks and all neighbouring states.
-    private boolean justOpened(BarrelBlockEntity box) {
-        return source.accepted==null && source.dirty && StormSupport.nativeSource(world,s)==source
+    private boolean justOpened(RandomizableContainerBlockEntity box) {
+        return s.realState(at).is(Blocks.BARREL) && source.accepted==null && source.dirty && StormSupport.nativeSource(world,s)==source
                 && world.getGameTime()-s.tick()<=1 && bound(box)
                 && box.getBlockState()==s.realState(at).setValue(BarrelBlock.OPEN,true)
                 && unchanged(box.getBlockState());
     }
 
-    private boolean visible(Player user,BarrelBlockEntity box) {
+    private boolean visible(Player user,RandomizableContainerBlockEntity box) {
         if (user!=p) return false;
         var current=StormSupport.at(world,p.position());
         boolean flipped=current==null && justOpened(box);
         if (flipped) current=s;
         if (current==null || !current.id().equals(s.id()) || current.epoch()!=s.epoch()
                 || current.mode()!=s.mode() || !current.origin().equals(s.origin())
-                || !current.includes(at) || !current.realState(at).is(Blocks.BARREL)
+                || !current.includes(at) || !StormStorage.accepts(current.realState(at))
                 || StormSupport.nativeSource(world,current)!=source || !bound(box)) return false;
         var point=mid(current,at);
         if (!authorized(point) || !allows(VolumeActionEvent.Operation.KEEP_OPEN,point)
@@ -253,13 +260,13 @@ final class StormNativeAction {
     }
 
     private void open() {
-        require(s.realState(at).is(Blocks.BARREL) && valid(false),"查看目标已改变");
+        require(StormStorage.accepts(s.realState(at)) && valid(false),"查看目标已改变");
         var raw=chunk.getBlockEntities().get(at);
-        require(raw!=null && raw.getClass()==BarrelBlockEntity.class,"真实木桶不存在");
-        var box=(BarrelBlockEntity)raw;
+        require(StormStorage.matches(s.realState(at),raw),"真实存储方块不存在");
+        var box=(RandomizableContainerBlockEntity)raw;
         require(bound(box) && box.canOpen(p) && allows(VolumeActionEvent.Operation.USE,center)
                 && allows(VolumeActionEvent.Operation.OPEN,center)
-                && valid(false) && visible(p,box),"不能打开原格木桶");
+                && valid(false) && visible(p,box),"不能打开原格容器");
         var result=p.openMenu(new SimpleMenuProvider((id,inventory,user)->{
             if (!valid(false) || !visible(user,box)) return null;
             return new ChestMenu(MenuType.GENERIC_9x3,id,inventory,box,3) {

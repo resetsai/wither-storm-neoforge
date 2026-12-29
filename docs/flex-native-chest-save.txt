@@ -1,0 +1,62 @@
+origin 1000 480 160
+hud off
+fov 73
+/time set 3000
+/forceload add 1000 160
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 100
+/flex storm show 1000 480 160 1
+/flex storm bind
+wait 570
+/stormlocal start
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 10
+/flex storm window touch
+wait 390
+/flex storm window ready
+/clear @s
+/item replace entity @s weapon.mainhand with minecraft:chest
+wait 20
+/stormnative status
+/stormnative cancel
+wait 8
+use
+wait 30
+/stormnative status
+use
+wait 35
+/stormnative status
+/stormnative status
+/clear @s minecraft:chest
+fov 43
+cam -946.45 -330.84 242.65 -948.5 -332.48 245.5
+wait 18
+shot NativeChest
+/execute in witherstorm:body_v1 if block -949 -332 245 minecraft:air run setblock -949 -332 245 minecraft:stone
+wait 14
+use
+wait 14
+/stormnative status
+/execute in witherstorm:body_v1 if block -949 -332 245 minecraft:stone run setblock -949 -332 245 minecraft:air
+wait 14
+/item replace entity @s hotbar.5 with minecraft:cobblestone 17
+wait 18
+use
+wait 30
+/stormnative status
+supply
+wait 15
+shot NativeStore
+/stormnative status
+close
+wait 18
+/stormnative status
+/clear @s minecraft:cobblestone 0
+wait 10
+/flex storm window leave
+wait 115
+/stormnative status
+/flex storm stop
+/forceload remove 1000 160
+/stormlocal stop
+quit

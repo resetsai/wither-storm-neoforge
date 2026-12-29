@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -32,13 +32,13 @@ public final class PerfNativeCheck {
             if(level==null) return 0;
             var chunk=level.getChunkSource().getChunkNow(MARK.getX()>>4,MARK.getZ()>>4);
             var box=chunk==null?null:chunk.getBlockEntities().get(MARK);
-            int items=box instanceof BarrelBlockEntity b && b.getLootTable()==null?b.countItem(Items.COBBLESTONE):-1;
+            int items=box instanceof RandomizableContainerBlockEntity b && b.getLootTable()==null?b.countItem(Items.COBBLESTONE):-1;
             var sample=StormSupport.at(actor.serverLevel(),actor.position());
             LogUtils.getLogger().info("STORM_STORE t={} held={} loaded={} air={} menu={} stored={} inventory={} "
-                    +"cursor={} revision={} veto={}",server.overworld().getGameTime(),actor.getMainHandItem(),
+                    +"cursor={} revision={} veto={} state={}",server.overworld().getGameTime(),actor.getMainHandItem(),
                     chunk!=null,chunk!=null && chunk.getBlockState(MARK).isAir(),
                     actor.containerMenu instanceof ChestMenu,items,actor.getInventory().countItem(Items.COBBLESTONE),
-                    actor.containerMenu.getCarried().getCount(),sample==null?-1:sample.revision(),veto!=null);
+                    actor.containerMenu.getCarried().getCount(),sample==null?-1:sample.revision(),veto!=null,chunk!=null?chunk.getBlockState(MARK):null);
             return 1;
         }));
         event.getDispatcher().register(root);

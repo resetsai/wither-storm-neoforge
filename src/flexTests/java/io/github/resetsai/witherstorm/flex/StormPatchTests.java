@@ -222,6 +222,40 @@ public final class StormPatchTests {
             var through=StormNativeAim.geometry(renewed,eye,Vec3.atCenterOf(a));
             h.assertTrue(!press.matches(renewed) && through!=null && through.pos().equals(a),
                     "Stale click or phantom storage");
+            var chest=Blocks.CHEST.defaultBlockState();
+            work.invalidate(head);
+            world.setBlock(head,chest,18);
+            work.update(stage,rig.rest());
+            var attached=work.get(a).accepted;
+            h.assertTrue(StormStorage.isolated(world,head,chest)
+                    && StormStorage.matches(chest,world.getBlockEntity(head))
+                    && !StormStorage.matches(chest,null)
+                    && !StormStorage.matches(Blocks.BARREL.defaultBlockState(),world.getBlockEntity(head)),
+                    "Real single storage ownership");
+            var single=StormNativeAim.geometry(attached,eye,Vec3.atCenterOf(a));
+            h.assertTrue(single!=null && single.pos().equals(head)
+                    && single.face()==net.minecraft.core.Direction.UP
+                    && Math.abs(single.world().y-head.getY()-.875)<1.e-6
+                    && attached.cells().getBlockEntity(head)==null,"Chest outline, raw contents or identity");
+            h.assertTrue(!StormFixtures.supported(chest.setValue(
+                    net.minecraft.world.level.block.ChestBlock.TYPE,net.minecraft.world.level.block.state.properties.ChestType.LEFT))
+                    && !StormFixtures.supported(chest.setValue(net.minecraft.world.level.block.ChestBlock.WATERLOGGED,true))
+                    && !StormFixtures.supported(Blocks.TRAPPED_CHEST.defaultBlockState()),"Unsafe chest state");
+            h.assertTrue(world.isEmptyBlock(head.above()),"Occupied test chamber");
+            edits.add(head.above());
+            world.setBlock(head.above(),Blocks.STONE.defaultBlockState(),18);
+            h.assertTrue(!StormStorage.isolated(world,head,chest),"Blocked lid accepted");
+            world.setBlock(head.above(),Blocks.AIR.defaultBlockState(),18);
+            var adjacent=java.util.stream.Stream.of(head.east(),head.west(),head.north(),head.south())
+                    .filter(world::isEmptyBlock).findFirst().orElseThrow();
+            edits.add(adjacent);
+            world.setBlock(adjacent,chest,18);
+            h.assertTrue(!StormStorage.isolated(world,head,chest),"Adjacent chest accepted");
+            world.setBlock(adjacent,Blocks.AIR.defaultBlockState(),18);
+            world.setBlock(head,Blocks.AIR.defaultBlockState(),18);
+            work.invalidate(head);
+            work.update(stage,rig.rest());
+            LogUtils.getLogger().info("PATCH_CHEST single=true top=.875 isolated=true blocked=deny paired=deny");
             work.invalidate(a);
             world.setBlock(a,Blocks.BARREL.defaultBlockState(),18);
             work.update(stage,rig.rest());

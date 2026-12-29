@@ -1,11 +1,16 @@
 package io.github.resetsai.witherstorm.flex;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
+import com.mojang.math.Axis;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -14,6 +19,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -30,11 +37,45 @@ final class StormFixtureView {
 
     private record Vertex(float x,float y,float z,float u,float v) {}
     private record Face(Vertex[] v,int tint,int light) {}
-    private record Cell(BlockPos pos,StormRig.Skin[] skins,List<Face> faces) {}
+    private record Cell(BlockPos pos,StormRig.Skin[] skins,List<Face> faces,boolean chest) {}
 
     static void clear() {
         previous=null;
         mesh=List.of();
+    }
+
+    // The active resource pack owns both model and sprite. The current native
+    // support stream carries no opener count, so bake only the closed pose.
+    private static void chest(Minecraft mc,Direction facing,int light,List<Face> out,int remaining) {
+        var model=mc.getEntityModels().bakeLayer(ModelLayers.CHEST);
+        var pose=new PoseStack();
+        pose.translate(.5,.5,.5);
+        pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        pose.translate(-.5,-.5,-.5);
+        var sink=new VertexConsumer() {
+            private final Vertex[] quad=new Vertex[4];
+            private int n;
+            private float x,y,z;
+            @Override public VertexConsumer addVertex(float x,float y,float z) {
+                this.x=x; this.y=y; this.z=z;
+                return this;
+            }
+            @Override public VertexConsumer setUv(float u,float v) {
+                quad[n++]=new Vertex(x,y,z,u,v);
+                if (n==4) {
+                    if (out.size()>=remaining) throw new IllegalStateException("Exceeded local model budget");
+                    out.add(new Face(quad.clone(),-1,light));
+                    n=0;
+                }
+                return this;
+            }
+            @Override public VertexConsumer setColor(int r,int g,int b,int a) { return this; }
+            @Override public VertexConsumer setUv1(int u,int v) { return this; }
+            @Override public VertexConsumer setUv2(int u,int v) { return this; }
+            @Override public VertexConsumer setNormal(float nx,float ny,float nz) { return this; }
+        };
+        model.render(pose,Sheets.CHEST_LOCATION.sprite().wrap(sink),light,OverlayTexture.NO_OVERLAY);
+        if (sink.n!=0 || out.isEmpty()) throw new IllegalArgumentException("Invalid chest model");
     }
 
     private static List<Cell> bake(Minecraft mc,StormFixtures grid,StormRig rig) {
@@ -47,7 +88,11 @@ final class StormFixtureView {
             var model=mc.getBlockRenderer().getBlockModel(state);
             var faces=new ArrayList<Face>();
             int light=LightTexture.pack(state.getLightEmission(grid,p),15);
-            for (int j=0;j<=6;j++) {
+            boolean box=state.is(Blocks.CHEST);
+            if (box) {
+                chest(mc,state.getValue(ChestBlock.FACING),light,faces,MAX_FACES-count);
+                count+=faces.size();
+            } else for (int j=0;j<=6;j++) {
                 var dir=j==6?null:DIRECTIONS[j];
                 if (dir!=null && !Block.shouldRenderFace(state,grid,p,dir,p.relative(dir))) continue;
                 random.setSeed(state.getSeed(p));
@@ -70,22 +115,21 @@ final class StormFixtureView {
             var skins=new StormRig.Skin[8];
             for (int i=0;i<8;i++) skins[i]=grid.corner(rig,entry.getValue().owner(),
                     p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2));
-            result.add(new Cell(p,skins,faces));
+            result.add(new Cell(p,skins,faces,box));
         }
         LogUtils.getLogger().info("STORM_FIXTURES cells={} faces={}",grid.parts.size(),count);
         return List.copyOf(result);
     }
 
     static void render(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
-        var scene=StormSupport.current(mc.level);
+        var scene=StormSupport.appearance(mc.level,stage);
         if (scene==null) return; // Keep only the CPU cache across short packet gaps, never draw it.
-        if (!scene.id().equals(stage.id()) || !scene.origin().equals(stage.origin())
-                || stage.divisor()!=1 || scene.cells().parts.isEmpty()) {
+        if (scene.parts.isEmpty()) {
             clear();
             return;
         }
-        if (previous!=scene.cells()) {
-            previous=scene.cells();
+        if (previous!=scene) {
+            previous=scene;
             try {
                 mesh=bake(mc,previous,frame.rig());
             } catch (RuntimeException badModel) {
@@ -94,8 +138,14 @@ final class StormFixtureView {
             }
         }
         if (mesh.isEmpty()) return;
+        draw(mc,event,stage,frame,false);
+        draw(mc,event,stage,frame,true);
+    }
+
+    private static void draw(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame,boolean chest) {
+        if (mesh.stream().noneMatch(c->c.chest==chest)) return;
         var buffers=mc.renderBuffers().bufferSource();
-        var layer=RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
+        var layer=RenderType.entityCutoutNoCull(chest?Sheets.CHEST_SHEET:TextureAtlas.LOCATION_BLOCKS);
         var out=buffers.getBuffer(layer);
         var eye=event.getCamera().getPosition();
         var origin=Vec3.atLowerCornerOf(stage.origin()).subtract(eye);
@@ -106,6 +156,7 @@ final class StormFixtureView {
         var second=new Vector3f();
         var pose=event.getPoseStack().last();
         for (var cell:mesh) {
+            if (chest!=cell.chest) continue;
             var p=cell.pos;
             for (int i=0;i<8;i++) vertices[i]=frame.project(cell.skins[i],new Vector3d(
                     p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2))).add(origin.x,origin.y,origin.z);

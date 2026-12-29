@@ -31,7 +31,7 @@ public record StormNativePress(UUID id,long epoch,long tick,long revision,BlockP
 
     static int held(ItemStack stack) {
         if (stack.isEmpty()) return 0;
-        return stack.isComponentsPatchEmpty() && (stack.is(Items.BARREL) || stack.is(Items.STONE))
+        return stack.isComponentsPatchEmpty() && (stack.is(Items.BARREL) || stack.is(Items.CHEST) || stack.is(Items.STONE))
                 ?BuiltInRegistries.ITEM.getId(stack.getItem()):-1;
     }
 

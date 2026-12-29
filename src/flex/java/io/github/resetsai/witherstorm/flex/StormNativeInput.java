@@ -2,7 +2,6 @@ package io.github.resetsai.witherstorm.flex;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -26,7 +25,7 @@ public final class StormNativeInput {
         var s=StormSupport.current(mc.level);
         if (s==null || s.cells().site==null) return;
         var hit=StormNativeAim.pick(p,s);
-        if (hit==null || value==0 && !s.realState(hit.pos()).is(Blocks.BARREL)) return;
+        if (hit==null || value==0 && !StormStorage.accepts(s.realState(hit.pos()))) return;
         event.setCanceled(true);
         event.setSwingHand(false);
         PacketDistributor.sendToServer(new StormNativePress(s.id(),s.epoch(),s.tick(),s.revision(),

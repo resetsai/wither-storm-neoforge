@@ -136,6 +136,18 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         return new Vec3(v.x+origin.getX(),v.y+origin.getY(),v.z+origin.getZ());
     }
 
+    // Render-only. A long main draw can outlive the 150 ms motion budget even
+    // when the pose and cell packet were consumed together in this frame.
+    // Return no motion history, permissions, body lookup or interaction witness.
+    static StormFixtures appearance(Level level,StormPacket stage) {
+        var s=mirror;
+        if (s==null || level==null || level!=replica || !level.isClientSide || stage.divisor()!=1
+                || s.mode()!=stage.mode() || stage.mode()==StormPacket.Mode.STOP || s.epoch()!=stage.epoch()
+                || !s.origin().equals(stage.origin()) || !s.id().equals(stage.id())) return null;
+        long age=level.getGameTime()-received, delta=s.tick()-stage.serverTime();
+        return age>=-3 && age<=10 && delta>=0 && delta<20?s.cells():null;
+    }
+
     static StormSupport current(Level level) {
         if (level==null) return null;
         if (level.isClientSide()) {
@@ -342,9 +354,9 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                     if (real.hasBlockEntity() || c.getBlockEntities().containsKey(p)) {
                         // Only the shape and BlockState of a native, standalone container are sent.
                         // A storage entity never replaces an original body cell.
-                        if (site==null || !expected.isAir() || !real.is(Blocks.BARREL)) return null;
+                        if (site==null || !expected.isAir() || !StormStorage.accepts(real)) return null;
                         var box=c.getBlockEntity(p,LevelChunk.EntityCreationType.CHECK);
-                        if (box==null || box.getClass()!=net.minecraft.world.level.block.entity.BarrelBlockEntity.class
+                        if (!StormStorage.matches(real,box)
                                 || box.getLevel()!=body || box.getBlockState()!=real || box.isRemoved()
                                 || !box.getBlockPos().equals(p)) return null;
                     }

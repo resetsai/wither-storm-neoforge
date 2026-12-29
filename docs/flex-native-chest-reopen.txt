@@ -1,0 +1,38 @@
+origin 1000 480 160
+hud off
+fov 73
+/time set 3000
+/forceload add 1000 160
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 100
+/flex storm show 1000 480 160 1
+/flex storm bind
+wait 885
+/stormlocal start
+fov 38
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 10
+/flex storm window touch
+wait 162
+/flex storm window ready
+/stormnative status
+fov 43
+cam -946.45 -330.84 242.65 -948.5 -332.48 245.5
+wait 18
+shot NativeReload
+use
+wait 20
+/stormnative status
+take
+wait 12
+/stormnative status
+close
+wait 16
+/stormnative status
+/clear @s minecraft:cobblestone 0
+/flex storm window leave
+wait 75
+/flex storm stop
+/forceload remove 1000 160
+/stormlocal stop
+quit
