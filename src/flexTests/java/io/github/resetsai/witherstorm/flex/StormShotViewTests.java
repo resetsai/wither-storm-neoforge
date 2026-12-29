@@ -161,6 +161,32 @@ public final class StormShotViewTests {
     }
 
     @GameTest(template="joint")
+    public static void cameraFacingPlanesStayConservative(GameTestHelper h) {
+        var p=new org.joml.Matrix4f().perspective((float)Math.toRadians(46),16f/9,.05f,128);
+        var view=new org.joml.Matrix4f().rotateY(.17f).rotateX(.2f).translate(-1,-2,.25f);
+        var scratch=new org.joml.Matrix4f();
+        var eye=new org.joml.Vector3f();
+        h.assertTrue(StormDepth.eye(p,view,scratch,eye) && eye.distance(1,2,-.25f)<1e-5,"View shift");
+        h.assertTrue(!StormDepth.eye(new org.joml.Matrix4f(),view,scratch,eye)
+                && !StormDepth.eye(new org.joml.Matrix4f(p).m30(.02f),view,scratch,eye)
+                && !StormDepth.eye(p,new org.joml.Matrix4f(view).scale(-1,1,1),scratch,eye)
+                && !StormDepth.eye(p,new org.joml.Matrix4f().zero(),scratch,eye),"Nonstandard view");
+        double[] coords={-3000,-8.5,-8,-7.99999,0,7.99999,8,8.5,3000};
+        for (double x:coords) for (double y:coords) for (double z:coords) {
+            int mask=StormShotShape.visible(x,y,z,8);
+            double[] signed={-x,x,-y,y,-z,z};
+            for (int i=0;i<6;i++) if (signed[i]>=8)
+                h.assertTrue((mask&1<<i)!=0,"Lost a facing or edge-on plane");
+        }
+        h.assertTrue(StormShotShape.visible(0,0,0,8)==StormShotShape.ALL
+                && StormShotShape.visible(0,0,8,8)==StormShotShape.ALL
+                && StormShotShape.visible(0,0,19,8)==StormShotShape.FRONT_BIT
+                && StormShotShape.visible(-12,0,-100,8)==17
+                && StormShotShape.visible(19,11,-90,8)==26,"Hidden plane");
+        h.succeed();
+    }
+
+    @GameTest(template="joint")
     public static void closedEmberShell(GameTestHelper h) {
         class Shell implements StormShotShape.Sink {
             final Vec3[] p=new Vec3[4];
@@ -219,6 +245,16 @@ public final class StormShotViewTests {
         for (var side:split.faces) for (boolean pixel:side) h.assertTrue(pixel,"Hole after material switch");
         h.assertTrue(split.volume.equals(shell.volume) && split.vertices==shell.vertices,
                 "Renderer and fallback no longer cover the same shell");
+        for (int mask=1;mask<=StormShotShape.ALL;mask++) {
+            if (mask!=StormShotShape.ALL && (mask&(mask>>1)&0b010101)!=0) continue;
+            boolean front=(mask&StormShotShape.FRONT_BIT)!=0;
+            var cut=new Shell();
+            StormShotShape.solid(cut,mask,front);
+            if (front) StormShotShape.emit((x,y,z,argb)->cut.vertex(x,y,z,-1),true);
+            for (int f=0;f<6;f++) for (boolean pixel:cut.faces[f])
+                h.assertTrue(pixel==((mask&1<<f)!=0),"Missing or hidden face after strip split");
+            h.assertTrue(cut.vertices==Integer.bitCount(mask)*256,"Extra geometry after culling");
+        }
         LogUtils.getLogger().info("STORM_SHOT_VIEW shell={} faces={} width=16 pixelGrid=8x8 nativeStrip={}",
                 shell.volume.x,StormShotShape.faces(),(split.vertices-solid)/4);
         h.succeed();

@@ -63,17 +63,39 @@ final class StormShotShape {
     static float u(double x) { return (float)((12+x*.5)/64); }
     static float v(double y) { return (float)((47-y*.5)/64); }
 
-    static void emit(Sink out) { emit(out,0,PIXELS.length); }
+    static final int ALL=63,FRONT_BIT=32;
+
+    // Coordinates are in the local flight basis, relative to the cube centre.
+    // Choose the outward faces of the convex shell. Keep grazing faces within
+    // a conservative projection margin and leave inside views to hardware.
+    static int visible(double x,double y,double z,double radius) {
+        double eps=1.e-4*(1+radius+Math.abs(x)+Math.abs(y)+Math.abs(z));
+        double edge=radius-eps;
+        if (!(edge>0) || Math.max(Math.max(Math.abs(x),Math.abs(y)),Math.abs(z))<=radius+eps) return ALL;
+        int mask=axis(x,edge)|(axis(y,edge)<<2)|(axis(z,edge)<<4);
+        return mask==0?ALL:mask;
+    }
+
+    private static int axis(double d,double edge) {
+        return d<=-edge?1:d>=edge?2:0;
+    }
+
+    static void solid(Sink out,int mask,boolean split) {
+        for (int bits=mask&ALL;bits!=0;bits&=bits-1) {
+            int face=Integer.numberOfTrailingZeros(bits);
+            int start=face*64;
+            emit(out,start+(face==5 && split?NATIVE_ROWS*8:0),start+64);
+        }
+    }
+
+    static void emit(Sink out) { solid(out,ALL,false); }
 
     // Emit disjoint ranges. Keep the 2x2 subdivision for identical far-depth projection
     // on either side of the material boundary, including the eight adjacent side pixels.
     static void emit(Sink out,boolean textured) {
         int start=5*64,end=start+NATIVE_ROWS*8;
         if (textured) emit(out,start,end);
-        else {
-            emit(out,0,start);
-            emit(out,end,PIXELS.length);
-        }
+        else solid(out,ALL,true);
     }
 
     private static void emit(Sink out,int start,int end) {

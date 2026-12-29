@@ -28,7 +28,8 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
     private final ByteBufferBuilder scratch=new ByteBufferBuilder(192*1024);
     private final VertexBuffer stream=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
     private final Matrix4f identity=new Matrix4f();
-    private final Vector3f point=new Vector3f();
+    private final Vector3f point=new Vector3f(),eye=new Vector3f();
+    private Boolean hasTexture;
     private final StormShotTrack.Sample[] samples=new StormShotTrack.Sample[3];
     private Matrix4f matrix,projection;
     private BufferBuilder out;
@@ -107,7 +108,7 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
 
     // Keep every hard corner inside the axis-aligned swept cube. Flight and
     // plume remain continuous even when the intended direction is diagonal.
-    private void head(StormShotTrack.Sample b,boolean split) {
+    private void orient(StormShotTrack.Sample b) {
         var d=b.velocity();
         double x=Math.abs(d.x),y=Math.abs(d.y),z=Math.abs(d.z);
         forward=x>y && x>z?new Vec3(Math.signum(d.x),0,0):
@@ -116,20 +117,35 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
         up=forward.cross(right);
         offset=b.center().subtract(camera);
         scale=b.radius()/8.;
-        if (split) StormShotShape.emit(this,textured);
-        else StormShotShape.emit(this);
+    }
+
+    private int faces(double radius) {
+        double x=eye.x-offset.x,y=eye.y-offset.y,z=eye.z-offset.z;
+        return StormShotShape.visible(x*right.x+y*right.y+z*right.z,x*up.x+y*up.y+z*up.z,
+                x*forward.x+y*forward.y+z*forward.z,radius);
     }
 
     private void heads() {
         boolean flying=false;
         for (var b:samples) if (b!=null && b.hit()==null) flying=true;
         if (!flying) return;
-        boolean split=GameRenderer.getPositionTexColorShader()!=null
-                && Minecraft.getInstance().getResourceManager().getResource(SHOT).isPresent();
+        boolean cull=StormDepth.eye(projection,matrix,workingProjection,eye);
+        int mouths=0;
         begin();
-        for (var b:samples) if (b!=null && b.hit()==null) head(b,split);
+        for (int i=0;i<samples.length;i++) {
+            var b=samples[i];
+            if (b==null || b.hit()!=null) continue;
+            orient(b);
+            int mask=cull?faces(b.radius()):StormShotShape.ALL;
+            if ((mask&StormShotShape.FRONT_BIT)!=0 && GameRenderer.getPositionTexColorShader()!=null) {
+                // The view is discarded on reload. Never retain a GL texture ID.
+                if (hasTexture==null) hasTexture=Minecraft.getInstance().getResourceManager().getResource(SHOT).isPresent();
+                if (hasTexture) mouths|=1<<i;
+            }
+            StormShotShape.solid(this,mask,(mouths&1<<i)!=0);
+        }
         draw();
-        if (!split) return;
+        if (mouths==0) return;
         int previous=RenderSystem.getShaderTexture(0);
         try {
             RenderSystem.setShaderTexture(0,SHOT);
@@ -145,7 +161,7 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
             for (int i=0;i<samples.length;i++) {
                 var b=samples[i];
                 bands[i]=0;
-                if (b==null || b.hit()!=null) continue;
+                if ((mouths&1<<i)==0) continue;
                 int band=1;
                 if (adjust) {
                     var d=b.center().subtract(camera);
@@ -164,7 +180,10 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
                     GL11.glDepthRange(1.-1./depthRange,1);
                 }
                 begin();
-                for (int i=0;i<samples.length;i++) if (bands[i]==depthRange) head(samples[i],true);
+                for (int i=0;i<samples.length;i++) if (bands[i]==depthRange) {
+                    orient(samples[i]);
+                    StormShotShape.emit(this,true);
+                }
                 draw();
             }
         } finally {

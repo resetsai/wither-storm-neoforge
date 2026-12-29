@@ -8,6 +8,20 @@ import org.joml.Vector3f;
 final class StormDepth {
     private StormDepth() {}
 
+    // Project() only moves points along camera rays. It therefore preserves
+    // the outward-facing half spaces of a cube in a regular perspective view.
+    // Fallbacks include mirrors, orthographic cameras, and unusual pack matrices.
+    static boolean eye(Matrix4fc p,Matrix4fc view,Matrix4f work,Vector3f result) {
+        if (p.m23()!=-1 || p.m33()!=0 || p.m32()>=0 || p.m22()>-1
+                || p.m00()<=0 || p.m11()<=0 || p.m01()!=0 || p.m10()!=0
+                || p.m30()!=0 || p.m31()!=0 || p.m03()!=0 || p.m13()!=0
+                || p.m02()!=0 || p.m12()!=0 || !p.isFinite() || !view.isAffine() || !view.isFinite())
+            return false;
+        if (Math.abs(view.determinant3x3()-1)>.001f) return false;
+        view.invertAffine(work).getTranslation(result);
+        return result.lengthSquared()<16;
+    }
+
     // A pack may reconstruct fog from clip z even if the adjacent untextured
     // faces have none. Remap just the material draw to a depth subrange.
     // z' = n*z + (1-n)*w. The following glDepthRange(1-1/n,1) changes
