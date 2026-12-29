@@ -203,9 +203,45 @@ public final class StormSkullClearance {
                 cases,steps,StormDischarge.WIDTH);
     }
 
+    private static void controls(StormRig rig) {
+        var rest=rig.rest();
+        var jaw=new Vector3d(2.5,-581.5,998.5);
+        var arm=rig.arm(3);
+        var probe=arm.point(arm.last()-3);
+        if (StormSpatial.contactBox(rest,jaw,jaw,null,3).hit()==null
+                || StormSpatial.contactBox(rest,jaw,jaw,null,13).clear()
+                || StormSpatial.box(rest,probe,probe).hit()==null
+                || !StormSpatial.contactBox(rest,probe,probe,null,3).clear()
+                || StormSpatial.contactBox(rest,probe,probe,null,2).hit()==null)
+            throw new AssertionError("A working tip may not whitelist the jaw or a second arm");
+        int cancelled=0;
+        for (int h=0;h<3;h++) for (int age:new int[]{1,17,31,45,71,72}) {
+            var active=new StormScore.Cue(StormScore.Beat.PULL,180,h,8,-11,11+2*h,777);
+            int start=180+age;
+            var ice=StormScore.withdraw(start,h);
+            var prior=StormScore.interrupt(start,StormScore.idle(),active);
+            var a=prior.head(h);
+            for (int j=0;j<=32;j++) {
+                var out=StormScore.interrupt(start+j,active,ice);
+                var idle=StormScore.sample(start+j,StormScore.idle());
+                var b=idle.head(h);
+                var got=out.head(h);
+                if (got.power()!=b.power() || ice.discharge()
+                        || Math.abs(got.gape()-StormScore.mix(a.gape(),b.gape(),StormScore.ease(j/19.)))>1.e-9
+                        || Math.abs(got.yaw()-StormScore.mix(a.yaw(),b.yaw(),StormScore.ease(j/19.)))>1.e-9
+                        || Math.abs(out.dx()-StormScore.mix(prior.dx(),idle.dx(),StormScore.ease(j/32.)))>1.e-9)
+                    throw new AssertionError("Revoked target replayed at "+age+" + "+j);
+            }
+            cancelled++;
+        }
+        System.out.printf("WITHDRAW targets=%d duration=32 clips=0 carryOver=0 ownJaw=blocked arm3=tool otherArm=blocked%n",
+                cancelled);
+    }
+
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         var rig=new StormRig(StormDesign.from(Path.of(args[0])));
+        controls(rig);
         route(rig);
         for (int tick:new int[]{884,889,899}) for (int lead=0;lead<3;lead++) staticCase(rig,lead,tick);
         for (int lead=0;lead<3;lead++) moving(rig,lead);

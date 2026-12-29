@@ -54,10 +54,20 @@ public final class StormScore {
 
     /** A superseded head loses attack permission immediately. Branches retain their inertia. */
     public static final int INTERRUPT_TICKS=32;
+    /** A revoked lock eases away from its release pose. Advancing a cancelled
+     * PULL as the previous cue would still visibly aim into the empty spot. */
+    public static Cue withdraw(double ticks,int lead) {
+        return new Cue(Beat.IDLE,ticks,lead,0,0,11+lead*2,0);
+    }
+
     public static Pose interrupt(double ticks,Cue previous,Cue next) {
         if (ticks<next.start) return sample(ticks,previous);
         var to=sample(ticks,next);
         if (ticks>=next.start+INTERRUPT_TICKS) return to;
+        if (next.beat==Beat.IDLE && previous.beat==Beat.PULL && next.affected==11+2*previous.lead) {
+            var hold=interrupt(next.start,IDLE,previous);
+            return new Pose(hold,to,ticks-next.start);
+        }
         return new Pose(sample(ticks,previous),to,ticks-next.start);
     }
 

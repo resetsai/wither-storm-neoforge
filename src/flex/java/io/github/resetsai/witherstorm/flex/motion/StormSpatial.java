@@ -67,12 +67,26 @@ public final class StormSpatial {
 
     private static Result query(StormFrame frame,Vector3dc a,Vector3dc b,boolean box,int regions,int cells,
                                 StormSpatialOpening opening,double reach) {
+        return query(frame,a,b,box,regions,cells,opening,reach,-1);
+    }
+
+    private static Result query(StormFrame frame,Vector3dc a,Vector3dc b,boolean box,int regions,int cells,
+                                StormSpatialOpening opening,double reach,int arm) {
         if (frame==null || !valid(a) || !valid(b) || regions<0 || cells<0) return UNKNOWN;
         if (box) {
             for (int i=0;i<3;i++) if (b.get(i)<a.get(i) || b.get(i)-a.get(i)>64) return UNKNOWN;
         } else if (a.distanceSquared(b)>reach*reach) return UNKNOWN;
         if (opening!=null && frame.rig().design().volume()!=opening.view.volume()) return UNKNOWN;
-        return new Query(frame,a,b,box,opening).run(Math.min(regions,MAX_REGIONS),Math.min(cells,MAX_CELLS));
+        return new Query(frame,a,b,box,opening).run(Math.min(regions,MAX_REGIONS),Math.min(cells,MAX_CELLS),arm);
+    }
+
+    /** Contact with an independently authorized, real overworld block. The
+     * operating arm is the touching tool. All other authored regions retain
+     * their full collision envelope, even other arms pursuing the same goal. */
+    public static Result contactBox(StormFrame frame,Vector3dc min,Vector3dc max,
+                                    StormSpatialOpening opening,int arm) {
+        if (arm<2 || arm>9 && arm<16 || arm>20) return UNKNOWN;
+        return query(frame,min,max,true,MAX_REGIONS,MAX_CELLS,opening,256,arm);
     }
 
     private static boolean valid(Vector3dc p) {
@@ -130,7 +144,7 @@ public final class StormSpatial {
             }
         }
 
-        Result run(int maxRegions,int maxCells) {
+        Result run(int maxRegions,int maxCells,int arm) {
             regions=maxRegions;
             cells=maxCells;
             if (!lo.isFinite() || !hi.isFinite()) return UNKNOWN;
@@ -138,7 +152,8 @@ public final class StormSpatial {
                 var clip=new Bounds((int)Math.floor(lo.x-EPS),(int)Math.floor(lo.y-EPS),(int)Math.floor(lo.z-EPS),
                         (int)Math.ceil(hi.x+EPS),(int)Math.ceil(hi.y+EPS),(int)Math.ceil(hi.z+EPS));
                 for (int g=0;g<2;g++) volume.forGroup(g,clip,this::occupied);
-                for (int g=2;g<volume.groups().size();g++) offer(g,0,volume.groups().get(g).bounds());
+                for (int g=2;g<volume.groups().size();g++)
+                    if (g!=arm) offer(g,0,volume.groups().get(g).bounds());
                 while (!queue.isEmpty() && queue.peek().entry<=end) {
                     var r=queue.remove();
                     var p=r.bounds;

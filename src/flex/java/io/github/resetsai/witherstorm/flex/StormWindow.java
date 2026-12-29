@@ -152,6 +152,10 @@ final class StormWindow {
         return ready()?StormSpatial.box(pose,a,b,opening):UNKNOWN;
     }
 
+    StormSpatial.Result contact(StormFrame pose,Vector3dc a,Vector3dc b,int arm) {
+        return ready()?StormSpatial.contactBox(pose,a,b,opening,arm):UNKNOWN;
+    }
+
     private String act(ServerPlayer player,String op) {
         require(!busy && stage!=null && stage.divisor()==1 && player.serverLevel()==world
                 && world.getGameTime()-stage.serverTime()<=1,"请先启动 1∶1 整模，等待姿态就绪");
