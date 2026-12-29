@@ -599,7 +599,7 @@ final class StormStage extends SavedData {
                     yield work.dig(owner,g,a,b);
                 }
                 case "halt" -> work.stop(g);
-                case "watch","mark","pull" -> {
+                case "watch","mark","pull","engage" -> {
                     stage.transition(time);
                     require(stage.patrol==null && stage.volley==null && stage.draft==null && !work.beam.armed(),
                             "请等试射和取料结束，或先停止上次巡视");
@@ -612,6 +612,7 @@ final class StormStage extends SavedData {
                         case MARK -> "只允许对首个锁定活体造成一次试验伤害，不破坏地形";
                         case WATCH -> "巡视排练，不伤害、不破坏";
                         case PULL -> "按名单巡视，区内可真实牵引周围实体，不发射、不拆方块";
+                        case ENGAGE -> "按名单选择区内真实牵引或一次单体实射，最多请求 2 点基础伤害，不拆方块";
                     };
                     yield message+" · "+patrol.status(time);
                 }
@@ -733,6 +734,9 @@ final class StormStage extends SavedData {
         root.then(literal("patrol")
                 .then(literal("status").executes(c->order(c.getSource(),"watching",0,null,null,null)))
                 .then(literal("stop").executes(c->order(c.getSource(),"unwatch",0,null,null,null)))
+                .then(literal("engage").then(argument("head",integer(-1,2))
+                        .then(argument("center",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"engage",
+                                getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"center"),null)))))
                 .then(literal("pull").then(argument("head",integer(-1,2))
                         .then(argument("center",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"pull",
                                 getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"center"),null)))))

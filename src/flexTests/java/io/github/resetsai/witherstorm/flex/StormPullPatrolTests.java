@@ -14,6 +14,41 @@ import org.joml.Vector3d;
 @PrefixGameTestTemplate(false)
 public final class StormPullPatrolTests {
     @GameTest(template="joint")
+    public static void allThreeHeadsCanSwitchWithoutChangingGrant(GameTestHelper test) {
+        var rig=StormAssets.load().join();
+        Vector3d[] overlap={new Vector3d(-371.5,-306.5,1100.5),new Vector3d(26.5,-472.5,1185.5),
+                new Vector3d(358.5,-360.5,1117.5)};
+        Vector3d[] distant={new Vector3d(-358.5,-334.5,1082.5),new Vector3d(26.5,-572.5,1155.5),
+                new Vector3d(350.5,-379.5,1098.5)};
+        for (int k=0;k<8;k++) {
+            long t=744+61*k,seed=2*t+k;
+            var idle=new StormScore.Cue(StormScore.Beat.IDLE,t-32,1,0,0,-1,t-32);
+            var f=rig.frame(StormScore.sample(t,idle));
+            for (int h=0;h<3;h++) {
+                var p=overlap[h];
+                var pull=StormHunt.choose(f,h,p,t,seed,true,true,false);
+                var shot=StormHunt.choose(f,h,p,t,seed,true,true,true);
+                test.assertTrue(pull!=null && !pull.discharge() && pull.lead()==h && pull.start()==t
+                        && pull.equals(StormHunt.choose(f,h,p,t,seed,true,false,true)),"Near grant escalated");
+                test.assertTrue(shot!=null && shot.discharge() && shot.lead()==h && shot.start()==t
+                        && shot.equals(StormHunt.choose(f,h,p,t,seed,false,true,false)),"Shot path skipped or reassigned");
+                var release=rig.frame(StormScore.interrupt(t+72,idle,shot));
+                test.assertTrue(StormDischarge.aligned(release,shot,p) && StormDischarge.outlet(release,h),
+                        "Nominated head cannot release through its actual mouth");
+                var far=StormHunt.choose(f,h,distant[h],t,seed,true,true,false);
+                test.assertTrue(far!=null && far.discharge() && far.lead()==h
+                        && StormHunt.choose(f,h,distant[h],t,seed,true,false,false)==null
+                        && StormHunt.choose(f,h,p,t,seed,false,false,true)==null,"Unarmed path acquired a weapon");
+                test.assertTrue(StormHunt.choose(f,h,new Vector3d(0,0,2500),t,seed,true,true,true)==null,
+                        "Unreachable target was acquired");
+            }
+            var close=StormHunt.choose(f,1,new Vector3d(-17.5,-469.5,1140.5),t,seed,true,true,true);
+            test.assertTrue(close!=null && !close.discharge(),"Urgency lost the only available close action");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="joint")
     public static void closeTargetIsNotAShot(GameTestHelper test) {
         var rig=StormAssets.load().join();
         // Eye-relative test from the 1:1 live client at (80,660,160).

@@ -60,11 +60,11 @@ final class StormDraft implements StormPatrol.Order {
         return range>=40 && range<=RANGE-RADIUS?plan.cue():null;
     }
 
-    static StormDraft observe(ServerPlayer owner,StormPacket state,StormFrame frame,int head,BlockPos center,
-                              StormSignals signals) {
+    static StormDraft observe(ServerPlayer owner,StormPacket state,StormHunt hunt) {
         var world=owner.serverLevel();
-        var hunt=StormHunt.scan(owner,state,frame,head,center,signals,StormHunt.Use.PULL);
-        if (hunt==null) return null;
+        if (hunt==null || hunt.cue().discharge()) return null;
+        int head=hunt.cue().lead();
+        var center=hunt.center();
         double radius=StormStage.huntRange(world);
         if (radius<StormPolicy.LOW || radius>RADIUS) return null;
         var order=new StormDraft(owner,state,hunt.aim(),hunt.cue(),hunt,radius);

@@ -61,6 +61,47 @@ public final class StormPolicyTests {
         world.getDataStorage().set(StormStage.FILE,StormStage.read(saved.copy(),world.registryAccess()));
     }
 
+    @GameTest(template="joint",batch="engageSignals")
+    public static void priorityNeedsAnActualAttacker(GameTestHelper test) {
+        var world=test.getLevel();
+        var storage=world.getDataStorage();
+        var previous=storage.get(StormStage.FACTORY,StormStage.FILE);
+        storage.set(StormStage.FILE,new StormStage());
+        try {
+            var origin=test.absolutePos(BlockPos.ZERO);
+            var admin=operator(world).createCommandSourceStack();
+            run(test,admin,true,"flex storm show "+origin.getX()+" "+origin.getY()+" "+origin.getZ()+" 1");
+            run(test,admin,true,"stormconfig range 16");
+            var a=test.spawn(EntityType.HUSK,1,1,1);
+            var b=test.spawn(EntityType.HUSK,2,1,1);
+            var passive=test.spawn(EntityType.PIG,1,1,2);
+            var signals=new StormSignals(world,origin);
+            try {
+                long now=world.getGameTime();
+                a.gameEvent(net.minecraft.world.level.gameevent.GameEvent.PROJECTILE_SHOOT);
+                signals.update(now);
+                test.assertTrue(signals.weight(a)>0 && !signals.recentDamageBy(a),
+                        "A sound became an attack or no sound was registered");
+                test.assertTrue(b.hurt(world.damageSources().mobAttack(a),1f),"No real damage dealt");
+                test.assertTrue(signals.recentDamageBy(a) && !signals.recentDamageBy(b),
+                        "Threat did not identify the actual attacker");
+                test.assertTrue(a.hurt(world.damageSources().mobAttack(passive),1f)
+                        && !signals.recentDamageBy(passive),"Ignored animal bypassed the monster list");
+                signals.update(now+80);
+                test.assertTrue(signals.weight(a)==0 && !signals.recentDamageBy(a),"Expired threat preferred a shot");
+            } finally {
+                signals.close();
+                a.discard();
+                b.discard();
+                passive.discard();
+            }
+            run(test,admin,true,"flex storm stop");
+        } finally {
+            storage.set(StormStage.FILE,previous);
+        }
+        test.succeed();
+    }
+
     @GameTest(template="joint")
     public static void delegatedConfigNeverGrantsFlex(GameTestHelper h) {
         var world=h.getLevel();
@@ -97,6 +138,11 @@ public final class StormPolicyTests {
                     && dispatch.parse(pull,alice).getReader().canRead(),"Patrol pull crossed the permission boundary");
             run(h,alice,false,pull);
             run(h,admin,false,pull); // This stage is a 1:2 display, not a physical test.
+            String combined="flex storm patrol engage 1 "+at;
+            h.assertTrue(!dispatch.parse(combined,admin).getReader().canRead()
+                    && dispatch.parse(combined,alice).getReader().canRead(),"Unexpected combined grant");
+            run(h,alice,false,combined);
+            run(h,admin,false,combined);
             run(h,alice,false,"flex storm stop");
             run(h,alice,false,"flex build "+at);
             run(h,bob,false,"stormconfig mode all");

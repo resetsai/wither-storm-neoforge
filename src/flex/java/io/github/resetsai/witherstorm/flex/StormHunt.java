@@ -17,12 +17,13 @@ import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
 /** Bounded search around an observed point. The operator is never the target filter. */
 record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cue cue) {
     private static final int CANDIDATES=64;
     private static final int ATTEMPTS=8;
-    enum Use { SHOT, PULL }
+    enum Use { SHOT, PULL, ENGAGE }
 
     static boolean eligible(ServerLevel world,BlockPos center,LivingEntity subject) {
         double radius=StormStage.huntRange(world);
@@ -97,6 +98,16 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         return sighting;
     }
 
+    /** One candidate, one head, one grant. A preference can only change the
+     * order in which already authorised paths are tried. */
+    static StormScore.Cue choose(StormFrame frame,int head,Vector3dc at,long time,long seed,
+                                 boolean pull,boolean shot,boolean urgent) {
+        var cue=shot && urgent?StormDischarge.plan(frame.rig(),head,at,time,seed):null;
+        if (cue==null && pull) cue=StormDraft.plan(frame,head,at,time,seed);
+        if (cue==null && shot && !urgent) cue=StormDischarge.plan(frame.rig(),head,at,time,seed);
+        return cue;
+    }
+
     static StormHunt scan(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
                           StormSignals signals,Use use) {
         var world=owner.serverLevel();
@@ -127,14 +138,20 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
             var aim=BlockPos.containing(subject.getBoundingBox().getCenter());
             if (!TendrilTrace.loaded(world,aim) || owner.distanceToSqr(Vec3.atCenterOf(aim))>96.*96
                     || !world.mayInteract(owner,aim) || !StormStage.permittedTarget(world,stage.id(),aim)) continue;
-            if (use==Use.PULL && (Vec3.atCenterOf(aim).distanceToSqr(reference)>radius*radius
-                    || world.getBlockEntity(aim)!=null)) continue;
+            if (use!=Use.SHOT && world.getBlockEntity(aim)!=null) continue;
+            boolean pull=use!=Use.SHOT && Vec3.atCenterOf(aim).distanceToSqr(reference)<=radius*radius
+                    && (use==Use.PULL || StormDraft.movable(world,stage.id(),subject));
+            boolean shot=use==Use.SHOT || use==Use.ENGAGE && new StormMark(subject,center).allowed(world,owner,stage.id(),aim);
+            if (!pull && !shot) continue;
             var at=StormPacket.target(aim,stage.origin(),1);
             long seed=stage.id().getLeastSignificantBits()+time;
-            var cue=use==Use.PULL?StormDraft.plan(frame,head,at,time,seed)
-                    :StormDischarge.plan(frame.rig(),head,at,time,seed);
-            if (cue==null || sight(world,frame,head,eye,subject.getBoundingBox().getCenter())!=Sight.CLEAR) continue;
             double bonus=memory==null?0:memory.bonus(subject,time);
+            boolean danger=use==Use.ENGAGE && signals!=null && signals.recentDamageBy(subject);
+            var cue=choose(frame,head,at,time,seed,pull,shot,bonus>0 || danger);
+            if (cue==null || sight(world,frame,head,eye,subject.getBoundingBox().getCenter())!=Sight.CLEAR) continue;
+            if (use==Use.ENGAGE)
+                LogUtils.getLogger().info("STORM_ENGAGE t={} h={} subject={} action={} escaped={} threat={}",
+                        time,head,subject.getUUID(),cue.discharge()?"shot":"pull",bonus>0,danger);
             if (bonus>0 && ranked.size()>1) {
                 // Raw ranking only. Do not request other eyes, check more
                 // rays, or grant a shot to an unexamined candidate for a log.

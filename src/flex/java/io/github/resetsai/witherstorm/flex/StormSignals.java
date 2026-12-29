@@ -131,6 +131,11 @@ final class StormSignals {
         return trace.noise(now)+trace.threat(now);
     }
 
+    boolean recentDamageBy(LivingEntity subject) {
+        var trace=recent.get(subject);
+        return trace!=null && trace.threat(level.getGameTime())>0;
+    }
+
     void forget() { recent.clear(); }
 
     void close() {

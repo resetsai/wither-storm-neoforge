@@ -74,11 +74,9 @@ final class StormVolley implements StormPatrol.Order {
         return request;
     }
 
-    static StormVolley observe(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
-                               boolean marked,StormSignals signals) {
+    static StormVolley observe(ServerPlayer owner,StormPacket stage,StormHunt hunt,boolean marked) {
         var world=owner.serverLevel();
-        var hunt=StormHunt.scan(owner,stage,frame,head,center,signals,StormHunt.Use.SHOT);
-        if (hunt==null || world.getBlockEntity(hunt.aim())!=null) return null;
+        if (hunt==null || !hunt.cue().discharge() || world.getBlockEntity(hunt.aim())!=null) return null;
         var request=new StormVolley(owner,hunt.aim(),world.getBlockState(hunt.aim()),false,stage,hunt.cue(),hunt);
         request.patrol=true;
         request.marked=marked;
