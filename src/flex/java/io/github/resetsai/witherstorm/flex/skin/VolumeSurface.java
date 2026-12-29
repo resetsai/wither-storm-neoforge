@@ -171,6 +171,12 @@ public final class VolumeSurface {
         // 18 x 18 x 18 in the authored internal chamber.
         refine(new int[]{-9,378,-9,9,396,9},4,true);
 
+        // The 1:1 arm walk crosses original contact centres x=-952..-940,
+        // z=243..248 at y=-334. Cover the entire 15³ read halo and a
+        // two-cell replacement margin so the parent raster cannot roof
+        // over either a local attachment or an open wound.
+        refine(new int[]{-959,-341,236,-932,-326,256},2,true);
+
         // A tip can meet one world block even at 1:1. Keep the original cells and bindings
         // around all thirteen material endpoints, independently of camera distance and tier.
         int first=windows.size();

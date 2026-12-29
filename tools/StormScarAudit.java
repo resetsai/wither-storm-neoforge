@@ -22,6 +22,7 @@ import org.joml.Vector3d;
 public final class StormScarAudit {
     private static double translated,relative;
     private static final Bounds TEST=new Bounds(-4,-590,989,7,-577,1001);
+    private static final Bounds ARM=new Bounds(-957,-340,237,-933,-326,255);
     private record Vertex(int x,int y,int z,int axis,int sign,int state,int ao,StormRig.Skin skin) {}
     private record Face(int slot,int face,Vertex[] vertices) {}
 
@@ -40,7 +41,8 @@ public final class StormScarAudit {
             if (index!=null) index.vertex(batch,x,y,z,axis,sign);
             int i=count[batch]++;
             if ((i&3)==0) {
-                collect=TEST.contains(x-(axis==0 && sign>0?1:0),y-(axis==1 && sign>0?1:0),z-(axis==2 && sign>0?1:0));
+                int a=x-(axis==0 && sign>0?1:0), b=y-(axis==1 && sign>0?1:0), c=z-(axis==2 && sign>0?1:0);
+                collect=TEST.contains(a,b,c) || ARM.contains(a,b,c);
                 if (collect) selected.add(new Face(batch,i>>2,new Vertex[4]));
             }
             if (collect) selected.getLast().vertices[i&3]=new Vertex(x,y,z,axis,sign,state,ao,skin);
@@ -58,7 +60,9 @@ public final class StormScarAudit {
         var oracle=new Recorder(null);
         var pages=new SurfacePages(rig,oracle);
         var stats=StormPatch.bake(rig,edits.window(StormPatch.halo(TEST)),TEST,pages);
+        var arm=StormPatch.bake(rig,edits.window(StormPatch.halo(ARM)),ARM,pages);
         pages.finish();
+        check(arm.complete() && arm.faces()>40,"empty arm");
         check(stats.complete() && stats.faces()>40,"empty sample");
         var result=new HashMap<Vertex,Integer>();
         oracle.include(result,null);
@@ -85,6 +89,9 @@ public final class StormScarAudit {
         var pages=new SurfacePages(rig,base);
         var stats=geometry.bake(pages);
         pages.finish();
+        var exact=geometry.nativeArea();
+        for (int x=-952;x<=-940;x++) for (int z=243;z<=248;z++)
+            check(exact.contains(x,-334,z,9),"arm reach has coarse parents");
         var original=truth(rig,new StormEdits(rig.design().volume()));
         var shown=new HashMap<Vertex,Integer>();
         base.include(shown,null);
@@ -100,6 +107,13 @@ public final class StormScarAudit {
             n++;
         }
         check(sections.size()==2 && n==108,"cross-section test");
+        // Same six real cells as in the direct 1:1 moving trench test.
+        for (int x=-950;x<=-948;x++) for (int z=242;z<=243;z++) {
+            check(plan.add(x,-334,z),"arm air change rejected");
+            sections.add(StormEdits.Section.at(x,-334,z));
+            n++;
+        }
+        check(sections.size()==3 && n==114,"missing arm block");
         var hidden=plan.hide();
         int removed=0;
         for (var b:hidden) if (b!=null) removed+=b.cardinality();
