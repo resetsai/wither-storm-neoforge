@@ -300,8 +300,9 @@ final class StormStage extends SavedData {
     private void revokeUnsafe(ServerLevel world,long time) {
         if (mode!=StormPacket.Mode.LIVE || work==null) return;
         if (focus!=null && !work.permitted(world,focus) || draft!=null && !draft.valid(world,packet(time))) withdraw(time);
-        if (volley!=null && volley.revoked(world)) {
-            volley.cancel(world,watching,"已取消，目标离场、名单或观察半径已改变");
+        String revoked=volley==null?null:volley.revocation(world);
+        if (revoked!=null) {
+            volley.cancel(world,watching,revoked);
             if (volley.cue.equals(cue)) withdraw(time);
             volley=null;
             if (patrol!=null && patrol.marked) endPatrol(world,"当前目标已失效",true);

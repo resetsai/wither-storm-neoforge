@@ -79,6 +79,7 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
     }
 
     boolean visible(ServerLevel world,StormPacket stage,StormFrame frame) {
+        if (!StormEyeLedger.canSee(world,cue.lead())) return false;
         var face=frame.eye(cue.lead());
         var eye=Vec3.atLowerCornerOf(stage.origin()).add(face.x,face.y,face.z);
         var result=sight(world,frame,cue.lead(),eye,subject.getBoundingBox().getCenter());
@@ -89,6 +90,7 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
     }
 
     static StormHunt search(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center) {
+        require(StormEyeLedger.canSee(owner.serverLevel(),head),"这只眼已失能或无法核验，不能主动锁定");
         var sighting=scan(owner,stage,frame,head,center,null);
         require(sighting!=null,"当前观察区没有符合名单、可见且能从口中瞄准的目标");
         return sighting;
@@ -97,6 +99,7 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
     static StormHunt scan(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
                           StormSignals signals) {
         var world=owner.serverLevel();
+        if (!StormEyeLedger.canSee(world,head)) return null;
         var reference=Vec3.atCenterOf(center);
         var face=frame.eye(head);
         var eye=Vec3.atLowerCornerOf(stage.origin()).add(face.x,face.y,face.z);

@@ -87,11 +87,17 @@ final class StormVolley {
 
     boolean cancelled() { return shot==null || shot.state()==StormShot.State.CANCELLED; }
 
-    boolean revoked(ServerLevel world) {
-        if (marked && (!StormHunt.eligible(world,hunt.center(),hunt.subject())
-                || StormStage.huntRange(world)>24)) return true;
-        return shot==null && (!StormStage.permittedTarget(world,stage.id(),target)
-                || !marked && hunt!=null && !StormHunt.eligible(world,hunt.center(),hunt.subject()));
+    String revocation(ServerLevel world) {
+        // An eye supplies a living lock only while the shot is in the mouth.
+        // It cannot recall an actual projectile or turn one toward a new target.
+        if (shot==null && hunt!=null && !StormEyeLedger.canSee(world,cue.lead()))
+            return "已取消，锁定目标的眼已失能或无法核验";
+        boolean invalid=(marked || shot==null) && hunt!=null
+                && !StormHunt.eligible(world,hunt.center(),hunt.subject());
+        if (invalid || marked && StormStage.huntRange(world)>24
+                || shot==null && !StormStage.permittedTarget(world,stage.id(),target))
+            return "已取消，目标离场、名单或观察半径已改变";
+        return null;
     }
 
     private boolean valid(ServerLevel world) {
@@ -131,8 +137,8 @@ final class StormVolley {
             return cancel(world,audience,"已取消，靶格、时钟、动作或授权已改变");
         // Revoke on every accepted tick, including the instant of release. Once in flight this
         // is an inert rehearsal with no steering, target lookup, terrain change or entity damage.
-        if (revoked(world))
-            return cancel(world,audience,"已取消，目标离场、名单或观察半径已改变");
+        String revoked=revocation(world);
+        if (revoked!=null) return cancel(world,audience,revoked);
         if (tick==last) return true;
         last=tick;
         long age=tick-stage.serverTime();
