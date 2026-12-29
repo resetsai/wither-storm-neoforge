@@ -8,6 +8,19 @@
 2. 读 [README](README.md) 确认可玩范围，读 [ROADMAP](ROADMAP.md) 顶部确定当前任务。按 Issue 或用户要求限定工作范围。没有另行指定时，接手路线图中首个符合依赖的未完成项。
 3. 读[架构](docs/architecture.md)、[决策 002](docs/decisions/0002-unified-volume.md)和[实验记录](docs/architecture-probes.md)，找到对应实现与失败对照。旧版双 Plot 和跨段端口仅作比较。遇到旧说明冲突时按当前决策开发。
 4. 先写可复现的失败条件或对照，再修改代码。保留一个可独立验证的提交范围。不要把已有开发实验表述成玩家功能。
+5. 质量细节、代码与测试风格、任务模板和审查清单见[质量手册](docs/process/codex-quality-playbook.md)、[任务提示模板](docs/process/task-prompt-template.md)和[审查清单](docs/process/review-checklist.md)。开发线是 `feat/flexible-volume`，当前进度以该分支为准。
+
+## 质量硬规则
+
+- 一次只做一件可独立回退的事。提交说明用中文短句，带 Issue 或路线图编号，范围不超过证据。
+- 修复走 `WoundFront`、组织账本、[决策 003](docs/decisions/0003-wound-lining.md) 和[决策 004](docs/decisions/0004-assimilation.md)。禁止绕过伤口判定、玻璃衬里、组织账本或同化外观。
+- 写入方块后核对快照、事件、复查和回滚。禁止只靠一次比较就宣布成功并扣账。
+- 把离线校验、构建、GameTest、客户端和专用服分开记录。全量通过数以当次 `All N required tests passed` 为准。专项子集必须标明。失败场次入库。
+- 文档、路线图和 README 中的当前数字必须对应当前树。部分完成的条目保持空框。只有整条验收满足才勾选。
+- 不把开发实验、夹具结果或软件渲染写成玩家功能、全尺寸验收或目标显卡结论。
+- 完成定义：失败条件已复现或对照已保留；相关检查已跑；文档与证据同步；未验证项已写出；回退方式已写出。
+- 每次提交前至少执行 `git diff --check`。柔性玩法或测试有改动时，再跑柔性构建和 `./gradlew -Pflex -PsableLab runGameTestServer`。文档-only 改动核对相对链接和文中数字。
+- 交接写明：分支和提交、已验证范围、未验证范围、已知失败或反例、回退方式、下一项及其依赖。
 
 ## 当前产品范围
 
@@ -56,14 +69,18 @@
 用 JDK 21 和仓库的 Gradle Wrapper。按改动类型执行[贡献指南](CONTRIBUTING.md)的检查。核心命令如下。
 
 ```sh
+git diff --check
 python3 tools/check_flex_grid.py
 python3 tools/check_flexible_room.py
+python3 -B -m unittest discover -s tools -p 'test_*.py'
 ./gradlew build
+./gradlew -Pflex verifySableRelease build
+python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-*.jar
 ./gradlew -PsableLab runGameTestServer
-./gradlew -Pflex build
 ./gradlew -Pflex -PsableLab runGameTestServer
-git diff --check
 ```
+
+触及原稿时加 `python3 -B tools/bind_storm.py`。触及已入库日志时，跑对应的 `tools/check_*.py`。
 
 - 若涉及自定义维度，复现[单人集成服务器试验](docs/architecture-probes.md)。GameTest 中的测试末地与正式自定义维度有区别。不得把专用服、集成服、真实客户端和离线脚本的结果拼成一次端到端验收。
 - 触及玩家或机器的改动，至少报告静止与运动、正例与反例、重载前后的差异。涉及跨维度库存时核对总量。游戏证据附版本、命令、观测点和失败条件。做不到的项要写清范围。

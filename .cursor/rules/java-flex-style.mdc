@@ -1,0 +1,20 @@
+---
+description: src/flex 与柔性测试的 Codex 代码和 GameTest 风格
+globs: src/flex/**/*.java,src/flexTests/**/*.java,src/flexShowcase/**/*.java
+alwaysApply: false
+---
+
+# 柔性代码风格
+
+对照 `docs/process/codex-quality-playbook.md` 第 2、3 节。先找现有同类，再新增类型。
+
+- 包根保持 `io.github.resetsai.witherstorm.flex`。运动、表皮、体积、Mixin 放进已有子包。
+- 客户端入口使用 `@EventBusSubscriber(..., value = Dist.CLIENT)`。不要让专用服加载客户端类。
+- 类型名用职责名词。测试类以 `Tests` 结尾，方法名写行为。
+- 文档和玩家拒绝理由用中文。Java 注释和日志标记用英文短句，说明不变量。
+- 缺失值用提前返回、`Optional` 或 `GrowthRules.require`。不要引入一套新的空值注解风格。
+- 测试在成功前打稳定日志标记，并同时保留拒绝路径。
+- 材料操作核对来源、交付和拒绝后的物品仍在。
+- `BlockState` 内容比较用 `equals` 或 `is`。原版 intern 引用比较可以留在既有协议里，但不能单独当作扣账条件。
+- 热路径避免无界全卷扫描和每角点读世界。
+- 新 GameTest 使用 `@GameTestHolder("witherstorm")`、`@PrefixGameTestTemplate(false)` 和 `template = "joint"`。

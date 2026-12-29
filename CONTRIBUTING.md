@@ -1,6 +1,6 @@
 # 参与开发
 
-先从 [README](README.md) 确认现版能做什么，再用[路线图](ROADMAP.md)选取可独立复现的一项。架构依据见[当前决策](docs/architecture.md)。自动化助手另读 [AGENTS.md](AGENTS.md)。
+先从 [README](README.md) 确认现版能做什么，再用[路线图](ROADMAP.md)选取可独立复现的一项。架构依据见[当前决策](docs/architecture.md)。自动化助手另读 [AGENTS.md](AGENTS.md) 和[质量手册](docs/process/codex-quality-playbook.md)。
 
 ## 准备环境
 
