@@ -36,6 +36,7 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
     private double scale;
     private boolean textured;
     private int depthRange=1;
+    private final int[] bands=new int[samples.length];
     private final double[] savedRange=new double[2];
     private final Matrix4f workingProjection=new Matrix4f();
 
@@ -128,22 +129,39 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
         try {
             RenderSystem.setShaderTexture(0,SHOT);
             textured=true;
-            if (StormPipeline.receiving()) {
+            boolean adjust=StormPipeline.receiving();
+            if (adjust) {
                 GL11.glGetDoublev(GL11.GL_DEPTH_RANGE,savedRange);
-                if (savedRange[0]==0 && savedRange[1]==1) {
-                    double nearest=Double.POSITIVE_INFINITY;
-                    for (var b:samples) if (b!=null && b.hit()==null) {
-                        var d=b.center().subtract(camera);
-                        point.set((float)d.x,(float)d.y,(float)d.z);
-                        nearest=Math.min(nearest,-matrix.transformPosition(point).z-2*b.radius());
-                    }
-                    depthRange=StormDepth.subrange(projection,nearest,workingProjection);
-                    if (depthRange>1) GL11.glDepthRange(1.-1./depthRange,1);
-                }
+                adjust=savedRange[0]==0 && savedRange[1]==1;
             }
-            begin();
-            for (var b:samples) if (b!=null && b.hit()==null) head(b,split);
-            draw();
+            // Bands are powers of two. Equal corrections can share one draw.
+            // A camera touching one shot must not disable fog correction on another.
+            int pending=0;
+            for (int i=0;i<samples.length;i++) {
+                var b=samples[i];
+                bands[i]=0;
+                if (b==null || b.hit()!=null) continue;
+                int band=1;
+                if (adjust) {
+                    var d=b.center().subtract(camera);
+                    point.set((float)d.x,(float)d.y,(float)d.z);
+                    band=StormDepth.band(projection,-matrix.transformPosition(point).z-2*b.radius());
+                }
+                bands[i]=band;
+                pending|=band;
+            }
+            while (pending!=0) {
+                // Process the unmodified band first, if present.
+                depthRange=Integer.lowestOneBit(pending);
+                pending^=depthRange;
+                if (depthRange>1) {
+                    StormDepth.subrange(projection,depthRange,workingProjection);
+                    GL11.glDepthRange(1.-1./depthRange,1);
+                }
+                begin();
+                for (int i=0;i<samples.length;i++) if (bands[i]==depthRange) head(samples[i],true);
+                draw();
+            }
         } finally {
             if (depthRange>1) GL11.glDepthRange(savedRange[0],savedRange[1]);
             depthRange=1;

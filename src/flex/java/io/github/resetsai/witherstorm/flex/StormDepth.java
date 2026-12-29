@@ -12,14 +12,17 @@ final class StormDepth {
     // faces have none. Remap just the material draw to a depth subrange.
     // z' = n*z + (1-n)*w. The following glDepthRange(1-1/n,1) changes
     // (z'/w+1)/2 back to the original window depth, without a second depth write.
-    static int subrange(Matrix4fc p,double nearest,Matrix4f target) {
+    static int band(Matrix4fc p,double nearest) {
         if (p.m23()!=-1 || p.m33()!=0 || p.m32()>=0 || p.m22()>-1 || p.m02()!=0 || p.m12()!=0
                 || nearest<=0 || !Double.isFinite(nearest) || !p.isFinite()) return 1;
         int n=64;
         // z' must stay inside the near plane. Keep a safety margin for TAA jitter.
         while (n>1 && nearest < -n*p.m32()) n>>=1;
-        if (n>1) target.set(p).m22((1+p.m22())*n-1).m32(p.m32()*n);
         return n;
+    }
+
+    static void subrange(Matrix4fc p,int band,Matrix4f target) {
+        target.set(p).m22((1+p.m22())*band-1).m32(p.m32()*band);
     }
 
     // Positive scaling along the camera ray preserves screen x/w and y/w.

@@ -56,6 +56,21 @@ public final class StormShotViewTests {
         track.accept(roundTrip(h,flight),44);
         track.accept(roundTrip(h,new StormShotPacket(id,232,1,1,END,a,a.add(speed),speed,8,null)),45);
         h.assertTrue(track.sample(1,45)==null,"Cancelled flight ignited");
+        track.reset();
+        for (int age=0;age<=12;age++) {
+            for (int eye=0;eye<3;eye++) {
+                var launch=a.add(eye*64,0,0);
+                var msg=new StormShotPacket(new UUID(9,eye+1),230+age,age,eye,FLYING,
+                        launch,launch.add(speed.scale(age)),speed,8,null);
+                track.accept(roundTrip(h,msg),72+age);
+                var instant=track.sample(eye,72.5+age);
+                var frozen=track.sample(eye,72.5+age);
+                h.assertTrue(instant!=null && instant.equals(frozen)
+                        && instant.center().equals(launch.add(speed.scale(Math.max(0,age-.5)))),
+                        "Skipped a confirmed flight sample at "+(72+age));
+            }
+        }
+        h.assertTrue(track.sample(1,89)==null,"Stale sample survived missing packets");
         boolean rejected=false;
         try {
             new StormShotPacket(id,230,0,1,HIT,a,a,speed,8,contact);
@@ -74,7 +89,8 @@ public final class StormShotViewTests {
             for (float z:new float[]{-.125f,-22,-95,-128,-191,-311,-4321,-8192}) {
                 for (int x=-8;x<=8;x+=2) for (int y=-8;y<=-4;y+=2) {
                     var q=StormDepth.project(p,new org.joml.Vector3f(x,y,z));
-                    int n=StormDepth.subrange(p,-z,local);
+                    int n=StormDepth.band(p,-z);
+                    if (n>1) StormDepth.subrange(p,n,local);
                     var a=p.transform(new org.joml.Vector4f(q,1));
                     var b=(n==1?p:local).transform(new org.joml.Vector4f(q,1));
                     double originalDepth=.5+.5*a.z/a.w;
@@ -85,10 +101,19 @@ public final class StormShotViewTests {
                     checked++;
                 }
             }
+            // Three simultaneous mouth strips. A near body can cross the camera
+            // plane while the second and third are fully visible downrange.
+            int mask=0;
+            for (double centre:new double[]{8,16.5,250})
+                mask|=StormDepth.band(p,centre-16);
+            h.assertTrue(mask==(1|4|64) && Integer.bitCount(mask)==3,
+                    "Mixed near/far shots must retain independent depth bands");
+            h.assertTrue(StormDepth.band(p,Double.NaN)==1 && StormDepth.band(p,0)==1,
+                    "Unknown distance was remapped");
             h.assertTrue(p.equals(original),"Mutated the world projection");
         }
-        h.assertTrue(StormDepth.subrange(new org.joml.Matrix4f(),100,local)==1
-                && StormDepth.subrange(local,-1,local)==1,"Unsafe projection changed");
+        h.assertTrue(StormDepth.band(new org.joml.Matrix4f(),100)==1
+                && StormDepth.band(local,-1)==1,"Unsafe projection changed");
         LogUtils.getLogger().info("STORM_SHOT_DEPTH clipChecks={}",checked);
         h.succeed();
     }
