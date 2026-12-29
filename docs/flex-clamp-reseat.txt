@@ -1,0 +1,59 @@
+origin 80 720 160
+hud off
+/time set 6500
+/gamerule doDaylightCycle false
+cam 0 -460 0 0 -460 1
+wait 72
+/flex storm show 80 720 160 1
+wait 42
+/flex storm bind
+cam -62 -489 1061 -25 -489 1008
+wait 216
+/tick freeze
+wait 12
+/tick step 150
+wait 340
+/flex storm clamp open 1
+/tick step 32
+wait 84
+/fill 55 219 1168 55 242 1168 minecraft:oak_log keep
+/fill 57 217 1168 57 242 1168 minecraft:stone keep
+/fill 53 217 1168 53 242 1168 minecraft:stone keep
+lens -33 -490 1024 -24 -501 1008
+fov 44
+wait 12
+/flex storm clamp prime 55 219 1168 24
+wait 8
+/flex storm clamp press 55 219 1168 24
+/tick step 24
+wait 62
+shot BraceFirst
+/flex storm status
+/tick step 14
+wait 38
+shot BraceLift
+/flex storm status
+/tick step 10
+wait 36
+shot BraceLast
+/flex storm status
+/tick step 24
+wait 58
+shot BraceFree
+/flex storm status
+/execute if block 53 217 1168 minecraft:stone if block 55 219 1168 minecraft:oak_log if block 57 217 1168 minecraft:stone run say BRACE_ALL_SAFE
+/flex storm clamp press 55 219 1168 24
+/tick step 38
+wait 84
+/setblock 53 217 1168 air
+/tick step 30
+wait 67
+/execute if block 53 217 1168 air if block 55 219 1168 minecraft:oak_log if block 57 217 1168 minecraft:stone run say BRACE_INTERVENTION_SAFE
+/flex storm status
+/fill 55 219 1168 55 242 1168 air replace minecraft:oak_log
+/fill 57 217 1168 57 242 1168 air replace minecraft:stone
+/fill 53 217 1168 53 242 1168 air replace minecraft:stone
+/flex storm bind
+/tick step 3
+wait 12
+quit

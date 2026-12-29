@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a single flex-clamp-neighbours.txt run in a fresh disposable save."""
+"""Verify a fresh disposable trial with early obstacles or simultaneous supports."""
 import argparse
 from pathlib import Path
 import re
@@ -49,7 +49,49 @@ def check(text):
     print(f"CLAMP_NEIGHBOURS_OK prior={previous} pair=0.156569 revoked=19 gap=0.012 extended=0.133174 paid=0")
 
 
+def reseat(text):
+    require("[showcase] creating Showcase-" in text and "[showcase] reopening " not in text,
+            "Use a new test save")
+    require(markers(text) == ["BRACE_ALL_SAFE", "BRACE_INTERVENTION_SAFE"], "Lost material witnesses")
+    require("邻近试件先受力或同时受力，不能拆取" in text, "Prime was not refused")
+    require(not re.search(r"\b(?:FLEX_TENDRIL_HELD|STORM_SUPPLY|STORM_CLAMP_READ)\s", text),
+            "Unexpected material transfer or read ticket")
+    limits = list(fields(text, "STORM_CLAMP_LIMIT"))
+    require(len(limits) == 3 and all(int(row["bearings"]) == 2 and row["kind"] == "BRUSH"
+            and abs(float(row["stop"]) - .15656891387447547) < 1e-8 for row in limits),
+            "Two simultaneous non-target bearings expected")
+    ends = list(fields(text, "STORM_CLAMP_END"))
+    require([(row["age"], row["stop"], row["result"]) for row in ends] ==
+            [("48", "BRUSH", "多处受阻，松口"), ("39", "BRUSH", "REVOKED")], "Unexpected release")
+    require(abs(float(ends[0]["gape"]) - .15656891387447547) < 1e-8, "Second stop passed first")
+    braces = list(fields(text, "STORM_CLAMP_BRACE"))
+    require(len(braces) == 2 and all(row["at"] == "55, 219, 1168" and row["age"] == "30"
+            and abs(float(row["stop"]) - .15656891387447547) < 1e-8 for row in braces),
+            "Missing or mistimed second attempts")
+    starts = list(fields(text, "STORM_CLAMP_START"))
+    require(len(starts) == 2 and all(row["at"] == "55, 219, 1168" and row["lower"] == "-" for row in starts),
+            "Moved the selected post or created a debit candidate")
+    require(abs(float(ends[1]["gape"]) - .24156891387447547) < 1e-8,
+            "Pushed forward again after revocation")
+    measurements = re.findall(
+        r"STORM_STAGE t=(\d+) op=status [^\n]*实收 0 格[^\n]*夹咬 1 号头 [^\n]*开度 ([.\d]+)", text)
+    start = re.findall(r"STORM_STAGE t=(\d+) op=clamp 夹咬 1 号头 · 多处相向支撑，只试力", text)
+    require(len(start) == 2 and len(measurements) == 5, "Expected two trials and five server snapshots")
+    readings = [(int(t) - int(start[i // 4]), round(float(value), 4))
+                for i, (t, value) in enumerate(measurements)]
+    require(readings == [(24, .1566), (38, .2416), (48, .1566), (72, 1), (68, 1)],
+            f"Unexpected server clock or pose {readings}")
+    samples = re.findall(r"\[showcase\] VIEW (Brace\w+) fps=\d+ (pos=.*?)$", text, re.M)
+    require([name for name, _ in samples] == ["BraceFirst", "BraceLift", "BraceLast", "BraceFree"]
+            and len(set(camera for _, camera in samples)) == 1, "Expected four shots at a fixed camera")
+    for name, _ in samples:
+        require("Saved screenshot as " + name + ".png" in text, "Missing " + name)
+    print("CLAMP_BRACE_OK bearings=2 hold=30 release=48 revoked=39 paid=0")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
-    check(load(parser.parse_args().log))
+    parser.add_argument("--reseat", action="store_true", help="check flex-clamp-reseat.txt instead")
+    args = parser.parse_args()
+    (reseat if args.reseat else check)(load(args.log))
