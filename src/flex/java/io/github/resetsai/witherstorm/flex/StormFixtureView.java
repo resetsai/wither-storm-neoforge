@@ -1,7 +1,12 @@
 package io.github.resetsai.witherstorm.flex;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
@@ -33,15 +38,23 @@ final class StormFixtureView {
     private static List<Cell> mesh=List.of();
     private static final int MAX_FACES=16_384;
     private static final Direction[] DIRECTIONS=Direction.values();
+    private static ByteBufferBuilder scratch;
+    private static VertexBuffer shadow;
+    private static boolean failed,checkingSun;
     private StormFixtureView() {}
 
     private record Vertex(float x,float y,float z,float u,float v) {}
     private record Face(Vertex[] v,int tint,int light) {}
-    private record Cell(BlockPos pos,StormRig.Skin[] skins,List<Face> faces,boolean chest) {}
+    private record Cell(BlockPos pos,StormRig.Skin[] skins,List<Face> faces,boolean chest,boolean solid) {}
 
     static void clear() {
         previous=null;
         mesh=List.of();
+        if (scratch!=null) scratch.close();
+        if (shadow!=null) shadow.close();
+        scratch=null;
+        shadow=null;
+        failed=checkingSun=false;
     }
 
     // The active resource pack owns both model and sprite. The current native
@@ -115,21 +128,35 @@ final class StormFixtureView {
             var skins=new StormRig.Skin[8];
             for (int i=0;i<8;i++) skins[i]=grid.corner(rig,entry.getValue().owner(),
                     p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2));
-            result.add(new Cell(p,skins,faces,box));
+            // Only unambiguous opaque surfaces can cast via POSITION_COLOR.
+            // Sampling a cutout as opaque would cover its holes in the map.
+            boolean solid=false;
+            try {
+                if (checkingSun && !box && state.isSolidRender(grid,p)) {
+                    random.setSeed(state.getSeed(p));
+                    var layers=model.getRenderTypes(state,random,ModelData.EMPTY);
+                    solid=layers.contains(RenderType.solid()) && layers.asList().size()==1;
+                }
+            } catch (RuntimeException unsupported) {
+                // The main pass can still draw this model.
+            }
+            result.add(new Cell(p,skins,faces,box,solid));
         }
         LogUtils.getLogger().info("STORM_FIXTURES cells={} faces={}",grid.parts.size(),count);
         return List.copyOf(result);
     }
 
-    static void render(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
+    private static boolean ready(Minecraft mc,StormPacket stage,StormFrame frame) {
         var scene=StormSupport.appearance(mc.level,stage);
-        if (scene==null) return; // Keep only the CPU cache across short packet gaps, never draw it.
+        if (scene==null) return false; // Keep buffers across short packet gaps, never draw stale faces.
         if (scene.parts.isEmpty()) {
             clear();
-            return;
+            return false;
         }
-        if (previous!=scene) {
+        boolean active="EXACT".equals(System.getProperty("witherstorm.detail")) && StormPipeline.active();
+        if (previous!=scene || checkingSun!=active) {
             previous=scene;
+            checkingSun=active;
             try {
                 mesh=bake(mc,previous,frame.rig());
             } catch (RuntimeException badModel) {
@@ -137,7 +164,11 @@ final class StormFixtureView {
                 LogUtils.getLogger().warn("Skipping unsupported local model batch",badModel);
             }
         }
-        if (mesh.isEmpty()) return;
+        return !mesh.isEmpty();
+    }
+
+    static void render(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
+        if (!ready(mc,stage,frame)) return;
         boolean local=StormView.nativeTiles(stage);
         try {
             if (local) StormTileLight.ACTIVE.begin(mc.level,event.getCamera().getPosition(),event.getPoseStack().last().pose());
@@ -163,9 +194,7 @@ final class StormFixtureView {
         var pose=event.getPoseStack().last();
         for (var cell:mesh) {
             if (chest!=cell.chest) continue;
-            var p=cell.pos;
-            for (int i=0;i<8;i++) vertices[i]=frame.project(cell.skins[i],new Vector3d(
-                    p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2))).add(origin.x,origin.y,origin.z);
+            project(cell,vertices,frame,origin);
             for (var face:cell.faces) {
                 for (int i=0;i<4;i++) {
                     var v=sample(vertices,face.v[i],points[i]);
@@ -183,6 +212,53 @@ final class StormFixtureView {
             }
         }
         buffers.endBatch(layer);
+    }
+
+    private static void project(Cell cell,Vector3d[] vertices,StormFrame frame,Vec3 origin) {
+        var p=cell.pos;
+        for (int i=0;i<8;i++) vertices[i]=frame.project(cell.skins[i],new Vector3d(
+                p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2))).add(origin.x,origin.y,origin.z);
+    }
+
+    // Called only inside StormShadow.render. The count is bounded by the
+    // attached cell mesh; never truncate at the main camera's frustum.
+    static void cast(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
+        if (failed || stage.divisor()!=1 || !"EXACT".equals(System.getProperty("witherstorm.detail"))
+                || Boolean.getBoolean("witherstorm.noFixtureSun")) return;
+        try {
+            var shader=net.minecraft.client.renderer.GameRenderer.getPositionColorShader();
+            if (shader==null || !ready(mc,stage,frame) || mesh.stream().noneMatch(Cell::solid)) return;
+            if (scratch==null) scratch=new ByteBufferBuilder(4096);
+            if (shadow==null) shadow=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+            var origin=Vec3.atLowerCornerOf(stage.origin()).subtract(event.getCamera().getPosition());
+            var out=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+            var vertices=new Vector3d[8];
+            var point=new Vector3f();
+            int faces=0;
+            for (var cell:mesh) {
+                if (!cell.solid) continue;
+                project(cell,vertices,frame,origin);
+                for (var face:cell.faces) {
+                    for (var vertex:face.v) {
+                        sample(vertices,vertex,point);
+                        out.addVertex(point.x,point.y,point.z).setColor(0xff17151f);
+                    }
+                    faces++;
+                }
+            }
+            shadow.bind();
+            try {
+                shadow.upload(out.buildOrThrow());
+                shadow.drawWithShader(event.getModelViewMatrix(),event.getProjectionMatrix(),shader);
+                StormShadow.submitted+=faces;
+                StormShadow.draws++;
+            } finally {
+                VertexBuffer.unbind();
+            }
+        } catch (RuntimeException badShader) {
+            failed=true;
+            LogUtils.getLogger().warn("Skipping local opaque shadows until reload",badShader);
+        }
     }
 
     // Same 000→111 tetrahedral interpolation as physical Facet cells.

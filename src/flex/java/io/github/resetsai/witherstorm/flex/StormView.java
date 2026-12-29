@@ -185,6 +185,7 @@ public final class StormView {
                 mesh.draw(mc,event,packet,view);
                 StormScarView.render(mc,event,packet,view);
                 StormWindowView.render(mc,event,packet,view);
+                StormFixtureView.cast(mc,event,packet,view);
             });
             return;
         }
