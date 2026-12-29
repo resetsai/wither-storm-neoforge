@@ -1,0 +1,68 @@
+origin 1000 480 160
+hud off
+fov 73
+/time set 3000
+/forceload add 1000 160
+cam -948.5 -328 245.5 -948.5 -334 246
+wait 100
+/flex storm show 1000 480 160 1
+/flex storm bind
+wait 80
+/stormsense
+/execute in witherstorm:body_v1 run forceload add -960 230 -935 258
+wait 145
+cam -948.5 -328 245.5 -948.5 -334 246
+wait 18
+feet 51.5 147.45 405.5 180 38
+trace on
+wait 28
+/stormsense
+forward on
+wait 8
+forward off
+wait 22
+turn 0 42
+forward on
+wait 8
+forward off
+wait 18
+/stormsense
+feet 51.5 147.45 405.5 180 38
+wait 14
+/execute in witherstorm:body_v1 run clone -949 -334 245 -949 -334 245 -949 1870 245 replace move
+wait 33
+/stormsense
+cam -948.5 -328 245.5 -948.5 -334 246
+wait 15
+/execute in witherstorm:body_v1 if block -949 -334 245 minecraft:air run clone -949 1870 245 -949 1870 245 -949 -334 245 replace move
+wait 17
+feet 51.5 147.45 405.5 180 38
+wait 27
+/stormsense
+trace off
+cam -950 -217 180 -949 -334 245
+until 2170
+/flex storm idle
+until 2362
+cam -972.36 -295.6 181.22 -971 -300 181
+until 2370
+/stormfoot arm
+trace on
+wait 27
+forward on
+wait 5
+forward off
+wait 37
+jump on
+wait 2
+jump off
+wait 36
+trace off
+cam -950 -217 180 -949 -334 245
+/flex storm bind
+wait 75
+/execute in witherstorm:body_v1 run forceload remove -960 230 -935 258
+/forceload remove 1000 160
+wait 210
+/stormsense
+quit

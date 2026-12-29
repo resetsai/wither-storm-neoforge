@@ -24,14 +24,17 @@ public final class PerfScarProbe {
                 .executes(ctx->{
                     var level=ctx.getSource().getLevel();
                     long sample=level.getGameTime();
-                    inspect(level,sample,"server");
-                    Minecraft.getInstance().execute(()->inspect(Minecraft.getInstance().level,sample,"client"));
+                    inspect(level,sample,"server",ctx.getSource().getPlayer().position());
+                    Minecraft.getInstance().execute(()->{
+                        var mc=Minecraft.getInstance();
+                        if (mc.player!=null) inspect(mc.level,sample,"client",mc.player.position());
+                    });
                     return 1;
                 }));
     }
 
-    private static void inspect(Level level,long sample,String side) {
-        var scene=StormSupport.current(level);
+    private static void inspect(Level level,long sample,String side,net.minecraft.world.phys.Vec3 at) {
+        var scene=StormSupport.at(level,at);
         if (scene==null) {
             LogUtils.getLogger().info("STORM_SENSE sample={} side={} unavailable",sample,side);
             return;
