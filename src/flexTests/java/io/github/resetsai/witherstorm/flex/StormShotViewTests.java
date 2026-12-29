@@ -69,6 +69,7 @@ public final class StormShotViewTests {
         class Shell implements StormShotShape.Sink {
             final Vec3[] p=new Vec3[4];
             final boolean[][] faces=new boolean[6][64];
+            final int[] front=new int[8];
             Vec3 volume=Vec3.ZERO;
             int vertices,tone;
             @Override public void vertex(double x,double y,double z,int color) {
@@ -91,6 +92,7 @@ public final class StormShotViewTests {
                 int a=(int)(corner[u]+8)/2,b=(int)(corner[v]+8)/2;
                 h.assertTrue(a<8 && b<8 && !faces[axis*2+side][8*b+a],"Duplicate or reversed pixel");
                 faces[axis*2+side][8*b+a]=true;
+                if (axis==2 && side==1 && (color>>8&255)>105) front[b]|=1<<a;
                 volume=volume.add(area.multiply(p[0]));
             }
         }
@@ -99,6 +101,11 @@ public final class StormShotViewTests {
         for (var side:shell.faces) for (boolean pixel:side) h.assertTrue(pixel,"Hole in a face");
         h.assertTrue(shell.volume.equals(new Vec3(4096,4096,4096)) && shell.vertices==6*64*4
                 && StormShotShape.faces()==6*64,"Broken cube "+shell.volume);
+        // Preserve the silhouette at distance without fixing the palette or each pixel.
+        int eyes=shell.front[3],teeth=shell.front[1];
+        h.assertTrue(Integer.bitCount(eyes & ~(eyes<<1))==2 && Integer.bitCount(eyes)>=4
+                && Integer.bitCount(teeth & ~(teeth<<1))==1 && Integer.bitCount(teeth)>=4
+                && shell.front[2]==0 && shell.front[4]==0 && shell.front[0]!=0 && (shell.front[0]&~teeth)==0,"Lost low-set eyes, dark gap or single row of teeth");
         LogUtils.getLogger().info("STORM_SHOT_VIEW shell={} faces={} width=16 pixelGrid=8x8",
                 shell.volume.x,StormShotShape.faces());
         h.succeed();

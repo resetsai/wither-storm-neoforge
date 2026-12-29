@@ -4,17 +4,18 @@ package io.github.resetsai.witherstorm.flex;
 final class StormShotShape {
     interface Sink { void vertex(double x,double y,double z,int argb); }
     private static final int[] TONES={
-            0x06070c,0x151923,0x232733,0x303541,0x3e4450,0x525866,0x77777e};
+            0x06070c,0x151923,0x232733,0x303541,0x3e4450,0x525866,0x77777e,0x969da4,0x888d90,0xacb8bb};
     private static final double[] LIGHT={.75,.87,.54,1.14,.66,1.};
+    // Two low eye slits, a dark gap, then the lighter, stepped edge of a single tooth row.
     private static final String[] FRONT={
-            "33444433",
-            "44455444",
-            "30044003",
-            "06600660",
-            "40033004",
-            "34300343",
-            "21000012",
-            "24144142"};
+            "12233222",
+            "22332212",
+            "32322233",
+            "10022001",
+            "16622661",
+            "21100112",
+            "05788750",
+            "12599521"};
     private static final String[] SIDE={
             "33444333",
             "33333344",
