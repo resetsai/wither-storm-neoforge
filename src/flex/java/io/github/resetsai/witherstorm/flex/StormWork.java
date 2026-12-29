@@ -60,6 +60,15 @@ final class StormWork {
                         model(Vec3.atLowerCornerOf(pos).add(1,1,1))).clear());
     }
 
+    boolean current(long time) { return !busy && time==tick && accepted!=null && anchor!=null; }
+
+    boolean clearBody(ServerLevel world,BlockPos target,int reach) {
+        if (reach<0 || !current(world.getGameTime())) return false;
+        Vec3 at=Vec3.atLowerCornerOf(target);
+        double hi=1.+reach;
+        return window.box(accepted,model(at.add(-reach,-reach,-reach)),model(at.add(hi,hi,hi))).clear();
+    }
+
     boolean busy() { return busy; }
     void reset() {
         window.reset();

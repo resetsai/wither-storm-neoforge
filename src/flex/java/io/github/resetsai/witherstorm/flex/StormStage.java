@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
@@ -55,16 +56,70 @@ final class StormStage extends SavedData {
     private BlockPos focus;
     private StormVolley volley;
     private boolean firing;
+    private long bondRevision;
 
     private StormWork work() {
         if (work==null) work=new StormWork(id);
         return work;
     }
 
+    // Read the live grant at effect time. The operator who originally
+    // started an attack is never an authority for this check.
+    private static StormStage live(ServerLevel world,UUID id) {
+        if (world!=world.getServer().overworld()) return null;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        return stage!=null && stage.mode==StormPacket.Mode.LIVE && stage.id.equals(id)?stage:null;
+    }
+
+    static boolean active(ServerLevel world,UUID id,long epoch) {
+        var stage=live(world,id);
+        return stage!=null && stage.epoch==epoch;
+    }
+
+    static StormWork currentWork(ServerLevel world,UUID id,long epoch) {
+        var stage=live(world,id);
+        return stage!=null && stage.epoch==epoch && stage.work!=null && stage.work.current(world.getGameTime())
+                ?stage.work:null;
+    }
+
+    static UUID bondId(ServerLevel world,UUID id) {
+        var stage=live(world,id);
+        return stage==null?null:stage.policy.manager();
+    }
+
+    static long bondVersion(ServerLevel world,UUID id) {
+        var stage=live(world,id);
+        return stage==null?-1:stage.bondRevision;
+    }
+
+    static ServerPlayer bonded(ServerLevel world,UUID id) {
+        var user=bondId(world,id);
+        if (user==null) return null;
+        var player=world.getPlayerByUUID(user);
+        return player instanceof ServerPlayer p && !p.isRemoved() && p.level()==world?p:null;
+    }
+
+    /** Effect guard only. Pets are excluded from targeting separately.
+     * Moving a mount or ejecting any rider can also move the bonded player. */
+    static boolean protectedByBond(ServerLevel world,UUID id,Entity entity) {
+        var stage=live(world,id);
+        return stage!=null && stage.carriesManager(world,entity);
+    }
+
+    private boolean carriesManager(ServerLevel world,Entity entity) {
+        var user=policy.manager();
+        if (user==null || entity==null || entity.level()!=world) return false;
+        Entity root=entity.getRootVehicle();
+        if (user.equals(root.getUUID())) return true;
+        return root.isVehicle() && root.getSelfAndPassengers()
+                .anyMatch(e->e.level()==world && user.equals(e.getUUID()));
+    }
+
     static boolean canTarget(ServerLevel world,LivingEntity target) {
         if (target==null || target.level()!=world || world!=world.getServer().overworld()) return false;
         var stage=world.getDataStorage().get(FACTORY,FILE);
-        return stage!=null && stage.mode==StormPacket.Mode.LIVE && stage.policy.allows(stage.id,target);
+        return stage!=null && stage.mode==StormPacket.Mode.LIVE && stage.policy.allows(stage.id,target)
+                && !stage.carriesManager(world,target);
     }
 
     static double huntRange(ServerLevel world) {
@@ -84,7 +139,9 @@ final class StormStage extends SavedData {
         require(StormConfig.admin(src) || !adminOnly && actor!=null && policy.manages(id,actor.getUUID()),
                 "只有管理员或这座风暴的受托人可以修改配置");
         if (edit!=null) {
+            var before=policy.manager();
             edit.accept(policy);
+            if (!java.util.Objects.equals(before,policy.manager())) bondRevision++;
             setDirty();
         }
         return policy.status();

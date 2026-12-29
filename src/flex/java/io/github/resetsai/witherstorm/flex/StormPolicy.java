@@ -34,6 +34,8 @@ final class StormPolicy {
         transfer(manager);
     }
 
+    UUID manager() { return manager; }
+
     boolean manages(UUID storm,UUID player) {
         return stage.equals(storm) && manager!=null && manager.equals(player);
     }
