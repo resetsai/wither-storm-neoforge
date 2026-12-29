@@ -18,7 +18,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
-/** Bounded, one-shot search around an observed point. The operator is never the target filter. */
+/** Bounded search around an observed point. The operator is never the target filter. */
 record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cue cue) {
     private static final int CANDIDATES=64;
     private static final int ATTEMPTS=8;
@@ -60,7 +60,20 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         return .43*(1-distance/radius)+.26*speed+.09*approach+.22*threat;
     }
 
+    boolean visible(ServerLevel world,StormPacket stage,StormFrame frame) {
+        var face=frame.eye(cue.lead());
+        var eye=Vec3.atLowerCornerOf(stage.origin()).add(face.x,face.y,face.z);
+        return visible(world,frame,cue.lead(),eye,subject.getBoundingBox().getCenter());
+    }
+
     static StormHunt search(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center) {
+        var sighting=scan(owner,stage,frame,head,center,false);
+        require(sighting!=null,"当前观察区没有符合名单、可见且能从口中瞄准的目标");
+        return sighting;
+    }
+
+    static StormHunt scan(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
+                          boolean quiet) {
         var world=owner.serverLevel();
         var reference=Vec3.atCenterOf(center);
         var face=frame.eye(head);
@@ -71,6 +84,7 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         var seen=new ArrayList<LivingEntity>();
         var region=AABB.ofSize(reference,2*radius,2*radius,2*radius);
         world.getEntities(EntityTypeTest.forClass(LivingEntity.class),region,e->true,seen,CANDIDATES+1);
+        if (quiet && seen.size()>CANDIDATES) return null;
         require(seen.size()<=CANDIDATES,"区域内生命过多，请缩小观察半径");
         var ranked=new ArrayList<Interest>();
         for (var subject:seen) {
@@ -91,6 +105,6 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
                     subject.getUUID(),subject.getType(),ranked.size(),ranked.get(i).score,aim.toShortString());
             return new StormHunt(center.immutable(),subject,aim,cue);
         }
-        throw new IllegalStateException("当前观察区没有符合名单、可见且能从口中瞄准的目标");
+        return null;
     }
 }

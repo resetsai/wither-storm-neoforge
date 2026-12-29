@@ -27,7 +27,7 @@ final class StormVolley {
     private StormShot shot;
     private StormFrame previous;
     private long last;
-    private boolean done;
+    private boolean done,patrol;
 
     private StormVolley(ServerPlayer owner,BlockPos target,BlockState expected,boolean armed,
                         StormPacket state,StormScore.Cue cue,StormHunt hunt) {
@@ -74,6 +74,15 @@ final class StormVolley {
         return request;
     }
 
+    static StormVolley observe(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center) {
+        var world=owner.serverLevel();
+        var hunt=StormHunt.scan(owner,stage,frame,head,center,true);
+        if (hunt==null || world.getBlockEntity(hunt.aim())!=null) return null;
+        var request=new StormVolley(owner,hunt.aim(),world.getBlockState(hunt.aim()),false,stage,hunt.cue(),hunt);
+        request.patrol=true;
+        return request.valid(world)?request:null;
+    }
+
     boolean pending() { return shot==null; }
 
     boolean revoked(ServerLevel world) {
@@ -93,7 +102,7 @@ final class StormVolley {
     private void report(String result) {
         LogUtils.getLogger().info("STORM_VOLLEY id={} h={} target={} live={} age={} result={}",
                 stage.id(),cue.lead(),target.toShortString(),armed,last-stage.serverTime(),result);
-        if (!owner.hasDisconnected() && !owner.isRemoved()) owner.sendSystemMessage(Component.literal(result));
+        if (!patrol && !owner.hasDisconnected() && !owner.isRemoved()) owner.sendSystemMessage(Component.literal(result));
     }
 
     boolean cancel(ServerLevel world,Iterable<ServerPlayer> audience,String reason) {
@@ -123,6 +132,9 @@ final class StormVolley {
         if (tick==last) return true;
         last=tick;
         long age=tick-stage.serverTime();
+        if (patrol && shot==null && (age%4==0 || age==StormDischarge.RELEASE)
+                && !hunt.visible(world,current,frame))
+            return cancel(world,audience,"已取消，巡视目标已被遮挡");
         if (age<StormDischarge.RELEASE) return true;
         if (frame.action()==null || frame.action().clock()!=tick)
             return cancel(world,audience,"当前姿态过期，取消发射");

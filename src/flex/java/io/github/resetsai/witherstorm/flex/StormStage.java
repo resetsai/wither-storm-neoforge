@@ -55,6 +55,7 @@ final class StormStage extends SavedData {
     private StormWork work;
     private BlockPos focus;
     private StormVolley volley;
+    private StormPatrol patrol;
     private boolean firing;
     private long bondRevision;
 
@@ -173,6 +174,7 @@ final class StormStage extends SavedData {
     }
 
     private void reset(ServerLevel world) {
+        endPatrol(world,"已停机或切换场景",false);
         if (volley!=null) {
             volley.cancel(world,watching,"已退出当前动作");
             volley=null;
@@ -234,7 +236,31 @@ final class StormStage extends SavedData {
         setDirty();
     }
 
+    private void endPatrol(ServerLevel world,String reason,boolean notify) {
+        if (patrol==null) return;
+        long time=world.getGameTime();
+        patrol.end(time,reason,notify);
+        patrol=null;
+        if (volley!=null) {
+            volley.cancel(world,watching,reason);
+            if (volley.cue.equals(cue) && volley.pending()) withdraw(time);
+            volley=null;
+        }
+    }
+
+    private void scan(StormPacket display) {
+        if (volley!=null || patrol==null) return;
+        var next=patrol.scan(display,work().frame());
+        if (next!=null) {
+            prior(display.serverTime());
+            cue=next.cue;
+            volley=next;
+            refresh=true;
+        }
+    }
+
     private void withdraw(long time) {
+        if (patrol!=null) patrol.cancelled(time);
         int head=cue.lead();
         prior(time);
         cue=StormScore.withdraw(time,head);
@@ -260,6 +286,8 @@ final class StormStage extends SavedData {
             if (!asset.isDone()) return;
             var rig=asset.join();
             long time=world.getGameTime();
+            if (stage.patrol!=null && !stage.patrol.valid(world,stage.packet(time)))
+                stage.endPatrol(world,"授权、时限、观察点或场景已改变",true);
             stage.revokeUnsafe(world,time);
             stage.work().tick(world,stage.packet(time),rig);
             var display=stage.display(time);
@@ -273,7 +301,7 @@ final class StormStage extends SavedData {
                         stage.volley=null;
                     }
                 } finally { stage.firing=false; }
-            }
+            } else stage.scan(display);
         } catch (RuntimeException error) {
             LogUtils.getLogger().error("Stopping volume presentation",error);
             stage.stop(world);
@@ -404,6 +432,7 @@ final class StormStage extends SavedData {
                 stage.changed();
             } else if (beat!=null) {
                 if (beat!=Beat.HURT) stage.transition(time);
+                stage.endPatrol(world,"手动动作接管",false);
                 stage.prior(time);
                 stage.cue=new Cue(beat,time,lead,yaw,pitch,hit,stage.id.getLeastSignificantBits()+time);
                 stage.mode=StormPacket.Mode.LIVE;
@@ -429,7 +458,7 @@ final class StormStage extends SavedData {
         transition(time);
         var world=player.serverLevel();
         var w=work();
-        require(volley==null,"请等上次试射结束");
+        require(volley==null && patrol==null,"请等上次试射结束或停止巡视");
         require(!w.beam.armed(),"上一次光束尚未结算");
         var frame=w.frame();
         require(w.permitted(world,pos),"光束目标与本体或配对玩家重合，或无法确认安全");
@@ -473,7 +502,23 @@ final class StormStage extends SavedData {
                     yield work.dig(owner,g,a,b);
                 }
                 case "halt" -> work.stop(g);
+                case "watch" -> {
+                    stage.transition(time);
+                    require(stage.patrol==null && stage.volley==null && !work.beam.armed(),
+                            "请等试射和取料结束，或先停止上次巡视");
+                    var patrol=new StormPatrol(owner,stage.packet(time),g,a);
+                    stage.prior(time);
+                    stage.cue=new Cue(Beat.IDLE,time,1,0,0,-1,time);
+                    stage.patrol=patrol;
+                    yield "巡视排练，不伤害、不破坏 · "+patrol.status(time);
+                }
+                case "unwatch" -> {
+                    stage.endPatrol(world,"管理员停止",false);
+                    yield "已停止巡视";
+                }
+                case "watching" -> stage.patrol==null?"未开启巡视":stage.patrol.status(time);
                 case "rehearse","fire","hunt" -> {
+                    require(stage.patrol==null,"请先停止巡视");
                     stage.transition(time);
                     require(stage.volley==null && !work.beam.armed(),"上次试射或取料尚未结束");
                     boolean live=cmd.equals("fire");
@@ -547,6 +592,12 @@ final class StormStage extends SavedData {
                 .then(argument("from",BlockPosArgument.blockPos()).then(argument("to",BlockPosArgument.blockPos())
                     .executes(c->order(c.getSource(),"dig",getInteger(c,"group"),null,
                             BlockPosArgument.getBlockPos(c,"from"),BlockPosArgument.getBlockPos(c,"to")))))));
+        root.then(literal("patrol")
+                .then(literal("status").executes(c->order(c.getSource(),"watching",0,null,null,null)))
+                .then(literal("stop").executes(c->order(c.getSource(),"unwatch",0,null,null,null)))
+                .then(literal("start").then(argument("head",integer(-1,2))
+                        .then(argument("center",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"watch",
+                                getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"center"),null))))));
         for (String op:new String[]{"rehearse","fire","hunt"})
             root.then(literal(op).then(argument("head",integer(0,2))
                     .then(argument("cell",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),op,

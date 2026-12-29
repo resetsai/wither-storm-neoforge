@@ -1,0 +1,86 @@
+package io.github.resetsai.witherstorm.flex;
+
+import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
+
+import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormScore;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/** Temporary observation warrant. One head and at most one inert launch per motion.
+ * A reload restores neither this object nor a cached target or launch privilege. */
+final class StormPatrol {
+    private static final long LIFETIME=2400;
+    private final ServerPlayer operator;
+    private final UUID stage;
+    private final long epoch,start;
+    private final BlockPos center;
+    private final int requested;
+    private long checked,next;
+    private int scans,locks,aborted;
+
+    StormPatrol(ServerPlayer operator,StormPacket stage,int requested,BlockPos center) {
+        this.operator=operator;
+        this.stage=stage.id();
+        this.epoch=stage.epoch();
+        this.start=checked=stage.serverTime();
+        this.next=start+12;
+        this.requested=requested;
+        this.center=center.immutable();
+        require(requested>=-1 && requested<=2 && valid(operator.serverLevel(),stage),
+                "请在活动的 1∶1 风暴附近指定 96 格内已激活的主世界观察点");
+    }
+
+    boolean valid(ServerLevel world,StormPacket state) {
+        long now=world.getGameTime();
+        if (now!=state.serverTime() || now<checked || now>checked+1 || now-start>=LIFETIME
+                || !stage.equals(state.id()) || epoch!=state.epoch() || state.mode()!=StormPacket.Mode.LIVE
+                || state.divisor()!=1 || world.noSave || world!=world.getServer().overworld()
+                || operator.serverLevel()!=world || operator.isRemoved() || operator.hasDisconnected()
+                || !operator.isAlive() || !operator.isCreative() || !operator.mayBuild() || !operator.hasPermissions(2)
+                || world.getServer().getPlayerList().getPlayer(operator.getUUID())!=operator
+                || operator.distanceToSqr(Vec3.atCenterOf(center))>96.*96
+                || !TendrilTrace.loaded(world,center) || !world.mayInteract(operator,center)) return false;
+        checked=now;
+        return true;
+    }
+
+    StormVolley scan(StormPacket state,StormFrame frame) {
+        long time=state.serverTime();
+        if (time<next || time-state.cue().start()<StormScore.INTERRUPT_TICKS) return null;
+        // A quiet scan visits one eye only. A complete rotation still shares the
+        // same action track, acquisition budget and one head's firing authority.
+        int head=requested<0?(scans+1)%3:requested;
+        scans++;
+        next=time+16+Math.floorMod(stage.hashCode()+scans*5,7);
+        var order=StormVolley.observe(operator,state,frame,head,center);
+        if (order==null) return null;
+        locks++;
+        next=time+StormScore.duration(StormScore.Beat.PULL)+12+Math.floorMod(stage.hashCode()+locks*11,29);
+        LogUtils.getLogger().info("STORM_PATROL_LOCK t={} stage={} n={} h={} scans={}",time,stage,locks,head,scans);
+        return order;
+    }
+
+    void cancelled(long time) {
+        aborted++;
+        // Release the shoulders. Search afresh, never retry a stale aim point.
+        next=time+StormScore.INTERRUPT_TICKS+12;
+    }
+
+    String status(long time) {
+        return "观察中心 "+center.toShortString()+" · 头号 "+(requested<0?"轮换":requested)
+                +" · 已观察 "+scans+" 次，锁定 "+locks+" 次，撤销 "+aborted+" 次 · 剩余 "+Math.max(0,start+LIFETIME-time)+" 刻";
+    }
+
+    void end(long time,String reason,boolean notify) {
+        LogUtils.getLogger().info("STORM_PATROL_END t={} stage={} locks={} aborted={} scans={} reason={}",
+                time,stage,locks,aborted,scans,reason);
+        if (notify && !operator.isRemoved() && !operator.hasDisconnected())
+            operator.sendSystemMessage(Component.literal("已停止巡视，"+reason));
+    }
+}

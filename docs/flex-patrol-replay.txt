@@ -1,0 +1,95 @@
+origin 80 810 160
+hud off
+/time set 6500
+/difficulty normal
+cam 0 -532 0 0 -532 1
+wait 66
+/flex storm show 80 810 160 1
+cam 70 -536 1107 42 -540 1180
+wait 85
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+wait 660
+lens 142 -528 1157 40 -537 1111
+fov 68
+wait 17
+/stormconfig status
+/stormconfig range 36
+/summon minecraft:pig 122.5 270 1340.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntPig"]}
+/flex storm patrol start 1 122 270 1340
+wait 65
+/flex storm patrol status
+/summon minecraft:spider 138.5 270 1340.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntSpider"]}
+wait 45
+/stormconfig type deny minecraft:spider
+/flex storm patrol status
+wait 58
+/stormconfig type allow minecraft:pig
+wait 48
+/fill 102 240 1332 142 313 1332 minecraft:granite keep
+wait 83
+/flex storm patrol status
+/fill 102 240 1332 142 313 1332 air replace minecraft:granite
+wait 52
+/tp @e[tag=huntPig,limit=1] 143.5 270 1340.5
+wait 65
+/flex storm patrol status
+/tp @e[tag=huntPig,limit=1] 122.5 270 1340.5
+wait 250
+/data get entity @e[tag=huntPig,limit=1] Health
+/flex storm patrol status
+/stormconfig type deny minecraft:pig
+/tp @e[tag=huntPig,limit=1] 153 276 1349
+wait 58
+/flex storm patrol stop
+wait 43
+/stormconfig range 8
+/stormconfig mode all
+/stormconfig type allow minecraft:wolf
+/summon minecraft:wolf 122.5 270 1340.5 {Owner:[I;0,0,0,1],NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntWolf"]}
+/flex storm patrol start -1 122 270 1340
+wait 63
+/stormconfig manager 00000000-0000-0000-0000-000000000001
+wait 84
+/flex storm patrol status
+/stormconfig manager 00000000-0000-0000-0000-000000000002
+wait 60
+/data modify entity @e[tag=huntWolf,limit=1] Owner set value [I;0,0,0,2]
+wait 79
+/flex storm patrol status
+/gamemode spectator
+wait 20
+/gamemode creative
+wait 20
+/flex storm patrol status
+/stormconfig revoke
+wait 42
+/flex storm patrol start 1 122 270 1340
+wait 51
+/flex storm patrol stop
+wait 80
+/flex storm patrol status
+/stormconfig status
+/flex storm patrol start 1 122 270 1340
+wait 58
+/flex storm bind
+wait 24
+/flex storm idle
+wait 52
+/flex storm patrol status
+/flex storm patrol start 1 122 270 1340
+wait 52
+cam 157 -541 1127 42 -536 1108
+wait 34
+/flex storm patrol status
+cam 70 -536 1107 42 -540 1180
+wait 62
+/flex storm patrol start 1 122 270 1340
+wait 48
+/flex storm stop
+wait 75
+/data get entity @e[tag=huntWolf,limit=1] Health
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+wait 20
+quit
