@@ -1,31 +1,14 @@
-# 整模与活动工坊共用的创造模式拦截
+# 整模与活动工坊的空手抓取（已停用）
 
-## 使用与归属
+[决策 013](decisions/0013-ring-lifecycle-and-no-hand-grab.md)已停用“空手抓一块放身上带走并放回”。创造模式对准飞行格按右键不再把材料记入玩家手持。决策 006 的其余条款仍有效：普通物品受气流影响，原版拾取、钓回和漏斗收纳仍然生效。
 
-切到创造模式，清空主手，准星对准可触及的飞行格后按一次右键。手持提示出现后，松开按键，再次右键点主世界内有支撑的可见面。手持期间无法拦截第二份材料。整模停止后，已抓到的材料仍归原玩家，可以放回主世界。若出现待核对提示，不得自动重复交付。
+## 当前行为
 
-旧工坊的 `GrowthLedger` 和整模的 `StageSupply` 各自持有原账本。交互入口只按玩家 UUID 认领现有凭据，不在两账间迁移材料。工坊允许的带容器方块保留其完整服务端状态与 NBT。整模仍只接收 `TendrilCut` 支持的天然方块。抓取和放回均复用原有交付确认流程。客户端的方块图标没有可操作的背包副本。
-
-## 接线与判定
-
-- `StormStage.hand(world)` 返回同一整模的 `StageHand(id,supply,net,live,visible,clear)`。没有建立整模时才返回空。供料账本和 `CarryNet` 实例应跨刻复用。停止播放时关闭新拦截，保留读取和放回。活动整模的两项谓词分别检查从眼位到交点的视野以及目标方块的净空。模型尚未就绪时应保守拒绝。
-- 由服务端在结构和整模推进后每刻调一次 `CarryNet.publish(world,rig)`，允许 `rig` 为空。客户端新增 `Mode.FLOW`，启用整模飞行时每三刻传一次来源 UUID 和游戏刻。原有消息字段不变，需同步更新 `hand` 协议版本。
-- 客户端按 `FlowReplica.pick` 选取最近一次实际绘制的整格，与工坊预览方块的真实射线入点比较。服务端按收到意图时的眼位、主手、交互距离、视线、权限、结构快照及现有两份手持记录重验。整模以实际距离计，工坊以距离平方计，比较前统一量纲，同距保留工坊。主世界方块优先。请求的来源或材料编号与当前胜者不同就拒绝。
-- 整模预览和服务器动作可能相差数刻。抓取请求最多允许滞后五刻，放回最多二十刻，连续请求至少间隔三刻。模型遮挡由服务端最终判断，客户端提示可能先于遮挡判定。收到拒绝请松开后重新瞄准。无论网络状态如何，不能信任客户端提供的目标面、库存或位置。
-- 旧工坊与 Sable 的实体和几何遮挡继承现有保守条件。整模供料层对与已登记工坊包围盒相交的射线可以拒绝，局部空隙未必可穿视。旧工坊权限事件后再次检查整模归属与当前视线。
+- `StormStage.hand(world)` 仍返回同一整模的 `StageHand`，供旧协议读取。停止播放时关闭新动作。
+- `CarryNet` 仍复核在线玩家、序号、时效和手持互斥。抓取意图到达后，`StageSupply.intercept` 与 `StormIntake.intercept` 返回 false，材料留在原流。
+- 旧档中已经抓住的材料仍可按原放回规则交付，以免丢失。新的抓取请求一律拒绝。
+- 客户端预览、遮挡和距离检查不再构成一次成功抓取。
 
 ## 复测
 
-使用 JDK 21 在隔离 GameTest 工程中执行 `./gradlew --offline -Pflex -PsableLab runGameTestServer -x downloadAssets --max-workers=2`。相关用例为 `CarryStageTests`、`CarryTests` 和 `StageSupplyTests`。飞行与放回应在同一次测试中检查双来源账本、真实方块内容和重复请求。
-
-两组双来源用例分别使旧工坊预览或整模材料位于射线前方。每组扣除一个真实箱子和一格花岗岩，验证遮挡、过期、持物、错误面、双重持有和重放均被拒绝。成功放回后逐项比较箱子的原数据，包含 31 份紫水晶碎片和损伤 123 的钻石斧。另有无工坊的整模路径，覆盖非管理员创造玩家抓取、不同玩家冒领、重开账本和同 UUID 重新连接后在停止播放时交付。
-
-测试使用独立账本与模拟玩家连接，直接经过意图编解码和服务端路由。未覆盖真实双端网络时序、准星画面和整模体素遮挡精度。
-
-任务 15 另加 `CarryContendTests.interceptContend`，夹具槽位 533。两名创造玩家对准同一份还在飞的工坊箱子。生存模式、持物、超距、玻璃遮挡和错误编号仍拒绝。先提交的一人拿到原 NBT，另一人抓空，仓库不加一。胜者放回后原状态还在。既有 `CarryTests.catchAndReturn` 继续覆盖单人抓住后第二人再抢。实现未改。本地全量得到 `All 377 required tests passed`。日志标记：
-
-```text
-CARRY_CONTEND winner=ContendA loser=ContendB replay=0 warehouse=0 survival=blocked occupiedHand=blocked far=blocked covered=blocked landed=1
-```
-
-真实双客户端争抢、整模 `StageSupply` 双人同时提交未验证。
+`CarryTests.catchAndReturn`、`CarryContendTests.interceptContend`、`CarryStageTests` 与 `StageSupplyTests` 现断言抓取被拒绝，材料仍留在飞行或环流中。`RingLifecycleTests.ringHandGrabDisabled` 使用槽位 600。这些用例不覆盖真实双端网络时序，也不覆盖第二期击落。

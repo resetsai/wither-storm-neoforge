@@ -196,6 +196,13 @@ final class StormStage extends SavedData {
         return stage==null?null:stage.work().hand(stage.mode!=StormPacket.Mode.STOP);
     }
 
+    static void acceptDebris(ServerLevel body,BlockPos pos,net.minecraft.world.level.block.state.BlockState previous) {
+        var overworld=body.getServer().overworld();
+        if (overworld==null) return;
+        var stage=overworld.getDataStorage().get(FACTORY,FILE);
+        if (stage!=null) stage.work().acceptDebris(overworld,pos,previous);
+    }
+
     private void reset(ServerLevel world) {
         escape.clear();
         if (clamp!=null) clamp.close();

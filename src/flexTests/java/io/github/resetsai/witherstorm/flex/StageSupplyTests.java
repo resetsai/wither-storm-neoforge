@@ -121,39 +121,21 @@ public final class StageSupplyTests {
                 h.assertTrue(!owner.intercept(player,id,hit -> true),"Sword captured a block");
                 player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
                 world.setBlockAndUpdate(source.north(2),Blocks.GLASS.defaultBlockState());
-                h.assertTrue(owner.pick(player)==null && !owner.intercept(player,id,hit -> true),"Saw through glass");
+                h.assertTrue(!owner.intercept(player,id,hit -> true),"Saw through glass");
                 world.removeBlock(source.north(2),false);
                 h.assertTrue(!owner.intercept(player,UUID.randomUUID(),hit -> true)
                         && !owner.intercept(player,id,hit -> false),"Unverified pickup");
-                h.assertTrue(!owner.intercept(player,id,hit -> {
-                    PlayerFixture.look(player,point.add(0,0,-8),point);
-                    return true;
-                }),"Reach changed during callback");
                 aim();
-                h.assertTrue(owner.pick(player)!=null && owner.intercept(player,id,hit -> hit.distance()<=3.51)
-                        && !owner.intercept(player,id,hit -> true),"Single pickup");
-                var carried=reopen();
-                var parcel=carried.carrying(player.getUUID());
-                h.assertTrue(parcel!=null && parcel.id().equals(id) && parcel.cargo().state().is(Blocks.GRANITE)
-                        && parcel.source().equals(source) && carried.units().isEmpty(),"Hand lost on re-open");
-                var hit=face();
-                h.assertTrue(!carried.place(player,id,hit,p -> false),"Projection veto bypass");
-                var veto=new Veto(this,false);
-                NeoForge.EVENT_BUS.register(veto);
-                try { h.assertTrue(!carried.place(player,id,hit,p -> true),"Vetoed delivery"); }
-                finally { NeoForge.EVENT_BUS.unregister(veto); }
-                h.assertTrue(veto.calls==1 && world.isEmptyBlock(source.north())
-                        && reopen().carrying(player.getUUID()).intent()==null,"Intent not rolled back");
-                h.assertTrue(carried.place(player,id,hit,p -> p.equals(source.north()))
-                        && !carried.place(player,id,hit,p -> true) && CargoPlacement.confirmed(player,source.north(),parcel.cargo()),
-                        "Delivered other than once");
+                h.assertTrue(!owner.intercept(player,id,hit -> true) && owner.carrying(player.getUUID())==null
+                        && owner.units().size()==1 && owner.origin(id)==StageSupply.Origin.ATTRACTED,
+                        "Bare-hand grab still moved ring material");
                 replay(receipt);
                 var done=reopen();
                 h.assertTrue(done.recover(world,origin,3000) && !done.recover(world,origin,3000)
-                        && done.credited()==1 && done.placed()==1 && done.carrying(player.getUUID())==null
-                        && done.units().isEmpty() && done.stored()==0,"Spent id paid twice");
+                        && done.credited()==1 && done.placed()==0 && done.carrying(player.getUUID())==null
+                        && done.units().size()==1 && done.stored()==0,"Spent id paid twice");
                 noLoot();
-                LogUtils.getLogger().info("FLEX_STAGE_SUPPLY hand=1 sword=blocked glass=blocked reach=blocked veto=rollback confirmed=1 replay=0 loot=0");
+                LogUtils.getLogger().info("FLEX_STAGE_SUPPLY grab=blocked sword=blocked glass=blocked ring=1 replay=0 loot=0");
                 return true;
             }
         }.run(420);
@@ -178,20 +160,17 @@ public final class StageSupplyTests {
                 owner.tick(world,center,12);
                 h.assertTrue(owner.time()==t,"Two calls advanced two frames");
                 if (t==100) owner=reopen();
-                if (t<enter+StageSupply.CIRCULATE) {
+                if (t<enter+400) {
                     h.assertTrue(owner.stored()==0 && owner.units().size()==1,"Premature swallow");
                     return false;
                 }
                 replay(row);
                 var end=reopen();
-                h.assertTrue(end.recover(world,center,12) && end.stored()==1 && end.credited()==1
-                        && end.units().isEmpty() && !end.intercept(player,row.id(),hit -> true),"Stored twice");
-                var record=new StageSupplyFile(world,stage).open();
-                var reserve=StormReserve.read(record.getCompound("Reserve"),stage);
-                h.assertTrue(reserve.count(Blocks.GRANITE.defaultBlockState())==1,"Lost real block state");
+                h.assertTrue(end.recover(world,center,12) && end.stored()==0 && end.credited()==1
+                        && end.units().size()==1 && !end.intercept(player,row.id(),hit -> true),"Timed eviction returned");
                 noLoot();
-                LogUtils.getLogger().info("FLEX_STAGE_SUPPLY ingress={} orbit={} tick={} stored=1 granite=1 replay=0 loot=0",
-                        enter,StageSupply.CIRCULATE,t);
+                LogUtils.getLogger().info("FLEX_STAGE_SUPPLY ingress={} orbit=kept tick={} stored=0 granite=1 replay=0 loot=0",
+                        enter,t);
                 return true;
             }
         }.run(680);
@@ -240,19 +219,10 @@ public final class StageSupplyTests {
             @Override boolean step(VolumeAccess ctx,int t) {
                 var row=cut();
                 var owner=reopen();
-                h.assertTrue(owner.receive(world,row,point,50) && owner.intercept(player,row.id(),hit -> true),"Missing hand");
-                var support=face();
-                var swap=new Veto(this,true);
-                NeoForge.EVENT_BUS.register(swap);
-                try { deny(() -> owner.place(player,row.id(),support,p -> true)); }
-                finally { NeoForge.EVENT_BUS.unregister(swap); }
-                var suspended=reopen();
-                h.assertTrue(swap.calls==1 && source.north().equals(suspended.carrying(player.getUUID()).intent())
-                        && suspended.placed()==0 && world.getBlockState(source.north()).is(Blocks.DIRT),"Ambiguity unlocked");
-                world.removeBlock(source.north(),false);
-                deny(() -> suspended.place(player,row.id(),support,p -> true));
+                h.assertTrue(owner.receive(world,row,point,50) && !owner.intercept(player,row.id(),hit -> true)
+                        && owner.carrying(player.getUUID())==null && owner.units().size()==1,"Grab created a hand");
                 noLoot();
-                LogUtils.getLogger().info("FLEX_STAGE_SUPPLY replacedDuringPlace=true intent=locked retry=false loot=0");
+                LogUtils.getLogger().info("FLEX_STAGE_SUPPLY grab=blocked hand=0 ring=1 loot=0");
                 return true;
             }
         }.run(420);
@@ -267,10 +237,12 @@ public final class StageSupplyTests {
                 h.assertTrue(owner.recover(world,point,50),"Missing credit");
                 var stale=reopen();
                 stale.tick(world,point,50);
-                h.assertTrue(owner.intercept(player,row.id(),hit -> true),"First hand failed");
-                deny(() -> stale.intercept(player,row.id(),hit -> true));
-                h.assertTrue(reopen().carrying(player.getUUID())!=null && stale.carrying(player.getUUID())==null,
-                        "Stale writer overwrote owner");
+                h.assertTrue(!owner.intercept(player,row.id(),hit -> true) && !stale.intercept(player,row.id(),hit -> true),
+                        "Grab succeeded after ADR 0013");
+                owner.limit(owner.nMax());
+                deny(() -> stale.recover(world,point,50));
+                h.assertTrue(reopen().carrying(player.getUUID())==null && reopen().units().size()==1
+                        && stale.carrying(player.getUUID())==null,"Stale writer overwrote owner");
                 replay(row);
                 // Only this fixture's own immutable test stage is damaged.
                 var head=world.getServer().getWorldPath(LevelResource.ROOT).resolve("data")
@@ -336,14 +308,13 @@ public final class StageSupplyTests {
                 control.stop();
                 h.assertTrue(owner.receive(world,r,point,50) && owner.pick(player).id().equals(r.id())
                         && !owner.intercept(player,first,hit -> true),"Picked through a closer unit");
-                h.assertTrue(owner.intercept(player,r.id(),hit -> true)
-                        && !owner.intercept(player,first,hit -> true),"Multiple simultaneous hands");
+                h.assertTrue(!owner.intercept(player,r.id(),hit -> true)
+                        && !owner.intercept(player,first,hit -> true),"Bare-hand grab still claimed a unit");
                 var again=reopen();
-                h.assertTrue(again.credited()==2 && again.units().size()==1
-                        && again.units().getFirst().id().equals(first)
-                        && again.carrying(player.getUUID()).cargo().state().is(Blocks.CLAY),"Ownership split");
+                h.assertTrue(again.credited()==2 && again.units().size()==2
+                        && again.carrying(player.getUUID())==null,"Ownership split");
                 noLoot();
-                LogUtils.getLogger().info("FLEX_STAGE_SUPPLY nearest=clay back=granite hands=1 flying=1 credits=2");
+                LogUtils.getLogger().info("FLEX_STAGE_SUPPLY nearest=clay back=granite hands=0 flying=2 credits=2");
                 return true;
             }
         }.run(420);
@@ -393,9 +364,8 @@ public final class StageSupplyTests {
                 if (pay) {
                     h.assertTrue(recovered.recover(world,point,50) && !recovered.recover(world,point,50)
                             && recovered.credited()==1 && recovered.units().size()==1
-                            && recovered.intercept(player,debit,hit -> true)
-                            && recovered.place(player,debit,face(),p -> true),"Restart failed");
-                    h.assertTrue(reopen().placed()==1 && world.getBlockState(source.north()).is(Blocks.GRANITE)
+                            && !recovered.intercept(player,debit,hit -> true),"Restart failed");
+                    h.assertTrue(reopen().placed()==0 && reopen().units().size()==1
                             && new TendrilJournal(world,stage).pending()==null,"Restart overpaid");
                 }
                 noLoot();

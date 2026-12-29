@@ -56,6 +56,18 @@ final class StormWork {
     }
     private double radius() { return 3000./divisor; }
 
+    StageSupply supply() { return supply; }
+
+    void acceptDebris(ServerLevel world,BlockPos source,net.minecraft.world.level.block.state.BlockState previous) {
+        if (anchor==null || previous==null || previous.isAir() || previous.hasBlockEntity()) return;
+        try {
+            supply.receiveDebris(world,UUID.randomUUID(),source,BlockCargo.debris(previous),anchor,radius());
+        } catch (RuntimeException failure) {
+            LogUtils.getLogger().warn("STORM_SUPPLY debris rejected pos={} reason={}",
+                    source.toShortString(),failure.toString());
+        }
+    }
+
     StageHand hand(boolean visible) {
         return new StageHand(id,supply,hands,visible && accepted!=null,
                 (a,b)->!visible || accepted!=null && window.ray(accepted,model(a),model(b)).clear(),
@@ -170,7 +182,8 @@ final class StormWork {
                 supply.recover(world,anchor,radius());
                 recover=false;
             }
-            supply.tick(world,anchor,radius());
+            boolean attended=world.players().stream().anyMatch(player -> !player.isSpectator());
+            supply.tick(world,anchor,radius(),new RingControl(attended,beam.armed(),bodySink(world)));
             receive(world,beam.update(world,accepted,state,cut,window));
             for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
                 var contact=contacts[g];
@@ -290,6 +303,21 @@ final class StormWork {
         validArm(g);
         contacts[g]=null;
         return cut.stop(g);
+    }
+
+    /** Body repair writes are task 07. This sink reports wounds and never spends StormReserve. */
+    private RingWoundSink bodySink(ServerLevel world) {
+        return new RingWoundSink() {
+            @Override public int readyWounds() {
+                var body=world.getServer().getLevel(StormGenerator.KEY);
+                if (body==null) return 0;
+                var store=BodyWoundStore.open(body);
+                if (store.unverified() || store.book()==null) return 0;
+                return store.book().woundCount();
+            }
+            @Override public Vec3 woundAnchor() { return anchor; }
+            @Override public boolean repair(BlockCargo cargo,Vec3 from) { return false; }
+        };
     }
 
     String arm(int g) {

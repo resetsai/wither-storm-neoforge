@@ -12,13 +12,14 @@
 | 003 | [0003-wound-lining.md](../decisions/0003-wound-lining.md) | 玻璃衬里阻断覆盖面；修复要有裸露组织邻居 |
 | 004 | [0004-assimilation.md](../decisions/0004-assimilation.md) | 同化后显示风暴方块；精准采集与普通拆取分开 |
 | 005 | [0005-full-size-intake.md](../decisions/0005-full-size-intake.md) | 完整体出场；材料只有一份真实来源 |
-| 006 | [0006-interception.md](../decisions/0006-interception.md) | 空手拦截后原状态与 NBT 在同化前保持 |
+| 006 | [0006-interception.md](../decisions/0006-interception.md) | 历史拦截条款；空手抓取携带已被 013 替代，其余普通物品规则仍有效 |
 | 007 | [0007-authored-model.md](../decisions/0007-authored-model.md) | 开发以建筑原稿为准 |
 | 008 | [0008-motion-and-reach.md](../decisions/0008-motion-and-reach.md) | 触手从根部带动；攻击可达域允许重叠 |
 | 009 | [0009-local-damage.md](../decisions/0009-local-damage.md) | 只有实际原格破坏才记局部缺口；无总血条 |
 | 010 | [0010-pack-lighting.md](../decisions/0010-pack-lighting.md) | 关包不改原版受光；不接管天空雾天气 |
 | 011 | [0011-storm-protection.md](../decisions/0011-storm-protection.md) | 不锁定、不伤害自身和当前配对玩家 |
 | 012 | [0012-sparse-wound-ledger.md](../decisions/0012-sparse-wound-ledger.md) | 原稿固定底稿 + 稀疏伤口清单；未加载视为未知且保留已核实伤口；畸形 NBT 不清空原账本 |
+| 013 | [0013-ring-lifecycle-and-no-hand-grab.md](../decisions/0013-ring-lifecycle-and-no-hand-grab.md) | 双源入环、五处唯一归属、仅超 `N_max` 淘汰；停用空手抓取；仓库不修补身体 |
 
 决策 001 已被 002 取代。改上表任何一条规则，先追加新的决策记录，再改代码。需要用户拍板的设计问题记在 [待用户拍板的问题](open-questions.md)，拍板前不能写成已采纳决策。
 
@@ -35,7 +36,7 @@
 | 玻璃衬里 | `WoundFront.java`、决策 003 | `WoundFrontTests.linerBreach`、`bentOuterWall`、`TissueStockGlassTests` | 玻璃只改外观、不阻断修复 |
 | 缺口显示 | `StormScars.java` | `tools/check_takeover.py` 禁止其中出现 `setBlock` | 让显示缓存改权威维度 |
 | 原体稀疏伤口账本 | `BodyWoundBook.java`、`BodyWoundWatch.java`、`BodyWoundStore.java` | `BodyWoundBookTests`、`BodyWoundWatchTests` | 把工坊逐格账本套到全身；未加载猜成空气或清除已核实伤口；原生空气或玩家新放方块获得组织身份；未核实破坏写入伤口 |
-| 材料守恒 | `StormIntake.java`、`StageSupply`、`StormReserve.java` | `StormIntakeTests`、`StageSupplyTests`、`ReserveTests`、`CarryTests`、`CarryContendTests` | 来源与目标同时持有同一份材料 |
+| 材料守恒 | `StormIntake.java`、`StageSupply`、`StormReserve.java`、`RingDispatch.java` | `StormIntakeTests`、`StageSupplyTests`、`RingLifecycleTests`、`ReserveTests`、`CarryTests`、`CarryContendTests` | 来源与目标同时持有同一份材料；仓库修补身体；空手抓取环流块 |
 | 主世界支撑与交接 | `StormSupport.java`、`StormJoinTests` | `StormJoinTests`、`StormRideTests`、`docs/flex-storm-lease-handoff.md` | 放宽距离、时限或过期拒绝来换一次通过 |
 | 局部损伤 | 决策 009、`StormEdits.java`、`BodyWoundWatch.java` | `StormTunnelTests`、`BodyWoundWatchTests` | 把命中或挥剑直接变成采掘；未核实的原格变化登记为伤口 |
 | 配对保护 | 决策 011、`StormPolicy.java` | `StormPolicyTests`、`StormMarkTests` | 显式名单绕过自身或配对玩家保护 |

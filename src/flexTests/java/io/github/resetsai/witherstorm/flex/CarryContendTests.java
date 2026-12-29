@@ -75,38 +75,14 @@ public final class CarryContendTests {
                         "Wrong item accepted");
                 PlayerFixture.look(first,eye,point);
                 PlayerFixture.look(second,eye,point);
-                h.assertTrue(intake.intercept(access(first),id) && intake.target()==null && displays().isEmpty(),
-                        "Winner did not catch authentic flight");
-                h.assertTrue(!intake.intercept(access(second),id) && !intake.intercept(access(first),id)
-                        && ledger.carrying(first.getUUID())!=null && ledger.carrying(second.getUUID())==null
-                        && ledger.stock().size()==0,"Loser or replay duplicated the claim");
-                var held=ledger.carrying(first.getUUID());
-                h.assertTrue(held!=null && held.id().equals(id) && held.cargo().save().equals(original),
-                        "Winner lost original cargo");
-                var backup=ledger.save();
-                h.assertTrue(!backup.contains("Cargo") && ledger.stock().size()==0
-                        && backup.getString("Stage").equals("CARRIED"),"More than one owner");
-                var target=source.south(3);
-                var base=target.below();
-                h.assertTrue(world.isEmptyBlock(base) && world.isEmptyBlock(target),"Test space not free");
-                world.setBlockAndUpdate(base,Blocks.STONE.defaultBlockState());
-                try {
-                    var face=Vec3.atBottomCenterOf(target);
-                    PlayerFixture.look(first,face.add(0,3.8,0),face);
-                    h.assertTrue(!ledger.placeCarried(access(second),id,base,Direction.UP)
-                            && ledger.carrying(first.getUUID())!=null,"Loser placed the winner's cargo");
-                    PlayerFixture.look(first,face.add(0,3.8,0),face);
-                    h.assertTrue(ledger.placeCarried(access(first),id,base,Direction.UP)
-                            && ledger.carrying(first.getUUID())==null
-                            && !ledger.placeCarried(access(first),id,base,Direction.UP)
-                            && BlockCargo.read(original).matches(world,target),"Loss, replay or missing transfer");
-                    h.assertTrue(displays().isEmpty() && ledger.stock().size()==0
-                            && ledger.carrying(second.getUUID())==null,"Contents scattered or warehouse grew");
-                    BlockCargo.capture(world,target).remove(world,target);
-                    LogUtils.getLogger().info(
-                            "CARRY_CONTEND winner=ContendA loser=ContendB replay=0 warehouse=0 survival=blocked occupiedHand=blocked far=blocked covered=blocked landed=1");
-                    return true;
-                } finally { world.removeBlock(base,false); }
+                h.assertTrue(!intake.intercept(access(first),id) && !intake.intercept(access(second),id)
+                        && intake.target()!=null && ledger.carrying(first.getUUID())==null
+                        && ledger.carrying(second.getUUID())==null && ledger.stock().size()==0,
+                        "Bare-hand grab still awarded a winner");
+                h.assertTrue(original!=null && intake.target().id().equals(id),"Flight lost original identity");
+                LogUtils.getLogger().info(
+                        "CARRY_CONTEND grab=blocked flight=kept warehouse=0 survival=blocked occupiedHand=blocked far=blocked covered=blocked");
+                return true;
             }
         }.run(465);
     }
