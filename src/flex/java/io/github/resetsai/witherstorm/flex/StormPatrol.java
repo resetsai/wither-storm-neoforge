@@ -19,6 +19,7 @@ final class StormPatrol {
     private static final long MARK_LIFETIME=400;
     private static final double MARK_RADIUS=24;
     final boolean marked;
+    final StormSignals signals;
     private final ServerPlayer operator;
     private final UUID stage;
     private final long epoch,start;
@@ -40,6 +41,7 @@ final class StormPatrol {
                 "单体实测请先将观察半径调至 8～24 格");
         require(requested>=-1 && requested<=2 && valid(operator.serverLevel(),stage),
                 "请在活动的 1∶1 风暴附近指定 96 格内已激活的主世界观察点");
+        this.signals=new StormSignals(operator.serverLevel(),this.center);
     }
 
     private long lifetime() { return marked?MARK_LIFETIME:LIFETIME; }
@@ -68,7 +70,7 @@ final class StormPatrol {
         int head=requested<0?(scans+1)%3:requested;
         scans++;
         next=time+16+Math.floorMod(stage.hashCode()+scans*5,7);
-        var order=StormVolley.observe(operator,state,frame,head,center,marked);
+        var order=StormVolley.observe(operator,state,frame,head,center,marked,signals);
         if (order==null) return null;
         locks++;
         next=time+StormScore.duration(StormScore.Beat.PULL)+12+Math.floorMod(stage.hashCode()+locks*11,29);
@@ -88,6 +90,7 @@ final class StormPatrol {
     }
 
     void end(long time,String reason,boolean notify) {
+        signals.close();
         LogUtils.getLogger().info("STORM_PATROL_END t={} stage={} locks={} aborted={} scans={} reason={}",
                 time,stage,locks,aborted,scans,reason);
         if (notify && !operator.isRemoved() && !operator.hasDisconnected())

@@ -75,9 +75,9 @@ final class StormVolley {
     }
 
     static StormVolley observe(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
-                               boolean marked) {
+                               boolean marked,StormSignals signals) {
         var world=owner.serverLevel();
-        var hunt=StormHunt.scan(owner,stage,frame,head,center,true);
+        var hunt=StormHunt.scan(owner,stage,frame,head,center,signals);
         if (hunt==null || world.getBlockEntity(hunt.aim())!=null) return null;
         var request=new StormVolley(owner,hunt.aim(),world.getBlockState(hunt.aim()),false,stage,hunt.cue(),hunt);
         request.patrol=true;

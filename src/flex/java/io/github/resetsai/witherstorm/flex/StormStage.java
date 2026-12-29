@@ -164,6 +164,7 @@ final class StormStage extends SavedData {
             var world=src.getServer().overworld();
             // Delegated configuration is not permission to change a live shot's
             // recipient. Even a same-tick grant and reversal consumes this permit.
+            if (patrol!=null) patrol.signals.forget();
             if (patrol!=null && patrol.marked) endPatrol(world,"配置已修改，实测授权失效",true);
             if (work!=null) work.recheckTargets(world);
             revokeUnsafe(world,world.getGameTime());
@@ -292,6 +293,7 @@ final class StormStage extends SavedData {
             long time=world.getGameTime();
             if (stage.patrol!=null && !stage.patrol.valid(world,stage.packet(time)))
                 stage.endPatrol(world,"授权、时限、观察点或场景已改变",true);
+            if (stage.patrol!=null) stage.patrol.signals.update(time);
             stage.revokeUnsafe(world,time);
             stage.work().tick(world,stage.packet(time),rig);
             var display=stage.display(time);

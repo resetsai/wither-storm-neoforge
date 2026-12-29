@@ -1,0 +1,110 @@
+origin 80 810 160
+hud off
+/time set 6500
+/difficulty normal
+cam 0 -532 0 0 -532 1
+wait 66
+/flex storm show 80 810 160 1
+cam 70 -536 1107 42 -540 1180
+wait 85
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+wait 660
+lens 142 -528 1157 40 -537 1111
+fov 68
+wait 17
+/stormconfig status
+/stormconfig range 24
+/stormconfig mode none
+/stormconfig type allow minecraft:pig
+/setblock 122 269 1348 minecraft:stone keep
+/summon minecraft:pig 122.5 270 1332.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["nearSound"]}
+/summon minecraft:pig 122.5 270 1348.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["farSound"]}
+/summon minecraft:cow 125.5 270 1348.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["receiver"]}
+wait 30
+/tick freeze
+wait 8
+/say SIGNAL_QUIET
+/flex storm patrol start 1 122 270 1340
+wait 5
+/tick step 42
+wait 93
+/flex storm patrol stop
+wait 5
+/tick step 35
+wait 79
+/say SIGNAL_LAND
+/flex storm patrol start 1 122 270 1340
+wait 5
+/tp @e[tag=farSound,limit=1] 122.5 272 1348.5
+/attribute @e[tag=farSound,limit=1] minecraft:generic.movement_speed base set 0
+/data merge entity @e[tag=farSound,limit=1] {NoAI:0b,NoGravity:0b}
+/tick step 42
+wait 93
+/flex storm patrol stop
+wait 5
+/tick step 35
+wait 79
+/data get entity @e[tag=farSound,limit=1] Pos
+/data merge entity @e[tag=farSound,limit=1] {NoAI:1b,NoGravity:1b}
+/say SIGNAL_THREAT
+/flex storm patrol start 1 122 270 1340
+wait 5
+/damage @e[tag=receiver,limit=1] 1 minecraft:mob_attack by @e[tag=farSound,limit=1]
+/tick step 42
+wait 93
+/flex storm patrol stop
+wait 5
+/tick step 35
+wait 79
+/say SIGNAL_FILTER
+/flex storm patrol start 1 122 270 1340
+wait 5
+/damage @e[tag=receiver,limit=1] 1 minecraft:mob_attack by @e[tag=farSound,limit=1]
+/tick step 8
+wait 25
+/stormconfig type deny minecraft:pig
+/stormconfig type allow minecraft:pig
+/tick step 35
+wait 79
+/flex storm patrol stop
+wait 5
+/tick step 35
+wait 79
+/fill 106 244 1344 138 313 1344 minecraft:granite keep
+/say SIGNAL_WALL
+/flex storm patrol start 1 122 270 1340
+wait 5
+/damage @e[tag=receiver,limit=1] 1 minecraft:mob_attack by @e[tag=farSound,limit=1]
+/tick step 42
+wait 93
+/flex storm patrol stop
+wait 5
+/tick step 35
+wait 79
+/fill 106 244 1344 138 313 1344 air replace minecraft:granite
+/fill 106 244 1329 138 313 1329 minecraft:granite keep
+/say SIGNAL_DECAY
+/flex storm patrol start 1 122 270 1340
+wait 5
+/damage @e[tag=receiver,limit=1] 1 minecraft:mob_attack by @e[tag=farSound,limit=1]
+/tick step 100
+wait 209
+/fill 106 244 1329 138 313 1329 air replace minecraft:granite
+/tick step 42
+wait 93
+/flex storm patrol stop
+wait 5
+/tick step 35
+wait 79
+/tick unfreeze
+wait 16
+/data get entity @e[tag=farSound,limit=1] Health
+/data get entity @e[tag=nearSound,limit=1] Health
+/setblock 122 269 1348 air
+/stormconfig reset
+/flex storm stop
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+wait 20
+quit

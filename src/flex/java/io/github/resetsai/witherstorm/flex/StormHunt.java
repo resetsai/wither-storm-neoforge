@@ -49,7 +49,7 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         return StormSpatial.beam(frame,start.fma(1.e-4,forward),end).clear();
     }
 
-    private static double score(LivingEntity e,Vec3 center,double radius) {
+    private static double score(LivingEntity e,Vec3 center,double radius,StormSignals signals) {
         var at=e.getBoundingBox().getCenter();
         var velocity=new Vec3(e.getX()-e.xo,e.getY()-e.yo,e.getZ()-e.zo);
         double speed=Math.min(1,velocity.length()/.35);
@@ -57,7 +57,8 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         double approach=distance<.1 ? 0 : Math.clamp(velocity.dot(center.subtract(at))/(distance*.24),-1,1);
         int age=e.tickCount-e.getLastHurtMobTimestamp();
         double threat=e.getLastHurtMob()!=null && age>=0 && age<80 ? 1-age/80.:0;
-        return .43*(1-distance/radius)+.26*speed+.09*approach+.22*threat;
+        return .43*(1-distance/radius)+.26*speed+.09*approach
+                +(signals==null?.22*threat:signals.weight(e));
     }
 
     boolean visible(ServerLevel world,StormPacket stage,StormFrame frame) {
@@ -67,13 +68,13 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
     }
 
     static StormHunt search(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center) {
-        var sighting=scan(owner,stage,frame,head,center,false);
+        var sighting=scan(owner,stage,frame,head,center,null);
         require(sighting!=null,"当前观察区没有符合名单、可见且能从口中瞄准的目标");
         return sighting;
     }
 
     static StormHunt scan(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
-                          boolean quiet) {
+                          StormSignals signals) {
         var world=owner.serverLevel();
         var reference=Vec3.atCenterOf(center);
         var face=frame.eye(head);
@@ -84,12 +85,12 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         var seen=new ArrayList<LivingEntity>();
         var region=AABB.ofSize(reference,2*radius,2*radius,2*radius);
         world.getEntities(EntityTypeTest.forClass(LivingEntity.class),region,e->true,seen,CANDIDATES+1);
-        if (quiet && seen.size()>CANDIDATES) return null;
+        if (signals!=null && seen.size()>CANDIDATES) return null;
         require(seen.size()<=CANDIDATES,"区域内生命过多，请缩小观察半径");
         var ranked=new ArrayList<Interest>();
         for (var subject:seen) {
             if (!eligible(world,center,subject)) continue;
-            double interest=score(subject,eye,StormDischarge.MAX);
+            double interest=score(subject,eye,StormDischarge.MAX,signals);
             if (Double.isFinite(interest)) ranked.add(new Interest(subject,interest));
         }
         ranked.sort(Comparator.comparingDouble(Interest::score).reversed().thenComparing(e->e.subject.getUUID()));
@@ -101,8 +102,9 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
             var cue=StormDischarge.plan(frame.rig(),head,StormPacket.target(aim,stage.origin(),1),
                     stage.serverTime(),stage.id().getLeastSignificantBits()+stage.serverTime());
             if (cue==null || !visible(world,frame,head,eye,subject.getBoundingBox().getCenter())) continue;
-            LogUtils.getLogger().info("STORM_HUNT subject={} type={} eligible={} score={} aim={}",
-                    subject.getUUID(),subject.getType(),ranked.size(),ranked.get(i).score,aim.toShortString());
+            LogUtils.getLogger().info("STORM_HUNT subject={} type={} eligible={} score={} aim={} evidence={}",
+                    subject.getUUID(),subject.getType(),ranked.size(),ranked.get(i).score,aim.toShortString(),
+                    signals==null?0:signals.weight(subject));
             return new StormHunt(center.immutable(),subject,aim,cue);
         }
         return null;
