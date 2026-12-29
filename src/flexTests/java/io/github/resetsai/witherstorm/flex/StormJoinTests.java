@@ -185,6 +185,54 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void nominalBehindConfirmedFoot(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var a=read(edits,new BlockPos(-949,-334,240));
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"BurstOwner"));
+        // Tenth run. Local tick 2442 wanted pose 2442, but the last
+        // grounded movement had already been applied on pose 2443.
+        var position=new Vec3(37.16946148604404,156.4591643490076,340.9434945489274);
+        var offset=h.absolutePos(new BlockPos(6,7,5)).subtract(BlockPos.containing(position));
+        var origin=new BlockPos(1000,480,160).offset(offset);
+        var from=p.getDimensions(p.getPose()).makeBoundingBox(position.add(Vec3.atLowerCornerOf(offset)));
+        var history=new StormFloor.History(h.getLevel());
+        var poses=new java.util.ArrayList<StormSupport>();
+        for (int t=2442;t<=2447;t++) {
+            var s=new StormSupport(id,t,2383,origin,rig.frame(StormScore.sample(t,StormScore.idle())),a);
+            poses.add(s);
+            history.accept(s);
+        }
+        var nominal=poses.get(0);
+        var old=poses.get(1);
+        var latest=poses.get(4);
+        var arrived=poses.subList(0,5);
+        h.assertTrue(StormSupport.confirmedStep(arrived,old,nominal,latest)==latest,
+                "Wasted a known step on an obsolete nominal pose");
+        for (int i=0;i<arrived.size();i++) {
+            var missing=new java.util.ArrayList<>(arrived);
+            missing.remove(i);
+            h.assertTrue(StormSupport.confirmedStep(missing,old,nominal,latest)==nominal,"Guessed sample "+i);
+        }
+        h.assertTrue(StormSupport.confirmedStep(poses,old,nominal,poses.getLast())==nominal
+                && StormSupport.confirmedStep(poses,old,nominal,old)==nominal
+                && StormSupport.confirmedStep(poses,poses.get(2),nominal,latest)==nominal,
+                "Extended a step or failed to reject rewind");
+        var stale=new Vec3(.21570473224235087,-.011507772063168886,.005127673027288893);
+        h.assertTrue(!history.matches(p,from,stale),"Replayed the original expired endpoint");
+        var steps=history.transitions.iterator();
+        steps.next(); // 2442 -> 2443
+        var initial=steps.next().from;
+        var end=history.recent.stream().toList().get(2); // 2444..2447
+        var movement=history.travel(p,initial,from,end);
+        h.assertTrue(movement!=null && history.matches(p,from,movement)
+                && !history.matches(p,from,movement.add(0,.01,0)),"Unverified three-step rise");
+        LogUtils.getLogger().info("PATCH_NOMINAL local=2442 from=2443 received=2446 carry={} old2443=refused",movement);
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void packetsAheadOfJoin(GameTestHelper h) {
         var rig=StormAssets.load().join();
         var edits=new StormEdits(rig.design().volume());

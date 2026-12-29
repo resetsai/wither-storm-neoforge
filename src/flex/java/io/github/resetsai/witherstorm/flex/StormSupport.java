@@ -250,16 +250,31 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
 
     static StormSupport confirmedStep(Iterable<StormSupport> poses,StormSupport old,
                                       StormSupport wanted,StormSupport newest) {
+        // A client burst can leave the nominal clock one tick behind the
+        // exact foot already carried on the preceding tick. In that case
+        // use the actual foot as the baseline only if BOTH appear back to
+        // back in this received sequence. Never infer the missing pose.
+        var baseline=wanted;
+        if (old!=null && wanted!=null && wanted.tick+1==old.tick && wanted.sameStream(old)) {
+            boolean seen=false;
+            for (var pose:poses) {
+                if (seen) {
+                    if (pose==old) baseline=old;
+                    break;
+                }
+                if (pose==wanted) seen=true;
+            }
+        }
         if (old==null || wanted==null || newest==null || old.mode!=StormPacket.Mode.LIVE
                 || old.cells.site==null || !old.cells.parts.isEmpty()
                 || !wanted.sameStream(old) || !newest.sameStream(old)
-                || newest.tick<=wanted.tick || newest.tick-wanted.tick>3
-                || wanted.tick<old.tick || newest.tick-old.tick>3
+                || newest.tick<=baseline.tick || newest.tick-baseline.tick>3
+                || baseline.tick<old.tick || newest.tick-old.tick>3
                 || !chain(poses,old,newest,unused->{})
                 || old.center().distanceToSqr(newest.center())>81) return wanted;
         boolean received=false;
         for (var step:poses) {
-            if (step==wanted) received=true;
+            if (step==baseline) received=true;
             if (step==newest) return received?newest:wanted;
         }
         return wanted;

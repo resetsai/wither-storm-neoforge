@@ -246,3 +246,28 @@ FOOT actor=client age=52 pose=2472 pos=(44.98758025912869, 172.4717517601746, 36
 PATCH_BEFORE from=2470 old=2471 repeat=2471 end=2472 last=2474 stale2475=refused ceiling=refused hole=refused
 ========= 36 GAME TESTS COMPLETE IN 6.803 s ======================
 All 36 required tests passed :)
+
+第十一档。1734402。最东格发起的交接未满足内边距约束，保留失败。
+STORM_LEASE t=2334 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+STORM_PATCH_OPEN t=2388 group=2 site=-949, -334, 240 loaded=4 active=1 witness=false queuedFoot=false
+FOOT_BEGIN t=2420 pose=2420 mark=-949, -334, 245 pos=(33.244604878587154, 163.9246029836913, 336.9064799495359) depth=2388 item=(31.10034729069156, 163.80010499835473, 336.2664259492609)
+FOOT_PLANE time=2469 at=2468 token=3 revision=2388 grounded=true error=0.0 local=(-944.8626403122224, -333.0, 240.71229639631923)
+FOOT_PLANE time=2479 at=2478 token=3 revision=2388 grounded=true error=0.0 local=(-942.6696920058093, -333.0, 240.35266771322532)
+STORM_PATCH_OPEN t=2480 group=2 site=-943, -334, 240 loaded=4 active=2 witness=true queuedFoot=true
+STORM_CROSS_CHECK from=2480 now=2480 sameBox=true verified=false shift=(0.8369911459280601, 1.338415241207315, 1.2560888304718674)
+FLEX_CORRECT v=2480 start=(49.66201429195162, 180.58230972133248, 374.39920198819686) requested=(0.8369911459280601, 1.338415241207315, 1.2560888304718674)
+FLEX_CORRECT v=2481 start=(49.66201429195162, 180.58230972133248, 374.39920198819686) requested=(0.0, 0.0, 0.0)
+STORM_CROSS_CHECK from=2485 now=2486 sameBox=true verified=false shift=(0.0, 0.0, 0.0)
+STORM_LEASE t=2490 cols=0 users=0 tickets=[]
+[showcase] 49 forward off
+[showcase] 51 trace off
+100 个物品取样均为 5 件。
+
+第十档真实客户端对应样本和单核隔离 GameTest。
+FOOT_CLOCK local=2441 request=2441 latest=2443 ground=true ms=1798516828047
+FOOT actor=client age=51 pose=2441 pos=(37.16946148604404, 156.4591643490076, 340.9434945489274) ground=true speedY=-0.0784000015258789 mark=(32.10383107172515, 156.46203012901532, 344.29756204245257) count=0 face=-
+FOOT_CLOCK local=2442 request=2442 latest=2446 ground=true ms=1798516828193
+FOOT actor=client age=52 pose=2442 pos=(37.38516621828639, 156.44765657694444, 340.9486222219547) ground=true speedY=-0.0784000015258789 mark=(32.09292824352434, 156.44108018083347, 344.80778181806807) count=0 face=-
+PATCH_NOMINAL local=2442 from=2443 received=2446 carry=(0.03973514959216118, 0.21124423262160263, 1.683078111265786) old2443=refused
+========= 37 GAME TESTS COMPLETE IN 6.836 s ======================
+All 37 required tests passed :)
