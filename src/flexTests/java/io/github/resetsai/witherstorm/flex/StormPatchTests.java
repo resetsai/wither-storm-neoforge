@@ -45,6 +45,10 @@ public final class StormPatchTests {
         h.assertTrue(StormSupport.catchUp(chain,chain.getFirst(),chain.get(4),chain.getLast()),"Batch gap");
         chain.remove(3);
         h.assertTrue(!StormSupport.catchUp(chain,chain.getFirst(),chain.get(3),chain.getLast()),"Missing leg");
+        var extended=new StormSupport(id,2371,2,root,frame,added);
+        var corner=extended.corner(MARK.above(),7);
+        h.assertTrue(extended.attachmentBounds().contains(corner)
+                && first.attachmentBounds()==null,"Moving attachment frame");
         double worst=0;
 
         var inside=Vec3.atLowerCornerOf(MARK).add(.29,.77,.53);
@@ -130,6 +134,19 @@ public final class StormPatchTests {
             world.setBlock(a,palette[volume.stateAt(a.getX(),a.getY(),a.getZ())],18);
             work.update(stage,rig.rest());
             h.assertTrue(work.get(a).accepted.state(a)>0,"Restore not seen");
+            var head=a.above();
+            var reach=new net.minecraft.world.phys.AABB(head);
+            h.assertTrue(!work.attachmentsIn(reach),"Phantom fixture");
+            work.invalidate(head);
+            world.setBlock(head,Blocks.PISTON.defaultBlockState(),18);
+            edits.add(head);
+            work.update(stage,rig.rest());
+            h.assertTrue(work.attachmentsIn(reach)
+                    && !work.attachmentsIn(reach.move(8,0,0)),"Temporary machine footprint");
+            work.invalidate(head);
+            world.setBlock(head,Blocks.AIR.defaultBlockState(),18);
+            work.update(stage,rig.rest());
+            h.assertTrue(!work.attachmentsIn(reach),"Stale machine footprint");
             work.invalidate(a);
             world.setBlock(a,Blocks.BARREL.defaultBlockState(),18);
             work.update(stage,rig.rest());
@@ -149,7 +166,7 @@ public final class StormPatchTests {
             h.assertTrue(work.get(b)==null && expired.accepted==null,"Idle source retained contacts");
             for (var c:expired.chunks) h.assertTrue(c==null,"Rated-out source held a chunk");
             LogUtils.getLogger().info("PATCH_AUTONOMOUS group=2 windows=2 invalidated=1 restored=1"
-                    +" unknown=refused ttl=released");
+                    +" unknown=refused ttl=released machine=protected-then-cleared");
         } finally {
             for (var p:edits) world.setBlock(p,Blocks.AIR.defaultBlockState(),18);
         }

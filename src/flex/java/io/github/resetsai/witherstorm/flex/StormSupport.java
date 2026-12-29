@@ -17,6 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Vector3d;
@@ -191,6 +192,25 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         return edits.window(halo);
     }
 
+    static boolean attachmentsIn(ServerLevel world,AABB region) {
+        return source!=null && source.world==world && active.attachmentsIn(region);
+    }
+
+    /** Original volume queries do not contain native changes. Bound each placed
+     * material corner on the accepted pose, including one block of shape overhang.
+     * This hull is for vetoes only. It never grants contact or interaction. */
+    AABB attachmentBounds() {
+        AABB union=null;
+        for (var pos:cells.parts.keySet()) {
+            for (int bit=0;bit<8;bit++) {
+                var point=corner(pos,bit);
+                var extent=new AABB(point,point);
+                union=union==null?extent:union.minmax(extent);
+            }
+        }
+        return union==null?null:union.inflate(1);
+    }
+
     static void invalidate(ServerLevel body,BlockPos pos) {
         if (source!=null && source.body==body) active.invalidate(pos);
     }
@@ -243,6 +263,15 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         final java.util.ArrayDeque<StormSupport> history=new java.util.ArrayDeque<>();
         StormSupport accepted;
         Vec3 center;
+        private AABB fixturesBounds;
+        private StormSupport inspected;
+        boolean attachmentsIn(AABB region) {
+            if (accepted!=inspected) {
+                fixturesBounds=accepted==null?null:accepted.attachmentBounds();
+                inspected=accepted;
+            }
+            return fixturesBounds!=null && fixturesBounds.intersects(region);
+        }
 
         Source(ServerLevel world,ServerLevel body,StormPacket stage,StormFrame frame,BlockPos site) {
             this.site=site;
@@ -278,6 +307,8 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
             history.clear();
             dirty=true;
             valid=null;
+            fixturesBounds=null;
+            inspected=null;
             air=fixtures=null;
             Arrays.fill(chunks,null);
         }

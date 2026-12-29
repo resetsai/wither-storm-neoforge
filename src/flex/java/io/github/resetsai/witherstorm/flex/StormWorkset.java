@@ -31,6 +31,12 @@ final class StormWorkset {
 
     StormSupport.Source get(BlockPos site) { return site==null?jaw:nearby.get(site); }
 
+    boolean attachmentsIn(net.minecraft.world.phys.AABB region) {
+        if (jaw.attachmentsIn(region)) return true;
+        for (var s:nearby.values()) if (s.attachmentsIn(region)) return true;
+        return false;
+    }
+
     void invalidate(BlockPos pos) {
         jaw.invalidate(pos);
         for (var s:nearby.values()) s.invalidate(pos);

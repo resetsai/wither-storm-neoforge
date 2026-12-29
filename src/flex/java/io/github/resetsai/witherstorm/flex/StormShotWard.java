@@ -75,6 +75,7 @@ final class StormShotWard {
     }
 
     private boolean clearAssembly(AABB area) {
+        if (StormSupport.attachmentsIn(level,area)) return false;
         var rig=FlexRig.find(level);
         if (rig==null) return true;
         var grid=rig.projected();
