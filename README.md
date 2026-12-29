@@ -56,7 +56,9 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 
 **停止前留意委托。** `/flex storm stop` 会停止当前整模并清空它的管理委托和名单配置。只想结束巡视可以用 `/flex storm patrol stop`。看动作无需开通地形破坏。
 
-在[低空靶场](docs/flex-discharge.md)可以用 `rehearse` 对靶排练，`hunt` 按名单选一次活体目标，或用 [`patrol start`](docs/flex-patrol.md) 持续无损巡视。**`fire` 可以真实炸掉靶格及周围的普通材料。** 只在独立靶场使用。上面的高空观赏机位不适合直接炮击地面。
+在[低空靶场](docs/flex-discharge.md)可以用 `rehearse` 对靶排练，`hunt` 按名单选一次活体目标，或用 [`patrol start`](docs/flex-patrol.md) 持续无损巡视。上面的高空观赏机位不适合直接炮击地面。
+
+**只在获准做破坏试验的独立靶场使用以下两项。** `fire` 会炸掉靶格及周围的普通材料。`patrol mark` 只授权一次[活体命中](docs/flex-patrol.md#单次实测与排练分开)。后者要求观察半径 8～24 格，首碰原目标才请求 2 点测试伤害，遇到其他实体或墙面即停，不爆破地形。改变名单不会自动开启任一项。
 
 ## 指定管理玩家
 
