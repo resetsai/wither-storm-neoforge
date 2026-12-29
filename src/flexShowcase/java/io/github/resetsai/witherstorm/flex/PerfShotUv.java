@@ -51,6 +51,18 @@ public final class PerfShotUv {
                 pending=ready;
                 return ready.orTimeout(120,TimeUnit.SECONDS);
             }
+            if (mode.equals("witness")) {
+                var eye=mc.gameRenderer.getMainCamera().getPosition();
+                int n=0;
+                for (var e:mc.level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.projectile.WitherSkull skull) {
+                    LogUtils.getLogger().info("SHOT_WITNESS pos={} camera={} rot={},{} age={} compiled={} distanceOK={} dangerous={}",
+                            e.position(),eye,e.getYRot(),e.getXRot(),e.tickCount,
+                            mc.levelRenderer.isSectionCompiled(e.blockPosition()),e.shouldRender(eye.x,eye.y,eye.z),skull.isDangerous());
+                    n++;
+                }
+                LogUtils.getLogger().info("SHOT_WITNESS_TOTAL n={} player={}",n,mc.player.position());
+                return CompletableFuture.completedFuture(null);
+            }
             var repo=mc.getResourcePackRepository();
             if (mode.equals("check")) {
                 check(mc);

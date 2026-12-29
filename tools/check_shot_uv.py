@@ -16,7 +16,43 @@ def expect(cond, reason):
         raise ValueError(reason)
 
 
-def log_check(text, shader):
+def shift(distance, paired):
+    # Move the lens parallel to the plane. At the front of the target wall,
+    # even the rightmost corner ray passes it by more than three blocks.
+    return (distance-8)*0.25 if paired and distance > 35 else 0
+
+
+def check_pair(text, prefix):
+    # A local chat echo is not a second independent server observation.
+    text = re.sub(r'^.*\[System\] \[CHAT\].*$', '', text, flags=re.MULTILINE)
+    label = "Pair"+prefix[2:]
+    shots = re.findall(r'\[showcase\] VIEW Pair(\w+) fps=\d+ pos=\(([^)]+)\) yaw=([-\d.]+) pitch=([-\d.]+)', text)
+    expect(['Pair'+n for n, *_ in shots] == [label+s for s in ('Before','Native','Empty')], 'Reference frames')
+    for _, point, yaw, pitch in shots:
+        eye = tuple(float(n) for n in point.split(', '))
+        expect(dist(eye, (130.424,274.474,1307.038)) < 1e-5 and float(yaw) == 180 and float(pitch) == 0,
+               'Reference camera')
+    expect(re.findall(r'SHOT_WITNESS_TOTAL n=(\d+)', text) == list('11110'), 'Missing or extra projectiles')
+    witness = re.findall(r'SHOT_WITNESS pos=\(([^)]+)\) camera=\(([^)]+)\) rot=([-\d.]+),([-\d.]+) '
+                         r'age=(\d+) compiled=(\w+) distanceOK=(\w+) dangerous=(\w+)', text)
+    expect(len(witness) == text.count('SHOT_WITNESS pos=') == 4, 'Missing projectile samples')
+    for i, (position, camera, yaw, pitch, age, compiled, near, dangerous) in enumerate(witness):
+        point = tuple(float(n) for n in position.split(', '))
+        expect(dist(point, (130.76775,274.224,1305.788)) < 1e-5 and dangerous=='false', 'Wrong reference entity')
+        if i >= 2:
+            expect(camera == shots[1][1] and float(pitch) == 0 and abs(float(yaw)) == 180
+                   and age == '79' and compiled == near == 'true', 'Uncompiled or off-axis projectile')
+    cursor = 0
+    for token in ['[Dev: Changed the block at 141, 286, 1303]', '[Dev: Summoned new Wither Skull]',
+                  '/tick step 6', '[Dev: Teleported Wither Skull', '/tick step 71', 'live=false age=72 ',
+                  '/tick step 2', 'fov 46', 'VIEW '+label+'Before', 'SHOT_WITNESS_TOTAL n=1',
+                  '[Dev] UV_NATIVE_READY', 'VIEW '+label+'Native', 'SHOT_WITNESS_TOTAL n=1',
+                  '[Dev: Killed Wither Skull]', '[Dev] UV_NATIVE_GONE', 'SHOT_WITNESS_TOTAL n=0',
+                  'VIEW '+label+'Empty', '[Dev: Successfully filled 1 block(s)]', 'VIEW '+prefix+'StockNear']:
+        cursor = text.index(token, cursor) + len(token)
+
+
+def log_check(text, shader, paired=False):
     expect('BUILD SUCCESSFUL' in text and 'BUILD FAILED' not in text and 'invalid director input' not in text
            and 'native projectile check failed' not in text, 'Runner did not complete')
     expect(('Using shaderpack: MakeUp-UltraFast-9.6b.zip' in text) == shader, 'Unexpected shader pack')
@@ -26,7 +62,8 @@ def log_check(text, shader):
                                  '36 chunks in Overworld from [6, 77] to [9, 85]'], 'Chunk fixture')
     expect(text.count('STORM_SHOT_READY chunks=54 ') == 1 and '[Dev] VOL_B_READY' in text
            and '[Dev] VOLLEY_REHEARSE_PRESERVED' in text and 'op=stop 整模 STOP' in text, 'Target or cleanup')
-    expect(re.findall(r'\[showcase\] \d+ /tick (.+)', text) == ['freeze', 'step 77', 'step 2', 'unfreeze'],
+    steps = ['step 6', 'step 71'] if paired else ['step 77']
+    expect(re.findall(r'\[showcase\] \d+ /tick (.+)', text) == ['freeze', *steps, 'step 2', 'unfreeze'],
            'Wrong tick steps')
     fires = re.findall(r'STORM_VOLLEY id=([\da-f-]+) h=1 target=122, 270, 1340 live=false age=(\d+)', text)
     expect(len(fires) == text.count('STORM_VOLLEY ') == 2 and fires[0][0] == fires[1][0]
@@ -51,31 +88,69 @@ def log_check(text, shader):
         i = text.index(m, i) + len(m)
     for _, _, name, point, yaw, pitch in shots:
         eye = tuple(float(n) for n in point.split(', '))
-        expect(dist(eye, (119.424,274.474,1267.038+DISTANCES[name])) < 1e-5
+        expect(dist(eye, (119.424-shift(DISTANCES[name], paired),274.474,1267.038+DISTANCES[name])) < 1e-5
                and float(yaw) == 180 and float(pitch) == 0, 'Camera changed')
+    if paired:
+        check_pair(text, prefix)
     return prefix
 
 
-def controls(text, shader):
+def controls(text, shader, paired=False):
     tweaks = [('quads=16', 'quads=15'), ('maxError=0.0', 'maxError=0.1'),
-              ('step 77', 'step 76'), ('fixture=true', 'fixture=false'),
+              ('step 71' if paired else 'step 77', 'step 76'), ('fixture=true', 'fixture=false'),
               ('head=1 age=12', 'head=0 age=12'), ('live=false', 'live=true'),
               ('StockNear fps', 'StockFar fps'), ('119.424,', '118.424,'),
               ('Unmarked 36', 'Unmarked 35'), ('chunks=54 ', 'chunks=53 '),
               ('result=rehearsal', 'result=stopped'), ('BUILD SUCCESSFUL', 'BUILD FAILED')]
+    if paired:
+        tweaks += [('81.424,', '119.424,'), ('age=79 compiled=true', 'age=79 compiled=false'),
+                   ('[Dev] UV_NATIVE_READY', 'ABSENT'), ('[Dev] UV_NATIVE_GONE', 'PRESENT'),
+                   ('age=79 compiled=true distanceOK=true dangerous=false',
+                    'age=79 compiled=true distanceOK=true dangerous=true'),
+                   ('Native fps=', 'Empty fps='), ('SHOT_WITNESS_TOTAL n=0', 'SHOT_WITNESS_TOTAL n=1')]
     for old, new in tweaks:
         expect(old in text, 'Missing negative case '+old)
         try:
-            log_check(text.replace(old,new,1), shader)
+            log_check(text.replace(old,new,1), shader, paired)
         except ValueError:
             continue
         raise ValueError('False pass: '+old)
     return len(tweaks)
 
 
-def samples(frames, prefix, shader):
+def compare_pair(frames, prefix, shader):
     from PIL import Image
-    expected = [tuple(round((c >> b & 255)*160/255) for b in (16,8,0)) for row in ROWS for c in row]
+    # The two faces are 16 blocks at depth 32, and 0.5 block at depth 1.
+    # Capture only statistics. Never extract or redistribute game textures.
+    def centers(stage, offsets=(0.,)):
+        with Image.open(frames / ('Pair'+prefix[2:]+stage+'.png')) as image:
+            w,h = image.size
+            f = h/(2*tan(radians(23)))
+            s = f/16
+            return [[image.getpixel((int(w/2+side*11*f/32+(x-3.5+dx)*s), int(h/2+(y+2.5+dy)*s)))[:3]
+                     for y in range(2) for x in range(8) for dx in offsets for dy in offsets] for side in (-1,1)]
+
+    left,right = centers('Native')
+    old,reference = centers('Before')
+    kept,sky = centers('Empty')
+    def errors(a,b):
+        return [max(abs(x-y) for x,y in zip(l,r)) for l,r in zip(a,b)]
+    cleared = sum(e>10 for e in errors(right,sky))
+    before = max(errors(old,left)+errors(reference,right))
+    after = max(errors(left,kept))
+    expect(cleared >= 10, 'Removing the game projectile did not clear its silhouette')
+    delta = errors(left,right)
+    if not shader:
+        dense = errors(*centers('Native', (-.4, -.2, 0, .2, .4)))
+        expect(max(dense) <= 2 and max(before, after) <= 2, 'Stock mouth brightness or placement')
+        print(f'Native mouth interiors, {len(dense)} sample pairs, peak {max(dense)}')
+    print(f'Native pair, cleared sites {cleared}/16, maximum channel difference {max(delta)}, '
+          f'repeat peak {before}, left after cleanup {after}')
+
+
+def samples(frames, prefix, shader, paired=False):
+    from PIL import Image
+    expected = [tuple(round((c >> b & 255)*186/255) for b in (16,8,0)) for row in ROWS for c in row]
     for name, distance in DISTANCES.items():
         strip = []
         for stage in STAGES:
@@ -83,7 +158,8 @@ def samples(frames, prefix, shader):
             with Image.open(path) as frame:
                 w,h = frame.size
                 step = h/(tan(radians(23))*(distance-8))
-                strip.append([frame.getpixel((int(w/2+(x-3.5)*step), int(h/2+(y+2.5)*step)))[:3]
+                u = w/2+shift(distance, paired)*step/2
+                strip.append([frame.getpixel((int(u+(x-3.5)*step), int(h/2+(y+2.5)*step)))[:3]
                               for y in range(2) for x in range(8)])
         stock, check, back = strip
 
@@ -106,14 +182,17 @@ def samples(frames, prefix, shader):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('log', type=Path)
+    parser.add_argument('--paired', action='store_true', help='verify the paired rehearsal with three cameras offset to see past the target')
     parser.add_argument('--makeup', action='store_true')
     parser.add_argument('--frames', type=Path, help='raw screenshots from the same run')
     parser.add_argument('--negatives', action='store_true')
     args = parser.parse_args()
     log = args.log.read_text(encoding='utf-8')
-    tag = log_check(log, args.makeup)
+    tag = log_check(log, args.makeup, args.paired)
     print(tag, 'native UV 64/64 before, during and after reload, 12 measured camera poses, 1 rehearsal')
     if args.negatives:
-        print(controls(log, args.makeup), 'negative controls rejected')
+        print(controls(log, args.makeup, args.paired), 'negative controls rejected')
     if args.frames:
-        samples(args.frames, tag, args.makeup)
+        if args.paired:
+            compare_pair(args.frames, tag, args.makeup)
+        samples(args.frames, tag, args.makeup, args.paired)

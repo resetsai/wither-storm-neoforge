@@ -1,0 +1,126 @@
+origin 80 810 160
+hud off
+shotUv check
+/time set 6500
+cam 0 -532 0 0 -532 1
+wait 60
+/flex storm spawn 80 810 160 @s 1
+lens 190 -560 1910 0 -430 670
+fov 54
+wait 90
+cam 70 -536 1107 42 -540 1180
+wait 55
+cam 70 -536 1107 42 -540 1180
+wait 68
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+shotUv ready
+wait 20
+/fill 115 263 1340 129 277 1341 minecraft:oak_planks keep
+/fill 121 268 1340 123 272 1340 minecraft:stone replace minecraft:oak_planks
+/execute if block 122 270 1340 minecraft:stone run say VOL_B_READY
+lens 137 -531 1167 42 -536 1108
+fov 69
+wait 20
+cam 50.424 -535.526 1152.038 50.424 -535.526 1107.038
+wait 10
+/setblock 141 286 1303 minecraft:magenta_concrete keep
+wait 45
+/tick freeze
+wait 8
+/flex storm rehearse 1 122 270 1340
+wait 10
+/summon minecraft:wither_skull 130.76775 274.224 1305.788 {Tags:["uvProbeOnly"],Rotation:[0f,0f],NoGravity:1b,Invulnerable:0b}
+wait 8
+/tick step 6
+wait 20
+shotUv witness
+/tp @e[type=minecraft:wither_skull,tag=uvProbeOnly,limit=1] 130.76775 274.224 1305.788 180 0
+wait 6
+/tick step 71
+wait 156
+/data get entity @e[type=minecraft:wither_skull,tag=uvProbeOnly,limit=1] Rotation
+shotUv witness
+/tick step 2
+wait 30
+fov 46
+lens 50.424 -535.526 1147.038 50.424 -535.526 1107.038
+wait 42
+shot PairHBefore
+shotUv witness
+wait 8
+/execute if entity @e[type=minecraft:wither_skull,tag=uvProbeOnly,limit=1] run say UV_NATIVE_READY
+wait 8
+shot PairHNative
+wait 10
+shotUv witness
+/kill @e[type=minecraft:wither_skull,tag=uvProbeOnly]
+wait 8
+/execute unless entity @e[type=minecraft:wither_skull,tag=uvProbeOnly,limit=1] run say UV_NATIVE_GONE
+wait 8
+shotUv witness
+shot PairHEmpty
+wait 6
+/fill 141 286 1303 141 286 1303 minecraft:air replace minecraft:magenta_concrete
+wait 12
+fov 46
+lens 39.424 -535.526 1142.038 39.424 -535.526 1107.038
+wait 20
+shot UvHStockNear
+wait 6
+lens 1.424 -535.526 1267.038 1.424 -535.526 1107.038
+wait 20
+shot UvHStockMid
+wait 6
+lens -68.826 -535.526 1548.038 -68.826 -535.526 1107.038
+wait 20
+shot UvHStockFar
+wait 6
+lens -206.076 -535.526 2097.038 -206.076 -535.526 1107.038
+wait 20
+shot UvHStockTiny
+wait 6
+shotUv on
+wait 65
+lens 39.424 -535.526 1142.038 39.424 -535.526 1107.038
+wait 20
+shot UvHCheckNear
+wait 6
+lens 1.424 -535.526 1267.038 1.424 -535.526 1107.038
+wait 20
+shot UvHCheckMid
+wait 6
+lens -68.826 -535.526 1548.038 -68.826 -535.526 1107.038
+wait 20
+shot UvHCheckFar
+wait 6
+lens -206.076 -535.526 2097.038 -206.076 -535.526 1107.038
+wait 20
+shot UvHCheckTiny
+wait 6
+shotUv off
+wait 65
+lens 39.424 -535.526 1142.038 39.424 -535.526 1107.038
+wait 20
+shot UvHBackNear
+wait 6
+lens 1.424 -535.526 1267.038 1.424 -535.526 1107.038
+wait 20
+shot UvHBackMid
+wait 6
+lens -68.826 -535.526 1548.038 -68.826 -535.526 1107.038
+wait 20
+shot UvHBackFar
+wait 6
+lens -206.076 -535.526 2097.038 -206.076 -535.526 1107.038
+wait 20
+shot UvHBackTiny
+wait 6
+/tick unfreeze
+wait 40
+/execute if block 122 270 1340 minecraft:stone run say VOLLEY_REHEARSE_PRESERVED
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+/flex storm stop
+wait 20
+quit

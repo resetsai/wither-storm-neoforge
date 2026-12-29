@@ -41,11 +41,35 @@
 
 客户端通过 Minecraft 的资源位置 `minecraft:textures/entity/wither/wither.png` 请求当前玩家资源包，用 `WitherSkullRenderer#createSkullLayer` 的模型布局计算相对于普通弹体正面的纹理坐标。保留归一化 UV，因此放大贴图时只需维持原版布局。没有提取、读取像素、描摹或重新打包贴图。若资源包另行排版，显示会随之变化。若缺少对应资源或绘制时没有纹理着色器，使用已有 G 的全平涂图案。
 
-两个通道分别提交 368 和 16 个像素面，按原 2 格边长逐一衔接。原面被替换，不叠贴，不移动弹心，不覆盖额面或眼。同距的三头只增加一次材质批次，近远混合最多三批。测试还核对两批同行列没有重叠或空缺，相加仍为边长 16、体积 4,096 的实心立方体外表面。
+保留六面时，两个通道分别提交 368 和 16 个像素面，按原 2 格边长逐一衔接。原面被替换，不叠贴，不移动弹心，不覆盖额面或眼。同距的三头只增加一次材质批次，近远混合最多三批。测试还核对两批同行列没有重叠或空缺，相加仍为边长 16、体积 4,096 的实心立方体外表面。
+
+## 与普通凋灵弹同框
+
+在真实客户端的整模排练中，用 `/summon minecraft:wither_skull` 生成一枚普通原版弹。它由游戏实体渲染器绘制。第 79 刻冻结，两张正脸同时朝向相机。左边风暴弹宽 16 格，前表面距镜头 32 格。右边原版模型宽 0.5 格，前表面距镜头 1 格。两者在 720p 和 46° 视野下都约 424 像素宽，实物比例没有改动。
+
+| 无光影，白天正面 | 调整前 | 本次 |
+| --- | ---: | ---: |
+| 口部统一亮度系数 | 160/255 | 186/255 |
+| 对应的 16 个格心，RGB 单通道最大绝对差 | 24 | 1 |
+
+另在每格内部按 5×5 复核，共 400 对位置，最大差仍为 1。相同机位再取一帧，两张脸的口部格心均不变。只清除带本场标签的原版弹，右侧有 15/16 处变化大于 10，左侧 16 处完全不变。对照结果只覆盖口部，眼睛和额面仍用风暴弹自己的设计。角度、时刻、光影包不同都能影响最终亮度。
+
+**曾经误导观察的情况**
+
+- 空中实体已经同步，客户端看到 `compiled=false` 时原版渲染器仍会跳过它。只检查召唤命令成功会误把空背景当对照。现在在同区段的镜头外临时放一块混凝土，转正后检查客户端朝向、区段状态和两次实体样本，最后撤去临时块。没有改变游戏剔除规则。
+- 镜头在木靶背后时，靶墙有机会挡住中距离弹体。实测曾得到恢复差 123。现在保留木靶，将后三档镜头沿 X 轴平移前表面深度的四分之一，朝向不变。验收按透视投影后的横坐标取样。[同框记录](flex-shot-pair-results.txt)中的 35、160、441、990 是沿 Z 的深度。换色和恢复各 64 个格心的最大误差均为 0。
+
+[专用回放](flex-shot-pair-replay.txt)只在隔离空白开发档使用。它会短暂冻结时间、加载 54 个区块、放置靶场并移除本场的原版弹。与下文使用同一个临时色卡包。运行记录可用下列命令复核。仓库不包含截图像素，加 `--frames` 时须提供本次的原始截图目录。
+
+该场实测在最后一张换包图之后还做了 13 组背面筛选对照。仓库回放省去这段临时计数步骤，所附日志只选取同框、换包和清理记录。
+
+```sh
+python3 -B tools/check_shot_uv.py docs/flex-shot-pair-results.txt --paired --negatives
+```
 
 ### 光影和遮挡
 
-原生 `POSITION_TEX_COLOR` 程序没有实体模型的方向明暗。把口部整批顶点的 RGB 乘同一中性系数 160/255，控制灰口和灰眼的相对亮度。它不读纹理颜色，也不尝试重建实体光照。
+原生 `POSITION_TEX_COLOR` 程序没有实体模型的方向明暗。口部各顶点的 RGB 乘同一个中性系数 186/255。这个系数按同框的白天正面校准，不读取纹理颜色，也不重建实体光照。
 
 MakeUp 9.6b 对基础色批次与纹理批次的距离雾处理不同。早期试验中，远处的口部会变成天色，前额却仍有实体颜色。对照试过让脸部和口部都走纹理通道，以自制白色纹理承载顶点颜色。结果远景整张脸都提前变成了雾色。下图左、中、右分别是分离、共享白纹理和采用最终处理的同机位对照。
 
@@ -140,12 +164,12 @@ Minecraft 1.21.1、NeoForge 21.1.269、Sodium 0.8.15 和 Iris 1.8.14-beta.1。�
 
 ```sh
 python3 -B tools/shot_uv_fixture.py
-cp docs/flex-shot-uv-replay.txt run/flex-showcase/director.txt
+cp docs/flex-shot-pair-replay.txt run/flex-showcase/director.txt
 ./gradlew -Pflex -Pshowcase runClient >shot-uv.log 2>&1
-python3 -B tools/check_shot_uv.py shot-uv.log --frames run/flex-showcase/screenshots --negatives
+python3 -B tools/check_shot_uv.py shot-uv.log --paired --frames run/flex-showcase/screenshots --negatives
 ```
 
-实拍取样需要 Pillow，启用 MakeUp 9.6b 时在最后一行追加 `--makeup`。只复核已提交的服务器与镜头记录可运行 `python3 -B tools/check_shot_uv.py docs/flex-shot-uv-makeup-results.txt --negatives --makeup`。仓库中的日志未包含图像像素。
+实拍取样需要 Pillow，启用 MakeUp 9.6b 时在最后一行追加 `--makeup`。复核旧版 160/255 的光影记录可运行 `python3 -B tools/check_shot_uv.py docs/flex-shot-uv-makeup-results.txt --negatives --makeup`。仓库中的日志未包含图像像素。
 
 ## 怎样复拍
 

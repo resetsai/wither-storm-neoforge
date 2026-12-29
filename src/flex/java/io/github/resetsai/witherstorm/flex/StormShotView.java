@@ -100,8 +100,8 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
                 offset.y+(x*right.y+y*up.y+z*forward.y)*scale,
                 offset.z+(x*right.z+y*up.z+z*forward.z)*scale);
         if (textured) v.setUv(StormShotShape.u(x),StormShotShape.v(y));
-        // The texture pass has no entity lighting. Keep a neutral diffuse factor.
-        v.setColor(textured?0xffa0a0a0:color);
+        // The texture pass has no entity lighting. Neutral gain for the vanilla front view (daylight).
+        v.setColor(textured?0xffbababa:color);
     }
 
     private static final Vec3 Y=new Vec3(0,1,0),Z=new Vec3(0,0,1);
