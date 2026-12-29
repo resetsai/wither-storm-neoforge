@@ -4,6 +4,7 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.ArmDirector;
+import io.github.resetsai.witherstorm.flex.motion.StormBite;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import java.util.Arrays;
 import java.util.List;
@@ -29,8 +30,10 @@ final class StormWork {
     final StormBeam beam;
     private final BiFunction<ServerLevel,UUID,ServerPlayer> session;
     private ArmDirector director;
-    private boolean recover=true,busy;
+    private boolean recover=true,busy,pinching;
     private StormFrame accepted;
+    private StormPacket.Pressure clamp;
+    private long attempted=Long.MIN_VALUE;
     private long tick=Long.MIN_VALUE;
     private Vec3 anchor;
     private int divisor;
@@ -60,7 +63,7 @@ final class StormWork {
                         model(Vec3.atLowerCornerOf(pos).add(1,1,1))).clear());
     }
 
-    boolean current(long time) { return !busy && time==tick && accepted!=null && anchor!=null; }
+    boolean current(long time) { return !busy() && time==tick && accepted!=null && anchor!=null; }
 
     boolean clearBody(ServerLevel world,BlockPos target,int reach) {
         if (reach<0 || !current(world.getGameTime())) return false;
@@ -103,7 +106,7 @@ final class StormWork {
         if (beam.armed() && !permitted(world,beam.target())) beam.reset();
     }
 
-    boolean busy() { return busy; }
+    boolean busy() { return busy || pinching; }
     void reset() {
         window.reset();
         beam.reset();
@@ -113,6 +116,7 @@ final class StormWork {
         broadcast.reset();
         director=null;
         accepted=null;
+        clamp=null;
         recover=true;
         tick=Long.MIN_VALUE;
     }
@@ -138,7 +142,7 @@ final class StormWork {
     }
 
     void tick(ServerLevel world,StormPacket state,io.github.resetsai.witherstorm.flex.motion.StormRig rig) {
-        require(!busy && id.equals(state.id()) && state.serverTime()==world.getGameTime(),"整模姿态与世界时钟不同步");
+        require(!busy() && id.equals(state.id()) && state.serverTime()==world.getGameTime(),"整模姿态与世界时钟不同步");
         if (tick==state.serverTime()) return;
         busy=true;
         try {
@@ -150,7 +154,10 @@ final class StormWork {
             if (director==null) director=new ArmDirector(rig);
             for (int i=0;i<controllers.length;i++)
                 if (controllers[i]!=null && !present(world,controllers[i])) release(i);
-            accepted=state.mode()==StormPacket.Mode.BIND ? rig.rest():director.update(state.sample(rig,tick));
+            clamp=state.pressure();
+            accepted=state.mode()==StormPacket.Mode.BIND ? rig.rest()
+                    :state.pressure()!=null ? rig.frame(state.sample(rig,tick))
+                    :director.update(state.sample(rig,tick));
             window.tick(world,state,accepted);
             recheckTargets(world);
             if (world.noSave) {
@@ -190,6 +197,52 @@ final class StormWork {
         require(!world.noSave,"世界停止保存期间暂停拆取");
         supply.recover(world,anchor,radius());
         require(cut.pending(world)==null,"上笔材料未交付，请检查原区块或稍后重试");
+    }
+
+    /** A closed box would intersect the two authored surfaces by design.
+     * Only the open interior of the complete post must be empty. */
+    boolean outsideMouth(ServerLevel world,BlockPos base,int height) {
+        if (busy || clamp==null || tick!=world.getGameTime() || divisor!=1 || height<1 || height>32) return false;
+        var region=new net.minecraft.world.phys.AABB(base).expandTowards(0,height-1,0);
+        if (StormSupport.attachmentsIn(world,region)) return false;
+        for (int i=0;i<height;i++) if (StormStage.nearBond(world,id,base.above(i))) return false;
+        var at=Vec3.atLowerCornerOf(base);
+        double e=1.e-6;
+        return window.box(accepted,model(at.add(e,e,e)),model(at.add(1-e,height-e,1-e))).clear();
+    }
+
+    /** Use the same durable journal and circulation receipts, but a
+     * single-use contact guard. Never weaken a ray or arm's own veto. */
+    boolean pinch(ServerPlayer owner,int head,BlockPos base,int height,StormBite.Stop stop,
+                  java.util.function.BooleanSupplier opposed) {
+        var world=owner.serverLevel();
+        int group=10+head*2;
+        if (busy() || attempted==tick || !present(world,owner) || !opposed.getAsBoolean() || !outsideMouth(world,base,height)
+                || clamp.head()!=head || clamp.before()!=clamp.after() || clamp.after()!=stop.gape()
+                || stop.kind()!=StormBite.Kind.PINCH || stop.touch()==null) return false;
+        var p=stop.touch();
+        var from=p.from();
+        var a=anchor.add(from.x(),from.y(),from.z());
+        var b=new Vec3(p.px()+anchor.x,base.getY(),p.pz()+anchor.z);
+        if (!(b.x>base.getX() && b.x<base.getX()+1 && b.z>base.getZ() && b.z<base.getZ()+1
+                && a.y<b.y && a.distanceTo(b)<.002001)) return false;
+        var path=new TendrilCut.Sweep(a,b);
+        var once=new TendrilCut(id,session,(level,g,pos)->level==world && g==group && pos.equals(base)
+                && outsideMouth(level,base,height));
+        once.pinch(owner,head,base,opposed);
+        attempted=tick;
+        pinching=true;
+        try {
+            var paid=once.tick(world,group,List.of(path));
+            if (paid.isEmpty()) recover=true;
+            receive(world,paid);
+            return !paid.isEmpty();
+        } catch (RuntimeException failure) {
+            recover=true;
+            throw failure;
+        } finally {
+            pinching=false;
+        }
     }
 
     String aim(ServerPlayer owner,int g,Vec3 target) {

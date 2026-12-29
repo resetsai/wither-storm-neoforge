@@ -16,7 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Bindings are installed locally. Send only the performance and its accepted clock. */
 record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode,long epoch,
-                   Cue prior,Cue cue,BlockPos focus,StormPaths paths,Light beam) implements CustomPacketPayload {
+                   Cue prior,Cue cue,BlockPos focus,StormPaths paths,Light beam,Pressure pressure) implements CustomPacketPayload {
     static final Type<StormPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("witherstorm","storm_stage"));
     static final StreamCodec<RegistryFriendlyByteBuf,StormPacket> CODEC=StreamCodec.ofMember(StormPacket::write,StormPacket::read);
     enum Mode { STOP, BIND, LIVE, DEMO }
@@ -30,11 +30,32 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
         }
     }
 
+    /** The server alone chooses the mechanical stop. Never extrapolate
+     * beyond it, or send material, a claimant or a block edit to a client. */
+    record Pressure(int head,double before,double after) {
+        Pressure {
+            if (head<0 || head>2 || !(before>=0 && before<=1 && after>=0 && after<=1))
+                throw new IllegalArgumentException("Invalid pressure interval");
+        }
+        double gape(double alpha) {
+            return alpha<=0?before:alpha>=1?after:before+(after-before)*alpha;
+        }
+    }
+
+    StormPacket(UUID id,long time,BlockPos origin,int divisor,Mode mode,long epoch,Cue prior,Cue cue,
+                BlockPos focus,StormPaths paths,Light beam) {
+        this(id,time,origin,divisor,mode,epoch,prior,cue,focus,paths,beam,null);
+    }
+
     StormPacket(UUID id,long time,BlockPos origin,int divisor,Mode mode,long epoch,Cue prior,Cue cue) {
         this(id,time,origin,divisor,mode,epoch,prior,cue,null,StormPaths.EMPTY,null);
     }
 
     StormPacket {
+        if (pressure!=null && (mode!=Mode.LIVE || divisor!=1 || cue.beat()!=Beat.IDLE
+                || prior.beat()!=Beat.IDLE || epoch>serverTime
+                || focus!=null || beam!=null || paths.moving()))
+            throw new IllegalArgumentException("Conflicting pressure and performance");
         if (focus!=null && (mode!=Mode.LIVE || cue.beat()!=Beat.PULL))
             throw new IllegalArgumentException("Invalid focus for performance");
         if ((mode==Mode.STOP || mode==Mode.BIND) && (paths.moving() || beam!=null))
@@ -64,11 +85,18 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
             b.writeFloat((float)beam.length());
             b.writeBoolean(beam.contact());
         }
+        b.writeBoolean(pressure!=null);
+        if (pressure!=null) {
+            b.writeByte(pressure.head);
+            b.writeDouble(pressure.before);
+            b.writeDouble(pressure.after);
+        }
     }
     private static StormPacket read(RegistryFriendlyByteBuf b) {
         return new StormPacket(b.readUUID(),b.readVarLong(),b.readBlockPos(),b.readVarInt(),b.readEnum(Mode.class),
                 b.readVarLong(),readCue(b),readCue(b),b.readBoolean()?b.readBlockPos():null,StormPaths.read(b),
-                b.readBoolean()?new Light(b.readUnsignedByte(),b.readFloat(),b.readBoolean()):null);
+                b.readBoolean()?new Light(b.readUnsignedByte(),b.readFloat(),b.readBoolean()):null,
+                b.readBoolean()?new Pressure(b.readUnsignedByte(),b.readDouble(),b.readDouble()):null);
     }
 
     Cue current(double tick) {
@@ -88,7 +116,9 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
         }
         return StormScore.idle();
     }
-    boolean liveUpdates() { return paths.moving() || beam!=null; }
+    boolean liveUpdates() {
+        return paths.moving() || beam!=null || pressure!=null && pressure.before!=pressure.after;
+    }
 
     static Vector3d target(BlockPos center,BlockPos origin,int divisor) {
         return new Vector3d(center.getX()+.5-origin.getX(),center.getY()+.5-origin.getY(),
@@ -118,6 +148,8 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
     }
 
     StormScore.Pose sample(double tick) {
+        if (pressure!=null)
+            return StormScore.closure(tick,pressure.head,pressure.gape(tick-serverTime+1));
         return mode==Mode.DEMO ? StormScore.sample(tick,current(tick)) : StormScore.interrupt(tick,prior,cue);
     }
 }

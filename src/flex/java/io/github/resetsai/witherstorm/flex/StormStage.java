@@ -57,6 +57,7 @@ final class StormStage extends SavedData {
     private StormVolley volley;
     private StormPatrol patrol;
     private StormDraft draft;
+    private StormClamp clamp;
     private boolean firing;
     private long bondRevision;
 
@@ -71,6 +72,11 @@ final class StormStage extends SavedData {
         if (world!=world.getServer().overworld()) return null;
         var stage=world.getDataStorage().get(FACTORY,FILE);
         return stage!=null && stage.mode==StormPacket.Mode.LIVE && stage.id.equals(id)?stage:null;
+    }
+
+    static boolean clamping(ServerLevel world,UUID id,StormClamp trial) {
+        var stage=live(world,id);
+        return stage!=null && stage.clamp==trial;
     }
 
     static boolean active(ServerLevel world,UUID id,long epoch) {
@@ -179,6 +185,8 @@ final class StormStage extends SavedData {
     }
 
     private void reset(ServerLevel world) {
+        if (clamp!=null) clamp.close();
+        clamp=null;
         endPatrol(world,"已停机或切换场景",false);
         if (volley!=null) {
             volley.cancel(world,watching,"已退出当前动作");
@@ -224,17 +232,19 @@ final class StormStage extends SavedData {
         tag.putUUID("Id",id);
         tag.putLong("Origin",origin.asLong());
         tag.putInt("Divisor",divisor);
-        tag.putString("Mode",mode.name());
+        // A bite ticket, including the actor's permissions, never survives a reload.
+        tag.putString("Mode",(clamp==null?mode:StormPacket.Mode.BIND).name());
         tag.putLong("Epoch",epoch);
         tag.put("Targeting",policy.save());
         return tag;
     }
 
     private StormPacket packet(long tick) {
-        return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,StormPaths.EMPTY,null);
+        return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,StormPaths.EMPTY,null,
+                clamp==null?null:clamp.sample());
     }
     private StormPacket display(long tick) {
-        if (mode==StormPacket.Mode.BIND || mode==StormPacket.Mode.STOP) return packet(tick);
+        if (clamp!=null || mode==StormPacket.Mode.BIND || mode==StormPacket.Mode.STOP) return packet(tick);
         return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,work().paths(),work().beam.light());
     }
     private void changed() {
@@ -293,6 +303,14 @@ final class StormStage extends SavedData {
             if (!asset.isDone()) return;
             var rig=asset.join();
             long time=world.getGameTime();
+            if (stage.clamp!=null && !stage.clamp.advance(time)) {
+                StormSupport.reset(world);
+                stage.reset(world);
+                stage.mode=StormPacket.Mode.BIND;
+                stage.epoch=time;
+                stage.cue=stage.prior=StormScore.idle();
+                stage.changed();
+            }
             if (stage.patrol!=null && !stage.patrol.valid(world,stage.packet(time)))
                 stage.endPatrol(world,"授权、时限、观察点或场景已改变",true);
             if (stage.patrol!=null) stage.patrol.signals.update(time);
@@ -300,6 +318,11 @@ final class StormStage extends SavedData {
             stage.work().tick(world,stage.packet(time),rig);
             var display=stage.display(time);
             StormSupport.accept(world,display,stage.work().frame());
+            if (stage.clamp!=null) {
+                var active=stage.clamp;
+                active.finishFrame(stage.work);
+                if (stage.clamp!=active) return;
+            }
             if (stage.draft!=null) stage.draft.tick(world,display,stage.work);
             stage.publish(world,display);
             if (stage.volley!=null) {
@@ -448,6 +471,7 @@ final class StormStage extends SavedData {
                 stage.cue=stage.prior=StormScore.idle();
                 stage.changed();
             } else if (beat!=null) {
+                require(stage.clamp==null,"请先用 /flex storm bind 退出夹咬试验");
                 if (beat!=Beat.HURT) stage.transition(time);
                 stage.endPatrol(world,"手动动作接管",false);
                 stage.prior(time);
@@ -466,7 +490,8 @@ final class StormStage extends SavedData {
                 return success(src,cmd,time,sizes);
             }
             String info="整模 "+stage.mode+" · "+stage.packet(time).current(time).beat()+" · 1/"+stage.divisor+
-                    " · 原点 "+stage.origin.toShortString()+" · "+stage.work().status()+(stage.draft==null?"":" · "+stage.draft.status());
+                    " · 原点 "+stage.origin.toShortString()+" · "+stage.work().status()+(stage.draft==null?"":" · "+stage.draft.status())
+                    +(stage.clamp==null?"":" · "+stage.clamp.status());
             return success(src,cmd,time,info);
         } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
     }
@@ -523,6 +548,7 @@ final class StormStage extends SavedData {
             var world=owner.serverLevel();
             var stage=select(world,null);
             long time=world.getGameTime();
+            require(stage.clamp==null,"请先用 /flex storm bind 退出夹咬试验");
             require(stage.mode==StormPacket.Mode.LIVE,"请先用 /flex storm idle 切回自由动作");
             var work=stage.work();
             String result=switch (cmd) {
@@ -595,8 +621,43 @@ final class StormStage extends SavedData {
         } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
     }
 
+    private static int clamp(CommandSourceStack src,int head,BlockPos target,int length,String action)
+            throws CommandSyntaxException {
+        try {
+            var owner=operator(src);
+            var world=owner.serverLevel();
+            var stage=select(world,null);
+            long time=world.getGameTime();
+            if (target==null) {
+                var trial=new StormClamp(owner,stage.packet(time),stage.work().frame().rig(),head);
+                StormSupport.reset(world);
+                stage.reset(world);
+                stage.clamp=trial;
+                stage.mode=StormPacket.Mode.LIVE;
+                stage.epoch=time;
+                stage.cue=stage.prior=StormScore.idle();
+                stage.changed();
+                return success(src,"clamp",time,trial.status());
+            }
+            require(stage.clamp!=null,"请先用 /flex storm clamp open 选定头部");
+            if ("prime".equals(action)) return success(src,"prime",time,stage.clamp.prime(owner,target,length));
+            String result=stage.clamp.start(owner,target,length,"press".equals(action),()->{
+                stage.work().ready(world);
+                stage.durable(world);
+            });
+            return success(src,"clamp",time,result);
+        } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
+    }
+
     static LiteralArgumentBuilder<CommandSourceStack> command() {
         var root=literal("storm");
+        var pressure=literal("clamp").then(literal("open").then(argument("head",integer(0,2))
+                .executes(c->clamp(c.getSource(),getInteger(c,"head"),null,0,"open"))));
+        for (String action:new String[]{"test","prime","press"})
+            pressure.then(literal(action).then(argument("base",BlockPosArgument.blockPos())
+                    .then(argument("height",integer(1,32)).executes(c->clamp(c.getSource(),-1,
+                            BlockPosArgument.getBlockPos(c,"base"),getInteger(c,"height"),action)))));
+        root.then(pressure);
         root.then(StormWindow.command(world->select(world,null).work()));
         root.then(literal("spawn").then(argument("origin",BlockPosArgument.blockPos())
                 .then(argument("manager",EntityArgument.player()).executes(c->spawn(c,1))

@@ -46,6 +46,11 @@ final class TendrilCut {
         final int duration;
         final BooleanSupplier sight;
         FlowPath.Peel peel;
+        boolean jaw;
+
+        boolean material(BlockState state) {
+            return jaw || peel!=null ? StormLift.material(state) : BeamExcavation.natural(state);
+        }
         final Set<BlockPos> removed = new HashSet<>();
         long tick = Long.MIN_VALUE;
         boolean[] sealed;
@@ -123,6 +128,14 @@ final class TendrilCut {
         require(lift==null || target.equals(lift.next()),"未经确认的牵引面");
         aperture(operator,head,target,clear);
         if (lift!=null) permits.get(10+2*head).peel=lift.peel();
+    }
+
+    /** An opposed bite can debit only the checked bottom cell. It has no
+     * neighbouring peel authorization. The closing witness is rechecked
+     * after event listeners, just like the eye's line of sight. */
+    void pinch(ServerPlayer operator,int head,BlockPos target,BooleanSupplier clear) {
+        aperture(operator,head,target,clear);
+        permits.get(10+2*head).jaw=true;
     }
 
     private String authorize(ServerPlayer operator,int group,BlockPos a,BlockPos b,int duration,BooleanSupplier clear) {
@@ -281,14 +294,14 @@ final class TendrilCut {
                 || world.captureBlockSnapshots || world.restoringBlockSnapshots || !world.capturedBlockSnapshots.isEmpty()
                 || !hit.equals(first(world,path)) || !world.mayInteract(owner,p)
                 || owner.blockActionRestricted(world,p,owner.gameMode.getGameModeForPlayer())
-                || world.getBlockState(p)!=expected || !(permit.peel!=null?StormLift.material(expected):BeamExcavation.natural(expected))
+                || world.getBlockState(p)!=expected || !permit.material(expected)
                 || expected.hasBlockEntity() || world.getBlockEntity(p)!=null) return false;
         for (var side : Direction.values()) {
             var q = p.relative(side);
             if (!TendrilTrace.loaded(world,q) || world.getBlockEntity(q)!=null) return false;
             var neighbor = world.getBlockState(q);
             if (!neighbor.getFluidState().isEmpty() || !neighbor.isAir()
-                    && (side==hit.face() || !(permit.peel!=null?StormLift.material(neighbor):BeamExcavation.natural(neighbor)))) return false;
+                    && (side==hit.face() || !permit.material(neighbor))) return false;
         }
         return current(world,group,permit) && permit.sight.getAsBoolean() && protection.clear(world,group,p);
     }
