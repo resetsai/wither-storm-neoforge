@@ -22,7 +22,8 @@ final class StormIntake {
     private UUID rig;
     private List<Sample> column;
     private int consumed, ticks;
-    private boolean toStock;
+    private enum Mode { GROW, STOCK, REPAIR }
+    private Mode mode = Mode.GROW;
     private String state = "空闲";
     private GrowthLedger.Flight flight;
     private IntakeDisplay preview;
@@ -37,10 +38,18 @@ final class StormIntake {
     }
 
     String start(VolumeAccess ctx, BlockPos from, BlockPos to) {
-        return start(ctx,from,to,false);
+        return start(ctx,from,to,Mode.GROW);
     }
 
-    String start(VolumeAccess ctx, BlockPos from, BlockPos to,boolean store) {
+    String start(VolumeAccess ctx, BlockPos from, BlockPos to, boolean store) {
+        return start(ctx,from,to,store ? Mode.STOCK : Mode.GROW);
+    }
+
+    String startRepair(VolumeAccess ctx, BlockPos from, BlockPos to) {
+        return start(ctx,from,to,Mode.REPAIR);
+    }
+
+    private String start(VolumeAccess ctx, BlockPos from, BlockPos to, Mode nextMode) {
         require(owner == null,"已有吸入任务");
         drive(ctx);
         long dx = Math.abs((long)from.getX()-to.getX()), dy = Math.abs((long)from.getY()-to.getY());
@@ -51,6 +60,7 @@ final class StormIntake {
             GrowthRules.sourceAccess(ctx,p);
             var material = BlockCargo.capture(ctx.world(),p).state();
             require(!material.hasBlockEntity() || from.equals(to),"容器只能单独指定，不可拼接材料列");
+            require(nextMode != Mode.REPAIR || BeamExcavation.natural(material),"伤口修复仅接受天然实心材料");
             samples.add(new Sample(p.immutable(),material));
         }
         // Peel from the closer end, independent of the order of the command arguments.
@@ -63,7 +73,7 @@ final class StormIntake {
         rig = ctx.rig().id();
         column = List.copyOf(samples);
         consumed = 0;
-        toStock = store;
+        mode = nextMode;
         try {
             launch(ctx);
             return status();
@@ -105,11 +115,14 @@ final class StormIntake {
         check(ctx);
         var sample = column.get(consumed);
         point = Vec3.atCenterOf(sample.pos);
-        flight = ledger.beginFlight(ctx,sample.pos,toStock,target -> {
+        java.util.function.Consumer<BlockPos> guard = target -> {
             check(ctx);
             require(GrowthRules.current(ctx) == ctx.rig().projected().cells,"工作区已改变，请等待同步");
             path(ctx,ctx.rig().projected(),ctx.center(target),sample.pos);
-        });
+        };
+        flight = mode == Mode.REPAIR
+                ? ledger.beginRepairFlight(ctx,sample.pos,guard)
+                : ledger.beginFlight(ctx,sample.pos,mode == Mode.STOCK,guard);
         consumed++;
         ticks = 0;
         check(ctx);
@@ -184,7 +197,7 @@ final class StormIntake {
         ledger.arrive(ctx,flight,() -> check(ctx));
         LogUtils.getLogger().info("FLEX_INTAKE_ARRIVE rig={} operation={} ticks={} at={}",rig,flight.id(),ticks,point);
         flight = null;
-        if (consumed == column.size()) finish((toStock ? "吞入 " : "完成 ") + consumed + " 格");
+        if (consumed == column.size()) finish((mode == Mode.STOCK ? "吞入 " : mode == Mode.REPAIR ? "修复 " : "完成 ") + consumed + " 格");
     }
 
     FlightTarget target() {

@@ -50,7 +50,7 @@ record TissueRepair(BlockPos local,BlockState state) {
                 && CoatSite.clearOfWorldPistons(ctx,ctx.rig().projected().bounds(local));
     }
 
-    private static boolean safeStroke(CellGrid cells,BlockPos target) {
+    static boolean safeStroke(CellGrid cells,BlockPos target) {
         for (var cell : cells.occupied()) {
             if (cell.overhang().contains(target)) return false;
             var state = cell.state();
