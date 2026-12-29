@@ -1,6 +1,6 @@
 # 由到口实物或仓库余料修补已登记伤口
 
-适用于 `-Pflex` 的服务端接入，依赖同化身份、光束拆取和结构物料仓。工坊夹具上已证明：一块真实余料能补进已登记伤口；两块余料能依次补上两处已登记伤口。每成功一块仓库少一份，落格外观符合决策 004。全身自动修补、客户端演出和 3,000 格原体维写入不在本次范围。
+适用于 `-Pflex` 的服务端接入，依赖同化身份、光束拆取和结构物料仓。工坊夹具上已证明：一块真实余料能补进已登记伤口；两块余料能依次补上两处已登记伤口。每成功一块仓库少一份，落格外观符合决策 004。承重断开后，未连根的远端伤口得到 `WoundFront.Reason.DISCONNECTED`，`healFromStock` 拒绝且不扣账；用真实石头接回并连根后，该远端伤口才能被余料补上。全身自动修补、客户端演出和 3,000 格原体维写入不在本次范围。
 
 ## 到口实物
 
@@ -148,6 +148,66 @@ FLEX_STOCK_GLASS breach=west opening=filled interior=filled glass=3 stock=0 veto
 FLEX_STOCK_GLASS reload=flexrig-save-read blocked=1 opening=filled interior=filled glass=3 stock=0 source=west
 FLEX_STOCK_GLASS diagonal=ignored source=up nativeAir=empty south=empty stock=0 assimilated=1
 ```
+
+## 断开与接回
+
+动手前当前树没有 GameTest 把 `healFromStock` 和长臂断开/接回放在同一场景。`ConnectivityTests.severAndRepair` 只验证机房质量、支撑、库存和驾驶恢复，接回用测试放入的石头，没有余料修补。先加入 `TissueDisconnectRepairTests`。夹具在测试末地 44 格长臂 X=21 挖开整截面，预留断面伤口以免余料先补断面，再在远端 `(23,1,4)` 登记伤口。两侧箱子分别放入 3、5 颗钻石。
+
+第一场本地 `./gradlew -Pflex -PsableLab runGameTestServer`：
+
+```text
+rerootedstockrepaired failed ... Rooted repair filled the disconnected distal wound
+1 required tests failed
+FLEX_DISCONNECT_REPAIR severed=DISCONNECTED stock=1 wound=empty inventory=3+5
+```
+
+`severedStockRejected` 当场通过，说明未连根远端已被 `DISCONNECTED` 拒绝。`rerootedStockRepaired` 失败是测试在拒绝后用 `rig.growth` 存档重读台账，把尚未写回的余料清掉，连根一侧的合格伤口因此没拿到材料。这不是实现把远端填上。
+
+第二场同命令：
+
+```text
+FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:calcite} stock=0
+rerootedstockrepaired failed ... Stone reroot did not restore the distal half
+1 required tests failed
+```
+
+连根一侧伤口已被余料补上，远端仍空。失败是测试对空气伤口格调用 `Connectivity.rooted`；空格没有归属标签。石头接回后日志已出现该结构的 `FLEX_REWEIGH` 与 `FLEX_CLEAR`。
+
+第三场同命令：`All 360 required tests passed`。未改 `WoundFront`、`healFromStock` 或选伤口规则。日志标记：
+
+```text
+FLEX_DISCONNECT_REPAIR severed=DISCONNECTED stock=1 wound=empty inventory=3+5
+FLEX_DISCONNECT_REPAIR rerooted=READY stock=consumed wound=filled assimilated=1 inventory=3+5 shell=storm_block
+FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:calcite} stock=0
+FLEX_STOCK_REPAIR rig=... target=23, 1, 4 block=Block{minecraft:calcite} stock=0
+```
+
+断开后远端保持空气，仓库仍为 1。连根一侧若另有合格伤口，现有选面规则可以补那一处，远端仍空。玩家石头接回后不成为同化组织，远端改由已连根的相邻组织供源，余料补上后外观为 `witherstorm:storm_block`。两侧钻石仍是 3+5，主世界没有复制箱子。玻璃、预留、空仓库和写入否决仍由 `TissueStockRepairTests` 拒绝。未验证真实客户端断开实录、专用服、双人和原体维断开。
+
+审查后只改测试：`refresh()` 改为只读 `ledger.read(rig.growth.save(), rig)`，加余料后写回 `rig.growth`，库存断言必须经过台账往返。连根对照伤口改到比远端更远的 `(12,1,4)`，避免最近伤口选择掩盖远端误修。四条结果分开断言。`backing.getX()>CUT` 对远端邻格恒真，已去掉。库存检查补上根部箱子的主世界投影，拒绝后再复核。日志改打当场读到的值。槽位仍是 482、483。未改修补实现。
+
+对照场先去掉加余料后的写回，本地同命令：
+
+```text
+rerootedstockrepaired failed ... Leftover did not survive ledger roundtrip: 0
+severedstockrejected failed ... Leftover did not survive ledger roundtrip: 0
+2 required tests failed
+```
+
+恢复写回后同命令：`All 360 required tests passed`。当场日志：
+
+```text
+FLEX_DISCONNECT_REPAIR severed=DISCONNECTED stock=1 wound=empty inventory=3+5
+FLEX_DISCONNECT_REPAIR rerooted=INTACT stock=0 wound=filled assimilated=1 inventory=3+5 shell=Block{witherstorm:storm_block}
+FLEX_STOCK_REPAIR rig=... target=12, 1, 4 block=Block{minecraft:calcite} stock=0
+FLEX_STOCK_REPAIR rig=... target=23, 1, 4 block=Block{minecraft:calcite} stock=0
+```
+
+接回并补上远端后，伤口已登记损伤清除，`WoundFront` 当场读到 `INTACT`。
+
+PR #14、#16、#17、#18 合入后，本分支 rebase 到 `main` 的 `932d690`。GameTest 基线改为 368，槽位仍是 482、483。本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 368 required tests passed`。`verify_flex.py --gametest` 与 `check_gametest_baseline.py --gametest` 均为 368。两条 `FLEX_DISCONNECT_REPAIR` 标记与审查恢复后的记录一致。rebase 后新头提交的自托管 CI 尚未回报。
+
+本地提交前全量柔性 GameTest 得到 `All 360 required tests passed`，`StormTunnelTests.openTunnel` 与 `LooseItemFlowTests.survivalRemainder` 当场未失败。提交 `7e5fd70` 的 GitHub CI 有两次：PR 场次 [52531626421](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52531626421) 得到 `All 360 required tests passed`，两条 `FLEX_DISCONNECT_REPAIR` 标记都出现；push 场次 [52531602932](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52531602932) 得到 `2 required tests failed`。失败日志为 `opentunnel failed at 4257678, -60, -5025749! Occupied tunnel` 和 `survivalremainder failed at 4257635, -60, -5025599! 等待工作区区块更新超时`。同场次里两条断开修补标记都出现。随后只补失败记录的提交 `49339dd`，push 场次 [52533705462](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52533705462) 与 PR 场次 [52533717643](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52533717643) 都得到 `All 360 required tests passed`。本次不改 `StormTunnelTests`，也不改 `LooseItemFlowTests`。
 
 本地三次柔性 GameTest 中 `StormTunnelTests.openTunnel` 未失败。提交 `fd8d96f9` 的 GitHub CI 有两次：push 场次 [52513600749](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52513600749) 得到 `All 358 required tests passed`；PR 场次 [52513627305](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52513627305) 仅 `opentunnel` 失败。失败日志为 `opentunnel failed at -11140215, -60, 12259719! Off-axis clearance rejected`，坐标仍是已知不稳定点 `(64584.5, 236.5, 136.5)`。同场次里 `FLEX_STOCK_REPAIR` 成功与拒绝标记都出现。本次不改 `StormTunnelTests`。
 
