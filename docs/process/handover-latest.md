@@ -1,46 +1,38 @@
 # 最近一次交接
 
-- 分支：`cursor/workshop-prefer-repair-2169`
-- 基线：`main` 的 `5716f86`
-- 路线图：M6.3。本次只接通工坊授权吞入后的优先修补，不勾选路线图。
-- 标签：工坊玩法接线
+- 分支：`cursor/m63a-harvest-intercept-loose-aa56`
+- 提交：本交接与测试、文档同一提交；提交号以推送后的 HEAD 为准
+- 基线：`main` 的 `3481168`（PR #21 合入后 385 项基线；此前 PR #22 为 377 项，PR #20 为 371 项）
+- 路线图：M6.3a，Issue #3。本次不勾选路线图。任务 14、17、18 仍未做。
 
 ## 本任务
 
-在测试末地工坊夹具上，已授权的 `/flex swallow` 把天然材料送进该结构自己的 `StormReserve` 之后，若存在 `WoundFront.Reason.READY` 伤口，由同一名创造操作者调用一次现有 `healFromStock`。没有合格伤口时材料留在仓库。带 NBT 的容器继续留仓。操作者失去权限或断开时停止继续修补，已入仓材料保持在仓库。无人值守只吸引入仓，伤口留着。未改选材、选伤口和扣账规则。未改 `StageSupply`，未改 `StormTunnelTests`，未恢复 `09a8e4f`。未改决策规则。
-
-有登记伤口时，入仓跳过外壳 3×3 完好面板和面板预留检查，仍核验区块加载、视线、活塞净空和连通支撑。支撑格是开口伤口时，改查相邻承重格是否连根。`/flex coat` 仍走原来的外壳冲突检查。`STORED` 读回要求仓库非空，或 `healFromStock` 花掉最后一份时写下的 `StockSpent`。
+在测试末地工坊夹具上同时补任务 13、15、16 的对照：余料修补格的精准采集与普通拆取；两名创造玩家争抢同一份在途材料；普通掉落物和落沙不能拿去修补伤口。未改采集、拦截、修补或气流实现，未改决策规则。
 
 ## 已完成
 
-- 新增 `TissueSwallowRepairTests`：`swallowPreferRepair`、`swallowNoWoundStored`、`swallowNbtHeld`、`swallowPreferRejected`、`swallowDisconnectedRejected`、`swallowPostArrivalPermission`、`swallowPostArrivalDisconnect`、`swallowStoredMissingStockRejected`
-- 槽位 496、497、498、499、501、502、503
-- 接线前失败：有伤口吞入后伤口仍空、仓库加一，`Swallowed leftover did not fill the registered wound`
-- 审查后失败：入仓仍要求已挖空支撑格连根，`缺少连通支撑`；随后一场 `swallownbtheld` 报 `飞行路径被占用`
-- 本地柔性全量：rebase 到 `5716f86` 后 `All 385 required tests passed`
-- 更新 `docs/flex-tissue-repair.md`、`docs/flex-stock.md`、GameTest 基线、接手清单
-
-## 验证
-
-离线：质量手册第 6 节离线命令通过，含 `git diff --check`、网格与房间检查、`unittest` 43 项、已入库日志校验。
-
-构建：`./gradlew build` 与 `./gradlew -Pflex verifySableRelease build` 通过。`verify_flex.py --jar` 通过。
-
-GameTest：rebase 到 `5716f86` 后，`./gradlew -PsableLab runGameTestServer` 得到 `All 12 required tests passed`。`./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 385 required tests passed`。`verify_flex.py --gametest` 与 `check_gametest_baseline.py --gametest` 均为 385。标记见 `docs/flex-tissue-repair.md` 工坊吞入后优先修补一节。审查修补当时在 `243ff48` 上得到 `All 376 required tests passed`。
-
-客户端、专用服、双人：未跑。
+- 新增 `TissueHarvestRepairTests`：`harvestRepairPrecise`、`harvestRepairOrdinary`、`harvestPlayerChest`，槽位 530、531、532
+- 新增 `CarryContendTests.interceptContend`，槽位 533
+- 新增 `LooseRepairGuardTests`：`looseItemNotRepair`、`sandLandNotRepair`，槽位 534、535
+- 变基到最新 `origin/main`（`3481168`），GameTest 基线更新为 391（主线 385 + 本分支新增 6 条）
+- 原分支（基于 `a85fba4`，377 基线）第一次全量：`1 required tests failed`，仅 `harvestplayerchest`。日志 `Player chest was assimilated or not placed`。`FLEX_PLACE` 落在 `(18,1,0)`，因为从南侧瞄准西邻格。改从伤口看向西邻格东面后，本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 377 required tests passed`
+- 第一次变基到 `5716f86`（383 基线）时，GitHub 官方 `ubuntu-latest` CI（[52580879781](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52580879781)、[52580888678](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52580888678)）均得到 `All 383 required tests passed`
+- 六条断言在实现前已经成立，记为对照
+- 变基到 `3481168` 后离线守卫通过，全量 391 项由 GitHub 官方 `ubuntu-latest` CI 验证
+- 未改 `TissueHarvest`、`GrowthLedger.intercept`、`StageSupply`、`LooseItemFlow`、`WoundFront`、`StormTunnelTests`
 
 ## 未验证
 
-- 真实客户端 `/flex swallow` 实录、专用服、双人
-- 原体维稀疏伤口与 `StageSupply` 改投
-- 需要完整客户端日志的 `check_storm_*` 脚本
-- 本分支头提交在 GitHub 托管 `ubuntu-latest` 上的 CI
+- 真实客户端采集、捡拾
+- 专用服、真实双客户端争抢
+- 整模 `StageSupply` 上两名玩家同时提交同一飞行 ID
+- 原体维采集与气流
+- 需要现场客户端日志的 `tools/check_storm_*.py` 未用新实录重跑
 
 ## 回退
 
-还原本分支相对 `5716f86` 的提交即可。
+还原本分支相对 `3481168` 的提交即可。
 
 ## 下一项
 
-任务 06 仍等 open-questions 第 2 条。任务 08 仍等第 3、4、6 条；第 3 条已确认无人时只入仓、不自动修补。M6.3 整条验收尚未满足，保持空框。
+任务 14 真身体采集已解除决策 012 依赖。任务 17、18 仍待玻璃边界。任务 09 还依赖 03 与 07。

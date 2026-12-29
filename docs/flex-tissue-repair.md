@@ -331,3 +331,7 @@ FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:granite} stock=0
 ```
 
 新增槽位 502 入仓后失权，503 入仓后断开。`swallowStoredMissingStockRejected` 不占夹具槽。
+
+## 修补格采集、双人争抢与普通掉落物
+
+任务 13、15、16 在同一工坊夹具上补对照，详见 [同化库存的归属与连续修补](flex-tissue-identity.md)、[创造模式拦截](flex-stage-hand.md) 和 [散落物受力与取回](flex-loose-flow.md)。余料补上的格子按决策 004 分开精准采集与普通拆取。两名创造玩家争抢同一在途材料时至多一人得到。普通掉落物和落沙不能补伤口。实现未改。本地全量 `All 377 required tests passed`。

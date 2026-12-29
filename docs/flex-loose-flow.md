@@ -28,3 +28,12 @@ JDK 21、Minecraft 1.21.1、NeoForge 21.1.269，隔离副本两核运行 `./grad
 | 运动与边界 | 7 个圆石跨 4 个区段，第 65 刻释放。原版自然过期，玻璃、投影实墙和窗沿阻挡，窗口中央放行。128 堆密集落空只检查 16 个 ID。 |
 
 拾取用模拟服务器玩家直接调用 `ItemEntity.playerTouch`，鱼钩只设定初始抛投轨迹。未验证真实客户端按键、跨存档保留中的运动或第三方拾取插件的优先级冲突。索引不持久化。
+
+任务 16 补工坊伤口对照。`LooseItemFlowTests` 与 `OrbitFieldTests.wallsAndSand` 已覆盖气流、拾取、漏斗、钓回和落沙落地，但没有禁止普通物品或落沙去补伤口。新增 `LooseRepairGuardTests`，夹具槽位 534、535。已登记伤口旁的 3 个方解石和一把钻石剑不能被 `heal` 或 `healFromStock` 消费，气流一步之后仍可拾取方解石。落沙按原版落到垫块上，仓库不加一，伤口保持空气。实现未改。本地全量得到 `All 377 required tests passed`。日志标记：
+
+```text
+FLEX_LOOSE_GUARD looseItem=pickupable notRepair=1 equipment=kept stock=0 wound=empty
+FLEX_LOOSE_GUARD sandLand=landed notRepair=1 stock=0 wound=empty
+```
+
+真实客户端捡拾、专用服和原体维气流未验证。

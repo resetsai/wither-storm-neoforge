@@ -31,11 +31,11 @@
 | 伤口判定 | `WoundFront.java` | `WoundFrontTests`、`TissueSectionsTests`、`InvariantGuardTests` | 删掉 `GLASS`/`GLASS_FACE`/`PROTECTED`；让空气或玻璃传递修复源 |
 | 组织账本 | `TissueBook.java`、`GrowthLedger.java` | `TissueTests`、`TissueIdentityTests` | 按方块种类或外观推断组织身份 |
 | 修复落格 | `TissueRepair.java`、`StormIntake.java` | `TissueRepairTests`、`TissueStockRepairTests`、`TissueStockGlassTests`、`TissueStockMultiWoundTests`、`TissueDisconnectRepairTests`、`TissuePlayerFillTests`、`TissueSwallowRepairTests` | 绕过 `WoundFront.Reason.READY`；去掉快照与回滚；仓库与世界同时持有同一份余料 |
-| 同化与采集 | `TissueHarvest.java`、`TissueBook.java` | `TissueIdentityTests`、`TissueTransferTests` | 普通拆取掉出原容器内容；未同化材料走销毁规则 |
+| 同化与采集 | `TissueHarvest.java`、`TissueBook.java` | `TissueIdentityTests`、`TissueTransferTests`、`TissueHarvestRepairTests` | 普通拆取掉出原容器内容；未同化材料走销毁规则 |
 | 玻璃衬里 | `WoundFront.java`、决策 003 | `WoundFrontTests.linerBreach`、`bentOuterWall`、`TissueStockGlassTests` | 玻璃只改外观、不阻断修复 |
 | 缺口显示 | `StormScars.java` | `tools/check_takeover.py` 禁止其中出现 `setBlock` | 让显示缓存改权威维度 |
 | 原体稀疏伤口账本 | `BodyWoundBook.java` | `BodyWoundBookTests` | 把工坊逐格账本套到全身；未加载猜成空气或清除已核实伤口；原生空气或玩家新放方块获得组织身份 |
-| 材料守恒 | `StormIntake.java`、`StageSupply`、`StormReserve.java` | `StormIntakeTests`、`StageSupplyTests`、`ReserveTests` | 来源与目标同时持有同一份材料 |
+| 材料守恒 | `StormIntake.java`、`StageSupply`、`StormReserve.java` | `StormIntakeTests`、`StageSupplyTests`、`ReserveTests`、`CarryTests`、`CarryContendTests` | 来源与目标同时持有同一份材料 |
 | 主世界支撑与交接 | `StormSupport.java`、`StormJoinTests` | `StormJoinTests`、`StormRideTests`、`docs/flex-storm-lease-handoff.md` | 放宽距离、时限或过期拒绝来换一次通过 |
 | 局部损伤 | 决策 009、`StormEdits.java` | `StormTunnelTests` 等 | 把命中或挥剑直接变成采掘 |
 | 配对保护 | 决策 011、`StormPolicy.java` | `StormPolicyTests`、`StormMarkTests` | 显式名单绕过自身或配对玩家保护 |
