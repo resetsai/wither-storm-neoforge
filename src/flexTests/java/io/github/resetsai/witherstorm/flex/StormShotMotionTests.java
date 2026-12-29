@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.UUID;
@@ -44,7 +45,8 @@ public final class StormShotMotionTests {
     private StormShot shot;
     private Trial mode;
     private int impacts,index;
-    private boolean placed;
+    private boolean placed,pull;
+    private long launched;
 
     @SubscribeEvent public void impact(ProjectileImpactEvent e) {
         if (e.getRayTraceResult().getLocation().distanceToSqr(ORIGIN)>=32*32) return;
@@ -54,7 +56,7 @@ public final class StormShotMotionTests {
 
     private Pig pig(Vec3 p) {
         var actor=EntityType.PIG.create(level);
-        actor.setNoAi(true);
+        actor.setNoAi(!pull);
         actor.setNoGravity(true);
         actor.setPos(p);
         h.assertTrue(level.addFreshEntity(actor),"Cannot spawn animal");
@@ -65,7 +67,8 @@ public final class StormShotMotionTests {
         var tag=new CompoundTag();
         tag.putInt("Format",1);
         tag.putUUID("Id",stage);
-        tag.putLong("Origin",new BlockPos(-9000,170,0).asLong());
+        var origin=pull?MID.offset(18,413,-1092):new BlockPos(-9000,170,0);
+        tag.putLong("Origin",origin.asLong());
         tag.putString("Mode","LIVE");
         tag.putInt("Divisor",1);
         tag.putLong("Epoch",1);
@@ -81,6 +84,7 @@ public final class StormShotMotionTests {
         op.setGameMode(GameType.CREATIVE);
         level.addNewPlayer(op);
         StormAssets.load().join();
+        launched=level.getGameTime();
         NeoForge.EVENT_BUS.register(this);
     }
 
@@ -215,6 +219,45 @@ public final class StormShotMotionTests {
         h.succeed();
     }
 
+    // Use /draft's actual force and ordinary animal travel. The separate dry
+    // flight probes the production collision code, not a second user command.
+    private boolean pullStep(long age) {
+        if (age==0) {
+            var command="flex storm draft 1 "+MID.getX()+" "+MID.getY()+" "+MID.getZ();
+            try {
+                int result=level.getServer().getCommands().getDispatcher().execute(command,op.createCommandSourceStack());
+                h.assertTrue(result==1,"Draft command rejected");
+            } catch (CommandSyntaxException error) {
+                h.fail(error.getMessage());
+            }
+        }
+        if (shot!=null) {
+            var from=shot.launch();
+            double gap=from.z-8-crossing.getBoundingBox().maxZ;
+            h.assertTrue(gap>0,"Final span still occupied: gap="+gap+" ticks="+crossing.tickCount
+                    +" delta="+crossing.getDeltaMovement());
+            h.assertTrue(!shot.tick(level,stage,1) && shot.state()==StormShot.State.HIT
+                    && !shot.exploded() && impacts==0 && crossing.getHealth()==crossing.getMaxHealth(),
+                    "Moving draft subject was missed or damaged");
+            double travel=shot.position().x-from.x;
+            h.assertTrue(travel>0 && travel<2,"Wrong draft interception");
+            LogUtils.getLogger().info("STORM_CROSS_PULL age={} finalGap={} advance={} health={}",
+                    age,gap,travel,crossing.getHealth());
+            return true;
+        }
+        if (crossing!=null && crossing.tickCount>0 && crossing.getDeltaMovement().z<-.05) {
+            var box=crossing.getBoundingBox();
+            var from=new Vec3(box.minX-9,box.getCenter().y,box.maxZ+8+.4*crossing.getDeltaMovement().z);
+            var aim=BlockPos.containing(from.add(22,0,0));
+            shot=StormShot.launchDry(op,stage,1,1,from,new Vec3(1,0,0),aim);
+            h.assertTrue(shot!=null,"Cannot start transverse probe");
+            LogUtils.getLogger().info("STORM_CROSS_FORCE age={} ticks={} velocity={}",
+                    age,crossing.tickCount,crossing.getDeltaMovement());
+        }
+        h.assertTrue(age<85,"No real draft force");
+        return false;
+    }
+
     private void step() {
         var data=level.getDataStorage();
         var previous=data.get(StormStage.FACTORY,StormStage.FILE);
@@ -222,7 +265,17 @@ public final class StormShotMotionTests {
         try {
             if (trial==null) setup();
             data.set(StormStage.FILE,trial);
+            long age=level.getGameTime()-launched;
+            if (pull && age==72) crossing=pig(Vec3.atCenterOf(MID.west(8)).add(0,-.45,0));
             StormStage.update(level);
+            if (pull) {
+                if (pullStep(age)) h.succeed();
+                else {
+                    h.runAfterDelay(1,this::step);
+                    pending=true;
+                }
+                return;
+            }
             if (mode==Trial.SECOND && shot.age()==0) {
                 h.assertTrue(shot.tick(level,stage,1) && shot.tick(level,stage,1) && shot.age()==1
                         && shot.position().equals(ORIGIN),"Segment did not advance exactly once");
@@ -254,16 +307,22 @@ public final class StormShotMotionTests {
     }
 
     @GameTest(template="joint",batch="shotMotion",timeoutTicks=150)
-    public static void crossingWithinOneTick(GameTestHelper h) {
+    public static void crossingWithinOneTick(GameTestHelper h) { run(h,false); }
+
+    @GameTest(template="joint",batch="shotDraft",timeoutTicks=220)
+    public static void pulledSubjectLeavesSpan(GameTestHelper h) { run(h,true); }
+
+    private static void run(GameTestHelper h,boolean pull) {
         h.assertTrue(h.getLevel().getServer() instanceof GameTestServer,"GameTest only");
         var test=new StormShotMotionTests();
+        test.pull=pull;
         test.h=h;
         test.level=h.getLevel();
         var home=new ChunkPos(MID);
-        for (int x=-2;x<=2;x++) for (int z=-3;z<=2;z++) {
+        for (int x=-2;x<=2;x++) for (int z=pull?-7:-3;z<=2;z++) {
             var chunk=new ChunkPos(home.x+x,home.z+z);
             if (test.level.setChunkForced(chunk.x,chunk.z,true)) test.tickets.add(chunk);
         }
-        h.runAfterDelay(30,test::step);
+        h.runAfterDelay(35,test::step);
     }
 }
