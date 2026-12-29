@@ -71,12 +71,13 @@ final class StormBarrier {
             t=Math.min(t,fraction(rig.projected().bounds,a,b,radius+EPS));
         var spaces=SubLevelContainer.getContainer(world);
         if (spaces.getLoadedCount()>512) return 0;
+        StormPlotTrace trace=null;
         for (var body:spaces.getAllSubLevels()) {
             // Cached world bounds can lag a freshly assembled or translated plot.
             var pose=body.logicalPose();
             var bounds=body.getPlot().getBoundingBox();
             var plot=new AABB(bounds.minX(),bounds.minY(),bounds.minZ(),
-                    bounds.maxX()+1.,bounds.maxY()+1.,bounds.maxZ()+1.);
+                    bounds.maxX()+1.,bounds.maxY()+1.,bounds.maxZ()+1.).inflate(StormPlotTrace.PAD+1);
             // World and plot axes are both separating axes. A rotated local
             // enclosure alone can swallow a perfectly clear parallel lane.
             double before=0;
@@ -86,13 +87,18 @@ final class StormBarrier {
             }
             var start=pose.transformPositionInverse(a);
             var end=pose.transformPositionInverse(b);
+            double rx=0,ry=0,rz=0;
             if (radius>0) {
                 // The projectile is a world-axis-aligned cube. Rotate its complete
                 // cross section to plot space and keep a conservative enclosure.
                 var box=new BoundingBox3d(new AABB(a,a).inflate(radius)).transformInverse(pose).toMojang();
-                plot=plot.inflate(box.getXsize()*.5,box.getYsize()*.5,box.getZsize()*.5);
+                rx=box.getXsize()*.5; ry=box.getYsize()*.5; rz=box.getZsize()*.5;
+                plot=plot.inflate(rx,ry,rz);
             }
-            t=Math.min(t,Math.max(before,fraction(plot,start,end,EPS)));
+            double veto=Math.max(before,fraction(plot,start,end,EPS));
+            if (veto>1 || veto>=t) continue;
+            if (trace==null) trace=new StormPlotTrace(spaces,a,b,radius);
+            t=Math.min(t,trace.first(body,start,end,rx,ry,rz,veto));
         }
         return t;
     }

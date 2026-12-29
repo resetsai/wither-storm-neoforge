@@ -40,6 +40,7 @@ public final class StormBarrierDraftTests {
     private ServerPlayer op;
     private Pig exposed,covered;
     private Runnable remove;
+    private boolean framed;
     private long start;
 
     private Pig pig(int x) {
@@ -58,6 +59,16 @@ public final class StormBarrierDraftTests {
             var b=p.offset(x,y,0);
             h.assertTrue(level.isEmptyBlock(b),"Draft lane occupied");
             cells.add(b);
+        }
+        if (framed) {
+            // Extend this very plot around the aperture and the other animal.
+            // Only the original nine cells are on a real line of sight.
+            for (int x=-20;x<=4;x++) for (int y=-4;y<=4;y++) {
+                if (Math.abs(x+8)!=12 && Math.abs(y)!=4 && !(x==0 && y>=2)) continue;
+                var b=p.offset(x,y,0);
+                h.assertTrue(level.isEmptyBlock(b),"Frame lane occupied");
+                cells.add(b);
+            }
         }
         try {
             for (var b:cells) level.setBlockAndUpdate(b,Blocks.STONE.defaultBlockState());
@@ -121,14 +132,14 @@ public final class StormBarrierDraftTests {
             if (age>=72) {
                 if (remove==null) {
                     h.assertTrue(covered.getDeltaMovement().z<-.02,"No traction after wall removal");
-                    LogUtils.getLogger().info("STORM_COVER_FORCE age={} released={}",age,covered.getDeltaMovement());
+                    LogUtils.getLogger().info("STORM_COVER_FORCE frame={} age={} released={}",framed,age,covered.getDeltaMovement());
                     h.succeed();
                     return;
                 }
                 h.assertTrue(covered.getDeltaMovement().lengthSqr()<1e-10,"Unexpected motion behind a side wall at "+age+" "+covered.getDeltaMovement()+" open="+exposed.getDeltaMovement());
                 if (exposed.getDeltaMovement().z<-.02) {
-                    LogUtils.getLogger().info("STORM_COVER_FORCE age={} clear={} covered={}",
-                            age,exposed.getDeltaMovement(),covered.getDeltaMovement());
+                    LogUtils.getLogger().info("STORM_COVER_FORCE frame={} age={} clear={} covered={}",
+                            framed,age,exposed.getDeltaMovement(),covered.getDeltaMovement());
                     remove.run();
                     remove=null;
                 }
@@ -145,11 +156,17 @@ public final class StormBarrierDraftTests {
     }
 
     @GameTest(template="joint",batch="barrierForce",timeoutTicks=220)
-    public static void draftBehindPlot(GameTestHelper h) {
+    public static void draftBehindPlot(GameTestHelper h) { start(h,false); }
+
+    @GameTest(template="joint",batch="barrierAperture",timeoutTicks=220)
+    public static void draftThroughOpening(GameTestHelper h) { start(h,true); }
+
+    private static void start(GameTestHelper h,boolean framed) {
         h.assertTrue(h.getLevel().getServer() instanceof GameTestServer,"Disposable GameTest only");
         var test=new StormBarrierDraftTests();
         test.level=h.getLevel();
         test.h=h;
+        test.framed=framed;
         var home=new ChunkPos(MID);
         for (int x=-2;x<=3;x++) for (int z=-7;z<=1;z++) {
             var pos=new ChunkPos(home.x+x,home.z+z);
