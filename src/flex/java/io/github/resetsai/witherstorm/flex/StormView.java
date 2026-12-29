@@ -42,7 +42,7 @@ public final class StormView {
     private static CompletableFuture<Bake> baking;
     private static Mesh mesh;
     private static long received;
-    private static boolean failed;
+    private static boolean failed,tileFailed;
     private static int frames;
     private static Boolean lastStock;
     private static StormPacket sampled;
@@ -87,6 +87,12 @@ public final class StormView {
     }
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
+        tileFailed=false;
+        // Pack-local textures must reload even when the authored shader fails.
+        if (mesh!=null) mesh.atlas=false;
+        StormScarView.reload();
+        StormWindowView.reload();
+        StormTiles.invalidate();
         StormExactRenderer.invalidate();
         StormShotView.clear();
         StormPipeline.reload();
@@ -97,12 +103,7 @@ public final class StormView {
         var key=ResourceLocation.fromNamespaceAndPath("witherstorm","storm_body");
         try {
             // Always register when a pack is active. It may be toggled off before the next reload.
-            event.registerShader(new ShaderInstance(event.getResourceProvider(),key,FORMAT),instance->{
-                shader=instance;
-                if (mesh!=null) mesh.atlas=false;
-                StormScarView.reload();
-                StormWindowView.reload();
-            });
+            event.registerShader(new ShaderInstance(event.getResourceProvider(),key,FORMAT),instance->shader=instance);
         } catch (IOException | RuntimeException error) {
             StormPipeline.fallback(error);
         }
@@ -254,7 +255,7 @@ public final class StormView {
             boolean dual=net.neoforged.fml.ModList.get().isLoaded("iris");
             boolean stock=stock();
             authored=dual || !stock;
-            compat=dual || stock ? new StormBodyCompat(rig):null;
+            compat=dual || stock ? new StormBodyCompat(rig,"EXACT".equals(System.getProperty("witherstorm.detail"))):null;
             try {
                 var partition=new SurfacePages(rig,this);
                 draw.accept(partition);
@@ -362,7 +363,26 @@ public final class StormView {
         }
         void draw(Minecraft mc,RenderLevelStageEvent event,StormPacket state,StormFrame view) {
             boolean stock=stock();
-            if (!stock && !atlas) sprites(mc);
+            boolean tile=!tileFailed && stock && "EXACT".equals(System.getProperty("witherstorm.detail"))
+                    && state.divisor()==1 && !Boolean.getBoolean("witherstorm.noExactTiles")
+                    && StormPipeline.receiving() && net.minecraft.client.renderer.GameRenderer.getRendertypeEntityCutoutNoCullShader()!=null;
+            if (tile) {
+                try {
+                    draw(mc,event,state,view,true,true);
+                    return;
+                } catch (RuntimeException error) {
+                    tileFailed=true;
+                    if (exact!=null) exact.dropTiles();
+                    if (compat!=null) compat.dropTiles();
+                    LogUtils.getLogger().warn("Native atlas unavailable, retaining exact faces until reload",error);
+                }
+            }
+            draw(mc,event,state,view,stock,false);
+        }
+
+        private void draw(Minecraft mc,RenderLevelStageEvent event,StormPacket state,StormFrame view,
+                          boolean stock,boolean tile) {
+            if ((!stock || tile) && !atlas) sprites(mc);
             var camera=event.getCamera().getPosition();
             var pos=state.origin();
             var d=view.offset();
@@ -385,11 +405,12 @@ public final class StormView {
                         RenderSystem.enableCull();
                         RenderSystem.disableBlend();
                     }
-                    exact.draw(view,clip,matrix,projection,net.minecraft.client.renderer.GameRenderer.getPositionColorShader(),true,controls);
+                    exact.draw(view,clip,matrix,projection,net.minecraft.client.renderer.GameRenderer.getPositionColorShader(),true,controls,
+                            viewer,tile?sprites:null);
                     return;
                 }
                 compat.draw(pages,view,viewer,clip,matrix,new Matrix4f(projection),controls,
-                        scars!=null && state.divisor()==1 && StormScarView.unedited());
+                        scars!=null && state.divisor()==1 && StormScarView.unedited(),tile && scars==null?sprites:null);
                 return;
             }
             shader.safeGetUniform("Sprites").set(sprites);
@@ -407,7 +428,7 @@ public final class StormView {
                 RenderSystem.disableBlend();
                 RenderSystem.setShaderTexture(0,TextureAtlas.LOCATION_BLOCKS);
                 if (exact!=null) {
-                    exact.draw(view,clip,matrix,projection,shader,false,controls);
+                    exact.draw(view,clip,matrix,projection,shader,false,controls,viewer,null);
                     return;
                 }
                 int family=-1;

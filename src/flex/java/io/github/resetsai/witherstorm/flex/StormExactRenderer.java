@@ -39,6 +39,9 @@ final class StormExactRenderer implements AutoCloseable {
     private int pass,draws,pages,faces,hot;
     private long mainCount;
     private int priorPass=-1;
+    private StormTiles tiles;
+    private final java.util.ArrayList<StormExactData.Batch> nearBatches=new java.util.ArrayList<>();
+    private final java.util.ArrayList<StormExactData.Span> nearPages=new java.util.ArrayList<>();
 
     private static final class Slot {
         int buffer,version;
@@ -234,9 +237,11 @@ final class StormExactRenderer implements AutoCloseable {
 
 
     void draw(StormFrame frame,Matrix4f clip,Matrix4f model,Matrix4f projection,
-              ShaderInstance shader,boolean stock,float[] controls) {
+              ShaderInstance shader,boolean stock,float[] controls,org.joml.Vector3dc viewer,float[] atlas) {
         if (shader==null) return;
         long started=System.nanoTime();
+        nearPages.clear();
+        nearBatches.clear();
         serial++;
         pass=stock ? StormPipeline.shadowCasting()?2:1 : 0;
         var applied=pass==1?new Matrix4f():model;
@@ -257,10 +262,15 @@ final class StormExactRenderer implements AutoCloseable {
                         var span=batch.spans[q];
                         if (span.end==span.first) continue;
                         if (span.visible(frame,clip)) {
-                            if (start<0) start=span.first;
-                            end=span.end;
                             pages++;
-                            continue;
+                            if (pass==1 && atlas!=null && span.opaque && StormAtlas.near(span.distance2(frame,viewer))) {
+                                nearBatches.add(batch);
+                                nearPages.add(span);
+                            } else {
+                                if (start<0) start=span.first;
+                                end=span.end;
+                                continue;
+                            }
                         }
                     }
                     if (start<0) continue;
@@ -308,6 +318,26 @@ final class StormExactRenderer implements AutoCloseable {
             glBindBuffer(GL_ARRAY_BUFFER,array);
             glUseProgram(previous);
         }
+        long tilesBytes=0;
+        int considered=0,visible=0,tints=0;
+        if (!nearPages.isEmpty()) {
+            if (tiles==null) tiles=new StormTiles(data.rig);
+            tiles.begin(atlas,model,projection);
+            int last=-1;
+            for (int i=0;i<nearPages.size();i++) {
+                var batch=nearBatches.get(i);
+                if (batch.family!=last) frame.palette(last=batch.family,controls);
+                tiles.exact(batch,nearPages.get(i),controls);
+            }
+            tiles.flush();
+            tilesBytes=tiles.bytes;
+            uploaded+=tilesBytes;
+            considered=tiles.considered;
+            visible=tiles.submitted;
+            tints=tiles.tints;
+            faces+=visible+tints;
+            draws+=tiles.draws;
+        }
         if (pass==2) {
             StormShadow.submitted+=faces;
             StormShadow.draws+=draws;
@@ -317,12 +347,19 @@ final class StormExactRenderer implements AutoCloseable {
             mainCount++;
         }
         if (serial<=4 || pass!=2 && (priorPass!=pass || mainCount%240==0) || Boolean.getBoolean("witherstorm.exactTrace"))
-            LogUtils.getLogger().info("STORM_EXACT_DRAW pass={} compute={} pages={}/{} faces={} draws={} resident={} upload={} cpuUs={}",
-                    pass,gpu!=null,pages,data.pages,faces,draws,resident,uploaded,(System.nanoTime()-started)/1000);
+            LogUtils.getLogger().info("STORM_EXACT_DRAW pass={} compute={} pages={}/{} faces={} draws={} resident={} upload={} cpuUs={} tiles={} considered={} visible={} tints={} tileBytes={}",
+                    pass,gpu!=null,pages,data.pages,faces,draws,resident,uploaded,(System.nanoTime()-started)/1000,
+                    nearPages.size(),considered,visible,tints,tilesBytes);
         if (pass!=2) priorPass=pass;
     }
 
+    void dropTiles() {
+        if (tiles!=null) tiles.close();
+        tiles=null;
+    }
+
     void reload() {
+        dropTiles();
         verified.clear();
         if (gpu!=null) gpu.close();
         gpu=null;

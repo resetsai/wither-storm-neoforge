@@ -2,10 +2,16 @@ package io.github.resetsai.witherstorm.flex;
 
 import io.github.resetsai.witherstorm.flex.motion.StormDesign;
 import io.github.resetsai.witherstorm.flex.motion.StormRig;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import io.github.resetsai.witherstorm.flex.motion.StormRig.Skin;
 import io.github.resetsai.witherstorm.flex.skin.ExactQuadSink;
 import java.nio.file.Path;
 import java.util.Arrays;
+import org.joml.Matrix4f;
+import org.joml.Vector3d;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 /** Compare the input to the production GPU decoder against the audited unit-grid
  * pages, including every float blend weight. Does not require Minecraft or GL. */
@@ -112,8 +118,185 @@ public final class ExactStreamAudit implements ExactQuadSink {
                 data.pages,data.batches.size(),area,windows,segments,corners,data.bytes,removed);
     }
 
+
+    private static void atlas() {
+        int directions=0;
+        // Native cube orientation. U points to camera-right on vertical faces.
+        // V points down, except for cap faces where it follows the +/-Z axis.
+        for (int axis=0;axis<3;axis++) for (int side=0;side<2;side++) {
+            int mask=0;
+            for (int j=0;j<4;j++) {
+                int u=(axis+2-side)%3;
+                int[] p=new int[3];
+                p[axis]=side;
+                p[u]=j==1 || j==2?1:0;
+                p[3-axis-u]=j>=2?1:0;
+                int right=axis==0 ? side==0?p[2]:1-p[2] : axis==2 && side==0?1-p[0]:p[0];
+                int down=axis!=1 ? 1-p[1] : side==1?p[2]:1-p[2];
+                int uv=StormAtlas.uvBits(axis,side,j);
+                if (uv!=(right|down<<1)) throw new AssertionError("Unexpected tile UV");
+                mask|=1<<uv;
+            }
+            // Vary the baked stride and corner order. Two faces may use different
+            // sprites or rotations even when they belong to the same vanilla state.
+            for (int step:new int[]{6,8,12}) for (int phase=0;phase<4;phase++) {
+                int[] raw=new int[step*4];
+                float[] packed=new float[16];
+                for (int j=0;j<4;j++) {
+                    int i=step*((j+phase)&3),u=(axis+2-side)%3;
+                    raw[i+axis]=Float.floatToIntBits(side);
+                    raw[i+u]=Float.floatToIntBits(j==1 || j==2?1:0);
+                    raw[i+3-axis-u]=Float.floatToIntBits(j>=2?1:0);
+                    raw[i+4]=Float.floatToIntBits(j*.25f);
+                    raw[i+5]=Float.floatToIntBits(1-j*.25f);
+                }
+                if (!StormAtlas.orient(axis,side,raw,packed,8))
+                    throw new AssertionError("Rejected baked cube");
+                for (int j=0;j<4;j++) if (packed[8+j*2]!=j*.25f || packed[9+j*2]!=1-j*.25f)
+                    throw new AssertionError("Wrong baked UV order");
+                System.arraycopy(raw,step,raw,0,step);
+                if (StormAtlas.orient(axis,side,raw,packed,8))
+                    throw new AssertionError("Duplicated vertex accepted");
+                raw[axis]=Float.floatToIntBits(.5f);
+                if (StormAtlas.orient(axis,side,raw,packed,8))
+                    throw new AssertionError("Non-cube face accepted");
+            }
+            if (mask!=15) throw new AssertionError("Missing tile corner");
+            directions++;
+        }
+        for (int state=0;state<=28;state++) {
+            if (StormAtlas.material(state)!=(state>0 && state<28 && (state<14 || state>16)))
+                throw new AssertionError("Unexpected eye or unsupported palette slot");
+        }
+        var samples=new float[]{.12f,.15f,.13f,.16f};
+        for (int k=0;k<2;k++) {
+            float first=StormAtlas.coord(samples,k,false),last=StormAtlas.coord(samples,k,true);
+            if (!(samples[k]<first && first<last && last<samples[k+2]))
+                throw new AssertionError("Tile escaped the sprite");
+        }
+        int old=0;
+        for (int j=0;j<=5000;j++) {
+            float d=j*.01f;
+            int f=StormAtlas.fade(d);
+            if (f<old || f>old+1 || (d<=13 && f!=0) || (d>=30 && f!=255))
+                throw new AssertionError("Discontinuous tile shading at "+d);
+            old=f;
+        }
+        int checked=0;
+        var random=new java.util.Random(152449);
+        for (int i=0;i<50_000;i++) {
+            float[] x=new float[4],y=new float[4],w=new float[4];
+            int common=31;
+            for (int j=0;j<4;j++) {
+                w[j]=random.nextFloat(-1024,1024);
+                x[j]=random.nextFloat(-2048,2048);
+                y[j]=random.nextFloat(-2048,2048);
+                common&=StormAtlas.outside(x[j],y[j],w[j]);
+            }
+            if (common==0) continue;
+            checked++;
+            // Convexity test in homogeneous space, including quads crossing W=0.
+            for (int t=0;t<=16;t++) for (int q=0;q<=16;q++) {
+                float a=t/16f,b=q/16f;
+                float[] weight={(1-a)*(1-b),a*(1-b),a*b,(1-a)*b};
+                float X=0,Y=0,W=0;
+                for (int j=0;j<4;j++) {
+                    X+=x[j]*weight[j];
+                    Y+=y[j]*weight[j];
+                    W+=w[j]*weight[j];
+                }
+                if (Math.abs(X)<=W && Math.abs(Y)<=W)
+                    throw new AssertionError("Rejected visible tile");
+            }
+        }
+        if (checked<2000 || StormAtlas.outside(Float.NaN,0,1)!=0)
+            throw new AssertionError("Bad clip guard");
+        System.out.printf("EXACT_TILE directions=%d uvCorners=24 bakedCases=72 fadeSamples=5001 rejected=%d%n",directions,checked);
+    }
+
+    // Audit the same unit rectangles, using an independent, strictly smaller
+    // camera clip. Any rejected face must be entirely outside a single plane.
+    private static void camera(StormExactData data,String label,float fov,Vector3d eye,Vector3d target) {
+        camera(data,label,fov,eye,target,data.rest);
+    }
+
+    private static void animated(StormExactData data,String label,int owner,StormFrame frame,Vector3d target) {
+        var eye=new Vector3d(target).add(2.3,3.7,3.0);
+        frame.deform(data.rig.bind(owner,eye.x,eye.y,eye.z),eye);
+        frame.deform(data.rig.bind(owner,target.x,target.y,target.z),target);
+        camera(data,label,57,eye,target,frame);
+    }
+
+    private static void camera(StormExactData data,String label,float fov,Vector3d eye,Vector3d target,StormFrame frame) {
+        var controls=new float[StormRig.CAPACITY*16];
+        var ref=new Vector3d();
+        double error=0;
+        var look=new Matrix4f().lookAt((float)eye.x,(float)eye.y,(float)eye.z,(float)target.x,(float)target.y,(float)target.z,0,1,0);
+        var p=new Matrix4f().setPerspective((float)Math.toRadians(fov),16f/9,.05f,256);
+        var clip=new Matrix4f(p).mul(look);
+        var v=new Vector4f();
+        var q=new Vector3f();
+        int pages=0,rects=0,units=0,draw=0,nativeFaces=0,mixed=0;
+        for (var batch:data.batches) for (var span:batch.spans) {
+            if (!span.opaque || !StormAtlas.near(span.distance2(frame,eye)) || !span.visible(frame,clip)) continue;
+            pages++;
+            frame.palette(batch.family,controls);
+            var w=batch.words;
+            for (int k=7*span.first;k<7*span.end;k+=7) {
+                int x=(w[k]&8191)-4096,y=(w[k]>>>13&8191)-4096,z=(w[k+1]&8191)-4096;
+                int axis=w[k+1]>>>25&3,side=w[k+1]>>>27&1,u=(axis+2-side)%3;
+                int width=1+(w[k+1]>>>13&63),height=1+(w[k+1]>>>19&63);
+                if (!StormAtlas.material(w[k]>>>26)) throw new AssertionError("Eye in ordinary material span");
+                if (width*height>1) for (int j=1;j<4;j++) {
+                    if ((w[k+2]>>>(8+j*6)&63)!=(w[k+2]>>>8&63) || w[k+3]!=w[k+3+j] ||
+                            (w[k+2]>>>(2*j)&3)!=(w[k+2]&3)) throw new AssertionError("Unsafe split");
+                }
+                rects++;
+                for (int dv=0;dv<height;dv++) for (int du=0;du<width;du++) {
+                    units++;
+                    int raw=31,relaxed=31,min=255,max=0;
+                    for (int j=0;j<4;j++) {
+                        int a=du+(j==1 || j==2?1:0),b=dv+(j>=2?1:0);
+                        q.set(x+(axis==0?side:u==0?a:b),y+(axis==1?side:u==1?a:b),z+(axis==2?side:u==2?a:b));
+                        if (batch.owner>=2) {
+                            var skin=new Skin(batch.family,(w[k+2]>>>(8+6*j))&63,Float.intBitsToFloat(w[k+3+j]));
+                            frame.deform(skin,ref.set(q));
+                            StormStockSkin.deform(controls,16*skin.first(),(float)skin.mix(),q);
+                            error=Math.max(error,ref.distance(q.x,q.y,q.z));
+                        }
+                        int blend=StormAtlas.fade((float)eye.distance(q.x,q.y,q.z));
+                        min=Math.min(min,blend);
+                        max=Math.max(max,blend);
+                        clip.transform(v.set(q,1));
+                        raw&=(v.x< -v.w?1:0)|(v.x>v.w?2:0)|(v.y< -v.w?4:0)|(v.y>v.w?8:0)|(v.w<0?16:0);
+                        p.transform(v.set(look.transformPosition(q),1));
+                        relaxed&=StormAtlas.outside(v.x,v.y,v.w);
+                    }
+                    if (relaxed!=0 && (raw&relaxed)==0) throw new AssertionError("Rejected visible unit tile");
+                    if (relaxed!=0) continue;
+                    draw++;
+                    if (min<255) nativeFaces++;
+                    if (min<255 && max>0) mixed++;
+                }
+            }
+        }
+        if (pages==0 || draw==0 || nativeFaces==0 || draw==units) throw new AssertionError("Missing material coverage");
+        if (!(error<.002)) throw new AssertionError("Off-axis tile vertex "+label+" error="+error);
+        System.out.printf("EXACT_CAM %s pages=%d rects=%d units=%d visible=%d native=%d mixed=%d peak=%.7f%n",
+                label,pages,rects,units,draw,nativeFaces,mixed,error);
+    }
+
     public static void main(String[] args) throws Exception {
+        atlas();
         var data=new StormExactData(new StormRig(StormDesign.from(Path.of(args[0]))));
         new ExactStreamAudit().run(data);
+        camera(data,"near",57,new Vector3d(-946.2,-329.9,248.5),new Vector3d(-948.5,-333.6,245.5));
+        camera(data,"side",43,new Vector3d(-946.45,-330.84,242.65),new Vector3d(-948.5,-332.48,245.5));
+        camera(data,"transition",46,new Vector3d(-946.2,-309,248.5),new Vector3d(-948.5,-333,245.5));
+        camera(data,"molar",64,new Vector3d(2,-575,996),new Vector3d(45,-600,958));
+        var bite=new StormScore.Cue(StormScore.Beat.BITE,834,1,6,9,2,824);
+        var sweep=new StormScore.Cue(StormScore.Beat.SWEEP,443,2,6,9,2,430);
+        animated(data,"bite",13,data.rig.frame(StormScore.sample(889,bite)),new Vector3d(2,-578,996));
+        animated(data,"sweep",2,data.rig.frame(StormScore.sample(495,sweep)),new Vector3d(-948.5,-333.6,245.5));
     }
 }

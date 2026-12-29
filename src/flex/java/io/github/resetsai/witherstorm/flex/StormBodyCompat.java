@@ -19,7 +19,7 @@ import org.joml.Vector3d;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Pack-active path. Keep the same authored faces and skin but only submit stock position/color. */
+/** Pack-active path. Use stock position/colour, and the native block atlas near a real aperture. */
 final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
     private final StormRig rig;
     private final Page[] cache=new Page[SurfacePages.COUNT];
@@ -40,7 +40,10 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
     }
 
 
-    StormBodyCompat(StormRig rig) { this.rig=rig; }
+    private final boolean patch;
+    private StormTiles tiles;
+    StormBodyCompat(StormRig rig) { this(rig,false); }
+    StormBodyCompat(StormRig rig,boolean patch) { this.rig=rig; this.patch=patch; }
 
     private static final class Page {
         int size, rigid=-2;
@@ -63,6 +66,17 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         BitSet hidden,glass;
         int x0=32767,y0=32767,z0=32767,x1=-32768,y1=-32768,z1=-32768;
         int[] words=new int[256];
+        int[] attrs;
+
+        boolean near(Vector3dc viewer,float[] controls,Vector3f point) {
+            for (int i=0;i<size;i+=4) {
+                int xy=words[i],zw=words[i+1],slot=zw>>>16&255;
+                point.set((short)xy,(short)(xy>>>16),(short)zw);
+                if (slot!=255) StormStockSkin.deform(controls,16*slot,Float.intBitsToFloat(words[i+2]),point);
+                if (StormAtlas.near(viewer.distanceSquared(point.x,point.y,point.z))) return true;
+            }
+            return false;
+        }
 
         void add(int x,int y,int z,int first,float mix,int rgb,boolean eye) {
             int frame=first==255?255:mix==1?first:-1;
@@ -131,6 +145,11 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
             page.glass.set(page.size/16);
         }
         page.add(x,y,z,owner<2?255:skin.first(),(float)skin.mix(),rgb,eye);
+        if (patch) {
+            if (page.attrs==null) page.attrs=new int[page.words.length/4];
+            if (page.attrs.length<page.size/4) page.attrs=Arrays.copyOf(page.attrs,page.words.length/4);
+            page.attrs[page.size/4-1]=state|(axis<<5)|((sign>0?1:0)<<7)|(ao<<8);
+        }
     }
 
     static int color(StormRig rig,int state,int axis,int sign,int ao) {
@@ -195,7 +214,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
     }
 
     void draw(SurfacePages.Page[] pages,StormFrame frame,Vector3dc viewer,Matrix4f clip,
-              Matrix4f model,Matrix4f projection,float[] controls,boolean refine) {
+              Matrix4f model,Matrix4f projection,float[] controls,boolean refine,float[] atlas) {
         var shader=GameRenderer.getPositionColorShader();
         if (shader==null) return;
         if (stream==null) {
@@ -231,6 +250,16 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 var pose=frame.action();
                 int hot=pose!=null && family>=10 && family<16?(int)(pose.head((family-10)/2).charge()*255):0;
                 if (family>=10 && family<16 && StormLightView.eyeDark((family-10)/2)) hot=-1;
+                if (!shadow && atlas!=null && page.attrs!=null && !page.eyes && page.hidden==null
+                        && page.near(viewer,controls,point)) {
+                    if (tiles==null) tiles=new StormTiles(rig);
+                    tiles.begin(atlas,model,projection);
+                    tiles.patch(page.words,page.attrs,page.size,controls);
+                    tiles.flush();
+                    stats.uploaded+=tiles.submitted;
+                    submitted+=tiles.submitted;
+                    continue;
+                }
                 if ((!shadow || page.glass==null) && page.cached(frame,family,hot,model,projection,scratch,shader)) {
                     submitted+=page.size/16;
                     reused+=page.size/16;
@@ -341,6 +370,11 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         if (fast) stats.bulk+=page.animatedFaces;
     }
 
+    void dropTiles() {
+        if (tiles!=null) tiles.close();
+        tiles=null;
+    }
+
     @Override public void close() {
         int count=0,remaining=0;
         for (var page:cache) if (page!=null && page.baked!=null) {
@@ -364,6 +398,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
             count++;
             if (!stream.isInvalid()) remaining++;
         }
+        dropTiles();
         if (scratch!=null) scratch.close();
         LogUtils.getLogger().debug("STORM_MESH_CLOSED stock=true vbos={} remaining={}",count,remaining);
     }

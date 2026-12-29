@@ -119,6 +119,7 @@ final class StormExactData {
             }
             if (w<1 || w>64 || h<1 || h>64 || x< -4096 || x>=4096 || y< -4096 || y>=4096 || z< -4096 || z>=4096 || state>=32)
                 throw new IllegalArgumentException("Unrepresentable exact surface");
+            if (!StormAtlas.material(state)) active.opaque=false;
             int s=count++*WORDS;
             if (s==words.length) words=Arrays.copyOf(words,words.length+Math.max(WORDS*256,WORDS*(count/3)));
             words[s]=(x+4096)|((y+4096)<<13)|(state<<26);
@@ -147,6 +148,7 @@ final class StormExactData {
         final StormSpanBounds tight;
         final int first,family;
         int end;
+        boolean opaque=true;
         Span(Bounds bounds,int family,int first,StormFrame rest) {
             tight=family==0?null:new StormSpanBounds(bounds,family,rest);
             this.bounds=bounds;
@@ -155,6 +157,20 @@ final class StormExactData {
             reach=family==0?null:new SurfacePages.Reach();
         }
 
+        double distance2(StormFrame frame,org.joml.Vector3dc viewer) {
+            double dx,dy,dz;
+            if (tight==null) {
+                dx=Math.max(bounds.x0()-viewer.x(),viewer.x()-bounds.x1());
+                dy=Math.max(bounds.y0()-viewer.y(),viewer.y()-bounds.y1());
+                dz=Math.max(bounds.z0()-viewer.z(),viewer.z()-bounds.z1());
+            } else {
+                if (!tight.update(frame)) return Double.POSITIVE_INFINITY;
+                dx=Math.abs(viewer.x()-tight.x)-tight.u;
+                dy=Math.abs(viewer.y()-tight.y)-tight.v;
+                dz=Math.abs(viewer.z()-tight.z)-tight.w;
+            }
+            return (dx>0?dx*dx:0)+(dy>0?dy*dy:0)+(dz>0?dz*dz:0);
+        }
 
         // X/Y and positive W only. The distant projection split changes Z and
         // the sun and main camera must never share a rejection result.

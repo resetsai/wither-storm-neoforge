@@ -1,0 +1,50 @@
+origin 1000 480 160
+hud off
+fov 57
+/time set 3000
+/forceload add 1000 160
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 110
+/flex storm show 1000 480 160 1
+/flex storm bind
+wait 640
+/gamemode spectator
+wait 18
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 25
+lens -946.2 -329.9 248.5 -948.5 -333.6 245.5
+wait 75
+shot AtlasNear
+fov 43
+lens -946.45 -330.84 242.65 -948.5 -332.48 245.5
+wait 70
+shot AtlasSide
+fov 46
+lens -946.2 -321 248.5 -948.5 -333 245.5
+wait 60
+shot Atlas12
+lens -946.2 -316 248.5 -948.5 -333 245.5
+wait 60
+shot Atlas17
+lens -946.2 -313 248.5 -948.5 -333 245.5
+wait 60
+shot Atlas20
+lens -946.2 -309 248.5 -948.5 -333 245.5
+wait 60
+shot Atlas24
+lens -946.2 -306 248.5 -948.5 -333 245.5
+wait 60
+shot Atlas27
+lens -946.2 -303 248.5 -948.5 -333 245.5
+wait 60
+shot Atlas30
+lens -946.2 -295 248.5 -948.5 -333 245.5
+wait 60
+shot Atlas38
+attach
+/gamemode creative
+wait 15
+/flex storm stop
+/forceload remove 1000 160
+wait 18
+quit
