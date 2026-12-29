@@ -1,0 +1,118 @@
+origin 80 810 160
+hud off
+/difficulty peaceful
+/time set 8300
+cam 0 -532 0 0 -532 1
+wait 55
+/flex storm show 80 810 160 1
+lens 190 -560 1910 0 -430 670
+fov 54
+wait 65
+cam 75 -515 1184 42 -515 1180
+wait 80
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+wait 260
+/fill 110 283 1340 134 307 1355 minecraft:stone keep
+/fill 121 283 1340 123 307 1355 minecraft:granite replace minecraft:stone
+/execute if block 122 295 1340 minecraft:granite run say RANGE_CLIFF_READY
+lens 55 -505 1150 42 -515 1180
+fov 55
+wait 100
+shot RangeFull
+lens 69 -507 1153 42 -515 1183
+wait 28
+shot RangeOblique
+lens 55 -505 1150 42 -515 1180
+wait 22
+shot RangeSolid
+/flex storm fire 1 122 295 1340
+wait 80
+shot RangeCross
+wait 120
+/execute if block 122 295 1340 minecraft:air if block 122 295 1355 minecraft:granite run say RANGE_RIDGE_HIT
+shot RangeBroken
+lens 69 -507 1153 42 -515 1183
+wait 32
+shot RangeRecess
+lens 55 -505 1150 42 -515 1180
+wait 58
+shot RangeLater
+lens 48 -512 1163 42 -515 1183
+fov 55
+wait 26
+shot RangeDepth
+wait 50
+/fill 118 256 1328 126 256 1348 minecraft:dirt keep
+/fill 118 257 1340 126 257 1348 minecraft:stone keep
+/fill 118 258 1340 126 258 1340 minecraft:cobblestone keep
+/fill 118 258 1348 126 258 1348 minecraft:cobblestone keep
+/fill 118 258 1341 118 258 1347 minecraft:cobblestone keep
+/fill 126 258 1341 126 258 1347 minecraft:cobblestone keep
+/fill 118 259 1340 126 260 1340 minecraft:oak_planks keep
+/fill 118 259 1348 126 260 1348 minecraft:oak_planks keep
+/fill 118 259 1341 118 260 1347 minecraft:oak_planks keep
+/fill 126 259 1341 126 260 1347 minecraft:oak_planks keep
+/fill 118 261 1340 126 261 1348 minecraft:oak_planks keep
+/fill 123 258 1348 123 259 1348 minecraft:air replace minecraft:oak_planks
+/fill 123 258 1348 123 258 1348 minecraft:air replace minecraft:cobblestone
+/fill 119 262 1340 125 262 1340 minecraft:oak_planks keep
+/fill 119 262 1348 125 262 1348 minecraft:oak_planks keep
+/fill 119 262 1341 119 262 1347 minecraft:oak_planks keep
+/fill 125 262 1341 125 262 1347 minecraft:oak_planks keep
+/fill 120 263 1340 124 263 1340 minecraft:oak_planks keep
+/fill 120 263 1348 124 263 1348 minecraft:oak_planks keep
+/fill 120 263 1341 120 263 1347 minecraft:oak_planks keep
+/fill 124 263 1341 124 263 1347 minecraft:oak_planks keep
+/fill 121 264 1340 123 264 1340 minecraft:oak_planks keep
+/fill 121 264 1348 123 264 1348 minecraft:oak_planks keep
+/fill 121 264 1341 121 264 1347 minecraft:oak_planks keep
+/fill 123 264 1341 123 264 1347 minecraft:oak_planks keep
+/fill 122 265 1340 122 265 1348 minecraft:oak_planks keep
+lens 55 -538 1155 42 -549 1183
+fov 42
+wait 95
+shot RangePeak
+/flex storm fire 1 122 261 1340
+wait 130
+shot RangeFall
+/execute if block 122 261 1340 minecraft:oak_planks if block 122 256 1328 minecraft:dirt run say RANGE_PLANK_STILL
+/flex storm fire 1 122 265 1340
+wait 140
+shot RangePunched
+/execute if block 122 265 1340 minecraft:air run say RANGE_PEAK_HIT
+lens 65 -540 1172 42 -550 1184
+fov 51
+wait 20
+shot RangeRoofSide
+wait 40
+/fill 110 283 1340 134 307 1355 minecraft:stone keep
+/fill 121 283 1340 123 307 1355 minecraft:granite replace minecraft:stone
+/execute if block 122 295 1340 minecraft:granite run say RANGE_REBUILT
+lens 55 -505 1150 42 -515 1180
+fov 55
+wait 180
+shot RangeFresh
+lens 69 -507 1153 42 -515 1183
+wait 30
+shot RangeFace
+lens 55 -505 1150 42 -515 1180
+wait 35
+shot RangePristine
+/flex storm fire 1 122 295 1340
+wait 150
+shot RangeWound
+lens 69 -507 1153 42 -515 1183
+wait 48
+shot RangeShape
+lens 55 -505 1150 42 -515 1180
+wait 64
+shot RangeReveal
+lens 48 -512 1163 42 -515 1183
+wait 22
+shot RangeTunnel
+/flex storm stop
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+wait 20
+quit

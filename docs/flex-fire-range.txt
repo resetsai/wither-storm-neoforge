@@ -1,0 +1,52 @@
+origin 80 810 160
+hud off
+/difficulty peaceful
+/time set 8300
+cam 0 -532 0 0 -532 1
+wait 55
+/flex storm show 80 810 160 1
+lens 190 -560 1910 0 -430 670
+fov 54
+wait 65
+cam 70 -536 1107 42 -540 1180
+wait 64
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+wait 440
+/fill 118 268 1328 126 268 1348 minecraft:dirt keep
+/fill 118 269 1340 126 269 1348 minecraft:stone keep
+/fill 118 270 1340 126 270 1340 minecraft:cobblestone keep
+/fill 118 270 1348 126 270 1348 minecraft:cobblestone keep
+/fill 118 270 1341 118 270 1347 minecraft:cobblestone keep
+/fill 126 270 1341 126 270 1347 minecraft:cobblestone keep
+/fill 118 271 1340 126 272 1340 minecraft:oak_planks keep
+/fill 118 271 1348 126 272 1348 minecraft:oak_planks keep
+/fill 118 271 1341 118 272 1347 minecraft:oak_planks keep
+/fill 126 271 1341 126 272 1347 minecraft:oak_planks keep
+/fill 118 273 1340 126 273 1348 minecraft:oak_planks keep
+/fill 123 270 1348 123 271 1348 minecraft:air replace minecraft:oak_planks
+/fill 123 270 1348 123 270 1348 minecraft:air replace minecraft:cobblestone
+/execute if block 122 270 1340 minecraft:cobblestone run say RANGE_READY
+lens 52 -531 1161 42 -540 1183
+fov 44
+wait 100
+shot RangeGrade
+/flex storm fire 1 122 270 1340
+wait 120
+/execute if block 122 270 1340 minecraft:cobblestone if block 122 268 1328 minecraft:dirt run say RANGE_BLOCKED
+shot RangeBank
+/fill 118 268 1328 126 268 1339 minecraft:air replace minecraft:dirt
+wait 40
+shot RangeHouse
+/flex storm fire 1 122 270 1340
+wait 80
+shot RangeFlight
+wait 75
+/execute if block 122 270 1340 minecraft:air run say RANGE_HOME
+shot RangeHomeGone
+wait 18
+/flex storm stop
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+wait 20
+quit
