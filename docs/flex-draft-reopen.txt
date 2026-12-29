@@ -1,0 +1,14 @@
+origin 80 660 160
+hud off
+draftAudit true
+/tick unfreeze
+wait 46
+/flex storm status
+realwait 165
+/flex storm status
+draftAudit false
+/kill @e[tag=saved]
+/forceload remove 32 1168 111 1295
+/flex storm stop
+wait 22
+quit

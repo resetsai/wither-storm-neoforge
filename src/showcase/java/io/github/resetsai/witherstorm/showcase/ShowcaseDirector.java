@@ -348,6 +348,8 @@ public final class ShowcaseDirector {
                             player.position(),p.toShortString(),player.level().getBlockState(p),
                             player.containerMenu.getClass().getName(),b);
                 });
+                case "realwait" -> until=mc.level.getGameTime()+Integer.parseInt(args[1]);
+                case "draftAudit" -> System.setProperty("witherstorm.draftAudit",args[1]);
                 case "until" -> until=Long.parseLong(args[1]);
                 case "wait" -> delay = Integer.parseInt(args[1]);
                 case "awaitRig" -> awaitingVolume = 1200;
