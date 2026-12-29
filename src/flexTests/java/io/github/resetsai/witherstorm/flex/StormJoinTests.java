@@ -1104,4 +1104,88 @@ public final class StormJoinTests {
                 advanced,shorter,below,above,movement.length(),overEight.length(),tooFar.length());
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void jointAlreadyUnderfoot(GameTestHelper h) {
+        // Trial 19. Client update 2480, last pair received at 2476.
+        // All four preceding nominal requests used the actual t2478 pair.
+        var rig=StormAssets.load().join();
+        var base=new StormEdits(rig.design().volume());
+        var first=read(base,new BlockPos(-949,-334,241));
+        var second=read(base,new BlockPos(-944,-334,240));
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"FootReread"));
+        var start=new Vec3(49.721688501335834,179.6753815224795,374.22338593676386);
+        var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
+        var old=new StormFloor.History(h.getLevel());
+        var now=new StormFloor.History(h.getLevel());
+        var outgoing=new java.util.ArrayList<StormSupport>();
+        for (int t=2476;t<=2478;t++) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            old.accept(new StormSupport(id,t,2391,origin,frame,first));
+            outgoing.add(old.source);
+            if (t==2478) now.accept(new StormSupport(id,t,2478,origin,frame,second));
+        }
+        var given=now.source;
+        var pair=new StormJoin.Pending(outgoing,given);
+        var startFoot=new Vec3(48.25973601102524,178.49246087211623,372.9612927275505);
+        var before=p.getDimensions(p.getPose()).makeBoundingBox(startFoot.add(Vec3.atLowerCornerOf(shift)));
+        var carry=old.travel(p,old.transitions.getLast().from,before,old.grid);
+        h.assertTrue(carry!=null,"No physical sweep to the joint");
+        var joint=before.move(carry);
+        var foot=new StormFloor.JointFoot(old.source,given,joint,joint,2475);
+        var path=new Vec3[]{
+                new Vec3(49.075001613180206,179.79269254906893,374.208002917682),
+                new Vec3(49.29056390890884,179.75357023736203,374.2131305907093),
+                new Vec3(49.506126205018354,179.7144756005816,374.2182582637366),start};
+        h.assertTrue(old.overlap.test(old.source,old.grid,given,joint)
+                && !old.overlap.test(old.source,old.grid,given,box),"Original joint and later edge must differ");
+        for (int i=0;i<path.length;i++) {
+            var end=p.getDimensions(p.getPose()).makeBoundingBox(path[i].add(Vec3.atLowerCornerOf(shift)));
+            long local=2476+i;
+            h.assertTrue(foot.follow(now,p,local+1,end)==null && foot.follow(now,p,local,end.move(0,.001,0))==null,
+                    "Gap or foreign height on step "+i);
+            foot=foot.follow(now,p,local,end);
+            h.assertTrue(foot!=null,"Failed to validate actual follow-up step "+i);
+        }
+        var raw=new Vec3(.13727008052518386,-.07840000152589255,.0010255345672476324);
+        var move=new SurfaceMotion(now.grid).collide(box,raw,.08,true);
+        var a=new SurfaceMotion(old.grid).support(box,1e-5,1e-5);
+        var b=new SurfaceMotion(now.grid).support(box,1e-5,1e-5);
+        LogUtils.getLogger().info("PATCH_SEAM_CLOCK t=2480 at=2478 first={} second={} overlap={} move={}",
+                a==null?null:a.cell(),b==null?null:b.cell(),foot.confirms(pair,old,now,box,2480),move);
+        h.assertTrue(StormSupport.recheck(pair,given,2480,2476,76_000_000)==pair
+                && foot.confirms(pair,old,now,box,2480) && foot.follow(now,p,2480,box.move(move))!=null,
+                "Lost the active surface right after the joint");
+        var copy=new StormSupport(id,2478,2479,origin,given.frame(),second);
+        var missing=new StormJoin.Pending(java.util.List.of(outgoing.getFirst(),old.source),given);
+        h.assertTrue(StormSupport.recheck(null,given,2480,2476,76_000_000)==null
+                && StormSupport.recheck(pair,copy,2480,2476,76_000_000)==null
+                && StormSupport.recheck(missing,given,2480,2476,76_000_000)==null
+                && StormSupport.recheck(pair,given,2480,2476,150_000_001)==null
+                && StormSupport.recheck(pair,given,2480,2476,-1)==null
+                && StormSupport.recheck(pair,given,2482,2478,76_000_000)==null
+                && StormSupport.recheck(pair,given,2481,2476,76_000_000)==null
+                && StormSupport.recheck(pair,given,2477,2473,76_000_000)==null,
+                "Old, future or unpaired material gave fresh ground");
+        h.assertTrue(foot.follow(now,p,2480,box.move(raw))==null && !foot.confirms(pair,old,now,box.move(0,.001,0),2480)
+                && !foot.confirms(pair,old,now,box.inflate(.01),2480) && !foot.confirms(pair,null,now,box,2480)
+                && !foot.confirms(pair,old,old,box,2480) && !foot.confirms(pair,old,now,box,2481),"No exact joint under this body");
+        var jointGrid=now.grid;
+        for (int t=2479;t<=2480;t++) {
+            now.accept(new StormSupport(id,t,2478,origin,rig.frame(StormScore.sample(t,StormScore.idle())),second));
+        }
+        h.assertTrue(now.matches(p,box,move) && !now.matches(p,box,raw)
+                && !foot.confirms(pair,old,now,box,2480),"Missed normal server collision validation");
+        var onFloor=box.move(move);
+        var lift=now.travel(p,jointGrid,onFloor,now.grid);
+        h.assertTrue(lift!=null && lift.y>0 && now.matches(p,onFloor,lift)
+                && !now.matches(p,onFloor,lift.add(0,.001,0)),"Failed to ride the next two verified poses");
+        var movedFoot=foot.follow(old,p,2480,box);
+        h.assertTrue(movedFoot==null,"Reused poses from the outgoing chart");
+        LogUtils.getLogger().info("PATCH_SEAM_LIFT joint=2478 poses=2 lift={} changedHeight=false",lift);
+        h.succeed();
+    }
 }

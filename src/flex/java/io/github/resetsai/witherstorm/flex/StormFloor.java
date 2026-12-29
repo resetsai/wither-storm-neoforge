@@ -24,6 +24,7 @@ public final class StormFloor {
         final WeakReference<Level> level;
         final LinkedHashMap<Bounds,History> histories=new LinkedHashMap<>(8,.75f,true);
         final Map<ServerPlayer,Endpoint> offers=StormSupport.actorMap();
+        final Map<Entity,JointFoot> rechecks=StormSupport.actorMap();
         final Map<ServerPlayer,Arrival> arrivals=StormSupport.actorMap();
         Patches(Level level) { this.level=new WeakReference<>(level); }
         History forSample(Level level,StormSupport sample) {
@@ -33,7 +34,7 @@ public final class StormFloor {
         }
     }
 
-    private record Contact(AABB body,ContactGrid<?> grid,long tick,boolean grounded,long exactAt) {}
+    private record Contact(AABB body,ContactGrid<?> grid,long tick,boolean grounded,long exactAt,JointFoot joint) {}
 
     /** A history belongs to one level on its own simulation thread. Neither snapshots nor
      * contacts retain entities or the world. In particular a reconnect starts from scratch. */
@@ -103,11 +104,11 @@ public final class StormFloor {
             return false;
         }
 
-        private boolean walked(ServerPlayer p,AABB shifted,SurfaceMotion after,Vec3 walk) {
+        private boolean walked(Entity p,AABB shifted,SurfaceMotion after,Vec3 walk) {
             if (walk.horizontalDistanceSqr()>.25 || Math.abs(walk.y)>.08) return false;
             var replay=after.collide(shifted,new Vec3(walk.x,-.08,walk.z),Math.min(p.maxUpStep(),.08),true);
             if (replay.distanceToSqr(walk)>EPS*EPS) return false;
-            var level=p.serverLevel();
+            var level=p.level();
             var sweep=shifted.expandTowards(walk);
             if (!level.getWorldBorder().isWithinBounds(sweep) || !level.hasChunksAt(
                     BlockPos.containing(sweep.minX,sweep.minY,sweep.minZ),
@@ -188,12 +189,50 @@ public final class StormFloor {
         return grid;
     }
 
+    /** Local footprint on one completed handoff. Preserve the actual joint
+     * box, not the location reached several walking steps later. A new
+     * window can already carry the sole beyond the old one's inner edge. */
+    record JointFoot(StormSupport old,StormSupport next,AABB joint,AABB at,long tick) {
+        JointFoot follow(History current,Entity e,long local,AABB box) {
+            if (tick+1!=local || current==null || current.source!=next || current.grid==null
+                    || Math.abs(box.getXsize()-at.getXsize())>EPS
+                    || Math.abs(box.getYsize()-at.getYsize())>EPS
+                    || Math.abs(box.getZsize()-at.getZsize())>EPS) return null;
+            var motion=new SurfaceMotion(current.grid);
+            var walk=box.getCenter().subtract(at.getCenter());
+            if (!current.walked(e,at,motion,walk) || motion.support(box,EPS,EPS)==null
+                    || motion.intersects(box.deflate(EPS))) return null;
+            return new JointFoot(old,next,joint,box,local);
+        }
+
+        boolean confirms(StormJoin.Pending pair,History prior,History current,AABB box,long local) {
+            return pair!=null && pair.endpoint()==old && pair.arrival()==next && tick==local-1
+                    && prior!=null && prior.source==old && current!=null && current.source==next
+                    && current.grid!=null && box.equals(at)
+                    && prior.overlap.test(old,prior.grid,next,joint);
+        }
+    }
+
+    // The old proof is only useful for one more local collision tick.
+    // Never expose it as a new pose to interactions or to the server.
+    private static History rechecked(Entity e,Patches patches) {
+        if (!e.level().isClientSide || patches==null || patches.level.get()!=e.level()) return null;
+        var foot=patches.rechecks.get(e);
+        if (foot==null || !e.onGround() || e.getDeltaMovement().y>.05 || !physical(e) || !ownsMotion(e)) return null;
+        var pair=StormSupport.recheck(e.level());
+        if (pair==null || pair.arrival()!=foot.next() || foot.tick()+1!=e.level().getGameTime()) return null;
+        var now=patches.histories.get(pair.arrival().cells().grid);
+        if (now==null || now.source!=foot.next() || now.grid==null) return null;
+        if (foot.at().equals(e.getBoundingBox())) return now;
+        return foot.follow(now,e,e.level().getGameTime(),e.getBoundingBox())!=null ? now : null;
+    }
+
     private static History history(Entity e,AABB bounds) {
         var level=e.level();
         if (level.dimension()!=Level.OVERWORLD) return null;
         var sample=StormSupport.at(e);
-        if (sample==null) return null;
         var patches=CURRENT.get();
+        if (sample==null) return rechecked(e,patches);
         if (patches==null || patches.level.get()!=level) CURRENT.set(patches=new Patches(level));
         var h=patches.forSample(level,sample);
         if (bounds!=null && !h.nearby(sample,bounds)) return null;
@@ -517,7 +556,14 @@ public final class StormFloor {
      * so it can intercept them from below. They never inherit a foot carrier. */
     @SubscribeEvent
     public static void after(EntityTickEvent.Post event) {
-        remember(event.getEntity());
+        var e=event.getEntity();
+        var patches=CURRENT.get();
+        try {
+            remember(e);
+        } finally {
+            if (patches!=null && e.level().isClientSide && !patches.rechecks.isEmpty())
+                patches.rechecks.remove(e);
+        }
     }
 
     /** Only a scheduling hint for an already loaded overlapping window. In
@@ -558,7 +604,9 @@ public final class StormFloor {
         if (foot!=null && !motion.intersects(body.deflate(EPS))) {
             long exact=grounded && e.level().isClientSide && Math.abs(foot.point().y-body.minY)<=EPS
                     ? e.level().getGameTime() : Long.MIN_VALUE;
-            h.feet.put(e,new Contact(body,h.grid,h.source.tick(),grounded,exact));
+            var trail=exact==Long.MIN_VALUE || CURRENT.get().rechecks.isEmpty() ? null : CURRENT.get().rechecks.get(e);
+            var joint=trail==null ? null : trail.follow(h,e,exact,body);
+            h.feet.put(e,new Contact(body,h.grid,h.source.tick(),grounded,exact,joint));
             if (grounded && e.level().isClientSide) StormFootPhase.remember(e,h.source);
         }
     }
@@ -573,6 +621,7 @@ public final class StormFloor {
     static void carry(Entity e) {
         var patches=CURRENT.get();
         if (patches==null || patches.level.get()!=e.level()) return;
+        if (e.level().isClientSide && !patches.rechecks.isEmpty()) patches.rechecks.remove(e);
         History h=null;
         Contact previous=null;
         for (var candidate:patches.histories.values()) {
@@ -586,12 +635,28 @@ public final class StormFloor {
         boolean sameBox=box.equals(previous.body());
         boolean held=sameBox && previous.grounded() && h.grid==previous.grid() && e.level().isClientSide;
         var next=held?StormSupport.rider(e.level(),h.source,previous.exactAt()):StormSupport.continuing(e.level(),h.source);
+        if (held && previous.joint()!=null && previous.exactAt()==e.level().getGameTime()-1) {
+            var pair=StormSupport.recheck(e.level());
+            var foot=previous.joint();
+            if (next==foot.next()) {
+                patches.rechecks.put(e,foot);
+            } else if (next==null && pair!=null) {
+                var old=patches.histories.get(pair.endpoint().cells().grid);
+                if (foot.confirms(pair,old,h,box,e.level().getGameTime())) {
+                    patches.rechecks.put(e,foot);
+                    if (Boolean.getBoolean("witherstorm.showcase"))
+                        com.mojang.logging.LogUtils.getLogger().debug(
+                                "STORM_RECHECK local={} joint={} token={}",foot.tick()+1,h.source.tick(),e.getId());
+                    return;
+                }
+            }
+        }
         // The old final pose can reach the client one frame before its
         // paired incoming material. No carry remains. Keep the old history
         // separate and prove the same occupied box before recording a join.
         if (held && next!=null && h.source!=null && h.source.tick()==next.tick()
                 && !next.sameStream(h.source) && h.overlap.test(h.source,h.grid,next,box)) {
-            transfer(e,h.source,next);
+            transfer(e,h.source,next,box);
             return;
         }
         h.accept(next);
@@ -605,7 +670,7 @@ public final class StormFloor {
                     if (selected==null) return;
                     if (!selected.sameStream(h.source)) {
                         if (!h.overlap.test(h.source,h.grid,selected,box.move(step))) return;
-                        transfer(e,h.source,selected);
+                        transfer(e,h.source,selected,box.move(step));
                     }
                 }
                 e.setPos(e.position().add(step));
@@ -620,7 +685,9 @@ public final class StormFloor {
         if (e.level().noCollision(e,box.move(0,-EPS*2,0))) e.setOnGround(false);
     }
 
-    private static void transfer(Entity e,StormSupport old,StormSupport next) {
+    private static void transfer(Entity e,StormSupport old,StormSupport next,AABB joint) {
+        if (e.level().isClientSide)
+            CURRENT.get().rechecks.put(e,new JointFoot(old,next,joint,joint,e.level().getGameTime()-1));
         if (Boolean.getBoolean("witherstorm.showcase"))
             com.mojang.logging.LogUtils.getLogger().debug(
                     "STORM_FOOT_TRANSFER side={} tick={} from={} to={} token={}",

@@ -214,6 +214,27 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         return recent(level,source);
     }
 
+    /** A paired handoff arrives twice on the very same server tick. It is
+     * not a new movement frame. A local actor that already stood on that
+     * joint may ask to recheck the footprint; do not expose this as current
+     * support for selection, editing, other actors or another swept step. */
+    static StormJoin.Pending recheck(Level level) {
+        if (level==null || !level.isClientSide || level!=replica || sequence || latest==null
+                || latest.liveUpdates() || latest.pressure()!=null || latest.focus()!=null
+                || latest.cue().beat()!=StormScore.Beat.IDLE) return null;
+        return recheck(transfer,mirror,level.getGameTime(),received,System.nanoTime()-arrivalNanos);
+    }
+
+    static StormJoin.Pending recheck(StormJoin.Pending pair,StormSupport newest,long local,
+                                     long received,long elapsed) {
+        if (pair==null || newest!=pair.arrival() || local-received!=4 || elapsed<0 || elapsed>150_000_000L
+                || local<newest.tick || local-newest.tick>3) return null;
+        var outgoing=pair.outgoing();
+        if (outgoing.size()<2) return null;
+        var before=outgoing.get(outgoing.size()-2);
+        return before.tick+1==newest.tick && before.sameStream(pair.endpoint()) ? pair : null;
+    }
+
     private static StormSupport recent(Level level,Source s) {
         if (s==null || level!=s.world || s.accepted==null) return null;
         long age=level.getGameTime()-s.accepted.tick();
