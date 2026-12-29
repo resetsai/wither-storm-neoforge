@@ -127,7 +127,7 @@ final class StormIntake {
         ticks = 0;
         check(ctx);
         previous = ctx.rig().projected();
-        var display = new IntakeDisplay(ctx.world(),point,flight.state(),flight.id());
+        var display = new IntakeDisplay(ctx.world(),point);
         preview = display;
         if (!ctx.world().addFreshEntity(display) || preview != display || !display.isAlive()) {
             display.discard();
@@ -190,12 +190,11 @@ final class StormIntake {
         path(ctx,previous,next,null);
         previous = ctx.rig().projected();
         point = next;
-        preview.moveToPoint(point,ticks,target.distanceToSqr(point)<=4.5*4.5);
+        preview.moveToPoint(point);
         if (!arrived) return;
         preview.discard();
         preview = null;
         ledger.arrive(ctx,flight,() -> check(ctx));
-        IntakeDisplay.burstArrival(ctx.world(),point);
         LogUtils.getLogger().info("FLEX_INTAKE_ARRIVE rig={} operation={} ticks={} at={}",rig,flight.id(),ticks,point);
         flight = null;
         if (consumed == column.size()) finish((mode == Mode.STOCK ? "吞入 " : mode == Mode.REPAIR ? "修复 " : "完成 ") + consumed + " 格");

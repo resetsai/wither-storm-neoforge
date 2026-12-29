@@ -23,19 +23,14 @@
 
 - 含 3 颗钻石的真实 `minecraft:chest` 从 `(99, 122, 152)` 经 39 刻飞入 `(19, 1, 0)`，落地后完整显示为 `witherstorm:storm_block`（不露木纹、锁扣和箱盖）。紧邻的普通玩家箱 `(20, 1, 0)` 保持原样。
 
-| 玻璃衬里修复前（左为半包覆洞、右为玻璃密封洞） | 花岗岩翻滚起飞，带紫色粒子跳过密封洞 |
+| 玻璃衬里修复前（左为半包覆洞、右为玻璃密封洞） | 花岗岩起飞后跳过密封洞飞向半包覆洞 |
 | --- | --- |
-| ![玻璃衬里修复前](media/tissue/tissue-lining-before.jpg) | ![花岗岩翻滚起飞跳过密封洞](media/tissue/tissue-lining-flight.jpg) |
+| ![玻璃衬里修复前](media/tissue/tissue-lining-before.jpg) | ![花岗岩跳过密封洞飞行中](media/tissue/tissue-lining-flight.jpg) |
 
-| 抵近洞口同化爆发（逆传送门粒子闪光） | 弯曲 18° 后（半包覆洞已成风暴方块、密封洞仍为玻璃） |
+| 弯曲 18° 后（半包覆洞已成风暴方块、密封洞仍为玻璃） | 回直后拆一格玻璃并由方解石完成破口修复 |
 | --- | --- |
-| ![抵近洞口同化闪光](media/tissue/tissue-lining-assim.jpg) | ![弯曲后修复效果](media/tissue/tissue-lining-bent.jpg) |
+| ![弯曲后修复效果](media/tissue/tissue-lining-bent.jpg) | ![拆玻璃后破口修复](media/tissue/tissue-lining-breach.jpg) |
 
-| 回直后拆一格玻璃并由方解石完成破口修复 |
-| --- |
-| ![拆玻璃后破口修复](media/tissue/tissue-lining-breach.jpg) |
-
-- 飞行预览 `IntakeDisplay` 保持纯表现、零物理与存档副作用。天然材料在安全 `BODY=0.38`、`±18°` 翻滚范围内（严格内接于 `SweepGuard` 的 `HALF=0.24` 碰撞盒）保留原貌起飞并拖出紫色 `PORTAL` 尾迹，抵近 `4.5` 格内转为 `witherstorm:storm_block` 并触发 `REVERSE_PORTAL` 闪光与落地碎屑；容器全程不泄露木纹或箱盖。
 - 花岗岩源 `(108, 119, 150)` 位于密封洞 `(28, 1, 1)` 正前方，距离更近仍跳过玻璃，经 48 刻修补半包覆洞 `(26, 1, 1)`。随后弯曲至 18° 并回直，拆去 `(28, 1, 1)` 的一格玻璃后方解石经 47 刻完成破口修补。红石灯 `(26, 2, 0)`、玻璃衬里 `(25, 1, 1)`、显式预留 `(29, 1, 1)` 及两口箱子均未受波及。
 
 ## GameTest 与自动校验
