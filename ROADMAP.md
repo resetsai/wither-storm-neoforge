@@ -8,7 +8,7 @@
 
 | 轨道 | 当前状态 | 已知限制 |
 | --- | --- | --- |
-| M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/storm-abilities.md)、[名单与委托](docs/storm-management.md)、[持续巡视](docs/flex-patrol.md)、[中头出膛与取消](docs/flex-discharge.md)、[原格夹咬](docs/flex-bite.md)、[中眼失能](docs/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
+| M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/storm-abilities.md)、[名单与委托](docs/storm-management.md)、[持续巡视](docs/flex-patrol.md)、[中头出膛与取消](docs/flex-discharge.md)、[原格夹咬](docs/flex-bite.md)、[三眼受损与复明](docs/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
 | M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/flex-storm-scars.md)、[环流与仓储](docs/flex-stage-supply.md)、[创造模式拦截](docs/flex-stage-hand.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集 |
 | M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/flex-exact-renderer.md)、[运动牙面](docs/flex-storm-ride.md)、[第 2 臂](docs/flex-storm-nearby.md) | [图形 #4](https://github.com/resetsai/wither-storm-neoforge/issues/4) 继续优化剔除与包内光影。[主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行 |
 | M5 兼容与发布 | [工程臂综合验收](docs/flex.md#m2-综合验收)、[双客户端开箱](docs/flex-pair-results.txt)、[独立服重开](docs/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
@@ -93,7 +93,7 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
   - [ ] **M6.1a 名单与管理**　按[目标规则](docs/storm-targeting.md)，管理员生成时能指定一位玩家，授予其单座风暴配置权，允许非 OP 管理攻击名单。默认只主动索敌怪物。实测转交、撤销、旧档、重载、不同主人宠物、强制排除、目标资格变化及实际中断。验证名单内不同 `LivingEntity` 以同一规则竞争且无玩家身份加成。
     - 已有[非 OP 配置、转交、撤销、旧档和所有权测试](docs/storm-management.md)。[单次索敌排练](docs/flex-discharge.md)检查被选目标和发射前取消。持续巡视中要验证动静、接近程度、威胁与刚挣脱的记忆，排除风暴自己造成的位移。资格失效取消未发攻击。已出膛的弹体沿真实路径复查首碰，遇保护对象即停，不能隔墙跟踪或改道补射。
     - [持续巡视试验](docs/flex-patrol.md)已用六次观察授权复核十次锁定。八次收势，一次射向目标原位置打空，一次重新发现并首碰。以上均为无损排练，使用同一条动作时钟和一次至多一颗头的发射权限。
-    - [选择顺序的六轮实机对照](docs/flex-patrol.md#同一观察区中的声源与威胁)已覆盖主动动静、实际伤害来源、遮挡、撤销名单和线索过期。还要分离风暴造成的被动移动，接入真实脱离合围或牵引的事件。
+    - [选择顺序的六轮实机对照](docs/flex-patrol.md#同一观察区中的声源与威胁)已覆盖主动动静、实际伤害来源、遮挡、撤销名单和线索过期。[挣脱对照](docs/flex-draft-escape.md)已分开受力后的被动位移和连续横向脱离，实测短期加分、过期与撤销名单。仍需验证多束及触手合围。
   - [ ] **M6.1b 自身与配对玩家保护**　按[决策 011](docs/decisions/0011-storm-protection.md)，拒绝主动锁定，也不能由误击、范围攻击或连带地形破坏造成伤害。分别检验火弹、牵引、咬合、触手及取料。覆盖瞄准后换绑、飞行中挡路、靠近爆心、共同乘车、脚下承托与运动部位穿过射界。配对玩家的宠物始终排除主动索敌。保留非保护对象的受力、可破坏地形和外部伤害作对照。
     - 1∶1 实机[配对复核](docs/flex-bond.md)中，对靶排练在配对玩家站上靶格后撤销，另一次在狼主接管后取消对狼的锁定。[飞行与爆破对照](docs/flex-shot-flight.md)已覆盖同车、脚下、回调换绑、本体和已核实的临时附着物，也确认远处普通石靶仍能破坏、玩家仍受外部伤害。后续伤害、牵引与夹持各自验证。
 - [ ] **M6.2 攻击与地形**　分别验证牵引、近身扫击、远程打击。射线有起点、遮挡和射程，接触有实际作用范围。允许从批准的地形中移走真实方块。范围、速率、总量、停用和服务器权限可核查。不跨未加载区块，不擅自吞入容器或破坏受保护建筑。
@@ -101,7 +101,7 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
   - [ ] **烈焰凋灵之首**　有明确目标就主动开火，优先挡路的掩体、远处威胁和刚逃脱牵引的目标。弹体尺寸适配巨口，按持颌净空出膛，扫掠取首碰。一发能掀掉普通房屋、在山体留下明显缺口。三颗头使用[相同的方弹和原版普通弹体口部](docs/flex-shot-face.md)，已核对开关光影、真实墙面遮挡和远景。已有[实机试射](docs/flex-discharge.md)和[木屋、圆石屋、石壁九发对照](docs/flex-shot-flight.md)。[限次活体试验](docs/flex-patrol.md#全尺寸单发验收)已跑通真实首碰、移靶失手、同路径遮挡与飞行中转交。还需验收持续作战、掩体选择与地形和活体同时受作用的安全边界。
   - [ ] **眼部牵引光束**　三头长期独立搜寻、停驻和收光，允许三束齐开。按材质、连接和支撑掀起连片地形，升空后逐渐崩解。外圈可挣脱，中心强于创造飞行，保持原版使用物品和搭建。眼缘缺损局部减弱，眼芯贯穿或损失过大才熄灭，补好后复明。
     - [单层拆取](docs/flex-lift.md)已在 1∶1 低空原稿上验收。对角接触不扩散，插入遮挡、接上木桶或配对玩家站上支撑时不再取下一格。17 格实收材料独立对账。接下来核对整片脱离、分散、拦截和重启后来源。
-    - [局部受力](docs/flex-draft.md)已复核飞行输入、实体遮挡、换绑和掉落方块。对[中眼](docs/flex-eye.md)检查 1,936 列正面材料、局部减力、轴向贯穿、修复、重登和发射前取消。下一步覆盖倾斜侧眼和多束重叠。
+    - [局部受力](docs/flex-draft.md)已复核飞行输入、实体遮挡、换绑和掉落方块。[三眼损伤](docs/flex-eye.md)已分别复核中眼轴向及侧眼斜向贯穿、修复、重登和独立停牵。接下来核对多束重叠和任意伤口。
   - [ ] **巨颌咬合**　按啮合位置、硬度与连接咬断建筑和飞行大块。受阻时摇头撕扯、重咬或松口。以真实齿面接触判定。保留口腔和内腔，咬中不转移活物。
     - [试柱夹咬](docs/flex-bite.md)用原稿 117 组位置和高度区分支撑、擦碰及落空。三头实咬各取一格原木，中头前排石柱第二口取一格。缺牙或中途换绑取消，离线重开不续咬。下阶段处理多格竞争、断面载荷和运动目标。
   - [ ] **触手抽击和硬拆**　单面接触扫飞，绕住或多臂夹牢才能带走，也可抄起目标脚下的地皮。被卷住仍能操作和挖臂，未脱身者可被举高甩出。横扫遇黑曜石受阻，持续收紧或多臂扭拉才可能撕断，遵守保护及不可破坏规则。

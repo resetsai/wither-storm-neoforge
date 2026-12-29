@@ -35,6 +35,8 @@
 
 ## 当前版本仅把口部交给原生材质
 
+[从刚挣脱的目标旁看一次实机出膛](flex-draft-escape.md)。该场次同时核对两发首碰，画面中白带为原版云层。
+
 [低眼版 `6955c6d`](https://github.com/resetsai/wither-storm-neoforge/commit/6955c6d6b6f3114687f8d37a4fed328b8022c465) 的 G 保留为对照。现版保留其额面、眉眼、侧面和尾焰，三个头共用同一种弹体。正脸底部两排 8×2 的位置改由客户端绑定普通弹体的原生 UV。试过整面和下三排，它们会同时改变眼额或鼻下阴影，不符合只调整嘴的目标。
 
 客户端通过 Minecraft 的资源位置 `minecraft:textures/entity/wither/wither.png` 请求当前玩家资源包，用 `WitherSkullRenderer#createSkullLayer` 的模型布局计算相对于普通弹体正面的纹理坐标。保留归一化 UV，因此放大贴图时只需维持原版布局。没有提取、读取像素、描摹或重新打包贴图。若资源包另行排版，显示会随之变化。若缺少对应资源或绘制时没有纹理着色器，使用已有 G 的全平涂图案。

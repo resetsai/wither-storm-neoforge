@@ -1,0 +1,103 @@
+origin 80 760 160
+hud off
+/time set 6500
+/gamerule doMobLoot false
+/gamerule doDaylightCycle false
+/difficulty normal
+cam 0 -396 0 0 -396 1
+wait 66
+/flex storm show 80 760 160 1
+wait 49
+cam 24 -448 1130 -17.5 -469.5 1140.5
+wait 98
+/forceload add 32 1104 111 1375
+wait 342
+/stormconfig range 40
+/stormconfig status
+lens 13 -474 1130 5.2 -469.5 1140.5
+fov 49
+wait 15
+/tick freeze
+wait 12
+/flex storm status
+draftAudit true
+/say EXIT_UNLISTED
+/flex storm draft 1 62 290 1300
+/tick step 83
+wait 145
+/summon minecraft:pig 83.0 290 1300.5 {Tags:["unlisted"],NoGravity:1b,PersistenceRequired:1b,Motion:[0.54d,0.0d,0.0d]}
+/data get entity @e[tag=unlisted,limit=1] UUID
+/tick step 3
+wait 15
+/data get entity @e[tag=unlisted,limit=1] Pos
+/tick step 5
+wait 18
+/data get entity @e[tag=unlisted,limit=1] Pos
+/tick step 76
+wait 141
+/flex storm status
+/kill @e[tag=unlisted]
+/stormconfig mode all
+/say EXIT_WALL
+/flex storm draft 1 62 290 1300
+/tick step 83
+wait 145
+/summon minecraft:pig 83.0 290 1300.5 {Tags:["behindWall"],NoGravity:1b,PersistenceRequired:1b,Motion:[0.54d,0.0d,0.0d]}
+/data get entity @e[tag=behindWall,limit=1] UUID
+/tick step 3
+wait 15
+/data get entity @e[tag=behindWall,limit=1] Pos
+/fill 81 287 1296 89 295 1296 minecraft:stone keep
+/tick step 5
+wait 18
+/data get entity @e[tag=behindWall,limit=1] Pos
+/tick step 76
+wait 141
+/flex storm status
+shot EscapeWall
+/execute if block 85 290 1296 stone run say EXIT_WALL_INTACT
+/fill 81 287 1296 89 295 1296 air replace minecraft:stone
+/kill @e[tag=behindWall]
+/summon minecraft:pig 62.5 290 1337.5 {Tags:["quietPig"],NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/data get entity @e[tag=quietPig,limit=1] UUID
+/say EXIT_CHANGES
+/flex storm draft 1 62 290 1300
+/tick step 83
+wait 162
+/summon minecraft:pig 83.0 290 1300.5 {Tags:["policyExit"],NoGravity:1b,PersistenceRequired:1b,Motion:[0.54d,0.0d,0.0d]}
+/tick step 8
+wait 23
+/data get entity @e[tag=policyExit,limit=1] Pos
+shot EscapeTransfer
+/stormconfig type deny minecraft:pig
+/stormconfig type allow minecraft:pig
+/data merge entity @e[tag=policyExit,limit=1] {Motion:[0.0d,0.0d,1.35d]}
+/tick step 12
+wait 27
+/data get entity @e[tag=policyExit,limit=1] Pos
+/data merge entity @e[tag=policyExit,limit=1] {Motion:[0.0d,0.0d,1.35d]}
+/tick step 12
+wait 27
+/data get entity @e[tag=policyExit,limit=1] Pos
+/data merge entity @e[tag=policyExit,limit=1] {Motion:[0.0d,0.0d,1.35d]}
+/tick step 12
+wait 27
+/data get entity @e[tag=policyExit,limit=1] Pos
+/data merge entity @e[tag=policyExit,limit=1] {Motion:[0.0d,0.0d,1.35d]}
+/tick step 12
+wait 27
+/data get entity @e[tag=policyExit,limit=1] Pos
+/data merge entity @e[tag=policyExit,limit=1] {Motion:[0.0d,0.0d,0.0d],NoAI:1b}
+/tick step 30
+wait 66
+/flex storm hunt 1 74 290 1340
+/tick step 99
+wait 193
+/data get entity @e[tag=policyExit,limit=1] Health
+/say EXIT_POLICY_DONE
+draftAudit false
+/stormconfig reset
+/forceload remove 32 1104 111 1375
+/tick unfreeze
+wait 20
+quit

@@ -1,0 +1,62 @@
+[02:27:39] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] ready at (106.5, 71.0, 166.5)
+[02:28:04] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Marked 85 chunks in Overworld from [2, 69] to [6, 85] to be force loaded]
+[02:28:13] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 15 /stormconfig range 40
+[02:28:13] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 827741a7-d31c-46b3-a26c-93c33f42e61a · 受托人 无 · 基准 monsters · 观察半径 40 格\n类型 空\n玩家 空
+[02:28:14] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 16 /stormconfig status
+[02:28:14] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 827741a7-d31c-46b3-a26c-93c33f42e61a · 受托人 无 · 基准 monsters · 观察半径 40 格\n类型 空\n玩家 空
+[02:28:16] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] EXIT_UNLISTED
+[02:28:16] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] EXIT_UNLISTED
+[02:28:16] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=618 op=draft 授权 1 号头在瞄点 24 格内试验受力，不拆方块
+[02:28:24] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [I; -1361215754, -1460844929, -1390703773, -1174625434]
+[02:28:25] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=702 id=aedd7ef6-a8ed-467f-ad1b-8b63b9fca366 mid=(83.54, 290.44999998807907, 1300.5) normalized=0.7395195978816823 before=(0.49140001416206364, 0.0, 0.0) after=(0.48302198704262156, 0.005810376637279045, -0.012040384081516297) known=(0.49140001416206364, 0.0, 0.0) gain=1.0
+[02:28:25] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=703 id=aedd7ef6-a8ed-467f-ad1b-8b63b9fca366 mid=(84.02302198704263, 290.45581036471634, 1300.4879596159185) normalized=0.756845908143081 before=(0.4395500208765414, 0.005694169215357604, -0.010956749829951469) after=(0.4341120249279655, 0.009725580742358138, -0.01932193780985159) known=(0.4395500208765414, 0.005694169215357604, -0.010956749829951469) gain=1.0
+[02:28:25] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=704 id=aedd7ef6-a8ed-467f-ad1b-8b63b9fca366 mid=(84.4571340119706, 290.4655359454587, 1300.4686376781087) normalized=0.7724397835291028 before=(0.39504195406948955, 0.009531069313011706, -0.017582963913702933) after=(0.3914609375061205, 0.01236336593325669, -0.02347129131141458) known=(0.39504195406948955, 0.009531069313011706, -0.017582963913702933) gain=1.0
+[02:28:26] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [84.4571340119706d, 290.01553595737965d, 1300.4686376781087d]
+[02:28:26] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=705 id=aedd7ef6-a8ed-467f-ad1b-8b63b9fca366 mid=(84.84859494947672, 290.477899311392, 1300.4451663867974) normalized=0.786527379612939 before=(0.3562294633970413, 0.012116098850404048, -0.02135887570894638) after=(0.35383992941687303, 0.01412836741113804, -0.02555166417020672) known=(0.3562294633970413, 0.012116098850404048, -0.02135887570894638) gain=1.0
+[02:28:27] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [86.08408761888663d, 290.08273988280314d, 1300.355948378458d]
+[02:28:29] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_END head=1 frames=47 applications=4 age=128.0
+[02:28:35] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 40 /stormconfig mode all
+[02:28:35] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 827741a7-d31c-46b3-a26c-93c33f42e61a · 受托人 无 · 基准 all · 观察半径 40 格\n类型 空\n玩家 空
+[02:28:35] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] EXIT_WALL
+[02:28:35] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] EXIT_WALL
+[02:28:35] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=785 op=draft 授权 1 号头在瞄点 24 格内试验受力，不拆方块
+[02:28:43] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [I; -89118592, -410827269, -1258292856, 1767949768]
+[02:28:43] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=869 id=fab02880-e783-45fb-b4ff-f9886960c5c8 mid=(83.54, 290.44999998807907, 1300.5) normalized=0.7395195978816823 before=(0.49140001416206364, 0.0, 0.0) after=(0.48302198704262156, 0.005810376637279045, -0.012040384081516297) known=(0.49140001416206364, 0.0, 0.0) gain=1.0
+[02:28:43] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=870 id=fab02880-e783-45fb-b4ff-f9886960c5c8 mid=(84.02302198704263, 290.45581036471634, 1300.4879596159185) normalized=0.756845908143081 before=(0.4395500208765414, 0.005694169215357604, -0.010956749829951469) after=(0.4341120249279655, 0.009725580742358138, -0.01932193780985159) known=(0.4395500208765414, 0.005694169215357604, -0.010956749829951469) gain=1.0
+[02:28:43] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=871 id=fab02880-e783-45fb-b4ff-f9886960c5c8 mid=(84.4571340119706, 290.4655359454587, 1300.4686376781087) normalized=0.7724397835291028 before=(0.39504195406948955, 0.009531069313011706, -0.017582963913702933) after=(0.3914609375061205, 0.01236336593325669, -0.02347129131141458) known=(0.39504195406948955, 0.009531069313011706, -0.017582963913702933) gain=1.0
+[02:28:44] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [84.4571340119706d, 290.01553595737965d, 1300.4686376781087d]
+[02:28:46] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [86.0924310857211d, 290.07492907703175d, 1300.3705882169206d]
+[02:28:48] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_END head=1 frames=47 applications=3 age=128.0
+[02:28:54] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] EXIT_WALL_INTACT
+[02:28:54] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] EXIT_WALL_INTACT
+[02:28:55] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [I; 282598267, 1779843830, -1363954867, 313744939]
+[02:28:55] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] EXIT_CHANGES
+[02:28:55] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] EXIT_CHANGES
+[02:28:55] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=952 op=draft 授权 1 号头在瞄点 24 格内试验受力，不拆方块
+[02:29:04] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=1036 id=c76f8d5f-38b1-4f8b-aada-0e13a913dd66 mid=(83.54, 290.44999998807907, 1300.5) normalized=0.7395195978816823 before=(0.49140001416206364, 0.0, 0.0) after=(0.48302198704262156, 0.005810376637279045, -0.012040384081516297) known=(0.49140001416206364, 0.0, 0.0) gain=1.0
+[02:29:04] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=1037 id=c76f8d5f-38b1-4f8b-aada-0e13a913dd66 mid=(84.02302198704263, 290.45581036471634, 1300.4879596159185) normalized=0.756845908143081 before=(0.4395500208765414, 0.005694169215357604, -0.010956749829951469) after=(0.4341120249279655, 0.009725580742358138, -0.01932193780985159) known=(0.4395500208765414, 0.005694169215357604, -0.010956749829951469) gain=1.0
+[02:29:04] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=1038 id=c76f8d5f-38b1-4f8b-aada-0e13a913dd66 mid=(84.4571340119706, 290.4655359454587, 1300.4686376781087) normalized=0.7724397835291028 before=(0.39504195406948955, 0.009531069313011706, -0.017582963913702933) after=(0.3914609375061205, 0.01236336593325669, -0.02347129131141458) known=(0.39504195406948955, 0.009531069313011706, -0.017582963913702933) gain=1.0
+[02:29:04] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=1039 id=c76f8d5f-38b1-4f8b-aada-0e13a913dd66 mid=(84.84859494947672, 290.477899311392, 1300.4451663867974) normalized=0.786527379612939 before=(0.3562294633970413, 0.012116098850404048, -0.02135887570894638) after=(0.35383992941687303, 0.01412836741113804, -0.02555166417020672) known=(0.3562294633970413, 0.012116098850404048, -0.02135887570894638) gain=1.0
+[02:29:04] [Server thread/INFO] [io.gi.re.wi.fl.StormEscape/]: STORM_ESCAPE t=1040 head=1 id=c76f8d5f-38b1-4f8b-aada-0e13a913dd66 type=entity.minecraft.pig bonus=0.24
+[02:29:05] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [86.08408761888663d, 290.08273988280314d, 1300.355948378458d]
+[02:29:06] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 72 /stormconfig type deny minecraft:pig
+[02:29:06] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 827741a7-d31c-46b3-a26c-93c33f42e61a · 受托人 无 · 基准 all · 观察半径 40 格\n类型 −minecraft:pig\n玩家 空
+[02:29:06] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 73 /stormconfig type allow minecraft:pig
+[02:29:06] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 827741a7-d31c-46b3-a26c-93c33f42e61a · 受托人 无 · 基准 all · 观察半径 40 格\n类型 +minecraft:pig\n玩家 空
+[02:29:08] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [86.08408761888663d, 290.08273988280314d, 1310.5188173558547d]
+[02:29:10] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [86.08408761888663d, 290.08273988280314d, 1320.6816863332515d]
+[02:29:12] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [86.08408761888663d, 290.08273988280314d, 1330.8445553106483d]
+[02:29:12] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_END head=1 frames=47 applications=4 age=128.0
+[02:29:14] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: [86.08408761888663d, 290.08273988280314d, 1341.007424288045d]
+[02:29:18] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_HUNT subject=10d81b7b-6a16-42f6-aeb3-b34d12b35e2b type=entity.minecraft.pig eligible=2 score=0.24533764627844395 aim=62, 290, 1337 evidence=0.0 escape=0.0 drift=false
+[02:29:18] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1121 op=hunt 按名单索敌排练，不破坏地形 · 1 号头观察中心 74, 290, 1340
+[02:29:21] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=827741a7-d31c-46b3-a26c-93c33f42e61a h=1 target=62, 290, 1337 live=false age=72 result=已模拟发射 · 1 号头
+[02:29:22] [Server thread/INFO] [io.gi.re.wi.fl.StormShot/]: STORM_SHOT_HIT id=77cc6723-366a-48e5-81af-491f473baba5 head=1 age=10 center=(63.54886456106365, 289.0327922861353, 1329.050000011921) impact=(62.94999998807907, 290.0, 1337.050000011921) target=62, 290, 1337 result=rehearsal
+[02:29:22] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=827741a7-d31c-46b3-a26c-93c33f42e61a h=1 target=62, 290, 1337 live=false age=82 result=接触停止，未爆破
+[02:29:28] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Pig has the following entity data: 10.0f
+[02:29:28] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] EXIT_POLICY_DONE
+[02:29:28] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] EXIT_POLICY_DONE
+[02:29:28] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 99 /stormconfig reset
+[02:29:28] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 827741a7-d31c-46b3-a26c-93c33f42e61a · 受托人 无 · 基准 monsters · 观察半径 96 格\n类型 空\n玩家 空
+[02:29:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Unmarked 85 chunks in Overworld from [2, 69] to [6, 85] for force loading]
+BUILD SUCCESSFUL in 2m 26s
