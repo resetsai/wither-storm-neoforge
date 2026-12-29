@@ -76,3 +76,34 @@ PATCH_STOP_VETO t=2490 ceiling=barrier startClear=true endClear=false
 PATCH_STOP cell=BlockPos{x=-942, y=-334, z=236} steps=8 rise=14.842873673349992 drift=1.8054200134230247E-5
 ========= 30 GAME TESTS COMPLETE IN 9.673 s ======================
 All 30 required tests passed :)
+
+第四档。未走出东界，校正一次。
+STORM_FOOT_TRANSFER side=server tick=2428 from=-949, -334, 240 to=-953, -334, 240 token=264
+FOOT_PLANE time=2468 at=2468 token=3 revision=2388 grounded=true error=0.0 local=(-942.3663380804265, -333.0, 242.50809588370277)
+FOOT actor=server age=72 pose=2468 pos=(44.55597782668498, 168.09988116030428, 364.8379212060181) ground=true speedY=-0.0 mark=(37.19310307518231, 169.06083259749238, 366.2337801508045) count=0 face=-943, -334, 242@2468
+FLEX_CORRECT v=2476 start=(46.05865654949692, 170.87232651571586, 367.0676536023481) requested=(0.05549833659981829, 0.04929375581821205, 0.0)
+STORM_LEASE t=2484 cols=0 users=0 tickets=[]
+[showcase] 47 trace off
+连续 100 个物品取样均为 5 件。
+
+第五档。临时诊断入队和检索时机。d 为世界坐标与窗口中心距离的平方。
+STORM_FOOT_TRANSFER side=client tick=2402 from=-949, -334, 241 to=-949, -334, 245 token=3
+FOOT_CLOCK local=2411 request=2411 latest=2416 ground=true ms=1798514579091
+STORM_FOOT_TRANSFER side=server tick=2422 from=-949, -334, 241 to=-953, -334, 242 token=246
+FOOT_CLOCK local=2419 request=2421 latest=2425 ground=false ms=1798514579375
+DBG_NOTE t=2445 id=3 g=true d=46.387094400231526 int=false cool=2440 near=true
+DBG_TRY t=2445 id=3 g=false d=54.126711042452115 hint=null
+DBG_NOTE t=2449 id=3 g=true d=55.59359334998581 int=false cool=2449 near=true
+FOOT_PLANE time=2448 at=2447 token=3 revision=2383 grounded=true error=0.0 local=(-948.9689202605255, -333.0, 235.0)
+FOOT actor=server age=57 pose=2448 pos=(34.551740949401136, 157.28307329339953, 337.1118974270767) ground=true speedY=-0.37663049823865513 mark=(32.29276312900265, 157.08648371987564, 348.3147747529922) count=0 face=-949, -334, 235@2447
+DBG_TRY t=2449 id=3 g=false d=65.32793255600643 hint=null
+FOOT_PLANE time=2449 at=2447 token=3 revision=2383 grounded=false error=0.0 local=(-948.9689202605255, -333.0, 235.0)
+FOOT actor=server age=58 pose=2449 pos=(34.551740949401136, 157.28307329339953, 337.1118974270767) ground=false speedY=-0.44749789698341763 mark=(32.377360368699385, 157.32591257552258, 348.980492385415) count=0 face=-949, -334, 235@2447
+STORM_LEASE t=2463 cols=0 users=0 tickets=[]
+[showcase] 47 trace off
+连续 113 个物品取样均为 5 件。
+
+保留同刻同盒入队观察后的隔离 GameTest。
+PATCH_VISIT sameTick=true changed=refused jump=refused expired=refused
+========= 31 GAME TESTS COMPLETE IN 8.266 s ======================
+All 31 required tests passed :)

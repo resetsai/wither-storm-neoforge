@@ -311,9 +311,10 @@ public final class StormFloor {
 
     /** Only a scheduling hint for an already loaded overlapping window. In
      * particular this never permits a transit, a movement or a world write. */
-    static BlockPos recentFoot(Entity actor,StormSupport observed) {
+    static BlockPos recentFoot(Entity actor,StormSupport observed,StormWorkset.Visit visit) {
         var patches=CURRENT.get();
-        if (patches==null || patches.level.get()!=actor.level() || !actor.onGround() || !physical(actor))
+        if (patches==null || patches.level.get()!=actor.level() || !physical(actor)
+                || !actor.onGround() && !visit.unchanged(actor,observed))
             return null;
         return recentFoot(actor.getBoundingBox(),observed,patches.histories.get(observed.cells().grid));
     }

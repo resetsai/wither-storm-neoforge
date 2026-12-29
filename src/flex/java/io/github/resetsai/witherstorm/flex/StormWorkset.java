@@ -15,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Vector3d;
@@ -37,25 +38,43 @@ final class StormWorkset {
     private boolean joinable;
     private final java.util.IdentityHashMap<StormFixtures,Integer> owners=new java.util.IdentityHashMap<>();
 
+    /** The server can clear onGround without moving the box in the same
+     * tick. Keep an observation only until the current work list runs. A
+     * live geometric proof is still required before scheduling the fetch. */
+    record Visit(WeakReference<Entity> ref,AABB body,StormSupport source) {
+        static Visit capture(Entity e,StormSupport candidate) {
+            boolean keep=e.onGround() && candidate!=null && candidate.mode()==StormPacket.Mode.LIVE
+                    && candidate.cells().site!=null && candidate.tick()+1==e.level().getGameTime();
+            return new Visit(new WeakReference<>(e),keep?e.getBoundingBox():null,keep?candidate:null);
+        }
+        boolean unchanged(Entity e,StormSupport observed) {
+            return source!=null && e==ref.get() && observed!=null && observed.sameStream(source)
+                    && observed.tick()==source.tick()+1 && observed.tick()==e.level().getGameTime()
+                    && body.equals(e.getBoundingBox()) && e.getDeltaMovement().y<=0;
+        }
+    }
+
     /** Keep only the next four IDs in cyclic order, independent of entity tick order.
      * The ordering pivot is immutable while a key remains in the tree. */
     static final class Visitors {
         private UUID pivot;
-        private final TreeMap<UUID,WeakReference<Entity>> next=new TreeMap<>((a,b)->{
+        private final TreeMap<UUID,Visit> next=new TreeMap<>((a,b)->{
             if (pivot!=null) {
                 int wrap=Boolean.compare(a.compareTo(pivot)<=0,b.compareTo(pivot)<=0);
                 if (wrap!=0) return wrap;
             }
             return a.compareTo(b);
         });
-        void submit(Entity actor) {
+        void submit(Entity actor) { submit(actor,null); }
+        void submit(Entity actor,StormSupport source) {
             var id=actor.getUUID();
             if (next.size()>=MAX_PROBES && next.comparator().compare(next.lastKey(),id)<=0) return;
-            next.put(id,new WeakReference<>(actor));
+            next.put(id,Visit.capture(actor,source));
             if (next.size()>MAX_PROBES) next.pollLastEntry();
         }
         int size() { return next.size(); }
-        Entity poll() { return next.pollFirstEntry().getValue().get(); }
+        Visit take() { return next.pollFirstEntry().getValue(); }
+        Entity poll() { return take().ref.get(); }
         void finish(UUID last) {
             next.clear();
             if (last!=null) pivot=last;
@@ -159,7 +178,7 @@ final class StormWorkset {
         if (present(jaw,at,16) || cooldown.getOrDefault(e.getUUID(),Long.MIN_VALUE)>time) return;
         if (jaw.body.getChunkSource().getLoadedChunksCount()==0) return;
         if (pose!=null && !near(at)) return;
-        pending.submit(e);
+        pending.submit(e,local==null?null:local.accepted);
     }
 
     private boolean near(Vec3 at) {
@@ -200,7 +219,8 @@ final class StormWorkset {
         }
         UUID last=null;
         while (pending.size()!=0) {
-            var candidate=pending.poll();
+            var visit=pending.take();
+            var candidate=visit.ref.get();
             if (candidate!=null) last=candidate.getUUID();
             if (candidate==null || candidate.level()!=jaw.world || !candidate.isAlive()
                     || candidate.noPhysics || candidate.isSpectator() || candidate.isPassenger()) continue;
@@ -216,7 +236,7 @@ final class StormWorkset {
             // foot position. Prefer an exact support witnessed on a recent pose
             // of this same chart. No earlier pose grants motion or a new contact.
             BlockPos hint=joinable && present(active,point,8) && active.site!=null
-                    ? StormFloor.recentFoot(candidate,active.accepted) : null;
+                    ? StormFloor.recentFoot(candidate,active.accepted,visit) : null;
             BlockPos site;
             if (hint!=null) {
                 var offset=hint.subtract(active.site);
@@ -235,7 +255,7 @@ final class StormWorkset {
             if (overlap(jaw.halo,box) || nearby.containsKey(site)) continue;
             boolean sharedCandidate=nearby.values().stream().anyMatch(s->overlap(s.halo,box));
             if (sharedCandidate && (!present(active,point,8) || stage.mode()!=StormPacket.Mode.BIND
-                    && (!joinable || !candidate.onGround() || active.accepted.state(site)<=0))) continue;
+                    && (!joinable || !candidate.onGround() && hint==null || active.accepted.state(site)<=0))) continue;
             if (!StormSupport.Source.ready(jaw.body,box)) continue;
             var fresh=new StormSupport.Source(jaw.world,jaw.body,stage,frame,site);
             fresh.update(stage,frame);
@@ -249,8 +269,9 @@ final class StormWorkset {
             }
             fresh.touched=now;
             nearby.put(site,fresh);
-            LogUtils.getLogger().info("STORM_PATCH_OPEN t={} group={} site={} loaded={} active={} witness={}",
-                    now,fresh.accepted.group(site),site.toShortString(),fresh.chunks.length,nearby.size(),hint!=null);
+            LogUtils.getLogger().info("STORM_PATCH_OPEN t={} group={} site={} loaded={} active={} witness={} queuedFoot={}",
+                    now,fresh.accepted.group(site),site.toShortString(),fresh.chunks.length,nearby.size(),
+                    hint!=null,hint!=null && !candidate.onGround());
             break; // At most one new material snapshot per accepted tick.
         }
         pending.finish(last);

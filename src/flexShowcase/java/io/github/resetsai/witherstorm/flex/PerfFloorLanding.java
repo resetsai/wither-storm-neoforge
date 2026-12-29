@@ -129,8 +129,13 @@ public final class PerfFloorLanding {
         for (var pose:poses) {
             if (s.tick()-pose.tick()>3 || s.tick()<pose.tick()) continue;
             var hit=pose.surface().support(box,.025,.025);
-            if (hit!=null && !pose.surface().intersects(box.deflate(1.e-6)))
+            if (hit!=null && !pose.surface().intersects(box.deflate(1.e-6))) {
+                if (!dropped) LogUtils.getLogger().info(
+                        "FOOT_PLANE time={} at={} token={} revision={} grounded={} error={} local={}",
+                        s.tick(),pose.tick(),actor.getId(),s.revision(),actor.onGround(),
+                        box.minY-hit.point().y,hit.local());
                 return hit.cell().toShortString()+"@"+pose.tick();
+            }
         }
         return "-";
     }

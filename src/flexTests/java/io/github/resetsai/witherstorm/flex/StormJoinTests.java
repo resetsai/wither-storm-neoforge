@@ -27,6 +27,36 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void sameTickOffer(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-949,-334,241));
+        long t=h.getLevel().getGameTime();
+        var animal=net.minecraft.world.entity.EntityType.COW.create(h.getLevel());
+        var id=UUID.randomUUID();
+        var old=new StormSupport(id,t-1,9,BlockPos.ZERO,rig.frame(StormScore.sample(t-1,StormScore.idle())),cells);
+        var next=new StormSupport(id,t,9,BlockPos.ZERO,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
+        animal.setOnGround(true);
+        var visitors=new StormWorkset.Visitors();
+        visitors.submit(animal,old);
+        animal.setOnGround(false);
+        var visit=visitors.take();
+        h.assertTrue(visit.unchanged(animal,next),"Lost same-box observation");
+        h.assertTrue(!StormWorkset.Visit.capture(animal,old).unchanged(animal,next),"Airborne request");
+        h.assertTrue(!visit.unchanged(animal,old) && !visit.unchanged(animal,null)
+                && !visit.unchanged(animal,new StormSupport(id,t,10,BlockPos.ZERO,next.frame(),cells))
+                && !visit.unchanged(animal,new StormSupport(id,t+1,9,BlockPos.ZERO,next.frame(),cells))
+                && !visit.unchanged(animal,new StormSupport(UUID.randomUUID(),t,9,BlockPos.ZERO,next.frame(),cells)),
+                "Stale visit survived");
+        animal.setDeltaMovement(0,.01,0);
+        h.assertTrue(!visit.unchanged(animal,next),"Jumping");
+        animal.setDeltaMovement(Vec3.ZERO);
+        animal.setPos(animal.position().add(.001,0,0));
+        h.assertTrue(!visit.unchanged(animal,next),"Moved box");
+        LogUtils.getLogger().info("PATCH_VISIT sameTick=true changed=refused jump=refused expired=refused");
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void firstPacketAfterSwitch(GameTestHelper h) {
         var rig=StormAssets.load().join();
         var edits=new StormEdits(rig.design().volume());
