@@ -4,6 +4,8 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormReach;
+import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -11,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3dc;
 
 /** Temporary observation warrant. One head and at most one launch per motion.
  * A reload restores neither this object nor a cached target or launch privilege. */
@@ -27,7 +30,7 @@ final class StormPatrol {
     private final BlockPos center;
     private final int requested;
     private long checked,next;
-    private int scans,locks,aborted;
+    private int scans,locks,aborted,cursor=1;
     private boolean shotClaimed;
 
     StormPatrol(ServerPlayer operator,StormPacket stage,int requested,BlockPos center,Mode mode) {
@@ -66,15 +69,43 @@ final class StormPatrol {
         return true;
     }
 
+    /** A cheap rejection only. Unreachable eyes do not consume an observation
+     * interval. Where several cones overlap, keep the rotating preference. */
+    static int reachable(StormRig rig,Vector3dc center,double radius,Mode mode) {
+        int mask=0;
+        for (int h=0;h<3;h++) {
+            if (mode!=Mode.PULL && StormReach.mouth(rig,h,center,radius)
+                    || (mode==Mode.PULL || mode==Mode.ENGAGE)
+                    && StormReach.eye(rig,h,center,radius,StormDraft.NEAR,StormDraft.FAR))
+                mask|=1<<h;
+        }
+        return mask;
+    }
+
+    static int nextHead(int cursor,int mask) {
+        for (int i=0;i<3;i++) {
+            int head=(cursor+i)%3;
+            if ((mask&1<<head)!=0) return head;
+        }
+        return -1;
+    }
+
     Order scan(StormPacket state,StormFrame frame) {
         long time=state.serverTime();
         if (shotClaimed) return null;
         if (time<next || time-state.cue().start()<StormScore.INTERRUPT_TICKS) return null;
         // A quiet scan visits one eye only. A complete rotation still shares the
         // same action track, acquisition budget and one head's firing authority.
-        int head=requested<0?(scans+1)%3:requested;
         scans++;
         next=time+16+Math.floorMod(stage.hashCode()+scans*5,7);
+        int head=requested, mask=0;
+        if (requested<0) {
+            mask=reachable(frame.rig(),StormPacket.target(center,state.origin(),1),
+                    StormStage.huntRange(operator.serverLevel()),mode);
+            head=nextHead(cursor,mask);
+            if (head<0) return null;
+            cursor=(head+1)%3;
+        }
         var use=switch (mode) {
             case PULL -> StormHunt.Use.PULL;
             case WATCH, MARK -> StormHunt.Use.SHOT;
@@ -89,7 +120,7 @@ final class StormPatrol {
         shotClaimed=shot && marked();
         locks++;
         next=time+StormScore.duration(StormScore.Beat.PULL)+12+Math.floorMod(stage.hashCode()+locks*11,29);
-        LogUtils.getLogger().info("STORM_PATROL_LOCK t={} stage={} n={} h={} scans={}",time,stage,locks,head,scans);
+        LogUtils.getLogger().info("STORM_PATROL_LOCK t={} stage={} n={} h={} scans={} autoMask={}",time,stage,locks,head,scans,mask);
         return order;
     }
 

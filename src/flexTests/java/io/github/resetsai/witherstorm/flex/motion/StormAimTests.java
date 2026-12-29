@@ -227,6 +227,36 @@ public final class StormAimTests {
         System.out.printf("AIM_PREVIEW heads=%d offsets=%d targets=495 shared=38%n",views,roots);
     }
 
+    // Sample the actual release frame, including both central shoulder leads.
+    // An eligible point can sit outside the search sphere after cell rounding.
+    private static void coverage(StormRig rig) {
+        int rays=0,probes=0;
+        for (int h=0;h<3;h++) for (boolean shot:new boolean[]{false,true}) {
+            var m=rig.head(h);
+            var ends=shot?new double[]{160,384}:new double[]{40,168};
+            for (int yaw=-18;yaw<=18;yaw++) for (int pitch=-12;pitch<=12;pitch++)
+                for (long seed=8;seed<=9;seed++) {
+                    var cue=new Cue(Beat.PULL,451,h,yaw,pitch,shot?11+2*h:-1,seed);
+                    var pose=StormScore.sample(451+(shot?72:94),cue);
+                    var view=new StormFrame.Preview(rig,pose,h);
+                    var start=shot?view.projectFace(m.local(0,h==1?-100:-86,-46)):view.eye();
+                    for (double d:ends) {
+                        var point=new Vector3d(start).fma(d,view.forward());
+                        rays++;
+                        for (double r:new double[]{8,24,96}) for (int signs=0;signs<8;signs++) {
+                            double a=.5+r/Math.sqrt(3);
+                            var center=new Vector3d(point).add((signs&1)==0?a:-a,(signs&2)==0?a:-a,(signs&4)==0?a:-a);
+                            boolean hit=shot?StormReach.mouth(rig,h,center,r):StormReach.eye(rig,h,center,r,40,168);
+                            if (!hit) throw new AssertionError("Lost reachable edge "+cue+" at "+point+" r="+r);
+                            probes++;
+                        }
+                    }
+                }
+        }
+        require(rays==22200 && probes==532800,"Incomplete head coverage");
+        System.out.printf("AIM_SPHERE rays=%d edges=%d%n",rays,probes);
+    }
+
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         var rig=new StormRig(StormDesign.from(Path.of(args[0])));
@@ -236,5 +266,6 @@ public final class StormAimTests {
         surface(rig);
         moving(rig);
         preview(rig);
+        coverage(rig);
     }
 }

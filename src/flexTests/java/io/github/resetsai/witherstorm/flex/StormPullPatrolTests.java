@@ -14,6 +14,46 @@ import org.joml.Vector3d;
 @PrefixGameTestTemplate(false)
 public final class StormPullPatrolTests {
     @GameTest(template="joint")
+    public static void automaticHeadKeepsBothReachableEdges(GameTestHelper test) {
+        var rig=StormAssets.load().join();
+        var focus=new Vector3d(194.5,-475.5,1300.5);
+        var middle=new Vector3d(172.5,-474.5,1306.5);
+        var east=new Vector3d(216.5,-474.5,1293.5);
+        test.assertTrue(middle.distance(focus)<24 && east.distance(focus)<24
+                && StormDischarge.plan(rig,1,middle,1102,811)!=null
+                && StormDischarge.plan(rig,2,east,1102,811)!=null,"Missing edge targets in the same watch sphere");
+        for (var mode:StormPatrol.Mode.values()) {
+            int expected=mode==StormPatrol.Mode.PULL?0:6;
+            test.assertTrue(StormPatrol.reachable(rig,focus,24,mode)==expected,"One side stole the other side's sector");
+            test.assertTrue(StormPatrol.reachable(rig,new Vector3d(0,0,-2400),96,mode)==0,"Looking behind");
+        }
+        Vector3d[] byEye={new Vector3d(-371.5,-306.5,1100.5),new Vector3d(26.5,-472.5,1185.5),
+                new Vector3d(358.5,-360.5,1117.5)};
+        for (int h=0;h<3;h++) for (var mode:StormPatrol.Mode.values())
+            test.assertTrue(StormPatrol.reachable(rig,byEye[h],20,mode)==1<<h,"Wrong early rejection on head "+h);
+        test.succeed();
+    }
+
+    @GameTest(template="joint")
+    public static void cursorRotatesAcrossEveryAvailableHead(GameTestHelper test) {
+        for (int start=0;start<3;start++) {
+            test.assertTrue(StormPatrol.nextHead(start,0)==-1,"Empty cone still queried");
+            for (int mask=1;mask<8;mask++) {
+                int cursor=start,seen=0;
+                for (int i=0;i<Integer.bitCount(mask);i++) {
+                    int next=StormPatrol.nextHead(cursor,mask);
+                    test.assertTrue(next>=0 && next<3 && ((seen|~mask)&1<<next)==0,"Starving an eligible head");
+                    if ((mask&1<<cursor)!=0) test.assertTrue(next==cursor,"Skip over a valid head");
+                    seen|=1<<next;
+                    cursor=(next+1)%3;
+                }
+                test.assertTrue(seen==mask,"Missing head");
+            }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="joint")
     public static void allThreeHeadsCanSwitchWithoutChangingGrant(GameTestHelper test) {
         var rig=StormAssets.load().join();
         Vector3d[] overlap={new Vector3d(-371.5,-306.5,1100.5),new Vector3d(26.5,-472.5,1185.5),

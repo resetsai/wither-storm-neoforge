@@ -9,8 +9,9 @@ import org.joml.Vector3dc;
 public final class StormAim {
     private StormAim() {}
 
-    private static final double YAW=18, PITCH=12;
-    private static final int FIRST=StormBody.LOCK_FIRST,LAST=StormBody.LOCK_LAST,REFERENCE=94;
+    private static final double YAW=StormReach.YAW, PITCH=StormReach.PITCH;
+    private static final int FIRST=StormBody.LOCK_FIRST,LAST=StormBody.LOCK_LAST;
+    static final int REFERENCE=94;
     private static final StormBody[] LEFT=offsets(-1),RIGHT=offsets(1);
 
     private static StormBody[] offsets(int direction) {

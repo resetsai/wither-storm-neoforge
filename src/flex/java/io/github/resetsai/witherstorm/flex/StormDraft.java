@@ -26,7 +26,7 @@ import org.joml.Vector3dc;
 /** A single operator-authorised aperture and a fixed volume. The coordinate
  * never follows an entity. Passive contact does not enter the targeting list. */
 final class StormDraft implements StormPatrol.Order {
-    static final int RADIUS=24, LIMIT=48, RANGE=192;
+    static final int RADIUS=24, LIMIT=48, RANGE=192, NEAR=40, FAR=RANGE-RADIUS;
     static final double MIN_FORCE=.006;
     private final ServerPlayer owner;
     private final StormHunt lock;
@@ -57,7 +57,7 @@ final class StormDraft implements StormPatrol.Order {
         var plan=StormAim.plan(frame,head,target,time,seed);
         if (!plan.reachable()) return null;
         double range=StormAim.range(frame.rig(),plan.cue(),target);
-        return range>=40 && range<=RANGE-RADIUS?plan.cue():null;
+        return range>=NEAR && range<=FAR?plan.cue():null;
     }
 
     static StormDraft observe(ServerPlayer owner,StormPacket state,StormHunt hunt) {
@@ -81,7 +81,7 @@ final class StormDraft implements StormPatrol.Order {
         require(authorized(world,state),"仅允许主世界创造管理员在 96 格内授权已激活的 1∶1 牵引区");
         var at=StormPacket.target(point,state.origin(),1);
         double range=aligned.eye(cue.lead()).distance(at);
-        require(range>=40 && range<=RANGE-RADIUS,"牵引试验中心须离眼面 40～168 格");
+        require(range>=NEAR && range<=FAR,"牵引试验中心须离眼面 40～168 格");
     }
 
     private StormDraft(ServerPlayer actor,StormPacket state,BlockPos focus,StormScore.Cue aim,StormHunt hunt,double radius) {

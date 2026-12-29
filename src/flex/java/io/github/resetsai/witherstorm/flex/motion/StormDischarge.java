@@ -8,9 +8,9 @@ public final class StormDischarge {
     private StormDischarge() {}
 
     public static final int RELEASE=72, WIDTH=16;
-    public static final double MAX=384;
-    private static final double DEPTH=-46;
-    private static double down(int head) { return head==1 ? 100 : 86; }
+    public static final double MIN=160, MAX=384;
+    static final double DEPTH=-46;
+    static double down(int head) { return head==1 ? 100 : 86; }
 
     /** The head frame is a coordinate chart. No projectile ever starts at the optical aperture. */
     public static Vector3d mouth(StormFrame frame,int head) {
@@ -36,7 +36,7 @@ public final class StormDischarge {
             if (d.z<=0 || d.length()<=down(head)) return null;
             double yaw=Math.toDegrees(Math.atan2(d.x,d.z));
             double pitch=Math.toDegrees(Math.atan2(d.y,Math.hypot(d.x,d.z))+Math.asin(down(head)/d.length()));
-            if (Math.abs(yaw)>18 || Math.abs(pitch)>12) continue;
+            if (Math.abs(yaw)>StormReach.YAW || Math.abs(pitch)>StormReach.PITCH) continue;
             var order=cue(head,time,seed^branch,yaw,pitch);
             var proposed=StormScore.sample(time+RELEASE,order);
             if (proposed.clock()!=order.start()+RELEASE) continue;
@@ -68,7 +68,7 @@ public final class StormDischarge {
         if (state.gape()<.95 || state.power()<.99 || state.charge()!=0) return false;
         var d=new Vector3d(target).sub(muzzle);
         double length=d.dot(axis);
-        return length>=160 && length<=MAX && d.cross(axis).lengthSquared()<1.e-8;
+        return length>=MIN && length<=MAX && d.cross(axis).lengthSquared()<1.e-8;
     }
 
     /** Swept world-axis cube, including both endpoints. A conservative answer or
