@@ -68,7 +68,9 @@ public final class StormClampFieldTests {
         for (int y=-2;y<height;y++) put(side,y,0,STONE);
         h.assertTrue(!empty.unchanged(world),"Added post went unnoticed");
         var field=field(local,height);
-        var stop=field.resolve(jaw,post).stop();
+        var load=field.resolve(jaw,post);
+        h.assertTrue(load.bearings()==1 && !load.wedged(),"Separated columns registered a double pinch");
+        var stop=load.stop();
         var next=jaw.close(neighbor.getX(),neighbor.getY(),neighbor.getZ(),height+2);
         h.assertTrue(stop.kind()==StormBite.Kind.BRUSH && stop.touch()==null && stop.gape()>post.gape()
                 && Math.abs(stop.gape()-next.gape())<1.e-8,"Wrong stop "+head+" "+stop);
@@ -169,6 +171,73 @@ public final class StormClampFieldTests {
         cleanup();
     }
 
+    private void bearing() {
+        var jaw=new StormBite(rig,1);
+        var local=new BlockPos(-25,-501,1008);
+        var post=jaw.close(-25,-501,1008,24);
+        for (int y=0;y<24;y++) {
+            put(0,y,0,STONE);
+            put(2,y,0,STONE);
+        }
+        var equal=field(local,24).resolve(jaw,post);
+        h.assertTrue(equal.wedged() && equal.bearings()==2 && equal.stop().touch()==null
+                && equal.stop().kind()==StormBite.Kind.BRUSH,"Did not share the load");
+        put(2,-1,0,STONE);
+        put(2,-2,0,STONE);
+        var early=field(local,24).resolve(jaw,post);
+        h.assertTrue(!early.wedged() && early.bearings()==1 && early.stop().gape()>post.gape(),"Late post bears load");
+        for (int y=-2;y<24;y++) put(-2,y,0,STONE);
+        var two=field(local,24).resolve(jaw,post);
+        h.assertTrue(two.wedged() && two.bearings()==2 && two.stop().touch()==null
+                && two.stop().gape()==early.stop().gape(),"Missed two earlier supports");
+        verifyStroke(two.stop().gape(),local);
+        cleanup();
+    }
+
+    private void verifyStroke(double stop,BlockPos local) {
+        var id=UUID.randomUUID();
+        var rest=rig.rest();
+        var idle=StormScore.idle();
+        double before=1;
+        for (int i=1;i<=68;i++) {
+            double now=i<=48?StormClamp.drive(i,stop,true):StormClamp.unload(i-48,stop);
+            if (i<=24 || i>=40 && i<=46) h.assertTrue(now<before,"Did not close on stroke "+i);
+            if (i>=24 && i<=30 || i>=46 && i<=48) h.assertTrue(now==stop,"Missed accepted mechanical stop");
+            if (i>=31 && i<=37 || i>48) h.assertTrue(now>before,"Blocked return "+i);
+            if (i>=37 && i<=39) h.assertTrue(now==stop+.085,"Missing pause before second bite");
+            var packet=new StormPacket(id,i,BASE.subtract(local),1,StormPacket.Mode.LIVE,0,idle,idle,null,
+                    StormPaths.EMPTY,null,new StormPacket.Pressure(1,before,now));
+            for (double partial:new double[]{.5,1}) {
+                var frame=packet.render(rig,0,partial);
+                double gap=frame.action().head(1).gape();
+                h.assertTrue(gap>=stop && gap>=Math.min(before,now) && gap<=Math.max(before,now)
+                        && (partial!=1 || gap==now),"Interpolated through a post");
+                for (int skull=0;skull<3;skull++)
+                    h.assertTrue(frame.eye(skull).distance(rest.eye(skull))<1.e-8
+                            && frame.forward(skull).distance(rest.forward(skull))<1.e-8,"Unrelated eye motion");
+                for (int side:new int[]{-2,0,2}) {
+                    var low=local.offset(side,side==0?0:-2,0);
+                    double e=1.e-6;
+                    var occupied=StormSpatial.box(frame,new Vector3d(low.getX()+e,low.getY()+e,low.getZ()+e),
+                            new Vector3d(low.getX()+1-e,local.getY()+24-e,low.getZ()+1-e));
+                    h.assertTrue(occupied.clear(),"Crossed post at "+i+"/"+partial+" "+side+" "+occupied);
+                }
+            }
+            h.assertTrue(packet.render(rig,40,0).action().head(1).gape()==now,"Replayed a retry on a stale frame");
+            double retract=now;
+            for (int t=1;t<=20;t++) {
+                double released=StormClamp.unload(t,now);
+                h.assertTrue(released>=retract && released<=1,"Replayed a cancelled stroke on release");
+                retract=released;
+            }
+            h.assertTrue(retract==1,"Partial release");
+            before=now;
+        }
+        h.assertTrue(before==1,"Did not release");
+        LogUtils.getLogger().info("CLAMP_BRACE_PROOF first={} unload={} retry={} clear=408",stop,
+                StormClamp.drive(38,stop,true),StormClamp.drive(48,stop,true));
+    }
+
     private void run(GameTestHelper helper) {
         h=helper;
         world=h.getLevel();
@@ -183,6 +252,7 @@ public final class StormClampFieldTests {
             surfaces();
             rightBeam();
             limits();
+            bearing();
         } finally { cleanup(); }
         h.succeed();
     }

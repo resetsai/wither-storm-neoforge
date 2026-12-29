@@ -74,7 +74,10 @@ public final class StormBite {
 
     /** The earliest stop, and the box which imposed it (-1 for the original
      * post). A simultaneous load on another face never authorizes extraction. */
-    public record Restraint(Stop stop,int part) {}
+    public record Restraint(Stop stop,int part,int bearings) {
+        private Restraint(Stop stop,int part) { this(stop,part,stop.kind==Kind.PINCH?1:0); }
+        public boolean wedged() { return part>=0 && bearings>1; }
+    }
 
     private static final class Budget {
         int remaining=131072;
@@ -106,14 +109,30 @@ public final class StormBite {
         bounds.parts=targets;
         volume.forGroup(mount.group()+1,bounds::candidate);
         if (work.remaining<0) return unknown;
+        // Count only opposite teeth at this same first angle. The reference
+        // post often lies below a taller neighbour's stop and bears no load.
+        double[] opposing=new double[targets.size()+1];
+        int count=0;
+        if (post.kind==Kind.PINCH) opposing[count++]=post.gape;
         for (int i=0;i<targets.size();i++) {
-            var stop=targets.get(i).close(false);
+            var p=parts.get(i);
+            // A full-height, one-cell-wide post is the only auxiliary shape
+            // on which the existing finite-area footprint test is meaningful.
+            boolean column=p.X==p.x+1 && p.Z==p.z+1 && p.Y-p.y<=32 && p.x==floor(p.x)
+                    && p.z==floor(p.z) && p.y==floor(p.y) && p.Y==floor(p.Y);
+            boolean upper=column && volume.groupAt((int)p.x,(int)p.Y,(int)p.z)==mount.group()
+                    && tooth(volume.stateAt((int)p.x,(int)p.Y,(int)p.z));
+            var stop=targets.get(i).close(upper);
             if (stop.kind==Kind.INITIAL || stop.kind==Kind.UNCERTAIN) return new Restraint(stop,i);
-            if (stop.kind==Kind.BRUSH && (stop.gape>=earliest.stop.gape
+            if (stop.kind==Kind.PINCH) opposing[count++]=stop.gape;
+            if ((stop.kind==Kind.BRUSH || stop.kind==Kind.PINCH) && (stop.gape>=earliest.stop.gape
                     || earliest.part<0 && stop.gape>=post.gape-1.e-8))
                 earliest=new Restraint(new Stop(Kind.BRUSH,max(stop.gape,earliest.stop.gape),null),i);
         }
-        return earliest;
+        if (earliest.part<0) return earliest;
+        int bearings=0;
+        for (int i=0;i<count;i++) if (abs(opposing[i]-earliest.stop.gape)<=1.e-8) bearings++;
+        return new Restraint(earliest.stop,earliest.part,bearings);
     }
 
     private final class Trial {

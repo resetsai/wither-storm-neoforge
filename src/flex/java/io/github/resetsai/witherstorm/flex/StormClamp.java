@@ -153,11 +153,29 @@ final class StormClamp {
         return cost<=effort?1:cost<=effort*1.36?2:0;
     }
 
+    /** Relax only within the arc that has already been swept. Two bearing
+     * points unload together, pause, then clamp again against that exact stop.
+     * A wall or beam that merely brushes the jaw does not request a retry. */
+    static double drive(int age,double stop,boolean wedged) {
+        if (age<APPROACH) return Math.max(stop,1-(1-stop)*smooth(age/(double)APPROACH));
+        int retry=age-APPROACH-REST;
+        if (retry<=0 || retry>=2*BACKOFF) return stop;
+        int distance=Math.min(retry,2*BACKOFF-retry);
+        double excursion=wedged?Math.min(.085,(1-stop)*.19):Math.min(.13,1-stop);
+        double amount=smooth(distance/(wedged?BACKOFF-1.0:BACKOFF));
+        return Math.min(1,stop+excursion*amount);
+    }
+
+    static double unload(int elapsed,double stop) {
+        if (elapsed>=RETURN) return 1;
+        return Math.min(1,stop+(1-stop)*smooth(elapsed/(double)RETURN));
+    }
+
     private final class Job {
         final BlockPos base,upper,lower;
         final BlockState[] cells;
         final StormClampField field;
-        final boolean obstructed;
+        final boolean obstructed,wedged;
         final long bond=StormStage.bondVersion(level,id);
         final StormBite.Stop stop;
         final int needed;
@@ -169,7 +187,6 @@ final class StormClamp {
 
         Job(BlockPos pos,int length,boolean commit) {
             base=pos.immutable();
-            authorized=commit;
             require(length>=1 && length<=32 && bond>=0 && operator.distanceToSqr(Vec3.atCenterOf(base))<=128*128,
                     "仅限近处 1 至 32 格高的连续实柱");
             cells=new BlockState[length];
@@ -187,13 +204,18 @@ final class StormClamp {
             var limit=field.resolve(tooth,selected);
             stop=limit.stop();
             obstructed=limit.part()>=0;
-            if (obstructed) LogUtils.getLogger().info("STORM_CLAMP_LIMIT head={} requested={} stop={} kind={}",
-                    head,selected.gape(),stop.gape(),stop.kind());
+            wedged=limit.wedged();
+            if (obstructed) LogUtils.getLogger().info("STORM_CLAMP_LIMIT head={} requested={} stop={} kind={} bearings={}",
+                    head,selected.gape(),stop.gape(),stop.kind(),limit.bearings());
             require(stop.kind()!=StormBite.Kind.INITIAL && stop.kind()!=StormBite.Kind.UNCERTAIN,
                     "已有穿插或无法排除连接区接触");
             var contact=stop.touch();
             upper=p.above(length);
             lower=contact==null?null:new BlockPos(contact.x(),contact.y(),contact.z());
+            // An off-target stop has no material authority, even when
+            // requested with press. Do not recover unrelated receipts,
+            // extend a read ticket or open a transaction on its behalf.
+            authorized=commit && !obstructed && lower!=null;
             var mount=rig.head(head);
             // Length projected perpendicular to the hinge. A sideways offset
             // along the row never increases a tooth's mechanical advantage.
@@ -201,7 +223,7 @@ final class StormClamp {
                     .sub(mount.hinge()).cross(mount.basis().transform(new org.joml.Vector3d(1,0,0))).length();
             needed=contact==null || !StormLift.material(cells[0]) ? 0
                     : strokes(cells[0].getDestroySpeed(level,pos),cells[0].getBlock().getExplosionResistance(),lever);
-            if (commit && lower!=null) require(teeth(),"上、下牙对应原格未加载或已经损坏，请先用 clamp prime 核验");
+            if (authorized) require(teeth(),"上、下牙对应原格未加载或已经损坏，请先用 clamp prime 核验");
         }
 
         private boolean teeth() {
@@ -209,7 +231,7 @@ final class StormClamp {
         }
 
         private boolean opposed() {
-            return intact(this) && teeth() && Math.abs(gape-stop.gape())<1.e-9;
+            return authorized && release<0 && intact(this) && teeth() && gape==stop.gape();
         }
 
         private void back(String why) {
@@ -222,24 +244,12 @@ final class StormClamp {
 
         private boolean advance() {
             age++;
-            if (release<0 && (!intact(this) || authorized && lower!=null && !teeth())) back("REVOKED");
+            if (release<0 && (!intact(this) || authorized && !teeth())) back("REVOKED");
             if (release>=0) {
-                gape=release+(1-release)*smooth((age-releaseTime)/(double)RETURN);
+                gape=unload(age-releaseTime,release);
                 return age-releaseTime<RETURN;
             }
-            double stopAt=stop.gape();
-            if (age<=APPROACH) {
-                gape=1-(1-stopAt)*smooth(age/(double)APPROACH);
-            } else {
-                gape=stopAt;
-                // Let the load off before a single retry. Do not drive a
-                // rigid tooth through the post just to signal resistance.
-                int retry=age-APPROACH-REST;
-                if (retry>0 && retry<2*BACKOFF) {
-                    double f=smooth(Math.min(retry,2*BACKOFF-retry)/(double)BACKOFF);
-                    gape+=Math.min(.13,1-stopAt)*f;
-                }
-            }
+            gape=drive(age,stop.gape(),wedged);
             return true;
         }
 
@@ -253,7 +263,16 @@ final class StormClamp {
             }
             int held=age-APPROACH;
             if (held!=REST && held!=REST+2*BACKOFF+SEAT) return;
-            if (lower==null) { back(obstructed?"邻近试件受力，松口":stop.kind().name());return; }
+            if (lower==null) {
+                if (wedged && held==REST) {
+                    result="多处相向受力，回弹后再试";
+                    LogUtils.getLogger().info("STORM_CLAMP_BRACE head={} at={} age={} stop={}",
+                            head,base.toShortString(),age,gape);
+                    return;
+                }
+                back(wedged?"多处受阻，松口":obstructed?"邻近试件受力，松口":stop.kind().name());
+                return;
+            }
             if (held==REST && needed!=1) {
                 result="受阻，卸力后再咬";
                 LogUtils.getLogger().info("STORM_CLAMP_RETRY head={} at={} required={}",head,base.toShortString(),needed);
@@ -281,11 +300,11 @@ final class StormClamp {
     String start(ServerPlayer owner,BlockPos base,int height,boolean commit,Runnable prepare) {
         checkOwner(owner);
         var order=new Job(base,height,commit);
-        if (commit) prepare.run();
+        if (order.authorized) prepare.run();
         job=order;
-        if (commit && site!=null && site.base.equals(order.base) && site.cells.length==height)
+        if (order.authorized && site!=null && site.base.equals(order.base) && site.cells.length==height)
             deadline=Math.max(deadline,level.getGameTime()+80);
-        result=order.obstructed?"邻近试件受力，只停颌":commit?"实咬":"排练";
+        result=order.wedged?"多处相向支撑，只试力":order.obstructed?"邻近试件受力，只停颌":commit?"实咬":"排练";
         LogUtils.getLogger().info("STORM_CLAMP_START head={} at={} height={} trial={} mode={} upper={} lower={} stop={} needed={}",
                 head,base.toShortString(),height,result,job.stop.kind(),job.upper.toShortString(),
                 job.lower==null?"-":job.lower.toShortString(),job.stop.gape(),job.needed);
