@@ -262,4 +262,63 @@ public final class StormRideTests {
             speed=(speed-.08)*.98;
         }
     }
+
+    /** Deterministic contact probe on the real group-2 pose sequence. Test input
+     * is prescribed here. The separate client run supplies actual key timing. */
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void walkingPastDamage(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var player=FakePlayerFactory.getMinecraft(h.getLevel());
+        var offset=h.absolutePos(new BlockPos(10,36,10)).subtract(new BlockPos(32,164,339));
+        var origin=new BlockPos(1000,480,160).offset(offset);
+        var site=new BlockPos(-949,-334,242);
+        var mark=new BlockPos(-949,-334,245);
+        for (int depth=0;depth<=1;depth++) {
+            var id=UUID.randomUUID();
+            var edits=new StormEdits(rig.design().volume());
+            for (int x=-951;x<=-947;x++) for (int z=238;z<=243;z++) {
+                if (depth==1) h.assertTrue(edits.dig(x,-334,z).changed(),"Missing original plate");
+                h.assertTrue(rig.design().volume().stateAt(x,-335,z)!=0,"Missing bottom");
+            }
+            var cells=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(site))),new long[0]);
+            var hist=new StormFloor.History(h.getLevel());
+            var v=Vec3.ZERO;
+            boolean ground=false;
+            int above=0,lower=0;
+            AABB box=null;
+            for (int t=2394;t<=2458;t++) {
+                var s=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
+                hist.accept(s);
+                if (t==2394) {
+                    var top=s.corner(mark,2).lerp(s.corner(mark,7),.5);
+                    box=AABB.ofSize(top.add(0,1.60,0),.6f,1.8f,.6f);
+                    continue;
+                }
+                h.assertTrue(!hist.transitions.isEmpty(),"No accepted transition");
+                var leg=hist.transitions.getLast();
+                var delta=ground?leg.move(player,box):leg.lift(player,box);
+                if (delta!=null) box=box.move(delta);
+                var post=new SurfaceMotion(leg.to);
+                h.assertTrue(!post.intersects(box.deflate(1e-5)),"Sweep ended in material at "+t);
+                if (t>=2414 && t<2426) v=v.add(Vec3.directionFromRotation(0,-104).scale(ground?.098:.0196));
+                var drift=post.collide(box,v,.6,ground);
+                double friction=ground?.546:.91;
+                ground=v.y<0 && drift.y>v.y+1e-5;
+                box=box.move(drift);
+                h.assertTrue(!post.intersects(box.deflate(1e-5)),"Input entered material at "+t);
+                v=new Vec3(drift.x*friction,((ground?0:v.y)-.08)*.98,drift.z*friction);
+                var foot=post.support(box,.001,.001);
+                if (foot==null || !ground) continue;
+                if (foot.cell().getY()==-334) above++;
+                if (foot.cell().getY()==-335) {
+                    h.assertTrue(foot.cell().getX()>=-951 && foot.cell().getX()<=-947
+                            && foot.cell().getZ()>=238 && foot.cell().getZ()<=243,"Outside excavation");
+                    lower++;
+                }
+            }
+            LogUtils.getLogger().info("PATCH_WALK removed={} above={} bottom={}",30*depth,above,lower);
+            h.assertTrue(above>0 && (depth==0 ? lower==0 : lower>=20),"Missing bottom control");
+        }
+        h.succeed();
+    }
 }
