@@ -1,0 +1,49 @@
+# openTunnel 夹具等待实体刻
+
+这篇只记录 `StormTunnelTests.openTunnel` 在柔性 GameTest 里的偶发失败。不改射线阈值，不改玩法代码。R-0.8 偏轴仍须放行，R-0.54 窄缝和 R 边缘仍须挡住。
+
+## 失败条件
+
+CI 专用服同一提交上，push 场次常常通过，PR 场次偶发失败。失败坐标是 GameTest 结构原点，隧道夹具固定在 `(64584,236,136)`。旧断言把未加载、未 ticking、落入子关卡和格子非空都写成 `Occupied tunnel`。
+
+已核对的场次：
+
+- [52516277385](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52516277385)：`Occupied tunnel`，失败发生在装配前，日志没有 `STORM_TUNNEL`
+- [52513627305](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52513627305)：第一次探测中心射线已通过，随后 `Off-axis clearance rejected`
+
+GameTest 使用超平坦、种子 0。失败场次的结构原点远离夹具，末地和主世界山地都解释不了 y=236 的占用。
+
+## 根因
+
+`TendrilTrace.loaded` 要求格子所在区块处于实体刻。`setChunkForced` 会把强制票加到实体刻等级，但票的传播和区块进入实体刻是异步的。原测试强制加载后固定等 30 刻，再检查环上格子，装配后立刻探测。
+
+本地把等待改成 1 刻或 8 刻后，全量柔性 GameTest 稳定失败：
+
+```text
+STORM_TUNNEL_OCCUPIED not ticking BlockPos{x=64592, y=224, z=134}
+opentunnel failed ... Occupied tunnel
+```
+
+当时 `AT` 自身已经 ticking，但环上 `x=64592` 所在区块 `4037` 仍是 cold。固定等 30 刻的诊断场次里，强制范围内仍有一批已加载却未进入实体刻的区块；再过 9 刻，部分 cold 区块才变成 ticking。中心射线走 `x=64584` 一带，偏轴射线走 `x≈64595.7` 并延伸到 `z=144`。环检查只覆盖 `z=134..138`。因此会出现两种旧症状：环上区块未 ticking 报 `Occupied tunnel`；环已就绪而偏轴走廊区块未 ticking 时，射线把未就绪格当成挡住，报 `Off-axis clearance rejected`。
+
+本地新鲜世界连续 9 次全量 358 通过，说明 30 刻在较快的本机上经常刚好够，不能当成 CI 上的稳定条件。
+
+## 修法
+
+开场清理夹具区域和与该区域相交的残留子关卡。强制加载探测会用到的区块后，逐刻等到这些区块进入实体刻，再检查环是否为空。装配后等到 plot 区块就绪再探测。失败路径也拆除子关卡并释放强制票。偏轴阈值、窄缝和边缘断言保持原样。
+
+修复后一次全量日志：
+
+```text
+STORM_TUNNEL_SITE wait=54 ... leftovers=[]
+STORM_TUNNEL_READY wait=1 loaded=3 missingHolders=0 ... position=(64,584.5 236.5 136.5)
+STORM_TUNNEL at=(64584.5, 236.5, 136.5) axis=(0.0, 0.0, 1.0) beam=... stopped=false
+STORM_TUNNEL at=(64589.56249998576, 235.83912658184363, 136.50000003525156) ...
+All 358 required tests passed
+```
+
+本机连续 10 次新鲜世界全量均为 `All 358 required tests passed`。夹具等到实体刻的 tick 数为 53、70、47、54、63、62、58、59、60、79，全部超过原来的 30 刻。随后不删世界再跑一场，`wait=76`，仍是 358。
+
+## 未验证
+
+真实客户端、专用服真人、双人。CI 的 push 与 pull_request 场次以当次 PR 为准。
