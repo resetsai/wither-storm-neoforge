@@ -1,0 +1,66 @@
+origin 80 810 160
+hud off
+/time set 6500
+/gamerule doDaylightCycle false
+/difficulty normal
+cam 0 -532 0 0 -532 1
+wait 62
+/flex storm show 80 810 160 1
+cam 70 -536 1107 42 -540 1180
+wait 79
+/forceload add 96 1136 159 1375
+/execute in witherstorm:body_v1 run forceload add 26 1003 26 1011
+wait 408
+/stormconfig mode none
+/stormconfig type allow minecraft:pig
+/stormconfig range 24
+/summon minecraft:pig 122.5 270 1340.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["eyeTarget"]}
+/tick freeze
+wait 12
+/tick step 32
+wait 52
+/execute in witherstorm:body_v1 if block 26 -413 1003 minecraft:pearlescent_froglight[axis=z] if block 26 -413 1011 minecraft:pink_stained_glass run say EYE_READY
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1011 minecraft:air
+/tick step 7
+wait 22
+/say EYE_HUNT_OLD
+/flex storm hunt 1 122 270 1340
+/tick step 76
+wait 118
+lens 137 -531 1167 42 -536 1108
+fov 69
+wait 15
+shot SightOldShot
+lens -40 -320 3160 0 -320 840
+fov 42
+wait 15
+shot SightOldFar
+/tick step 53
+wait 85
+/say EYE_OLD_SCAN
+/flex storm patrol start 1 122 270 1340
+/tick step 59
+wait 97
+/flex storm patrol status
+/flex storm patrol stop
+/data get entity @e[tag=eyeTarget,limit=1] Health
+/execute in witherstorm:body_v1 run forceload remove 26 1003 26 1011
+/tick unfreeze
+wait 326
+/execute in witherstorm:body_v1 unless loaded 26 -413 1003 unless loaded 26 -413 1011 run say EYE_COLD
+/flex storm status
+wait 12
+/tick freeze
+wait 10
+/say EYE_OLD_EXTRA
+/flex storm patrol start 1 122 270 1340
+/tick step 108
+wait 132
+lens 137 -531 1167 42 -536 1108
+fov 69
+wait 8
+shot SightOldFire
+/flex storm patrol stop
+/tick unfreeze
+wait 35
+quit

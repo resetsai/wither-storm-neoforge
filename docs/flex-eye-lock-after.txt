@@ -1,0 +1,87 @@
+origin 80 810 160
+hud off
+/tick unfreeze
+wait 83
+/tick freeze
+wait 12
+/execute in witherstorm:body_v1 unless loaded 26 -413 1003 unless loaded 26 -413 1011 run say EYE_RESTART_COLD
+/data get entity @e[tag=eyeTarget,limit=1] UUID
+/say EYE_BLIND
+/flex storm hunt 1 122 270 1340
+/flex storm patrol start 1 122 270 1340
+/tick step 86
+wait 130
+/flex storm patrol status
+lens -40 -320 3160 0 -320 840
+fov 42
+wait 14
+shot SightNewFar
+/flex storm patrol stop
+/execute in witherstorm:body_v1 run forceload add 26 1003 26 1011
+/tick unfreeze
+wait 196
+/tick freeze
+wait 14
+/say EYE_PATCH
+/execute in witherstorm:body_v1 run fill 26 -413 1010 26 -413 1011 minecraft:pink_stained_glass replace air
+/execute in witherstorm:body_v1 run setblock 26 -413 1009 minecraft:magenta_stained_glass keep
+/execute in witherstorm:body_v1 run fill 26 -413 1004 26 -413 1008 minecraft:pearlescent_froglight[axis=z] replace air
+/tick step 9
+wait 25
+/flex storm hunt 1 122 270 1340
+/say EYE_HEAL
+/execute in witherstorm:body_v1 run setblock 26 -413 1003 minecraft:pearlescent_froglight[axis=z] keep
+/tick step 7
+wait 22
+/flex storm hunt 1 122 270 1340
+/tick step 67
+wait 119
+/say EYE_CANCEL
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1011 minecraft:air
+/tick step 9
+wait 24
+lens 137 -531 1167 42 -536 1108
+fov 69
+wait 12
+shot SightNewStop
+/tick step 51
+wait 84
+/say EYE_RECOVER
+/execute in witherstorm:body_v1 run fill 26 -413 1010 26 -413 1011 minecraft:pink_stained_glass replace air
+/execute in witherstorm:body_v1 run setblock 26 -413 1009 minecraft:magenta_stained_glass keep
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1008 minecraft:pearlescent_froglight[axis=z] replace air
+/tick step 29
+wait 56
+/flex storm hunt 1 122 270 1340
+/tick step 76
+wait 116
+shot SightNewShot
+/tick step 42
+wait 69
+/data get entity @e[tag=eyeTarget,limit=1] Health
+/say EYE_COMPLETE
+/tick step 114
+wait 175
+/say EYE_IN_FLIGHT
+/flex storm hunt 1 122 270 1340
+/tick step 75
+wait 118
+/say EYE_LATE_HIT
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1011 minecraft:air
+/tick step 21
+wait 47
+/execute in witherstorm:body_v1 run fill 26 -413 1010 26 -413 1011 minecraft:pink_stained_glass replace air
+/execute in witherstorm:body_v1 run setblock 26 -413 1009 minecraft:magenta_stained_glass keep
+/execute in witherstorm:body_v1 run fill 26 -413 1003 26 -413 1008 minecraft:pearlescent_froglight[axis=z] replace air
+/tick step 17
+wait 36
+/data get entity @e[tag=eyeTarget,limit=1] Health
+/say EYE_FINAL
+/flex storm patrol stop
+/stormconfig reset
+/forceload remove 96 1136 159 1375
+/execute in witherstorm:body_v1 run forceload remove 26 1003 26 1011
+/flex storm stop
+/tick unfreeze
+wait 25
+quit
