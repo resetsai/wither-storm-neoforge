@@ -61,7 +61,9 @@ final class StormWork {
     void acceptDebris(ServerLevel world,BlockPos source,net.minecraft.world.level.block.state.BlockState previous) {
         if (anchor==null || previous==null || previous.isAir() || previous.hasBlockEntity()) return;
         try {
-            supply.receiveDebris(world,UUID.randomUUID(),source,BlockCargo.debris(previous),anchor,radius());
+            boolean accepted=supply.receiveDebris(world,UUID.randomUUID(),source,BlockCargo.debris(previous),anchor,radius());
+            if (!accepted) LogUtils.getLogger().warn("STORM_SUPPLY debris refused pos={} status={}",
+                    source.toShortString(),supply.status());
         } catch (RuntimeException failure) {
             LogUtils.getLogger().warn("STORM_SUPPLY debris rejected pos={} reason={}",
                     source.toShortString(),failure.toString());

@@ -14,6 +14,6 @@
 
 ## 夹具与未验证项
 
-`RingLifecycleTests` 使用夹具槽位 590–603，模板 `joint`。工坊伤口夹具复用既有 `WoundFront` 落格，不代表 `witherstorm:body_v1` 已可在 `GameTestServer` 加载。原体维真实残骸入环依赖运行中的整模姿态；`GameTestServer` 不能加载该维度。原体落格仍属任务 07。玩家击落、爆炸震落、五层环盘和天体动态未做。
+`RingLifecycleTests` 使用夹具槽位 590–606，模板 `joint`。超限只标记超额份额；非白名单残骸可入仓；环满时残骸改入仓库；修补确认失败必须回滚，不得双持有。工坊伤口夹具复用既有 `WoundFront` 落格，不代表 `witherstorm:body_v1` 已可在 `GameTestServer` 加载。原体维真实残骸入环依赖运行中的整模姿态；`GameTestServer` 不能加载该维度。原体落格仍属任务 07。玩家击落、爆炸震落、五层环盘和天体动态未做。
 
 本地快速校验只跑离线护栏与构建。全量 GameTest 以当次 CI 的 `All N required tests passed` 为准。

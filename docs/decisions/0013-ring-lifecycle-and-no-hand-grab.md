@@ -18,6 +18,6 @@
 
 ## 验证与边界
 
-当前规则由 `StageSupply`、`RingDispatch`、工坊 `WoundFront` 落格和 `RingLifecycleTests`（夹具槽位 590–603）核对双源入环、守恒、A+B+C、`N_max` 与停用抓取。`GameTestServer` 无法加载 `witherstorm:body_v1`；原体维真实残骸入环与原体落格留给后续任务，不得把工坊夹具写成全尺寸验收。玩家击落、爆炸震落、五层环盘与天体动态属于环流第二、三期。
+当前规则由 `StageSupply`、`RingDispatch`、工坊 `WoundFront` 落格和 `RingLifecycleTests`（夹具槽位 590–606）核对双源入环、守恒、A+B+C、`N_max` 与停用抓取。`GameTestServer` 无法加载 `witherstorm:body_v1`；原体维真实残骸入环与原体落格留给后续任务，不得把工坊夹具写成全尺寸验收。玩家击落、爆炸震落、五层环盘与天体动态属于环流第二、三期。
 
 [M6.3 / #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) · [环流设计](../design/ring-mechanics-and-art.md)

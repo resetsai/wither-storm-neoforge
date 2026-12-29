@@ -86,8 +86,10 @@ final class GrowthLedger {
     boolean healFromCargo(VolumeAccess ctx,BlockState material) {
         if (busy || pending() || !ctx.live() || material==null) return false;
         busy = true;
+        var before = save();
+        TissueRepair installed = null;
         try {
-            var installed = TissueRepair.installStock(this,ctx,material);
+            installed = TissueRepair.installStock(this,ctx,material);
             if (installed==null) return false;
             var target = installed.local();
             GrowthChunk.confirm(ctx.grid(),ctx.address(target),installed.state());
@@ -98,9 +100,29 @@ final class GrowthLedger {
             LogUtils.getLogger().info("FLEX_RING_REPAIR rig={} target={} block={}",
                     ctx.rig().id(),target.toShortString(),installed.state().getBlock());
             return true;
+        } catch (RuntimeException failure) {
+            if (installed!=null) rollbackCargo(ctx,installed,before);
+            throw failure;
         } finally {
             busy = false;
         }
+    }
+
+    private void rollbackCargo(VolumeAccess ctx,TissueRepair installed,CompoundTag before) {
+        var at = ctx.address(installed.local());
+        var grid = ctx.grid();
+        if (grid.getBlockState(at)==installed.state() && grid.getBlockEntity(at)==null) {
+            grid.restoringBlockSnapshots = true;
+            try {
+                require(grid.setBlock(at,Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL)
+                        && grid.isEmptyBlock(at),"修复回滚不明确");
+            } finally {
+                grid.restoringBlockSnapshots = false;
+            }
+        }
+        read(before,ctx.rig());
+        require(grid.isEmptyBlock(at) && tissue.damaged(installed.local())
+                && !tissue.assimilated(installed.local()),"修复回滚后仍双持有");
     }
 
     /** Spend one leftover warehouse block on a registered wound after a verified write. */

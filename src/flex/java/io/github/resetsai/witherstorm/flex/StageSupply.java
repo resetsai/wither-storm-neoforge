@@ -59,6 +59,7 @@ final class StageSupply {
     private boolean busy,failed;
     private long clock,placed,repaired,falling,lastTick=Long.MIN_VALUE;
     private int nMax=N_MAX;
+    private int flightCap=FlowPacket.LIMIT;
     private Vec3 center;
     private double radius;
 
@@ -112,6 +113,12 @@ final class StageSupply {
         require(next>=1 && next<FlowPacket.LIMIT,"环流上限无效");
         nMax=next;
         if (world!=null) persist();
+    }
+
+    /** Fixture-only hard ring cap. Production stays at {@link FlowPacket#LIMIT}. */
+    void flightCap(int next) {
+        require(next>=1 && next<=FlowPacket.LIMIT,"环流硬上限无效");
+        flightCap=next;
     }
 
     private void balance() {
@@ -236,11 +243,17 @@ final class StageSupply {
         busy=true;
         try {
             anchor(point,lane);
-            if (ids.contains(id) || flights.size()>=FlowPacket.LIMIT || ids.full()) return false;
-            var start=near(Vec3.atCenterOf(source),point)?Vec3.atCenterOf(source):point;
-            var unit=new FlowPath.Unit(id,clock,start,point);
+            if (ids.contains(id) || ids.full()) return false;
             failed=true;
             ids.add(file,id);
+            if (flights.size()>=flightCap) {
+                require(StormReserve.bulkState(cargo.state()),"残骸无法入仓");
+                reserve.add(cargo.state(),1);
+                persist();
+                return true;
+            }
+            var start=near(Vec3.atCenterOf(source),point)?Vec3.atCenterOf(source):point;
+            var unit=new FlowPath.Unit(id,clock,start,point);
             flights.put(id,new Flight(unit,BlockPos.containing(start),cargo,Origin.DEBRIS));
             motion=null;
             markOverflow();
@@ -263,7 +276,7 @@ final class StageSupply {
                 return cut.ack(world,held.id());
             }
             var source=Vec3.atCenterOf(held.source());
-            if (!near(source,point) || flights.size()>=FlowPacket.LIMIT || ids.full()
+            if (!near(source,point) || flights.size()>=flightCap || ids.full()
                     || !TendrilTrace.loaded(world,held.source())) return false;
             var checked=cut.pending(world);
             require(checked!=null && same(held,checked),"触手交付收据已变化");
@@ -315,9 +328,16 @@ final class StageSupply {
         return changed;
     }
 
+    private int orbiting() {
+        int count=0;
+        for (var flight : flights.values()) if (flight.phase()==Phase.ORBIT) count++;
+        return count;
+    }
+
     private boolean markOverflow() {
         boolean changed=false;
-        while (flights.size()>nMax) {
+        int excess=orbiting()-nMax;
+        while (excess-->0) {
             var victim=oldestVictim();
             if (victim==null) break;
             flights.put(victim.unit().id(),victim.evicting(clock));

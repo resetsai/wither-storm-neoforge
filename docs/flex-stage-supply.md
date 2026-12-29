@@ -29,7 +29,7 @@
 
 ## 复测
 
-JDK 21，NeoForge 21.1.269，Sable 2.0.7。仅在隔离开发 GameTest 世界操作。`StageSupplyTests` 使用 430 至 439 号场地。`RingLifecycleTests` 使用 590 至 603 号场地，覆盖双源入环、守恒、A+B+C、`N_max` 与停用抓取。这些夹具不代表全尺寸客户端或原体维验收。
+JDK 21，NeoForge 21.1.269，Sable 2.0.7。仅在隔离开发 GameTest 世界操作。`StageSupplyTests` 使用 430 至 439 号场地。`RingLifecycleTests` 使用 590 至 606 号场地，覆盖双源入环、守恒、A+B+C、`N_max`、停用抓取、残骸入仓与修补回滚。这些夹具不代表全尺寸客户端或原体维验收。
 
 重启对照仍使用同一份 GameTest 存档和新 ID 分两次启动。第二轮只确认材料仍在环中，不再抓取放回。
 

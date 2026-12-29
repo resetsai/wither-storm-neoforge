@@ -314,7 +314,9 @@ public final class RingLifecycleTests {
                     var newest=cut(source.north(2),Blocks.GRANITE);
                     h.assertTrue(owner.receive(world,newest,point,50) && owner.units().size()==3
                             && owner.phase(oldest)==StageSupply.Phase.EVICTING
-                            && owner.phase(debris)==StageSupply.Phase.ORBIT,
+                            && owner.phase(debris)==StageSupply.Phase.ORBIT
+                            && owner.units().stream().filter(unit -> owner.phase(unit.id())==StageSupply.Phase.EVICTING).count()==1
+                            && owner.units().stream().filter(unit -> owner.phase(unit.id())==StageSupply.Phase.ORBIT).count()==2,
                             "Oldest attracted block was not selected first");
                     return false;
                 }
@@ -448,6 +450,109 @@ public final class RingLifecycleTests {
                         && again.stored()==0 && again.repaired()==0,"Reload dropped a ring source");
                 conserved(again);
                 LogUtils.getLogger().info("FLEX_RING reload=ok attracted=1 debris=1");
+                return true;
+            }
+        }.run(420);
+    }
+
+    @GameTest(template="joint",timeoutTicks=500)
+    public static void ringDebrisLimitStoresReserve(GameTestHelper h) {
+        new Test(h,604) {
+            @Override boolean step(VolumeAccess ctx,int t) {
+                var owner=reopen();
+                owner.flightCap(1);
+                var first=UUID.randomUUID();
+                var second=UUID.randomUUID();
+                h.assertTrue(owner.receiveDebris(world,first,source,debrisCargo(),point,50)
+                        && owner.units().size()==1 && owner.stored()==0,"First debris missed the ring");
+                h.assertTrue(owner.receiveDebris(world,second,source.south(),debrisCargo(),point,50)
+                        && owner.credited()==2 && owner.units().size()==1 && owner.stored()==1
+                        && owner.origin(first)==StageSupply.Origin.DEBRIS,
+                        "Hard ring cap dropped debris instead of storing it");
+                conserved(owner);
+                var again=reopen();
+                h.assertTrue(again.credited()==2 && again.units().size()==1 && again.stored()==1,
+                        "Reload lost capped debris");
+                conserved(again);
+                LogUtils.getLogger().info("FLEX_RING flightCap=1 debris=2 ring=1 stored=1");
+                return true;
+            }
+        }.run(420);
+    }
+
+    @GameTest(template="joint",timeoutTicks=500)
+    public static void ringObsidianDebrisEvicts(GameTestHelper h) {
+        new Test(h,605) {
+            StageSupply owner;
+            int waited;
+            @Override boolean step(VolumeAccess ctx,int t) {
+                if (t==0) {
+                    owner=reopen();
+                    owner.limit(1);
+                    var first=UUID.randomUUID();
+                    h.assertTrue(owner.receiveDebris(world,first,source,
+                            BlockCargo.debris(Blocks.OBSIDIAN.defaultBlockState()),point,50),
+                            "Obsidian debris missed the ring");
+                    owner.tick(world,point,50);
+                    var second=UUID.randomUUID();
+                    h.assertTrue(owner.receiveDebris(world,second,source.south(),
+                            BlockCargo.debris(Blocks.OBSIDIAN.defaultBlockState()),point,50)
+                            && owner.units().size()==2
+                            && owner.phase(first)==StageSupply.Phase.EVICTING
+                            && owner.phase(second)==StageSupply.Phase.ORBIT,
+                            "Obsidian overflow marked the wrong victims");
+                    return false;
+                }
+                owner.tick(world,point,50);
+                if (++waited<StageSupply.SHRINK) return false;
+                var record=new StageSupplyFile(world,stage).open();
+                var reserve=StormReserve.read(record.getCompound("Reserve"),stage);
+                h.assertTrue(owner.stored()==1 && owner.units().size()==1
+                        && reserve.count(Blocks.OBSIDIAN.defaultBlockState())==1
+                        && owner.origin(owner.units().getFirst().id())==StageSupply.Origin.DEBRIS,
+                        "Authored debris failed to enter reserve");
+                conserved(owner);
+                var again=reopen();
+                h.assertTrue(again.stored()==1 && again.units().size()==1,"Reload lost obsidian reserve");
+                conserved(again);
+                LogUtils.getLogger().info("FLEX_RING debris=obsidian stored=1 ring=1 failed=0");
+                return true;
+            }
+        }.run(420);
+    }
+
+    @GameTest(template="joint",timeoutTicks=500)
+    public static void ringRepairRollbackKeepsOwner(GameTestHelper h) {
+        new Test(h,606) {
+            @Override boolean step(VolumeAccess ctx,int t) {
+                wound(SITE);
+                var row=cut();
+                var owner=reopen();
+                h.assertTrue(owner.receive(world,row,point,50),"Missing attracted credit");
+                var failing=new GrowthLedger((access,book) -> {
+                    throw new IllegalStateException("checkpoint refused");
+                });
+                failing.read(ledger.save(),rig);
+                var sink=new RingWoundSink() {
+                    @Override public int readyWounds() {
+                        int n=0;
+                        for (var p : failing.tissue.wounds())
+                            if (failing.front(rig,p).reason()==WoundFront.Reason.READY) n++;
+                        return n;
+                    }
+                    @Override public Vec3 woundAnchor() { return ctx.center(SITE); }
+                    @Override public boolean repair(BlockCargo cargo,Vec3 from) {
+                        return failing.healFromCargo(ctx,cargo.state());
+                    }
+                };
+                deny(() -> owner.tick(world,point,50,new RingControl(true,false,sink)));
+                var again=reopen();
+                h.assertTrue(again.repaired()==0 && again.units().size()==1 && again.stored()==0
+                        && grid.isEmptyBlock(origin.offset(SITE)) && failing.tissue.damaged(SITE)
+                        && !failing.tissue.assimilated(SITE),
+                        "Failed repair left the block in both the wound and the ring");
+                conserved(again);
+                LogUtils.getLogger().info("FLEX_RING repairRollback=1 ring=1 wound=open repaired=0");
                 return true;
             }
         }.run(420);
