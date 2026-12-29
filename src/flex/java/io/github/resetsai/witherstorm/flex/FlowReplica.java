@@ -15,7 +15,10 @@ final class FlowReplica {
     private Anchor prior, latest;
     private LinkedHashMap<UUID,Track> tracks = new LinkedHashMap<>();
 
-    @FunctionalInterface interface Sink { void cube(UUID id,Vec3 center); }
+    @FunctionalInterface interface Sink {
+        void cube(UUID id,Vec3 center);
+        default void handoff(UUID id,Vec3 center) { cube(id,center); }
+    }
 
     private record Anchor(long serial,long tick,Vec3 center,double radius) {
         Vec3 position(FlowPath.Unit unit) { return FlowPath.position(unit,center,radius,tick); }
@@ -110,7 +113,9 @@ final class FlowReplica {
                 track.sampled = latest.serial;
             }
             track.shown = track.from==track.to ? track.to : track.from.lerp(track.to,fraction);
-            sink.cube(track.unit.id(),track.shown);
+            if (track.unit.peel()!=null && track.unit.source().equals(track.shown))
+                sink.handoff(track.unit.id(),track.shown);
+            else sink.cube(track.unit.id(),track.shown);
         }
         return tracks.size();
     }

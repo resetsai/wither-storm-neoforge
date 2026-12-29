@@ -73,6 +73,42 @@ public final class StormPeelTests {
     }
 
     @GameTest(batch="flowFlight",template="joint")
+    public static void paidOnly(GameTestHelper h) {
+        var replica=new FlowReplica();
+        var primary=Direction.NORTH;
+        var source=ORIGIN.add(.5,.5,.5);
+        var cells=new HashSet<UUID>();
+        var handed=new HashSet<UUID>();
+        var sink=new FlowReplica.Sink() {
+            @Override public void handoff(UUID id,Vec3 center) {
+                h.assertTrue(handed.add(id) && center.equals(source.add(0,id.getLeastSignificantBits()-1,0)),
+                        "Duplicate or displaced stationary debit");
+                cube(id,center);
+            }
+            @Override public void cube(UUID id,Vec3 center) {
+                h.assertTrue(cells.add(id),"Double submission");
+            }
+        };
+        for (int i=1;i<=9;i++) {
+            var unit=new FlowPath.Unit(new UUID(44,i),i,source.add(0,i-1,0),ORIGIN,new FlowPath.Peel(primary,9-i));
+            var packet=new FlowPacket(ID,i,i,i==1?-1:i-1,i,ORIGIN,50,List.of(unit),List.of());
+            cells.clear();
+            handed.clear();
+            h.assertTrue(replica.accept(packet,i) && replica.draw(i,.1,sink)==i
+                    && handed.size()==i && cells.equals(handed),"Unpaid cell drawn or a just-paid cell missing");
+            var hit=replica.hit(unit.source().add(0,0,-1),unit.source(),i);
+            h.assertTrue(hit!=null && hit.id().equals(unit.id()),"Same-frame pickup missed");
+        }
+        cells.clear();
+        handed.clear();
+        var next=new FlowPacket(ID,10,10,9,9,ORIGIN,50,List.of(),List.of());
+        h.assertTrue(replica.accept(next,10) && replica.draw(10,1,sink)==9 && handed.isEmpty()
+                && cells.size()==9,"Handoff should end as soon as the cube moves");
+        LogUtils.getLogger().info("PEEL_DRAW first=1 last=9 early=0 missing=0 moved=9");
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
     public static void oneSurface(GameTestHelper h) {
         double largest=0,leastSplit=Double.MAX_VALUE;
         for (var face:Direction.values()) {

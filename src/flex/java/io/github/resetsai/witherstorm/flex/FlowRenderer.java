@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -44,15 +45,17 @@ public final class FlowRenderer {
         var mc = Minecraft.getInstance();
         var view = FlowReplica.view(mc.level);
         if (view==null) return;
-        var buffers = mc.renderBuffers().bufferSource();
-        var layer = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
-        var draw = new Draw(event,buffers.getBuffer(layer),mc);
+        var draw = new Draw(event,mc);
         view.draw(mc.level.getGameTime(),event.getPartialTick().getGameTimeDeltaPartialTick(false),draw);
-        buffers.endBatch(layer);
+        draw.finish();
     }
 
     private static final class Draw implements FlowReplica.Sink {
-        final VertexConsumer out;
+        final MultiBufferSource.BufferSource buffers;
+        final RenderType flow = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
+        final RenderType paid = RenderType.entityCutoutNoCullZOffset(TextureAtlas.LOCATION_BLOCKS);
+        RenderType layer;
+        VertexConsumer out;
         final Matrix4f matrix;
         final Frustum frustum;
         final Vec3 eye;
@@ -60,8 +63,8 @@ public final class FlowRenderer {
         final Vector3f[] corner = new Vector3f[8];
         final int light = LightTexture.pack(4,15);
 
-        Draw(RenderLevelStageEvent event,VertexConsumer out,Minecraft mc) {
-            this.out = out;
+        Draw(RenderLevelStageEvent event,Minecraft mc) {
+            buffers = mc.renderBuffers().bufferSource();
             matrix = event.getPoseStack().last().pose();
             frustum = event.getFrustum();
             eye = event.getCamera().getPosition();
@@ -70,8 +73,22 @@ public final class FlowRenderer {
             for (int i=0;i<8;i++) corner[i] = new Vector3f();
         }
 
-        @Override public void cube(UUID id,Vec3 center) {
+        @Override public void cube(UUID id,Vec3 center) { draw(id,center,flow); }
+
+        // A paid block can remain in vanilla's compiled chunk for a few frames.
+        // Use the stock depth bias while exactly coplanar. No extra geometry,
+        // prediction of future debits, or change to the cube or picking centre.
+        @Override public void handoff(UUID id,Vec3 center) { draw(id,center,paid); }
+
+        void finish() { if (layer!=null) buffers.endBatch(layer); }
+
+        private void draw(UUID id,Vec3 center,RenderType type) {
             if (!frustum.isVisible(AABB.ofSize(center,1,1,1))) return;
+            if (layer!=type) {
+                finish();
+                layer=type;
+                out=buffers.getBuffer(layer);
+            }
             var icon = icons[Math.floorMod(id.hashCode(),icons.length)];
             float x = (float)(center.x-eye.x), y = (float)(center.y-eye.y), z = (float)(center.z-eye.z);
             for (int i=0;i<8;i++) matrix.transformPosition(x+((i&1)==0 ? -.5f:.5f),
