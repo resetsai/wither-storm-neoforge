@@ -9,6 +9,8 @@ fov 54
 wait 90
 cam 70 -536 1107 42 -540 1180
 wait 55
+cam 70 -536 1107 42 -540 1180
+wait 68
 /forceload add 96 1136 143 1231
 /forceload add 96 1232 159 1375
 /forceload add 160 1264 191 1295
@@ -19,6 +21,18 @@ wait 220
 lens 137 -531 1167 42 -536 1108
 fov 69
 wait 20
+/tick freeze
+wait 8
+/flex storm rehearse 1 122 270 1340
+wait 10
+/tick step 77
+wait 156
+shot ShotFaceJump77
+/tick step 2
+wait 25
+shot ShotFaceJump79
+/tick unfreeze
+wait 210
 /tick freeze
 wait 8
 /flex storm rehearse 1 122 270 1340
@@ -42,12 +56,16 @@ wait 10
 /tick step 1
 wait 10
 shot ShotFace77
+lens 98 -532 1131 38 -534 1075
+wait 60
+shot ShotFaceWallControl
 /fill 144 256 1277 190 300 1281 minecraft:polished_andesite keep
-wait 45
+wait 95
 shot ShotFaceWall
 /fill 144 256 1277 190 300 1281 minecraft:air replace minecraft:polished_andesite
-wait 45
+wait 95
 shot ShotFaceClear
+lens 137 -531 1167 42 -536 1108
 /forceload remove 160 1264 191 1295
 /tick step 2
 wait 25

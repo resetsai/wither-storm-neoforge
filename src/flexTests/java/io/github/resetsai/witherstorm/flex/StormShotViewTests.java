@@ -28,6 +28,48 @@ public final class StormShotViewTests {
     }
 
     @GameTest(template="joint")
+    public static void frozenFlightKeepsConfirmedEndpoint(GameTestHelper h) {
+        var id=UUID.randomUUID();
+        var track=new StormShotTrack();
+        var launch=new Vec3(115,280,1155);
+        var speed=new Vec3(0,0,16);
+        // Observed with /tick step 77. Six accepted samples arrived
+        // during two client ticks, with no fractional frame at the end.
+        for (int age=0;age<=5;age++) {
+            var message=new StormShotPacket(id,1130+age,age,1,FLYING,
+                    launch,launch.add(speed.scale(age)),speed,8,null);
+            track.accept(roundTrip(h,message),age<4?1126:1136);
+        }
+        var latest=track.sample(1,1136,1135);
+        h.assertTrue(latest!=null && latest.age()==5 && latest.center().equals(launch.add(0,0,80)),
+                "Frozen rendering lagged a full accepted segment");
+        h.assertTrue(latest.equals(track.sample(1,1136,1135)) && latest.equals(track.sample(1,1135)),
+                "Unfreezing or a clock correction rewound the shot");
+        h.assertTrue(track.sample(1,1141,1140)==null && track.sample(1,1139,1138)==null,
+                "Frozen view resurrected an expired shot");
+        // A second recording used one receipt tick for all six samples.
+        // The client overshot and then corrected while the server stayed at 1702.
+        track.reset();
+        for (int age=0;age<=5;age++) track.accept(roundTrip(h,new StormShotPacket(
+                id,1697+age,age,1,FLYING,launch,launch.add(speed.scale(age)),speed,8,null)),1694);
+        for (double now:new double[]{1704.52,1712.64,1709.64,1703}) {
+            h.assertTrue(latest.equals(track.sample(1,now,1702)),"Clock correction lost flight at "+now);
+        }
+        h.assertTrue(latest.equals(track.sample(1,1724.04,1686)),
+                "A slower stage heartbeat must not erase a later projectile update");
+        h.assertTrue(latest.equals(track.sample(1,1703,1702)),"Server time correction lost held shot");
+        h.assertTrue(latest.equals(track.sample(1,1703.125)) && track.sample(1,1706.25)==null,
+                "Unfreeze rewound or extended the held flight");
+        track.accept(roundTrip(h,new StormShotPacket(id,1703,6,1,HIT,launch,
+                launch.add(0,0,87),speed,8,launch.add(0,0,95))),1706);
+        h.assertTrue(track.sample(1,1706,1703).hit().equals(launch.add(0,0,95))
+                && track.sample(1,1714,1711)==null,"Frozen impact must stop at real contact and expire");
+        track.reset();
+        h.assertTrue(track.sample(1,1706,1703)==null,"Cleared flight survived a world change");
+        h.succeed();
+    }
+
+    @GameTest(template="joint")
     public static void realShotPositionsOnly(GameTestHelper h) {
         var id=UUID.randomUUID();
         var a=new Vec3(29_895_001.25,172,-12_114_992.375);

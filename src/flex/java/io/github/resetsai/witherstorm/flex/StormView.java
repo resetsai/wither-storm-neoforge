@@ -94,7 +94,7 @@ public final class StormView {
         StormWindowView.reload();
         StormTiles.invalidate();
         StormExactRenderer.invalidate();
-        StormShotView.clear();
+        StormShotView.reload();
         StormPipeline.reload();
         StormShadow.reload();
         StormFixtureView.clear();
@@ -221,7 +221,7 @@ public final class StormView {
             StormScarView.render(mc,event,packet,view);
             StormFixtureView.render(mc,event,packet,view);
             StormWindowView.render(mc,event,packet,view);
-            StormShotView.render(event,level.getGameTime());
+            StormShotView.render(event,level.getGameTime(),packet.serverTime());
             StormLightView.render(event,packet,view);
             StormRuler.project(event,packet,mesh.rig.design().volume());
             if (lastStock==null || lastStock!=compat) {

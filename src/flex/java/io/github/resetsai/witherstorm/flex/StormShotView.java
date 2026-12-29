@@ -55,6 +55,11 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
 
     static void clear() {
         shots.reset();
+        reload();
+    }
+
+    // A client resource reload invalidates buffers, not the server's flight.
+    static void reload() {
         failed=false;
         release();
     }
@@ -263,12 +268,14 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
         }
     }
 
-    static void render(RenderLevelStageEvent event,long tick) {
+    static void render(RenderLevelStageEvent event,long tick,long serverTime) {
         if (failed || StormPipeline.shadow() || GameRenderer.getPositionColorShader()==null) return;
         double now=tick+event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        var world=Minecraft.getInstance().level;
+        long frozenAt=world!=null && world.tickRateManager().isFrozen()?serverTime:-1;
         boolean any=false;
         for (int i=0;i<3;i++) {
-            var sample=shots.sample(i,now);
+            var sample=shots.sample(i,now,frozenAt);
             if (sample!=null && active==null) active=new StormShotView();
             if (active!=null) active.samples[i]=sample;
             any|=sample!=null;

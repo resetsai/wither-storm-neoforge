@@ -16,7 +16,7 @@ final class StormShotTrack {
     private static final class Lane {
         StormShotPacket packet;
         Vec3 start;
-        long received;
+        double received,shown;
         int first;
         void offer(StormShotPacket next,long now) {
             var old=packet;
@@ -36,11 +36,21 @@ final class StormShotTrack {
             }
             packet=next;
             received=now;
+            shown=0;
         }
 
-        Sample sample(double now) {
+        Sample sample(double now,long frozenAt) {
             if (packet==null || packet.phase()==END) return null;
-            double elapsed=Math.max(0,now-received);
+            // During /tick step the client can advance by >10 ticks before
+            // its clock is corrected. Use the latest authoritative stage time
+            // for expiry, and finish only the received segment. Rebase the
+            // local timer so unfreezing cannot play that segment backwards.
+            double elapsed;
+            if (frozenAt>=0) {
+                elapsed=Math.max(shown,Math.max(1L,frozenAt-packet.tick()));
+                received=now-elapsed;
+            } else elapsed=Math.max(shown,now-received);
+            shown=elapsed;
             if (elapsed>=8 || packet.phase()==FLYING && elapsed>4) return null;
             double t=Math.min(1,elapsed);
             var p=start.lerp(packet.center(),t);
@@ -65,5 +75,6 @@ final class StormShotTrack {
         }
     }
 
-    Sample sample(int lead,double now) { return lanes[lead].sample(now); }
+    Sample sample(int lead,double now) { return sample(lead,now,-1); }
+    Sample sample(int lead,double now,long frozenAt) { return lanes[lead].sample(now,frozenAt); }
 }
