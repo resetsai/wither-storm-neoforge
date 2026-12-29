@@ -1,7 +1,7 @@
 # 最近一次交接
 
 - 分支：`cursor/workshop-prefer-repair-2169`
-- 基线：`main` 的 `243ff48`
+- 基线：`main` 的 `5716f86`
 - 路线图：M6.3。本次只接通工坊授权吞入后的优先修补，不勾选路线图。
 - 标签：工坊玩法接线
 
@@ -17,7 +17,7 @@
 - 槽位 496、497、498、499、501、502、503
 - 接线前失败：有伤口吞入后伤口仍空、仓库加一，`Swallowed leftover did not fill the registered wound`
 - 审查后失败：入仓仍要求已挖空支撑格连根，`缺少连通支撑`；随后一场 `swallownbtheld` 报 `飞行路径被占用`
-- 本地柔性全量：`All 376 required tests passed`
+- 本地柔性全量：rebase 到 `5716f86` 后 `All 385 required tests passed`
 - 更新 `docs/flex-tissue-repair.md`、`docs/flex-stock.md`、GameTest 基线、接手清单
 
 ## 验证
@@ -26,7 +26,7 @@
 
 构建：`./gradlew build` 与 `./gradlew -Pflex verifySableRelease build` 通过。`verify_flex.py --jar` 通过。
 
-GameTest：`./gradlew -PsableLab runGameTestServer` 得到 `All 12 required tests passed`。`./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 376 required tests passed`。`verify_flex.py --gametest` 与 `check_gametest_baseline.py --gametest` 均为 376。标记见 `docs/flex-tissue-repair.md` 工坊吞入后优先修补一节。
+GameTest：rebase 到 `5716f86` 后，`./gradlew -PsableLab runGameTestServer` 得到 `All 12 required tests passed`。`./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 385 required tests passed`。`verify_flex.py --gametest` 与 `check_gametest_baseline.py --gametest` 均为 385。标记见 `docs/flex-tissue-repair.md` 工坊吞入后优先修补一节。审查修补当时在 `243ff48` 上得到 `All 376 required tests passed`。
 
 客户端、专用服、双人：未跑。
 
@@ -39,7 +39,7 @@ GameTest：`./gradlew -PsableLab runGameTestServer` 得到 `All 12 required test
 
 ## 回退
 
-还原本分支相对 `243ff48` 的提交即可。
+还原本分支相对 `5716f86` 的提交即可。
 
 ## 下一项
 

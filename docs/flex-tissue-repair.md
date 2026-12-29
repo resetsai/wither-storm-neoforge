@@ -291,7 +291,7 @@ FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:granite} stock=0
 
 槽位：496 优先修补，497 无伤口入仓，498 NBT 留仓，499 拒绝，501 断开。选材、选伤口和扣账仍走现有 `healFromStock`。无人值守不自动修补。未改 `StageSupply`、`StormTunnelTests`、决策 003、004、005。未验证真实客户端 `/flex swallow`、专用服和双人。
 
-独立审查后，本分支 rebase 到 `main` 的 `243ff48`。入仓不再整段跳过 `CoatSite.conflict`。`STORED` 读回改为要求仓库非空，或 `healFromStock` 花掉最后一份时写下的 `StockSpent`。`preferRepair` 同时要求创造模式。补上入仓后失权和断开、多格吞入中途失权，以及拒绝场退还后的花岗岩与阶段断言。`swallowDisconnectedStored` 改名为 `swallowDisconnectedRejected`。
+独立审查后，本分支先 rebase 到 `main` 的 `243ff48`，随后再 rebase 到 `5716f86`。入仓不再整段跳过 `CoatSite.conflict`。`STORED` 读回改为要求仓库非空，或 `healFromStock` 花掉最后一份时写下的 `StockSpent`。`preferRepair` 同时要求创造模式。补上入仓后失权和断开、多格吞入中途失权，以及拒绝场退还后的花岗岩与阶段断言。`swallowDisconnectedStored` 改名为 `swallowDisconnectedRejected`。
 
 审查修补后第一场把连通支撑仍绑在已挖空的支撑格上，本地同命令：
 
@@ -316,7 +316,7 @@ FLEX_SWALLOW_REPAIR postArrival=permission stock=2 wound=open remaining=1
 FLEX_SWALLOW_REPAIR postArrival=disconnect stock=2 wound=open remaining=1
 ```
 
-该 NBT 场启动后立刻报飞行路径被占用，同批其他吞入场已通过。未改飞行规则。第三场同命令：`All 376 required tests passed`。日志标记：
+该 NBT 场启动后立刻报飞行路径被占用，同批其他吞入场已通过。未改飞行规则。第三场同命令：`All 376 required tests passed`。再 rebase 到 `5716f86` 后，同命令得到 `All 385 required tests passed`。日志标记：
 
 ```text
 FLEX_SWALLOW_REPAIR preferRepair=filled source=0 stock=0 assimilated=1 shell=storm_block occupied=989 reload=ok
