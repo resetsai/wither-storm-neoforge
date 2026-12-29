@@ -832,4 +832,124 @@ public final class StormJoinTests {
                 four,five,sum.length());
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void movementAfterTransfer(GameTestHelper h) {
+        // Trial 16. Both packets following the preceding short walk
+        // reached the server before it refreshed the observation ticket.
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var leftSite=new BlockPos(-949,-334,240);
+        var anchor=leftSite.south(2);
+        var left=read(edits,leftSite);
+        var right=read(edits,leftSite.east(5));
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"StepAfter"));
+        var before=new Vec3(48.47346723631408,178.45456400604968,372.9613012523218);
+        var shift=h.absolutePos(new BlockPos(5,6,6)).subtract(BlockPos.containing(before));
+        var offset=Vec3.atLowerCornerOf(shift);
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var start=before.add(offset);
+        var delta=new Vec3(.815012244157387,1.299511802460671,1.2460006441714313);
+        var joint=start.add(delta);
+        var actual=new Vec3(50.12527810264431,181.09358529897463,375.4646327455912).add(offset);
+        var a=new StormFloor.History(h.getLevel());
+        var b=new StormFloor.History(h.getLevel());
+        var idle=StormScore.idle();
+        var box=p.getDimensions(p.getPose());
+        var base=box.makeBoundingBox(start);
+        StormFloor.Endpoint offer=null;
+        for (int tick=2477;tick<=2480;tick++) {
+            var frame=rig.frame(StormScore.sample(tick,idle));
+            a.accept(new StormSupport(id,tick,2405,origin,frame,left));
+            if (tick>=2478) b.accept(new StormSupport(id,tick,2478,origin,frame,right));
+            if (tick==2478) offer=new StormFloor.Endpoint(a.source,b.source,base);
+        }
+        h.assertTrue(offer!=null && offer.matches(a,p,base,delta,b.source,a.source),"No actual handoff");
+        var transfer=new StormFloor.Arrival(offer,b.source,joint);
+        p.setPos(joint);
+        h.assertTrue(transfer.confirmed(p,a,b.source,a.source),"Lost the exact endpoint");
+        var carried=actual.subtract(joint);
+        p.setPos(actual);
+        h.assertTrue(b.matches(p,box.makeBoundingBox(joint),carried),"Post-transfer step was not live");
+        h.assertTrue(!transfer.confirmed(p,a,b.source,a.source),"New pose treated as old endpoint");
+        var observed=transfer.observe(p,b,box.makeBoundingBox(joint),actual);
+        h.assertTrue(observed!=null && observed.confirmed(p,a,b.source,a.source,b),"Lost verified adjacent movement");
+        h.assertTrue(transfer.observe(p,b,box.makeBoundingBox(joint.add(.001,0,0)),actual)==null
+                && observed.observe(p,b,box.makeBoundingBox(actual),actual)==null
+                && !observed.confirmed(p,a,b.source,a.source)
+                && !observed.confirmed(p,a,b.source,a.source,a),"Repeated, missing or foreign continuation");
+        p.setPos(actual.add(0,.001,0));
+        h.assertTrue(!observed.confirmed(p,a,b.source,a.source,b),"Kept a rejected end position");
+        var shifted=transfer.observe(p,b,box.makeBoundingBox(joint),p.position());
+        h.assertTrue(!shifted.confirmed(p,a,b.source,a.source,b),"Accepted a forged foot");
+        p.setPos(actual);
+        var old=b.source;
+        var recovered=read(edits,leftSite.east(5));
+        var reload=new StormSupport(id,2480,2478,origin,old.frame(),recovered);
+        var feet=new BlockPos(-943,-334,240);
+        h.assertTrue(edits.dig(feet.getX(),feet.getY(),feet.getZ()).changed(),"Missing real blackstone");
+        var changed=new StormSupport(id,2480,2479,origin,old.frame(),read(edits,leftSite.east(5)));
+        h.assertTrue(changed.realState(feet).isAir(),"Changed cell was not read");
+        var history=new StormFloor.History(h.getLevel());
+        history.accept(old);
+        h.assertTrue(!observed.confirmed(p,a,old,a.source,history)
+                && !observed.confirmed(p,a,reload,a.source,b)
+                && !observed.confirmed(p,a,changed,a.source,b)
+                && !observed.confirmed(p,a,null,a.source,b)
+                && !observed.confirmed(p,a,old,null,b),"Restored a stale material or missed history");
+        var current=new StormPacket(id,2481,origin,1,StormPacket.Mode.LIVE,0,idle,idle);
+        var frame=rig.frame(StormScore.sample(2481,idle));
+        double oldDistance=Math.sqrt(StormLandingLease.distanceSq(actual,anchor,2,current,frame));
+        double newDistance=Math.sqrt(StormLandingLease.distanceSq(actual,right.site,2,current,frame));
+        var visit=new StormLandingLease.Watch(anchor,0);
+        var columns=StormLandingLease.columns(anchor);
+        var result=visit.next(current,frame,p.position(),2,columns,2334,observed);
+        var late=new StormPacket(id,2482,origin,1,StormPacket.Mode.LIVE,0,idle,idle);
+        h.assertTrue(result.anchor().equals(right.site) && columns.containsAll(StormLandingLease.columns(result.anchor()))
+                && visit.next(current,frame,p.position(),2,java.util.Set.of(),2334,observed)==visit
+                && visit.next(late,frame,p.position(),2,columns,2334,observed)==visit,
+                "Expanded footprint or reused an expired receipt");
+        LogUtils.getLogger().info("PATCH_AFTER joint=2478 received=2480 on=2479 now=2481 old={} next={} travel={}",
+                oldDistance,newDistance,carried);
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void observationColumnIdentity(GameTestHelper h) {
+        // A private source in the already loaded game-test area, never
+        // installed in the running stage. Feed only existing column objects.
+        var level=h.getLevel();
+        var site=h.absolutePos(new BlockPos(7,6,7));
+        var rig=StormAssets.load().join();
+        var frame=rig.frame(StormScore.sample(2480,StormScore.idle()));
+        var stage=new StormPacket(UUID.randomUUID(),2480,BlockPos.ZERO,1,StormPacket.Mode.LIVE,0,
+                StormScore.idle(),StormScore.idle());
+        var prior=new StormSupport.Source(level,level,stage,frame,site);
+        var fresh=new StormSupport.Source(level,level,stage,frame,site);
+        for (var s:java.util.List.of(prior,fresh)) {
+            s.valid=read(s.base,site);
+            s.revision=2478;
+            s.accepted=new StormSupport(s.id,2480,s.revision,stage.origin(),frame,s.valid);
+            s.dirty=false;
+            for (int i=0;i<s.chunks.length;i++) {
+                var c=s.halo;
+                s.chunks[i]=level.getChunkSource().getChunkNow((c.x0()>>4)+i%s.countX,(c.z0()>>4)+i/s.countX);
+            }
+            h.assertTrue(StormFloor.resident(s,s.accepted),"Missing test chunk");
+        }
+        var pose=prior.accepted;
+        var column=prior.chunks[0];
+        prior.chunks[0]=null;
+        h.assertTrue(!StormFloor.resident(prior,pose),"Unloaded identity retained");
+        prior.chunks[0]=column;
+        prior.unloaded(column);
+        h.assertTrue(!StormFloor.resident(prior,pose) && !StormFloor.resident(fresh,pose),
+                "Recreated a receipt on storage replacement");
+        var after=fresh.accepted;
+        fresh.invalidate(site);
+        h.assertTrue(!StormFloor.resident(fresh,after),"Reused a receipt across a block change");
+        LogUtils.getLogger().info("PATCH_OWNER loaded=true missing=false unload=false reopen=false changed=false");
+        h.succeed();
+    }
 }

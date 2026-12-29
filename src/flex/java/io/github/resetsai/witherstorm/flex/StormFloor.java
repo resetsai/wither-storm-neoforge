@@ -319,7 +319,47 @@ public final class StormFloor {
 
     /** A verified seam can suggest a new observation centre, never a
      * movement. Only consume after vanilla has accepted the position. */
-    record Arrival(Endpoint crossing,StormSupport sent,Vec3 target) {
+    record Arrival(Endpoint crossing,StormSupport sent,Vec3 target,Vec3 following) {
+        Arrival(Endpoint crossing,StormSupport sent,Vec3 target) {
+            this(crossing,sent,target,null);
+        }
+
+        /** Only observe a single immediately following packet already
+         * accepted by the standard swept-foot validator on the new chart.
+         * This does not decide movement. A second packet ends eligibility. */
+        Arrival observe(ServerPlayer player,History next,AABB from,Vec3 end) {
+            if (sent.tick()==crossing.arrival.tick()) return this; // Preserve the first-pose walk guard.
+            if (following!=null || next==null || sent!=next.source
+                    || !from.equals(player.getDimensions(player.getPose()).makeBoundingBox(target))) return null;
+            return new Arrival(crossing,sent,target,end);
+        }
+
+        /** A submitted endpoint can still be refused by vanilla. Check
+         * the actual final position, then independently replay exactly
+         * the first adjacent leg from the paired endpoint and its walk. */
+        private boolean followed(ServerPlayer player,AABB at,History next,long age) {
+            if (following==null || !following.equals(player.position()) || next==null
+                    || next.source!=sent || next.grid==null || age<1 || age>2
+                    || next.recent.size()<=age || next.recent.getLast()!=next.grid) return false;
+            var it=next.recent.descendingIterator();
+            if (age==2) it.next();
+            var finish=it.next();
+            var begin=it.next();
+            var body=player.getBoundingBox();
+            if (!body.equals(player.getDimensions(player.getPose()).makeBoundingBox(following))) return false;
+            var surface=new SurfaceMotion(finish);
+            var foot=surface.support(body,EPS,EPS);
+            if (foot==null || surface.intersects(body.deflate(EPS))
+                    || !sent.includes(foot.cell().offset(-1,-1,-1)) || !sent.includes(foot.cell().offset(1,1,1)))
+                return false;
+            var carry=next.travel(player,begin,at,finish);
+            if (carry==null || !next.walked(player,at.move(carry),surface,following.subtract(target).subtract(carry))) return false;
+            if (Boolean.getBoolean("witherstorm.showcase"))
+                com.mojang.logging.LogUtils.getLogger().debug("STORM_LEASE_STEP actor={} joint={} foot={} checked={}",
+                        player.getId(),crossing.arrival.tick(),crossing.arrival.tick()+1,sent.tick());
+            return true;
+        }
+
         /** A second movement can arrive on the first pose of the new
          * chart. There is no motion history there yet. Verify an exact
          * same-pose walk from the accepted endpoint, on both real faces. */
@@ -335,6 +375,10 @@ public final class StormFloor {
         }
 
         boolean confirmed(ServerPlayer player,History history,StormSupport current,StormSupport old) {
+            return confirmed(player,history,current,old,null);
+        }
+
+        boolean confirmed(ServerPlayer player,History history,StormSupport current,StormSupport old,History next) {
             if (sent!=current || old==null || current==null || history==null
                     || current.tick()!=old.tick() || current.frame()!=old.frame()
                     || !crossing.arrival.sameStream(current) || !crossing.old.sameStream(old)
@@ -352,12 +396,27 @@ public final class StormFloor {
             if (Math.abs(body.getXsize()-crossing.start.getXsize())>EPS
                     || Math.abs(body.getYsize()-crossing.start.getYsize())>EPS
                     || Math.abs(body.getZsize()-crossing.start.getZsize())>EPS
-                    || !history.overlap.test(crossing.old,joint,crossing.arrival,at)
-                    || !history.overlap.test(crossing.old,joint,crossing.arrival,body)) return false;
+                    || !history.overlap.test(crossing.old,joint,crossing.arrival,at)) return false;
+            if (!history.overlap.test(crossing.old,joint,crossing.arrival,body))
+                return followed(player,at,next,age);
             // Additional same-pose walking can arrive in the same batch.
             // Recheck the actual box and the entire short displacement.
             return body.equals(at) || history.walked(player,at,new SurfaceMotion(joint),player.position().subtract(target));
         }
+    }
+
+    /** Check the actual source instances, not only the revision number.
+     * A reloaded column can contain the same states but has no receipt. */
+    static boolean resident(StormSupport.Source source,StormSupport pose) {
+        if (source==null || pose==null || source.dirty || source.accepted!=pose
+                || source.valid!=pose.cells() || source.revision!=pose.revision()) return false;
+        for (int i=0;i<source.chunks.length;i++) {
+            int x=(source.halo.x0()>>4)+i%source.countX;
+            int z=(source.halo.z0()>>4)+i/source.countX;
+            if (source.chunks[i]==null || source.body.getChunkSource().getChunkNow(x,z)!=source.chunks[i])
+                return false;
+        }
+        return true;
     }
 
     /** Consumed once, before the next material publication. */
@@ -369,10 +428,13 @@ public final class StormFloor {
         var active=StormSupport.at(p);
         if (proof.sent!=active || active.tick()+1!=p.level().getGameTime()) return null;
         var source=StormSupport.nativeSource(p.serverLevel(),active);
-        if (source==null || source.accepted!=active || source.sent.getOrDefault(p,-1L)!=active.revision()) return null;
+        if (!resident(source,active) || source.sent.getOrDefault(p,-1L)!=active.revision()) return null;
         var old=proof.crossing.old;
         var history=patches.histories.get(old.cells().grid);
-        return proof.confirmed(p,history,active,StormSupport.continuing(p.level(),old))?proof:null;
+        var latest=StormSupport.continuing(p.level(),old);
+        if (!resident(StormSupport.nativeSource(p.serverLevel(),latest),latest)) return null;
+        return proof.confirmed(p,history,active,latest,
+                patches.histories.get(active.cells().grid))?proof:null;
     }
 
     static void offer(ServerPlayer player,StormSupport old,StormSupport next) {
@@ -435,7 +497,17 @@ public final class StormFloor {
         var h=history(p,from.minmax(from.move(x-from.getCenter().x,y-from.minY,z-from.getCenter().z)));
         if (h==null || h.grid==null || p.isPassenger()) return false;
         var delta=new Vec3(x-from.getCenter().x,y-from.minY,z-from.getCenter().z);
-        if (crossing(p,from,delta,h,x,y,z) || h.matches(p,from,delta) || repeat(p,from,delta,h)) return false;
+        if (crossing(p,from,delta,h,x,y,z)) return false;
+        if (h.matches(p,from,delta)) {
+            var pending=CURRENT.get().arrivals;
+            var proof=pending.remove(p);
+            if (proof!=null) {
+                var step=proof.observe(p,h,from,new Vec3(x,y,z));
+                if (step!=null) pending.put(p,step);
+            }
+            return false;
+        }
+        if (repeat(p,from,delta,h)) return false;
         boolean rejected=FlexBodies.crossed(p,from,delta,h.grid,h.recent,h.rides,h.source.tick());
         if (rejected) CURRENT.get().arrivals.remove(p);
         return rejected;
