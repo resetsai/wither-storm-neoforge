@@ -184,6 +184,27 @@ FLEX_STOCK_REPAIR rig=... target=23, 1, 4 block=Block{minecraft:calcite} stock=0
 
 断开后远端保持空气，仓库仍为 1。连根一侧若另有合格伤口，现有选面规则可以补那一处，远端仍空。玩家石头接回后不成为同化组织，远端改由已连根的相邻组织供源，余料补上后外观为 `witherstorm:storm_block`。两侧钻石仍是 3+5，主世界没有复制箱子。玻璃、预留、空仓库和写入否决仍由 `TissueStockRepairTests` 拒绝。未验证真实客户端断开实录、专用服、双人和原体维断开。
 
+审查后只改测试：`refresh()` 改为只读 `ledger.read(rig.growth.save(), rig)`，加余料后写回 `rig.growth`，库存断言必须经过台账往返。连根对照伤口改到比远端更远的 `(12,1,4)`，避免最近伤口选择掩盖远端误修。四条结果分开断言。`backing.getX()>CUT` 对远端邻格恒真，已去掉。库存检查补上根部箱子的主世界投影，拒绝后再复核。日志改打当场读到的值。槽位仍是 482、483。未改修补实现。
+
+对照场先去掉加余料后的写回，本地同命令：
+
+```text
+rerootedstockrepaired failed ... Leftover did not survive ledger roundtrip: 0
+severedstockrejected failed ... Leftover did not survive ledger roundtrip: 0
+2 required tests failed
+```
+
+恢复写回后同命令：`All 360 required tests passed`。当场日志：
+
+```text
+FLEX_DISCONNECT_REPAIR severed=DISCONNECTED stock=1 wound=empty inventory=3+5
+FLEX_DISCONNECT_REPAIR rerooted=INTACT stock=0 wound=filled assimilated=1 inventory=3+5 shell=Block{witherstorm:storm_block}
+FLEX_STOCK_REPAIR rig=... target=12, 1, 4 block=Block{minecraft:calcite} stock=0
+FLEX_STOCK_REPAIR rig=... target=23, 1, 4 block=Block{minecraft:calcite} stock=0
+```
+
+接回并补上远端后，伤口已登记损伤清除，`WoundFront` 当场读到 `INTACT`。
+
 本地提交前全量柔性 GameTest 得到 `All 360 required tests passed`，`StormTunnelTests.openTunnel` 与 `LooseItemFlowTests.survivalRemainder` 当场未失败。提交 `7e5fd70` 的 GitHub CI 有两次：PR 场次 [52531626421](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52531626421) 得到 `All 360 required tests passed`，两条 `FLEX_DISCONNECT_REPAIR` 标记都出现；push 场次 [52531602932](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52531602932) 得到 `2 required tests failed`。失败日志为 `opentunnel failed at 4257678, -60, -5025749! Occupied tunnel` 和 `survivalremainder failed at 4257635, -60, -5025599! 等待工作区区块更新超时`。同场次里两条断开修补标记都出现。随后只补失败记录的提交 `49339dd`，push 场次 [52533705462](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52533705462) 与 PR 场次 [52533717643](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52533717643) 都得到 `All 360 required tests passed`。本次不改 `StormTunnelTests`，也不改 `LooseItemFlowTests`。
 
 本地三次柔性 GameTest 中 `StormTunnelTests.openTunnel` 未失败。提交 `fd8d96f9` 的 GitHub CI 有两次：push 场次 [52513600749](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52513600749) 得到 `All 358 required tests passed`；PR 场次 [52513627305](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52513627305) 仅 `opentunnel` 失败。失败日志为 `opentunnel failed at -11140215, -60, 12259719! Off-axis clearance rejected`，坐标仍是已知不稳定点 `(64584.5, 236.5, 136.5)`。同场次里 `FLEX_STOCK_REPAIR` 成功与拒绝标记都出现。本次不改 `StormTunnelTests`。
