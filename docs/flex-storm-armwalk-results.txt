@@ -1,0 +1,53 @@
+静止与动态供料
+STORM_PATCH_OPEN t=859 group=2 site=-949, -334, 245 loaded=4 active=1
+STORM_PATCH_OPEN t=2388 group=2 site=-949, -334, 241 loaded=4 active=1
+STORM_PATCH_OPEN t=2629 group=2 site=-949, -334, 245 loaded=4 active=1
+STORM_SUPPORT_SCAN revision=859 holes=0 additions=0 volume=3375 us=14384
+STORM_SUPPORT_SCAN revision=1213 holes=30 additions=0 volume=3375 us=5391
+STORM_SUPPORT_SCAN revision=2388 holes=30 additions=0 volume=3375 us=1096
+STORM_SUPPORT_SCAN revision=2629 holes=30 additions=0 volume=3375 us=1991
+STORM_SUPPORT_SCAN revision=2728 holes=0 additions=0 volume=3375 us=837
+STORM_LEASE t=838 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+STORM_LEASE t=1266 cols=0 users=0 tickets=[]
+STORM_LEASE t=2334 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+STORM_LEASE t=2498 cols=0 users=0 tickets=[]
+STORM_LEASE t=2621 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+STORM_LEASE t=2751 cols=0 users=0 tickets=[]
+STORM_SENSE sample=1235 side=server stage=b19b1ec9-099e-4303-a907-03178f1439be t=1235 revision=1213 solid=1158 hash=-1428746881 front=-1 deck=-1 lip=null
+STORM_SENSE sample=1235 side=client stage=b19b1ec9-099e-4303-a907-03178f1439be t=1235 revision=1213 solid=1158 hash=-1428746881 front=-1 deck=-1 lip=null
+STORM_SENSE sample=2743 side=server stage=b19b1ec9-099e-4303-a907-03178f1439be t=2743 revision=2728 solid=1183 hash=1470890050 front=-1 deck=-1 lip=null
+STORM_SENSE sample=2743 side=client stage=b19b1ec9-099e-4303-a907-03178f1439be t=2742 revision=2728 solid=1183 hash=1470890050 front=-1 deck=-1 lip=null
+Successfully cloned 30 block(s)]
+Successfully cloned 30 block(s)]
+
+操作与着地实格
+FOOT_BEGIN t=2407 pose=2407 mark=-949, -334, 245 pos=(33.08402687420454, 170.91406530964477, 334.2215284745713) depth=2388 item=(30.94221582388201, 170.69365183554928, 333.53911183039713)
+TRACE tick=28 forward=true ct=2440 cx=32.12041926968479 cy=156.71069690080506 cz=341.5140051976697 cg=true climbC=false st=2441 sx=32.12041926968479 sy=156.71069690080506 sz=341.5140051976697 sg=true climbS=false
+TRACE tick=36 forward=true ct=2448 cx=32.995390436505495 cy=156.1535693053986 cz=342.0339119521568 cg=true climbC=false st=2448 sx=32.995390436505495 sy=156.1535693053986 sz=342.0339119521568 sg=true climbS=false
+TRACE tick=40 forward=true ct=2452 cx=33.81439932318512 cy=157.16534312482213 cz=344.03120795175556 cg=true climbC=false st=2453 sx=33.81439932318512 sy=157.16534312482213 sz=344.03120795175556 sg=true climbS=false
+FOOT actor=server age=15 pose=2421 pos=(33.00139319002586, 163.3160909140812, 335.42367104294453) ground=true speedY=-0.9657237242233685 mark=(33.20944710486492, 162.71978820980283, 337.1650819473018) count=0 face=-949, -334, 244@2420
+FOOT actor=server age=40 pose=2446 pos=(32.658993300809, 155.86818885606843, 341.1998773383615) ground=true speedY=-0.0784000015258789 mark=(32.17010300144284, 156.72141304363214, 347.0559824142574) count=0 face=-950, -335, 240@2445
+FOOT actor=server age=63 pose=2469 pos=(38.313236754658604, 168.1754178585634, 359.4438874201928) ground=true speedY=-0.0784000015258789 mark=(37.623865207745155, 170.05819240631422, 367.3546311008764) count=0 face=-949, -335, 238@2468
+FOOT actor=server age=81 pose=2487 pos=(47.316595885679284, 188.8777961759329, 379.1650186990232) ground=true speedY=-0.0784000015258789 mark=(49.02465280226937, 194.95275035110234, 389.99439799162315) count=0 face=-949, -335, 238@2484
+FOOT actor=item age=27 pose=2433 pos=(30.94221582388201, 158.25475679418983, 333.53911183039713) ground=true speedY=-0.0 mark=(32.477026660752244, 157.80267970336095, 340.85377847337645) count=5 face=-952, -334, 238@2433
+FOOT actor=item age=60 pose=2466 pos=(34.373376226380266, 167.7521425743076, 356.87423384558) ground=true speedY=-0.12 mark=(36.3894915391939, 167.18295425370985, 364.0487480803415) count=5 face=-952, -334, 238@2466
+FOOT actor=item age=92 pose=2498 pos=(56.85271037077448, 216.9346128486636, 397.86817861156703) ground=true speedY=-0.12 mark=(59.522627653597056, 216.3005390168219, 404.8013097469051) count=5 face=-952, -334, 238@2498
+STORM_LOCAL_VISITOR t=2423 age=16 pos=(36.297877925614785, 162.4311775299998, 335.24569296216873) ground=true onPatch=true site=-949, -334, 241
+STORM_LOCAL_VISITOR t=2463 age=56 pos=(37.8515313763324, 163.58630525302073, 357.4195885446682) ground=true onPatch=true site=-949, -334, 241
+STORM_LOCAL_VISITOR t=2499 age=92 pos=(61.93599825732149, 215.5513290790275, 401.9495255705973) ground=true onPatch=true site=-949, -334, 241
+
+边界与撤回
+STORM_LOCAL t=2366 all=576 holders=576 full=4 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_LOCAL_ACTOR t=2487 at=(47.316595885679284, 188.8777961759329, 379.1650186990232) ground=true flight=false site=-949, -334, 241
+STORM_LOCAL_ACTOR t=2488 at=(47.316595885679284, 188.8777961759329, 379.1650186990232) ground=false flight=false site=-949, -334, 241
+STORM_LOCAL t=2499 all=576 holders=576 full=0 ticking=0 entity=0 noise=16 generated=16 force=0
+STORM_SUPPORT_INVALID tick=2498 revision=2388
+STORM_LOCAL t=2500 all=376 holders=376 full=0 ticking=0 entity=0 noise=9 generated=9 force=0
+STORM_LOCAL_ACTOR t=2500 at=(53.031363129881534, 201.08471021194296, 388.5520346236551) ground=false flight=false site=-
+STORM_LOCAL t=2501 all=176 holders=176 full=0 ticking=0 entity=0 noise=8 generated=8 force=0
+STORM_LOCAL t=2502 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+STORM_LOCAL t=2753 all=0 holders=0 full=0 ticking=0 entity=0 noise=0 generated=0 force=0
+
+ordinary visitor 20 witnesses 2423 2499
+start=2407 static=1158→1183 ground=43 lower=31 ages=40..81 stack=110×5 carried=66 corrections=0
+已拒绝 9 个对照

@@ -43,6 +43,8 @@ public final class PerfFloorLanding {
                 .executes(ctx->place(ctx.getSource(),JAW))
                 .then(Commands.literal("arm").executes(ctx->place(ctx.getSource(),ARM)))
                 .then(Commands.literal("visit").executes(ctx->visit(ctx.getSource())))
+                .then(Commands.literal("high").executes(ctx->visit(ctx.getSource(),3,13.5)))
+                .then(Commands.literal("focus").executes(ctx->visit(ctx.getSource(),5,4.1)))
                 .then(Commands.literal("visitTouch").executes(ctx->{
                     var src=ctx.getSource();
                     int result=visit(src);
@@ -51,12 +53,19 @@ public final class PerfFloorLanding {
                     if (result==1) src.getServer().getCommands().performPrefixedCommand(src,"flex storm window touch");
                     return result;
                 }))
-                .then(Commands.literal("trench").executes(ctx->trench(ctx.getSource()))));
+                .then(Commands.literal("trench").executes(ctx->trench(ctx.getSource(),1,3)))
+                .then(Commands.literal("wide").executes(ctx->trench(ctx.getSource(),2,7))));
     }
 
     // The operator approaches in creative flight once. Never move a rider to
     // "fix" a missed floor, never hold the source chunks from the probe.
     private static int visit(CommandSourceStack src) {
+        return visit(src,3,4.1);
+    }
+
+    // Pre-drop positioning only. A high approach avoids collecting an
+    // unrelated contact while the cold source columns are becoming ready.
+    private static int visit(CommandSourceStack src,int north,double height) {
         var world=src.getLevel();
         var stage=world.getDataStorage().get(StormStage.FACTORY,StormStage.FILE);
         if (stage==null) throw new IllegalStateException("Stage not loaded");
@@ -66,36 +75,35 @@ public final class PerfFloorLanding {
             throw new IllegalStateException("Missing current 1:1 pose");
         var origin=BlockPos.of(data.getLong("Origin"));
         var frame=work.frame();
-        var at=Vec3.atBottomCenterOf(ARM.north(3)).add(0,1,0);
+        var at=Vec3.atBottomCenterOf(ARM.north(north)).add(0,1,0);
         var pos=frame.project(frame.rig().bind(2,at.x,at.y,at.z),new org.joml.Vector3d(at.x,at.y,at.z));
         var player=src.getPlayer();
         player.getAbilities().flying=true;
         player.onUpdateAbilities();
-        player.connection.teleport(origin.getX()+pos.x(),origin.getY()+pos.y()+4.1,origin.getZ()+pos.z(),180,55);
+        player.connection.teleport(origin.getX()+pos.x(),origin.getY()+pos.y()+height,origin.getZ()+pos.z(),180,55);
         LogUtils.getLogger().info("FOOT_VISIT t={} pos={}",world.getGameTime(),player.position());
         return 1;
     }
 
-    private record Pose(long tick,UUID id,long epoch,BlockPos origin,StormFixtures cells,SurfaceMotion surface) {
+    private record Pose(long tick,StormSupport sample,CellGrid material,SurfaceMotion surface) {
         boolean matches(StormSupport s) {
-            return s.id().equals(id) && s.epoch()==epoch && s.origin().equals(origin) && cells==s.cells();
+            return s.sameStream(sample);
         }
     }
     private static final java.util.Deque<Pose> poses=new java.util.ArrayDeque<>();
 
     private static String contact(StormSupport s,net.minecraft.world.entity.Entity actor) {
-        if (s==null || s.state(mark)<=0 || s.cells().site==null) return "-";
+        if (s==null || s.cells().site==null) {
+            poses.clear();
+            return "-";
+        }
         if (!poses.isEmpty() && !poses.peekFirst().matches(s)) poses.clear();
         if (poses.isEmpty() || poses.peekFirst().tick()!=s.tick()) {
-            var a=mark.offset(-3,-2,-5);
-            var b=mark.offset(3,0,2);
-            var lo=new BlockPos(Math.max(a.getX(),s.min().getX()),Math.max(a.getY(),s.min().getY()),
-                                Math.max(a.getZ(),s.min().getZ()));
-            var hi=new BlockPos(Math.min(b.getX(),s.max().getX()),Math.min(b.getY(),s.max().getY()),
-                                Math.min(b.getZ(),s.max().getZ()));
-            var cells=CellGrid.of(lo,hi,s::realState);
+            // Reuse only the immutable material. Never reuse a prior deformation.
+            var cells=poses.isEmpty()?StormFloor.material(s):poses.peekFirst().material();
+            if (cells==null) return "-";
             var surface=new SurfaceMotion(new ContactGrid<>(cells,new StormChart(s,cells)));
-            poses.addFirst(new Pose(s.tick(),s.id(),s.epoch(),s.origin(),s.cells(),surface));
+            poses.addFirst(new Pose(s.tick(),s,cells,surface));
             while (poses.size()>4) poses.removeLast();
         }
         // A server-side player position can still correspond to an earlier
@@ -110,13 +118,13 @@ public final class PerfFloorLanding {
         return "-";
     }
 
-    private static int trench(CommandSourceStack src) {
+    private static int trench(CommandSourceStack src,int radius,int depth) {
         var world=src.getLevel();
         var support=StormSupport.at(world,src.getPlayer().position());
         if (support==null || support.frame().action()==null || support.state(ARM.east(3))<=0)
             throw new IllegalStateException("Missing real walk surface");
-        for (var c:BlockPos.betweenClosed(ARM.offset(-1,0,-3),ARM.offset(1,0,-2)))
-            if (support.state(c)!=0 || support.state(c.below())<=0)
+        for (var c:BlockPos.betweenClosed(ARM.offset(-radius,0,-depth),ARM.offset(radius,0,-2)))
+            if (!support.includes(c) || support.state(c)!=0 || support.state(c.below())<=0)
                 throw new IllegalStateException("Missing real trench "+c);
         var cow=net.minecraft.world.entity.EntityType.COW.create(world);
         if (cow==null) return 0;
@@ -161,6 +169,13 @@ public final class PerfFloorLanding {
         long age=level.getGameTime()-start;
         if (age<0 || age>300) return;
         var s=StormSupport.at(level,e.position());
+        if (acting && level.isClientSide()) {
+            // Local clocks can repeat or skip when a burst is delivered.
+            // "request" is the nominal pose, not proof of a confirmed foot.
+            var recent=StormSupport.current(level);
+            LogUtils.getLogger().info("FOOT_CLOCK local={} request={} latest={} ground={}",
+                    level.getGameTime(),s==null?-1:s.tick(),recent==null?-1:recent.tick(),e.onGround());
+        }
         String label=!acting?"item":level.isClientSide?"client":"server";
         LogUtils.getLogger().info("FOOT actor={} age={} pose={} pos={} ground={} speedY={} mark={} count={} face={}",
                 label,age,s==null?-1:s.tick(),e.position(),e.onGround(),e.getDeltaMovement().y,

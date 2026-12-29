@@ -1,0 +1,67 @@
+origin 1000 480 160
+hud off
+fov 73
+/time set 3000
+/forceload add 1000 160
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 100
+/flex storm show 1000 480 160 1
+/flex storm bind
+wait 585
+/stormlocal start
+cam -948.5 -329 245.5 -948.5 -334 246
+wait 12
+/flex storm window touch
+wait 360
+/flex storm window ready
+/execute in witherstorm:body_v1 if block -951 1870 238 minecraft:air if block -951 1870 239 minecraft:air if block -951 1870 240 minecraft:air if block -951 1870 241 minecraft:air if block -951 1870 242 minecraft:air if block -951 1870 243 minecraft:air if block -950 1870 238 minecraft:air if block -950 1870 239 minecraft:air if block -950 1870 240 minecraft:air if block -950 1870 241 minecraft:air if block -950 1870 242 minecraft:air if block -950 1870 243 minecraft:air if block -949 1870 238 minecraft:air if block -949 1870 239 minecraft:air if block -949 1870 240 minecraft:air if block -949 1870 241 minecraft:air if block -949 1870 242 minecraft:air if block -949 1870 243 minecraft:air if block -948 1870 238 minecraft:air if block -948 1870 239 minecraft:air if block -948 1870 240 minecraft:air if block -948 1870 241 minecraft:air if block -948 1870 242 minecraft:air if block -948 1870 243 minecraft:air if block -947 1870 238 minecraft:air if block -947 1870 239 minecraft:air if block -947 1870 240 minecraft:air if block -947 1870 241 minecraft:air if block -947 1870 242 minecraft:air if block -947 1870 243 minecraft:air run clone -951 -334 238 -947 -334 243 -951 1870 238 replace move
+wait 18
+/stormsense
+wait 25
+/flex storm window leave
+wait 90
+cam -950 -217 180 -949 -334 245
+until 2170
+/flex storm idle
+until 2330
+/stormfoot visitTouch
+until 2340
+/stormfoot high
+until 2348
+/stormfoot high
+until 2359
+/stormfoot high
+until 2370
+/stormfoot high
+until 2383
+/stormfoot focus
+until 2394
+/stormfoot wide
+trace on
+wait 12
+turn -144 42
+wait 4
+forward on
+wait 11
+forward off
+wait 48
+trace off
+/flex storm window leave
+cam -950 -217 180 -949 -334 245
+/flex storm bind
+wait 75
+cam -948.5 -329 245.5 -948.5 -334 246
+wait 18
+/flex storm window touch
+wait 96
+/flex storm window ready
+/execute in witherstorm:body_v1 if block -951 -334 238 minecraft:air if block -951 -334 239 minecraft:air if block -951 -334 240 minecraft:air if block -951 -334 241 minecraft:air if block -951 -334 242 minecraft:air if block -951 -334 243 minecraft:air if block -950 -334 238 minecraft:air if block -950 -334 239 minecraft:air if block -950 -334 240 minecraft:air if block -950 -334 241 minecraft:air if block -950 -334 242 minecraft:air if block -950 -334 243 minecraft:air if block -949 -334 238 minecraft:air if block -949 -334 239 minecraft:air if block -949 -334 240 minecraft:air if block -949 -334 241 minecraft:air if block -949 -334 242 minecraft:air if block -949 -334 243 minecraft:air if block -948 -334 238 minecraft:air if block -948 -334 239 minecraft:air if block -948 -334 240 minecraft:air if block -948 -334 241 minecraft:air if block -948 -334 242 minecraft:air if block -948 -334 243 minecraft:air if block -947 -334 238 minecraft:air if block -947 -334 239 minecraft:air if block -947 -334 240 minecraft:air if block -947 -334 241 minecraft:air if block -947 -334 242 minecraft:air if block -947 -334 243 minecraft:air run clone -951 1870 238 -947 1870 243 -951 -334 238 replace move
+wait 12
+/stormsense
+cam -948.5 -329 245.5 -948.5 -334 245.5
+/flex storm window leave
+wait 75
+/flex storm stop
+/forceload remove 1000 160
+/stormlocal stop
+quit
