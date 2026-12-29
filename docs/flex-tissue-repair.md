@@ -1,6 +1,6 @@
 # 由到口实物或仓库余料修补已登记伤口
 
-适用于 `-Pflex` 的服务端接入，依赖同化身份、光束拆取和结构物料仓。本次只在 GameTest 测试末地的工坊夹具上证明：一块真实余料能补进已登记伤口，仓库少一份，落格外观符合决策 004。全身自动修补、客户端演出和 3,000 格原体维写入不在本次范围。
+适用于 `-Pflex` 的服务端接入，依赖同化身份、光束拆取和结构物料仓。工坊夹具上已证明：一块真实余料能补进已登记伤口；两块余料能依次补上两处已登记伤口。每成功一块仓库少一份，落格外观符合决策 004。全身自动修补、客户端演出和 3,000 格原体维写入不在本次范围。
 
 ## 到口实物
 
@@ -53,6 +53,31 @@ FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:calcite} stock=0
 ```
 
 成功路径：伤口被真实方解石填上，仓库从 1 变为 0，投影表面为 `witherstorm:storm_block`，NBT 往返后不复制。拒绝路径：空仓库、未登记空气、玻璃覆盖、预留格、放置事件否决后回滚，仓库仍持有余料且世界保持空气或玻璃。
+
+## 两处伤口依次修补
+
+任务 01 要求在测试末地工坊夹具上，用仓库余料依次补上两处已登记伤口。一次 `healFromStock` 只提交一块。第二块必须等第一块进入下一张有效网格快照后才能成为修复源。选材仍走 `peekNatural` 字典序，选伤口仍走操作者眼睛最近、平局按局部坐标。未改决策 003、004、005，也未改公共选面。open-questions 第 11 条仍待用户拍板，本次沿用现有做法。
+
+动手前当前树没有覆盖“两块余料依次补上两处已登记伤口”的 GameTest。先加入 `TissueStockMultiWoundTests`，夹具号 482、483、484。实现未改。第一次本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到：
+
+```text
+stockchainedlayerwaitssnapshot failed ... Second leftover did not fill the next layer
+stocktwowoundsrepaired failed ... Second leftover did not fill the remaining wound
+stockmultiwoundrejected failed ... 仓库缺少可用的修复材料
+3 required tests failed
+```
+
+这三处失败来自测试夹具，不是实现连补两格或复制余料。成功路径的辅助断言在第二块落格后仍要求第一处保持空气；拒绝路径在写入余料后用 `ledger.read(rig.growth.save())` 把尚未同步的空仓库读了回来。改正测试后，同一实现、同一命令得到对照通过。没有为了制造失败去改选面。
+
+对照通过后的同命令：`All 361 required tests passed`。日志标记：
+
+```text
+FLEX_STOCK_MULTI first=19,1,1 second=26,1,1 leftover=2 consumed=2 stock=0 assimilated=2 shell=storm_block sameTick=blocked replay=0 reload=ok
+FLEX_STOCK_MULTI chain=19,1,1->20,1,1 waitSnapshot=blocked nextFace=west leftover=2 consumed=2 stock=0 assimilated=2 reload=ok
+FLEX_STOCK_MULTI empty=blocked nativeAir=blocked oneCall=one sameTick=blocked glass=blocked reserved=blocked playerFill=blocked placeVeto=rollback stock=1 worldFilled=1
+```
+
+成功路径：两处互不相邻伤口 `(19,1,1)` 与 `(26,1,1)` 先后被真实方解石填上，仓库从 2 变为 0，投影表面为 `witherstorm:storm_block`，NBT 往返后不复制。同一刻第二次调用不能在新快照前再补一格。相邻第二层 `(20,1,1)` 在第一块进入新快照前保持无修复源；快照更新后从西面继续生长。拒绝路径：空仓库、未登记空气、一次调用只补一格、玻璃、预留、玩家填上的伤口、放置事件否决后回滚。中途拒绝时已补上的第一处保持原样，仓库仍持有剩余余料。既有 `TissueStockRepairTests`、`TissueRepairTests`、`TissueIdentityTests.deliveredGrassStartsNextLayer`、`WoundFrontTests` 继续作为守护。
 
 到口实物仍看 `TissueRepairTests`。用真实主世界方解石、光束移动实体和测试末地工坊验证。授权管理员由测试构造。未验证真实客户端、完整进程重启、专用服、双人，以及 3,000 格原体维上的余料修补。
 
