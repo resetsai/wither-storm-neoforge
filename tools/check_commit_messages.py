@@ -18,11 +18,33 @@ def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True)
 
 
+def resolve_base(base: str | None) -> str | None:
+    if not base:
+        return None
+    candidates = [base]
+    if not base.startswith("origin/"):
+        candidates.insert(0, f"origin/{base}")
+    for candidate in candidates:
+        probe = subprocess.run(
+            ["git", "rev-parse", "--verify", candidate],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if probe.returncode == 0:
+            return candidate
+    raise SystemExit(f"cannot resolve commit-message base {base}")
+
+
 def commits(base: str | None) -> list[str]:
     if base:
+        # pull_request checkouts are merge commits with English subjects.
         rev = f"{base}..HEAD"
-        return [line for line in git("rev-list", rev).splitlines() if line]
-    return [git("rev-parse", "HEAD").strip()]
+        return [line for line in git("rev-list", "--no-merges", rev).splitlines() if line]
+    head = git("rev-parse", "HEAD").strip()
+    parents = git("rev-list", "--parents", "-n", "1", head).split()
+    if len(parents) > 2:
+        return []
+    return [head]
 
 
 def check_commit(sha: str) -> None:
@@ -39,17 +61,12 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default=os.environ.get("GITHUB_BASE_REF"))
     args = parser.parse_args()
-    base = args.base
-    if base and not base.startswith("origin/") and "/" not in base:
-        # GitHub gives the base branch name on pull_request.
-        probe = subprocess.run(
-            ["git", "rev-parse", "--verify", f"origin/{base}"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        if probe.returncode == 0:
-            base = f"origin/{base}"
-    for sha in commits(base):
+    base = resolve_base(args.base)
+    checked = commits(base)
+    if not checked:
+        print("PASS commit messages (merge commit skipped)")
+        return 0
+    for sha in checked:
         check_commit(sha)
     print("PASS commit messages")
     return 0
