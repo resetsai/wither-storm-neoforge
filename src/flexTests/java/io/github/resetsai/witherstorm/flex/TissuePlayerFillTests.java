@@ -65,6 +65,9 @@ public final class TissuePlayerFillTests {
                                 && !copy.tissue.assimilated(SITE) && playerStone(this)
                                 && copy.front(rig,SITE).reason()==WoundFront.Reason.OCCUPIED
                                 && !copy.healFromStock(ctx),"Ledger reload lost the player fill");
+                        h.assertTrue(copy.stock().size()==1 && playerStone(this)
+                                && !copy.tissue.assimilated(SITE) && copy.tissue.damaged(SITE),
+                                "Reload leftover attempt changed stock, stone or assimilation");
                         LogUtils.getLogger().info(
                                 "FLEX_PLAYER_FILL playerFill=blocked stone=kept assimilated=0 stock={} world=stone reload=ledger",
                                 copy.stock().size());
@@ -150,20 +153,21 @@ public final class TissuePlayerFillTests {
                             && emptyAir(this),"Intact tissue consumed leftover");
                     ledger.stock().take(Blocks.CALCITE.defaultBlockState());
                     rig.growth.read(ledger.save(),rig);
-                    h.assertTrue(ledger.stock().size()==0 && ledger.stock().peekNatural()==null,
-                            "Warehouse still held natural leftover");
+                    h.assertTrue(ledger.stock().size()==0 && ledger.stock().peekNatural()==null
+                            && emptySource(this),"Warehouse still held natural leftover");
                     openWound(this);
                     return false;
                 }
                 if (frame==1) {
                     refresh(this);
-                    h.assertTrue(ready(this) && ledger.stock().size()==0,"Registered wound was not ready");
+                    h.assertTrue(ready(this) && ledger.stock().size()==0 && emptySource(this),
+                            "Registered wound was not ready");
                     return false;
                 }
                 switch (age++) {
                     case 0 -> {
                         refresh(this);
-                        h.assertTrue(ready(this) && ledger.stock().size()==0
+                        h.assertTrue(ready(this) && ledger.stock().size()==0 && emptySource(this)
                                 && !ledger.healFromStock(ctx) && grid.isEmptyBlock(target)
                                 && ledger.tissue.damaged(SITE) && !ledger.tissue.assimilated(SITE)
                                 && emptyAir(this),"Empty warehouse filled a wound");
@@ -172,7 +176,8 @@ public final class TissuePlayerFillTests {
                         refresh(this);
                         h.assertTrue(!ledger.healFromStock(ctx) && grid.isEmptyBlock(target)
                                 && ledger.stock().size()==0 && ledger.tissue.damaged(SITE)
-                                && ledger.front(rig,SITE).reason()==WoundFront.Reason.READY,
+                                && ledger.front(rig,SITE).reason()==WoundFront.Reason.READY
+                                && emptySource(this),
                                 "Repeated empty-stock attempt filled the wound");
                         var copy = new GrowthLedger((c,l) -> {});
                         copy.read(ledger.save(),rig);
@@ -181,6 +186,9 @@ public final class TissuePlayerFillTests {
                                 && copy.front(rig,SITE).reason()==WoundFront.Reason.READY
                                 && !copy.healFromStock(ctx) && grid.isEmptyBlock(target),
                                 "Reload filled the wound without leftover");
+                        h.assertTrue(copy.stock().size()==0 && copy.tissue.damaged(SITE)
+                                && !copy.tissue.assimilated(SITE) && emptyAir(this) && emptySource(this),
+                                "Reload empty-stock attempt changed the wound or leftover");
                         LogUtils.getLogger().info(
                                 "FLEX_PLAYER_FILL noStock=blocked wound=empty stock=0 assimilated=0 intact=blocked reload=ledger");
                         return true;
@@ -236,5 +244,11 @@ public final class TissuePlayerFillTests {
     private static boolean emptyAir(StormIntakeTests.Test test) {
         return test.grid.isEmptyBlock(test.origin.offset(NATIVE_AIR))
                 && test.grid.isEmptyBlock(test.origin.offset(SOUTH_AIR));
+    }
+
+    private static boolean emptySource(StormIntakeTests.Test test) {
+        var saved = test.ledger.save();
+        return test.player.getMainHandItem().isEmpty()
+                && saved.getString("Stage").equals("EMPTY") && !saved.contains("Cargo");
     }
 }

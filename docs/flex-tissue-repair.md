@@ -232,3 +232,7 @@ FLEX_PLAYER_FILL noStock=blocked wound=empty stock=0 assimilated=0 intact=blocke
 ```
 
 拒绝时玩家石头仍在，仓库计数不变。再挖开后成功修补才扣一份余料。无余料时伤口保持缺口。玻璃、预留、未登记空气和空仓库仍由既有测试拒绝。到口实物路径里，无关掉落物仍由 `TissueRepairTests` 拒绝。真实客户端空手挖掘、专用服、双人和原体维未验证。这里的台账往返是 `GrowthLedger.save` / `read`，不是区块卸载或存档重载。
+
+提交 `7c8fefd` 的 GitHub CI 有两次。push 场次 [52574509007](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574509007) 得到 `All 371 required tests passed`，三条 `FLEX_PLAYER_FILL` 标记都出现。pull_request 场次 [52574544802](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574544802) 得到 `1 required tests failed`，仅 `opentunnel` 失败。失败日志为 `opentunnel failed at 8799201, -60, -4916616! Tunnel site not ticking`，`STORM_TUNNEL_UNREADY` 夹具 `(64584,236,136)` 未 ticking，探测范围内多数区块仍是 cold，`leftovers=[]`。同场次里三条 `FLEX_PLAYER_FILL` 标记都出现。本次不改 `StormTunnelTests`。该失败场次尚未复跑。
+
+审查后在无余料路径补上空手、`Stage=EMPTY` 和无 `Cargo` 断言，并在台账读回后的拒绝调用后再核仓库、伤口和同化。补强后本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 371 required tests passed`。

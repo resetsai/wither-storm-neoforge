@@ -16,14 +16,16 @@
 - GameTest 基线改为 371（`main` 的 `243ff48` 为 368，本分支加 3 条）
 - 第一次全量：`All 371 required tests passed`。三条断言在实现前已经成立，记为对照
 - 质量手册第 6 节：离线检查、默认构建、柔性构建、Sable GameTest `All 12 required tests passed`、柔性 GameTest `All 371 required tests passed`
+- 审查后补强断言：无余料路径核对空手与无在途载荷；台账读回后再调用 `healFromStock` 时复查仓库、伤口和同化没有副作用。补强后本地再跑全量柔性 GameTest，得到 `All 371 required tests passed`
 - 未改 `WoundFront`、`TissueRepair`、`healFromStock`、公共选伤口逻辑、`StormTunnelTests`
+- 提交 `7c8fefd` 的 GitHub CI：push 场次 [52574509007](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574509007) 得到 `All 371 required tests passed`；pull_request 场次 [52574544802](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574544802) 仅 `opentunnel` 失败，日志 `Tunnel site not ticking`，三条 `FLEX_PLAYER_FILL` 标记都出现。本次不改 `StormTunnelTests`
 
 ## 未验证
 
 - 真实客户端空手挖掘
 - 专用服、双人、原体维
 - 需要现场客户端日志的 `tools/check_storm_*.py` 未用新实录重跑
-- 本次推送后的 GitHub CI 尚未回报
+- `7c8fefd` 的 pull_request 场次 `opentunnel` 失败尚未复跑
 
 ## 回退
 
