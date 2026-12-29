@@ -202,7 +202,9 @@ public final class StageSupplyTests {
         new Test(h,432) {
             @Override boolean step(VolumeAccess ctx,int t) {
                 var row=cut();
-                var anchor=point.add(3000,2200,0);
+                // Fixtures share an east-west row. East 3,000 from #432 lies
+                // in the forced columns of #463. Probe a genuinely cold column.
+                var anchor=point.add(0,2200,3000);
                 var cold=BlockPos.containing(anchor);
                 var owner=reopen();
                 h.assertTrue(!world.hasChunkAt(cold),"Cold control");
@@ -351,7 +353,7 @@ public final class StageSupplyTests {
     public static void stageColdDebit(GameTestHelper h) {
         new Test(h,438) {
             @Override boolean step(VolumeAccess ctx,int t) {
-                var cold=source.east(3000);
+                var cold=source.south(3000);
                 h.assertTrue(!world.hasChunkAt(cold),"Cold control");
                 // Fault injection only. This fabricated receipt must never be treated as paid.
                 var row=new TendrilCut.Receipt(UUID.randomUUID(),2,player.getUUID(),cold,BlockCargo.legacy(Blocks.STONE));
