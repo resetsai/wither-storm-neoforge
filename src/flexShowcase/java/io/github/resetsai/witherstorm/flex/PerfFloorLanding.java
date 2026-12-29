@@ -6,6 +6,7 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -14,6 +15,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** Isolated integrated-server probe. Exactly one initial drop per explicit command.
  * Subsequent movement is entirely ordinary simulation and recorded user input. */
@@ -183,6 +186,30 @@ public final class PerfFloorLanding {
         return 1;
     }
 
+    // ServerPlayer.tick (level pass) and ServerPlayer.doTick (connection pass)
+    // are distinct. Observe flags before and after vanilla move and restoration.
+    private static void flags(String phase, ServerPlayer actor) {
+        if (actor==null || player==null || !actor.getUUID().equals(player)) return;
+        long time=actor.level().getGameTime();
+        if (time<start || time-start>160) return;
+        LogUtils.getLogger().info("FOOT_FLAGS time={} token={} phase={} pos={} g={} v={} speedY={} last={} fall={}",
+                time,actor.getId(),phase,actor.position(),actor.onGround(),actor.verticalCollision,
+                actor.getDeltaMovement().y,actor.getKnownMovement(),actor.fallDistance);
+    }
+
+    @SubscribeEvent public static void beforePlayer(PlayerTickEvent.Pre event) {
+        if (event.getEntity() instanceof ServerPlayer actor) flags("player.pre",actor);
+    }
+
+    @SubscribeEvent public static void afterPlayer(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer actor) flags("player.post",actor);
+    }
+
+    @SubscribeEvent public static void afterServer(ServerTickEvent.Post event) {
+        var id=player;
+        if (id!=null) flags("server.post",event.getServer().getPlayerList().getPlayer(id));
+    }
+
     @SubscribeEvent public static void after(EntityTickEvent.Post event) {
         var e=event.getEntity();
         if (player==null) return;
@@ -191,6 +218,7 @@ public final class PerfFloorLanding {
         if (!acting && (level.isClientSide || !e.getUUID().equals(item))) return;
         long age=level.getGameTime()-start;
         if (age<0 || age>300) return;
+        if (e instanceof ServerPlayer actor) flags("entity.post",actor);
         var s=StormSupport.at(e);
         if (acting && level.isClientSide()) {
             // Local clocks can repeat or skip when a burst is delivered.
