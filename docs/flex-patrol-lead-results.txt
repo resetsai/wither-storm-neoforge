@@ -1,0 +1,105 @@
+[04:04:54] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] ready at (106.5, 64.0, 183.5)
+[04:05:03] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=229 op=show 整模 LIVE · IDLE · 1/1 · 原点 80, 760, 160 · 触手拆取授权 0 条 · 未授权光束拆格 · 实收 0 格 · 环流 0 格 · 手持 0 格 · 放回 0 格 · 已吞入 0 格 · 普通材料 0 格，0 种状态 · 带数据 0 格 · 封存 0 页
+[04:05:23] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Marked 104 chunks in Overworld from [-2, 69] to [10, 76] to be force loaded]
+[04:05:26] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Marked 36 chunks in Overworld from [0, 77] to [8, 80] to be force loaded]
+[04:05:27] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Marked 25 chunks in Overworld from [2, 81] to [6, 85] to be force loaded]
+[04:05:35] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 17 /stormconfig range 20
+[04:05:35] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 5988938b-3b64-4cfb-8568-3654bab950d2 · 受托人 无 · 基准 monsters · 观察半径 20 格\n类型 空\n玩家 空
+[04:05:35] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 18 /stormconfig status
+[04:05:35] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 5988938b-3b64-4cfb-8568-3654bab950d2 · 受托人 无 · 基准 monsters · 观察半径 20 格\n类型 空\n玩家 空
+[04:05:38] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] LEAD_BEGIN
+[04:05:38] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] LEAD_BEGIN
+[04:05:38] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] LEAD_RUN
+[04:05:38] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] LEAD_RUN
+[04:05:38] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [I; -361106290, -2050601756, -1335110218, -1974059172]
+[04:05:39] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[04:05:39] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: [I; 1227682228, 663437452, -1098231688, -439844720]
+[04:05:39] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: 10.0f
+[04:05:39] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=665 op=engage 按名单选择区内真实牵引或一次单体实射，最多请求 2 点基础伤害，不拆方块 · 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 0 次，锁定 0 次，撤销 0 次 · 剩余 400 刻
+[04:05:41] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_ENGAGE t=697 h=1 subject=ea79f48e-85c6-4ce4-b06b-d5b68a563f5c action=shot escaped=false threat=true
+[04:05:41] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_HUNT subject=ea79f48e-85c6-4ce4-b06b-d5b68a563f5c type=entity.minecraft.husk eligible=1 score=0.36623275947540684 aim=75, 268, 1341 evidence=0.132 escape=0.0 drift=false
+[04:05:42] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_LOCK t=697 stage=5988938b-3b64-4cfb-8568-3654bab950d2 n=1 h=1 scans=1
+[04:05:44] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=697 op=watching 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 1 次，锁定 1 次，撤销 0 次 · 剩余 368 刻
+[04:05:44] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [75.5d, 267.5d, 1341.5d]
+[04:05:49] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [78.23747017306283d, 267.5d, 1341.5d]
+[04:05:53] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_LEAD t=729 h=1 subject=ea79f48e-85c6-4ce4-b06b-d5b68a563f5c age=32 original=75, 268, 1341 aim=89, 268, 1341
+[04:05:54] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [80.97494034612566d, 267.5d, 1341.5d]
+[04:05:59] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [83.7124105191885d, 267.5d, 1341.5d]
+[04:06:04] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [86.44988069225133d, 267.5d, 1341.5d]
+[04:06:06] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=5988938b-3b64-4cfb-8568-3654bab950d2 h=1 target=89, 268, 1341 live=true age=72 result=已放出单体试射 · 1 号头
+[04:06:07] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [87.81861577878274d, 267.5d, 1341.5d]
+[04:06:11] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [89.18735086531416d, 267.5d, 1341.5d]
+[04:06:13] [Server thread/INFO] [io.gi.re.wi.fl.StormShot/]: STORM_SHOT_HIT id=7db24c98-8db4-4b50-aa80-2d66c9ae776c head=1 age=11 center=(89.80914753790707, 267.6798987002373, 1333.199999988079) impact=(89.80914753790707, 267.6798987002373, 1341.199999988079) target=89, 268, 1341 result=marked
+[04:06:13] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=5988938b-3b64-4cfb-8568-3654bab950d2 h=1 target=89, 268, 1341 live=true age=83 result=接触停止，未爆破
+[04:06:13] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_END t=780 stage=5988938b-3b64-4cfb-8568-3654bab950d2 locks=1 aborted=0 scans=1 reason=本次单体试射授权已用尽
+[04:06:15] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [90.4673476345801d, 267.5d, 1341.899722831118d]
+[04:06:17] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [91.59784729619766d, 267.5d, 1341.899722831118d]
+[04:06:18] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 18.08f
+[04:06:18] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=800 op=watching 未开启巡视
+[04:06:18] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: 9.0f
+[04:06:18] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 未开启巡视
+[04:06:18] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=800 op=unwatch 已停止巡视
+[04:06:27] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] LEAD_TURN
+[04:06:27] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] LEAD_TURN
+[04:06:27] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [I; -1514530260, 1240418662, -1501979603, 73530880]
+[04:06:27] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[04:06:28] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: [I; -1589582950, 917524279, -1265870416, -140280004]
+[04:06:28] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=860 op=engage 按名单选择区内真实牵引或一次单体实射，最多请求 2 点基础伤害，不拆方块 · 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 0 次，锁定 0 次，撤销 0 次 · 剩余 400 刻
+[04:06:28] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: 10.0f
+[04:06:30] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_ENGAGE t=892 h=1 subject=a5ba1a2c-49ef-4966-a679-9c2d0461fe00 action=shot escaped=false threat=true
+[04:06:30] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_HUNT subject=a5ba1a2c-49ef-4966-a679-9c2d0461fe00 type=entity.minecraft.husk eligible=1 score=0.34548206039514767 aim=75, 268, 1341 evidence=0.132 escape=0.0 drift=false
+[04:06:30] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_LOCK t=892 stage=5988938b-3b64-4cfb-8568-3654bab950d2 n=1 h=1 scans=1
+[04:06:33] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=892 op=watching 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 1 次，锁定 1 次，撤销 0 次 · 剩余 368 刻
+[04:06:33] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [75.5d, 267.5d, 1341.5d]
+[04:06:38] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [78.23747017306283d, 267.5d, 1341.5d]
+[04:06:42] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_LEAD t=924 h=1 subject=a5ba1a2c-49ef-4966-a679-9c2d0461fe00 age=32 original=75, 268, 1341 aim=89, 268, 1341
+[04:06:43] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [80.97494034612566d, 267.5d, 1341.5d]
+[04:06:47] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [83.7124105191885d, 267.5d, 1341.5d]
+[04:06:52] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [81.04477376890786d, 267.5d, 1341.5d]
+[04:06:55] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=5988938b-3b64-4cfb-8568-3654bab950d2 h=1 target=89, 268, 1341 live=true age=72 result=已放出单体试射 · 1 号头
+[04:06:56] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [78.81010423987696d, 267.5d, 1341.5d]
+[04:07:00] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [76.57543471084607d, 267.5d, 1341.5d]
+[04:07:02] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=5988938b-3b64-4cfb-8568-3654bab950d2 h=1 target=89, 268, 1341 live=true age=83 result=已到达本轮飞行上限
+[04:07:02] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_END t=975 stage=5988938b-3b64-4cfb-8568-3654bab950d2 locks=1 aborted=0 scans=1 reason=本次单体试射授权已用尽
+[04:07:03] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [74.34076518181517d, 267.5d, 1341.5d]
+[04:07:06] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [72.495051448562d, 267.5d, 1341.5d]
+[04:07:06] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[04:07:07] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: 9.0f
+[04:07:07] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=995 op=watching 未开启巡视
+[04:07:07] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 未开启巡视
+[04:07:07] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=995 op=unwatch 已停止巡视
+[04:07:15] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] LEAD_STOP
+[04:07:15] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] LEAD_STOP
+[04:07:16] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [I; -1382989999, -1478473086, -1467582330, -1868600905]
+[04:07:16] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[04:07:17] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: [I; 584082510, -1373680573, -1114107551, 1165796357]
+[04:07:17] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: 10.0f
+[04:07:17] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1055 op=engage 按名单选择区内真实牵引或一次单体实射，最多请求 2 点基础伤害，不拆方块 · 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 0 次，锁定 0 次，撤销 0 次 · 剩余 400 刻
+[04:07:19] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_ENGAGE t=1087 h=1 subject=ad913f51-a7e0-4a82-a886-7886909f69b7 action=shot escaped=false threat=true
+[04:07:19] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_HUNT subject=ad913f51-a7e0-4a82-a886-7886909f69b7 type=entity.minecraft.husk eligible=1 score=0.3276587919196526 aim=75, 268, 1341 evidence=0.132 escape=0.0 drift=false
+[04:07:19] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_LOCK t=1087 stage=5988938b-3b64-4cfb-8568-3654bab950d2 n=1 h=1 scans=1
+[04:07:21] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1087 op=watching 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 1 次，锁定 1 次，撤销 0 次 · 剩余 368 刻
+[04:07:22] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [75.5d, 267.5d, 1341.5d]
+[04:07:27] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [78.23747017306283d, 267.5d, 1341.5d]
+[04:07:31] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_LEAD t=1119 h=1 subject=ad913f51-a7e0-4a82-a886-7886909f69b7 age=32 original=75, 268, 1341 aim=89, 268, 1341
+[04:07:31] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [80.97494034612566d, 267.5d, 1341.5d]
+[04:07:36] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [83.7124105191885d, 267.5d, 1341.5d]
+[04:07:36] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_END t=1135 stage=5988938b-3b64-4cfb-8568-3654bab950d2 locks=1 aborted=0 scans=1 reason=已收回牵引授权
+[04:07:36] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=5988938b-3b64-4cfb-8568-3654bab950d2 h=1 target=89, 268, 1341 live=true age=48 result=已收回牵引授权
+[04:07:36] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_WITHDRAW t=1135 h=1 old=PULL age=48.0
+[04:07:36] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1135 op=release 已下令全部收回并停止拆取
+[04:07:46] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [85.17456945375302d, 267.5d, 1341.5d]
+[04:07:46] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[04:07:46] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: 9.0f
+[04:07:46] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1202 op=watching 未开启巡视
+[04:07:46] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 未开启巡视
+[04:07:46] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1202 op=unwatch 已停止巡视
+[04:07:55] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] LEAD_END
+[04:07:55] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] LEAD_END
+[04:07:55] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 309 /stormconfig reset
+[04:07:55] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 5988938b-3b64-4cfb-8568-3654bab950d2 · 受托人 无 · 基准 monsters · 观察半径 96 格\n类型 空\n玩家 空
+[04:07:55] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1262 op=stop 整模 STOP · IDLE · 1/1 · 原点 80, 760, 160 · 触手拆取授权 0 条 · 未授权光束拆格 · 实收 0 格 · 环流 0 格 · 手持 0 格 · 放回 0 格 · 已吞入 0 格 · 普通材料 0 格，0 种状态 · 带数据 0 格 · 封存 0 页
+[04:07:55] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Unmarked 104 chunks in Overworld from [-2, 69] to [10, 76] for force loading]
+[04:07:56] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Unmarked 36 chunks in Overworld from [0, 77] to [8, 80] for force loading]
+[04:07:56] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Unmarked 25 chunks in Overworld from [2, 81] to [6, 85] for force loading]
+BUILD SUCCESSFUL in 3m 44s

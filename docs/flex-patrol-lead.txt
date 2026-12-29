@@ -1,0 +1,316 @@
+origin 80 760 160
+hud off
+/time set 6500
+/gamerule doMobLoot false
+/gamerule doDaylightCycle false
+/difficulty normal
+cam 0 -396 0 0 -396 1
+wait 66
+/flex storm show 80 760 160 1
+wait 49
+cam 24 -462 1160 6.5 -469.5 1181.5
+wait 98
+/forceload add -32 1104 175 1231
+/forceload add 0 1232 143 1295
+/forceload add 32 1296 111 1375
+wait 467
+/stormconfig range 20
+/stormconfig status
+lens 39 -485 1184 6 -492 1181
+fov 54
+wait 15
+/tick freeze
+wait 12
+/flex storm status
+draftAudit true
+/say LEAD_BEGIN
+/say LEAD_RUN
+/summon minecraft:husk 75.5 267.5 1341.5 {Tags:["lead0"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=lead0,limit=1] UUID
+/data get entity @e[tag=lead0,limit=1] Health
+/summon minecraft:cow 98.5 267.5 1345.5 {Tags:["witness0"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b,NoAI:1b}
+/data get entity @e[tag=witness0,limit=1] UUID
+/data get entity @e[tag=witness0,limit=1] Health
+/flex storm patrol engage 1 86 279 1341
+/damage @e[tag=witness0,limit=1] 1 minecraft:mob_attack by @e[tag=lead0,limit=1]
+/tick step 32
+wait 80
+/flex storm patrol status
+/data get entity @e[tag=lead0,limit=1] Pos
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead0,limit=1] Pos
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead0,limit=1] Pos
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead0,limit=1] Pos
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead0,limit=1] Pos
+lens 82 -459 1160 7 -479 1078
+fov 58
+wait 12
+shot LeadRUNWindLive
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead0,limit=1] Pos
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+wait 17
+shot LeadRUNFireLive
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead0,limit=1] Pos
+lens 30 -482 1181 3 -492 1140
+fov 60
+wait 12
+shot LeadRUNNearLive
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead0,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead0,limit=1] Pos
+/tick step 15
+wait 45
+/data get entity @e[tag=lead0,limit=1] Pos
+/data get entity @e[tag=lead0,limit=1] Health
+/data get entity @e[tag=witness0,limit=1] Health
+/flex storm patrol status
+/flex storm patrol stop
+/kill @e[tag=lead0]
+/kill @e[tag=witness0]
+/tick step 60
+wait 155
+/say LEAD_TURN
+/summon minecraft:husk 75.5 267.5 1341.5 {Tags:["lead1"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=lead1,limit=1] UUID
+/data get entity @e[tag=lead1,limit=1] Health
+/summon minecraft:cow 98.5 267.5 1345.5 {Tags:["witness1"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b,NoAI:1b}
+/data get entity @e[tag=witness1,limit=1] UUID
+/data get entity @e[tag=witness1,limit=1] Health
+/flex storm patrol engage 1 86 279 1341
+/damage @e[tag=witness1,limit=1] 1 minecraft:mob_attack by @e[tag=lead1,limit=1]
+/tick step 32
+wait 80
+/flex storm patrol status
+/data get entity @e[tag=lead1,limit=1] Pos
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead1,limit=1] Pos
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead1,limit=1] Pos
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead1,limit=1] Pos
+/data merge entity @e[tag=lead1,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[-0.32d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[-0.32d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[-0.32d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead1,limit=1] Pos
+lens 82 -459 1160 7 -479 1078
+fov 58
+wait 12
+shot LeadTURNWindLive
+/data merge entity @e[tag=lead1,limit=1] {Motion:[-0.32d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[-0.32d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead1,limit=1] Pos
+/data merge entity @e[tag=lead1,limit=1] {Motion:[-0.32d,0.0d,0.0d]}
+/tick step 4
+wait 14
+wait 17
+shot LeadTURNFireLive
+/data merge entity @e[tag=lead1,limit=1] {Motion:[-0.32d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead1,limit=1] Pos
+lens 30 -482 1181 3 -492 1140
+fov 60
+wait 12
+shot LeadTURNNearLive
+/data merge entity @e[tag=lead1,limit=1] {Motion:[-0.32d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead1,limit=1] {Motion:[-0.32d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead1,limit=1] Pos
+/tick step 15
+wait 45
+/data get entity @e[tag=lead1,limit=1] Pos
+/data get entity @e[tag=lead1,limit=1] Health
+/data get entity @e[tag=witness1,limit=1] Health
+/flex storm patrol status
+/flex storm patrol stop
+/kill @e[tag=lead1]
+/kill @e[tag=witness1]
+/tick step 60
+wait 155
+/say LEAD_STOP
+/summon minecraft:husk 75.5 267.5 1341.5 {Tags:["lead2"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=lead2,limit=1] UUID
+/data get entity @e[tag=lead2,limit=1] Health
+/summon minecraft:cow 98.5 267.5 1345.5 {Tags:["witness2"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b,NoAI:1b}
+/data get entity @e[tag=witness2,limit=1] UUID
+/data get entity @e[tag=witness2,limit=1] Health
+/flex storm patrol engage 1 86 279 1341
+/damage @e[tag=witness2,limit=1] 1 minecraft:mob_attack by @e[tag=lead2,limit=1]
+/tick step 32
+wait 80
+/flex storm patrol status
+/data get entity @e[tag=lead2,limit=1] Pos
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead2,limit=1] Pos
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead2,limit=1] Pos
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data merge entity @e[tag=lead2,limit=1] {Motion:[0.196d,0.0d,0.0d]}
+/tick step 4
+wait 14
+/data get entity @e[tag=lead2,limit=1] Pos
+/flex storm release
+/tick step 52
+wait 121
+/tick step 15
+wait 45
+/data get entity @e[tag=lead2,limit=1] Pos
+/data get entity @e[tag=lead2,limit=1] Health
+/data get entity @e[tag=witness2,limit=1] Health
+/flex storm patrol status
+/flex storm patrol stop
+/kill @e[tag=lead2]
+/kill @e[tag=witness2]
+/tick step 60
+wait 155
+/say LEAD_END
+draftAudit false
+/stormconfig reset
+/flex storm stop
+/forceload remove -32 1104 175 1231
+/forceload remove 0 1232 143 1295
+/forceload remove 32 1296 111 1375
+/tick unfreeze
+wait 16
+quit
