@@ -54,6 +54,18 @@ final class StormExactData {
         packMs=(finished-extracted)/1000000;
     }
 
+    // Ownership has moved away from the old renderer. Discard any split
+    // rectangles / removed faces before replaying this observer's current edits.
+    int restore() {
+        int restored=0;
+        for (var batch:batches) if (batch.edited) {
+            batch.words=null;
+            batch.pack(null);
+            restored++;
+        }
+        return restored;
+    }
+
     /** Retain the source pages so that a single hole never needs a second global bake. */
     final class Batch implements ExactQuadSink {
         final List<ExactPage> source;
@@ -64,6 +76,7 @@ final class StormExactData {
         int count,version;
         private Span active;
         private StormPatch.Owners excluded;
+        private boolean edited;
 
         Batch(List<ExactPage> source,int group,int n) {
             this.source=source;
@@ -74,6 +87,7 @@ final class StormExactData {
         }
 
         void pack(StormPatch.Owners omit) {
+            edited=true;
             excluded=omit;
             count=0;
             if (words==null) words=new int[capacity*WORDS];
@@ -86,6 +100,7 @@ final class StormExactData {
             excluded=null;
             active=null;
             version++;
+            edited=omit!=null;
         }
 
         private boolean omit(int x,int y,int z) {

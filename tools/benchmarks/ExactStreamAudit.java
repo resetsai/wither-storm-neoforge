@@ -112,10 +112,39 @@ public final class ExactStreamAudit implements ExactQuadSink {
         editable.pack((x,y,z)->x==editedX && y==editedY && z==editedZ);
         long removed=intact-countFaces();
         if (removed<1 || removed>6) throw new AssertionError("Edit invalidation");
-        editable.pack(null);
+        pause(data);
+        if (data.restore()!=1 || data.restore()!=0) throw new AssertionError("Edit ownership");
         if (!Arrays.equals(old,0,old.length,editable.words,0,editable.count*7)) throw new AssertionError("Bad restore");
         System.out.printf("EXACT_STREAM pages=%d batches=%d units=%d windows=%d rectangles=%d corners=%d bytes=%d edit=%d%n",
                 data.pages,data.batches.size(),area,windows,segments,corners,data.bytes,removed);
+    }
+
+    private static void pause(StormExactData data) {
+        var id=java.util.UUID.randomUUID();
+        var slot=new StormExactPause();
+        var done=java.util.concurrent.CompletableFuture.completedFuture(data);
+        long t=Long.MAX_VALUE-5; // monotonic clock wrap
+        slot.offer(id,t,done);
+        if (slot.take(id,t+StormExactPause.LIFETIME-1).join()!=data || slot.take(id,t)!=null)
+            throw new AssertionError("One owner");
+        slot.offer(id,t,done);
+        if (slot.take(id,t+StormExactPause.LIFETIME)!=null) throw new AssertionError("Stale");
+        slot.offer(id,t,done);
+        if (slot.take(java.util.UUID.randomUUID(),t)!=null || slot.take(id,t)!=null)
+            throw new AssertionError("Different stage");
+        var work=new java.util.concurrent.CompletableFuture<StormExactData>();
+        slot.offer(id,t,work);
+        slot.clear();
+        work.complete(data);
+        if (slot.take(id,t)!=null) throw new AssertionError("Stops must invalidate unfinished work");
+        work=new java.util.concurrent.CompletableFuture<>();
+        slot.offer(id,t,work);
+        var next=slot.take(id,t);
+        if (next.isDone()) throw new AssertionError("Incorrect worker wait");
+        work.complete(data);
+        if (next.join()!=data) throw new AssertionError("Worker handoff");
+        slot.offer(id,t,java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException()));
+        if (slot.take(id,t).join()!=null) throw new AssertionError("Worker failure must cold start");
     }
 
     private static void lighting() {

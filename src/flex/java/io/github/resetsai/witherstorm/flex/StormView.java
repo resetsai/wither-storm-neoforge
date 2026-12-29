@@ -42,6 +42,8 @@ public final class StormView {
     private static CompletableFuture<Bake> baking;
     private static Mesh mesh;
     private static long received;
+    private static final StormExactPause pause=new StormExactPause();
+    private static boolean suspended;
     private static boolean failed,tileFailed;
     private static int frames;
     private static Boolean lastStock;
@@ -54,6 +56,8 @@ public final class StormView {
         sampled=null;
         pose=null;
         StormBodyCompat.stats.reset();
+        if (suspended && pause.expire(System.nanoTime()))
+            LogUtils.getLogger().debug("STORM_EXACT_PAUSE expired");
     }
 
     private static StormFrame sample(RenderLevelStageEvent event) {
@@ -93,6 +97,7 @@ public final class StormView {
     }
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
+        pause.clear();
         tileFailed=false;
         // Pack-local textures must reload even when the authored shader fails.
         if (mesh!=null) mesh.atlas=false;
@@ -125,18 +130,19 @@ public final class StormView {
         if (packet!=null && (packet.mode()!=state.mode() || !packet.origin().equals(state.origin())
                 || state.divisor()!=packet.divisor())) StormShotView.clear();
         level=world;
+        suspended=false;
         packet=state;
         received=world.getGameTime();
         if (mesh==null && baking==null && !failed) bake(StormPipeline.basic());
     }
 
     static void receiveShot(Level world,StormShotPacket value) {
-        if (world==level && packet!=null && packet.mode()==StormPacket.Mode.LIVE)
+        if (!suspended && world==level && packet!=null && packet.mode()==StormPacket.Mode.LIVE)
             StormShotView.offer(value,world.getGameTime());
     }
 
     static void receiveSupport(Level world,StormSupportPacket value) {
-        if (world==level && packet!=null && packet.id().equals(value.stage().id())
+        if (!suspended && world==level && packet!=null && packet.id().equals(value.stage().id())
                 && packet.origin().equals(value.stage().origin())) StormSupport.receive(world,value);
     }
 
@@ -145,7 +151,10 @@ public final class StormView {
     }
 
     private static void bake(boolean compat) {
-        baking=StormAssets.load().thenApplyAsync(rig->new Bake(rig,compat),Util.backgroundExecutor());
+        var saved=pause.take(packet.id(),System.nanoTime());
+        baking=saved==null
+                ? StormAssets.load().thenApplyAsync(rig->new Bake(rig,compat,null),Util.backgroundExecutor())
+                : StormAssets.load().thenCombineAsync(saved,(rig,data)->new Bake(rig,compat,data),Util.backgroundExecutor());
     }
 
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { clear(); }
@@ -153,29 +162,49 @@ public final class StormView {
         if (event.getLevel()==level) clear();
     }
 
+    private static void suspend() {
+        if (!"EXACT".equals(System.getProperty("witherstorm.detail"))) { clear(); return; }
+        if (!Boolean.getBoolean("witherstorm.noExactPause")) {
+            var source=mesh!=null && mesh.exact!=null
+                    ? CompletableFuture.completedFuture(mesh.exact.source())
+                    : baking==null ? null : baking.thenApply(b->b.exact);
+            if (source!=null) pause.offer(packet.id(),System.nanoTime(),source);
+        }
+        release(true);
+    }
+
     private static void clear() {
+        pause.clear();
+        release(false);
+    }
+
+    private static void release(boolean transientGap) {
         if (baking!=null) baking.thenAccept(Bake::close);
         if (mesh!=null) mesh.close();
         mesh=null;
         sampled=null;
         pose=null;
         StormSupport.clearClient();
-        StormScarView.clear();
+        if (transientGap) StormScarView.discardMesh();
+        else StormScarView.clear();
         StormFixtureView.clear();
         StormRuler.clear();
         StormShotView.clear();
         StormLightView.release();
         StormWindowView.clear();
         baking=null;
-        level=null;
-        packet=null;
+        suspended=transientGap;
+        if (!transientGap) {
+            level=null;
+            packet=null;
+        }
         failed=false;
         frames=0;
         lastStock=null;
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (packet==null || failed) return;
+        if (packet==null || failed || suspended) return;
         if (event.getStage()==RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS && mesh!=null && mesh.compat!=null) {
             StormShadow.render(event,()->{
                 var mc=Minecraft.getInstance();
@@ -191,7 +220,8 @@ public final class StormView {
         }
         if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || StormPipeline.shadow()) return;
         var mc=Minecraft.getInstance();
-        if (level!=mc.level || level.getGameTime()-received>360) { clear(); return; }
+        if (level!=mc.level) { clear(); return; }
+        if (level.getGameTime()-received>360) { suspend(); return; }
         boolean compat=stock();
         if (shader==null && !compat) return;
         try {
@@ -270,7 +300,7 @@ public final class StormView {
             } catch (RuntimeException | Error failure) { close(); throw failure; }
         }
 
-        Bake(StormRig rig,boolean stock) {
+        Bake(StormRig rig,boolean stock,StormExactData saved) {
             this.rig=rig;
             boolean dual=net.neoforged.fml.ModList.get().isLoaded("iris");
             authored=dual || !stock;
@@ -279,9 +309,15 @@ public final class StormView {
             try {
                 String tier=System.getProperty("witherstorm.detail","STANDARD");
                 if ("EXACT".equals(tier)) {
-                    exact=new StormExactData(rig);
-                    LogUtils.getLogger().info("STORM_EXACT_DATA pages={} batches={} units={} rectangles={} source={} packed={} indexMs={} packMs={}",
-                            exact.pages,exact.batches.size(),exact.units,exact.faces,exact.sourceBytes,exact.bytes,exact.indexMs,exact.packMs);
+                    if (saved!=null && saved.rig==rig) {
+                        exact=saved;
+                        int restored=saved.restore();
+                        LogUtils.getLogger().info("STORM_EXACT_RESUME restored={} ms={}",restored,(System.nanoTime()-time)/1000000);
+                    } else {
+                        exact=new StormExactData(rig);
+                        LogUtils.getLogger().info("STORM_EXACT_DATA pages={} batches={} units={} rectangles={} source={} packed={} indexMs={} packMs={}",
+                                exact.pages,exact.batches.size(),exact.units,exact.faces,exact.sourceBytes,exact.bytes,exact.indexMs,exact.packMs);
+                    }
                     scars=new StormScarIndex();
                     pages=new SurfacePages.Page[0];
                     return;

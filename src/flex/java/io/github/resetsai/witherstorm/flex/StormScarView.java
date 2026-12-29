@@ -33,9 +33,15 @@ final class StormScarView {
 
     static void clear() {
         StormLightView.forget();
+        packet=null;
+        discardMesh();
+    }
+
+    // A normal heartbeat does not carry an unchanged list of openings.
+    static void discardMesh() {
         if (patch!=null) patch.close();
         patch=parent=null;
-        packet=applied=null;
+        applied=null;
         intact=true;
         edits=null;
         hidden=new BitSet[SurfacePages.COUNT];

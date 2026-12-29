@@ -1,5 +1,7 @@
 # 全身逐格渲染
 
+[短时断流与复用实测](flex-exact-pause.md)记录了保留时限、内存开销，以及带孔重入、关包与重新载入资源的差异。
+
 ## 验收目标
 
 硬件目标是 [GeForce RTX 4070 Laptop GPU](https://www.nvidia.com/en-us/geforce/laptops/40-series/) 的 8 GB GDDR6 配置。驱动、独显或混合输出、功耗墙、视角、光影包、分辨率会影响结论。以实际 OpenGL 上下文和扩展为准，不依赖显卡名称或 NVIDIA 私有接口。云端 llvmpipe 只能查正确性与同条件的相对开销。

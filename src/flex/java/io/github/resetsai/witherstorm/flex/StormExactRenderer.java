@@ -59,6 +59,8 @@ final class StormExactRenderer implements AutoCloseable {
         }
     }
 
+    StormExactData source() { return data; }
+
     private static long key(int x,int y,int z) { return BlockPos.asLong(x>>6,y>>6,z>>6); }
 
     private static final class Dirty implements StormPatch.Owners {
