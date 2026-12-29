@@ -40,3 +40,17 @@
 - GameTest 使用隔离末地承载工坊。旋转用例只做身份簿 NBT 往返，未关闭进程重新加载世界。测试中的回调主动执行换箱，不使用客户端连接或第三方插件。弯曲与普通双箱对照由原有机械测试完成。
 - 存档没有容器对象的永久标识。区块真正卸载或进程重启后，首次绑定仍依赖原有归属记录、类型、状态和真实地址，无法辨别停机期间有人换入同状态容器。普通无方块实体材料也无法识别两次采样间外部代码完成的完全相同状态替换。玩家正常施工继续走显式保护路径。
 - 无法证明跨世界文件在突然掉电下原子提交。歧义时先保留未决交易，禁止直接补发一份。需要回退时宜先消除外部联箱或含水状态、核对未决交易并停服备份，再整体撤回该补丁。旧代码不包含本次换箱防护。
+
+## 余料修补格的采集
+
+任务 13 在同一测试末地工坊夹具上补三条对照。伤口仍是 `(19,1,1)`。余料补上并等到下一张有效网格快照后，该格已同化，外观是风暴方块。精准采集掉落原来的 `minecraft:calcite`。普通拆取只掉一块风暴方块。错开准星时拒绝拆除。玩家自己放进伤口的箱子保持普通方块，生存拆取掉落箱子和 6 颗绿宝石，不掉风暴方块，仓库余料也不能覆盖它。未改 `TissueHarvest`、决策 004，也未削弱 `TissueIdentityTests`、`TissueTransferTests`、`TissueStockRepairTests`。
+
+动手前当前树没有覆盖“余料修补后的格子再被两种方式拆开”。先加入 `TissueHarvestRepairTests`。夹具槽位 530、531、532。实现未改。第一次本地全量里 `harvestPlayerChest` 失败，日志 `Player chest was assimilated or not placed`，原因是从南侧瞄准西邻格，箱子被放到 `(18,1,0)`。改从伤口看向西邻格东面后，本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 377 required tests passed`。三条断言在实现前已经成立，记为对照。日志标记：
+
+```text
+FLEX_REPAIR_HARVEST precise=calcite drops=1 stock=0 assimilated=0 replay=0
+FLEX_REPAIR_HARVEST ordinary=storm_block drops=1 calcite=0 stock=0 assimilated=0 replay=0
+FLEX_REPAIR_HARVEST playerChest=ordinary chest=1 gems=6 storm=0 assimilated=0 stock=1
+```
+
+真实客户端采集、专用服、双人和原体维采集未验证。这里的台账往返是 `GrowthLedger.save` / `read`，不是区块卸载或存档重载。

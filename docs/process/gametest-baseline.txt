@@ -1,7 +1,7 @@
 # Required GameTest inventory for ./gradlew -Pflex -PsableLab runGameTestServer
 # Source roots: src/flexTests, src/blockTests, src/sableLab
 # Update this file in the same commit that adds, removes or renames a test.
-count=385
+count=391
 test=ArmatureTests.armCarapace
 test=BeaconTests.beaconInterlocks
 test=BeaconTests.followItem
@@ -44,6 +44,7 @@ test=CargoPlacementTests.placementCanceled
 test=CargoPlacementTests.occludedDuringPlace
 test=CargoPlacementTests.emptyShellReplaced
 test=CargoPlacementTests.shellAndSaveReplaced
+test=CarryContendTests.interceptContend
 test=CarryStageTests.stageInFront
 test=CarryStageTests.legacyInFront
 test=CarryStageTests.stageWithoutVolume
@@ -117,6 +118,8 @@ test=LooseItemFlowTests.realOrbit
 test=LooseItemFlowTests.reservedAndExpiry
 test=LooseItemFlowTests.shellClearance
 test=LooseItemFlowTests.bounded
+test=LooseRepairGuardTests.looseItemNotRepair
+test=LooseRepairGuardTests.sandLandNotRepair
 test=MechanismAccessTests.coupledAccess
 test=MechanismTests.slidingBlockOutsideOwner
 test=MechanismTests.pistonsAndLid
@@ -309,6 +312,9 @@ test=TendrilCutTests.tendrilIntentDoesNotPay
 test=TendrilCutTests.tendrilRestartBoundary
 test=TissueDisconnectRepairTests.severedStockRejected
 test=TissueDisconnectRepairTests.rerootedStockRepaired
+test=TissueHarvestRepairTests.harvestRepairPrecise
+test=TissueHarvestRepairTests.harvestRepairOrdinary
+test=TissueHarvestRepairTests.harvestPlayerChest
 test=TissueIdentityTests.playerChestCannotClaimTissue
 test=TissueIdentityTests.temporaryJoin
 test=TissueIdentityTests.sameStateForeignChest

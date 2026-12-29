@@ -21,3 +21,11 @@
 两组双来源用例分别使旧工坊预览或整模材料位于射线前方。每组扣除一个真实箱子和一格花岗岩，验证遮挡、过期、持物、错误面、双重持有和重放均被拒绝。成功放回后逐项比较箱子的原数据，包含 31 份紫水晶碎片和损伤 123 的钻石斧。另有无工坊的整模路径，覆盖非管理员创造玩家抓取、不同玩家冒领、重开账本和同 UUID 重新连接后在停止播放时交付。
 
 测试使用独立账本与模拟玩家连接，直接经过意图编解码和服务端路由。未覆盖真实双端网络时序、准星画面和整模体素遮挡精度。
+
+任务 15 另加 `CarryContendTests.interceptContend`，夹具槽位 533。两名创造玩家对准同一份还在飞的工坊箱子。生存模式、持物、超距、玻璃遮挡和错误编号仍拒绝。先提交的一人拿到原 NBT，另一人抓空，仓库不加一。胜者放回后原状态还在。既有 `CarryTests.catchAndReturn` 继续覆盖单人抓住后第二人再抢。实现未改。本地全量得到 `All 377 required tests passed`。日志标记：
+
+```text
+CARRY_CONTEND winner=ContendA loser=ContendB replay=0 warehouse=0 survival=blocked occupiedHand=blocked far=blocked covered=blocked landed=1
+```
+
+真实双客户端争抢、整模 `StageSupply` 双人同时提交未验证。
