@@ -1,0 +1,70 @@
+origin 80 810 160
+hud off
+/time set 6500
+cam 0 -532 0 0 -532 1
+wait 60
+/flex storm spawn 80 810 160 @s 1
+lens 190 -560 1910 0 -430 670
+fov 54
+wait 90
+cam 70 -536 1107 42 -540 1180
+wait 55
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+/forceload add 160 1264 191 1295
+wait 220
+/fill 115 263 1340 129 277 1341 minecraft:oak_planks keep
+/fill 121 268 1340 123 272 1340 minecraft:stone replace minecraft:oak_planks
+/execute if block 122 270 1340 minecraft:stone run say VOL_B_READY
+lens 137 -531 1167 42 -536 1108
+fov 69
+wait 20
+/tick freeze
+wait 8
+/flex storm rehearse 1 122 270 1340
+wait 10
+/tick step 69
+wait 156
+/tick step 1
+wait 10
+/tick step 1
+wait 10
+/tick step 1
+wait 10
+/tick step 1
+wait 10
+/tick step 1
+wait 10
+/tick step 1
+wait 10
+/tick step 1
+wait 10
+/tick step 1
+wait 10
+shot ShotFace77
+/fill 144 256 1277 190 300 1281 minecraft:polished_andesite keep
+wait 45
+shot ShotFaceWall
+/fill 144 256 1277 190 300 1281 minecraft:air replace minecraft:polished_andesite
+wait 45
+shot ShotFaceClear
+/forceload remove 160 1264 191 1295
+/tick step 2
+wait 25
+shot ShotFace79
+lens 44 -536 1171 39 -535 1106
+fov 47
+wait 30
+shot ShotFaceFront
+lens -226 -461 1380 0 -508 1060
+fov 46
+wait 30
+shot ShotFaceFar
+/tick unfreeze
+wait 40
+/execute if block 122 270 1340 minecraft:stone run say VOLLEY_REHEARSE_PRESERVED
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+/flex storm stop
+wait 20
+quit
