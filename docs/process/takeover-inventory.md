@@ -34,10 +34,10 @@
 | 同化与采集 | `TissueHarvest.java`、`TissueBook.java` | `TissueIdentityTests`、`TissueTransferTests`、`TissueHarvestRepairTests`、`TissueContainerSafetyTests` | 普通拆取掉出原容器内容；未同化材料走销毁规则；拒绝、撤销、断线或旧档清空玩家容器 |
 | 玻璃衬里 | `WoundFront.java`、决策 003 | `WoundFrontTests.linerBreach`、`bentOuterWall`、`TissueStockGlassTests` | 玻璃只改外观、不阻断修复 |
 | 缺口显示 | `StormScars.java` | `tools/check_takeover.py` 禁止其中出现 `setBlock` | 让显示缓存改权威维度 |
-| 原体稀疏伤口账本 | `BodyWoundBook.java` | `BodyWoundBookTests` | 把工坊逐格账本套到全身；未加载猜成空气或清除已核实伤口；原生空气或玩家新放方块获得组织身份 |
+| 原体稀疏伤口账本 | `BodyWoundBook.java`、`BodyWoundWatch.java`、`BodyWoundStore.java` | `BodyWoundBookTests`、`BodyWoundWatchTests` | 把工坊逐格账本套到全身；未加载猜成空气或清除已核实伤口；原生空气或玩家新放方块获得组织身份；未核实破坏写入伤口 |
 | 材料守恒 | `StormIntake.java`、`StageSupply`、`StormReserve.java` | `StormIntakeTests`、`StageSupplyTests`、`ReserveTests`、`CarryTests`、`CarryContendTests` | 来源与目标同时持有同一份材料 |
 | 主世界支撑与交接 | `StormSupport.java`、`StormJoinTests` | `StormJoinTests`、`StormRideTests`、`docs/flex-storm-lease-handoff.md` | 放宽距离、时限或过期拒绝来换一次通过 |
-| 局部损伤 | 决策 009、`StormEdits.java` | `StormTunnelTests` 等 | 把命中或挥剑直接变成采掘 |
+| 局部损伤 | 决策 009、`StormEdits.java`、`BodyWoundWatch.java` | `StormTunnelTests`、`BodyWoundWatchTests` | 把命中或挥剑直接变成采掘；未核实的原格变化登记为伤口 |
 | 配对保护 | 决策 011、`StormPolicy.java` | `StormPolicyTests`、`StormMarkTests` | 显式名单绕过自身或配对玩家保护 |
 | 原稿绑定 | `models/storm-v1/`、`tools/bind_storm.py` | 构建时打包体积文件 | 原地改写美术交接或重置建筑分支 |
 | 验证基线 | `docs/process/gametest-baseline.txt` | `tools/check_gametest_baseline.py` | 删除或改名测试却不改基线 |

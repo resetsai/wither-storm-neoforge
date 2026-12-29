@@ -46,7 +46,7 @@
 | `selfBodyKeep` | 578 | 本体臂格不能作为触手目标 | 石格保留 |
 | `rebindKeep` | 579 | A→B→A 后旧取料授权失效 | 外部虚空伤害仍生效 |
 
-本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 406 required tests passed`。日志标记 `FLEX_SELF_PAIR`。实现未改：牵引、夹持、触手和取料入口已经走 `protectedByBond`、`nearBond`、`bondVersion` 与 `permittedTarget`。本次只补对照。
+合入 `main` 的 `b7f6bda` 后，本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 414 required tests passed`。日志标记 `FLEX_SELF_PAIR`。基线含主线新增的 8 项 `BodyWoundWatchTests`。实现未改：牵引、夹持、触手和取料入口已经走 `protectedByBond`、`nearBond`、`bondVersion` 与 `permittedTarget`。本次只补对照。
 
 失败场次：首次 10 项都在读取空的 `StormStage.FILE` 时失败。随后夹具争用、试柱跨区块、操作者离柱过远、同一刻二次扣格、操作者不在玩家列表、瞄准点超出 8192 格模组坐标，分别使子集失败。修正夹具后复跑通过。这些失败不是保护缺口。
 
