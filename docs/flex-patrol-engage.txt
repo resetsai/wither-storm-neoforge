@@ -1,0 +1,129 @@
+origin 80 760 160
+hud off
+/time set 6500
+/gamerule doMobLoot false
+/gamerule doDaylightCycle false
+/difficulty normal
+cam 0 -396 0 0 -396 1
+wait 66
+/flex storm show 80 760 160 1
+wait 49
+cam 24 -462 1160 6.5 -469.5 1181.5
+wait 98
+/forceload add -32 1104 175 1231
+/forceload add 0 1232 143 1295
+/forceload add 32 1296 111 1375
+wait 467
+/stormconfig range 40
+/stormconfig status
+lens -35 -464 1191 7 -470 1178
+fov 35
+wait 15
+/tick freeze
+wait 12
+/flex storm status
+draftAudit true
+/say ENGAGE_RADIUS
+/flex storm patrol engage 1 86 279 1341
+/flex storm patrol status
+/stormconfig range 20
+/say ENGAGE_MIX
+/summon minecraft:husk 86.5 289.5 1341.5 {Tags:["quietHusk"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=quietHusk,limit=1] UUID
+/data get entity @e[tag=quietHusk,limit=1] Health
+/flex storm patrol engage 1 86 279 1341
+/tick step 109
+wait 208
+/flex storm patrol status
+/data get entity @e[tag=quietHusk,limit=1] Pos
+shot EngageLiftBRestart
+/tick step 21
+wait 62
+/flex storm patrol status
+/summon minecraft:husk 86.5 267.5 1341.5 {Tags:["lowerHusk"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=lowerHusk,limit=1] UUID
+/data get entity @e[tag=lowerHusk,limit=1] Health
+/tick step 56
+wait 124
+/flex storm patrol status
+/data get entity @e[tag=quietHusk,limit=1] Pos
+/data get entity @e[tag=lowerHusk,limit=1] Pos
+lens 108 -488 1185 7 -482 1060
+fov 52
+wait 10
+shot EngageAimBRestart
+/tick step 86
+wait 184
+/flex storm patrol status
+/data get entity @e[tag=quietHusk,limit=1] Health
+/data get entity @e[tag=lowerHusk,limit=1] Health
+/flex storm patrol stop
+/kill @e[tag=lowerHusk]
+/kill @e[tag=quietHusk]
+/tick step 52
+wait 112
+/say ENGAGE_THREAT
+/summon minecraft:husk 86.5 289.5 1341.5 {Tags:["threatHusk"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=threatHusk,limit=1] UUID
+/data get entity @e[tag=threatHusk,limit=1] Health
+/summon minecraft:cow 99.5 289.5 1344.5 {Tags:["witness"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b,NoAI:1b}
+/data get entity @e[tag=witness,limit=1] UUID
+/data get entity @e[tag=witness,limit=1] Health
+/flex storm patrol engage 1 86 279 1341
+/damage @e[tag=witness,limit=1] 1 minecraft:mob_attack by @e[tag=threatHusk,limit=1]
+/tick step 109
+wait 230
+/flex storm patrol status
+lens 86 -458 1179 8 -479 1090
+fov 54
+wait 28
+shot EngageFireBRestart
+/tick step 2
+wait 18
+lens 6 -467 1171 10 -475 1126
+fov 54
+wait 35
+shot EngageFaceBRestart
+/tick step 24
+wait 65
+/data get entity @e[tag=witness,limit=1] Health
+/data get entity @e[tag=threatHusk,limit=1] Health
+/flex storm patrol status
+/flex storm patrol stop
+/kill @e[tag=witness]
+/kill @e[tag=threatHusk]
+/tick step 42
+wait 94
+/say ENGAGE_RELEASE
+/summon minecraft:husk 86.5 267.5 1341.5 {Tags:["revokeHusk"],NoGravity:1b,PersistenceRequired:1b,IsBaby:0b}
+/data get entity @e[tag=revokeHusk,limit=1] UUID
+/data get entity @e[tag=revokeHusk,limit=1] Health
+/flex storm patrol engage 1 86 279 1341
+/tick step 107
+wait 218
+/flex storm release
+/flex storm patrol status
+/tick step 42
+wait 110
+/data get entity @e[tag=revokeHusk,limit=1] Health
+/say ENGAGE_EDIT
+/flex storm patrol engage 1 86 279 1341
+/tick step 107
+wait 218
+/stormconfig manager Dev
+/stormconfig revoke
+/tick step 45
+wait 112
+/flex storm patrol status
+/data get entity @e[tag=revokeHusk,limit=1] Health
+/kill @e[tag=revokeHusk]
+/say ENGAGE_END
+draftAudit false
+/stormconfig reset
+/flex storm stop
+/forceload remove -32 1104 175 1231
+/forceload remove 0 1232 143 1295
+/forceload remove 32 1296 111 1375
+/tick unfreeze
+wait 16
+quit

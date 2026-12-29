@@ -1,0 +1,125 @@
+[03:50:13] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] ready at (119.5, 71.0, 167.5)
+[03:50:22] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=302 op=show 整模 LIVE · IDLE · 1/1 · 原点 80, 760, 160 · 触手拆取授权 0 条 · 未授权光束拆格 · 实收 0 格 · 环流 0 格 · 手持 0 格 · 放回 0 格 · 已吞入 0 格 · 普通材料 0 格，0 种状态 · 带数据 0 格 · 封存 0 页
+[03:50:47] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Marked 104 chunks in Overworld from [-2, 69] to [10, 76] to be force loaded]
+[03:50:50] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Marked 36 chunks in Overworld from [0, 77] to [8, 80] to be force loaded]
+[03:50:51] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Marked 25 chunks in Overworld from [2, 81] to [6, 85] to be force loaded]
+[03:50:54] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 17 /stormconfig range 40
+[03:50:54] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 · 受托人 无 · 基准 monsters · 观察半径 40 格\n类型 空\n玩家 空
+[03:50:54] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 18 /stormconfig status
+[03:50:54] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 · 受托人 无 · 基准 monsters · 观察半径 40 格\n类型 空\n玩家 空
+[03:50:57] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] ENGAGE_RADIUS
+[03:50:58] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] ENGAGE_RADIUS
+[03:50:58] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 29 /stormconfig range 20
+[03:50:58] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=561 op=watching 未开启巡视
+[03:50:58] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 联合实测请先将观察半径调至 8～24 格
+[03:50:58] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 未开启巡视
+[03:50:58] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 · 受托人 无 · 基准 monsters · 观察半径 20 格\n类型 空\n玩家 空
+[03:50:58] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] ENGAGE_MIX
+[03:50:58] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] ENGAGE_MIX
+[03:50:59] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [I; 1359444160, -1151971434, -1611235002, -438953413]
+[03:50:59] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[03:50:59] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=561 op=engage 按名单选择区内真实牵引或一次单体实射，最多请求 2 点基础伤害，不拆方块 · 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 0 次，锁定 0 次，撤销 0 次 · 剩余 400 刻
+[03:51:01] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_ENGAGE t=593 h=1 subject=510778c0-bb56-4f96-9ff6-8146e5d61a3b action=pull escaped=false threat=false
+[03:51:01] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_HUNT subject=510778c0-bb56-4f96-9ff6-8146e5d61a3b type=entity.minecraft.husk eligible=1 score=0.20788724168893022 aim=86, 290, 1341 evidence=0.0 escape=0.0 drift=false
+[03:51:01] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_PULL_LOCK t=593 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 h=1 subject=510778c0-bb56-4f96-9ff6-8146e5d61a3b center=86, 279, 1341 radius=20.0 aim=86, 290, 1341
+[03:51:01] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_LOCK t=593 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 n=1 h=1 scans=1
+[03:51:10] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=665 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.5, 290.47500002384186, 1341.5) normalized=7.663676121890577E-4 before=(0.0, 0.0, 0.0) after=(0.011910048923765524, 0.11909979154856103, -0.2548932365350726) known=(0.0, 0.0, 0.0) gain=1.0
+[03:51:10] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=666 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.51191004892377, 290.5940998153904, 1341.245106763465) normalized=0.0017031679682721805 before=(0.01083814483298009, 0.11671779798923805, -0.23195285193175724) after=(0.023403516597838396, 0.23826127254818585, -0.5006223188760652) known=(0.01083814483298009, 0.11671779798923805, -0.23195285193175724) gain=1.0
+[03:51:10] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=667 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.5353135655216, 290.8323610879386, 1340.7444844445888) normalized=0.006632756931299448 before=(0.021297200717814588, 0.23349605164169526, -0.45556632330656216) after=(0.031238100563170723, 0.32017810044388867, -0.6677237821066295) known=(0.021297200717814588, 0.23349605164169526, -0.45556632330656216) gain=1.0
+[03:51:10] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=668 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.56655166608478, 291.1525391883825, 1340.0767606624822) normalized=0.013275129994944363 before=(0.028426672331737148, 0.3137745445419235, -0.607628659228786) after=(0.03516298338862788, 0.36028416112980666, -0.7508946268493473) known=(0.028426672331737148, 0.3137745445419235, -0.607628659228786) gain=1.0
+[03:51:10] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=669 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.60171464947341, 291.5128233495123, 1339.3258660356328) normalized=0.02080676740165545 before=(0.03199831580583731, 0.35307848477908554, -0.6833141301259014) after=(0.036743043899226745, 0.37534580121079636, -0.7837158653864258) known=(0.03199831580583731, 0.35307848477908554, -0.6833141301259014) gain=1.0
+[03:51:10] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=670 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.63845769337263, 291.8881691507231, 1338.5421501702463) normalized=0.028702569467033607 before=(0.03343617091192101, 0.3678388923457334, -0.713181458055414) after=(0.037365356838200366, 0.37976788272272455, -0.7958819072360503) known=(0.03343617091192101, 0.3678388923457334, -0.713181458055414) gain=1.0
+[03:51:10] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=670 op=watching 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 1 次，锁定 1 次，撤销 0 次 · 剩余 291 刻
+[03:51:11] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [86.63845769337263d, 290.91316912688126d, 1338.5421501702463d]
+[03:51:11] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=671 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.67582305021082, 292.26793703344583, 1337.7462682630103) normalized=0.036725782129153756 before=(0.03400247570270781, 0.37217253231176756, -0.7242525564576395) after=(0.03764435503117742, 0.38000081095599575, -0.8005321420850472) known=(0.03400247570270781, 0.37217253231176756, -0.7242525564576395) gain=1.0
+[03:51:11] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=672 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.713467405242, 292.64793784440184, 1336.9457361209252) normalized=0.04478315197647509 before=(0.034256364065633954, 0.3724008019848161, -0.7284842702921839) after=(0.037803496394662454, 0.37859081577500553, -0.8024467310063117) known=(0.034256364065633954, 0.3724008019848161, -0.7284842702921839) gain=1.0
+[03:51:11] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=673 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.75127090163666, 293.02652866017684, 1336.143289389919) normalized=0.0528364022076463 before=(0.03440118271057898, 0.37101900668055215, -0.7302265462607467) after=(0.037923973198857576, 0.3765432366920004, -0.8033646310118122) known=(0.03440118271057898, 0.37101900668055215, -0.7302265462607467) gain=1.0
+[03:51:11] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=674 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.78919487483552, 293.4030718968688, 1335.339924758907) normalized=0.06086974310367439 before=(0.034510816605556174, 0.36901237914015267, -0.731061835289825) after=(0.03803519983585802, 0.3742551006158767, -0.8039184376693619) known=(0.034510816605556174, 0.36901237914015267, -0.731061835289825) gain=1.0
+[03:51:11] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=675 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.82723007467138, 293.7773269974847, 1334.5360063212377) normalized=0.06887655943984455 before=(0.03461203284814361, 0.3667700057419087, -0.7315657993627194) after=(0.038147732773958665, 0.3718832205675508, -0.8043382914524317) known=(0.03461203284814361, 0.3667700057419087, -0.7315657993627194) gain=1.0
+[03:51:11] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=676 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.86537780744534, 294.14921021805225, 1333.7316680297852) normalized=0.07685397142799072 before=(0.03471443782476649, 0.3644455632493093, -0.731947866316324) after=(0.03826524626026794, 0.3694895234194002, -0.8047079457764916) known=(0.03471443782476649, 0.3644455632493093, -0.731947866316324) gain=1.0
+[03:51:11] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=677 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.90364305370561, 294.51869974147166, 1332.9269600840087) normalized=0.0848006208756002 before=(0.03482137510038985, 0.3620997399984656, -0.7322842517609132) after=(0.038388888729472784, 0.36709843895512256, -0.8050579130239301) known=(0.03482137510038985, 0.3620997399984656, -0.7322842517609132) gain=1.0
+[03:51:12] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=678 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.94203194243508, 294.8857981804268, 1332.1219021709846) normalized=0.09271577312935364 before=(0.034933889750608904, 0.3597564771778672, -0.7326027219652604) after=(0.03851886768442971, 0.36471956712119735, -0.8053993441394773) known=(0.034933889750608904, 0.3597564771778672, -0.7326027219652604) gain=1.0
+[03:51:12] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=679 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(86.98055081011951, 295.250517747548, 1331.3165028268452) normalized=0.10059895434134734 before=(0.035052170603028544, 0.3574251827352471, -0.7329134242893628) after=(0.03865502658646499, 0.36235663269693397, -0.8057363503759487) known=(0.035052170603028544, 0.3574251827352471, -0.7329134242893628) gain=1.0
+[03:51:12] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_ECHO t=680 id=510778c0-bb56-4f96-9ff6-8146e5d61a3b mid=(87.01920583670598, 295.61287438024493, 1330.5107664764691) normalized=0.10844980595850642 before=(0.03517607520745156, 0.3551095069543996, -0.7332200999733901) after=(0.03879705524764022, 0.36001102340845126, -0.8060704841248137) known=(0.03517607520745156, 0.3551095069543996, -0.7332200999733901) gain=1.0
+[03:51:12] [Server thread/INFO] [io.gi.re.wi.fl.StormDraft/]: STORM_DRAFT_END head=1 frames=16 applications=16 age=87.0
+[03:51:12] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_WITHDRAW t=681 h=1 old=PULL age=88.0
+[03:51:14] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=691 op=watching 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 1 次，锁定 1 次，撤销 1 次 · 剩余 270 刻
+[03:51:15] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [I; -1238006201, 1549354460, -1565251838, 2145724180]
+[03:51:16] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[03:51:17] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_ENGAGE t=725 h=1 subject=b6358647-5c59-45dc-a2b4-27027fe52714 action=shot escaped=false threat=false
+[03:51:17] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_HUNT subject=b6358647-5c59-45dc-a2b4-27027fe52714 type=entity.minecraft.husk eligible=1 score=0.25299713169298316 aim=86, 268, 1341 evidence=0.0 escape=0.0 drift=false
+[03:51:17] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_LOCK t=725 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 n=2 h=1 scans=2
+[03:51:21] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=747 op=watching 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 2 次，锁定 2 次，撤销 1 次 · 剩余 214 刻
+[03:51:22] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [87.41954351500245d, 307.98864716898504d, 1321.58565824219d]
+[03:51:22] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [86.5d, 267.5d, 1341.5d]
+[03:51:26] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 h=1 target=86, 268, 1341 live=true age=72 result=已放出单体试射 · 1 号头
+[03:51:26] [Server thread/INFO] [io.gi.re.wi.fl.StormShot/]: STORM_SHOT_HIT id=164aa1be-45c0-4adc-a404-07f7ebbd7fc5 head=1 age=11 center=(86.88782279025133, 267.6799091278128, 1333.199999988079) impact=(86.80000001192093, 267.6799091278128, 1341.199999988079) target=86, 268, 1341 result=marked
+[03:51:26] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 h=1 target=86, 268, 1341 live=true age=83 result=接触停止，未爆破
+[03:51:26] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_END t=808 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 locks=2 aborted=1 scans=2 reason=本次单体试射授权已用尽
+[03:51:33] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=833 op=watching 未开启巡视
+[03:51:33] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 未开启巡视
+[03:51:33] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[03:51:33] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 18.08f
+[03:51:33] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=833 op=unwatch 已停止巡视
+[03:51:40] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] ENGAGE_THREAT
+[03:51:40] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] ENGAGE_THREAT
+[03:51:40] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [I; -1308791090, -24033975, -1323448335, 1689665310]
+[03:51:40] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[03:51:41] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: [I; -589211269, 1846103223, -2049154821, -1082270634]
+[03:51:41] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: 10.0f
+[03:51:41] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=885 op=engage 按名单选择区内真实牵引或一次单体实射，最多请求 2 点基础伤害，不拆方块 · 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 0 次，锁定 0 次，撤销 0 次 · 剩余 400 刻
+[03:51:43] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_ENGAGE t=917 h=1 subject=b1fd6ece-fe91-4549-b11d-c7f164b63f1e action=shot escaped=false threat=true
+[03:51:43] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_HUNT subject=b1fd6ece-fe91-4549-b11d-c7f164b63f1e type=entity.minecraft.husk eligible=1 score=0.36469121034744933 aim=86, 290, 1341 evidence=0.132 escape=0.0 drift=false
+[03:51:43] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_LOCK t=917 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 n=1 h=1 scans=1
+[03:51:47] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 h=1 target=86, 290, 1341 live=true age=72 result=已放出单体试射 · 1 号头
+[03:51:53] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=994 op=watching 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 1 次，锁定 1 次，撤销 0 次 · 剩余 291 刻
+[03:51:59] [Server thread/INFO] [io.gi.re.wi.fl.StormShot/]: STORM_SHOT_HIT id=25896d96-2fea-4d5a-8cdb-11707d5a66a8 head=1 age=10 center=(86.88782279025139, 289.07754829912, 1333.199999988079) impact=(86.80000001192093, 289.5, 1341.199999988079) target=86, 290, 1341 result=marked
+[03:51:59] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 h=1 target=86, 290, 1341 live=true age=82 result=接触停止，未爆破
+[03:51:59] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_END t=999 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 locks=1 aborted=0 scans=1 reason=本次单体试射授权已用尽
+[03:52:03] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Cow has the following entity data: 9.0f
+[03:52:03] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 18.08f
+[03:52:03] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1020 op=watching 未开启巡视
+[03:52:03] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 未开启巡视
+[03:52:03] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1020 op=unwatch 已停止巡视
+[03:52:09] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] ENGAGE_RELEASE
+[03:52:09] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] ENGAGE_RELEASE
+[03:52:09] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: [I; 1754482502, -1525985680, -1401991351, -433998883]
+[03:52:09] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[03:52:09] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1062 op=engage 按名单选择区内真实牵引或一次单体实射，最多请求 2 点基础伤害，不拆方块 · 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 0 次，锁定 0 次，撤销 0 次 · 剩余 400 刻
+[03:52:11] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_ENGAGE t=1094 h=1 subject=68934746-a50b-4e70-ac6f-4f49e621b3dd action=shot escaped=false threat=false
+[03:52:11] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_HUNT subject=68934746-a50b-4e70-ac6f-4f49e621b3dd type=entity.minecraft.husk eligible=1 score=0.2001263133883803 aim=86, 268, 1341 evidence=0.0 escape=0.0 drift=false
+[03:52:11] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_LOCK t=1094 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 n=1 h=1 scans=1
+[03:52:15] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 h=1 target=86, 268, 1341 live=true age=72 result=已放出单体试射 · 1 号头
+[03:52:21] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_END t=1169 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 locks=1 aborted=0 scans=1 reason=已收回牵引授权
+[03:52:21] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 h=1 target=86, 268, 1341 live=true age=75 result=已收回牵引授权
+[03:52:21] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_WITHDRAW t=1169 h=1 old=PULL age=75.0
+[03:52:21] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1169 op=release 已下令全部收回并停止拆取
+[03:52:21] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1169 op=watching 未开启巡视
+[03:52:21] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 未开启巡视
+[03:52:27] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[03:52:27] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] ENGAGE_EDIT
+[03:52:28] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] ENGAGE_EDIT
+[03:52:28] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1211 op=engage 按名单选择区内真实牵引或一次单体实射，最多请求 2 点基础伤害，不拆方块 · 牵引和一次单体实射，观察中心 86, 279, 1341 · 头号 1 · 已观察 0 次，锁定 0 次，撤销 0 次 · 剩余 400 刻
+[03:52:29] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_ENGAGE t=1243 h=1 subject=68934746-a50b-4e70-ac6f-4f49e621b3dd action=shot escaped=false threat=false
+[03:52:29] [Server thread/INFO] [io.gi.re.wi.fl.StormHunt/]: STORM_HUNT subject=68934746-a50b-4e70-ac6f-4f49e621b3dd type=entity.minecraft.husk eligible=1 score=0.19022183789007038 aim=86, 268, 1341 evidence=0.0 escape=0.0 drift=false
+[03:52:29] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_LOCK t=1243 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 n=1 h=1 scans=1
+[03:52:33] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 h=1 target=86, 268, 1341 live=true age=72 result=已放出单体试射 · 1 号头
+[03:52:39] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 113 /stormconfig manager Dev
+[03:52:39] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 114 /stormconfig revoke
+[03:52:39] [Server thread/INFO] [io.gi.re.wi.fl.StormPatrol/]: STORM_PATROL_END t=1318 stage=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 locks=1 aborted=0 scans=1 reason=配置已修改，实测授权失效
+[03:52:39] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 h=1 target=86, 268, 1341 live=true age=75 result=配置已修改，实测授权失效
+[03:52:39] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_WITHDRAW t=1318 h=1 old=PULL age=75.0
+[03:52:39] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 · 受托人 380df991-f603-344c-a090-369bad2a924a · 基准 monsters · 观察半径 20 格\n类型 空\n玩家 空
+[03:52:39] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 · 受托人 无 · 基准 monsters · 观察半径 20 格\n类型 空\n玩家 空
+[03:52:45] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1363 op=watching 未开启巡视
+[03:52:45] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 未开启巡视
+[03:52:46] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Husk has the following entity data: 20.0f
+[03:52:46] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] ENGAGE_END
+[03:52:46] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] [Dev] ENGAGE_END
+[03:52:46] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 122 /stormconfig reset
+[03:52:46] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 风暴 f3740044-3d7e-4e1e-9bbb-b67710d3c0e3 · 受托人 无 · 基准 monsters · 观察半径 96 格\n类型 空\n玩家 空
+[03:52:46] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=1363 op=stop 整模 STOP · IDLE · 1/1 · 原点 80, 760, 160 · 触手拆取授权 0 条 · 未授权光束拆格 · 实收 0 格 · 环流 0 格 · 手持 0 格 · 放回 0 格 · 已吞入 0 格 · 普通材料 0 格，0 种状态 · 带数据 0 格 · 封存 0 页
+[03:52:46] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Unmarked 104 chunks in Overworld from [-2, 69] to [10, 76] for force loading]
+[03:52:47] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Unmarked 36 chunks in Overworld from [0, 77] to [8, 80] for force loading]
+[03:52:47] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Unmarked 25 chunks in Overworld from [2, 81] to [6, 85] for force loading]
+BUILD SUCCESSFUL in 3m 31s
