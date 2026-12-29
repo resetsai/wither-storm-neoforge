@@ -39,6 +39,11 @@ final class StormHeart {
     }
 
     void draw(StormLightShape beam,Matrix4fc project,float length,StormLightRings.Sink writer) {
+        // Only a paid 1:1 close contact can reveal partially collected material.
+        // Suppress the *axial* glare locally. The outer volume and rails still
+        // illuminate it; a locked-on target or an obstruction alone grants nothing.
+        float relief=beam.contact() && beam.aperture()==beam.mouth().radii[0]
+                ? smooth((180f-beam.length())/32f):0f;
         var m=beam.modelView();
         float cx=m.m30(),cy=m.m31(),cz=m.m32();
         double p=cx*m.m00()+cy*m.m01()+cz*m.m02();
@@ -75,8 +80,10 @@ final class StormHeart {
                 float intensity=weight*rise*fade*flow;
 
                 for (int i=0;i<SIDES;i++) {
-                    rgba[first+i]=TINT[layer]|Math.clamp(Math.round(255*intensity*depth[i]),0,255)<<24;
                     float stop=ends==null?z:Math.min(z,length*ends[layer*SIDES+i]);
+                    float gate=relief>0 ? Math.fma(relief,
+                            Math.max(.012f,smooth((Math.abs(stop-beam.length())-10f)/24f))-1,1):1;
+                    rgba[first+i]=TINT[layer]|Math.clamp(Math.round(255*intensity*depth[i]*gate),0,255)<<24;
                     float rr=stop==z?r:ratio*(start+stop*slope);
                     var v=rings[first+i].set(x[i]*rr,y[i]*rr,stop);
                     StormDepth.project(project,m.transformPosition(v));
