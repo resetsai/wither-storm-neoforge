@@ -18,6 +18,7 @@
 | 009 | [0009-local-damage.md](../decisions/0009-local-damage.md) | 只有实际原格破坏才记局部缺口；无总血条 |
 | 010 | [0010-pack-lighting.md](../decisions/0010-pack-lighting.md) | 关包不改原版受光；不接管天空雾天气 |
 | 011 | [0011-storm-protection.md](../decisions/0011-storm-protection.md) | 不锁定、不伤害自身和当前配对玩家 |
+| 012 | [0012-sparse-wound-ledger.md](../decisions/0012-sparse-wound-ledger.md) | 原稿固定底稿 + 稀疏伤口清单；未加载视为未知且保留已核实伤口；畸形 NBT 不清空原账本 |
 
 决策 001 已被 002 取代。改上表任何一条规则，先追加新的决策记录，再改代码。需要用户拍板的设计问题记在 [待用户拍板的问题](open-questions.md)，拍板前不能写成已采纳决策。
 
@@ -33,6 +34,7 @@
 | 同化与采集 | `TissueHarvest.java`、`TissueBook.java` | `TissueIdentityTests`、`TissueTransferTests` | 普通拆取掉出原容器内容；未同化材料走销毁规则 |
 | 玻璃衬里 | `WoundFront.java`、决策 003 | `WoundFrontTests.linerBreach`、`bentOuterWall`、`TissueStockGlassTests` | 玻璃只改外观、不阻断修复 |
 | 缺口显示 | `StormScars.java` | `tools/check_takeover.py` 禁止其中出现 `setBlock` | 让显示缓存改权威维度 |
+| 原体稀疏伤口账本 | `BodyWoundBook.java` | `BodyWoundBookTests` | 把工坊逐格账本套到全身；未加载猜成空气或清除已核实伤口；原生空气或玩家新放方块获得组织身份 |
 | 材料守恒 | `StormIntake.java`、`StageSupply`、`StormReserve.java` | `StormIntakeTests`、`StageSupplyTests`、`ReserveTests` | 来源与目标同时持有同一份材料 |
 | 主世界支撑与交接 | `StormSupport.java`、`StormJoinTests` | `StormJoinTests`、`StormRideTests`、`docs/flex-storm-lease-handoff.md` | 放宽距离、时限或过期拒绝来换一次通过 |
 | 局部损伤 | 决策 009、`StormEdits.java` | `StormTunnelTests` 等 | 把命中或挥剑直接变成采掘 |
