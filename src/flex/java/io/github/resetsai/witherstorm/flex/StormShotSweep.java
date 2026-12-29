@@ -29,10 +29,20 @@ final class StormShotSweep {
     private StormMark mark;
     private Contact first=CLEAR;
     private int budget=65_536;
+
+    // Uncertainty can stop a flight, never authorize contact. Use the same
+    // sub-voxel margin as the broad phase, expressed in segment time.
+    private static final double EPS=1.e-7;
+    private final double slack;
+    private double doubtful=Double.POSITIVE_INFINITY;
+    // Earliest obstacle NOT on each candidate plane, independent of chunk order.
+    private final double[] offPlane={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY};
+
     private StormShotSweep(Vec3 from,Vec3 step,double radius,BlockPos target,StormShotWard ward) {
         this.ward=ward;
         this.from=from;
         this.step=step;
+        this.slack=EPS/Math.max(1,Math.max(Math.abs(step.x),Math.max(Math.abs(step.y),Math.abs(step.z))));
         this.radius=radius;
         this.target=target;
     }
@@ -69,7 +79,7 @@ final class StormShotSweep {
                                 StormShotWard ward,StormMark mark,Entity exclude) {
         var test=new StormShotSweep(from,step,radius,target,ward);
         test.mark=mark;
-        var span=new AABB(from,from.add(step)).inflate(radius+1.e-7);
+        var span=new AABB(from,from.add(step)).inflate(radius+EPS);
         if (!loaded(level,span.inflate(2))) return UNKNOWN;
         var actors=new ArrayList<Entity>();
         level.getEntities(EntityTypeTest.forClass(Entity.class),span,
@@ -111,7 +121,15 @@ final class StormShotSweep {
         // Do not cancel a real first hit because of an obstacle *behind* it.
         // Uncertain or occupied projected intervals never pay for an impact.
         var stop=from.add(step.scale(first.fraction));
-        return StormBarrier.first(world,null,from,stop,radius)<=1?UNKNOWN:first;
+        if (StormBarrier.first(world,null,from,stop,radius)<=1) return UNKNOWN;
+        double end=first.fraction+slack;
+        // A flat wall of eligible cells may share a first face. A side
+        // pillar, stair or other protected shape is not part of that face.
+        boolean cross=first.hit instanceof BlockHitResult block && target.equals(block.getBlockPos())
+                && StormImpact.ordinary(first.state) && offPlane[0]<=end && offPlane[1]<=end && offPlane[2]<=end;
+        if (doubtful<=end || cross)
+            return first==CLEAR?UNKNOWN:new Contact(first.fraction,first.hit,first.state,true);
+        return first;
     }
 
     private boolean cell(ServerLevel level,BlockPos pos,BlockState state) {
@@ -130,25 +148,35 @@ final class StormShotSweep {
 
     private void intersect(AABB surface,BlockPos block,BlockState state,Entity entity) {
         AABB volume=surface.inflate(radius);
-        double lo=0, hi=first.fraction;
+        double lo=0, hi=1;
+        int faces=0;
+        boolean fringe=false;
         Direction side=null;
         for (Direction.Axis axis:AXES) {
             double at=from.get(axis), speed=step.get(axis);
             double a=volume.min(axis)-at, b=volume.max(axis)-at;
             if (speed==0) {
-                if (a>0 || b<0) return;
+                if (a>EPS || b<-EPS) return;
+                fringe|=a>0 || b<0;
                 continue;
             }
             double near=(speed>0?a:b)/speed;
             double far=(speed>0?b:a)/speed;
             if (near>lo) {
                 lo=near;
+                faces=1<<axis.ordinal();
                 side=Direction.fromAxisAndDirection(axis,speed>0 ?
                         Direction.AxisDirection.NEGATIVE:Direction.AxisDirection.POSITIVE);
-            }
+            } else if (near==lo) faces|=1<<axis.ordinal();
             hi=Math.min(hi,far);
-            if (hi<lo) return;
+            if (lo>first.fraction+slack || lo>hi+slack) return;
         }
+        // A rounded corner can miss by one ULP (enter > exit). Never
+        // promote the widened interval to an event, removal or damage.
+        if (fringe || hi<lo) doubtful=Math.min(doubtful,lo);
+        if (entity!=null || !StormImpact.wallMaterial(state)) faces=0;
+        for (int i=0;i<3;i++) if ((faces&(1<<i))==0) offPlane[i]=Math.min(offPlane[i],lo);
+        if (lo>first.fraction) return;
         // Never replace a protected first contact with a simultaneous bystander.
         if (lo==first.fraction && ward!=null && first.hit instanceof EntityHitResult e
                 && ward.protectedContact(e.getEntity())) return;

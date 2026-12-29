@@ -61,6 +61,12 @@ final class StormImpact {
                 || state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.GRANITE));
     }
 
+    // Existing full materials allowed next to an affected block. Sharing
+    // its impact plane does not authorize breaking a supporting block.
+    static boolean wallMaterial(BlockState state) {
+        return ordinary(state) || state.is(Blocks.OBSIDIAN) || state.is(Blocks.BEDROCK) || state.is(Blocks.GLASS);
+    }
+
     /** Event context only. The block assembly is never represented by this projectile. */
     static WitherSkull contact(ServerLevel level,ServerPlayer owner,HitResult hit,Vec3 velocity) {
         var skull=new WitherSkull(EntityType.WITHER_SKULL,level);
@@ -136,8 +142,7 @@ final class StormImpact {
             // Do not withdraw support from a chest, hanging fixture or unknown neighbour.
             for (var d:SIDES) {
                 var adjacent=level.getBlockState(pos.relative(d));
-                if (!adjacent.isAir() && !ordinary(adjacent) && !adjacent.is(Blocks.OBSIDIAN)
-                        && !adjacent.is(Blocks.BEDROCK) && !adjacent.is(Blocks.GLASS)) return false;
+                if (!adjacent.isAir() && !wallMaterial(adjacent)) return false;
             }
             return true;
         }
