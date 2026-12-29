@@ -79,6 +79,18 @@ public final class RingLifecycleTests {
             ledger.read(rig.growth.save(),rig);
         }
 
+        void faceWound(VolumeAccess ctx,BlockPos local) {
+            var center=ctx.center(local);
+            PlayerFixture.look(player,center.add(0,0,-3),center);
+        }
+
+        void readyWound(VolumeAccess ctx,BlockPos local) {
+            faceWound(ctx,local);
+            h.assertTrue(ledger.tissue.damaged(local) && grid.isEmptyBlock(origin.offset(local))
+                    && ledger.front(rig,local).reason()==WoundFront.Reason.READY,
+                    "Registered wound was not ready");
+        }
+
         RingWoundSink sink(VolumeAccess ctx) {
             return new RingWoundSink() {
                 @Override public int readyWounds() {
@@ -171,22 +183,24 @@ public final class RingLifecycleTests {
     @GameTest(template="joint",timeoutTicks=500)
     public static void ringBeamDirectRepair(GameTestHelper h) {
         new Test(h,593) {
+            StageSupply owner;
             @Override boolean step(VolumeAccess ctx,int t) {
                 if (t==0) {
                     wound(SITE);
                     var row=cut();
-                    var owner=reopen();
+                    owner=reopen();
                     h.assertTrue(owner.receive(world,row,point,50),"Missing attracted credit");
-                    owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
-                    var target=origin.offset(SITE);
-                    h.assertTrue(owner.repaired()==1 && owner.units().isEmpty() && owner.stored()==0
-                            && grid.getBlockState(target).is(Blocks.GRANITE) && ledger.tissue.assimilated(SITE)
-                            && !ledger.tissue.damaged(SITE),"Beam-direct repair skipped WoundFront");
-                    conserved(owner);
-                    LogUtils.getLogger().info("FLEX_RING beamDirect=1 repaired=1 ring=0 reserve=0 assimilated=1");
-                    return true;
+                    return false;
                 }
-                return false;
+                readyWound(ctx,SITE);
+                owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
+                var target=origin.offset(SITE);
+                h.assertTrue(owner.repaired()==1 && owner.units().isEmpty() && owner.stored()==0
+                        && grid.getBlockState(target).is(Blocks.GRANITE) && ledger.tissue.assimilated(SITE)
+                        && !ledger.tissue.damaged(SITE),"Beam-direct repair skipped WoundFront");
+                conserved(owner);
+                LogUtils.getLogger().info("FLEX_RING beamDirect=1 repaired=1 ring=0 reserve=0 assimilated=1");
+                return true;
             }
         }.run(420);
     }
@@ -204,7 +218,11 @@ public final class RingLifecycleTests {
                     h.assertTrue(owner.units().size()==1 && owner.repaired()==0,"Unattended ring repaired");
                     return false;
                 }
-                wound(SITE);
+                if (t==1) {
+                    wound(SITE);
+                    return false;
+                }
+                readyWound(ctx,SITE);
                 owner.tick(world,point,50,new RingControl(true,true,sink(ctx)));
                 h.assertTrue(owner.repaired()==1 && owner.units().isEmpty()
                         && grid.getBlockState(origin.offset(SITE)).is(Blocks.GRANITE),
@@ -219,18 +237,25 @@ public final class RingLifecycleTests {
     @GameTest(template="joint",timeoutTicks=500)
     public static void ringDebrisPriorityRescue(GameTestHelper h) {
         new Test(h,595) {
+            StageSupply owner;
+            UUID attracted;
             @Override boolean step(VolumeAccess ctx,int t) {
-                wound(SITE);
-                var row=cut();
-                var owner=reopen();
-                var debris=UUID.randomUUID();
-                h.assertTrue(owner.receive(world,row,point,50)
-                        && owner.receiveDebris(world,debris,source.south(),debrisCargo(),point,50),
-                        "Missing dual-source credit");
+                if (t==0) {
+                    wound(SITE);
+                    var row=cut();
+                    attracted=row.id();
+                    owner=reopen();
+                    var debris=UUID.randomUUID();
+                    h.assertTrue(owner.receive(world,row,point,50)
+                            && owner.receiveDebris(world,debris,source.south(),debrisCargo(),point,50),
+                            "Missing dual-source credit");
+                    return false;
+                }
+                readyWound(ctx,SITE);
                 owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
                 h.assertTrue(owner.repaired()==1 && owner.units().size()==1
-                        && owner.units().getFirst().id().equals(row.id())
-                        && owner.origin(row.id())==StageSupply.Origin.ATTRACTED
+                        && owner.units().getFirst().id().equals(attracted)
+                        && owner.origin(attracted)==StageSupply.Origin.ATTRACTED
                         && grid.getBlockState(origin.offset(SITE)).is(Blocks.GRANITE),
                         "Fresh debris was not rescued first");
                 conserved(owner);
@@ -275,10 +300,14 @@ public final class RingLifecycleTests {
                     h.assertTrue(owner.receive(world,second,point,50) && owner.units().size()==2,"Second credit");
                     return false;
                 }
-                owner.tick(world,point,50);
-                if (t<StageSupply.SHRINK+2) return false;
-                h.assertTrue(owner.stored()==1 && owner.units().size()==1,"Overflow did not enter reserve");
-                wound(SITE);
+                if (!ledger.tissue.damaged(SITE)) {
+                    owner.tick(world,point,50);
+                    if (t<StageSupply.SHRINK+2) return false;
+                    h.assertTrue(owner.stored()==1 && owner.units().size()==1,"Overflow did not enter reserve");
+                    wound(SITE);
+                    return false;
+                }
+                readyWound(ctx,SITE);
                 owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
                 h.assertTrue(owner.stored()==1 && owner.repaired()==1 && owner.units().isEmpty()
                         && grid.getBlockState(origin.offset(SITE)).is(Blocks.GRANITE),
@@ -377,15 +406,24 @@ public final class RingLifecycleTests {
     @GameTest(template="joint",timeoutTicks=500)
     public static void ringGlassBlocksRepair(GameTestHelper h) {
         new Test(h,601) {
+            StageSupply owner;
             @Override boolean step(VolumeAccess ctx,int t) {
-                wound(SITE);
                 var target=origin.offset(SITE);
-                grid.setBlockAndUpdate(target,Blocks.GLASS.defaultBlockState());
-                ledger.protect(SITE);
+                if (t==0) {
+                    wound(SITE);
+                    return false;
+                }
+                if (t==1) {
+                    readyWound(ctx,SITE);
+                    grid.setBlockAndUpdate(target,Blocks.GLASS.defaultBlockState());
+                    ledger.protect(SITE);
+                    var row=cut();
+                    owner=reopen();
+                    h.assertTrue(owner.receive(world,row,point,50),"Missing credit");
+                    return false;
+                }
+                faceWound(ctx,SITE);
                 h.assertTrue(ledger.front(rig,SITE).reason()==WoundFront.Reason.GLASS,"Glass liner missing");
-                var row=cut();
-                var owner=reopen();
-                h.assertTrue(owner.receive(world,row,point,50),"Missing credit");
                 owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
                 h.assertTrue(owner.repaired()==0 && owner.units().size()==1 && grid.getBlockState(target).is(Blocks.GLASS)
                         && owner.stored()==0,"Glass consumed ring material");
@@ -399,24 +437,37 @@ public final class RingLifecycleTests {
     @GameTest(template="joint",timeoutTicks=500)
     public static void ringLargeWoundBidirectional(GameTestHelper h) {
         new Test(h,602) {
+            StageSupply owner;
             @Override boolean step(VolumeAccess ctx,int t) {
-                var wounds=readySites();
-                h.assertTrue(wounds.size()>=4,"Need four ready wounds");
-                for (int i=0;i<4;i++) wound(wounds.get(i));
-                ledger.read(rig.growth.save(),rig);
-                var owner=reopen();
-                var first=cut();
-                h.assertTrue(owner.receive(world,first,point,50),"First credit");
-                owner.tick(world,point,50);
-                var second=cut(source.north(2),Blocks.GRANITE);
-                h.assertTrue(owner.receive(world,second,point,50),"Second credit");
+                if (t==0) {
+                    var wounds=readySites();
+                    h.assertTrue(wounds.size()>=4,"Need four ready wounds");
+                    for (int i=0;i<4;i++) wound(wounds.get(i));
+                    ledger.read(rig.growth.save(),rig);
+                    owner=reopen();
+                    var first=cut();
+                    h.assertTrue(owner.receive(world,first,point,50),"First credit");
+                    owner.tick(world,point,50);
+                    var second=cut(source.north(2),Blocks.GRANITE);
+                    h.assertTrue(owner.receive(world,second,point,50),"Second credit");
+                    return false;
+                }
                 var sink=sink(ctx);
-                h.assertTrue(sink.readyWounds()>=4,"Large wound count missing");
+                if (t==1) {
+                    faceWound(ctx,SITE);
+                    h.assertTrue(sink.readyWounds()>=4,"Large wound count missing");
+                    owner.tick(world,point,50,new RingControl(true,true,sink));
+                    h.assertTrue(owner.repaired()==1 && owner.units().size()==1 && owner.stored()==0,
+                            "Large wound skipped the first ring pull or filled twice before a new snapshot");
+                    conserved(owner);
+                    return false;
+                }
+                faceWound(ctx,SITE);
                 owner.tick(world,point,50,new RingControl(true,true,sink));
                 h.assertTrue(owner.repaired()==2 && owner.units().isEmpty() && owner.stored()==0,
                         "Large wound did not pull two ring blocks");
                 conserved(owner);
-                LogUtils.getLogger().info("FLEX_RING largeWound=4 repaired=2 ring=0");
+                LogUtils.getLogger().info("FLEX_RING largeWound=4 repaired=2 ring=0 sameTick=blocked");
                 return true;
             }
 
@@ -524,15 +575,21 @@ public final class RingLifecycleTests {
     @GameTest(template="joint",timeoutTicks=500)
     public static void ringRepairRollbackKeepsOwner(GameTestHelper h) {
         new Test(h,606) {
+            StageSupply owner;
+            GrowthLedger failing;
             @Override boolean step(VolumeAccess ctx,int t) {
-                wound(SITE);
-                var row=cut();
-                var owner=reopen();
-                h.assertTrue(owner.receive(world,row,point,50),"Missing attracted credit");
-                var failing=new GrowthLedger((access,book) -> {
-                    throw new IllegalStateException("checkpoint refused");
-                });
-                failing.read(ledger.save(),rig);
+                if (t==0) {
+                    wound(SITE);
+                    var row=cut();
+                    owner=reopen();
+                    h.assertTrue(owner.receive(world,row,point,50),"Missing attracted credit");
+                    failing=new GrowthLedger((access,book) -> {
+                        throw new IllegalStateException("checkpoint refused");
+                    });
+                    failing.read(ledger.save(),rig);
+                    return false;
+                }
+                readyWound(ctx,SITE);
                 var sink=new RingWoundSink() {
                     @Override public int readyWounds() {
                         int n=0;

@@ -239,10 +239,10 @@ public final class StageSupplyTests {
                 stale.tick(world,point,50);
                 h.assertTrue(!owner.intercept(player,row.id(),hit -> true) && !stale.intercept(player,row.id(),hit -> true),
                         "Grab succeeded after ADR 0013");
-                owner.limit(owner.nMax());
-                deny(() -> stale.recover(world,point,50));
+                owner.limit(2);
+                deny(() -> stale.limit(3));
                 h.assertTrue(reopen().carrying(player.getUUID())==null && reopen().units().size()==1
-                        && stale.carrying(player.getUUID())==null,"Stale writer overwrote owner");
+                        && reopen().nMax()==2 && stale.carrying(player.getUUID())==null,"Stale writer overwrote owner");
                 replay(row);
                 // Only this fixture's own immutable test stage is damaged.
                 var head=world.getServer().getWorldPath(LevelResource.ROOT).resolve("data")
