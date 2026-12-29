@@ -17,6 +17,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class TissueStockGlassTests {
     private static final BlockPos SITE = new BlockPos(19,1,1);
     private static final BlockPos NATIVE_AIR = new BlockPos(19,1,0);
+    private static final BlockPos SOUTH_AIR = SITE.south();
     private static final BlockPos WEST = SITE.west();
     private static final BlockPos EAST = SITE.east();
     private static final BlockPos UP = SITE.above();
@@ -45,6 +46,7 @@ public final class TissueStockGlassTests {
             int age;
             @Override boolean step(VolumeAccess ctx,int frame) {
                 if (frame==0) {
+                    fixture(h,this);
                     openWound(this);
                     return false;
                 }
@@ -57,12 +59,12 @@ public final class TissueStockGlassTests {
                     case 0 -> {
                         h.assertTrue(ledger.front(rig,SITE).reason()==WoundFront.Reason.GLASS_FACE
                                 && lined(this) && grid.isEmptyBlock(target)
-                                && grid.isEmptyBlock(origin.offset(NATIVE_AIR)),
+                                && emptyAir(this) && ledger.tissue.damaged(SITE),
                                 "Sealed cavity was still repairable");
                         ledger.stock().add(Blocks.CALCITE.defaultBlockState(),1);
                         h.assertTrue(!ledger.healFromStock(ctx) && grid.isEmptyBlock(target)
                                 && lined(this) && ledger.stock().size()==1
-                                && !grid.getBlockState(target).is(Blocks.GLASS),
+                                && ledger.tissue.damaged(SITE) && emptyAir(this),
                                 "Sealed glass consumed leftover or replaced lining");
                     }
                     case 1 -> {
@@ -70,10 +72,12 @@ public final class TissueStockGlassTests {
                         copy.read(ledger.save(),rig);
                         h.assertTrue(copy.stock().size()==1 && copy.tissue.damaged(SITE)
                                 && copy.front(rig,SITE).reason()==WoundFront.Reason.GLASS_FACE
-                                && !copy.healFromStock(ctx) && grid.isEmptyBlock(target) && lined(this),
+                                && !copy.healFromStock(ctx) && grid.isEmptyBlock(target) && lined(this)
+                                && emptyAir(this),
                                 "Ledger reload lost the glass seal");
                         LogUtils.getLogger().info(
-                                "FLEX_STOCK_GLASS sealed=blocked glass=4 nativeAir=empty stock=1 world=0 reload=ledger");
+                                "FLEX_STOCK_GLASS sealed=blocked glass=4 nativeAir=empty south=empty stock={} world=0 reload=ledger",
+                                copy.stock().size());
                         return true;
                     }
                     default -> h.fail("Unexpected sealed step");
@@ -87,37 +91,43 @@ public final class TissueStockGlassTests {
         new StormIntakeTests.Test(h,index) {
             final BlockPos target = origin.offset(SITE);
             int age;
+            Direction source;
             @Override boolean step(VolumeAccess ctx,int frame) {
                 if (frame==0) {
+                    fixture(h,this);
                     openWound(this);
                     return false;
                 }
                 if (frame==1) {
                     h.assertTrue(ready(this,SITE),"Registered wound was not ready");
-                    line(this,WEST);
+                    // Leave EAST, the last tissue face in Direction.values().
+                    line(this,DOWN,UP,WEST);
                     return false;
                 }
                 switch (age++) {
                     case 0 -> {
                         var front = ledger.front(rig,SITE);
-                        h.assertTrue(front.reason()==WoundFront.Reason.READY
-                                && front.source().orElseThrow()!=Direction.WEST
-                                && grid.getBlockState(origin.offset(WEST)).is(Blocks.GLASS)
-                                && grid.isEmptyBlock(target),"Half lining blocked the exposed face");
+                        source = front.source().orElseThrow();
+                        h.assertTrue(front.reason()==WoundFront.Reason.READY && source==Direction.EAST
+                                && glass(this,DOWN) && glass(this,UP) && glass(this,WEST)
+                                && tissueFace(this,EAST) && grid.isEmptyBlock(target) && emptyAir(this),
+                                "Half lining blocked the exposed face");
                         ledger.stock().add(Blocks.CALCITE.defaultBlockState(),1);
                         h.assertTrue(ledger.healFromStock(ctx) && grid.getBlockState(target).is(Blocks.CALCITE)
-                                && grid.getBlockState(origin.offset(WEST)).is(Blocks.GLASS)
+                                && glass(this,DOWN) && glass(this,UP) && glass(this,WEST)
                                 && ledger.stock().size()==0 && ledger.tissue.assimilated(SITE)
-                                && !ledger.tissue.damaged(SITE),"Half lining did not fill from the exposed face");
+                                && !ledger.tissue.damaged(SITE) && emptyAir(this),
+                                "Half lining did not fill from the exposed face");
                         rig.growth.read(ledger.save(),rig);
                     }
                     case 1 -> {
                         h.assertTrue(rig.projected().cells.getBlockState(SITE).is(Blocks.CALCITE)
                                 && rig.projected().cells.surface().getBlockState(SITE).is(ShellBlocks.STORM.get())
-                                && grid.getBlockState(origin.offset(WEST)).is(Blocks.GLASS)
-                                && rig.growth.stock().size()==0,"Half repair missing after refresh");
+                                && glass(this,DOWN) && glass(this,UP) && glass(this,WEST)
+                                && emptyAir(this) && rig.growth.stock().size()==0,"Half repair missing after refresh");
                         LogUtils.getLogger().info(
-                                "FLEX_STOCK_GLASS half=filled source=exposed glass=west stock=0 assimilated=1");
+                                "FLEX_STOCK_GLASS half=filled source={} glass=down,up,west stock={} assimilated=1",
+                                source.getName(),rig.growth.stock().size());
                         return true;
                     }
                     default -> h.fail("Unexpected half step");
@@ -132,8 +142,10 @@ public final class TissueStockGlassTests {
             final BlockPos target = origin.offset(SITE);
             final BlockPos opening = origin.offset(WEST);
             int age;
+            Direction source;
             @Override boolean step(VolumeAccess ctx,int frame) {
                 if (frame==0) {
+                    fixture(h,this);
                     openWound(this);
                     return false;
                 }
@@ -145,49 +157,63 @@ public final class TissueStockGlassTests {
                 switch (age++) {
                     case 0 -> {
                         h.assertTrue(ledger.front(rig,SITE).reason()==WoundFront.Reason.GLASS_FACE
-                                && lined(this),"Cavity was not sealed before the breach");
+                                && lined(this) && emptyAir(this),"Cavity was not sealed before the breach");
                         ledger.stock().add(Blocks.CALCITE.defaultBlockState(),2);
                         h.assertTrue(!ledger.healFromStock(ctx) && grid.isEmptyBlock(target)
-                                && ledger.stock().size()==2,"Sealed cavity filled before breach");
+                                && ledger.stock().size()==2 && ledger.tissue.damaged(SITE),
+                                "Sealed cavity filled before breach");
                         rig.growth.read(ledger.save(),rig);
                         grid.removeBlock(opening,false);
                         rig.growth.protect(WEST);
                         ledger.read(rig.growth.save(),rig);
                     }
                     case 1 -> {
-                        h.assertTrue(ready(this,WEST) && ledger.front(rig,SITE).source().isEmpty()
+                        h.assertTrue(ledger.front(rig,WEST).reason()==WoundFront.Reason.READY
+                                && ledger.front(rig,SITE).reason()==WoundFront.Reason.GLASS_FACE
+                                && ledger.front(rig,SITE).source().isEmpty()
                                 && grid.isEmptyBlock(opening) && grid.isEmptyBlock(target)
-                                && remainingGlass(this),"Breach opened the wrong cell");
+                                && remainingGlass(this) && emptyAir(this),"Breach opened the wrong cell");
                         var veto = new GrowthTests.PlaceVeto(player,opening,false);
                         NeoForge.EVENT_BUS.register(veto);
                         try {
                             h.assertTrue(!ledger.healFromStock(ctx) && grid.isEmptyBlock(opening)
                                     && grid.isEmptyBlock(target) && ledger.stock().size()==2
-                                    && ledger.tissue.damaged(WEST),"Breach veto left material in both places");
+                                    && ledger.tissue.damaged(WEST) && remainingGlass(this) && emptyAir(this),
+                                    "Breach veto left material in both places");
                         } finally { NeoForge.EVENT_BUS.unregister(veto); }
                         h.assertTrue(veto.calls==1,"Place veto never ran");
                         h.assertTrue(ledger.healFromStock(ctx) && grid.getBlockState(opening).is(Blocks.CALCITE)
                                 && grid.isEmptyBlock(target) && ledger.stock().size()==1
-                                && remainingGlass(this),"Repair jumped past the breach opening");
+                                && remainingGlass(this) && ledger.tissue.assimilated(WEST)
+                                && !ledger.tissue.damaged(WEST) && emptyAir(this),
+                                "Repair jumped past the breach opening");
                         rig.growth.read(ledger.save(),rig);
                     }
                     case 2 -> {
-                        h.assertTrue(ready(this,SITE) && ledger.front(rig,SITE).source().orElseThrow()==Direction.WEST
+                        var front = ledger.front(rig,SITE);
+                        source = front.source().orElseThrow();
+                        h.assertTrue(front.reason()==WoundFront.Reason.READY && source==Direction.WEST
                                 && grid.getBlockState(opening).is(Blocks.CALCITE)
-                                && grid.isEmptyBlock(target),"Interior stayed blocked after the opening filled");
+                                && grid.isEmptyBlock(target) && emptyAir(this),
+                                "Interior stayed blocked after the opening filled");
                         h.assertTrue(ledger.healFromStock(ctx) && grid.getBlockState(target).is(Blocks.CALCITE)
                                 && grid.getBlockState(opening).is(Blocks.CALCITE)
                                 && remainingGlass(this) && ledger.stock().size()==0
-                                && ledger.tissue.assimilated(SITE),"Opening did not seed the interior");
+                                && ledger.tissue.assimilated(SITE) && !ledger.tissue.damaged(SITE)
+                                && ledger.tissue.assimilated(WEST) && emptyAir(this),
+                                "Opening did not seed the interior");
                         rig.growth.read(ledger.save(),rig);
                     }
                     case 3 -> {
                         h.assertTrue(rig.projected().cells.getBlockState(SITE).is(Blocks.CALCITE)
                                 && rig.projected().cells.getBlockState(WEST).is(Blocks.CALCITE)
-                                && remainingGlass(this) && rig.growth.stock().size()==0,
+                                && rig.projected().cells.surface().getBlockState(SITE).is(ShellBlocks.STORM.get())
+                                && rig.projected().cells.surface().getBlockState(WEST).is(ShellBlocks.STORM.get())
+                                && remainingGlass(this) && emptyAir(this) && rig.growth.stock().size()==0,
                                 "Breach repair missing after refresh");
                         LogUtils.getLogger().info(
-                                "FLEX_STOCK_GLASS breach=west opening=filled interior=filled glass=3 stock=0 veto=rollback");
+                                "FLEX_STOCK_GLASS breach=west opening=filled interior=filled glass=3 stock={} veto=rollback source={}",
+                                rig.growth.stock().size(),source.getName());
                         return true;
                     }
                     default -> h.fail("Unexpected breach step");
@@ -200,9 +226,12 @@ public final class TissueStockGlassTests {
     private static void reload(GameTestHelper h,int index) {
         new StormIntakeTests.Test(h,index) {
             final BlockPos target = origin.offset(SITE);
+            final BlockPos opening = origin.offset(WEST);
             int age;
+            Direction source;
             @Override boolean step(VolumeAccess ctx,int frame) {
                 if (frame==0) {
+                    fixture(h,this);
                     openWound(this);
                     return false;
                 }
@@ -215,7 +244,7 @@ public final class TissueStockGlassTests {
                     case 0 -> {
                         h.assertTrue(ledger.front(rig,SITE).reason()==WoundFront.Reason.GLASS_FACE && lined(this),
                                 "Cavity was not sealed before reload");
-                        ledger.stock().add(Blocks.CALCITE.defaultBlockState(),1);
+                        ledger.stock().add(Blocks.CALCITE.defaultBlockState(),2);
                         rig.growth.read(ledger.save(),rig);
                         var tag = rig.save(new CompoundTag(),world.registryAccess());
                         rig.release();
@@ -223,13 +252,52 @@ public final class TissueStockGlassTests {
                     }
                     case 1 -> {
                         ledger.read(rig.growth.save(),rig);
-                        h.assertTrue(lined(this) && grid.isEmptyBlock(target) && ledger.stock().size()==1
+                        var live = access(player);
+                        h.assertTrue(lined(this) && grid.isEmptyBlock(target) && ledger.stock().size()==2
+                                && ledger.tissue.damaged(SITE) && emptyAir(this)
                                 && ledger.front(rig,SITE).reason()==WoundFront.Reason.GLASS_FACE
-                                && !ledger.healFromStock(access(player)) && grid.isEmptyBlock(target)
-                                && lined(this) && ledger.stock().size()==1,
+                                && !ledger.healFromStock(live) && grid.isEmptyBlock(target)
+                                && lined(this) && ledger.stock().size()==2 && ledger.tissue.damaged(SITE),
                                 "Reload let leftover cross glass");
+                        grid.removeBlock(opening,false);
+                        rig.growth.protect(WEST);
+                        ledger.read(rig.growth.save(),rig);
+                    }
+                    case 2 -> {
+                        var live = access(player);
+                        h.assertTrue(ledger.front(rig,WEST).reason()==WoundFront.Reason.READY
+                                && ledger.front(rig,SITE).reason()==WoundFront.Reason.GLASS_FACE
+                                && grid.isEmptyBlock(opening) && grid.isEmptyBlock(target)
+                                && remainingGlass(this) && emptyAir(this) && ledger.tissue.damaged(SITE),
+                                "Reload breach opened the wrong cell");
+                        h.assertTrue(ledger.healFromStock(live) && grid.getBlockState(opening).is(Blocks.CALCITE)
+                                && grid.isEmptyBlock(target) && ledger.stock().size()==1
+                                && remainingGlass(this) && ledger.tissue.assimilated(WEST)
+                                && ledger.tissue.damaged(SITE) && emptyAir(this),
+                                "Reload did not fill from the opened face");
+                        rig.growth.read(ledger.save(),rig);
+                    }
+                    case 3 -> {
+                        var live = access(player);
+                        var front = ledger.front(rig,SITE);
+                        source = front.source().orElseThrow();
+                        h.assertTrue(front.reason()==WoundFront.Reason.READY && source==Direction.WEST
+                                && grid.getBlockState(opening).is(Blocks.CALCITE)
+                                && grid.isEmptyBlock(target),"Reload interior stayed blocked");
+                        h.assertTrue(ledger.healFromStock(live) && grid.getBlockState(target).is(Blocks.CALCITE)
+                                && ledger.stock().size()==0 && ledger.tissue.assimilated(SITE)
+                                && !ledger.tissue.damaged(SITE) && remainingGlass(this) && emptyAir(this),
+                                "Reload opening did not seed the interior");
+                        rig.growth.read(ledger.save(),rig);
+                    }
+                    case 4 -> {
+                        h.assertTrue(rig.projected().cells.getBlockState(SITE).is(Blocks.CALCITE)
+                                && rig.projected().cells.surface().getBlockState(SITE).is(ShellBlocks.STORM.get())
+                                && remainingGlass(this) && emptyAir(this) && rig.growth.stock().size()==0,
+                                "Reload repair missing after refresh");
                         LogUtils.getLogger().info(
-                                "FLEX_STOCK_GLASS reload=blocked glass=4 stock=1 world=0");
+                                "FLEX_STOCK_GLASS reload=flexrig-save-read blocked=1 opening=filled interior=filled glass=3 stock={} source={}",
+                                rig.growth.stock().size(),source.getName());
                         return true;
                     }
                     default -> h.fail("Unexpected reload step");
@@ -243,36 +311,45 @@ public final class TissueStockGlassTests {
         new StormIntakeTests.Test(h,index) {
             final BlockPos target = origin.offset(SITE);
             int age;
+            Direction source;
             @Override boolean step(VolumeAccess ctx,int frame) {
                 if (frame==0) {
+                    fixture(h,this);
                     openWound(this);
                     return false;
                 }
                 if (frame==1) {
                     h.assertTrue(ready(this,SITE),"Registered wound was not ready");
-                    line(this,DIAGONAL);
+                    // Seal EAST/DOWN and leave WEST/UP, the faces next to the diagonal glass.
+                    line(this,EAST,DOWN,DIAGONAL);
                     return false;
                 }
                 switch (age++) {
                     case 0 -> {
-                        h.assertTrue(ready(this,SITE)
-                                && grid.getBlockState(origin.offset(DIAGONAL)).is(Blocks.GLASS)
-                                && grid.isEmptyBlock(origin.offset(NATIVE_AIR))
-                                && grid.isEmptyBlock(origin.offset(SITE.south())),
+                        var front = ledger.front(rig,SITE);
+                        source = front.source().orElseThrow();
+                        h.assertTrue(front.reason()==WoundFront.Reason.READY && source==Direction.UP
+                                && glass(this,EAST) && glass(this,DOWN) && glass(this,DIAGONAL)
+                                && tissueFace(this,WEST) && tissueFace(this,UP)
+                                && grid.isEmptyBlock(target) && emptyAir(this),
                                 "Diagonal glass or native air blocked an exposed face");
                         ledger.stock().add(Blocks.CALCITE.defaultBlockState(),1);
                         h.assertTrue(ledger.healFromStock(ctx) && grid.getBlockState(target).is(Blocks.CALCITE)
-                                && grid.getBlockState(origin.offset(DIAGONAL)).is(Blocks.GLASS)
-                                && grid.isEmptyBlock(origin.offset(NATIVE_AIR)) && ledger.stock().size()==0,
+                                && glass(this,DIAGONAL) && glass(this,EAST) && glass(this,DOWN)
+                                && ledger.stock().size()==0 && ledger.tissue.assimilated(SITE)
+                                && !ledger.tissue.damaged(SITE) && emptyAir(this),
                                 "Diagonal glass blocked repair or native air was filled");
                         rig.growth.read(ledger.save(),rig);
                     }
                     case 1 -> {
-                        h.assertTrue(grid.getBlockState(origin.offset(DIAGONAL)).is(Blocks.GLASS)
-                                && grid.isEmptyBlock(origin.offset(NATIVE_AIR)) && rig.growth.stock().size()==0,
+                        h.assertTrue(rig.projected().cells.getBlockState(SITE).is(Blocks.CALCITE)
+                                && rig.projected().cells.surface().getBlockState(SITE).is(ShellBlocks.STORM.get())
+                                && glass(this,DIAGONAL) && glass(this,EAST) && glass(this,DOWN)
+                                && emptyAir(this) && rig.growth.stock().size()==0,
                                 "Diagonal glass changed after refresh");
                         LogUtils.getLogger().info(
-                                "FLEX_STOCK_GLASS diagonal=ignored nativeAir=empty stock=0");
+                                "FLEX_STOCK_GLASS diagonal=ignored source={} nativeAir=empty south=empty stock={} assimilated=1",
+                                source.getName(),rig.growth.stock().size());
                         return true;
                     }
                     default -> h.fail("Unexpected diagonal step");
@@ -280,6 +357,20 @@ public final class TissueStockGlassTests {
                 return false;
             }
         }.run(465);
+    }
+
+    private static void fixture(GameTestHelper h,StormIntakeTests.Test test) {
+        test.ledger.read(test.rig.growth.save(),test.rig);
+        h.assertTrue(test.ledger.tissue.registered(SITE) && !test.ledger.tissue.damaged(SITE)
+                && !test.grid.isEmptyBlock(test.origin.offset(SITE)),"SITE was not healthy tissue");
+        for (var local : LINING)
+            h.assertTrue(test.ledger.tissue.registered(local) && !test.ledger.tissue.damaged(local)
+                    && !test.grid.isEmptyBlock(test.origin.offset(local)),"Lining cell was not healthy tissue "+local);
+        h.assertTrue(test.ledger.tissue.registered(DIAGONAL) && !test.ledger.tissue.damaged(DIAGONAL)
+                && !test.grid.getBlockState(test.origin.offset(DIAGONAL)).is(Blocks.GLASS)
+                && !test.grid.isEmptyBlock(test.origin.offset(DIAGONAL)),"DIAGONAL was not healthy tissue");
+        h.assertTrue(!test.ledger.tissue.registered(NATIVE_AIR) && test.grid.isEmptyBlock(test.origin.offset(NATIVE_AIR))
+                && test.grid.isEmptyBlock(test.origin.offset(SOUTH_AIR)),"Native air fixture drifted");
     }
 
     private static void openWound(StormIntakeTests.Test test) {
@@ -305,13 +396,25 @@ public final class TissueStockGlassTests {
 
     private static boolean lined(StormIntakeTests.Test test) {
         for (var local : LINING)
-            if (!test.grid.getBlockState(test.origin.offset(local)).is(Blocks.GLASS)) return false;
+            if (!glass(test,local)) return false;
         return true;
     }
 
     private static boolean remainingGlass(StormIntakeTests.Test test) {
-        return test.grid.getBlockState(test.origin.offset(EAST)).is(Blocks.GLASS)
-                && test.grid.getBlockState(test.origin.offset(UP)).is(Blocks.GLASS)
-                && test.grid.getBlockState(test.origin.offset(DOWN)).is(Blocks.GLASS);
+        return glass(test,EAST) && glass(test,UP) && glass(test,DOWN);
+    }
+
+    private static boolean glass(StormIntakeTests.Test test,BlockPos local) {
+        return test.grid.getBlockState(test.origin.offset(local)).is(Blocks.GLASS);
+    }
+
+    private static boolean tissueFace(StormIntakeTests.Test test,BlockPos local) {
+        return test.ledger.tissue.registered(local) && !test.ledger.tissue.damaged(local)
+                && !test.grid.isEmptyBlock(test.origin.offset(local)) && !glass(test,local);
+    }
+
+    private static boolean emptyAir(StormIntakeTests.Test test) {
+        return test.grid.isEmptyBlock(test.origin.offset(NATIVE_AIR))
+                && test.grid.isEmptyBlock(test.origin.offset(SOUTH_AIR));
     }
 }
