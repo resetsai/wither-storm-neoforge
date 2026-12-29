@@ -13,16 +13,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     root = Path(__file__).resolve().parents[1]
     parser.add_argument("data", nargs="?", type=Path, default=root / "models/storm-v1/data")
+    parser.add_argument("--bounds", action="store_true", help="check the changing page bounds over eight poses and one full central bite")
     args = parser.parse_args()
+    tool = "ExactBoundsAudit" if args.bounds else "ExactStreamAudit"
     libs = [dependency("com.google.code.gson", "gson", "2.10.1"), dependency("org.joml", "joml", "1.10.5")]
     cp = os.pathsep.join(map(str, libs))
     with tempfile.TemporaryDirectory(prefix="storm-exact-") as out:
         subprocess.run(["javac", "--release", "21", "-Xlint:all", "-cp", cp, "-sourcepath",
-                        root / "src/flex/java", "-d", out, root / "tools/benchmarks/ExactStreamAudit.java"],
+                        root / "src/flex/java", "-d", out, root / "tools/benchmarks" / f"{tool}.java"],
                        check=True)
         subprocess.run(["java", "-XX:ActiveProcessorCount=2", "-Xmx1450m", "-cp",
                         os.pathsep.join([out, str(root / "src/flex/resources"), cp]),
-                        "io.github.resetsai.witherstorm.flex.ExactStreamAudit", args.data], check=True)
+                        f"io.github.resetsai.witherstorm.flex.{tool}", args.data], check=True)
 
 
 if __name__ == "__main__":

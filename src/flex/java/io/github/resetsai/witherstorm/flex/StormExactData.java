@@ -17,6 +17,7 @@ import org.joml.Matrix4fc;
 
 final class StormExactData {
     static final int WORDS=7,LIMIT=32768;
+    private static final boolean WIDE=Boolean.getBoolean("witherstorm.exactWide");
     final List<Batch> batches=new ArrayList<>();
     final StormRig rig;
     final StormFrame rest;
@@ -78,7 +79,7 @@ final class StormExactData {
             if (words==null) words=new int[capacity*WORDS];
             for (int i=0;i<spans.length;i++) {
                 var page=source.get(i);
-                active=spans[i]=new Span(page.bounds(),family,count);
+                active=spans[i]=new Span(page.bounds(),family,count,rest);
                 page.emitFast(this);
                 active.end=count;
             }
@@ -133,7 +134,9 @@ final class StormExactData {
                 xyz[0]=x+(axis==0?n:u==0?i:k);
                 xyz[1]=y+(axis==1?n:u==1?i:k);
                 xyz[2]=z+(axis==2?n:u==2?i:k);
-                active.reach.include(rest,family,j==0?a:j==1?b:j==2?c:d,xyz);
+                var sk=j==0?a:j==1?b:j==2?c:d;
+                active.reach.include(rest,family,sk,xyz);
+                active.tight.include(sk,xyz);
             }
         }
     }
@@ -141,19 +144,22 @@ final class StormExactData {
     static final class Span {
         final Bounds bounds;
         final SurfacePages.Reach reach;
+        final StormSpanBounds tight;
         final int first,family;
         int end;
-        Span(Bounds bounds,int family,int first) {
+        Span(Bounds bounds,int family,int first,StormFrame rest) {
+            tight=family==0?null:new StormSpanBounds(bounds,family,rest);
             this.bounds=bounds;
             this.family=family;
             this.first=first;
             reach=family==0?null:new SurfacePages.Reach();
         }
 
+
         // X/Y and positive W only. The distant projection split changes Z and
         // the sun and main camera must never share a rejection result.
         boolean visible(StormFrame frame,Matrix4fc m) {
-            if (reach!=null) return reach.visible(frame,family,m);
+            if (reach!=null) return reach.visible(frame,family,m) && (WIDE || tight.visible(frame,m));
             int common=31;
             for (int j=0;j<8;j++) {
                 float x=(j&1)==0?bounds.x0():bounds.x1();
