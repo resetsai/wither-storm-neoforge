@@ -125,6 +125,72 @@ def check(text, already_pulled=False):
     return f'ENGAGE 4 grants / {len(samples)} impulses / {count+2} launches / {count} marked / 2 revoked'
 
 
+def sides(text):
+    require('[showcase] ready' in text and 'BUILD SUCCESSFUL' in text and 'BUILD FAILED' not in text
+            and 'Stopping volume presentation' not in text and '原点 80, 530, 160' in text
+            and '基准 monsters · 观察半径 20 格' in text, 'Side setup')
+    parts = re.split(r'^\[.*?Server thread/INFO\] \[minecraft/MinecraftServer\]: (?:\[Not Secure\] )?'
+                     r'\[Dev\] WING_([A-Z_]+)\s*$', text, flags=re.M)
+    require(parts[1::2] == [f'{s}_{name}' for s in ('WEST', 'EAST') for name in ('PREP', 'LIFT', 'THREAT')]
+            + ['DONE'], 'Side checkpoints')
+    by = dict(zip(parts[1::2], parts[2::2]))
+    require(len(times(text, 'engage')) == 4 and times(by['DONE'], 'stop')
+            and len(set(identities(text, 'Husk'))) == 4 and len(set(identities(text, 'Cow'))) == 2
+            and len(events(text, 'STORM_DRAFT_ECHO')) == 48 and len(events(text, 'STORM_SHOT_HIT')) == 2
+            and not events(text, 'STORM_SUPPLY')
+            and all(not times(text, cmd) for cmd in ('mark', 'fire', 'watch', 'pull', 'draft', 'lift', 'strike')),
+            'Unexpected extra work')
+    stages = {lock['stage'] for lock in events(text, 'STORM_PATROL_LOCK')}
+    require(len(stages) == 1 and len(events(text, 'STORM_PATROL_LOCK')) == 4, 'Unexpected stage')
+    for wing, h, aim in (('WEST', '0', '-292, 223, 1260'), ('EAST', '2', '438, 169, 1277')):
+        prep, lift, threat = [by[wing+'_'+name] for name in ('PREP', 'LIFT', 'THREAT')]
+        tickets = re.findall(r'\[Dev: (Marked|Unmarked) 170 chunks in Overworld from (.+?) '
+                             r'(?:for force loading|to be force loaded)\]', prep+lift+threat)
+        require(len(tickets) == 2 and tickets[0][0] == 'Marked' and tickets[1] == ('Unmarked', tickets[0][1]),
+                wing+' test tickets')
+        for part, shoot in ((lift, False), (threat, True)):
+            subject, = identities(part, 'Husk')
+            grant, = times(part, 'engage')
+            require(any('op=engage ' in line and f'观察中心 {aim} · 头号 {h} ·' in line
+                        for line in part.splitlines()), wing+' grant')
+            lock = one(part, 'STORM_PATROL_LOCK')
+            end = one(part, 'STORM_PATROL_END')
+            job = one(part, 'STORM_ENGAGE')
+            hunt = one(part, 'STORM_HUNT')
+            require(int(lock['t']) == int(job['t']) == grant+32 and lock['stage'] == end['stage']
+                    and int(end['t']) == grant+32+(83 if shoot else 96)
+                    and lock['h'] == job['h'] == h and lock['n'] == end['locks'] == '1', wing+' schedule')
+            require(subject == hunt['subject'] == job['subject'] and aim == hunt['aim']
+                    and job['action'] == ('shot' if shoot else 'pull') and job['escaped'] == 'false'
+                    and job['threat'] == str(shoot).lower() and float(hunt['evidence']) == (0.132 if shoot else 0),
+                    wing+' priority')
+        pull = one(lift, 'STORM_PULL_LOCK')
+        draft = one(lift, 'STORM_DRAFT_END')
+        wind = events(lift, 'STORM_DRAFT_ECHO')
+        require(pull['subject'] == identities(lift, 'Husk')[0] and pull['h'] == draft['head'] == h
+                and pull['center'] == pull['aim'] == aim and float(pull['radius']) == 20
+                and pull['t'] == one(lift, 'STORM_PATROL_LOCK')['t']
+                and draft['frames'] == draft['applications'] == '24'
+                and [int(s['t'])-int(pull['t']) for s in wind] == list(range(72, 96))
+                and not events(lift, 'STORM_VOLLEY') and health(lift) == [20, 20], wing+' lift')
+        x, y, z = (int(v)+0.5 for v in aim.split(', '))
+        for s in wind:
+            a, b, c = coord(s['mid'])
+            require(s['id'] == pull['subject'] and coord(s['before']) != coord(s['after'])
+                    and (a-x)**2 + (b-y)**2 + (c-z)**2 <= 400, wing+' force')
+        a, b, c = coord(wind[-1]['mid'])
+        require(b-y > 8 and z-c > 16 and (a-x)*(1-int(h)) > 3, wing+' direction')
+        start, finish = events(threat, 'STORM_VOLLEY')
+        hit = one(threat, 'STORM_SHOT_HIT')
+        require(start['h'] == hit['head'] == finish['h'] == h and start['id'] == finish['id'] in stages
+                and start['target'] == finish['target'] == hit['target'] == aim
+                and start['live'] == finish['live'] == 'true' and start['result'] == '已放出单体试射'
+                and [int(v['age']) for v in (start, hit, finish)] == [72, 11, 83]
+                and hit['result'] == 'marked' and not events(threat, 'STORM_DRAFT_ECHO')
+                and health(threat) == [20, 18.08] and health(threat, 'Cow') == [10, 9], wing+' discharge')
+    return 'ENGAGE sides / 4 grants / 48 impulses / 2 direct hits'
+
+
 def negatives(text, early):
     replacements = [
         ('联合实测请先', 'missing'), ('ENGAGE_THREAT', 'ENGAGE_OTHER'), ('BUILD SUCCESSFUL', 'failed'),
@@ -138,11 +204,15 @@ def negatives(text, early):
         ('evidence=0.132', 'evidence=0.0'), ('frames=16', 'frames=15'), ('escape=0.0', 'escape=0.2'),
         ('head=1 age=10 ', 'head=0 age=10 '), ('STORM_WITHDRAW ', 'missing '), ('STORM_HUNT ', 'missing '), ('STORM_ENGAGE ', 'missing '),
     ]
+    return reject(text, replacements, lambda changed: check(changed, early))
+
+
+def reject(text, replacements, test):
     for a, b in replacements:
         changed = text.replace(a, b, 1)
         require(changed != text, 'Missing negative case '+a)
         try:
-            check(changed, early)
+            test(changed)
         except ValueError:
             continue
         raise ValueError('False pass: '+a)
@@ -154,9 +224,21 @@ if __name__ == '__main__':
     cli.add_argument('late', type=Path, help='second target enters after the field has ended')
     cli.add_argument('early', type=Path, help='second target enters during the first field')
     cli.add_argument('--negatives', action='store_true')
+    cli.add_argument('--sides', type=Path, help='west and east with their own targets')
     args = cli.parse_args()
     for path, early in ((args.late, False), (args.early, True)):
         log = path.read_text(encoding='utf-8')
         print(path.name, check(log, early))
         if args.negatives:
             print(negatives(log, early), 'negative controls rejected')
+    if args.sides:
+        log = args.sides.read_text(encoding='utf-8')
+        print(args.sides.name, sides(log))
+        if args.negatives:
+            changes = [('head=0 age=11', 'head=2 age=11'), ('head=2 age=11', 'head=0 age=11'),
+                       ('frames=24', 'frames=25'), ('threat=true', 'threat=false'),
+                       ('WING_EAST_THREAT', 'WING_EAST_LIFT'), ('action=pull', 'action=shot'),
+                       ('Unmarked 170', 'Unmarked 169'), ('438, 169, 1277', '448, 169, 1277'),
+                       ('result=marked', 'result=blocked'), ('18.08f', '20.0f'), ('9.0f', '8.0f'),
+                       ('STORM_DRAFT_ECHO ', 'missing ')]
+            print(reject(log, changes, sides), 'side negative controls rejected')
