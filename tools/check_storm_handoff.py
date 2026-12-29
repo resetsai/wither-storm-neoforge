@@ -107,6 +107,118 @@ def parse(log):
             f"石料连续 {len(stone)}×5，石料承托 {len(carried)}，无纠正")
 
 
+def post_stop(log):
+    """A separate stricter check. The server can miss ticks, so count real
+    witnesses without claiming unseen positions or using local simulation as proof."""
+    import math
+
+    walk = log.split("FOOT_BEGIN t=", 1)[-1].partition("trace off")[0]
+    _, stop, rest = walk.partition("forward off")
+    require(stop and rest, "未松开前进键")
+    tokens = set(re.findall(r"FOOT_SOURCE actor=server .*?token=(\d+)", walk))
+    require(len(tokens) == 1, "缺少玩家的唯一记录")
+    (token,) = tokens
+    initial = re.search(r"FOOT_SOURCE actor=server time=\d+ site=([-\d, ]+) revision=\d+", walk)
+    first_tick = re.search(r"FOOT_BEGIN .*?depth=(\d+)", log)[1]
+    first = re.search(r"STORM_PATCH_OPEN t=" + first_tick + r" group=2 site=([-\d, ]+)", log)
+    require(first and initial and coords(first[1]) == coords(initial[1]), "松键测试初始切片不一致")
+    east = coords(first[1])[0] + 6
+    released = re.findall(r"TRACE tick=\d+ forward=(\w+) .*? cg=(\w+) .*? sg=(\w+)", rest)
+    require(released and all(k == "false" for k, *_ in released), "松开后仍有输入")
+    ticks = re.findall(r"FOOT_CLOCK local=(\d+) request=(-?\d+) latest=(-?\d+) ground=(\w+)", rest)
+    require(len(ticks) >= 8 and all(g == "true" and int(q) >= 0 for _, q, _, g in ticks),
+            "松键后本地失足或样本不足")
+    clocks = re.findall(r"FOOT_CLOCK local=(\d+) request=(-?\d+) latest=(-?\d+) ground=(\w+)", walk)
+    landed = next((i for i, v in enumerate(clocks) if v[3] == "true"), len(clocks))
+    require(re.search(r"FOOT_CLOCK .*?ground=true", walk.partition("forward on")[0]) and
+            all(g == "true" and 0 <= int(q) <= int(latest) for _, q, latest, g in clocks[landed:]),
+            "未先落脚、落脚后失去支撑或使用未知姿态")
+    arrivals = {(int(t), int(w)): coords(cell) for t, cell, w in re.findall(
+        r"FOOT actor=server .*?pose=(\d+) .*?ground=true .*? face=([-\d, ]+)@(\d+)", rest)}
+    publications = [(int(t), coords(site), int(rev))
+                    for t, site, rev in re.findall(
+                        r"FOOT_SOURCE actor=server time=(\d+) site=([-\d, ]+) revision=(\d+)", walk)]
+    require(publications and all(a[0] < b[0] for a, b in zip(publications, publications[1:])),
+            "切片切换时刻不递增")
+    switches = [(int(t), coords(a), coords(b)) for t, a, b in re.findall(
+        r"STORM_FOOT_TRANSFER side=client tick=(\d+) from=([-\d, ]+) to=([-\d, ]+)", walk)]
+    receipts = re.findall(
+        r"STORM_CROSS_CHECK from=(\d+) now=(\d+) sameBox=(\w+) verified=(\w+)", walk)
+    require(len(switches) == len(receipts) == len(publications)-1 and switches,
+            "交接、服务端核验与收到的原格片数量不符")
+    for i, ((t, a, b), check) in enumerate(zip(switches, receipts)):
+        require(a == publications[i][1] and b == publications[i+1][1]
+                and t == int(check[0]) and 0 <= int(check[1])-t <= 2
+                and check[2:] == ("true", "true"), "没有双端确认同一次切片交接")
+    world = {int(t): tuple(map(float, p.split(", "))) for t, p in re.findall(
+        r"FOOT actor=server .*?pose=(\d+) pos=\(([^)]+)\)", rest)}
+    exact = []
+    for t, at, actor, revision, ground, d, p in re.findall(
+            r"FOOT_PLANE time=(\d+) at=(\d+) token=(\d+) revision=(\d+) grounded=(\w+) "
+            r"error=(\S+) local=\(([^)]+)\)", rest):
+        t, at = int(t), int(at)
+        require(actor == token and 0 <= t-at <= 3 and int(revision) <= at, "历史或身份失配")
+        source = next((p for p in reversed(publications) if p[0] <= t), None)
+        require(source and source[2] == int(revision) and source[0] <= at,
+                "脚底观测没有使用同一时段的材料版本")
+        if ground == "true" and abs(float(d)) <= 1e-5:
+            require((t, at) in arrivals, "脚点未与服务端落脚对应")
+            cell = arrivals[t, at]
+            require(inside(cell, source[1]), "脚点不在当前已核实的切片内")
+            xyz = tuple(map(float, p.split(", ")))
+            require(len(xyz) == 3 and all(a-1e-5 <= q <= a+1.00001 for a, q in zip(cell, xyz)),
+                    "脚点不在落脚格")
+            require(t in world and len(world[t]) == 3 and all(map(math.isfinite, world[t])),
+                    "缺少世界坐标")
+            exact.append((t, at, cell, xyz))
+    times = [t for t, _, _, _ in exact]
+    require(len(times) <= 300 and times == sorted(set(times)), "重复、颠倒或过长的停步记录")
+    poses = {at for _, at, _, _ in exact}
+    require(len(poses) >= 4 and max(poses)-min(poses) >= 8, "松键后独立确证姿态不足")
+    require(all(cell[0] > east for _, _, cell, _ in exact), "退回了初始窗口")
+    reach = max(math.dist(a, b) for *_, a in exact for *_, b in exact)
+    rise = world[exact[-1][0]][1] - world[exact[0][0]][1]
+    require(rise > 1, "没有证实松开后继续上升")
+    require(reach <= 1.25, "松开后的足底偏移过大")
+    return (f"双端核准 {len(switches)} 次交接，客户端触地后 {len(clocks)-landed} 次接地记录，"
+            f"松键后 {len(ticks)} 次，服务端 {len(poses)} 个不同姿态的界外脚点，"
+            f"{min(poses)}..{max(poses)}，原格脚点直径 {reach:.5f}，世界坐标抬升 {rise:.5f} 格，"
+            "未采样时刻不作推断")
+
+
+def stop_negatives(log):
+    before, _, rest = log.partition("forward off")
+    for i, part in enumerate((
+        rest.replace("FOOT_PLANE", "MISSING"),
+        rest.partition("trace off")[0] + rest,
+        re.sub(r"(FOOT_PLANE .*?revision=)\d+", r"\g<1>0", rest, count=1),
+        re.sub(r"(FOOT_PLANE .*?at=)\d+", r"\g<1>0", rest, count=1),
+        re.sub(r"(FOOT_CLOCK .*?ground=)true", r"\g<1>false", rest, count=1),
+        re.sub(r"(FOOT_PLANE .*?token=)\d+", r"\g<1>999999999", rest, count=1),
+        re.sub(r"(FOOT_PLANE .*?error=)\S+", r"\g<1>.1", rest),
+        re.sub(r"(FOOT_PLANE .*?local=)\(.+?\)", r"\g<1>(0, 0, 0)", rest),
+    )):
+        try:
+            post_stop(before + "forward off" + part)
+        except ValueError:
+            continue
+        raise ValueError(f"误收停步对照 {i}")
+    for i, alternative in enumerate((
+        log.replace("STORM_CROSS_CHECK", "MISSING", 1),
+        log.replace("sameBox=true verified=true", "sameBox=true verified=false", 1),
+        re.sub(r"(STORM_CROSS_CHECK from=)\d+", r"\g<1>1", log, count=1),
+        re.sub(r"(forward on[^\n]*\n.*?FOOT_CLOCK [^\n]*ground=)true", r"\g<1>false",
+               log, count=1, flags=re.DOTALL),
+        re.sub(r"(FOOT actor=server .*?pos=)\(.+?\)", r"\g<1>(0, 99, 0)", log),
+    )):
+        try:
+            post_stop(alternative)
+        except ValueError:
+            continue
+        raise ValueError(f"误收交接对照 {i}")
+    print("已拒绝 8 项停步反例和 5 项交接或随动反例")
+
+
 def check_negatives(log):
     bad = [
         log + log,
@@ -132,10 +244,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
     parser.add_argument("--negatives", action="store_true")
+    parser.add_argument("--stopped", action="store_true", help="另核松键后跨至少八个姿态的界外接触")
     opts = parser.parse_args()
     try:
         source = opts.log.read_text(encoding="utf-8", errors="replace")
         print(parse(source))
+        if opts.stopped:
+            print(post_stop(source))
+            if opts.negatives:
+                stop_negatives(source)
         if opts.negatives:
             check_negatives(source)
     except (ValueError, OSError) as exc:
