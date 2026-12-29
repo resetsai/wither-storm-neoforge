@@ -9,6 +9,8 @@ final class StormEyeMask {
     static final int AREA=SIDE*SIDE, SLOTS=AREA*DEPTH;
     static final int MAX_WORDS=(AREA+63)/64;
     static final StormEyeMask CLEAR=new StormEyeMask(-1,0,new BitSet());
+    // Local gate, never a packet or an injury. No damaged pixels are invented.
+    static final StormEyeMask UNVERIFIED=new StormEyeMask(-2,0,new BitSet());
     final int head;
     private final BitSet damaged;
     private final int latches;
@@ -44,7 +46,7 @@ final class StormEyeMask {
     }
 
     int latches() { return latches; }
-    boolean dark() { return latches!=0; }
+    boolean dark() { return this==UNVERIFIED || latches!=0; }
     int count() { return damaged.cardinality(); }
     long[] words() { return damaged.toLongArray(); }
     boolean same(StormEyeMask other) { return head==other.head && latches==other.latches && damaged.equals(other.damaged); }

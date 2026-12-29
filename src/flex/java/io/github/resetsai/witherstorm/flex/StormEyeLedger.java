@@ -2,9 +2,13 @@ package io.github.resetsai.witherstorm.flex;
 
 import static io.github.resetsai.witherstorm.flex.StormEyeLayout.REGIONS;
 import static io.github.resetsai.witherstorm.flex.StormEyeMask.CLEAR;
+import static io.github.resetsai.witherstorm.flex.StormEyeMask.UNVERIFIED;
 
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.StormEyeLayout.Region;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.BitSet;
 import java.util.Map;
 import java.util.UUID;
@@ -12,12 +16,16 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Optical summary only. No materials, writes to body blocks or chunk tickets.
@@ -29,6 +37,7 @@ final class StormEyeLedger extends SavedData {
     private BitSet lost=new BitSet();
     private final BitSet dirty=new BitSet();
     private StormEyeMask state=CLEAR;
+    private int pending=-1;
     private long revision, inspected=Long.MIN_VALUE;
     private BlockState[] palette;
     private final Region region;
@@ -45,12 +54,30 @@ final class StormEyeLedger extends SavedData {
         }
         int i=region.head();
         if (active[i]==null) {
-            Factory<StormEyeLedger> factory=new Factory<>(()->new StormEyeLedger(region),
-                    (tag,provider)->read(tag,region));
-            active[i]=level.getDataStorage().get(factory,region.file());
-            if (active[i]==null) active[i]=new StormEyeLedger(region);
+            var root=level.getServer().getWorldPath(LevelResource.ROOT);
+            var data=DimensionType.getStorageFolder(level.dimension(),root).resolve("data");
+            active[i]=open(level.getDataStorage(),data,region);
         }
         return active[i];
+    }
+
+    // DimensionDataStorage.get returns null for both an absent file and an I/O
+    // failure. Only the former is a pristine eye. Never replace an unreadable record.
+    static StormEyeLedger open(DimensionDataStorage storage,Path directory,Region region) {
+        var factory=new Factory<>(()->new StormEyeLedger(region),(tag,provider)->read(tag,region));
+        var ledger=storage.get(factory,region.file());
+        if (ledger!=null) return ledger;
+        var fresh=new StormEyeLedger(region);
+        return Files.notExists(directory.resolve(region.file()+".dat"),LinkOption.NOFOLLOW_LINKS)
+                ? fresh:fresh.reject("unreadable data");
+    }
+
+    private StormEyeLedger reject(String why) {
+        pending=-1;
+        state=UNVERIFIED;
+        LogUtils.getLogger().warn("STORM_EYE_UNVERIFIED head={} file={}.dat reason={} 原记录已保留，修复后重开世界",
+                region.head(),region.file(),why);
+        return this;
     }
 
     static void close(MinecraftServer server) {
@@ -61,14 +88,38 @@ final class StormEyeLedger extends SavedData {
     }
 
     private static StormEyeLedger read(CompoundTag tag,Region region) {
-        if (tag.getInt("Format")!=1) throw new IllegalArgumentException("Unknown eye file");
         var ledger=new StormEyeLedger(region);
-        ledger.lost=BitSet.valueOf(tag.getLongArray("Damage"));
-        ledger.state=StormEyeLayout.restored(region,ledger.lost,tag.getInt("Trip"));
+        if (!tag.contains("Format",Tag.TAG_INT) || tag.getInt("Format")!=1
+                || !tag.contains("Trip",Tag.TAG_INT) || !tag.contains("Damage",Tag.TAG_LONG_ARRAY))
+            return ledger.reject("missing or incompatible fields");
+        long[] words=tag.getLongArray("Damage");
+        int trip=tag.getInt("Trip");
+        if (words.length>(region.stride()*StormEyeMask.AREA+63)/64 || (trip&~31)!=0)
+            return ledger.reject("invalid addresses or latches");
+        ledger.lost=BitSet.valueOf(words);
+        if (!ledger.lost.isEmpty()) ledger.pending=trip;
+        else if (trip!=0) return ledger.reject("empty injury with active latch");
         return ledger;
     }
 
+    // On the first sample after a cold start, check actual V1 owners and the
+    // hysteresis state against the immutable model. No loading of level chunks.
+    StormEyeMask mask() {
+        if (pending<0) return state;
+        if (!ready()) return UNVERIFIED;
+        var unknown=(BitSet)lost.clone();
+        for (int k=0;k<layout.material.length;k++)
+            if (layout.material[k]!=0) unknown.clear(layout.address[k]);
+        if (!unknown.isEmpty()) return reject("non-eye block in injury").state;
+        var verified=layout.resolve(lost,pending);
+        if (verified.latches()!=pending) return reject("inconsistent latch").state;
+        pending=-1;
+        state=verified;
+        return state;
+    }
+
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider provider) {
+        if (mask()==UNVERIFIED) throw new IllegalStateException("Cannot rewrite unverified eye data");
         tag.putInt("Format",1);
         tag.putLongArray("Damage",lost.toLongArray());
         tag.putInt("Trip",state.latches());
@@ -124,7 +175,7 @@ final class StormEyeLedger extends SavedData {
     }
 
     private void flush(LevelChunk leaving) {
-        if (dirty.isEmpty() || !ready() || leaving==null && inspected==body.getServer().getTickCount()) return;
+        if (dirty.isEmpty() || mask()==UNVERIFIED || !ready() || leaving==null && inspected==body.getServer().getTickCount()) return;
         inspected=body.getServer().getTickCount();
         int nx=region.nx(),x0=region.x()>>4,z0=region.z()>>4;
         var chunks=new LevelChunk[nx*region.nz()];
@@ -179,13 +230,13 @@ final class StormEyeLedger extends SavedData {
         var server=world.getServer();
         if (!server.isSameThread() || server.overworld()!=world) return false;
         var ledger=current(world,REGIONS[head]);
-        return ledger!=null && !ledger.state.dark();
+        return ledger!=null && !ledger.mask().dark();
     }
 
     static StormEyeMask sample(ServerLevel world,int head) {
         if (head<0 || head>=REGIONS.length) return CLEAR;
         var ledger=current(world,REGIONS[head]);
-        return ledger==null?CLEAR:ledger.state;
+        return ledger==null?CLEAR:ledger.mask();
     }
 
     static void publish(ServerPlayer player,StormPacket stage,boolean initial) {
@@ -198,10 +249,13 @@ final class StormEyeLedger extends SavedData {
                             0,r.head(),0,new long[0]));
                 continue;
             }
+            var mask=ledger.mask();
+            // Withhold only this channel. The client does not draw a shaft before
+            // its first matching-epoch mask and will still accept a later retry.
+            if (mask==UNVERIFIED) continue;
             var last=ledger.clients.get(player);
             if (!initial && stage.serverTime()%200!=0 && last!=null && last.revision==ledger.revision
                     && last.epoch==stage.epoch() && last.id.equals(stage.id())) continue;
-            var mask=ledger.state;
             PacketDistributor.sendToPlayer(player,new StormEyePacket(stage.id(),stage.epoch(),stage.serverTime(),
                     ledger.revision,r.head(),mask.latches(),mask.words()));
             ledger.clients.put(player,new Stamp(stage.id(),stage.epoch(),ledger.revision));
