@@ -1,8 +1,10 @@
 package io.github.resetsai.witherstorm.flex;
 
-import static io.github.resetsai.witherstorm.flex.StormEyeMask.*;
+import static io.github.resetsai.witherstorm.flex.StormEyeLayout.REGIONS;
+import static io.github.resetsai.witherstorm.flex.StormEyeMask.CLEAR;
 
 import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.StormEyeLayout.Region;
 import java.util.BitSet;
 import java.util.Map;
 import java.util.UUID;
@@ -22,39 +24,47 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * Unknown chunks keep the last verified damage, including across a cold restart.
  * An old save with no summary first learns of damage when the real column loads. */
 final class StormEyeLedger extends SavedData {
-    private static final String FILE="witherstorm_middle_eye_v1";
-    private static final Factory<StormEyeLedger> FACTORY=new Factory<>(StormEyeLedger::new,StormEyeLedger::read);
     private record Stamp(UUID id,long epoch,long revision) {}
     private final Map<ServerPlayer,Stamp> clients=new WeakHashMap<>();
-    private BitSet lost=new BitSet(SLOTS);
-    private final BitSet dirty=new BitSet(SLOTS);
+    private BitSet lost=new BitSet();
+    private final BitSet dirty=new BitSet();
     private StormEyeMask state=CLEAR;
     private long revision, inspected=Long.MIN_VALUE;
-    private BlockState[] reference;
-    private static StormEyeLedger active;
+    private BlockState[] palette;
+    private final Region region;
+    private StormEyeLayout layout;
+    private static final StormEyeLedger[] active=new StormEyeLedger[3];
     private static ServerLevel body;
 
-    private static StormEyeLedger get(ServerLevel level) {
+    private StormEyeLedger(Region region) { this.region=region; }
+
+    private static StormEyeLedger get(ServerLevel level,Region region) {
         if (level!=body) {
             body=level;
-            active=level.getDataStorage().get(FACTORY,FILE);
-            if (active==null) active=new StormEyeLedger();
+            java.util.Arrays.fill(active,null);
         }
-        return active;
+        int i=region.head();
+        if (active[i]==null) {
+            Factory<StormEyeLedger> factory=new Factory<>(()->new StormEyeLedger(region),
+                    (tag,provider)->read(tag,region));
+            active[i]=level.getDataStorage().get(factory,region.file());
+            if (active[i]==null) active[i]=new StormEyeLedger(region);
+        }
+        return active[i];
     }
 
     static void close(MinecraftServer server) {
         if (body!=null && body.getServer()==server) {
-            active=null;
+            java.util.Arrays.fill(active,null);
             body=null;
         }
     }
 
-    private static StormEyeLedger read(CompoundTag tag,HolderLookup.Provider provider) {
+    private static StormEyeLedger read(CompoundTag tag,Region region) {
         if (tag.getInt("Format")!=1) throw new IllegalArgumentException("Unknown eye file");
-        var ledger=new StormEyeLedger();
+        var ledger=new StormEyeLedger(region);
         ledger.lost=BitSet.valueOf(tag.getLongArray("Damage"));
-        ledger.state=resolve(ledger.lost,tag.getInt("Trip"));
+        ledger.state=StormEyeLayout.restored(region,ledger.lost,tag.getInt("Trip"));
         return ledger;
     }
 
@@ -66,121 +76,124 @@ final class StormEyeLedger extends SavedData {
     }
 
     static boolean relevant(int cx,int cz) {
-        return cx>=X>>4 && cx<=(X+SIDE-1)>>4 && cz>=Z>>4 && cz<=(Z+DEPTH-1)>>4;
+        for (var r:REGIONS) if (r.relevant(cx,cz)) return true;
+        return false;
     }
 
     // Called on the level thread. Load can precede FULL; mark without reading.
     static void loaded(ServerLevel level,int cx,int cz) {
-        if (!relevant(cx,cz) || !(level.getChunkSource().getGenerator() instanceof StormGenerator)) return;
-        var ledger=get(level);
-        ledger.inspected=Long.MIN_VALUE;
-        var pending=ledger.dirty;
-        int z0=Math.max(Z,cz<<4),z1=Math.min(Z+DEPTH,(cz+1)<<4);
-        for (int y=Y;y<Y+SIDE;y++) for (int x=Math.max(X,cx<<4);x<Math.min(X+SIDE,(cx+1)<<4);x++) {
-            int start=slot(x,y,z0);
-            pending.set(start,start+z1-z0);
+        if (!(level.getChunkSource().getGenerator() instanceof StormGenerator)) return;
+        for (var r:REGIONS) if (r.relevant(cx,cz)) {
+            var ledger=get(level,r);
+            ledger.inspected=Long.MIN_VALUE;
+            r.mark(ledger.dirty,cx,cz);
         }
     }
 
     static void observe(ServerLevel level,BlockPos pos) {
-        int k=slot(pos.getX(),pos.getY(),pos.getZ());
-        if (k>=0 && level.getChunkSource().getGenerator() instanceof StormGenerator) {
-            var ledger=get(level);
-            ledger.inspected=Long.MIN_VALUE;
-            ledger.dirty.set(k);
+        for (var r:REGIONS) {
+            int k=r.slot(pos.getX(),pos.getY(),pos.getZ());
+            if (k>=0 && level.getChunkSource().getGenerator() instanceof StormGenerator) {
+                var ledger=get(level,r);
+                ledger.inspected=Long.MIN_VALUE;
+                ledger.dirty.set(k);
+            }
         }
     }
 
     private boolean ready() {
-        if (reference!=null) return true;
+        if (layout!=null) return true;
         var asset=StormAssets.load();
         if (!asset.isDone() || asset.isCompletedExceptionally()) return false;
-        var volume=asset.join().design().volume();
-        var palette=StormGenerator.states(volume);
-        var next=new BlockState[SLOTS];
-        for (int i=0;i<SLOTS;i++) {
-            int x=X+i/DEPTH%SIDE,y=Y+i/DEPTH/SIDE,z=Z+i%DEPTH;
-            int id=volume.stateAt(x,y,z);
-            // A stepped edge may have air in front of the first solid layer.
-            // A newly built cover in that air stops a ray but cannot injure an eye.
-            if (id!=0 && volume.groupAt(x,y,z)==12) next[i]=palette[id];
-        }
-        reference=next;
+        var rig=asset.join();
+        palette=StormGenerator.states(rig.design().volume());
+        layout=new StormEyeLayout(rig,region);
         return true;
     }
 
     static void tick(MinecraftServer server) {
-        if (body!=null && body.getServer()==server) active.flush(null);
+        if (body!=null && body.getServer()==server)
+            for (var ledger:active) if (ledger!=null) ledger.flush(null);
     }
 
     static void leaving(ServerLevel level,LevelChunk chunk) {
+        if (body!=level) return;
         var p=chunk.getPos();
-        if (body==level && relevant(p.x,p.z)) active.flush(chunk);
+        for (var ledger:active)
+            if (ledger!=null && ledger.region.relevant(p.x,p.z)) ledger.flush(chunk);
     }
 
     private void flush(LevelChunk leaving) {
         if (dirty.isEmpty() || !ready() || leaving==null && inspected==body.getServer().getTickCount()) return;
         inspected=body.getServer().getTickCount();
-        var chunks=new LevelChunk[6];
+        int nx=region.nx(),x0=region.x()>>4,z0=region.z()>>4;
+        var chunks=new LevelChunk[nx*region.nz()];
+        boolean readable=false;
         for (int i=0;i<chunks.length;i++) {
-            int cx=(X>>4)+i%3,cz=(Z>>4)+i/3;
+            int cx=x0+i%nx,cz=z0+i/nx;
             chunks[i]=leaving!=null && leaving.getPos().x==cx && leaving.getPos().z==cz
                     ? leaving:body.getChunkSource().getChunkNow(cx,cz);
+            readable|=chunks[i]!=null;
         }
+        if (!readable) return;
         boolean changed=false;
         int read=0;
         for (int k=dirty.nextSetBit(0);k>=0;k=dirty.nextSetBit(k+1)) {
-            int x=X+k/DEPTH%SIDE,y=Y+k/DEPTH/SIDE,z=Z+k%DEPTH;
-            var chunk=chunks[(x>>4)-(X>>4)+3*((z>>4)-(Z>>4))];
+            int id=layout.material[k];
+            if (id==0) { dirty.clear(k); continue; }
+            int x=region.cx(k),y=region.cy(k),z=region.cz(k);
+            var chunk=chunks[(x>>4)-x0+nx*((z>>4)-z0)];
             if (chunk==null) continue;
             dirty.clear(k);
-            if (reference[k]==null) continue;
             var section=chunk.getSection(chunk.getSectionIndex(y));
-            boolean missing=section.getBlockState(x&15,y&15,z&15)!=reference[k];
+            boolean missing=section.getBlockState(x&15,y&15,z&15)!=palette[id];
             read++;
-            if (lost.get(k)==missing) continue;
-            lost.set(k,missing);
+            int bit=layout.address[k];
+            if (lost.get(bit)==missing) continue;
+            lost.set(bit,missing);
             changed=true;
         }
         if (!changed) return;
-        var after=resolve(lost,state.latches());
+        var after=layout.resolve(lost,state.latches());
         if (!state.same(after)) revision++;
         state=after;
-        body.getDataStorage().set(FILE,this);
+        body.getDataStorage().set(region.file(),this);
         setDirty();
-        LogUtils.getLogger().info("STORM_EYE t={} read={} absent={} area={} trip={} active={} revision={}",
-                body.getGameTime(),read,lost.cardinality(),state.count(),state.latches(),!state.dark(),revision);
+        LogUtils.getLogger().info("STORM_EYE t={} read={} absent={} area={} trip={} active={} revision={} head={}",
+                body.getGameTime(),read,lost.cardinality(),state.count(),state.latches(),!state.dark(),revision,region.head());
     }
 
-    private static StormEyeLedger current(ServerLevel world) {
+    private static StormEyeLedger current(ServerLevel world,Region region) {
         var level=world.getServer().getLevel(StormGenerator.KEY);
         if (level==null || !(level.getChunkSource().getGenerator() instanceof StormGenerator)) return null;
-        var ledger=get(level);
+        var ledger=get(level,region);
         ledger.flush(null);
         return ledger;
     }
 
     static StormEyeMask sample(ServerLevel world,int head) {
-        if (head!=HEAD) return CLEAR;
-        var ledger=current(world);
+        if (head<0 || head>=REGIONS.length) return CLEAR;
+        var ledger=current(world,REGIONS[head]);
         return ledger==null?CLEAR:ledger.state;
     }
 
     static void publish(ServerPlayer player,StormPacket stage,boolean initial) {
         if (stage.mode()==StormPacket.Mode.STOP) return;
-        var ledger=current(player.serverLevel());
-        if (ledger==null) {
-            if (initial || stage.serverTime()%200==0)
-                PacketDistributor.sendToPlayer(player,new StormEyePacket(stage.id(),stage.epoch(),stage.serverTime(),
-                        0,0,new long[0]));
-            return;
+        for (var r:REGIONS) {
+            var ledger=current(player.serverLevel(),r);
+            if (ledger==null) {
+                if (initial || stage.serverTime()%200==0)
+                    PacketDistributor.sendToPlayer(player,new StormEyePacket(stage.id(),stage.epoch(),stage.serverTime(),
+                            0,r.head(),0,new long[0]));
+                continue;
+            }
+            var last=ledger.clients.get(player);
+            if (!initial && stage.serverTime()%200!=0 && last!=null && last.revision==ledger.revision
+                    && last.epoch==stage.epoch() && last.id.equals(stage.id())) continue;
+            var mask=ledger.state;
+            PacketDistributor.sendToPlayer(player,new StormEyePacket(stage.id(),stage.epoch(),stage.serverTime(),
+                    ledger.revision,r.head(),mask.latches(),mask.words()));
+            ledger.clients.put(player,new Stamp(stage.id(),stage.epoch(),ledger.revision));
         }
-        var last=ledger.clients.get(player);
-        if (!initial && stage.serverTime()%200!=0 && last!=null && last.revision==ledger.revision && last.epoch==stage.epoch()
-                && last.id.equals(stage.id())) return;
-        var mask=ledger.state;
-        PacketDistributor.sendToPlayer(player,new StormEyePacket(stage.id(),stage.epoch(),stage.serverTime(),
-                ledger.revision,mask.latches(),mask.words()));
-        ledger.clients.put(player,new Stamp(stage.id(),stage.epoch(),ledger.revision));
     }
 }

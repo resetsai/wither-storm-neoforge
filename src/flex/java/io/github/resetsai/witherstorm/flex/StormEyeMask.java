@@ -2,21 +2,33 @@ package io.github.resetsai.witherstorm.flex;
 
 import java.util.BitSet;
 
-/** Orthographic addresses for the stepped middle aperture of the signed V1 volume.
- * The front row of an aperture column is not necessarily at the same Z as its neighbour. */
+/** An eye's affected local pixels. Keep the 44x44 chart for the middle
+ * eye; each side uses its inner 40x40 area. No gameplay authority on the client. */
 final class StormEyeMask {
     static final int HEAD=1, X=4, Y=-435, Z=1003, SIDE=44, DEPTH=9;
     static final int AREA=SIDE*SIDE, SLOTS=AREA*DEPTH;
     static final int MAX_WORDS=(AREA+63)/64;
-    static final StormEyeMask CLEAR=new StormEyeMask(0,new BitSet());
+    static final StormEyeMask CLEAR=new StormEyeMask(-1,0,new BitSet());
+    final int head;
     private final BitSet damaged;
     private final int latches;
 
-    StormEyeMask(int latches,BitSet damaged) {
-        if ((latches&~31)!=0 || damaged.length()>AREA)
+    StormEyeMask(int head,int latches,BitSet damaged) {
+        if ((latches&~31)!=0 || !valid(head,damaged))
             throw new IllegalArgumentException("Invalid V1 aperture mask");
+        this.head=head;
         this.damaged=(BitSet)damaged.clone();
         this.latches=latches;
+    }
+
+    static boolean valid(int head,BitSet bits) {
+        if (bits.length()>AREA) return false;
+        if (head==HEAD || bits.isEmpty()) return true;
+        if (head!=0 && head!=2) return false;
+        int padding=SIDE/2-20;
+        for (int i=bits.nextSetBit(0);i>=0;i=bits.nextSetBit(i+1))
+            if (i%SIDE<padding || i%SIDE>=SIDE-padding || i/SIDE<padding || i/SIDE>=SIDE-padding) return false;
+        return true;
     }
 
     static int pixel(int x,int y) { return (y-Y)*SIDE+x-X; }
@@ -25,43 +37,29 @@ final class StormEyeMask {
                 : pixel(x,y)*DEPTH+(z-Z);
     }
 
-    /** A shaft must be lost through the authored luminous stack, not merely its
-     * cover. Each failed shaft has to regain every layer. Use separate hysteresis
-     * for an area failure to prevent rapid restarts along the threshold. */
-    static StormEyeMask resolve(BitSet lost,int previous) {
-        if (lost.length()>SLOTS) throw new IllegalArgumentException("Unknown eye index");
-        if (lost.isEmpty()) return CLEAR;
-        var affected=new BitSet(AREA);
-        for (int i=lost.nextSetBit(0);i>=0;i=lost.nextSetBit((i/DEPTH+1)*DEPTH)) affected.set(i/DEPTH);
-        int flags=0;
-        for (int i=0;i<4;i++) {
-            int p=pixel(25+(i&1),-414+(i>>1));
-            if (affected.get(p) && ((previous&(1<<i))!=0 || lost.nextClearBit(p*DEPTH)>=(p+1)*DEPTH))
-                flags|=1<<i;
-        }
-        int n=affected.cardinality();
-        if (2*n>=AREA || (previous&16)!=0 && 5*n>AREA) flags|=16;
-        return new StormEyeMask(flags,affected);
+    static int grid(double x,double y) {
+        int a=(int)Math.floor(x)+SIDE/2,b=(int)Math.floor(y)+SIDE/2;
+        if (a<0 || a>=SIDE || b<0 || b>=SIDE) throw new IllegalArgumentException("Outside the eye chart");
+        return b*SIDE+a;
     }
 
     int latches() { return latches; }
     boolean dark() { return latches!=0; }
     int count() { return damaged.cardinality(); }
     long[] words() { return damaged.toLongArray(); }
-    boolean same(StormEyeMask other) { return latches==other.latches && damaged.equals(other.damaged); }
+    boolean same(StormEyeMask other) { return head==other.head && latches==other.latches && damaged.equals(other.damaged); }
 
-    boolean cut(int x,int y) {
-        return x>=-22 && x<22 && y>=-22 && y<22 && damaged.get((y+22)*SIDE+x+22);
-    }
+    boolean cut(int p) { return damaged.get(p); }
 
     // Attenuate the actual damaged sector and feather nearby cells. A single
-    // chip has no full-eye multiplier. Outside the chart the effect is zero.
+    // chip has no full-eye multiplier. Beyond the two-pixel feathering radius it has no effect.
     double gain(double x,double y) {
         if (dark()) return 0;
         if (damaged.isEmpty()) return 1;
         double best=4;
         int u=(int)Math.floor(x),v=(int)Math.floor(y);
-        for (int j=v-2;j<=v+2;j++) for (int i=u-2;i<=u+2;i++) if (cut(i,j)) {
+        for (int j=v-2;j<=v+2;j++) for (int i=u-2;i<=u+2;i++) {
+            if (i< -22 || i>=22 || j< -22 || j>=22 || !cut((j+22)*SIDE+i+22)) continue;
             double a=i+.5-x,b=j+.5-y;
             best=Math.min(best,a*a+b*b);
         }

@@ -269,7 +269,7 @@ final class StormExactRenderer implements AutoCloseable {
                         frame.palette(batch.family,controls);
                         hot=frame.action()!=null && owner>=10 && owner<16
                                 ?(int)(frame.action().head((owner-10)/2).charge()*255):0;
-                        if (owner==12 && StormLightView.eyeDark()) hot=-1;
+                        if (owner>=10 && owner<16 && StormLightView.eyeDark((owner-10)/2)) hot=-1;
                         if (!stock) shader.safeGetUniform("Frames").set(controls);
                         if (gpu!=null) gpu.select(owner,controls,hot);
                     }

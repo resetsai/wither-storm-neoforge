@@ -30,23 +30,28 @@ public final class StormLightView {
     private static Bridge bridge;
     private static boolean bridgeFailed;
     private static boolean failed;
-    private static StormEyePacket latest;
-    private static StormEyeMask injury=StormEyeMask.CLEAR;
-    private static StormEyeMask applied;
-    private static StormMouth source,trimmed;
+    private static final class Channel {
+        StormEyePacket latest;
+        StormEyeMask injury=StormEyeMask.CLEAR,applied;
+        StormMouth source,trimmed;
+    }
+
+    private static final Channel[] channels={new Channel(),new Channel(),new Channel()};
     private StormLightView() {}
 
     static void accept(StormEyePacket value) {
-        if (!value.supersedes(latest)) return;
-        latest=value;
-        injury=value.pixels().length==0?StormEyeMask.CLEAR
-                :new StormEyeMask(value.latches(),java.util.BitSet.valueOf(value.pixels()));
-        LogUtils.getLogger().info("STORM_EYE_VIEW revision={} area={} trip={} active={}",
-                value.revision(),injury.count(),injury.latches(),!injury.dark());
+        var channel=channels[value.head()];
+        if (!value.supersedes(channel.latest)) return;
+        channel.latest=value;
+        channel.injury=value.pixels().length==0?StormEyeMask.CLEAR
+                :new StormEyeMask(value.head(),value.latches(),java.util.BitSet.valueOf(value.pixels()));
+        var injury=channel.injury;
+        LogUtils.getLogger().info("STORM_EYE_VIEW revision={} area={} trip={} active={} head={}",
+                value.revision(),injury.count(),injury.latches(),!injury.dark(),value.head());
     }
 
     // This is the confirmed mask for the current display, cleared on departure.
-    static boolean eyeDark() { return latest!=null && injury.dark(); }
+    static boolean eyeDark(int head) { return channels[head].injury.dark(); }
 
     // Packed RGB and ABGR both have green in the middle byte. Keep the pigment
     // after removing the optical glow. Physical lights behind the panes stay visible.
@@ -55,28 +60,30 @@ public final class StormLightView {
     }
 
     static void forget() {
-        latest=null;
-        injury=StormEyeMask.CLEAR;
+        for (int i=0;i<channels.length;i++) channels[i]=new Channel();
     }
 
     private static StormLightShape aperture(StormPacket stage,StormLightShape beam) {
         // The stage and its optical snapshot are separate packets. Never flash an
         // injured beam during a reconnect or before the matching epoch arrives.
+        int i=beam.mouth().eye;
+        var channel=channels[i];
+        var latest=channel.latest;
         if (latest==null || !stage.id().equals(latest.id()) || stage.epoch()!=latest.epoch()) return null;
-        var mask=injury;
+        var mask=channel.injury;
         if (mask.dark()) return null;
-        if (applied!=mask || source!=beam.mouth()) {
-            source=beam.mouth();
-            trimmed=source.expose(mask);
-            applied=mask;
-            if (meshes!=null && meshes[StormEyeMask.HEAD]!=null) {
-                meshes[StormEyeMask.HEAD].close();
-                meshes[StormEyeMask.HEAD]=null;
+        if (channel.applied!=mask || channel.source!=beam.mouth()) {
+            channel.source=beam.mouth();
+            channel.trimmed=channel.source.expose(mask);
+            channel.applied=mask;
+            if (meshes!=null && meshes[i]!=null) {
+                meshes[i].close();
+                meshes[i]=null;
             }
         }
-        if (source==trimmed) return beam;
+        if (channel.source==channel.trimmed) return beam;
         return new StormLightShape(beam.modelView(),beam.length(),beam.aperture(),beam.spread(),
-                beam.contact(),beam.power(),beam.phase(),beam.turns(),beam.boost(),trimmed);
+                beam.contact(),beam.power(),beam.phase(),beam.turns(),beam.boost(),channel.trimmed);
     }
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
@@ -99,8 +106,10 @@ public final class StormLightView {
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { release(); }
 
     static void release() {
-        applied=null;
-        source=trimmed=null;
+        for (var channel:channels) {
+            channel.applied=null;
+            channel.source=channel.trimmed=null;
+        }
         var previous=meshes;
         var fallback=bridge;
         meshes=null;
@@ -234,7 +243,7 @@ public final class StormLightView {
                 double segment=surge ? beam.length():reach;
                 var light=StormLightShape.sample(view,i,segment,paid,state.divisor(),event.getModelViewMatrix(),
                         origin.getX()-camera.x,origin.getY()-camera.y,origin.getZ()-camera.z,surge);
-                if (i==StormEyeMask.HEAD && light!=null) light=aperture(state,light);
+                if (light!=null) light=aperture(state,light);
                 if (light==null) continue;
                 float length=(float)Math.max(reach,segment);
                 if (!light.visible(event.getProjectionMatrix(),length)) continue;

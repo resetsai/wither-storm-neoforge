@@ -23,6 +23,7 @@ final class StormMouth {
     final List<Patch> patches;
     final Point[][] ray=new Point[5][SIDES];
     final int eye;
+    private final int[][] owners;
 
     static synchronized StormMouth of(StormRig rig,int head) {
         var mouths=CACHE.computeIfAbsent(rig,key->new StormMouth[3]);
@@ -65,6 +66,8 @@ final class StormMouth {
         });
 
         var spans=new ArrayList<Patch>();
+        var addresses=new ArrayList<int[]>();
+        var rowOwners=new int[D];
         var units=new ArrayList<Point>();
         var indexes=new ArrayList<Integer>();
         double[] area=new double[4];
@@ -83,11 +86,17 @@ final class StormMouth {
                         var raw=face(axis,u,v,k,i,row,sign);
                         raw.setComponent(u,raw.get(u)+.5).setComponent(v,raw.get(v)+.5);
                         units.add(local(h,raw));
+                        // The face can point along X, Y or Z. The pixel belongs
+                        // to the real cell centre behind it, not to a screen UV.
+                        raw.setComponent(axis,k-D/2+.5);
+                        var cell=h.basis().transformInverse(raw);
+                        rowOwners[i-first]=StormEyeMask.grid(cell.x,cell.y);
                         indexes.add(key-2);
                         count[key-2]++;
                         area[key-2]+=Math.abs(weight);
                         i++;
                     }
+                    addresses.add(java.util.Arrays.copyOf(rowOwners,i-first));
                     spans.add(new Patch(key-2,local(h,face(axis,u,v,k,first,row,sign)),
                             local(h,face(axis,u,v,k,i,row,sign)),local(h,face(axis,u,v,k,i,row+1,sign)),
                             local(h,face(axis,u,v,k,first,row+1,sign))));
@@ -95,6 +104,7 @@ final class StormMouth {
             }
         }
         patches=List.copyOf(spans);
+        owners=addresses.toArray(int[][]::new);
         double total=0;
         for (int i=3;i>=0;i--) {
             if (count[i]==0) throw new IllegalStateException("Missing authored eye surface "+eye+":"+MATERIALS[i]);
@@ -125,7 +135,7 @@ final class StormMouth {
     /** Preserve the original stepped rails and their eye plane. Split only
      * the luminous front strips where the verified body lost a real column. */
     StormMouth expose(StormEyeMask mask) {
-        return eye==StormEyeMask.HEAD && mask.count()>0 ? new StormMouth(this,mask):this;
+        return eye==mask.head && mask.count()>0 ? new StormMouth(this,mask):this;
     }
 
     private StormMouth(StormMouth source,StormEyeMask mask) {
@@ -134,21 +144,32 @@ final class StormMouth {
         for (int i=0;i<source.ray.length;i++)
             System.arraycopy(source.ray[i],0,ray[i],0,SIDES);
         var kept=new ArrayList<Patch>();
-        for (var patch:source.patches) {
-            int x=Math.round(patch.a.x),end=Math.round(patch.b.x),y=Math.round(patch.a.y);
-            if (patch.a.y!=patch.b.y || patch.c.y!=patch.a.y+1 || patch.b.x<=patch.a.x)
-                throw new IllegalStateException("Aperture chart no longer horizontal");
-            while (x<end) {
-                if (mask.cut(x,y)) { x++; continue; }
-                int first=x++;
-                while (x<end && !mask.cut(x,y)) x++;
-                count[patch.band]+=x-first;
-                float z=patch.a.z;
-                kept.add(new Patch(patch.band,new Point(first,y,z),new Point(x,y,z),
-                        new Point(x,y+1,z),new Point(first,y+1,z)));
+        var clipped=new ArrayList<int[]>();
+        for (int i=0;i<source.patches.size();i++) {
+            var patch=source.patches.get(i);
+            int[] row=source.owners[i];
+            for (int j=0;j<row.length;) {
+                if (mask.cut(row[j])) { j++; continue; }
+                int start=j++;
+                while (j<row.length && !mask.cut(row[j])) j++;
+                count[patch.band]+=j-start;
+                if (j-start==row.length) {
+                    kept.add(patch);
+                    clipped.add(row);
+                    continue;
+                }
+                float lo=(float)start/row.length,hi=(float)j/row.length;
+                kept.add(new Patch(patch.band,point(patch.a,patch.b,lo),point(patch.a,patch.b,hi),
+                        point(patch.d,patch.c,hi),point(patch.d,patch.c,lo)));
+                clipped.add(java.util.Arrays.copyOfRange(row,start,j));
             }
         }
+        owners=clipped.toArray(int[][]::new);
         patches=List.copyOf(kept);
+    }
+
+    private static Point point(Point a,Point b,float f) {
+        return new Point(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f,a.z+(b.z-a.z)*f);
     }
 
     float ratio(int layer) {

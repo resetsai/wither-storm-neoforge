@@ -230,7 +230,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 frame.palette(family,controls);
                 var pose=frame.action();
                 int hot=pose!=null && family>=10 && family<16?(int)(pose.head((family-10)/2).charge()*255):0;
-                if (family==12 && StormLightView.eyeDark()) hot=-1;
+                if (family>=10 && family<16 && StormLightView.eyeDark((family-10)/2)) hot=-1;
                 if ((!shadow || page.glass==null) && page.cached(frame,family,hot,model,projection,scratch,shader)) {
                     submitted+=page.size/16;
                     reused+=page.size/16;

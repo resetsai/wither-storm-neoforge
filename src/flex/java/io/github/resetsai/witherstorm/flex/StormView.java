@@ -395,9 +395,10 @@ public final class StormView {
             shader.safeGetUniform("Sprites").set(sprites);
             shader.safeGetUniform("Pigment").set(colors);
             var pose=view.action();
-            shader.safeGetUniform("Radiance").set(pose==null?0:(float)pose.head(0).charge(),
-                    StormLightView.eyeDark()?-1f:pose==null?0:(float)pose.head(1).charge(),
-                    pose==null?0:(float)pose.head(2).charge(),1.08f);
+            shader.safeGetUniform("Radiance").set(
+                    StormLightView.eyeDark(0)?-1f:pose==null?0:(float)pose.head(0).charge(),
+                    StormLightView.eyeDark(1)?-1f:pose==null?0:(float)pose.head(1).charge(),
+                    StormLightView.eyeDark(2)?-1f:pose==null?0:(float)pose.head(2).charge(),1.08f);
             int old=RenderSystem.getShaderTexture(0);
             try {
                 RenderSystem.enableDepthTest();
