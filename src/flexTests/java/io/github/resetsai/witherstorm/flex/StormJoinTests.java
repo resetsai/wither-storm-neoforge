@@ -1188,4 +1188,58 @@ public final class StormJoinTests {
         LogUtils.getLogger().info("PATCH_SEAM_LIFT joint=2478 poses=2 lift={} changedHeight=false",lift);
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void repeatedLocalClock(GameTestHelper h) {
+        // Trial 20. Logic time 2459 repeated after the four adjacent
+        // server frames had arrived. The old walk expired at t2463.
+        var rig=StormAssets.load().join();
+        var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-949,-334,240));
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SameClock"));
+        var start=new Vec3(37.052187633408664,161.59190940369558,355.66720971663955);
+        var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
+        var history=new StormFloor.History(h.getLevel());
+        var poses=new java.util.ArrayList<StormSupport>();
+        var charts=new ContactGrid<?>[5];
+        for (int i=0;i<charts.length;i++) {
+            var frame=rig.frame(StormScore.sample(2459+i,StormScore.idle()));
+            poses.add(new StormSupport(id,2459+i,2390,origin,frame,cells));
+            history.accept(poses.getLast());
+            charts[i]=history.grid;
+        }
+        var first=poses.getFirst();
+        var last=poses.getLast();
+        var stale=new Vec3(.2155376666363651,-.024229090464217506,.005127673027288893);
+        var ordinary=new SurfaceMotion(charts[0]).collide(box,new Vec3(stale.x,-.08,stale.z),.08,true);
+        h.assertTrue(ordinary.distanceTo(stale)<1e-5 && !history.matches(p,box,stale),
+                "A valid old footstep has to expire");
+        var carry=history.travel(p,charts[0],box,charts[4]);
+        h.assertTrue(carry!=null,"Lost physical motion inside a four-pose burst");
+        var walk=new SurfaceMotion(charts[4]).collide(box.move(carry),new Vec3(stale.x,-.08,stale.z),.08,true);
+        var actual=carry.add(walk);
+        var chosen=StormSupport.nextFromSole(poses,first,first,last,2459,2459);
+        LogUtils.getLogger().info("PATCH_REPEATED local=2459 received=2463 chosen={} carry={} walk={}",
+                chosen.tick(),carry,walk);
+        h.assertTrue(chosen==last && history.matches(p,box,actual)
+                && !history.matches(p,box,actual.add(0,.001,0)),"Repeated time lost a confirmed leg");
+        for (int i=0;i<poses.size();i++) {
+            var fewer=new java.util.ArrayList<>(poses);
+            fewer.remove(i);
+            h.assertTrue(StormSupport.nextFromSole(fewer,first,first,last,2459,2459)==first,
+                    "Skipped frame "+i);
+        }
+        var copy=new StormSupport(id,2459,2391,origin,first.frame(),cells);
+        var later=new StormSupport(id,2464,2390,origin,rig.frame(StormScore.sample(2464,StormScore.idle())),cells);
+        poses.add(later);
+        h.assertTrue(StormSupport.nextFromSole(poses,first,first,last,2459,2458)==first
+                && StormSupport.nextFromSole(poses,first,first,last,2459,Long.MIN_VALUE)==first
+                && StormSupport.nextFromSole(poses,first,first,last,2460,2459)==first
+                && StormSupport.nextFromSole(poses,first,copy,last,2459,2459)==copy
+                && StormSupport.nextFromSole(poses,first,first,later,2459,2459)==first,
+                "Used a stale, unheld, replaced or overlong repeat");
+        h.succeed();
+    }
 }

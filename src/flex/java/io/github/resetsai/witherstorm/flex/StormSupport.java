@@ -294,9 +294,24 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     /** A three-step carry can leave the nominal clock two ticks behind
      * the actual sole on the next tick. Require that precise contact and
      * every received pose, including the preceding local tick. Never
-     * advance more than two poses here, or more than four past nominal. */
+     * move beyond four past nominal, including the repeated-clock case. */
     static StormSupport nextFromSole(Iterable<StormSupport> poses,StormSupport old,StormSupport wanted,
                                     StormSupport newest,long local,long heldAt) {
+        // Client level time can repeat across two EntityTick events.
+        // The sole already lies exactly on that nominal pose. Only for a
+        // complete four-step receipt would reusing it send an already
+        // expired walk. Replay the existing bounded carry once instead.
+        if (old!=null && wanted==old && newest!=null && old.mode==StormPacket.Mode.LIVE
+                && old.cells.site!=null && old.cells.parts.isEmpty() && heldAt==local
+                && old.tick==local && newest.tick-local==4) {
+            boolean seen=false;
+            for (var pose:poses) {
+                if (pose==old) seen=true;
+                if (seen && pose==newest)
+                    return catchUp(poses,old,newest,newest) ? newest : wanted;
+            }
+            return wanted;
+        }
         if (old==null || wanted==null || newest==null || heldAt!=local-1 || wanted.tick!=local
                 || old.tick!=local+2 || newest.tick<=old.tick || newest.tick-old.tick>2
                 || !wanted.sameStream(old) || !newest.sameStream(old)) return wanted;
