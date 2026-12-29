@@ -462,7 +462,7 @@ final class StormStage extends SavedData {
         } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
     }
 
-    private String strike(ServerPlayer player,int head,BlockPos pos,long time,int radius) {
+    private String strike(ServerPlayer player,int head,BlockPos pos,long time,int radius,boolean corner) {
         transition(time);
         var world=player.serverLevel();
         var w=work();
@@ -483,14 +483,16 @@ final class StormStage extends SavedData {
             var rig=frame.rig();
             var aligned=rig.frame(StormScore.sample(time+94,StormAim.track(rig,time+94,plan.cue(),target)));
             var toEye=aligned.eye(plan.head()).sub(target);
-            lift=new StormLift(player,id,pos,net.minecraft.core.Direction.getNearest(toEye.x,toEye.y,toEye.z),radius);
+            var face=net.minecraft.core.Direction.getNearest(toEye.x,toEye.y,toEye.z);
+            var turn=corner?StormLift.secondary(face,new Vec3(toEye.x,toEye.y,toEye.z)):null;
+            lift=new StormLift(player,id,pos,face,radius,turn);
         }
         w.beam.arm(player,pos,plan.cue(),lift);
         prior=outgoing;
         cue=plan.cue();
         focus=pos.immutable();
         changed();
-        if (lift!=null) return "授权 "+plan.head()+" 号头牵引半径 "+radius+" 的表层 · "+lift.status();
+        if (lift!=null) return "授权 "+plan.head()+" 号头牵引半径 "+radius+(corner?" 的单拐角 · ":" 的表层 · ")+lift.status();
         return "授权 "+plan.head()+" 号头瞄准 "+pos.toShortString()+" · 仅拆取这一格，遮挡即停";
     }
 
@@ -553,7 +555,7 @@ final class StormStage extends SavedData {
                     yield (live?"授权试射，命中指定位置时允许局部爆破":cmd.equals("hunt")?"按名单索敌排练，不破坏地形":"排练，不破坏地形")
                             +" · "+g+" 号头"+(cmd.equals("hunt")?"观察中心 ":"瞄准 ")+a.toShortString();
                 }
-                case "strike","lift" -> stage.strike(owner,g,a,time,radius);
+                case "strike","lift","corner" -> stage.strike(owner,g,a,time,radius,cmd.equals("corner"));
                 default -> throw new IllegalArgumentException("未知动作");
             };
             stage.refresh=true;
@@ -631,7 +633,9 @@ final class StormStage extends SavedData {
         root.then(literal("lift").then(argument("head",integer(-1,2))
                 .then(argument("cell",BlockPosArgument.blockPos()).then(argument("radius",integer(1,3))
                         .executes(c->order(c.getSource(),"lift",getInteger(c,"head"),null,
-                                BlockPosArgument.getBlockPos(c,"cell"),null,getInteger(c,"radius")))))));
+                                BlockPosArgument.getBlockPos(c,"cell"),null,getInteger(c,"radius")))
+                        .then(literal("corner").executes(c->order(c.getSource(),"corner",getInteger(c,"head"),null,
+                                BlockPosArgument.getBlockPos(c,"cell"),null,getInteger(c,"radius"))))))));
         root.then(literal("strike").then(argument("head",integer(-1,2))
                 .then(argument("cell",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"strike",
                         getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"cell"),null)))));

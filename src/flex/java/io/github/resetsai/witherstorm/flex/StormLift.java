@@ -4,7 +4,6 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -14,12 +13,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/** Temporary, one-layer lift. A reverse breadth-first peel keeps the remaining
+/** One layer, optionally folded once on a specified convex edge. A reverse breadth-first peel keeps the remaining
  * patch connected to its last cell (the actual point of aim). */
 final class StormLift {
     private static final Direction[] SIDES=Direction.values();
     private final HashMap<BlockPos,BlockState> samples=new HashMap<>();
     private final ArrayDeque<BlockPos> queue=new ArrayDeque<>();
+    private final HashMap<BlockPos,Direction> faces=new HashMap<>();
     private final UUID stage;
     private final long bond;
     private long paidAt=Long.MIN_VALUE;
@@ -51,37 +51,71 @@ final class StormLift {
     }
 
     StormLift(ServerPlayer player,UUID id,BlockPos center,Direction face,int radius) {
+        this(player,id,center,face,radius,null);
+    }
+
+    /** The second normal faces the eye too. No unfolding an arbitrarily
+     * branching wall, no turning away from the eye or past a second edge. */
+    static Direction secondary(Direction face,Vec3 toEye) {
+        Direction best=null;
+        double projected=.10*toEye.length();
+        for (var side:SIDES) {
+            if (side.getAxis()==face.getAxis()) continue;
+            double dot=toEye.dot(Vec3.atLowerCornerOf(side.getNormal()));
+            if (dot>projected) { best=side; projected=dot; }
+        }
+        require(best!=null,"视角过正，不能确认第二暴露面");
+        return best;
+    }
+
+    StormLift(ServerPlayer player,UUID id,BlockPos center,Direction face,int radius,Direction turn) {
         var world=player.serverLevel();
         stage=id;
         this.face=face;
         bond=StormStage.bondVersion(world,id);
         require(radius>=1 && radius<=3 && bond>=0,"仅允许本场 1～3 格的表面授权");
         require(material(read(world,center)) && read(world,center.relative(face)).isAir(),"中心没有朝向眼部的暴露面");
-        var selected=new HashSet<BlockPos>();
-        selected.add(center.immutable());
+        require(turn==null || turn.getAxis()!=face.getAxis() && read(world,center.relative(turn)).isAir(),
+                "瞄点必须位于朝眼的凸棱上");
+        faces.put(center.immutable(),face);
         queue.add(center.immutable());
-        int cost=0,load=0;
+        int load=0;
         var pending=new ArrayDeque<>(queue);
         while (!pending.isEmpty()) {
             var p=pending.removeFirst();
             require(player.distanceToSqr(Vec3.atCenterOf(p))<=128.*128 && world.mayInteract(player,p)
                     && StormStage.permittedTarget(world,stage,p),"表面包含未授权、被占用或未知的格子");
-            require(read(world,p.relative(face,2)).isAir(),"牵引面前方缺少两格脱离空间");
+            var normal=faces.get(p);
+            require(read(world,p.relative(normal,2)).isAir(),"牵引面前方缺少两格脱离空间");
             load+=weight(samples.get(p));
             for (var side:SIDES) {
                 var q=p.relative(side);
-                if (read(world,q).isAir() || selected.contains(q)) continue;
-                if (side==face.getOpposite()) { cost+=8; continue; }
-                if (q.distManhattan(center)>radius || !read(world,q.relative(face)).isAir()) {
-                    cost+=3;
-                    continue;
-                }
-                selected.add(q);
+                if (read(world,q).isAir() || faces.containsKey(q) || q.distManhattan(center)>radius) continue;
+                var next=normal;
+                if (side==normal.getOpposite()) {
+                    // Only the edge through the target can lead around to the second sheet.
+                    if (turn==null || normal!=face || p.get(turn.getAxis())!=center.get(turn.getAxis())
+                            || !read(world,p.relative(turn)).isAir()) continue;
+                    next=turn;
+                } else if (turn!=null && normal==face && side==turn
+                        && p.get(turn.getAxis())==center.get(turn.getAxis())) continue;
+                else if (turn!=null && normal==turn && side==face
+                        && q.get(face.getAxis())==center.get(face.getAxis())) continue;
+                if (!read(world,q.relative(next)).isAir()) continue;
+                faces.put(q,next);
                 queue.add(q);
                 pending.add(q);
             }
         }
+        require(turn==null || faces.containsValue(turn),"第二面没有朝眼相连的格子");
         size=queue.size();
+        require(size<=1+2*radius*(radius+1),"取料超过单层折面范围");
+        int cost=0;
+        for (var p:queue) for (var side:SIDES) {
+            var q=p.relative(side);
+            if (!faces.containsKey(q) && !samples.get(q).isAir())
+                cost+=side==faces.get(p).getOpposite()?8:3;
+        }
         budget=9*size;
         resistance=cost+load;
         require(resistance<budget,"受力不足，质量与连接 "+resistance+" 达到试验阈值 "+budget);
@@ -90,7 +124,13 @@ final class StormLift {
     BlockPos next() { return queue.getLast(); }
     int paid() { return size-queue.size(); }
     boolean done() { return queue.isEmpty(); }
-    FlowPath.Peel peel() { return new FlowPath.Peel(face,queue.size()-1); }
+    Direction nextFace() { return faces.get(next()); }
+    Vec3 paymentPoint() {
+        var p=Vec3.atCenterOf(next());
+        // Aim just inside the exposed side, never through the nearer sheet.
+        return nextFace()==face ? p : p.relative(nextFace(),.4975);
+    }
+    FlowPath.Peel peel() { return new FlowPath.Peel(nextFace(),queue.size()-1); }
     void acknowledge(BlockPos source,long time) {
         paidAt=time;
         require(next().equals(source),"光束实材与原格不一致");

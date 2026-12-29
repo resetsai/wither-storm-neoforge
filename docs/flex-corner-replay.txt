@@ -1,0 +1,65 @@
+origin 80 660 160
+hud off
+/time set 6500
+cam 0 -396 0 0 -396 1
+wait 66
+/flex storm show 80 660 160 1
+wait 30
+cam 12 -388 1080 -17.5 -412.5 1092.5
+wait 92
+/forceload add 32 1168 111 1279
+wait 300
+/tick freeze
+wait 10
+/forceload add 32 1280 111 1327
+/tick step 210
+wait 290
+lens -17 -407 1133 -28 -412.5 1144
+fov 31
+wait 10
+/flex storm status
+/say FOLD_FLAT
+/fill 50 247 1304 52 247 1304 minecraft:oak_log keep
+/fill 52 247 1305 52 247 1306 minecraft:oak_log keep
+/flex storm lift 1 52 247 1304 2
+/tick step 90
+wait 143
+/execute if block 52 247 1305 minecraft:oak_log if block 52 247 1306 minecraft:oak_log if block 52 247 1304 minecraft:air run say FOLD_KEEP
+/flex storm status
+/tick step 150
+wait 190
+/say FOLD_CONVEX
+/fill 50 247 1304 52 247 1304 minecraft:oak_log keep
+/flex storm lift 1 52 247 1304 2 corner
+/tick step 73
+wait 110
+shot Exposed
+/tick step 6
+wait 22
+shot Paid
+/tick step 10
+wait 22
+shot TwoFaces
+/tick step 12
+wait 34
+shot Parted
+/flex storm status
+/execute if block 52 247 1306 minecraft:air if block 52 247 1305 minecraft:air if block 52 247 1304 minecraft:air run say FOLD_EMPTY
+/tick step 130
+wait 170
+/say FOLD_HIDDEN
+/fill 50 247 1304 52 247 1304 minecraft:oak_log keep
+/fill 52 247 1305 52 247 1306 minecraft:oak_log keep
+/setblock 53 247 1305 minecraft:oak_log keep
+/flex storm lift 1 52 247 1304 2 corner
+/tick step 90
+wait 125
+/execute if block 52 247 1305 minecraft:oak_log if block 53 247 1305 minecraft:oak_log if block 52 247 1304 minecraft:oak_log run say FOLD_WHOLE
+/flex storm status
+/tick unfreeze
+wait 10
+/flex storm stop
+/forceload remove 32 1280 111 1327
+/forceload remove 32 1168 111 1279
+wait 10
+quit

@@ -68,7 +68,45 @@ public final class StormLiftTests {
         } finally { cut.stop(); }
     }
 
+    private void corner(GameTestHelper h) {
+        for (int i=0;i<3;i++) {
+            place(SITE.north(i),Blocks.OAK_LOG);
+            place(SITE.east(i),Blocks.OAK_LOG);
+        }
+        var front=Direction.WEST;
+        var normal=StormLift.secondary(front,new Vec3(-6,0,1.5));
+        h.assertTrue(normal==Direction.SOUTH,"The eye cannot see the back face");
+        var flat=new StormLift(op,stage,SITE,front,2);
+        h.assertTrue(flat.size==3 && flat.resistance==20,"Default warrant escaped its plane");
+        var folded=new StormLift(op,stage,SITE,front,2,normal);
+        h.assertTrue(folded.size==5 && folded.resistance==20 && folded.nextFace()==normal
+                && folded.next().equals(SITE.east(2)),"Expected a connected exterior fold");
+        var source=Vec3.atCenterOf(SITE).add(-6,0,1.5);
+        var aim=folded.paymentPoint().subtract(source);
+        var ray=StormRay.cast(world,source,aim.normalize(),aim.length()+.01);
+        var touch=TendrilTrace.first(world,ray.last(source,aim.normalize()));
+        h.assertTrue(!ray.stopped() && folded.next().equals(ray.block()) && touch!=null && touch.face()==normal
+                && folded.peel().face()==normal && folded.safe(world,op),"Second surface must be the first contact");
+        place(SITE.east(2).south(2),Blocks.BARREL);
+        h.assertTrue(!folded.safe(world,op),"Side machine introduced during peel");
+        place(SITE.east(2).south(2),Blocks.AIR);
+        place(SITE.east().south(),Blocks.OAK_LOG);
+        try {
+            new StormLift(op,stage,SITE,front,2,normal);
+            h.fail("Allowed an inward turn behind a blocker");
+        } catch (IllegalStateException expected) {
+            h.assertTrue(expected.getMessage().contains("第二面"),"Unexpected denial");
+        }
+        place(SITE.east().south(),Blocks.AIR);
+        place(SITE.north(),Blocks.AIR);
+        place(SITE.north(2),Blocks.AIR);
+        place(SITE.east(),Blocks.AIR);
+        place(SITE.east(2),Blocks.AIR);
+        LogUtils.getLogger().info("LIFT_CORNER planar=3 folded=5 face={} machine=stopped concealed=denied",normal);
+    }
+
     private void probe(GameTestHelper h) {
+        corner(h);
         row(Blocks.STONE);
         h.assertTrue(plan().size==3,"Failed to bound a connected row");
         place(SITE.south(),Blocks.STONE);

@@ -115,7 +115,7 @@ final class StormBeam {
         int group=10+head*2;
         var cell=shot.lift==null?shot.block:shot.lift.next();
         boolean central=cell.equals(shot.block);
-        var aim=Vec3.atCenterOf(cell).subtract(source);
+        var aim=(shot.lift==null?Vec3.atCenterOf(cell):shot.lift.paymentPoint()).subtract(source);
         var axis=central?direction:aim.normalize();
         // Keep the paid patch inside a conservative 2.8 degree inner cone.
         // Re-evaluate the exact world and authored first hit for each cell.
@@ -129,7 +129,7 @@ final class StormBeam {
         var sweep=edge.last(source,axis);
         var touch=shot.lift==null?null:TendrilTrace.first(world,sweep);
         if (edge.stopped() || !cell.equals(edge.block()) || shot.lift!=null
-                && (touch==null || touch.face()!=shot.lift.face)) {
+                && (touch==null || touch.face()!=shot.lift.nextFace())) {
             report(shot,"牵引面受遮挡或朝向改变，结束拆取");
             return List.of();
         }
