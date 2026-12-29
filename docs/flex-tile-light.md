@@ -59,6 +59,13 @@ T12 使用 `c1b72d4` 加上文受光路径。对照组另外在主世界铺设 x
 | ![日间光照](media/exact/host-SkinSun.jpg) | ![日间原生地形](media/exact/host-NativeSun.jpg) |
 | ![实心石顶盖下的局部光](media/exact/host-SkinRoofLamp.jpg) | ![原生地形顶盖下的局部光](media/exact/host-NativeRoofLamp.jpg) |
 
+使用原始未缩放的 1280×720 PNG 和 Pillow 可复算中心格读数。按上文复拍，先放左侧投影照片，再放右侧对应的原生对照。图中的 JPEG 用于预览。灯位用 `--lamp east`、`south`、`north` 或 `west` 指定，无灯时省略。命令检查图像格式和取样覆盖量，机位、光影和光源是否相符仍须核对。
+
+```sh
+python3 -B tools/measure_storm_tile.py Tile12SkinSun.png Tile12NativeSun.png
+python3 -B tools/measure_storm_tile.py Tile12SkinEast.png Tile12NativeEast.png --lamp east
+```
+
 ## 真实木桶和自己的投影
 
 [实际放置脚本](flex-native-cell.txt)在第二臂表面放置普通朝上木桶。第一次放置被事件取消，复查为空，手里仍有桶。下一次真实放置成功。贴住原稿的底面不可见，主画面和太阳影图都提交 5 面。原版主世界没有额外创建木桶。
