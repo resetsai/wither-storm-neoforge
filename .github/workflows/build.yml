@@ -12,23 +12,13 @@ on:
         type: boolean
         default: true
 
-# Keep push and pull_request runs separate; only supersede older runs of the same event.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: [self-hosted, linux, x64, grokbot]
+    runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
-    env:
-      GRADLE_USER_HOME: /home/box/actions-runner-gradle
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,53 +30,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
-      # docs/ also contains recorded results that the Python checks validate.
-      # Keep those checks for documentation-only changes and skip only Gradle work.
-      - name: Detect documentation-only changes
-        id: changes
-        shell: bash
-        env:
-          EVENT_BEFORE: ${{ github.event.before }}
-          BASE_REF: ${{ github.base_ref }}
-          EVENT_DELETED: ${{ github.event.deleted }}
-        run: |
-          python3 - <<'PY'
-          import fnmatch
-          import os
-          import subprocess
-
-          def git(*args):
-              return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
-
-          event = os.environ.get("GITHUB_EVENT_NAME")
-          zero = "0" * 40
-          docs_only = False
-          try:
-              base = None
-              if event == "pull_request":
-                  base = git("merge-base", "HEAD", "refs/remotes/origin/" + os.environ["BASE_REF"]).decode().strip()
-              elif event == "push" and os.environ.get("EVENT_DELETED", "").lower() != "true":
-                  before = os.environ.get("EVENT_BEFORE", "")
-                  if before and before != zero:
-                      base = before
-                  elif os.environ.get("GITHUB_REF") != "refs/heads/main":
-                      base = git("merge-base", "HEAD", "refs/remotes/origin/main").decode().strip()
-              if base:
-                  raw = git("diff", "--name-only", "--no-renames", "-z", base, "HEAD")
-                  files = [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p]
-                  docs_only = bool(files) and all(
-                      p.startswith("docs/") or ("/" not in p and fnmatch.fnmatchcase(p, "*.md"))
-                      for p in files
-                  )
-          except (subprocess.CalledProcessError, KeyError):
-              docs_only = False
-
-          value = "true" if docs_only else "false"
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write(f"docs_only={value}\n")
-          print(f"Documentation-only changes: {value}")
-          PY
 
       - name: Check takeover guards and GameTest baseline
         run: |
@@ -121,26 +64,21 @@ jobs:
           python3 -B tools/check_flex_perf.py docs/flex-perf-arm-results.txt --require-controls 3 5 9 --wave --table
 
       - name: Setup JDK 21
-        if: steps.changes.outputs.docs_only != 'true'
         uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        if: steps.changes.outputs.docs_only != 'true'
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build with Gradle
-        if: steps.changes.outputs.docs_only != 'true'
         run: ./gradlew build
 
       - name: Build opt-in flexible prototype
         run: |
-          if [ "${{ steps.changes.outputs.docs_only }}" != 'true' ]; then
-            ./gradlew -Pflex verifySableRelease build
-            python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-*.jar
-          fi
+          ./gradlew -Pflex verifySableRelease build
+          python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-*.jar
           python3 -B tools/check_storm_light.py
           python3 -B tools/check_storm_aim.py
           python3 -B tools/check_shot_uv.py docs/flex-shot-uv-makeup-results.txt --negatives --makeup
@@ -149,7 +87,7 @@ jobs:
           python3 -B tools/check_shot_uv.py docs/flex-shot-iris-results.txt --cover --makeup --negatives
 
       - name: Run dedicated server tests
-        if: steps.changes.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || inputs.game_tests)
+        if: github.event_name != 'workflow_dispatch' || inputs.game_tests
         run: |
           set -o pipefail
           ./gradlew -Pflex -PsableLab runGameTestServer | tee "$RUNNER_TEMP/flex-gt.log"
