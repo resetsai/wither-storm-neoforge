@@ -57,6 +57,14 @@ record CoatSite(BlockPos target, Direction inward, String panel) {
 
     /** Null means the geometry and local protection permit this site. No permission event here. */
     String conflict(VolumeAccess ctx, Set<BlockPos> reserved, Set<BlockPos> grown) {
+        return conflict(ctx,reserved,grown,true);
+    }
+
+    /**
+     * Warehouse intake still flies to this coat cell, but the leftover is not placed on the panel.
+     * {@code requireIntactPanel == false} skips only the 3×3 reserved and original-support checks.
+     */
+    String conflict(VolumeAccess ctx, Set<BlockPos> reserved, Set<BlockPos> grown, boolean requireIntactPanel) {
         var eye = ctx.player().getEyePosition();
         var center = ctx.center(target);
         if (eye.distanceToSqr(center) > 32*32) return "距离超过 32 格";
@@ -68,21 +76,32 @@ record CoatSite(BlockPos target, Direction inward, String panel) {
             var outside = target.above(1-i/3).relative(inward.getAxis() == Direction.Axis.Z
                     ? Direction.EAST : Direction.SOUTH,i%3-1);
             var inside = outside.relative(inward);
-            if (reserved.contains(outside) || reserved.contains(inside)) return "外表面或支撑区域已预留";
+            if (requireIntactPanel && (reserved.contains(outside) || reserved.contains(inside)))
+                return "外表面或支撑区域已预留";
             if (!untouched(ctx,outside,grown) || !untouched(ctx,inside,grown)) return "保护区内有设备、历史附着或未加载格";
             if (!ctx.grid().isEmptyBlock(ctx.address(outside))) return "外层被占用 " + outside.toShortString();
-            if (ctx.grid().getBlockState(ctx.address(inside)) != material(panel.charAt(i)).defaultBlockState())
+            if (requireIntactPanel && ctx.grid().getBlockState(ctx.address(inside)) != material(panel.charAt(i)).defaultBlockState())
                 return "原始支撑已改变 " + inside.toShortString();
         }
 
         var cells = GrowthRules.current(ctx);
-        if (!GrowthRules.attached(ctx,cells,target.relative(inward))) return "缺少连通支撑";
+        var support = target.relative(inward);
+        // Coat placement needs the support cell itself. Intake may fly while that cell is an open wound,
+        // but a rooted neighbour must still prove the panel belongs to the live structure.
+        if (!GrowthRules.attached(ctx,cells,support)
+                && (requireIntactPanel || !storeAttached(ctx,cells,support))) return "缺少连通支撑";
         if (pistonConflict(cells)) return "工作区活塞行程或伸出部件冲突";
         var projected = ctx.rig().projected();
         if (cells != projected.cells) projected = new ProjectedGrid(cells,projected.map);
         if (projected.pick(eye,center) != null || !Aim.clear(ctx.player(),eye,center,true)) return "附着位被遮挡";
         if (!clearOfWorldPistons(ctx,projected.bounds(target))) return "主世界附近有活塞或区块未加载";
         return GrowthRules.clear(ctx,target) ? null : "附着位被占用、不可交互或未加载";
+    }
+
+    private static boolean storeAttached(VolumeAccess ctx, CellGrid cells, BlockPos support) {
+        for (var face : Direction.values())
+            if (GrowthRules.attached(ctx,cells,support.relative(face))) return true;
+        return false;
     }
 
     private static boolean untouched(VolumeAccess ctx, BlockPos p, Set<BlockPos> grown) {

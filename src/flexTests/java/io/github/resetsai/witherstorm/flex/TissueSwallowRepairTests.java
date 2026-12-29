@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -39,9 +40,33 @@ public final class TissueSwallowRepairTests {
     public static void swallowPreferRejected(GameTestHelper h) { exercise(h,499,Mode.REJECT); }
 
     @GameTest(template = "joint",timeoutTicks = 620)
-    public static void swallowDisconnectedStored(GameTestHelper h) { exercise(h,501,Mode.DISCONNECT); }
+    public static void swallowDisconnectedRejected(GameTestHelper h) { exercise(h,501,Mode.DISCONNECT); }
 
-    private enum Mode { PREFER, STORE, NBT, REJECT, DISCONNECT }
+    @GameTest(template = "joint",timeoutTicks = 700)
+    public static void swallowPostArrivalPermission(GameTestHelper h) { exercise(h,502,Mode.AFTER_PERMISSION); }
+
+    @GameTest(template = "joint",timeoutTicks = 700)
+    public static void swallowPostArrivalDisconnect(GameTestHelper h) { exercise(h,503,Mode.AFTER_DISCONNECT); }
+
+    @GameTest(template = "joint")
+    public static void swallowStoredMissingStockRejected(GameTestHelper h) {
+        var tag = new CompoundTag();
+        tag.putString("Stage","STORED");
+        tag.putLongArray("Reserved",new long[0]);
+        tag.putLongArray("Grown",new long[]{new BlockPos(19,1,0).asLong()});
+        var copy = new GrowthLedger((c,l) -> {});
+        try {
+            copy.read(tag);
+            h.fail("STORED save without Stock or StockSpent was accepted");
+        } catch (IllegalStateException expected) {
+            h.assertTrue(expected.getMessage()!=null && expected.getMessage().contains("缺失已吞入物料"),
+                    "Wrong rejection: "+expected.getMessage());
+        }
+        LogUtils.getLogger().info("FLEX_SWALLOW_REPAIR storedMissingStock=rejected grown=unrelated");
+        h.succeed();
+    }
+
+    private enum Mode { PREFER, STORE, NBT, REJECT, DISCONNECT, AFTER_PERMISSION, AFTER_DISCONNECT }
 
     private static void exercise(GameTestHelper h,int index,Mode mode) {
         new StormIntakeTests.Test(h,index) {
@@ -129,6 +154,8 @@ public final class TissueSwallowRepairTests {
                     case NBT -> nbt(ctx);
                     case REJECT -> reject(ctx);
                     case DISCONNECT -> disconnect(ctx);
+                    case AFTER_PERMISSION -> afterArrival(ctx,false);
+                    case AFTER_DISCONNECT -> afterArrival(ctx,true);
                 };
             }
 
@@ -336,11 +363,99 @@ public final class TissueSwallowRepairTests {
                         ledger.refund(ctx);
                         persist();
                         refresh();
+                        h.assertTrue(world.getBlockState(source).is(Blocks.GRANITE) && ledger.stock().size()==5
+                                && !ledger.save().getString("Stage").equals("HELD"),
+                                "Refund did not restore granite or left HELD");
                         LogUtils.getLogger().info(
-                                "FLEX_SWALLOW_REPAIR glass=blocked reserved=blocked playerFill=blocked placeVeto=rollback nativeAir=blocked permission=held stock=5");
+                                "FLEX_SWALLOW_REPAIR glass=blocked reserved=blocked playerFill=blocked placeVeto=rollback nativeAir=blocked permission=held stock=5 refund=granite");
                         return true;
                     }
                     default -> h.fail("Unexpected reject step");
+                }
+                return false;
+            }
+
+            boolean afterArrival(VolumeAccess ctx,boolean dropLink) {
+                switch (age++) {
+                    case 0 -> {
+                        h.assertTrue(ledger.tissue.damaged(SITE) && grid.isEmptyBlock(target)
+                                && ledger.front(rig,SITE).reason()==WoundFront.Reason.READY,
+                                "Post-arrival wound was not ready");
+                        grid.setBlockAndUpdate(target,Blocks.GLASS.defaultBlockState());
+                        ledger.protect(SITE);
+                        persist();
+                    }
+                    case 1 -> {
+                        refresh();
+                        h.assertTrue(ledger.front(rig,SITE).reason()==WoundFront.Reason.GLASS,
+                                "Glass wound was not lined before first swallow");
+                        startSwallow(ctx);
+                    }
+                    case 2 -> {
+                        h.assertTrue(grid.getBlockState(target).is(Blocks.GLASS) && ledger.stock().size()==1
+                                && world.isEmptyBlock(source),"First swallow did not stay in stock");
+                        grid.removeBlock(target,false);
+                        ledger.protect(SITE);
+                        persist();
+                    }
+                    case 3 -> {
+                        refresh();
+                        h.assertTrue(ledger.front(rig,SITE).reason()==WoundFront.Reason.READY
+                                && grid.isEmptyBlock(target),"Wound did not reopen after stock arrival");
+                        if (dropLink) disconnected = true;
+                        else admin = false;
+                        intake.tick(rig,world,grid);
+                        h.assertTrue(ledger.stock().size()==1 && grid.isEmptyBlock(target)
+                                && ledger.tissue.damaged(SITE) && displays().isEmpty()
+                                && world.isEmptyBlock(source),
+                                "Post-arrival permission loss spent stock or duplicated material");
+                        admin = true;
+                        disconnected = false;
+                        grid.setBlockAndUpdate(target,Blocks.GLASS.defaultBlockState());
+                        ledger.protect(SITE);
+                        persist();
+                    }
+                    case 4 -> {
+                        refresh();
+                        restockSource();
+                        world.setBlockAndUpdate(source.above(),Blocks.GRANITE.defaultBlockState());
+                        look();
+                        intake.start(ctx,source,source.above(),true);
+                        flying = true;
+                    }
+                    case 5 -> {
+                        // First cell of the two-block column has arrived; stop before the second debit.
+                        h.assertTrue(ledger.stock().size()==2 && grid.getBlockState(target).is(Blocks.GLASS)
+                                && (world.isEmptyBlock(source) ^ world.isEmptyBlock(source.above())),
+                                "Multi-swallow did not store the first leftover");
+                        if (dropLink) disconnected = true;
+                        else admin = false;
+                        intake.tick(rig,world,grid);
+                        persist();
+                        refresh();
+                        int remaining = (world.getBlockState(source).is(Blocks.GRANITE) ? 1 : 0)
+                                + (world.getBlockState(source.above()).is(Blocks.GRANITE) ? 1 : 0);
+                        h.assertTrue(ledger.stock().size()==2 && remaining==1
+                                && grid.getBlockState(target).is(Blocks.GLASS) && displays().isEmpty(),
+                                "Mid-swallow permission loss stored twice or duplicated material");
+                        grid.removeBlock(target,false);
+                        ledger.protect(SITE);
+                        persist();
+                    }
+                    case 6 -> {
+                        refresh();
+                        h.assertTrue(ledger.stock().size()==2 && grid.isEmptyBlock(target)
+                                && ledger.tissue.damaged(SITE)
+                                && ledger.front(rig,SITE).reason()==WoundFront.Reason.READY,
+                                "Wound closed or stock changed after mid-swallow loss");
+                        admin = true;
+                        disconnected = false;
+                        LogUtils.getLogger().info(dropLink
+                                ? "FLEX_SWALLOW_REPAIR postArrival=disconnect stock=2 wound=open remaining=1"
+                                : "FLEX_SWALLOW_REPAIR postArrival=permission stock=2 wound=open remaining=1");
+                        return true;
+                    }
+                    default -> h.fail("Unexpected post-arrival step");
                 }
                 return false;
             }

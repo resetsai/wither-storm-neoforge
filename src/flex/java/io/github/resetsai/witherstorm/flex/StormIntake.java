@@ -190,7 +190,7 @@ final class StormIntake {
 
     /** Same authorized operator, after this arrival is already in the warehouse. */
     private void preferRepair(VolumeAccess ctx) {
-        if (!ctx.live() || !ctx.player().hasPermissions(2)) return;
+        if (!ctx.live() || !ctx.player().hasPermissions(2) || !ctx.player().isCreative()) return;
         ledger.healFromStock(ctx);
     }
 
