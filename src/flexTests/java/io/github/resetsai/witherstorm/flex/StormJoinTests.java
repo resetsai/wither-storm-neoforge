@@ -58,32 +58,42 @@ public final class StormJoinTests {
 
     @GameTest(template="joint",timeoutTicks=300)
     public static void firstPacketAfterSwitch(GameTestHelper h) {
+        var a=new BlockPos(-949,-334,240);
+        crossing(h,2447,2389,a,a.north(4),
+                new Vec3(34.98473940386177,156.88424194163323,338.43405591015124),
+                new Vec3(.2714790471032913,.2512261033893992,1.203858604500681));
+        crossing(h,2474,2390,a,a.east(4),
+                new Vec3(44.74972478111155,172.56494006029834,366.5286843015709),
+                new Vec3(1.2205901082830906,2.27460764910424,2.3650879820123123));
+        h.succeed();
+    }
+
+    // The packet begins on the verified outgoing pose at (endpoint - 2).
+    // Test both arrival at age 3 and the very same step one tick late.
+    private static void crossing(GameTestHelper h,int endpoint,int opened,BlockPos a,BlockPos b,
+                                 Vec3 body,Vec3 delta) {
         var rig=StormAssets.load().join();
         var edits=new StormEdits(rig.design().volume());
-        var a=new BlockPos(-949,-334,240);
-        var b=a.north(4);
         var old=read(edits,a);
         var next=read(edits,b);
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"PatchOwner"));
-        var shift=h.absolutePos(new BlockPos(8,7,10)).subtract(new BlockPos(34,156,338));
+        var shift=h.absolutePos(new BlockPos(8,7,10)).subtract(BlockPos.containing(body));
         var origin=new BlockPos(1000,480,160).offset(shift);
-        var at=new Vec3(34.98473940386177,156.88424194163323,338.43405591015124)
-                .add(Vec3.atLowerCornerOf(shift));
+        var at=body.add(Vec3.atLowerCornerOf(shift));
         var box=AABB.ofSize(at.add(0,.9f,0),.6f,1.8f,.6f);
-        var delta=new Vec3(.2714790471032913,.2512261033893992,1.203858604500681);
         var outgoing=new StormFloor.History(h.getLevel());
         var incoming=new StormFloor.History(h.getLevel());
         StormFloor.Endpoint crossing=null;
-        for (int t=2445;t<=2448;t++) {
+        for (int t=endpoint-2;t<=endpoint+1;t++) {
             var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
-            outgoing.accept(new StormSupport(id,t,2389,origin,frame,old));
-            if (t>=2447) incoming.accept(new StormSupport(id,t,2447,origin,frame,next));
-            if (t==2447) crossing=new StormFloor.Endpoint(outgoing.source,incoming.source,box);
+            outgoing.accept(new StormSupport(id,t,opened,origin,frame,old));
+            if (t>=endpoint) incoming.accept(new StormSupport(id,t,endpoint,origin,frame,next));
+            if (t==endpoint) crossing=new StormFloor.Endpoint(outgoing.source,incoming.source,box);
         }
         var current=incoming.source;
         h.assertTrue(!incoming.matches(p,box,delta),"Guessed old pose from new chart");
-        h.assertTrue(crossing.matches(outgoing,p,box,delta,current,outgoing.source),"Lost real t2445-47 crossing");
+        h.assertTrue(crossing.matches(outgoing,p,box,delta,current,outgoing.source),"Lost real crossing at "+endpoint);
         for (var bad:java.util.List.of(delta.add(0,.01,0),delta.add(0,-.01,0),delta.add(1,0,0),
                 new Vec3(0,0,0),new Vec3(0,-3,0)))
             h.assertTrue(!crossing.matches(outgoing,p,box,bad,current,outgoing.source),"Accepted unproven transfer");
@@ -94,15 +104,15 @@ public final class StormJoinTests {
         p.getAbilities().flying=true;
         h.assertTrue(!crossing.matches(outgoing,p,box,delta,current,outgoing.source),"Applied while flying");
         p.getAbilities().flying=false;
-        var replaced=new StormSupport(id,2448,2448,origin,current.frame(),next);
+        var replaced=new StormSupport(id,endpoint+1,endpoint+1,origin,current.frame(),next);
         h.assertTrue(!crossing.matches(outgoing,p,box,delta,replaced,outgoing.source),"New revision used old pairing");
-        var later=rig.frame(StormScore.sample(2449,StormScore.idle()));
-        outgoing.accept(new StormSupport(id,2449,2389,origin,later,old));
-        incoming.accept(new StormSupport(id,2449,2447,origin,later,next));
+        var later=rig.frame(StormScore.sample(endpoint+2,StormScore.idle()));
+        outgoing.accept(new StormSupport(id,endpoint+2,opened,origin,later,old));
+        incoming.accept(new StormSupport(id,endpoint+2,endpoint,origin,later,next));
         h.assertTrue(!crossing.matches(outgoing,p,box,delta,incoming.source,outgoing.source),
-                "Extended history beyond t2445");
-        LogUtils.getLogger().info("PATCH_OWNER start=2445 endpoint=2447 accepted=2448 stale2449=refused delta={}",delta);
-        h.succeed();
+                "Extended history beyond three ticks");
+        LogUtils.getLogger().info("PATCH_OWNER start={} endpoint={} accepted={} stale{}=refused delta={}",
+                endpoint-2,endpoint,endpoint+1,endpoint+2,delta);
     }
 
     @GameTest(template="joint",timeoutTicks=300)

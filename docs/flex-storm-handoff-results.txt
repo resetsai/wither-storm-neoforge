@@ -107,3 +107,38 @@ STORM_LEASE t=2463 cols=0 users=0 tickets=[]
 PATCH_VISIT sameTick=true changed=refused jump=refused expired=refused
 ========= 31 GAME TESTS COMPLETE IN 8.266 s ======================
 All 31 required tests passed :)
+
+第六档。使用初版脚本，同刻入队后有一次校正。
+STORM_PATCH_OPEN t=2391 group=2 site=-949, -334, 241 loaded=4 active=1 witness=false queuedFoot=false
+STORM_PATCH_OPEN t=2396 group=2 site=-949, -334, 245 loaded=4 active=2 witness=true queuedFoot=true
+STORM_FOOT_TRANSFER side=client tick=2396 from=-949, -334, 241 to=-949, -334, 245 token=3
+FOOT_CLOCK local=2412 request=-1 latest=-1 ground=false ms=1798514918194
+STORM_PATCH_OPEN t=2424 group=2 site=-953, -334, 241 loaded=2 active=3 witness=true queuedFoot=false
+STORM_FOOT_TRANSFER side=server tick=2424 from=-949, -334, 241 to=-953, -334, 241 token=252
+STORM_PATCH_OPEN t=2442 group=2 site=-951, -334, 235 loaded=4 active=4 witness=true queuedFoot=true
+FLEX_CORRECT v=2446 start=(33.511725146889816, 157.9643546258518, 333.4069760077976) requested=(0.14935440642083364, -0.050520161378244666, 0.0010255345672476324)
+STORM_LEASE t=2461 cols=0 users=0 tickets=[]
+[showcase] 47 trace off
+103 个物品取样均为 5 件。
+
+第七档。上升段脚本。服务端响应先于停止采样，但起点落后四刻。
+STORM_PATCH_OPEN t=2390 group=2 site=-949, -334, 240 loaded=4 active=1 witness=false queuedFoot=false
+FOOT_BEGIN t=2422 pose=2422 mark=-949, -334, 245 pos=(33.16818429151584, 162.92451401729662, 337.42969111234447) depth=2390 item=(31.023706668907096, 162.8144805022314, 336.7971872098359)
+FOOT_PLANE time=2473 at=2472 token=3 revision=2390 grounded=true error=0.0 local=(-944.2794555554095, -333.0, 240.0079552539061)
+FOOT actor=server age=52 pose=2473 pos=(44.74972478111155, 172.56494006029834, 366.5286843015709) ground=true speedY=-0.0784000015258789 mark=(39.5483258297877, 174.44452878390794, 372.01500635249465) count=0 face=-945, -334, 240@2472
+STORM_PATCH_OPEN t=2474 group=2 site=-945, -334, 240 loaded=4 active=2 witness=true queuedFoot=true
+STORM_FOOT_TRANSFER side=client tick=2474 from=-949, -334, 240 to=-945, -334, 240 token=3
+FOOT actor=client age=51 pose=2474 pos=(45.97031488939464, 174.83954770940258, 368.8937722835832) ground=true speedY=-0.0784000015258789 mark=(40.08147519277435, 175.64208178841358, 373.2214393998797) count=0 face=-
+STORM_CROSS_CHECK from=2474 now=2476 sameBox=true verified=false shift=(1.2205901082830906, 2.27460764910424, 2.3650879820123123)
+FLEX_CORRECT v=2476 start=(44.74972478111155, 173.46494003645648, 366.5286843015709) requested=(1.2205901082830906, 2.27460764910424, 2.3650879820123123)
+FLEX_CORRECT v=2477 start=(44.74972478111155, 173.46494003645648, 366.5286843015709) requested=(0.0, 0.0, 0.0)
+STORM_LEASE t=2484 cols=0 users=0 tickets=[]
+[showcase] 49 forward off
+[showcase] 51 trace off
+101 个物品取样均为 5 件。
+
+精确到包时刻对照。两条位移的起点到到包由 3 刻到 4 刻。
+PATCH_OWNER start=2445 endpoint=2447 accepted=2448 stale2449=refused delta=(0.2714790471032913, 0.2512261033893992, 1.203858604500681)
+PATCH_OWNER start=2472 endpoint=2474 accepted=2475 stale2476=refused delta=(1.2205901082830906, 2.27460764910424, 2.3650879820123123)
+========= 32 GAME TESTS COMPLETE IN 6.844 s ======================
+All 32 required tests passed :)
