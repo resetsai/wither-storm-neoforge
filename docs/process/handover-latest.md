@@ -17,7 +17,7 @@
 - 第二场：连根伤口已补上；失败是对空气伤口调用 `rooted`
 - 第三场及提交前全量柔性 GameTest：`All 360 required tests passed`。未改修补实现
 - 更新 `docs/flex-tissue-repair.md`、`docs/flex-connectivity.md`
-- GitHub CI：PR 场次 [52531626421](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52531626421) 得到 `All 360 required tests passed`；push 场次 [52531602932](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52531602932) 失败 `opentunnel`（`Occupied tunnel`）和 `survivalremainder`（`等待工作区区块更新超时`）。同场次断开修补标记都出现。本次不改这两处测试
+- GitHub CI：`7e5fd70` 的 PR 场次 [52531626421](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52531626421) 得到 `All 360 required tests passed`；同提交 push 场次 [52531602932](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52531602932) 失败 `opentunnel`（`Occupied tunnel`）和 `survivalremainder`（`等待工作区区块更新超时`）。同场次断开修补标记都出现。`49339dd` 的 push [52533705462](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52533705462) 与 PR [52533717643](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52533717643) 都得到 `All 360 required tests passed`。本次不改这两处测试
 
 ## 验证
 
