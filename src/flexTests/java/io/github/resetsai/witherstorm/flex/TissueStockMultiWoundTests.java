@@ -20,13 +20,13 @@ public final class TissueStockMultiWoundTests {
     private static final BlockPos NATIVE_AIR = new BlockPos(19,1,0);
 
     @GameTest(template = "joint",timeoutTicks = 500)
-    public static void stockTwoWoundsRepaired(GameTestHelper h) { exercise(h,482,Mode.SUCCESS); }
+    public static void stockTwoWoundsRepaired(GameTestHelper h) { exercise(h,485,Mode.SUCCESS); }
 
     @GameTest(template = "joint",timeoutTicks = 500)
-    public static void stockChainedLayerWaitsSnapshot(GameTestHelper h) { exercise(h,483,Mode.CHAIN); }
+    public static void stockChainedLayerWaitsSnapshot(GameTestHelper h) { exercise(h,486,Mode.CHAIN); }
 
     @GameTest(template = "joint",timeoutTicks = 500)
-    public static void stockMultiWoundRejected(GameTestHelper h) { exercise(h,484,Mode.REJECT); }
+    public static void stockMultiWoundRejected(GameTestHelper h) { exercise(h,487,Mode.REJECT); }
 
     private enum Mode { SUCCESS, CHAIN, REJECT }
 
@@ -35,6 +35,7 @@ public final class TissueStockMultiWoundTests {
             final BlockPos firstAt = origin.offset(FIRST);
             final BlockPos secondLocal = mode==Mode.CHAIN ? LAYER : SECOND;
             final BlockPos secondAt = origin.offset(secondLocal);
+            BlockPos chosen, other;
             int age;
 
             @Override boolean step(VolumeAccess ctx,int frame) {
@@ -57,11 +58,12 @@ public final class TissueStockMultiWoundTests {
                         h.assertTrue(ledger.front(rig,LAYER).reason()!=WoundFront.Reason.READY
                                 && ledger.front(rig,LAYER).source().isEmpty(),
                                 "Second layer had a repair source before the first fill");
+                        ledger.stock().add(Blocks.CALCITE.defaultBlockState(),2);
                     } else {
                         h.assertTrue(ready(SECOND),"Second independent wound was not ready");
+                        ledger.stock().add(Blocks.CALCITE.defaultBlockState(),1);
                     }
-                    ledger.stock().add(Blocks.CALCITE.defaultBlockState(),2);
-                    h.assertTrue(ledger.stock().size()==2,"Missing leftovers");
+                    h.assertTrue(ledger.stock().size()==(mode==Mode.CHAIN ? 2 : 1),"Missing leftovers");
                     return false;
                 }
                 return mode==Mode.CHAIN ? chain(ctx) : success(ctx);
@@ -70,22 +72,26 @@ public final class TissueStockMultiWoundTests {
             private boolean success(VolumeAccess ctx) {
                 switch (age++) {
                     case 0 -> {
-                        var chosen = nearer(ctx);
-                        var other = chosen.equals(FIRST) ? SECOND : FIRST;
-                        h.assertTrue(healOne(ctx,chosen,other,1),"First leftover did not fill exactly one wound");
+                        chosen = nearer(ctx);
+                        other = chosen.equals(FIRST) ? SECOND : FIRST;
+                        h.assertTrue(chosen.equals(FIRST),"Nearest wound was not the first site");
+                        h.assertTrue(healOne(ctx,chosen,other,0),"First leftover did not fill exactly one wound");
                         h.assertTrue(!ledger.healFromStock(ctx) && grid.isEmptyBlock(origin.offset(other))
-                                && ledger.stock().size()==1 && ledger.tissue.damaged(other),
+                                && ledger.stock().size()==0 && ledger.tissue.damaged(other),
                                 "Same-tick second leftover filled before a new snapshot");
                         rig.growth.read(ledger.save(),rig);
                     }
                     case 1 -> {
-                        h.assertTrue(filled(FIRST)+filled(SECOND)==1 && (ready(FIRST) || ready(SECOND)),
+                        h.assertTrue(snapshotFilled(chosen) && ready(other)
+                                && rig.projected().cells.surface().getBlockState(chosen).is(ShellBlocks.STORM.get())
+                                && ledger.stock().size()==0 && !ledger.healFromStock(ctx)
+                                && grid.isEmptyBlock(origin.offset(other)) && ledger.tissue.damaged(other),
                                 "First fill missing from the next snapshot");
+                        ledger.stock().add(Blocks.CALCITE.defaultBlockState(),1);
+                        h.assertTrue(ledger.stock().size()==1,"Missing second leftover");
                     }
                     case 2 -> {
-                        var remain = grid.isEmptyBlock(firstAt) ? FIRST : SECOND;
-                        var kept = remain.equals(FIRST) ? SECOND : FIRST;
-                        h.assertTrue(healOne(ctx,remain,kept,0),"Second leftover did not fill the remaining wound");
+                        h.assertTrue(healOne(ctx,other,chosen,0),"Second leftover did not fill the remaining wound");
                         h.assertTrue(!ledger.healFromStock(ctx) && ledger.stock().size()==0,
                                 "Same leftover succeeded twice");
                         rig.growth.read(ledger.save(),rig);
@@ -95,7 +101,8 @@ public final class TissueStockMultiWoundTests {
                                 && rig.growth.stock().size()==0,"Repair missing after refresh");
                         reloadHolds(ctx);
                         LogUtils.getLogger().info(
-                                "FLEX_STOCK_MULTI first=19,1,1 second=26,1,1 leftover=2 consumed=2 stock=0 assimilated=2 shell=storm_block sameTick=blocked replay=0 reload=ok");
+                                "FLEX_STOCK_MULTI first={} second={} leftover=2 consumed=2 stock=0 assimilated=2 shell=storm_block sameTick=blocked oneStock=blocked replay=0 reload=ok",
+                                chosen.toShortString(),other.toShortString());
                         return true;
                     }
                 }
@@ -161,8 +168,9 @@ public final class TissueStockMultiWoundTests {
                 }
                 switch (age++) {
                     case 0 -> {
-                        var chosen = nearer(ctx);
-                        var other = chosen.equals(FIRST) ? SECOND : FIRST;
+                        chosen = nearer(ctx);
+                        other = chosen.equals(FIRST) ? SECOND : FIRST;
+                        h.assertTrue(chosen.equals(FIRST),"Nearest wound was not the first site");
                         h.assertTrue(healOne(ctx,chosen,other,1),"First leftover did not fill exactly one wound");
                         h.assertTrue(filledCount()==1 && !ledger.healFromStock(ctx) && filledCount()==1
                                 && ledger.stock().size()==1,"One call or same-tick retry filled two wounds");
@@ -191,7 +199,7 @@ public final class TissueStockMultiWoundTests {
                     case 4 -> {
                         var filled = occupiedWound();
                         h.assertTrue(filled!=null && ledger.front(rig,filled).reason()==WoundFront.Reason.OCCUPIED
-                                && !ledger.tissue.assimilated(filled)
+                                && !ledger.tissue.assimilated(filled) && !rig.growth.tissue.assimilated(filled)
                                 && !ledger.healFromStock(ctx) && grid.getBlockState(origin.offset(filled)).is(Blocks.STONE)
                                 && ledger.stock().size()==1 && filledCount()==1,"Player fill consumed leftover");
                         grid.removeBlock(origin.offset(filled),false);
@@ -214,9 +222,18 @@ public final class TissueStockMultiWoundTests {
                         var open = openWound();
                         h.assertTrue(open!=null && ledger.front(rig,open).reason()==WoundFront.Reason.PROTECTED
                                 && !ledger.healFromStock(ctx) && grid.isEmptyBlock(origin.offset(open))
-                                && ledger.stock().size()==1 && filledCount()==1,"Reserved cell consumed leftover");
+                                && ledger.stock().size()==1 && filledCount()==1
+                                && snapshotFilled(chosen) && ledger.tissue.assimilated(chosen)
+                                && stages.size()==1,"Reserved cell consumed leftover");
+                        var copy = new GrowthLedger((c,l) -> {});
+                        copy.read(ledger.save(),rig);
+                        h.assertTrue(copy.stock().size()==1 && copy.tissue.assimilated(chosen)
+                                && copy.tissue.damaged(open) && !copy.healFromStock(ctx)
+                                && grid.isEmptyBlock(origin.offset(open)) && ledger.stock().size()==1,
+                                "Reload copied leftover or lost the remaining wound");
                         LogUtils.getLogger().info(
-                                "FLEX_STOCK_MULTI empty=blocked nativeAir=blocked oneCall=one sameTick=blocked glass=blocked reserved=blocked playerFill=blocked placeVeto=rollback stock=1 worldFilled=1");
+                                "FLEX_STOCK_MULTI empty=blocked nativeAir=blocked oneCall=one sameTick=blocked glass=blocked reserved=blocked playerFill=blocked placeVeto=rollback stock=1 worldFilled=1 reload=ok chosen={}",
+                                chosen.toShortString());
                         return true;
                     }
                     default -> h.fail("Unexpected reject step");
