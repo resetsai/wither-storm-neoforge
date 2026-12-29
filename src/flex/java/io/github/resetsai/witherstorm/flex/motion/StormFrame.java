@@ -48,16 +48,14 @@ public final class StormFrame {
         var hinge=q.transform(new Vector3d(h.hinge()).sub(h.pivot())).add(h.pivot());
         double gape=Math.clamp(attitude.gape(),0,1);
         // Only the middle mandible was built open. Its teeth travel up and back on closure.
-        double angle=h.open()? -30.85*(1-gape):32.5*gape;
+        double angle=h.open()? -CentralJaw.DEGREES*(1-Math.max(.012,gape)):32.5*gape;
         var jaw=new Quaterniond(q).mul(h.basis()).rotateX(Math.toRadians(angle)).mul(inv).normalize();
-        var retraction=h.open()? -10*(1-gape):0;
-        var shift=new Vector3d(hinge).fma(retraction,q.transform(new Vector3d(h.forward())));
         var table=new Knot[4];
         knots[h.group()]=knots[h.group()+1]=table;
         table[0]=new Knot(h.pivot(),h.pivot(),new Quaterniond());
         table[1]=new Knot(h.pivot(),h.pivot(),q);
         table[2]=new Knot(h.hinge(),hinge,q);
-        table[3]=new Knot(h.hinge(),shift,jaw);
+        table[3]=new Knot(h.hinge(),hinge,jaw);
     }
 
     private void arm(ArmPath a,Control control) {

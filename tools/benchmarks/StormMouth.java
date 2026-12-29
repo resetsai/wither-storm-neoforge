@@ -181,7 +181,7 @@ final class StormMouth implements VolumeSurface.Sink {
             System.out.printf(Locale.ROOT,"CORNERS owner=%d faces=%d wrong=%d teeth=%d maxRigidGap=%.6f pathError=%.6f%n",
                     i+10,quads[i],wrong[i],dental[i],rigidGap[i],pathGap[i]);
             ok&=wrong[i]==0 && dental[i]>0 && pathGap[i]<.001;
-            if (i<2 || i>=4) ok&=rigidGap[i]<.001;
+            ok&=rigidGap[i]<.001;
         }
         for (int j=0;j<3;j++) ok&=jaws.get(j).sweep(rig,j)<2;
         return ok;

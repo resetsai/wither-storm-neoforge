@@ -59,10 +59,10 @@ public final class StormRig {
             var basis=new Quaterniond().rotationYXZ(Math.toRadians(r.get(0)),Math.toRadians(r.get(1)),Math.toRadians(r.get(2)));
             var forward=basis.transform(new Vector3d(0,0,1));
             var pivot=new Vector3d(origin).fma(-182,forward);
-            // The dark side socket ends behind the last tooth. Move its
-            // hinge into that socket without altering any authored cell.
-            double z=h.open() ? h.hinge() : -167.25;
-            var hinge=basis.transform(new Vector3d(0,h.open()?-72:-71.70,z)).add(origin);
+            // Both types of mandible rotate about a single transverse
+            // axis fitted to the original tooth rows and their sockets.
+            double z=h.open() ? CentralJaw.Z : -167.25;
+            var hinge=basis.transform(new Vector3d(0,h.open()?CentralJaw.Y:-71.70,z)).add(origin);
             int index=(h.index()-10)/2;
             // The shorter eastern socket can start 6.5 cells earlier
             // and still clears the last body interface at local z = -242.73.
@@ -139,13 +139,13 @@ public final class StormRig {
         if (f>=10 && f<=14) {
             var h=head((f-10)/2);
             double depth=h.depth(x,y,z);
-            double cheek=h.open ? -162 : JAW_ROOT;
+            double cheek=h.open ? CentralJaw.ROOT : JAW_ROOT;
             if (group!=f && depth>cheek) {
-                // Side tooth rows must follow a single hinge. The authored
-                // centre is already open and has a sloping rear connection.
                 double height=h.height(x,y,z);
                 if (!h.open) return new Skin(f,2,jawMix(depth,height));
-                return new Skin(f,2,turn((depth-cheek-.20*(height+126))/132,.10));
+                double w=design.centralJaw.mix(depth,height);
+                // The socket shares canonical head addresses on both sides.
+                if (w>0) return new Skin(f,2,w);
             }
             return new Skin(f,0,turn((depth-h.rootDepth)/(cheek-h.rootDepth),h.cheekRamp()));
         }

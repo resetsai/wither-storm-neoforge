@@ -251,7 +251,49 @@ public final class StormSpatialAudit {
         });
     }
 
+    // The middle attachment need not be monotone in depth or height.
+    // Probe every lattice extremum and the intervening half-cell samples.
+    private void centralBounds() {
+        var random=new Random(133512L);
+        var h=rig.head(1);
+        var pose=rig.frame(StormScore.sample(65,new StormScore.Cue(StormScore.Beat.BITE,0,1,-11,8,-1,4123)));
+        var field=rig.design().centralJaw;
+        var bounds=new StormSpatialBounds(pose);
+        var range=new double[2];
+        int samples=0,interior=0;
+        var v=new Vector3d();
+        for (int n=0;n<512;n++) {
+            int y0=random.nextInt(-224,-54), z0=random.nextInt(-196,-88);
+            int y1=y0+random.nextInt(1,34), z1=z0+random.nextInt(1,34);
+            int x=(int)h.eye().x(),y=(int)h.eye().y(),z=(int)h.eye().z();
+            bounds.set(13,new Bounds(x-1,y+y0,z+z0,x+1,y+y1,z+z1));
+            field.range(z0,z1,y0,y1,range);
+            double lo=1,hi=0;
+            for (int r:new int[]{y0,y1}) for (int k:new int[]{z0,z1}) {
+                double w=field.mix(k,r);
+                lo=Math.min(lo,w);
+                hi=Math.max(hi,w);
+            }
+            boolean missed=false;
+            for (double r=y0;r<=y1;r+=.5) for (double k=z0;k<=z1;k+=.5) {
+                double w=field.mix(k,r);
+                if (w<lo-1.e-10 || w>hi+1.e-10) missed=true;
+                require(w>=range[0]-1.e-10 && w<=range[1]+1.e-10,"Missed central skin extremum");
+                v.set(x+(samples%2==0?1:-1),y+r,z+k);
+                pose.deform(rig.bind(13,v.x,v.y,v.z),v);
+                for (int i=0;i<3;i++)
+                    require(v.get(i)>=bounds.min.get(i)-1.e-8 && v.get(i)<=bounds.max.get(i)+1.e-8,
+                            "Jaw outside spatial envelope");
+                samples++;
+            }
+            if (missed) interior++;
+        }
+        require(interior>0,"No interior extrema covered");
+        System.out.printf("SPATIAL_JAW tiles=512 interior=%d samples=%d%n",interior,samples);
+    }
+
     private void run(boolean quick) {
+        centralBounds();
         boundaries();
         molar(11,-344,-307,762);
         molar(15,358,-358,779);

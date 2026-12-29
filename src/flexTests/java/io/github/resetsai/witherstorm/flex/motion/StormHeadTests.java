@@ -84,7 +84,7 @@ public final class StormHeadTests {
                         }
                         seam++;
                     }
-                    if (d>=h.rootDepth() && d<=(h.open()?-162:StormRig.JAW_ROOT)) {
+                    if (d>=h.rootDepth() && d<=(h.open()?CentralJaw.ROOT:StormRig.JAW_ROOT)) {
                         inv.transform(local.set(X,Y,Z).sub(h.eye()));
                         radius=Math.max(radius,Math.hypot(local.x,local.y));
                     }
@@ -125,7 +125,7 @@ public final class StormHeadTests {
                     double n=Math.toRadians(StormHeads.jointLimit(index));
                     maxAngle=2*Math.acos(1-n*n/8-n*n*n/(24*Math.sqrt(3)));
                 }
-                double width=(h.open()?-162:StormRig.JAW_ROOT)-h.rootDepth();
+                double width=(h.open()?CentralJaw.ROOT:StormRig.JAW_ROOT)-h.rootDepth();
                 double bound=1-radius*4*Math.tan(maxAngle/4)/((1-h.cheekRamp())*width);
                 require(bound>.2,"inadequate neck Jacobian margin");
                 System.out.printf("BOUND g=%d width=%.0f detLower=%.4f%n",group,width,bound);

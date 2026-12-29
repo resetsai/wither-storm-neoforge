@@ -22,6 +22,7 @@ public final class StormDesign {
     public record Head(int index,String id,boolean open,double neck,double hinge) {}
     public record Pigment(int rgb,double emission) {}
     private record Binding(String manifest,List<Arm> arms,List<Head> heads,List<Pigment> palette) {}
+    final CentralJaw centralJaw;
     private final StormVolume volume;
     private final List<Arm> arms;
     private final List<Head> heads;
@@ -29,6 +30,9 @@ public final class StormDesign {
 
     private StormDesign(StormVolume volume,Binding binding) throws IOException {
         this.volume=volume;
+        try (var stream=resource("/data/witherstorm/rig/storm-v1-jaw.json")) {
+            centralJaw=CentralJaw.read(stream,binding.manifest());
+        }
         arms=List.copyOf(binding.arms());
         heads=List.copyOf(binding.heads());
         palette=List.copyOf(binding.palette());
@@ -46,7 +50,7 @@ public final class StormDesign {
             int index=10+i*2;
             var h=heads.get(i);
             var g=volume.groups().get(index);
-            if (h.index()!=index || !g.id().equals(h.id()) || g.eye()==null || g.rotationYxzDeg().size()!=3
+            if (h.open()!=(index==12) || h.index()!=index || !g.id().equals(h.id()) || g.eye()==null || g.rotationYxzDeg().size()!=3
                     || !g.id().equals(volume.groups().get(index+1).parent()) || !(h.neck()<h.hinge() && h.hinge()<-100))
                 throw new IOException("Head attachment mismatch: "+h.id());
         }

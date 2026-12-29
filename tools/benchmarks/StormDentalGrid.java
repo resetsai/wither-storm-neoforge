@@ -97,7 +97,7 @@ public final class StormDentalGrid {
             }
             skin.put(v,rig.surface(g,c,v.x,v.y,v.z));
         }
-        if (teeth.size()!=14+(g&1) || faces.keySet().stream().anyMatch(k->k>>8!=g))
+        if (teeth.size()!=(g==13 ? 13 : 14+(g&1)) || faces.keySet().stream().anyMatch(k->k>>8!=g))
             throw new AssertionError("Unexpected tooth count or cross-group tooth surface");
         all.log("white="+teeth.size());
         for (int k:faces.keySet()) {
@@ -170,7 +170,7 @@ public final class StormDentalGrid {
         Locale.setDefault(Locale.ROOT);
         var rig=new StormRig(StormDesign.from(Path.of(args[0])));
         boolean rigid=true;
-        for (int g:new int[]{10,11,14,15}) {
+        for (int g:new int[]{10,11,12,13,14,15}) {
             var audit=new StormDentalGrid(rig,g);
             audit.run();
             rigid&=audit.changed==0;

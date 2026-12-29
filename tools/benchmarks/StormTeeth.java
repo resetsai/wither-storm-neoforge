@@ -71,7 +71,7 @@ public final class StormTeeth {
         final Node[] nodes;
         final boolean front;
         Slice[] slices;
-        boolean ready;
+        Quaterniond measuredIn;
         double x,y,z,X,Y,Z;
         final double[] low=new double[4],high=new double[4];
         Tooth(HeadData head,Set<P> points,int group) {
@@ -87,7 +87,7 @@ public final class StormTeeth {
             front=depth/points.size()>-33 && (group==head.upper || abs(offset/points.size())<65);
         }
         void refine(Quaterniond axes,Vector3d v) {
-            if (ready) return;
+            if (axes==measuredIn) return;
             if (slices==null) {
                 var map=new HashMap<Integer,Slice>();
                 for (var n:nodes) {
@@ -98,7 +98,7 @@ public final class StormTeeth {
                 slices=map.values().toArray(Slice[]::new);
             }
             for (var part:slices) part.measure(axes,v);
-            ready=true;
+            measuredIn=axes;
         }
 
         double refineGap(Tooth other,Quaterniond axes,Vector3d v) {
@@ -110,7 +110,7 @@ public final class StormTeeth {
         }
 
         void measure(StormFrame frame,Quaterniond axes,Vector3d v) {
-            ready=false;
+            measuredIn=null;
             x=y=z=Double.POSITIVE_INFINITY;
             X=Y=Z=Double.NEGATIVE_INFINITY;
             java.util.Arrays.fill(low,Double.POSITIVE_INFINITY);
@@ -169,10 +169,8 @@ public final class StormTeeth {
             for (var u:high) for (var l:low) exact=min(exact,u.common(l).gap2());
             long blocks=high.stream().mapToLong(Box::volume).sum()+low.stream().mapToLong(Box::volume).sum();
             check(sqrt(exact)==(index==1?5:4),"Rest gap");
-            if (index!=1) {
-                rigidTeeth(upper,high);
-                rigidTeeth(jaw,low);
-            }
+            rigidTeeth(upper,high);
+            rigidTeeth(jaw,low);
             findAffected();
             System.out.printf("DENTAL_REST g=%d blocks=%d teeth=%d+%d gap=%.1f sharedFaces=%d sharedCorners=%d"
                             +" enamelEdges=%d enamelPoints=%d tipCorners=%d touchingCellPairs=%d affectedCells=%d affectedVertices=%d%n",
@@ -404,12 +402,19 @@ public final class StormTeeth {
             double gape=head==null ? (index==1?1:0) : head.gape();
             var axes=new Quaterniond(frame.orientation(upper,1)).mul(mount.basis()).conjugate();
             var v=new Vector3d();
+            var lowerAxes=new Quaterniond(frame.orientation(upper,3)).mul(mount.basis()).conjugate();
             for (var tooth:a) tooth.measure(frame,axes,v);
             for (var tooth:b) tooth.measure(frame,axes,v);
             double bound=999,same=999,front=999;
             for (var high:a) for (var low:b) {
                 double gap=high.separation(low);
-                if (index==1 && gap<4) gap=max(gap,high.refineGap(low,axes,v));
+                if (index==1 && gap<4) {
+                    // Each set of enclosing slice boxes gives a lower bound
+                    // on separation. A rotated row can project too broadly
+                    // in skull axes alone. Keep both independent bounds.
+                    gap=max(gap,high.refineGap(low,axes,v));
+                    gap=max(gap,high.refineGap(low,lowerAxes,v));
+                }
                 bound=min(bound,gap);
                 if (high.front && low.front) front=min(front,gap);
             }
@@ -459,6 +464,7 @@ public final class StormTeeth {
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
         var rig=new StormRig(StormDesign.from(Path.of(args[0])));
+        StormJawSection.audit(rig);
         for (int i=0;i<3;i++) new HeadData(rig,i).run(args.length>1);
     }
 }

@@ -22,6 +22,7 @@ def main():
              for n in ("StormFrame", "StormRig", "StormDesign", "StormScore", "ArmPath")]
     files += [source / "volume" / f"{n}.java" for n in ("StormVolume", "SvolMetadata", "SvolIndex")]
     files.append(root / "tools/benchmarks/StormTeeth.java")
+    files.append(root / "tools/benchmarks/StormJawSection.java")
     if args.surfaces:
         files += [source / "skin/VolumeSurface.java", root / "tools/benchmarks/StormTeethSurface.java"]
     libraries = [dependency("org.joml", "joml", "1.10.5"), dependency("com.google.code.gson", "gson", "2.10.1")]

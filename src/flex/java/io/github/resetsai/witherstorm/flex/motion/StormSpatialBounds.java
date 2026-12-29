@@ -23,6 +23,7 @@ final class StormSpatialBounds {
     private final Vector3d center=new Vector3d(),half=new Vector3d();
     private final Vector3d p=new Vector3d(),u=new Vector3d(),v=new Vector3d();
     private final Quaterniond q=new Quaterniond();
+    private final double[] jawRange=new double[2];
     private final Matrix3d r=new Matrix3d();
     final Vector3d min=new Vector3d(),max=new Vector3d();
 
@@ -86,7 +87,7 @@ final class StormSpatialBounds {
             double x=(i&1)==0?b.x0():b.x1();
             double y=(i&2)==0?b.y0():b.y1();
             double z=(i&4)==0?b.z0():b.z1();
-            if (lateral) {
+            if (lateral || group==13) {
                 double d=h.depth(x,y,z),height=h.height(x,y,z);
                 d0=Math.min(d0,d); d1=Math.max(d1,d);
                 y0=Math.min(y0,height); y1=Math.max(y1,height);
@@ -100,7 +101,13 @@ final class StormSpatialBounds {
                 jawHi=Math.max(jawHi,s.mix());
             }
         }
-        if (lateral && jawHi>=0) {
+        if (group==13 && d1>CentralJaw.ROOT) {
+            // The dark attachment has interior extrema. A box can have all
+            // eight corners on the skull and still contain a moving point.
+            frame.rig().design().centralJaw.range(d0,d1,y0,y1,jawRange);
+            jawLo=jawRange[0];
+            jawHi=jawRange[1];
+        } else if (lateral && jawHi>=0) {
             jawLo=neckHi>=0?0:Math.min(jawLo,StormRig.jawMix(d0-EPS,y0-EPS));
             jawHi=Math.max(jawHi,StormRig.jawMix(d1+EPS,y1+EPS));
         }
@@ -108,8 +115,6 @@ final class StormSpatialBounds {
             if (jawHi>=0) {
                 jawLo=0;
                 neckHi=1;
-                // The sloped central hinge can reach full weight on a cut edge.
-                if (!lateral) jawHi=1;
             }
             envelope(h.group(),0,h.pivot(),h.pivot(),neckLo,neckHi);
         }

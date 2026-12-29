@@ -1,3 +1,4 @@
+MIDDLE_SECTION poses=57 solid=9177 empty=3076 det=0.79542..1.76452 opposite=0.57764..1.80825 airMin=0.23640 edge=0.64759..1.94138 socketGap=-5.68434e-14
 DENTAL_SOCKET g=10 nearest=9
 DENTAL_RIGID g=10 corners=313096 halo=true
 DENTAL_RIGID g=11 corners=202368 halo=true
@@ -9,14 +10,16 @@ DENTAL_POSE g=10 pose=bite gape=0.500 interBound=8.232797 frontBound=45.231814 s
 DENTAL_POSE g=10 pose=bite gape=0.750 interBound=9.927145 frontBound=65.389434 sameBound=8.543060 split=6.704151
 DENTAL_POSE g=10 pose=bite gape=1.000 interBound=11.813671 frontBound=85.142408 sameBound=8.543060 split=8.886373
 DENTAL_SUM g=10 frames=315 interBound=3.778256 sameBound=8.543060 minSplitPerGape=8.886373 touchingPairMargin=0.445033 ratio=0.911527..1.689912
+DENTAL_RIGID g=12 corners=690816 halo=true
+DENTAL_RIGID g=13 corners=855648 halo=true
 DENTAL_REST g=12 blocks=193308 teeth=14+13 gap=5.0 sharedFaces=11992 sharedCorners=12250 enamelEdges=0 enamelPoints=0 tipCorners=0 touchingCellPairs=0 affectedCells=0 affectedVertices=0
 DENTAL_POSE g=12 pose=bind gape=1.000 interBound=5.000000 frontBound=84.593144 sameBound=1.000000 split=0.000000
-DENTAL_POSE g=12 pose=bite gape=0.012 interBound=3.484457 frontBound=7.580979 sameBound=1.000000 split=0.000000
-DENTAL_POSE g=12 pose=bite gape=0.250 interBound=4.335536 frontBound=20.989456 sameBound=1.000000 split=0.000000
-DENTAL_POSE g=12 pose=bite gape=0.500 interBound=4.555474 frontBound=42.430895 sameBound=1.132685 split=0.000000
-DENTAL_POSE g=12 pose=bite gape=0.750 interBound=4.777237 frontBound=64.002880 sameBound=1.035394 split=0.000000
+DENTAL_POSE g=12 pose=bite gape=0.012 interBound=3.419468 frontBound=9.882611 sameBound=1.000000 split=0.000000
+DENTAL_POSE g=12 pose=bite gape=0.250 interBound=4.198529 frontBound=21.446154 sameBound=1.000000 split=0.000000
+DENTAL_POSE g=12 pose=bite gape=0.500 interBound=4.029195 frontBound=42.663147 sameBound=1.080608 split=0.000000
+DENTAL_POSE g=12 pose=bite gape=0.750 interBound=4.298426 frontBound=64.103735 sameBound=1.044958 split=0.000000
 DENTAL_POSE g=12 pose=bite gape=1.000 interBound=5.000000 frontBound=84.593144 sameBound=1.000000 split=0.000000
-DENTAL_SUM g=12 frames=315 interBound=3.484457 sameBound=1.000000
+DENTAL_SUM g=12 frames=315 interBound=3.419468 sameBound=1.000000
 DENTAL_SOCKET g=14 nearest=9
 DENTAL_RIGID g=14 corners=313120 halo=true
 DENTAL_RIGID g=15 corners=202008 halo=true
