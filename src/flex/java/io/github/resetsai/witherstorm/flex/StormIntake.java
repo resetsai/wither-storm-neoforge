@@ -184,7 +184,14 @@ final class StormIntake {
         ledger.arrive(ctx,flight,() -> check(ctx));
         LogUtils.getLogger().info("FLEX_INTAKE_ARRIVE rig={} operation={} ticks={} at={}",rig,flight.id(),ticks,point);
         flight = null;
+        if (toStock) preferRepair(ctx);
         if (consumed == column.size()) finish((toStock ? "吞入 " : "完成 ") + consumed + " 格");
+    }
+
+    /** Same authorized operator, after this arrival is already in the warehouse. */
+    private void preferRepair(VolumeAccess ctx) {
+        if (!ctx.live() || !ctx.player().hasPermissions(2)) return;
+        ledger.healFromStock(ctx);
     }
 
     FlightTarget target() {

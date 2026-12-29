@@ -1,7 +1,7 @@
 # Required GameTest inventory for ./gradlew -Pflex -PsableLab runGameTestServer
 # Source roots: src/flexTests, src/blockTests, src/sableLab
 # Update this file in the same commit that adds, removes or renames a test.
-count=377
+count=382
 test=ArmatureTests.armCarapace
 test=BeaconTests.beaconInterlocks
 test=BeaconTests.followItem
@@ -337,6 +337,11 @@ test=TissueStockMultiWoundTests.stockChainedLayerWaitsSnapshot
 test=TissueStockMultiWoundTests.stockMultiWoundRejected
 test=TissueStockRepairTests.stockWoundRepaired
 test=TissueStockRepairTests.stockRepairRejected
+test=TissueSwallowRepairTests.swallowPreferRepair
+test=TissueSwallowRepairTests.swallowNoWoundStored
+test=TissueSwallowRepairTests.swallowNbtHeld
+test=TissueSwallowRepairTests.swallowPreferRejected
+test=TissueSwallowRepairTests.swallowDisconnectedStored
 test=TissueTests.identityAndLining
 test=TissueTests.assimilatedHarvest
 test=TissueTests.assimilatedSilk
