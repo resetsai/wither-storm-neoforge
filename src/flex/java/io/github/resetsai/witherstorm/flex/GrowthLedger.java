@@ -80,6 +80,30 @@ final class GrowthLedger {
                 permanent::contains,rig.connectivity()::rooted);
     }
 
+    /** Spend one leftover warehouse block on a registered wound after a verified write. */
+    boolean healFromStock(VolumeAccess ctx) {
+        if (busy || pending() || !ctx.live()) return false;
+        var material = stock.peekNatural();
+        if (material==null) return false;
+        busy = true;
+        try {
+            var installed = TissueRepair.installStock(this,ctx,material);
+            if (installed==null) return false;
+            stock.take(material);
+            var target = installed.local();
+            GrowthChunk.confirm(ctx.grid(),ctx.address(target),installed.state());
+            tissue.assimilate(ctx.rig(),target,installed.state());
+            grown.add(target);
+            ctx.rig().setDirty();
+            checkpoint.persist(ctx,this);
+            LogUtils.getLogger().info("FLEX_STOCK_REPAIR rig={} target={} block={} stock={}",
+                    ctx.rig().id(),target.toShortString(),installed.state().getBlock(),stock.size());
+            return true;
+        } finally {
+            busy = false;
+        }
+    }
+
     /** Only the actual arrival from this operator's live beam can pay for a repair. */
     boolean heal(VolumeAccess ctx,ItemEntity item) {
         if (busy || pending() || !ctx.live() || !BeamExcavation.delivered(ctx.player(),item)) return false;
