@@ -161,7 +161,7 @@ final class StormExactData {
         int end;
         boolean opaque=true;
         Span(Bounds bounds,int family,int first,StormFrame rest) {
-            tight=family==0?null:new StormSpanBounds(bounds,family,rest);
+            tight=family==0?null:new StormSpanBounds(family,rest);
             this.bounds=bounds;
             this.family=family;
             this.first=first;

@@ -2,7 +2,6 @@ package io.github.resetsai.witherstorm.flex;
 
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormRig;
-import io.github.resetsai.witherstorm.flex.volume.StormVolume.Bounds;
 import java.lang.ref.WeakReference;
 import org.joml.Matrix4fc;
 import org.joml.Quaterniond;
@@ -19,53 +18,68 @@ final class StormSpanBounds {
         WeakReference<StormFrame> last=new WeakReference<>(null);
     }
     private static final ThreadLocal<Scratch> LOCAL=ThreadLocal.withInitial(Scratch::new);
-    private final double[] low=new double[StormRig.CAPACITY], high=new double[StormRig.CAPACITY];
-    private final double[] radius2=new double[StormRig.CAPACITY];
+    // Grouping weights changes only the conservative bounds, never the vertices.
+    // Each bucket includes all corners in the original 64^3 page using that
+    // pair and weight range. A triangle can join different buckets, so combine
+    // all boxes before testing a clip plane.
+    private static final int BANDS=8;
+    private static final class Bucket {
+        final int key;
+        double low=1,high,radius2;
+        int lx=Integer.MAX_VALUE,ly=lx,lz=lx,hx=Integer.MIN_VALUE,hy=hx,hz=hx;
+        Bucket(int key) { this.key=key; }
+    }
     private final StormFrame rest;
-    private final double cx,cy,cz,rx,ry,rz;
     private final int family;
-    private long active;
+    private Bucket[] active=new Bucket[4];
+    private int count;
     private WeakReference<StormFrame> cached;
     double x,y,z,u,v,w;
     private boolean valid;
 
-    StormSpanBounds(Bounds b,int family,StormFrame rest) {
+    StormSpanBounds(int family,StormFrame rest) {
         this.rest=rest;
         this.family=family;
-        rx=(b.x1()-b.x0())*.5;
-        ry=(b.y1()-b.y0())*.5;
-        rz=(b.z1()-b.z0())*.5;
-        cx=b.x0()+rx;
-        cy=b.y0()+ry;
-        cz=b.z0()+rz;
-        java.util.Arrays.fill(low,1.);
+    }
+
+    private Bucket find(int key) {
+        for (int j=count-1;j>=0;j--) if (active[j].key==key) return active[j];
+        if (count==active.length) active=java.util.Arrays.copyOf(active,count*2);
+        return active[count++]=new Bucket(key);
     }
 
     void include(StormRig.Skin k,int[] xyz) {
         int i=k.first();
         double t=(float)k.mix();
-        active|=1L<<i;
-        low[i]=Math.min(low[i],t);
-        high[i]=Math.max(high[i],t);
+        int key=i*BANDS+Math.min(BANDS-1,(int)(t*BANDS));
+        var bucket=find(key);
+        bucket.low=Math.min(bucket.low,t);
+        bucket.high=Math.max(bucket.high,t);
+        bucket.lx=Math.min(bucket.lx,xyz[0]);bucket.hx=Math.max(bucket.hx,xyz[0]);
+        bucket.ly=Math.min(bucket.ly,xyz[1]);bucket.hy=Math.max(bucket.hy,xyz[1]);
+        bucket.lz=Math.min(bucket.lz,xyz[2]);bucket.hz=Math.max(bucket.hz,xyz[2]);
         var a=rest.station(family,i);
         var b=rest.station(family,i+1);
         double x=xyz[0]-a.x()-(b.x()-a.x())*t;
         double y=xyz[1]-a.y()-(b.y()-a.y())*t;
         double z=xyz[2]-a.z()-(b.z()-a.z())*t;
-        radius2[i]=Math.max(radius2[i],x*x+y*y+z*z);
+        bucket.radius2=Math.max(bucket.radius2,x*x+y*y+z*z);
     }
 
     boolean update(StormFrame frame) {
         if (cached!=null && cached.refersTo(frame)) return valid;
         valid=false;
-        if (active==0) return false;
+        if (count==0) return false;
         var s=LOCAL.get();
         if (!s.last.refersTo(frame)) s.last=new WeakReference<>(frame);
         cached=s.last;
         double x0=Double.POSITIVE_INFINITY,y0=x0,z0=x0,x1=-x0,y1=x1,z1=x1;
-        for (long bits=active;bits!=0;bits&=bits-1) {
-            int i=Long.numberOfTrailingZeros(bits);
-            double t=.5*(low[i]+high[i]), dt=.5*(high[i]-low[i]);
+        for (int j=0;j<count;j++) {
+            var bucket=active[j];
+            int i=bucket.key/BANDS;
+            double rx=.5*(bucket.hx-bucket.lx),ry=.5*(bucket.hy-bucket.ly),rz=.5*(bucket.hz-bucket.lz);
+            double cx=bucket.hx-rx,cy=bucket.hy-ry,cz=bucket.hz-rz;
+            double t=.5*(bucket.low+bucket.high), dt=.5*(bucket.high-bucket.low);
             var p=frame.station(family,i);
             var p1=frame.station(family,i+1);
             var r=rest.station(family,i);
@@ -84,7 +98,7 @@ final class StormSpanBounds {
             var d=s.diff.set(r1).sub(r);
             rot.transform(d).negate().add(p1).sub(p);
             double turn=Math.min(2.,4*dt*Math.sqrt((1-dot)/(1+dot)));
-            double guard=1.+turn*Math.sqrt(radius2[i]);
+            double guard=1.+turn*Math.sqrt(bucket.radius2);
             var ex=rot.transform(s.a.set(rx,0,0));
             double X=Math.abs(ex.x),Y=Math.abs(ex.y),Z=Math.abs(ex.z);
             rot.transform(ex.set(0,ry,0));
