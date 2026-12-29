@@ -38,6 +38,7 @@ final class TendrilCut {
         final long opened;
         final int duration;
         final BooleanSupplier sight;
+        boolean lift;
         final Set<BlockPos> removed = new HashSet<>();
         long tick = Long.MIN_VALUE;
         boolean[] sealed;
@@ -108,6 +109,13 @@ final class TendrilCut {
     void aperture(ServerPlayer operator,int head,BlockPos target,BooleanSupplier clear) {
         require(head>=0 && head<3,"光束头号越界");
         authorize(operator,10+2*head,target,target,2,Objects.requireNonNull(clear));
+    }
+
+    /** Exclusive per-debit access for a previously surveyed, bounded surface. */
+    void aperture(ServerPlayer operator,int head,BlockPos target,BooleanSupplier clear,StormLift lift) {
+        require(lift==null || target.equals(lift.next()),"未经确认的牵引面");
+        aperture(operator,head,target,clear);
+        permits.get(10+2*head).lift=lift!=null;
     }
 
     private String authorize(ServerPlayer operator,int group,BlockPos a,BlockPos b,int duration,BooleanSupplier clear) {
@@ -266,14 +274,14 @@ final class TendrilCut {
                 || world.captureBlockSnapshots || world.restoringBlockSnapshots || !world.capturedBlockSnapshots.isEmpty()
                 || !hit.equals(first(world,path)) || !world.mayInteract(owner,p)
                 || owner.blockActionRestricted(world,p,owner.gameMode.getGameModeForPlayer())
-                || world.getBlockState(p)!=expected || !BeamExcavation.natural(expected)
+                || world.getBlockState(p)!=expected || !(permit.lift?StormLift.material(expected):BeamExcavation.natural(expected))
                 || expected.hasBlockEntity() || world.getBlockEntity(p)!=null) return false;
         for (var side : Direction.values()) {
             var q = p.relative(side);
             if (!TendrilTrace.loaded(world,q) || world.getBlockEntity(q)!=null) return false;
             var neighbor = world.getBlockState(q);
             if (!neighbor.getFluidState().isEmpty() || !neighbor.isAir()
-                    && (side==hit.face() || !BeamExcavation.natural(neighbor))) return false;
+                    && (side==hit.face() || !(permit.lift?StormLift.material(neighbor):BeamExcavation.natural(neighbor)))) return false;
         }
         return current(world,group,permit) && permit.sight.getAsBoolean() && protection.clear(world,group,p);
     }

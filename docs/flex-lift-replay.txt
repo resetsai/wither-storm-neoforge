@@ -1,0 +1,93 @@
+origin 80 660 160
+hud off
+/time set 6500
+cam 0 -396 0 0 -396 1
+wait 66
+/flex storm show 80 660 160 1
+wait 30
+cam 12 -388 1080 -17.5 -412.5 1092.5
+wait 92
+/forceload add 32 1168 111 1279
+wait 570
+lens -40 -405 1089 -17.5 -412.5 1092.5
+fov 38
+wait 12
+/flex storm status
+/tick freeze
+wait 8
+/say LIFT_PATCH
+/fill 61 246 1252 63 248 1252 minecraft:oak_log keep
+/flex storm strike 1 62 247 1252
+/flex storm lift 1 62 247 1252 2
+/tick step 73
+wait 156
+shot LiftPrev1
+/tick step 5
+wait 20
+shot LiftMid1
+/flex storm status
+/tick step 22
+wait 54
+shot LiftTail1
+/flex storm status
+/execute if block 62 247 1252 air run say LIFT_CENTRE
+/say LIFT_BACK
+/fill 61 246 1252 63 248 1253 minecraft:stone keep
+/flex storm lift 1 62 247 1252 2
+wait 6
+/fill 61 246 1252 63 248 1253 air replace minecraft:stone
+/say LIFT_MACHINE
+/fill 61 246 1252 63 248 1252 minecraft:cobblestone keep
+/flex storm lift 1 62 247 1252 2
+/tick step 78
+wait 166
+/flex storm status
+/setblock 62 247 1253 minecraft:barrel keep
+/tick step 25
+wait 60
+/flex storm status
+/execute if block 62 247 1252 minecraft:cobblestone if block 62 247 1253 minecraft:barrel run say LIFT_BARREL
+/setblock 62 247 1253 air
+/fill 61 246 1252 63 248 1252 air replace minecraft:cobblestone
+/say LIFT_FLOOR
+/stormconfig manager Dev
+/fill 61 246 1252 63 248 1252 minecraft:dirt keep
+/flex storm lift 1 62 247 1252 2
+/tick step 77
+wait 164
+/flex storm status
+/tp @s 62.5 249 1252.5
+wait 8
+/tick step 33
+wait 76
+/flex storm status
+/execute if block 62 248 1252 minecraft:dirt run say LIFT_FEET
+/tp @s 92 272 1240
+/stormconfig revoke
+/fill 61 246 1252 63 248 1252 air replace minecraft:dirt
+/say LIFT_OCCLUDED
+/fill 61 246 1252 63 248 1252 minecraft:stone keep
+/flex storm lift 1 62 247 1252 2
+/tick step 57
+wait 124
+/fill 50 231 1248 74 265 1248 minecraft:granite keep
+/tick step 50
+wait 110
+/flex storm status
+/fill 50 231 1248 74 265 1248 air replace minecraft:granite
+/fill 61 246 1252 63 248 1252 air replace minecraft:stone
+/say LIFT_EDGE
+/setblock 62 247 1252 minecraft:stone keep
+/setblock 63 248 1252 minecraft:stone keep
+/flex storm lift 1 62 247 1252 2
+/tick step 104
+wait 218
+/execute if block 62 247 1252 air if block 63 248 1252 minecraft:stone run say LIFT_DIAGONAL
+/setblock 63 248 1252 air
+/flex storm status
+/tick unfreeze
+wait 20
+/flex storm stop
+/forceload remove 32 1168 111 1279
+wait 10
+quit

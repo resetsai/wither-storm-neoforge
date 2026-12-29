@@ -18,12 +18,12 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
-/** Light reaches the first known surface. Only an explicit single-cell order can debit terrain. */
+/** Light reaches the first known surface. Terrain warrants are cell-specific, even during a bounded surface peel. */
 final class StormBeam {
     private final BiFunction<ServerLevel,UUID,ServerPlayer> session;
     StormBeam(BiFunction<ServerLevel,UUID,ServerPlayer> session) { this.session=session; }
 
-    private record Order(ServerPlayer owner,BlockPos block,BlockState expected,StormScore.Cue cue) {}
+    private record Order(ServerPlayer owner,BlockPos block,BlockState expected,StormScore.Cue cue,StormLift lift) {}
     private Order order;
     private StormPacket.Light light;
 
@@ -33,13 +33,18 @@ final class StormBeam {
     void reset() { order=null; light=null; }
 
     void arm(ServerPlayer owner,BlockPos target,StormScore.Cue cue) {
+        arm(owner,target,cue,null);
+    }
+
+    void arm(ServerPlayer owner,BlockPos target,StormScore.Cue cue,StormLift lift) {
         var world=owner.serverLevel();
         require(order==null && cue.start()==world.getGameTime(),"上次光束尚未结算或目标时钟不匹配");
         require(cue.beat()==StormScore.Beat.PULL && TendrilTrace.loaded(world,target)
                 && owner.distanceToSqr(Vec3.atCenterOf(target))<=128.*128,"目标须在附近的已激活区块");
         var expected=world.getBlockState(target);
-        require(BeamExcavation.natural(expected) && world.getBlockEntity(target)==null,"光束仅拆取已授权的天然实心方块");
-        var request=new Order(owner,target.immutable(),expected,cue);
+        require((lift==null?BeamExcavation.natural(expected):StormLift.material(expected))
+                && world.getBlockEntity(target)==null,"光束仅拆取已授权的实心材料");
+        var request=new Order(owner,target.immutable(),expected,cue,lift);
         require(valid(world,request),"需要目标附近的主世界创造管理员");
         order=request;
     }
@@ -53,7 +58,7 @@ final class StormBeam {
                 && age>=0 && age<=128 && p.isCreative() && p.hasPermissions(2)
                 && p.distanceToSqr(Vec3.atCenterOf(shot.block))<=128.*128 && !world.noSave
                 && TendrilTrace.loaded(world,shot.block) && world.getBlockState(shot.block)==shot.expected
-                && world.getBlockEntity(shot.block)==null;
+                && world.getBlockEntity(shot.block)==null && (shot.lift==null || shot.lift.safe(world,p));
     }
 
     private static Vec3 vec(Vector3dc v) { return new Vec3(v.x(),v.y(),v.z()); }
@@ -66,7 +71,7 @@ final class StormBeam {
         double epsilon=1.e-4;
         if (ray.length()*divisor<=epsilon) return StormRay.CLOSED;
         var eye=frame.eye(head);
-        var axis=frame.forward(head);
+        var axis=new Vector3d(direction.x,direction.y,direction.z);
         var material=window.beam(frame,new Vector3d(eye).fma(epsilon,axis),
                 eye.fma(ray.length()*divisor,axis));
         if (material.clear()) return ray;
@@ -100,25 +105,56 @@ final class StormBeam {
         var target=StormPacket.target(shot.block,state.origin(),state.divisor());
         var alignment=StormAim.measure(frame,head,target);
         if (!alignment.within(1.e-4*state.divisor())) return List.of();
-        // One paid impulse. A blocked sight line or a cancelled event consumes the request.
+        // Keep the focus cell intact until every approved neighbour has been
+        // paid for. Never replace a concealed target with the new obstacle.
         order=null;
         if (ray.stopped() || !shot.block.equals(ray.block())) {
             report(shot,"光束被拦截，未取走材料");
             return List.of();
         }
         int group=10+head*2;
+        var cell=shot.lift==null?shot.block:shot.lift.next();
+        boolean central=cell.equals(shot.block);
+        var aim=Vec3.atCenterOf(cell).subtract(source);
+        var axis=central?direction:aim.normalize();
+        // Keep the paid patch inside a conservative 2.8 degree inner cone.
+        // Re-evaluate the exact world and authored first hit for each cell.
         double range=length;
+        double reach=central?range:aim.length()+.01;
+        if (axis.dot(direction)<.9988 || reach>StormRay.MAX) {
+            report(shot,"牵引面离开光轴，结束拆取");
+            return List.of();
+        }
+        var edge=central?ray:cast(world,source,axis,reach,frame,head,state.divisor(),window);
+        var sweep=edge.last(source,axis);
+        var touch=shot.lift==null?null:TendrilTrace.first(world,sweep);
+        if (edge.stopped() || !cell.equals(edge.block()) || shot.lift!=null
+                && (touch==null || touch.face()!=shot.lift.face)) {
+            report(shot,"牵引面受遮挡或朝向改变，结束拆取");
+            return List.of();
+        }
         try {
-            cut.aperture(shot.owner,head,shot.block,()->valid(world,shot)
-                    && ray.equals(cast(world,source,direction,range,frame,head,state.divisor(),window)));
-            var receipt=cut.tick(world,group,List.of(ray.last(source,direction)));
-            if (!receipt.isEmpty()) light=new StormPacket.Light(head,ray.length(),true);
+            cut.aperture(shot.owner,head,cell,()->valid(world,shot)
+                    && ray.equals(cast(world,source,direction,range,frame,head,state.divisor(),window))
+                    && (central || edge.equals(cast(world,source,axis,reach,frame,head,state.divisor(),window))),shot.lift);
+            var receipt=cut.tick(world,group,List.of(sweep));
+            if (!receipt.isEmpty()) {
+                light=new StormPacket.Light(head,ray.length(),true);
+                if (shot.lift!=null) {
+                    shot.lift.acknowledge(receipt.getFirst().source());
+                    if (!shot.lift.done()) {
+                        order=shot;
+                        return receipt;
+                    }
+                }
+            }
             report(shot,receipt.isEmpty()?"已瞄准，方块保护或地形条件不允许拆取":"命中授权格，材料进入交付记录");
             return receipt;
         } finally { cut.stop(group); }
     }
 
     private void report(Order shot,String message) {
+        if (shot.lift!=null) message+=" · "+shot.lift.status();
         if (!shot.owner.hasDisconnected()) shot.owner.sendSystemMessage(Component.literal("光束 · "+message));
         LogUtils.getLogger().info("STORM_STRIKE head={} cell={} result={}",shot.cue.lead(),shot.block.toShortString(),message);
     }

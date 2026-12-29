@@ -116,7 +116,7 @@ final class StageSupply {
         require(held.size()<=MAX_HANDS && rows.size()<=FlowPacket.LIMIT,"整模在途物料超限");
         for (int i=0;i<held.size();i++) {
             var p=hands.get(held.getCompound(i).getUUID("Player"));
-            require(ids.contains(p.id()) && BeamExcavation.natural(p.cargo().state()),"手持材料无来源");
+            require(ids.contains(p.id()) && StormLift.material(p.cargo().state()),"手持材料无来源");
         }
         for (int i=0;i<rows.size();i++) {
             var row=rows.getCompound(i);
@@ -126,7 +126,7 @@ final class StageSupply {
             var unit=new FlowPath.Unit(id,row.getLong("Born"),Vec3.atCenterOf(p),start);
             var cargo=BlockCargo.read(row.getCompound("Cargo"));
             require(ids.contains(id) && !hands.contains(id) && unit.born()<=clock && near(unit.source(),start)
-                    && BeamExcavation.natural(cargo.state())
+                    && StormLift.material(cargo.state())
                     && flights.putIfAbsent(id,new Flight(unit,p,cargo))==null,"环流材料无来源、重复或越界");
         }
         require(save().equals(tag),"整模物料记录损坏或不完整");
