@@ -168,6 +168,11 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         return active==null?null:recent(level,active.nearest(at));
     }
 
+    static Source nativeSource(ServerLevel level,StormSupport s) {
+        var source=active==null || s==null?null:active.get(s.cells.site);
+        return source!=null && source.world==level && source.id.equals(s.id) && level.getGameTime()-s.tick<=1?source:null;
+    }
+
     static StormSupport continuing(Level level,StormSupport old) {
         if (level.isClientSide) return contact(level);
         return active==null || old==null?null:recent(level,active.get(old.cells.site));
@@ -334,7 +339,15 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                     var c=chunks[i];
                     var real=c.getBlockState(p.set(x,y,z));
                     var expected=palette[authored.stateAt(x,y,z)];
-                    if (real.hasBlockEntity() || c.getBlockEntities().containsKey(p)) return null;
+                    if (real.hasBlockEntity() || c.getBlockEntities().containsKey(p)) {
+                        // Only the shape and BlockState of a native, standalone container are sent.
+                        // A storage entity never replaces an original body cell.
+                        if (!expected.isAir() || !real.is(Blocks.BARREL)) return null;
+                        var box=c.getBlockEntity(p,LevelChunk.EntityCreationType.CHECK);
+                        if (box==null || box.getClass()!=net.minecraft.world.level.block.entity.BarrelBlockEntity.class
+                                || box.getLevel()!=body || box.getBlockState()!=real || box.isRemoved()
+                                || !box.getBlockPos().equals(p)) return null;
+                    }
                     if (real==expected) {
                         if (!real.isAir() && !real.isCollisionShapeFullBlock(body,p)) return null;
                         continue;

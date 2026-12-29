@@ -1,0 +1,276 @@
+package io.github.resetsai.witherstorm.flex;
+
+import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
+
+import com.mojang.logging.LogUtils;
+import java.util.ArrayList;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.EventHooks;
+
+/** Main-world reach and mutation authority are rechecked on the actual native cell.
+ * A menu holds the actual BE instance only. No global range overrides, stored inventories or shell drops. */
+final class StormNativeAction {
+    private final ServerPlayer p;
+    private final ServerLevel world,body;
+    private final StormSupport s;
+    private final StormSupport.Source source;
+    private final StormNativePress request;
+    private final ItemStack stack;
+    private final int count;
+    private final BlockPos at;
+    private final LevelChunk chunk;
+    private final LevelChunk[] snapshot;
+    private final Vec3 center;
+    private final AABB footprint;
+
+    private StormNativeAction(ServerPlayer p,StormNativePress request,StormSupport s,StormSupport.Source source) {
+        this.p=p;
+        this.request=request;
+        this.s=s;
+        this.source=source;
+        world=p.serverLevel();
+        body=source.body;
+        stack=p.getMainHandItem();
+        count=stack.getCount();
+        at=request.hand()==0?request.cell():request.cell().relative(request.face());
+        require(s.includes(at),"越过已验证的原稿边界");
+        snapshot=source.chunks.clone();
+        chunk=body.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
+        require(chunk!=null,"真实材料未驻留");
+        var candidate=request.hand()==0?s:extended();
+        center=mid(candidate,at);
+        var bounds=new AABB(center,center);
+        for(int i=0;i<8;i++) bounds=bounds.minmax(new AABB(candidate.corner(at,i),candidate.corner(at,i)));
+        footprint=bounds;
+    }
+
+    private static Vec3 mid(StormSupport s,BlockPos at) {
+        return s.corner(at,0).lerp(s.corner(at,7),.5);
+    }
+
+    private BlockState block() {
+        return stack.is(Items.BARREL)?Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING,request.face())
+                                   :Blocks.STONE.defaultBlockState();
+    }
+
+    private StormSupport extended() {
+        var old=s.cells();
+        require(old.parts.size()<StormFixtures.LIMIT && s.state(at)==0 && s.realState(at).is(Blocks.AIR)
+                && old.base.volume().stateAt(at.getX(),at.getY(),at.getZ())==0,"只允许在原稿外侧的空格中放置");
+        long[] entries=new long[old.parts.size()+1];
+        int i=0;
+        for(var e:old.parts.entrySet()) entries[i++]=StormFixtures.encode(e.getKey(),e.getValue().state(),old.grid);
+        entries[i]=StormFixtures.encode(at,block(),old.grid);
+        var expanded=StormFixtures.read(old.base,entries);
+        require(expanded!=null,"放置格的运动分组不明确");
+        var next=new StormSupport(s.id(),s.tick(),s.revision(),s.origin(),s.frame(),expanded,s.epoch(),s.mode());
+        var cells=StormFloor.material(next);
+        require(cells!=null,"放置后跨运动分组");
+        var chart=new StormChart(next,cells);
+        require(chart.positive(cells,chart),"放置后原格形状倒置");
+        return next;
+    }
+
+    static void handle(ServerPlayer player,StormNativePress request) {
+        var world=player.serverLevel();
+        if (!world.getServer().isSameThread() || player.isPassenger() || player.isSpectator()
+                || player.containerMenu!=player.inventoryMenu || !player.isCreative() || !player.hasPermissions(2)
+                || request.hand()<0 || StormNativePress.held(player.getMainHandItem())!=request.hand()) return;
+        var s=StormSupport.at(world,player.position());
+        if (!request.matches(s)) return;
+        var source=StormSupport.nativeSource(world,s);
+        if (source==null) return;
+        try {
+            var action=new StormNativeAction(player,request,s,source);
+            if (request.hand()==0) action.open();
+            else action.place();
+        } catch (IllegalArgumentException | IllegalStateException denied) {
+            LogUtils.getLogger().debug("STORM_NATIVE_DENY cell={} reason={}",request.cell(),denied.getMessage());
+        }
+    }
+
+    private boolean authorized(Vec3 point) {
+        var contact=BlockPos.containing(point);
+        return p.serverLevel()==world && world==world.getServer().overworld() && !p.hasDisconnected()
+                && world.getServer().getPlayerList().getPlayer(p.getUUID())==p
+                && body==world.getServer().getLevel(StormGenerator.KEY) && !p.isRemoved() && p.isAlive()
+                && p.isCreative() && p.hasPermissions(2) && p.mayBuild() && !p.isPassenger()
+                && !world.noSave && !body.noSave && !body.captureBlockSnapshots && !body.restoringBlockSnapshots
+                && body.capturedBlockSnapshots.isEmpty() && body.getWorldBorder().isWithinBounds(at)
+                && world.isInWorldBounds(contact) && world.getWorldBorder().isWithinBounds(contact)
+                && world.getChunkSource().getChunkNow(contact.getX()>>4,contact.getZ()>>4)!=null
+                && body.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4)==chunk
+                && world.mayInteract(p,contact) && body.mayInteract(p,at)
+                && !p.blockActionRestricted(body,at,p.gameMode.getGameModeForPlayer());
+    }
+
+    private boolean allows(VolumeActionEvent.Operation operation,Vec3 point) {
+        return !NeoForge.EVENT_BUS.post(new VolumeActionEvent(operation,s.id(),p,body,at,point)).isCanceled();
+    }
+
+    private boolean valid(boolean placed) {
+        if (!authorized(center) || p.getMainHandItem()!=stack || stack.getCount()!=count
+                || StormNativePress.held(stack)!=request.hand() || p.containerMenu!=p.inventoryMenu
+                || StormSupport.nativeSource(world,s)!=source || !placed && StormSupport.at(world,p.position())!=s)
+            return false;
+        var hit=StormNativeAim.pick(p,s);
+        return hit!=null && hit.pos().equals(request.cell()) && hit.face()==request.face()
+                && world.mayInteract(p,BlockPos.containing(hit.world()));
+    }
+
+    private static boolean free(ServerLevel world,AABB region) {
+        return world.getEntities((Entity)null,region,e->!e.isSpectator() && e.blocksBuilding).isEmpty();
+    }
+
+    private boolean available() {
+        var path=footprint.inflate(1);
+        if (!world.hasChunksAt(BlockPos.containing(path.minX,path.minY,path.minZ),
+                BlockPos.containing(path.maxX,path.maxY,path.maxZ))
+                || !world.getWorldBorder().isWithinBounds(footprint) || !free(body,new AABB(at))
+                || !free(world,footprint) || !world.noCollision(footprint)) return false;
+        var rig=FlexRig.find(world);
+        if (rig!=null && (rig.projected()==null || rig.projected().bounds.intersects(footprint))) return false;
+        var local=footprint.deflate(1.e-6).move(Vec3.atLowerCornerOf(s.origin()).scale(-1));
+        return io.github.resetsai.witherstorm.flex.motion.StormSpatial.box(s.frame(),
+                new org.joml.Vector3d(local.minX,local.minY,local.minZ),
+                new org.joml.Vector3d(local.maxX,local.maxY,local.maxZ)).clear();
+    }
+
+    private boolean unchanged(BlockState requested) {
+        var chunks=snapshot;
+        for (var c:chunks) if (c==null || body.getChunkSource().getChunkNow(c.getPos().x,c.getPos().z)!=c) return false;
+        var halo=source.halo;
+        for(var pos:BlockPos.betweenClosed(s.min(),s.max())) {
+            int x=pos.getX()>>4,z=pos.getZ()>>4;
+            int index=x-(halo.x0()>>4)+source.countX*(z-(halo.z0()>>4));
+            var c=chunks[index];
+            if (c==null || c.getBlockState(pos)!=(pos.equals(at)?requested:s.realState(pos))) return false;
+        }
+        return true;
+    }
+
+    private void place() {
+        var state=block();
+        require(valid(false) && available() && allows(VolumeActionEvent.Operation.PLACE,center)
+                && valid(false) && available() && unchanged(Blocks.AIR.defaultBlockState())
+                && !chunk.getBlockEntities().containsKey(at) && state.canSurvive(body,at),
+                "无法验证原格或落格权限");
+        var changes=new ArrayList<BlockSnapshot>(1);
+        boolean accepted=false;
+        net.minecraft.world.level.block.entity.BlockEntity created=null;
+        net.minecraft.nbt.CompoundTag empty=null;
+        try {
+            body.captureBlockSnapshots=true;
+            try {
+                require(body.setBlock(at,state,Block.UPDATE_ALL),"真实原格写入被拒绝");
+                created=chunk.getBlockEntities().get(at);
+            } finally {
+                body.captureBlockSnapshots=false;
+                changes.addAll(body.capturedBlockSnapshots);
+                body.capturedBlockSnapshots.clear();
+            }
+            if (state.is(Blocks.BARREL)) {
+                require(created instanceof BarrelBlockEntity b && b.getClass()==BarrelBlockEntity.class
+                        && b.getLootTable()==null && b.isEmpty(),"木桶未就绪");
+                empty=created.saveWithFullMetadata(body.registryAccess());
+            } else require(created==null,"未知方块实体");
+            require(changes.size()==1 && changes.getFirst().getPos().equals(at)
+                    && !EventHooks.onBlockPlace(p,changes.getFirst(),request.face()),"原格放置被取消");
+            require(valid(true) && available() && unchanged(state) && created==chunk.getBlockEntities().get(at)
+                    && (created==null || !created.isRemoved()
+                    && empty.equals(created.saveWithFullMetadata(body.registryAccess()))),"回调改变了权限、目标或内容物");
+            accepted=true;
+        } finally {
+            if (!accepted && body.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4)==chunk
+                    && chunk.getBlockState(at)==state && created==chunk.getBlockEntities().get(at)
+                    && (created==null || empty!=null && empty.equals(created.saveWithFullMetadata(body.registryAccess())))) {
+                body.restoringBlockSnapshots=true;
+                try {
+                    body.setBlock(at,Blocks.AIR.defaultBlockState(),
+                            Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
+                } finally { body.restoringBlockSnapshots=false; }
+            }
+        }
+        var previous=changes.getFirst().getState();
+        state.getBlock().setPlacedBy(body,at,state,p,stack);
+        state.onPlace(body,at,previous,false);
+        body.markAndNotifyBlock(at,chunk,previous,state,Block.UPDATE_ALL,512);
+        require(chunk.getBlockState(at)==state && created==chunk.getBlockEntities().get(at),"真实落格未确认");
+        LogUtils.getLogger().info("STORM_NATIVE_PLACE t={} pos={} state={}",s.tick(),at.toShortString(),state);
+    }
+
+    private boolean bound(BarrelBlockEntity box) {
+        return !box.isRemoved() && box.getLevel()==body && box.getBlockPos().equals(at)
+                && chunk.getBlockEntities().get(at)==box && chunk.getBlockState(at).is(Blocks.BARREL)
+                && chunk.getBlockState(at)==box.getBlockState() && box.getLootTable()==null;
+    }
+
+    // Opening a vanilla barrel flips OPEN synchronously, invalidating the
+    // chart before the next accepted frame. Only bridge that one mutation
+    // after rereading the identical loaded chunks and all neighbouring states.
+    private boolean justOpened(BarrelBlockEntity box) {
+        return source.accepted==null && source.dirty && StormSupport.nativeSource(world,s)==source
+                && world.getGameTime()-s.tick()<=1 && bound(box)
+                && box.getBlockState()==s.realState(at).setValue(BarrelBlock.OPEN,true)
+                && unchanged(box.getBlockState());
+    }
+
+    private boolean visible(Player user,BarrelBlockEntity box) {
+        if (user!=p) return false;
+        var current=StormSupport.at(world,p.position());
+        boolean flipped=current==null && justOpened(box);
+        if (flipped) current=s;
+        if (current==null || !current.id().equals(s.id()) || current.epoch()!=s.epoch()
+                || current.mode()!=s.mode() || !current.origin().equals(s.origin())
+                || !current.includes(at) || !current.realState(at).is(Blocks.BARREL)
+                || StormSupport.nativeSource(world,current)!=source || !bound(box)) return false;
+        var point=mid(current,at);
+        if (!authorized(point) || !allows(VolumeActionEvent.Operation.KEEP_OPEN,point)
+                || !authorized(point) || !bound(box) || !box.canOpen(p)
+                || (flipped ? !justOpened(box) : StormSupport.at(world,p.position())!=current)) return false;
+        var hit=StormNativeAim.pick(p,current,point,Math.min(7,p.blockInteractionRange()+1));
+        return hit!=null && hit.pos().equals(at);
+    }
+
+    private void open() {
+        require(s.realState(at).is(Blocks.BARREL) && valid(false),"查看目标已改变");
+        var raw=chunk.getBlockEntities().get(at);
+        require(raw!=null && raw.getClass()==BarrelBlockEntity.class,"真实木桶不存在");
+        var box=(BarrelBlockEntity)raw;
+        require(bound(box) && box.canOpen(p) && allows(VolumeActionEvent.Operation.USE,center)
+                && allows(VolumeActionEvent.Operation.OPEN,center)
+                && valid(false) && visible(p,box),"不能打开原格木桶");
+        var result=p.openMenu(new SimpleMenuProvider((id,inventory,user)->{
+            if (!valid(false) || !visible(user,box)) return null;
+            return new ChestMenu(MenuType.GENERIC_9x3,id,inventory,box,3) {
+                @Override public boolean stillValid(Player viewer) {
+                    boolean allowed=visible(viewer,box);
+                    if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
+                            world.getGameTime(),bound(box),StormSupport.at(world,p.position())!=null);
+                    return allowed;
+                }
+            };
+        },box.getDisplayName()));
+        LogUtils.getLogger().info("STORM_NATIVE_OPEN t={} pos={} menu={}",s.tick(),at.toShortString(),result);
+    }
+}

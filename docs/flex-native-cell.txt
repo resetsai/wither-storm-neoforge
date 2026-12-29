@@ -1,0 +1,67 @@
+origin 1000 480 160
+hud off
+fov 73
+/time set 3000
+/forceload add 1000 160
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 100
+/flex storm show 1000 480 160 1
+/flex storm bind
+wait 230
+/stormlocal start
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 10
+/flex storm window touch
+wait 235
+/flex storm window ready
+/clear @s
+/item replace entity @s weapon.mainhand with minecraft:barrel
+wait 20
+/stormnative status
+/stormnative cancel
+wait 8
+use
+wait 30
+/stormnative status
+use
+wait 35
+/stormnative status
+/stormnative status
+/clear @s minecraft:barrel
+/item replace entity @s hotbar.5 with minecraft:cobblestone 17
+wait 18
+use
+wait 30
+/stormnative status
+supply
+wait 15
+/stormnative status
+close
+wait 18
+/stormnative status
+/clear @s minecraft:cobblestone 0
+wait 10
+/flex storm window leave
+wait 115
+/stormnative status
+/flex storm window touch
+wait 95
+/flex storm window ready
+/stormnative status
+wait 10
+use
+wait 20
+/stormnative status
+take
+wait 12
+/stormnative status
+close
+wait 16
+/stormnative status
+/clear @s minecraft:cobblestone 0
+/flex storm window leave
+wait 75
+/flex storm stop
+/forceload remove 1000 160
+/stormlocal stop
+quit

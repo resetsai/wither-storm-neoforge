@@ -13,11 +13,17 @@ final class ProjectedGrid extends ContactGrid<Lattice> {
     ProjectedGrid(CellGrid cells, Lattice map) { super(cells,map); }
 
     Hit pick(Vec3 eye, Vec3 end) {
+        return pick(this,eye,end);
+    }
+
+    /** The same ordered tetrahedral outlines on both the workshop and a native material chart. */
+    static Hit pick(ContactGrid<?> grid,Vec3 eye,Vec3 end) {
+        var map=grid.map;
         Vec3 ray = end.subtract(eye);
         AABB search = new AABB(eye,end).inflate(EPS);
-        if (!bounds.intersects(search) || !Double.isFinite(ray.lengthSqr())) return null;
+        if (!grid.bounds.intersects(search) || !Double.isFinite(ray.lengthSqr())) return null;
         Hit best = null;
-        for (Part part : parts) {
+        for (Part part : grid.parts) {
             if (!part.bounds().intersects(search)) continue;
             if (!part.bounds().contains(eye) && part.bounds().clip(eye,end).isEmpty()) continue;
             for (var face : part.cell().outline()) {
