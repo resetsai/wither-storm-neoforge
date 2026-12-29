@@ -1,0 +1,54 @@
+origin 1000 480 160
+hud off
+fov 73
+/time set 3000
+/forceload add 1000 160
+cam -948.5 -329 245.5 -948.5 -334 245.5
+wait 100
+/flex storm show 1000 480 160 1
+/flex storm bind
+wait 455
+/stormlocal start
+cam -948.5 -329 243.5 -944.5 -334 243.5
+wait 12
+/flex storm window touch
+wait 220
+/flex storm window ready
+/flex storm window land
+wait 28
+/summon cow 51.5 147.8 405.5 {Tags:["landing_sample"],PersistenceRequired:1b}
+trace on
+forward on
+wait 42
+forward off
+wait 12
+/stormsense
+back on
+wait 42
+back off
+wait 12
+/stormsense
+/flex storm window leave
+wait 25
+trace off
+wait 82
+cam -951.5 -329 247.5 -944.5 -334 247.5
+wait 18
+/flex storm window touch
+wait 84
+/flex storm window ready
+/flex storm window land
+wait 28
+trace on
+forward on
+wait 42
+forward off
+wait 22
+/stormsense
+trace off
+/flex storm window leave
+wait 82
+/flex storm stop
+/forceload remove 1000 160
+/stormlocal stop
+quit

@@ -240,6 +240,35 @@ public final class StormPatchTests {
             work.update(stage,rig.rest());
             h.assertTrue(work.get(b)==null && expired.accepted==null,"Idle source retained contacts");
             for (var c:expired.chunks) h.assertTrue(c==null,"Rated-out source held a chunk");
+            // A single BIND patch ends 6.5 blocks past the initial centre. Offer
+            // another real same-chart witness 4 cells away, entirely in loaded columns.
+            var next=a.offset(-1,0,4);
+            var prior=StormPatch.halo(StormSupport.area(a));
+            var extra=StormPatch.halo(StormSupport.area(next));
+            for(int z=extra.z0();z<extra.z1();z++) for(int x=extra.x0();x<extra.x1();x++)
+                for(int y=extra.y0();y<extra.y1();y++) {
+                    if (prior.contains(x,y,z)) continue;
+                    var p=new BlockPos(x,y,z);
+                    var state=palette[volume.stateAt(x,y,z)];
+                    h.assertTrue(world.isEmptyBlock(p),"Occupied neighbouring fixture");
+                    if (!state.isAir()) {
+                        edits.add(p);
+                        h.assertTrue(world.setBlock(p,state,18),"Write neighbour");
+                    }
+                }
+            var visitor=EntityType.SHEEP.create(world);
+            visitor.setPos(Vec3.atCenterOf(next).add(0,1.3,0));
+            work.note(visitor);
+            work.update(stage,rig.rest());
+            h.assertTrue(work.get(next)!=null && work.nearest(visitor.position())==work.get(next)
+                    && work.nearest(fresh.position())==work.get(a),"Non-destructive handover");
+            work.invalidate(next);
+            h.assertTrue(work.get(a).accepted==null && work.get(next).accepted==null,
+                    "Changed shared surface retained a contact");
+            work.update(stage,rig.rest());
+            h.assertTrue(work.nearest(visitor.position())==work.get(next),"Failed overlap recovery");
+            LogUtils.getLogger().info("PATCH_HANDOVER old={} next={} sharedInvalidation=true",
+                    a.toShortString(),next.toShortString());
             LogUtils.getLogger().info("PATCH_AUTONOMOUS group=2 windows=2 invalidated=1 restored=1"
                     +" unknown=refused ttl=released machine=protected-then-cleared");
         } finally {

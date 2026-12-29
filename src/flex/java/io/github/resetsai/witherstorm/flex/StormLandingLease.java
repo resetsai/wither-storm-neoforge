@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -126,6 +127,14 @@ final class StormLandingLease {
         if (!descended.remove(p.getUUID()) || p.serverLevel()!=body.getServer().overworld()
                 || p.isRemoved() || p.hasDisconnected() || !p.isCreative() || !p.isAlive()
                 || !p.getAbilities().mayfly || p.getAbilities().flying || p.isPassenger()) return;
+        // LocalPlayer.aiStep turns flight off on a grounded frame. Send a small
+        // genuine lift before returning the flight the visitor surrendered, so
+        // both sides take the normal collision path instead of dropping a step.
+        if (p.onGround() && p.getDeltaMovement().y<=0) {
+            var velocity=p.getDeltaMovement();
+            p.setDeltaMovement(velocity.x,.1,velocity.z);
+            p.connection.send(new ClientboundSetEntityMotionPacket(p));
+        }
         p.getAbilities().flying=true;
         p.onUpdateAbilities();
         LogUtils.getLogger().info("STORM_LEASE_RESUME t={} y={}",p.serverLevel().getGameTime(),p.getY());
@@ -152,11 +161,27 @@ final class StormLandingLease {
                 || current.divisor()!=1) { close(); return; }
         long now=world.getGameTime();
         boolean changed=visits.values().removeIf(v->{
-            if (now<v.end && present(world,v.who) && near(v,current,frame)) return false;
+            if (now<v.end && present(world,v.who) && near(v,current,frame)) {
+                if (descended.contains(v.who.getUUID())) {
+                    var s=StormSupport.at(world,v.who.position());
+                    // Restore the flight ability voluntarily surrendered by land before
+                    // a normal walk runs out of verified chart. Never fill a real hole.
+                    if (current.mode()!=StormPacket.Mode.BIND || s==null || s.mode()!=StormPacket.Mode.BIND
+                            || !s.id().equals(stage) || s.epoch()!=current.epoch() || atEdge(v.who,s)) restore(v.who);
+                }
+                return false;
+            }
             restore(v.who);
             return true;
         });
         if (changed || now>=next) refresh(now,changed);
+    }
+
+    private static boolean atEdge(ServerPlayer player,StormSupport sample) {
+        double x=player.getX()-sample.origin().getX();
+        double z=player.getZ()-sample.origin().getZ();
+        return x<sample.min().getX()+1 || x>sample.max().getX()
+                || z<sample.min().getZ()+1 || z>sample.max().getZ();
     }
 
     void close() {

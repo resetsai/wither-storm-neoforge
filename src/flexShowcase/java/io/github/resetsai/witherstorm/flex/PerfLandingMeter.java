@@ -21,6 +21,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class PerfLandingMeter {
     private static MinecraftServer running;
     private static String last;
+    private static UUID observer;
+    private static String previous;
     private static boolean expiry;
     private static final UUID guestId=UUID.randomUUID();
     private static FakePlayer guest;
@@ -67,6 +69,8 @@ public final class PerfLandingMeter {
             } else {
                 running=op.equals("start")?server:null;
                 last=null;
+                observer=ctx.getSource().getPlayer().getUUID();
+                previous=null;
             }
             return 1;
         }));
@@ -76,6 +80,8 @@ public final class PerfLandingMeter {
     @SubscribeEvent public static void stop(ServerStoppedEvent event) {
         guest=null;
         running=null;
+        observer=null;
+        previous=null;
         last=null;
         expiry=false;
     }
@@ -102,6 +108,26 @@ public final class PerfLandingMeter {
                 +" entity="+entity+" noise="+noise+" generated="+generated+" force="+body.getForcedChunks().size();
         if(!stats.equals(last) || now%20==0) LogUtils.getLogger().info("STORM_LOCAL t={} {}",now,stats);
         last=stats;
+        var actor=running.getPlayerList().getPlayer(observer);
+        if(actor!=null) {
+            var sample=StormSupport.at(actor.serverLevel(),actor.position());
+            String chart="ground="+actor.onGround()+" flight="+actor.getAbilities().flying
+                    +" site="+(sample==null || sample.cells().site==null?"-":sample.cells().site.toShortString());
+            if (!chart.equals(previous) || now%20==0) LogUtils.getLogger().info(
+                    "STORM_LOCAL_ACTOR t={} at={} {}",now,actor.position(),chart);
+            previous=chart;
+        }
+    }
+
+    @SubscribeEvent public static void actor(net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) {
+        var e=event.getEntity();
+        if (e.level().isClientSide() || running==null || e.level()!=running.overworld()
+                || !e.getTags().contains("landing_sample") || e.tickCount%4!=0) return;
+        var sample=StormSupport.at(e.level(),e.position());
+        LogUtils.getLogger().info("STORM_LOCAL_VISITOR t={} age={} pos={} ground={} onPatch={} site={}",
+                e.level().getGameTime(),e.tickCount,e.position(),e.onGround(),
+                sample!=null && StormFloor.supported(e,0,0,.03),
+                sample==null || sample.cells().site==null?"-":sample.cells().site.toShortString());
     }
 
     private PerfLandingMeter() {}

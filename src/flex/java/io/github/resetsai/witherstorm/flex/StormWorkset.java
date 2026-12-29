@@ -31,6 +31,8 @@ final class StormWorkset {
     private StormFootprint footprint;
     private BlockPos origin;
     private StormFrame pose;
+    private boolean shared;
+    private final java.util.IdentityHashMap<StormFixtures,Integer> owners=new java.util.IdentityHashMap<>();
 
     /** Keep only the next four IDs in cyclic order, independent of entity tick order.
      * The ordering pivot is immutable while a key remains in the tree. */
@@ -83,6 +85,42 @@ final class StormWorkset {
         return s!=null && s.accepted!=null && s.center.distanceToSqr(at)<=distance*distance;
     }
 
+    // At BIND all cells are in their original chart. A second verified window in
+    // this same address space may answer only after both source identities agree.
+    private int owner(StormSupport s) {
+        var known=owners.get(s.cells());
+        if (known!=null) return known;
+        int n=-1;
+        for(var p:BlockPos.betweenClosed(s.min(),s.max())) {
+            if (s.state(p)==0) continue;
+            int group=s.group(p);
+            if (group<0 || n>=0 && n!=group) { n=-1; break; }
+            n=group;
+        }
+        if (owners.size()>=CAP) owners.clear();
+        owners.put(s.cells(),n);
+        return n;
+    }
+
+    private boolean resting(StormSupport.Source a,StormSupport.Source b) {
+        if (a==null || b==null || a.site==null || b.site==null || a.body!=b.body
+                || a.accepted==null || b.accepted==null || !a.id.equals(b.id)) return false;
+        var left=a.accepted;
+        var right=b.accepted;
+        return left.mode()==StormPacket.Mode.BIND && right.mode()==StormPacket.Mode.BIND
+                && left.epoch()==right.epoch() && left.tick()==right.tick()
+                && left.origin().equals(right.origin()) && left.frame()==right.frame()
+                && owner(left)>=0 && owner(left)==owner(right)
+                && overlap(a.grid,b.grid);
+    }
+
+    private static boolean interior(StormSupport.Source s,Vec3 at) {
+        if (!present(s,at,9)) return false;
+        if (s.site==null || s.accepted.mode()!=StormPacket.Mode.BIND) return true;
+        return Math.abs(s.center.x-at.x)<4 && Math.abs(s.center.z-at.z)<4
+                && Math.abs(s.center.y-at.y)<6;
+    }
+
     StormSupport.Source nearest(Vec3 at) {
         var best=present(jaw,at,128)?jaw:null;
         double d=best==null?Double.POSITIVE_INFINITY:best.center.distanceToSqr(at);
@@ -90,7 +128,7 @@ final class StormWorkset {
             if (!present(s,at,24)) continue;
             double e=s.center.distanceToSqr(at);
             // Do not arbitrarily let one of two nearby charts answer for both.
-            if (e<12*12 && d<12*12) return null;
+            if (e<12*12 && d<12*12 && !resting(best,s)) return null;
             if (e<d) { best=s; d=e; }
         }
         return best;
@@ -100,9 +138,10 @@ final class StormWorkset {
         if (e.level()!=jaw.world || !e.isAlive() || e.noPhysics || e.isSpectator() || e.isPassenger()) return;
         long time=jaw.world.getGameTime();
         Vec3 at=e.position();
-        for (var s:nearby.values()) if (present(s,at,9)) {
-            s.touched=time;
-            return;
+        var local=nearest(at);
+        if (present(local,at,9)) {
+            local.touched=time;
+            if (interior(local,at)) return;
         }
         if (present(jaw,at,16) || cooldown.getOrDefault(e.getUUID(),Long.MIN_VALUE)>time) return;
         if (jaw.body.getChunkSource().getLoadedChunksCount()==0) return;
@@ -122,6 +161,13 @@ final class StormWorkset {
     }
 
     void update(StormPacket stage,StormFrame frame) {
+        if (shared && stage.mode()!=StormPacket.Mode.BIND) {
+            // Different poses can displace an arm by hundreds of cells. Resolve
+            // from scratch instead of carrying across an unproven overlap.
+            for (var old:nearby.values()) old.invalidate();
+            nearby.clear();
+            shared=false;
+        }
         origin=stage.origin();
         pose=frame;
         jaw.update(stage,frame);
@@ -147,7 +193,7 @@ final class StormWorkset {
             if (cooldown.size()>4*MAX_PROBES) cooldown.pollFirstEntry();
             var point=candidate.position();
             var active=nearest(point);
-            if (present(active,point,9)) { active.touched=now; continue; }
+            if (interior(active,point)) { active.touched=now; continue; }
             if (nearby.size()>=CAP) continue;
             var local=point.subtract(Vec3.atLowerCornerOf(stage.origin()));
             if (!near(point)) continue;
@@ -159,11 +205,17 @@ final class StormWorkset {
             if (hit.inside() || hit.normal().y()<=0 || hit.point().y()>local.y+1e-5) continue;
             var site=new BlockPos(hit.x(),hit.y(),hit.z());
             var box=StormPatch.halo(StormSupport.area(site));
-            if (overlap(jaw.halo,box) || nearby.values().stream().anyMatch(s->overlap(s.halo,box))) continue;
+            if (overlap(jaw.halo,box) || nearby.containsKey(site)) continue;
+            boolean sharedCandidate=nearby.values().stream().anyMatch(s->overlap(s.halo,box));
+            if (sharedCandidate && (stage.mode()!=StormPacket.Mode.BIND || !present(active,point,8))) continue;
             if (!StormSupport.Source.ready(jaw.body,box)) continue;
             var fresh=new StormSupport.Source(jaw.world,jaw.body,stage,frame,site);
             fresh.update(stage,frame);
-            if (fresh.accepted==null) continue;
+            if (fresh.accepted==null) break;
+            if (sharedCandidate) {
+                if (nearby.values().stream().anyMatch(s->overlap(s.halo,box) && !resting(s,fresh))) break;
+                shared=true;
+            }
             fresh.touched=now;
             nearby.put(site,fresh);
             LogUtils.getLogger().info("STORM_PATCH_OPEN t={} group={} site={} loaded={} active={}",
