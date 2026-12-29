@@ -34,17 +34,25 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.level.ExplosionKnockbackEvent;
 
 /** One original exterior impact. No entity damage, fire, proxy world entity or replay. */
 @EventBusSubscriber(modid="witherstorm")
 final class StormImpact {
     private static final float POWER=10;
-    private static final int LIMIT=12;
+    static final int LIMIT=12, REACH=(int)(2*POWER)+2;
     private static final net.minecraft.core.Direction[] SIDES=net.minecraft.core.Direction.values();
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void noVictims(ExplosionEvent.Detonate event) {
         if (event.getExplosion() instanceof Burst) event.getAffectedEntities().clear();
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void noImpulse(ExplosionKnockbackEvent event) {
+        // Another listener may put an entity back or supply a nonzero impulse after the calculator.
+        // This only affects our own terrain-only transaction, never vanilla TNT or other explosions.
+        if (event.getExplosion() instanceof Burst) event.setKnockbackVelocity(Vec3.ZERO);
     }
 
     static boolean ordinary(BlockState state) {
@@ -63,15 +71,15 @@ final class StormImpact {
     }
 
     static int apply(ServerLevel level,ServerPlayer owner,BlockHitResult hit,BlockState expected,
-                     WitherSkull skull,BooleanSupplier still,BooleanSupplier active) {
+                     WitherSkull skull,StormShotWard ward,BooleanSupplier still,BooleanSupplier active) {
         BlockPos target=hit.getBlockPos();
         Vec3 at=hit.getLocation();
         if (!ordinary(expected)) return -1;
-        var guard=new Guard(level,owner,skull,target);
+        var guard=new Guard(level,owner,skull,target,ward);
         if (!still.getAsBoolean() || !guard.allowed() || !still.getAsBoolean()) return -1;
         var event=new Burst(guard,at);
         if (EventHooks.onExplosionStart(level,event) || !guard.allowed() || !still.getAsBoolean()) return -1;
-        return event.resolve(still,active);
+        return event.resolve(still,()->active.getAsBoolean() && ward.outside());
     }
 
     private static final class Guard extends EntityBasedExplosionDamageCalculator {
@@ -79,20 +87,23 @@ final class StormImpact {
         final ServerPlayer owner;
         final WitherSkull skull;
         final BlockPos target;
+        final StormShotWard ward;
         final HashMap<BlockPos,BlockState> picked=new HashMap<>();
 
-        Guard(ServerLevel level,ServerPlayer owner,WitherSkull skull,BlockPos target) {
+        Guard(ServerLevel level,ServerPlayer owner,WitherSkull skull,BlockPos target,StormShotWard ward) {
             super(skull);
             this.level=level;
             this.owner=owner;
             this.skull=skull;
             this.target=target;
+            this.ward=ward;
         }
 
         boolean allowed() {
-            return level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
+            return ward.clear() && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
                     && EventHooks.canEntityGrief(level,skull) && !skull.isRemoved() && skull.getOwner()==owner
-                    && StormShotSweep.loaded(level,new AABB(target).inflate(2*POWER+2));
+                    && StormShotSweep.loaded(level,new AABB(target).inflate(REACH))
+                    && ward.clear();
         }
 
         private boolean eligible(BlockPos pos,BlockState state) {
@@ -160,16 +171,19 @@ final class StormImpact {
             }
             if (!approved.contains(guard.target)) return -1;
             for (var pos:approved) {
-                if (!active.getAsBoolean() || !guard.current(pos) || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(
+                if (!active.getAsBoolean() || !guard.current(pos) || !active.getAsBoolean()
+                        || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(
                         level,pos,guard.picked.get(pos),guard.owner)).isCanceled()) return -1;
             }
             if (!guard.allowed() || !still.getAsBoolean() || getToBlow().size()>4096 || !approved.equals(new LinkedHashSet<>(getToBlow()))) return -1;
             for (var pos:approved) if (!guard.current(pos)) return -1;
+            if (!guard.ward.clear()) return -1;
             int removed=0;
             var drops=new ArrayList<Drop>();
             for (var pos:approved) {
                 if (!active.getAsBoolean()) break;
                 if (!guard.current(pos)) continue;
+                if (!active.getAsBoolean()) break;
                 guard.picked.get(pos).onExplosionHit(level,pos,this,(stack,at)->merge(drops,stack,at));
                 if (level.getBlockState(pos).isAir()) removed++;
             }

@@ -21,9 +21,11 @@ final class StormShotSweep {
     private final Vec3 from,step;
     private final double radius;
     private final BlockPos target;
+    private final StormShotWard ward;
     private Contact first=CLEAR;
     private int budget=65_536;
-    private StormShotSweep(Vec3 from,Vec3 step,double radius,BlockPos target) {
+    private StormShotSweep(Vec3 from,Vec3 step,double radius,BlockPos target,StormShotWard ward) {
+        this.ward=ward;
         this.from=from;
         this.step=step;
         this.radius=radius;
@@ -41,7 +43,11 @@ final class StormShotSweep {
     }
 
     static Contact scan(ServerLevel level,Vec3 from,Vec3 step,double radius,BlockPos target) {
-        var test=new StormShotSweep(from,step,radius,target);
+        return scan(level,from,step,radius,target,null);
+    }
+
+    static Contact scan(ServerLevel level,Vec3 from,Vec3 step,double radius,BlockPos target,StormShotWard ward) {
+        var test=new StormShotSweep(from,step,radius,target,ward);
         var span=new AABB(from,from.add(step)).inflate(radius+1.e-7);
         if (!loaded(level,span.inflate(2))) return UNKNOWN;
         for (var e:level.getEntities((Entity)null,span)) {
@@ -112,6 +118,9 @@ final class StormShotSweep {
             hi=Math.min(hi,far);
             if (hi<lo) return;
         }
+        // Never replace a protected first contact with a simultaneous bystander.
+        if (lo==first.fraction && ward!=null && first.hit instanceof EntityHitResult e
+                && ward.protectedContact(e.getEntity())) return;
         // Entities win a tie. On a continuous wall the designated cell wins
         // only an exact tie, never a later intersection behind another block.
         if (lo==first.fraction && first.hit!=null

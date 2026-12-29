@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestServer;
@@ -24,6 +25,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.level.ExplosionKnockbackEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -34,18 +36,21 @@ public final class StormShotTests {
     private static final Vec3 AIM=Vec3.atCenterOf(SITE),DIR=new Vec3(0,0,1);
     private final UUID stage=UUID.randomUUID();
     private ServerLevel level;
-    private ServerPlayer op;
+    private ServerPlayer op,partner;
     private int veto,starts,detonations,impacts;
     private StormShot active;
+    private boolean muted;
     @SubscribeEvent public void onStart(ExplosionEvent.Start e) {
         if (e.getExplosion().getIndirectSourceEntity()==op) {
             starts++;
+            if (veto==9) partner.setPos(AIM.add(0,0,5));
             if (veto==2) e.setCanceled(true);
         }
     }
     @SubscribeEvent public void onHit(ProjectileImpactEvent e) {
         if (e.getProjectile().getOwner()==op) {
             impacts++;
+            if (veto==8) partner.setPos(AIM.add(0,0,4));
             if (veto==1) e.setCanceled(true);
         }
     }
@@ -53,6 +58,13 @@ public final class StormShotTests {
     @SubscribeEvent public void onDetonate(ExplosionEvent.Detonate e) {
         if (e.getExplosion().getIndirectSourceEntity()==op) {
             detonations++;
+            if (veto==10) {
+                pair(op);
+                pair(partner);
+                var impulse=new ExplosionKnockbackEvent(level,e.getExplosion(),partner,new Vec3(1,.5,0));
+                NeoForge.EVENT_BUS.post(impulse);
+                muted=impulse.getKnockbackVelocity().equals(Vec3.ZERO);
+            }
             if (veto==3) e.getAffectedBlocks().remove(SITE);
             if (veto==5) e.getAffectedBlocks().add(SITE.east(15));
             if (veto==6) active.cancel();
@@ -61,6 +73,7 @@ public final class StormShotTests {
     }
     @SubscribeEvent public void onBreak(BlockEvent.BreakEvent e) {
         if (e.getPlayer()==op && veto==4) e.setCanceled(true);
+        if (e.getPlayer()==op && veto==11) partner.setPos(AIM.add(0,0,6));
     }
 
     private StormShot fire(GameTestHelper h,boolean armed) {
@@ -191,7 +204,126 @@ public final class StormShotTests {
         h.assertTrue(hit==239 && clear==241,"Changed ray distribution");
     }
 
+    private void install(BlockPos origin,UUID manager) {
+        var tag=new CompoundTag();
+        tag.putInt("Format",1);
+        tag.putUUID("Id",stage);
+        tag.putLong("Origin",origin.asLong());
+        tag.putString("Mode","LIVE");
+        tag.putInt("Divisor",1);
+        tag.putLong("Epoch",1);
+        tag.put("Targeting",new StormPolicy(stage,manager).save());
+        level.getDataStorage().set(StormStage.FILE,StormStage.read(tag,level.registryAccess()));
+        StormAssets.load().join();
+        StormStage.update(level);
+    }
+
+    private void pair(ServerPlayer who) {
+        StormStage.configure(op.createCommandSourceStack(),true,
+                p->p.transfer(who==null?null:who.getUUID()));
+    }
+
+    private void safety(GameTestHelper h) {
+        partner=PlayerFixture.make(level,"StormWard");
+        partner.setPos(AIM.add(0,0,-6));
+        partner.setGameMode(GameType.SURVIVAL);
+        level.addNewPlayer(partner);
+        var boat=EntityType.BOAT.create(level);
+        var other=EntityType.PIG.create(level);
+        try {
+            pair(partner);
+            level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
+            var zero=partner.getDeltaMovement();
+            float hp=partner.getHealth();
+            int events=impacts;
+            boolean first=fire(h,true).exploded();
+            h.assertTrue(!first && impacts==events && partner.getHealth()==hp
+                    && partner.getDeltaMovement().equals(zero) && !partner.isOnFire(),"Direct bonded impact");
+            boat.setPos(AIM.add(0,0,-5));
+            other.setPos(boat.position());
+            h.assertTrue(level.addFreshEntity(boat) && level.addFreshEntity(other)
+                    && partner.startRiding(boat,true) && other.startRiding(boat,true),"Mount setup");
+            h.assertTrue(StormStage.protectedByBond(level,stage,boat)
+                    && StormStage.protectedByBond(level,stage,other),"Vehicle tree");
+            var before=boat.getDeltaMovement();
+            h.assertTrue(!fire(h,true).exploded() && impacts==events && boat.getDeltaMovement().equals(before)
+                    && other.getHealth()==other.getMaxHealth() && !boat.isOnFire(),"Mounted impact");
+            partner.stopRiding();
+            other.stopRiding();
+            other.discard();
+            boat.discard();
+
+            for (var delta:new Vec3[]{new Vec3(0,0,9),new Vec3(0,.5,0),new Vec3(5,35,3)}) {
+                partner.setPos(AIM.add(delta));
+                h.assertTrue(!fire(h,true).exploded() && impacts==events
+                        && level.getBlockState(SITE).is(Blocks.STONE),"Protected terrain "+delta);
+            }
+
+            var start=AIM.add(0,0,-22);
+            partner.setPos(AIM.add(-26,0,0));
+            var changed=StormShot.launch(op,stage,1,start,DIR,SITE,true,false);
+            pair(op);
+            pair(partner);
+            h.assertTrue(!changed.tick(level,stage,1) && changed.state()==StormShot.State.CANCELLED,
+                    "Old launch survived A-B-A rebind");
+            var intercepted=StormShot.launch(op,stage,1,start,DIR,SITE,true,false);
+            partner.setPos(AIM.add(2,0,-7));
+            h.assertTrue(!intercepted.tick(level,stage,1) && intercepted.state()==StormShot.State.HIT
+                    && !intercepted.exploded() && impacts==events,"Late entry");
+            for (veto=8;veto<=11;veto++) {
+                partner.setPos(AIM.add(-26,0,0));
+                var denied=fire(h,true);
+                h.assertTrue(!denied.exploded() && level.getBlockState(SITE).is(Blocks.STONE)
+                        && partner.getHealth()==hp && partner.getDeltaMovement().equals(zero)
+                        && !partner.isOnFire(),"Pair moved/rebound in event "+veto);
+            }
+            h.assertTrue(muted,"Secondary impulse survived");
+            veto=0;
+            partner.setPos(AIM.add(-26,0,0));
+            h.assertTrue(fire(h,true).exploded() && level.getBlockState(SITE).isAir(),"Overbroad protection");
+            cleanDrops();
+            level.setBlock(SITE,Blocks.STONE.defaultBlockState(),18);
+            level.setBlock(SITE.south(),Blocks.TNT.defaultBlockState(),18);
+            try {
+                h.assertTrue(!fire(h,true).exploded() && level.getBlockState(SITE).is(Blocks.STONE)
+                        && level.getBlockState(SITE.south()).is(Blocks.TNT),"Chain reaction");
+            } finally { level.setBlock(SITE.south(),Blocks.AIR.defaultBlockState(),18); }
+            int count=impacts;
+            var frame=StormStage.currentWork(level,stage,1).frame();
+            var point=new org.joml.Vector3d(-948.5,-333.5,245.5);
+            frame.project(frame.rig().bind(2,point.x,point.y,point.z),point);
+            install(SITE.subtract(BlockPos.containing(point.x,point.y,point.z)),partner.getUUID());
+            h.assertTrue(!StormStage.currentWork(level,stage,1).clearBody(level,SITE,0),
+                    "Control must overlap the moving arm");
+            h.assertTrue(!fire(h,true).exploded() && impacts==count && level.getBlockState(SITE).is(Blocks.STONE),
+                    "Failed to protect own cells");
+            h.assertTrue(partner.hurt(level.damageSources().fellOutOfWorld(),1) && partner.getHealth()<hp,
+                    "Unrelated damage was suppressed");
+            LogUtils.getLogger().info("SHOT_WARD direct=deny rideTree=deny rear=deny footing=deny column=deny"
+                    +" rebind=deny late=deny events=4 far=allow self=deny tnt=deny impulse=0 external=allow");
+        } finally {
+            other.discard();
+            boat.discard();
+            level.removePlayerImmediately(partner,Entity.RemovalReason.DISCARDED);
+            level.setBlock(SITE,Blocks.AIR.defaultBlockState(),18);
+        }
+    }
+
     private void run(GameTestHelper h) {
+        level=h.getLevel();
+        h.assertTrue(level.getServer() instanceof GameTestServer,"Dedicated GameTest only");
+        var storage=level.getDataStorage();
+        var previous=storage.get(StormStage.FACTORY,StormStage.FILE);
+        try {
+            install(BlockPos.ZERO,null);
+            h.assertTrue(StormStage.currentWork(level,stage,1)!=null,"Missing accepted stage");
+            simulate(h);
+        } finally {
+            storage.set(StormStage.FILE,previous);
+        }
+    }
+
+    private void simulate(GameTestHelper h) {
         level=h.getLevel();
         h.assertTrue(level.getServer() instanceof GameTestServer,"Dedicated GameTest only");
         for (int x=-2;x<=2;x++) for (int z=-3;z<=2;z++)
@@ -266,6 +398,7 @@ public final class StormShotTests {
                 model(h,Blocks.COBBLESTONE,repeat);
                 model(h,Blocks.STONE,repeat);
             }
+            safety(h);
         } finally {
             pig.discard();
             NeoForge.EVENT_BUS.unregister(this);
