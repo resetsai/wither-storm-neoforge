@@ -6,15 +6,22 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
 
 /** Short-lived, depth-tested display of accepted positions. No entity is added to a world. */
 final class StormShotView implements AutoCloseable,StormShotShape.Sink {
+    // Resource location used by WitherSkullRenderer.getTextureLocation for an ordinary shot.
+    // Always resolve via Minecraft, including the player's selected pack and reloads.
+    private static final ResourceLocation SHOT=ResourceLocation.withDefaultNamespace("textures/entity/wither/wither.png");
     private static final StormShotTrack shots=new StormShotTrack();
     private static StormShotView active;
     private static boolean failed;
@@ -27,6 +34,10 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
     private BufferBuilder out;
     private Vec3 offset,right,up,forward,camera;
     private double scale;
+    private boolean textured;
+    private int depthRange=1;
+    private final double[] savedRange=new double[2];
+    private final Matrix4f workingProjection=new Matrix4f();
 
     private StormShotView() {}
 
@@ -53,7 +64,8 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
     }
 
     private void begin() {
-        out=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+        out=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,
+                textured?DefaultVertexFormat.POSITION_TEX_COLOR:DefaultVertexFormat.POSITION_COLOR);
     }
 
     private void draw() {
@@ -62,26 +74,34 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
         if (data==null) return;
         stream.bind();
         stream.upload(data);
-        stream.drawWithShader(identity,projection,GameRenderer.getPositionColorShader());
+        stream.drawWithShader(identity,depthRange==1?projection:workingProjection,
+                textured?GameRenderer.getPositionTexColorShader():GameRenderer.getPositionColorShader());
+    }
+
+    private VertexConsumer position(double x,double y,double z) {
+        point.set((float)x,(float)y,(float)z);
+        StormDepth.project(projection,matrix.transformPosition(point));
+        return out.addVertex(point.x,point.y,point.z);
     }
 
     private void emit(double x,double y,double z,int color) {
-        point.set((float)x,(float)y,(float)z);
-        StormDepth.project(projection,matrix.transformPosition(point));
-        out.addVertex(point.x,point.y,point.z).setColor(color);
+        position(x,y,z).setColor(color);
     }
 
     @Override public void vertex(double x,double y,double z,int color) {
-        emit(offset.x+(x*right.x+y*up.x+z*forward.x)*scale,
-             offset.y+(x*right.y+y*up.y+z*forward.y)*scale,
-             offset.z+(x*right.z+y*up.z+z*forward.z)*scale,color);
+        var v=position(offset.x+(x*right.x+y*up.x+z*forward.x)*scale,
+                offset.y+(x*right.y+y*up.y+z*forward.y)*scale,
+                offset.z+(x*right.z+y*up.z+z*forward.z)*scale);
+        if (textured) v.setUv(StormShotShape.u(x),StormShotShape.v(y));
+        // The texture pass has no entity lighting. Keep a neutral diffuse factor.
+        v.setColor(textured?0xffa0a0a0:color);
     }
 
     private static final Vec3 Y=new Vec3(0,1,0),Z=new Vec3(0,0,1);
 
     // Keep every hard corner inside the axis-aligned swept cube. Flight and
     // plume remain continuous even when the intended direction is diagonal.
-    private void head(StormShotTrack.Sample b) {
+    private void head(StormShotTrack.Sample b,boolean split) {
         var d=b.velocity();
         double x=Math.abs(d.x),y=Math.abs(d.y),z=Math.abs(d.z);
         forward=x>y && x>z?new Vec3(Math.signum(d.x),0,0):
@@ -90,7 +110,46 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
         up=forward.cross(right);
         offset=b.center().subtract(camera);
         scale=b.radius()/8.;
-        StormShotShape.emit(this);
+        if (split) StormShotShape.emit(this,textured);
+        else StormShotShape.emit(this);
+    }
+
+    private void heads() {
+        boolean flying=false;
+        for (var b:samples) if (b!=null && b.hit()==null) flying=true;
+        if (!flying) return;
+        boolean split=GameRenderer.getPositionTexColorShader()!=null
+                && Minecraft.getInstance().getResourceManager().getResource(SHOT).isPresent();
+        begin();
+        for (var b:samples) if (b!=null && b.hit()==null) head(b,split);
+        draw();
+        if (!split) return;
+        int previous=RenderSystem.getShaderTexture(0);
+        try {
+            RenderSystem.setShaderTexture(0,SHOT);
+            textured=true;
+            if (StormPipeline.receiving()) {
+                GL11.glGetDoublev(GL11.GL_DEPTH_RANGE,savedRange);
+                if (savedRange[0]==0 && savedRange[1]==1) {
+                    double nearest=Double.POSITIVE_INFINITY;
+                    for (var b:samples) if (b!=null && b.hit()==null) {
+                        var d=b.center().subtract(camera);
+                        point.set((float)d.x,(float)d.y,(float)d.z);
+                        nearest=Math.min(nearest,-matrix.transformPosition(point).z-2*b.radius());
+                    }
+                    depthRange=StormDepth.subrange(projection,nearest,workingProjection);
+                    if (depthRange>1) GL11.glDepthRange(1.-1./depthRange,1);
+                }
+            }
+            begin();
+            for (var b:samples) if (b!=null && b.hit()==null) head(b,split);
+            draw();
+        } finally {
+            if (depthRange>1) GL11.glDepthRange(savedRange[0],savedRange[1]);
+            depthRange=1;
+            textured=false;
+            RenderSystem.setShaderTexture(0,previous);
+        }
     }
 
     private static int tint(int rgb,double alpha) {
@@ -205,9 +264,7 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
             RenderSystem.depthMask(true);
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
-            active.begin();
-            for (var b:active.samples) if (b!=null && b.hit()==null) active.head(b);
-            active.draw();
+            active.heads();
             RenderSystem.depthMask(false);
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();

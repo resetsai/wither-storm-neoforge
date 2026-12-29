@@ -1,11 +1,26 @@
 package io.github.resetsai.witherstorm.flex;
 
+import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
 /** Convert eye-space points for a stock, symmetric Minecraft perspective projection. */
 final class StormDepth {
     private StormDepth() {}
+
+    // A pack may reconstruct fog from clip z even if the adjacent untextured
+    // faces have none. Remap just the material draw to a depth subrange.
+    // z' = n*z + (1-n)*w. The following glDepthRange(1-1/n,1) changes
+    // (z'/w+1)/2 back to the original window depth, without a second depth write.
+    static int subrange(Matrix4fc p,double nearest,Matrix4f target) {
+        if (p.m23()!=-1 || p.m33()!=0 || p.m32()>=0 || p.m22()>-1 || p.m02()!=0 || p.m12()!=0
+                || nearest<=0 || !Double.isFinite(nearest) || !p.isFinite()) return 1;
+        int n=64;
+        // z' must stay inside the near plane. Keep a safety margin for TAA jitter.
+        while (n>1 && nearest < -n*p.m32()) n>>=1;
+        if (n>1) target.set(p).m22((1+p.m22())*n-1).m32(p.m32()*n);
+        return n;
+    }
 
     // Positive scaling along the camera ray preserves screen x/w and y/w.
     // After ordinary perspective division, z/w becomes 1 - gap/w, just as

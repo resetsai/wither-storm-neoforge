@@ -65,6 +65,35 @@ public final class StormShotViewTests {
     }
 
     @GameTest(template="joint")
+    public static void mouthUsesSameDepth(GameTestHelper h) {
+        var local=new org.joml.Matrix4f();
+        int checked=0;
+        for (float far:new float[]{128,512,16384}) {
+            var p=new org.joml.Matrix4f().perspective(1.13f,16f/9,.05f,far);
+            var original=new org.joml.Matrix4f(p);
+            for (float z:new float[]{-.125f,-22,-95,-128,-191,-311,-4321,-8192}) {
+                for (int x=-8;x<=8;x+=2) for (int y=-8;y<=-4;y+=2) {
+                    var q=StormDepth.project(p,new org.joml.Vector3f(x,y,z));
+                    int n=StormDepth.subrange(p,-z,local);
+                    var a=p.transform(new org.joml.Vector4f(q,1));
+                    var b=(n==1?p:local).transform(new org.joml.Vector4f(q,1));
+                    double originalDepth=.5+.5*a.z/a.w;
+                    double pixelDepth=1.-(.5-.5*b.z/b.w)/n;
+                    h.assertTrue(a.x==b.x && a.y==b.y && a.w==b.w && b.z>=-b.w
+                            && Math.abs(originalDepth-pixelDepth)<1.2e-7,
+                            "Inconsistent clip coordinates or depth at "+z);
+                    checked++;
+                }
+            }
+            h.assertTrue(p.equals(original),"Mutated the world projection");
+        }
+        h.assertTrue(StormDepth.subrange(new org.joml.Matrix4f(),100,local)==1
+                && StormDepth.subrange(local,-1,local)==1,"Unsafe projection changed");
+        LogUtils.getLogger().info("STORM_SHOT_DEPTH clipChecks={}",checked);
+        h.succeed();
+    }
+
+    @GameTest(template="joint")
     public static void closedEmberShell(GameTestHelper h) {
         class Shell implements StormShotShape.Sink {
             final Vec3[] p=new Vec3[4];
@@ -106,8 +135,25 @@ public final class StormShotViewTests {
         h.assertTrue(Integer.bitCount(eyes & ~(eyes<<1))==2 && Integer.bitCount(eyes)>=4
                 && Integer.bitCount(teeth & ~(teeth<<1))==1 && Integer.bitCount(teeth)>=4
                 && shell.front[2]==0 && shell.front[4]==0 && shell.front[0]!=0 && (shell.front[0]&~teeth)==0,"Lost low-set eyes, dark gap or single row of teeth");
-        LogUtils.getLogger().info("STORM_SHOT_VIEW shell={} faces={} width=16 pixelGrid=8x8",
-                shell.volume.x,StormShotShape.faces());
+        // The engine-supplied strip must replace pixels, not cover an underlying shell.
+        var split=new Shell();
+        StormShotShape.emit(split,false);
+        int solid=split.vertices;
+        int n=StormShotShape.NATIVE_ROWS;
+        h.assertTrue(n>0 && n<=8 && solid==(384-8*n)*4,"Incorrect strip extent");
+        for (int i=0;i<64;i++)
+            h.assertTrue(split.faces[5][i]==(i>=8*n),"The boundary cuts the wrong row");
+        StormShotShape.emit((x,y,z,ignored)->{
+            h.assertTrue(z==8 && y<=-8+2*n,"Textured pixel outside contact face");
+            h.assertTrue(StormShotShape.u(x)*64==12+x*.5 && StormShotShape.v(y)*64==47-y*.5,
+                    "UV not anchored to the corresponding leading face");
+            split.vertex(x,y,z,-1);
+        },true);
+        for (var side:split.faces) for (boolean pixel:side) h.assertTrue(pixel,"Hole after material switch");
+        h.assertTrue(split.volume.equals(shell.volume) && split.vertices==shell.vertices,
+                "Renderer and fallback no longer cover the same shell");
+        LogUtils.getLogger().info("STORM_SHOT_VIEW shell={} faces={} width=16 pixelGrid=8x8 nativeStrip={}",
+                shell.volume.x,StormShotShape.faces(),(split.vertices-solid)/4);
         h.succeed();
     }
 }

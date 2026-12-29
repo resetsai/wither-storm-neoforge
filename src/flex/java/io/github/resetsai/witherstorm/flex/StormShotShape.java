@@ -1,6 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
-/** A single flat 8×8 ash motif on each face. Local +Z leads the box. */
+/** Flat 8×8 faces. Local +Z leads the box and contains the optional native strip. */
 final class StormShotShape {
     interface Sink { void vertex(double x,double y,double z,int argb); }
     private static final int[] TONES={
@@ -57,8 +57,27 @@ final class StormShotShape {
 
     static int faces() { return PIXELS.length; }
 
-    static void emit(Sink out) {
-        for (int i=0;i<PIXELS.length;i++) {
+    static final int NATIVE_ROWS=2;
+    // ModelLayers.WITHER_SKULL in 1.21.1 uses an 8-cube at texOffs(0,35) in 64x64.
+    // The leading (north) surface maps to [8,16] x [43,51]. Local +Y is up.
+    static float u(double x) { return (float)((12+x*.5)/64); }
+    static float v(double y) { return (float)((47-y*.5)/64); }
+
+    static void emit(Sink out) { emit(out,0,PIXELS.length); }
+
+    // Emit disjoint ranges. Keep the 2x2 subdivision for identical far-depth projection
+    // on either side of the material boundary, including the eight adjacent side pixels.
+    static void emit(Sink out,boolean textured) {
+        int start=5*64,end=start+NATIVE_ROWS*8;
+        if (textured) emit(out,start,end);
+        else {
+            emit(out,0,start);
+            emit(out,end,PIXELS.length);
+        }
+    }
+
+    private static void emit(Sink out,int start,int end) {
+        for (int i=start;i<end;i++) {
             int axis=i>>7,side=i>>6&1,u=(axis+2-side)%3,base=side==1?8:-8;
             for (int k=0;k<4;k++) {
                 int a=(i&7)*2-8+((k==1 || k==2)?2:0),b=(i>>3&7)*2-8+(k>=2?2:0);
