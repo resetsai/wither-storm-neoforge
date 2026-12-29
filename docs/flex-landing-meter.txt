@@ -1,0 +1,59 @@
+origin 1000 480 160
+hud off
+fov 73
+/time set 3000
+/forceload add 1000 160
+cam -951.5 -328 247.5 -948.5 -334 246
+wait 100
+/flex storm show 1000 480 160 1
+/flex storm bind
+wait 255
+/stormlocal start
+wait 18
+cam -951.5 -328 247.5 -948.5 -334 246
+wait 15
+/flex storm window touch
+/flex storm window land
+wait 300
+/flex storm window ready
+/flex storm window land
+trace on
+wait 75
+trace off
+/flex storm window leave
+wait 85
+cam -948.5 -328 245.5 -948.5 -334 246
+wait 20
+/flex storm window touch
+wait 130
+/stormlocal join
+wait 16
+/stormlocal touch
+wait 10
+/flex storm window ready
+wait 10
+/flex storm window leave
+wait 25
+/stormlocal part
+wait 60
+/stormlocal join
+wait 16
+/stormlocal touch
+wait 36
+/stormlocal part
+wait 75
+/stormlocal expiry
+wait 60
+cam -948.5 -328 245.5 -948.5 -334 246
+wait 20
+/flex storm window touch
+wait 90
+/flex storm window land
+wait 1130
+/stormsense
+wait 40
+/flex storm stop
+wait 65
+/stormlocal stop
+/forceload remove 1000 160
+quit

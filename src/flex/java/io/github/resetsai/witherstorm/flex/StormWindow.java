@@ -22,7 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.joml.Vector3dc;
 
-/** Opt-in read-through of one native edit site. No ticket, world writer or inventory lives here. */
+/** Opt-in read-through of one native edit site. Optional probe tickets stay independent of the edit path. */
 final class StormWindow {
     private static final StormSpatial.Result UNKNOWN=new StormSpatial.Result(StormSpatial.Status.UNKNOWN,null);
     private StormPacket stage;
@@ -36,8 +36,10 @@ final class StormWindow {
     private LevelChunk loaded;
     private byte[] payload=new byte[0];
     private boolean busy;
+    private final StormLandingLease lease=new StormLandingLease();
 
     void reset() {
+        lease.close();
         if (site!=null) close();
         world=body=null;
         stage=null;
@@ -59,6 +61,7 @@ final class StormWindow {
         this.world=world;
         this.stage=stage;
         this.frame=frame;
+        lease.tick(world,world.getServer().getLevel(StormGenerator.KEY),stage,frame);
         if (site==null) return;
         if (stage.divisor()!=1 || world.getServer().getLevel(StormGenerator.KEY)!=body) {
             close();
@@ -159,6 +162,10 @@ final class StormWindow {
     private String act(ServerPlayer player,String op) {
         require(!busy && stage!=null && stage.divisor()==1 && player.serverLevel()==world
                 && world.getGameTime()-stage.serverTime()<=1,"请先启动 1∶1 整模，等待姿态就绪");
+        if (op.equals("touch")) return lease.request(player,world.getServer().getLevel(StormGenerator.KEY),stage,frame);
+        if (op.equals("ready")) return lease.status(player);
+        if (op.equals("land")) return lease.land(player);
+        if (op.equals("leave")) return lease.leave(player);
         if (op.equals("close")) {
             close();
             return "已关闭原格操作，回到原稿预览";
@@ -191,7 +198,7 @@ final class StormWindow {
 
     static LiteralArgumentBuilder<CommandSourceStack> command(Function<ServerLevel,StormWork> lookup) {
         var root=literal("window");
-        for (String op:new String[]{"core","jaw","status","dig","patch","close"})
+        for (String op:new String[]{"core","jaw","status","dig","patch","close","touch","ready","land","leave"})
             root.then(literal(op).executes(ctx->{
                 var src=ctx.getSource();
                 var player=src.getPlayerOrException();
