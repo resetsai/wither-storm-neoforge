@@ -33,38 +33,59 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
 
     private record Interest(LivingEntity subject,double score) {}
 
+    private enum Sight {
+        CLEAR, OUT_OF_RANGE, OUT_OF_VIEW, EYE_NOT_TICKING, TERRAIN, WORLD_UNCERTAIN, BODY, BODY_UNCERTAIN
+    }
+
     /** Require direct sight from the actual eye on acquisition. The world ray is
      * conservative at non-air and cold boundaries. The source beam starts just
      * outside the emitting plane and accepts only a definite miss. */
-    private static boolean visible(ServerLevel world, StormFrame frame, int head, Vec3 eye, Vec3 target) {
+    private static Sight sight(ServerLevel world, StormFrame frame, int head, Vec3 eye, Vec3 target) {
         var line=target.subtract(eye);
         double length=line.length();
-        if (!(length>0 && length<=768)) return false;
+        if (!(length>0 && length<=768)) return Sight.OUT_OF_RANGE;
         var forward=frame.forward(head);
-        if (forward.x*line.x+forward.y*line.y+forward.z*line.z<=.25*length) return false;
+        if (!(forward.x*line.x+forward.y*line.y+forward.z*line.z>.25*length)) return Sight.OUT_OF_VIEW;
         var terrain=StormRay.cast(world,eye,line.scale(1/length),length);
-        if (terrain.stopped() || terrain.block()!=null) return false;
+        if (terrain.block()!=null) return Sight.TERRAIN;
+        if (terrain.stopped()) {
+            // Refine a refusal only. In particular an eye in empty sky above
+            // build height must not need a loaded column on every scan.
+            var at=BlockPos.containing(eye);
+            if (world.isInWorldBounds(at) && world.getWorldBorder().isWithinBounds(at)
+                    && (world.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4)==null
+                        || !world.isPositionEntityTicking(at))) return Sight.EYE_NOT_TICKING;
+            return Sight.WORLD_UNCERTAIN;
+        }
         var start=frame.eye(head);
         var end=new Vector3d(start).add(line.x,line.y,line.z);
-        return StormSpatial.beam(frame,start.fma(1.e-4,forward),end).clear();
+        return switch (StormSpatial.beam(frame,start.fma(1.e-4,forward),end).status()) {
+            case HIT -> Sight.BODY;
+            case UNKNOWN -> Sight.BODY_UNCERTAIN;
+            case MISS -> Sight.CLEAR;
+        };
     }
 
-    private static double score(LivingEntity e,Vec3 center,double radius,StormSignals signals) {
+    private static double score(LivingEntity e,Vec3 center,double radius,StormSignals signals,StormEscape memory,long time) {
         var at=e.getBoundingBox().getCenter();
-        var velocity=new Vec3(e.getX()-e.xo,e.getY()-e.yo,e.getZ()-e.zo);
+        var velocity=memory!=null && memory.passive(e,time)?Vec3.ZERO:new Vec3(e.getX()-e.xo,e.getY()-e.yo,e.getZ()-e.zo);
         double speed=Math.min(1,velocity.length()/.35);
         double distance=at.distanceTo(center);
         double approach=distance<.1 ? 0 : Math.clamp(velocity.dot(center.subtract(at))/(distance*.24),-1,1);
         int age=e.tickCount-e.getLastHurtMobTimestamp();
         double threat=e.getLastHurtMob()!=null && age>=0 && age<80 ? 1-age/80.:0;
         return .43*(1-distance/radius)+.26*speed+.09*approach
-                +(signals==null?.22*threat:signals.weight(e));
+                +(signals==null?.22*threat:signals.weight(e))+(memory==null?0:memory.bonus(e,time));
     }
 
     boolean visible(ServerLevel world,StormPacket stage,StormFrame frame) {
         var face=frame.eye(cue.lead());
         var eye=Vec3.atLowerCornerOf(stage.origin()).add(face.x,face.y,face.z);
-        return visible(world,frame,cue.lead(),eye,subject.getBoundingBox().getCenter());
+        var result=sight(world,frame,cue.lead(),eye,subject.getBoundingBox().getCenter());
+        if (result!=Sight.CLEAR)
+            LogUtils.getLogger().info("STORM_SIGHT_LOST t={} head={} eye={} reason={}",
+                    world.getGameTime(),cue.lead(),BlockPos.containing(eye).toShortString(),result);
+        return result==Sight.CLEAR;
     }
 
     static StormHunt search(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center) {
@@ -88,9 +109,11 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         if (signals!=null && seen.size()>CANDIDATES) return null;
         require(seen.size()<=CANDIDATES,"区域内生命过多，请缩小观察半径");
         var ranked=new ArrayList<Interest>();
+        var memory=StormStage.memory(world,stage.id());
+        long time=world.getGameTime();
         for (var subject:seen) {
             if (!eligible(world,center,subject)) continue;
-            double interest=score(subject,eye,StormDischarge.MAX,signals);
+            double interest=score(subject,eye,StormDischarge.MAX,signals,memory,time);
             if (Double.isFinite(interest)) ranked.add(new Interest(subject,interest));
         }
         ranked.sort(Comparator.comparingDouble(Interest::score).reversed().thenComparing(e->e.subject.getUUID()));
@@ -101,10 +124,21 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
                     || !world.mayInteract(owner,aim) || !StormStage.permittedTarget(world,stage.id(),aim)) continue;
             var cue=StormDischarge.plan(frame.rig(),head,StormPacket.target(aim,stage.origin(),1),
                     stage.serverTime(),stage.id().getLeastSignificantBits()+stage.serverTime());
-            if (cue==null || !visible(world,frame,head,eye,subject.getBoundingBox().getCenter())) continue;
-            LogUtils.getLogger().info("STORM_HUNT subject={} type={} eligible={} score={} aim={} evidence={}",
+            if (cue==null || sight(world,frame,head,eye,subject.getBoundingBox().getCenter())!=Sight.CLEAR) continue;
+            double bonus=memory==null?0:memory.bonus(subject,time);
+            if (bonus>0 && ranked.size()>1) {
+                // Raw ranking only. Do not request other eyes, check more
+                // rays, or grant a shot to an unexamined candidate for a log.
+                double rival=Double.NEGATIVE_INFINITY;
+                for (var r:ranked) if (r.subject!=subject)
+                    rival=Math.max(rival,r.score-memory.bonus(r.subject,time));
+                LogUtils.getLogger().info("STORM_ESCAPE_RANK t={} plain={} bestOther={} finalScore={}",
+                        time,ranked.get(i).score-bonus,rival,ranked.get(i).score);
+            }
+            LogUtils.getLogger().info("STORM_HUNT subject={} type={} eligible={} score={} aim={} evidence={} escape={} drift={}",
                     subject.getUUID(),subject.getType(),ranked.size(),ranked.get(i).score,aim.toShortString(),
-                    signals==null?0:signals.weight(subject));
+                    signals==null?0:signals.weight(subject),bonus,
+                    memory!=null && memory.passive(subject,time));
             return new StormHunt(center.immutable(),subject,aim,cue);
         }
         return null;

@@ -58,6 +58,9 @@ final class StormSignals {
         var area=active();
         if (area==null || event.getLevel()!=area.level || !(event.getCause() instanceof LivingEntity actor)) return;
         var kind=event.getVanillaEvent();
+        if ((kind.is(GameEvent.HIT_GROUND) || kind.is(GameEvent.SPLASH) || kind.is(GameEvent.ELYTRA_GLIDE)
+                || kind.is(GameEvent.STEP) || kind.is(GameEvent.SWIM))
+                && StormStage.recentlyPulled(area.level,actor)) return;
         double volume;
         if (kind.is(GameEvent.PROJECTILE_SHOOT) || kind.is(GameEvent.BLOCK_DESTROY)) volume=.16;
         else if (kind.is(GameEvent.BLOCK_PLACE) || kind.is(GameEvent.HIT_GROUND)

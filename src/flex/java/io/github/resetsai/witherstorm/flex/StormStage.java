@@ -57,6 +57,7 @@ final class StormStage extends SavedData {
     private StormVolley volley;
     private StormPatrol patrol;
     private StormDraft draft;
+    private final StormEscape escape=new StormEscape();
     private StormClamp clamp;
     private boolean firing;
     private long bondRevision;
@@ -150,6 +151,16 @@ final class StormStage extends SavedData {
         return stage!=null && stage.mode==StormPacket.Mode.LIVE?stage.policy.range():0;
     }
 
+    static StormEscape memory(ServerLevel world,UUID id) {
+        var stage=live(world,id);
+        return stage==null?null:stage.escape;
+    }
+
+    static boolean recentlyPulled(ServerLevel world,LivingEntity actor) {
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        return stage!=null && stage.mode==StormPacket.Mode.LIVE && stage.escape.passive(actor,world.getGameTime());
+    }
+
     static String configure(CommandSourceStack src,boolean adminOnly,java.util.function.Consumer<StormPolicy> edit) {
         var world=src.getServer().overworld();
         require(src.getLevel()==world,"请在主世界管理风暴");
@@ -164,6 +175,7 @@ final class StormStage extends SavedData {
         if (edit!=null) {
             var before=policy.manager();
             edit.accept(policy);
+            escape.clear();
             if (!java.util.Objects.equals(before,policy.manager())) bondRevision++;
             setDirty();
             // Revoke synchronously. A transfer and revocation in one tick must not
@@ -185,6 +197,7 @@ final class StormStage extends SavedData {
     }
 
     private void reset(ServerLevel world) {
+        escape.clear();
         if (clamp!=null) clamp.close();
         clamp=null;
         endPatrol(world,"已停机或切换场景",false);
@@ -314,6 +327,8 @@ final class StormStage extends SavedData {
             if (stage.patrol!=null && !stage.patrol.valid(world,stage.packet(time)))
                 stage.endPatrol(world,"授权、时限、观察点或场景已改变",true);
             if (stage.patrol!=null) stage.patrol.signals.update(time);
+            stage.escape.tick(time,e->e.level()==world && world.getEntity(e.getUUID())==e
+                    && canTarget(world,e) && TendrilTrace.loaded(world,e.blockPosition()));
             stage.revokeUnsafe(world,time);
             stage.work().tick(world,stage.packet(time),rig);
             var display=stage.display(time);
@@ -323,7 +338,7 @@ final class StormStage extends SavedData {
                 active.finishFrame(stage.work);
                 if (stage.clamp!=active) return;
             }
-            if (stage.draft!=null) stage.draft.tick(world,display,stage.work);
+            if (stage.draft!=null) stage.draft.tick(world,display,stage.work,stage.escape);
             stage.publish(world,display);
             if (stage.volley!=null) {
                 stage.firing=true;
