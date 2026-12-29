@@ -8,7 +8,7 @@
 
 | 轨道 | 当前状态 | 已知限制 |
 | --- | --- | --- |
-| M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/storm-abilities.md)、[名单与委托](docs/storm-management.md)、[持续巡视](docs/flex-patrol.md)、[中头出膛与取消](docs/flex-discharge.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
+| M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/storm-abilities.md)、[名单与委托](docs/storm-management.md)、[持续巡视](docs/flex-patrol.md)、[中头出膛与取消](docs/flex-discharge.md)、[原格夹咬](docs/flex-bite.md)、[中眼失能](docs/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
 | M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/flex-storm-scars.md)、[环流与仓储](docs/flex-stage-supply.md)、[创造模式拦截](docs/flex-stage-hand.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集 |
 | M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/flex-exact-renderer.md)、[运动牙面](docs/flex-storm-ride.md)、[第 2 臂](docs/flex-storm-nearby.md) | [图形 #4](https://github.com/resetsai/wither-storm-neoforge/issues/4) 继续优化剔除与包内光影。[主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行 |
 | M5 兼容与发布 | [工程臂综合验收](docs/flex.md#m2-综合验收)、[双客户端开箱](docs/flex-pair-results.txt)、[独立服重开](docs/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
@@ -101,7 +101,9 @@ M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、�
   - [ ] **烈焰凋灵之首**　有明确目标就主动开火，优先挡路的掩体、远处威胁和刚逃脱牵引的目标。弹体尺寸适配巨口，按持颌净空出膛，扫掠取首碰。一发能掀掉普通房屋、在山体留下明显缺口。三颗头使用[相同的方弹和原版普通弹体口部](docs/flex-shot-face.md)，已核对开关光影、真实墙面遮挡和远景。已有[实机试射](docs/flex-discharge.md)和[木屋、圆石屋、石壁九发对照](docs/flex-shot-flight.md)。[限次活体试验](docs/flex-patrol.md#全尺寸单发验收)已跑通真实首碰、移靶失手、同路径遮挡与飞行中转交。还需验收持续作战、掩体选择与地形和活体同时受作用的安全边界。
   - [ ] **眼部牵引光束**　三头长期独立搜寻、停驻和收光，允许三束齐开。按材质、连接和支撑掀起连片地形，升空后逐渐崩解。外圈可挣脱，中心强于创造飞行，保持原版使用物品和搭建。眼缘缺损局部减弱，眼芯贯穿或损失过大才熄灭，补好后复明。
     - [单层拆取](docs/flex-lift.md)已在 1∶1 低空原稿上验收。对角接触不扩散，插入遮挡、接上木桶或配对玩家站上支撑时不再取下一格。17 格实收材料独立对账。接下来核对整片脱离、分散、拦截和重启后来源。
+    - [局部受力](docs/flex-draft.md)已复核飞行输入、实体遮挡、换绑和掉落方块。对[中眼](docs/flex-eye.md)检查 1,936 列正面材料、局部减力、轴向贯穿、修复、重登和发射前取消。下一步覆盖倾斜侧眼和多束重叠。
   - [ ] **巨颌咬合**　按啮合位置、硬度与连接咬断建筑和飞行大块。受阻时摇头撕扯、重咬或松口。以真实齿面接触判定。保留口腔和内腔，咬中不转移活物。
+    - [试柱夹咬](docs/flex-bite.md)用原稿 117 组位置和高度区分支撑、擦碰及落空。三头实咬各取一格原木，中头前排石柱第二口取一格。缺牙或中途换绑取消，离线重开不续咬。下阶段处理多格竞争、断面载荷和运动目标。
   - [ ] **触手抽击和硬拆**　单面接触扫飞，绕住或多臂夹牢才能带走，也可抄起目标脚下的地皮。被卷住仍能操作和挖臂，未脱身者可被举高甩出。横扫遇黑曜石受阻，持续收紧或多臂扭拉才可能撕断，遵守保护及不可破坏规则。
 - [ ] **M6.2a 局部战损**　依[决策 009](docs/decisions/0009-local-damage.md)，无全身生命实体、总血条、攻击靶子或怪物模组专用适配。不把攻击或命中转换为采掘。遵守原版模式、持物 `canAttackBlock`、方块与事件规则。只有真实原格被授权实际破坏才按局部缺损队列修复，保留玻璃衬里、机器与原始材料身份。已验证[有限原格窗口](docs/flex-storm-edits.md)，全体积常规采掘和缺口修复待完成。
   - [27 发原版 TNT](docs/flex-explosion-test.md)和[36 场投射物、爆炸对照](docs/flex-explosion-projectiles.md)已区分原稿格与主世界投影。1∶1 下颌的[真实爆坑与冷重载](docs/flex-storm-scars.md)已验证。原稿维正常点燃 TNT 后，100 格海晶灯被破坏，主世界隐藏旧面 106 个，露出新面 172 个。冷启动后重新加载同一区域，伤口、漏斗与木桶对账一致。实测复原用原版授权命令，按原料自愈与全身推广仍未验收。

@@ -1,0 +1,20 @@
+origin 80 720 160
+hud off
+/time set 6500
+cam -62 -489 1061 -25 -489 1008
+wait 220
+/say CLAMP_REOPEN
+/flex storm status
+/tick freeze
+wait 11
+/execute if block 55 219 1168 oak_log run say REOPEN_FULL
+/tick step 90
+wait 172
+/flex storm status
+/execute if block 55 219 1168 oak_log if block 55 242 1168 oak_log run say NO_REPLAY
+/flex storm clamp press 55 219 1168 24
+/tick step 50
+wait 92
+/execute if block 55 219 1168 oak_log run say NO_NEW_GRANT
+/flex storm status
+quit

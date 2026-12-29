@@ -1,0 +1,73 @@
+origin 80 720 160
+hud off
+/time set 6500
+/gamerule doDaylightCycle false
+cam 0 -460 0 0 -460 1
+wait 72
+/flex storm show 80 720 160 1
+wait 40
+/flex storm bind
+cam -62 -489 1061 -25 -489 1008
+wait 220
+/tick freeze
+wait 12
+/flex storm clamp open 1
+/tick step 32
+wait 65
+/say CLAMP_OBSIDIAN
+/fill 55 219 1168 55 242 1168 obsidian
+/flex storm clamp prime 55 219 1168 24
+/tick step 92
+wait 161
+/flex storm clamp press 55 219 1168 24
+/tick step 72
+wait 123
+/execute if block 55 219 1168 obsidian run say OBSIDIAN_INTACT
+/say CLAMP_CELLS
+/fill 55 219 1168 55 242 1168 oak_log
+/flex storm clamp prime 55 219 1168 24
+/tick step 47
+wait 92
+/flex storm clamp press 55 219 1168 24
+/tick step 19
+wait 47
+/setblock 55 222 1168 air
+/tick step 40
+wait 74
+/execute if block 55 219 1168 oak_log run say CELLS_INTACT
+/say CLAMP_TRANSFER
+/setblock 55 222 1168 oak_log
+/flex storm clamp prime 55 219 1168 24
+/tick step 52
+wait 93
+/flex storm clamp press 55 219 1168 24
+/tick step 25
+wait 51
+/stormconfig manager Dev
+/stormconfig revoke
+/tick step 31
+wait 63
+/execute if block 55 219 1168 oak_log run say TRANSFER_INTACT
+/say CLAMP_TOOTH
+/flex storm clamp prime 55 219 1168 24
+/tick step 60
+wait 107
+/flex storm clamp press 55 219 1168 24
+/tick step 27
+wait 59
+/execute in witherstorm:body_v1 if block -25 -573 989 sea_lantern run setblock -25 -573 989 air
+/tick step 37
+wait 72
+/execute if block 55 219 1168 oak_log run say TOOTH_INTACT
+/flex storm clamp press 55 219 1168 24
+/execute in witherstorm:body_v1 if block -25 -573 989 air run setblock -25 -573 989 sea_lantern
+/tick step 7
+wait 29
+/flex storm status
+/say CLAMP_SAVED
+/flex storm clamp press 55 219 1168 24
+/tick step 23
+wait 53
+/flex storm status
+wait 8
+quit

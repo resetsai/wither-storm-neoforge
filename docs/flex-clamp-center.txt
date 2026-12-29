@@ -1,0 +1,89 @@
+origin 80 720 160
+hud off
+/time set 6500
+/gamerule doDaylightCycle false
+cam 0 -460 0 0 -460 1
+wait 72
+/flex storm show 80 720 160 1
+wait 40
+/flex storm bind
+cam -62 -489 1061 -25 -489 1008
+wait 228
+/tick freeze
+wait 14
+/flex storm clamp open 1
+/tick step 32
+wait 68
+/fill 55 219 1168 55 242 1168 minecraft:oak_log
+lens -56 -489 1040 -25 -489 1008
+fov 47
+wait 10
+/say CLAMP_COLD
+/flex storm clamp press 55 219 1168 24
+/tick step 3
+wait 19
+/flex storm status
+/execute if block 55 219 1168 oak_log run say COLD_INTACT
+/flex storm clamp prime 55 219 1168 24
+/tick step 86
+wait 148
+/flex storm status
+shot ClampOpen
+/say CLAMP_PRACTICE
+/flex storm clamp test 55 219 1168 24
+/tick step 24
+wait 53
+shot ClampTouch
+/tick step 34
+wait 63
+/flex storm status
+/execute if block 55 219 1168 oak_log run say PREVIEW_INTACT
+/say CLAMP_WOOD
+/flex storm clamp press 55 219 1168 24
+/tick step 31
+wait 57
+/flex storm status
+/execute if block 55 219 1168 air if block 55 220 1168 oak_log run say CUT_ONCE
+/tick step 26
+wait 49
+shot ClampFree
+/fill 55 219 1168 55 242 1168 stone
+/flex storm clamp prime 55 219 1168 24
+/tick step 49
+wait 90
+lens -46 -502 1021 -24.5 -500 1008.5
+fov 24
+wait 10
+/say CLAMP_STONE
+/flex storm clamp press 55 219 1168 24
+/tick step 30
+wait 57
+/flex storm status
+/execute if block 55 219 1168 stone run say STONE_HELD
+shot ClampStone
+/tick step 8
+wait 26
+shot ClampUnload
+/tick step 34
+wait 69
+/flex storm status
+/execute if block 55 219 1168 air if block 55 220 1168 stone run say STONE_PAID
+/say CLAMP_BRUSH
+/fill 55 219 1168 55 241 1168 oak_log
+/setblock 55 242 1168 air
+/flex storm clamp press 55 219 1168 23
+/tick step 52
+wait 91
+/execute if block 55 219 1168 oak_log run say BRUSH_INTACT
+/say CLAMP_CLEAR
+/fill 55 219 1168 55 241 1168 air
+/setblock 55 242 1168 oak_log
+/flex storm clamp press 55 242 1168 1
+/tick step 52
+wait 91
+/execute if block 55 242 1168 oak_log run say CLEAR_INTACT
+/flex storm bind
+/tick step 3
+wait 17
+/flex storm status
+quit

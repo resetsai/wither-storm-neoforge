@@ -1,0 +1,72 @@
+origin 80 580 160
+hud off
+/time set 6500
+/gamerule doDaylightCycle false
+cam 0 -310 0 0 -310 1
+wait 67
+/flex storm show 80 580 160 1
+wait 47
+/flex storm bind
+cam -283 -291 941 -276.5 -291 929.5
+wait 224
+/tick freeze
+wait 13
+/tick step 84
+wait 154
+/say CLAMP_LEFT
+/flex storm clamp open 0
+/tick step 29
+wait 66
+/fill -197 277 1089 -197 300 1089 oak_log
+/flex storm clamp prime -197 277 1089 24
+/tick step 134
+wait 222
+/flex storm status
+lens -295 -291 963 -276.5 -291 929.5
+fov 48
+wait 15
+shot ClampLeftOpen
+/flex storm clamp press -197 277 1089 24
+/tick step 24
+wait 58
+shot ClampLeftStop
+/tick step 30
+wait 70
+/execute if block -197 277 1089 air if block -197 278 1089 oak_log run say LEFT_PAID
+/flex storm status
+/fill -197 277 1089 -197 300 1089 air
+/flex storm bind
+/tick step 3
+wait 27
+cam 311 -358 940 304.5 -359 935.5
+wait 30
+/tick step 186
+wait 342
+/flex storm status
+/say CLAMP_RIGHT
+/flex storm clamp open 2
+/tick step 29
+wait 63
+/fill 384 206 1095 384 235 1095 oak_log
+/flex storm clamp prime 384 206 1095 30
+/tick step 134
+wait 226
+/flex storm status
+lens 329 -359 971 304.5 -359 935.5
+fov 49
+wait 17
+shot ClampRightOpen
+/flex storm clamp press 384 206 1095 30
+/tick step 24
+wait 58
+shot ClampRightStop
+/tick step 30
+wait 64
+/execute if block 384 206 1095 air if block 384 207 1095 oak_log run say RIGHT_PAID
+/flex storm status
+/fill 384 206 1095 384 235 1095 air
+/flex storm bind
+/tick step 3
+wait 20
+/flex storm status
+quit
