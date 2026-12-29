@@ -1,6 +1,6 @@
 # 由到口实物或仓库余料修补已登记伤口
 
-适用于 `-Pflex` 的服务端接入，依赖同化身份、光束拆取和结构物料仓。工坊夹具上已证明：一块真实余料能补进已登记伤口；两块余料能依次补上两处已登记伤口。每成功一块仓库少一份，落格外观符合决策 004。承重断开后，未连根的远端伤口得到 `WoundFront.Reason.DISCONNECTED`，`healFromStock` 拒绝且不扣账；用真实石头接回并连根后，该远端伤口才能被余料补上。玩家用普通石头填上的已登记伤口不会被余料覆盖，也不会变成同化组织；再挖开后伤口重新可修。仓库无天然余料、或现场没有可修补伤口时，重复尝试修补不能自愈。全身自动修补、客户端演出和 3,000 格原体维写入不在本次范围。
+适用于 `-Pflex` 的服务端接入，依赖同化身份、光束拆取和结构物料仓。工坊夹具上已证明：一块真实余料能补进已登记伤口；两块余料能依次补上两处已登记伤口。每成功一块仓库少一份，落格外观符合决策 004。承重断开后，未连根的远端伤口得到 `WoundFront.Reason.DISCONNECTED`，`healFromStock` 拒绝且不扣账；用真实石头接回并连根后，该远端伤口才能被余料补上。玩家用普通石头填上的已登记伤口不会被余料覆盖，也不会变成同化组织；再挖开后伤口重新可修。仓库无天然余料、或现场没有可修补伤口时，重复尝试修补不能自愈。已授权的工坊 `/flex swallow` 在材料进入该结构自己的仓库后，由同一名操作者调用一次 `healFromStock`；没有合格伤口时材料留在仓库。全身自动修补、无人值守修补、客户端演出和 3,000 格原体维写入不在本次范围。
 
 ## 到口实物
 
@@ -236,3 +236,98 @@ FLEX_PLAYER_FILL noStock=blocked wound=empty stock=0 assimilated=0 intact=blocke
 提交 `7c8fefd` 的 GitHub CI 有两次。push 场次 [52574509007](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574509007) 得到 `All 371 required tests passed`，三条 `FLEX_PLAYER_FILL` 标记都出现。pull_request 场次 [52574544802](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52574544802) 得到 `1 required tests failed`，仅 `opentunnel` 失败。失败日志为 `opentunnel failed at 8799201, -60, -4916616! Tunnel site not ticking`，`STORM_TUNNEL_UNREADY` 夹具 `(64584,236,136)` 未 ticking，探测范围内多数区块仍是 cold，`leftovers=[]`。同场次里三条 `FLEX_PLAYER_FILL` 标记都出现。本次不改 `StormTunnelTests`。该失败场次尚未复跑。
 
 审查后在无余料路径补上空手、`Stage=EMPTY` 和无 `Cargo` 断言，并在台账读回后的拒绝调用后再核仓库、伤口和同化。补强后本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 371 required tests passed`。
+
+## 工坊吞入后优先修补
+
+任务 05 从 `main` 的 `93dc2d7` 开工。当时全量基线 368。`StormIntake.advance` 在 `toStock` 到达后只 `arrive` 入仓。`healFromStock` 仍只被 GameTest 直接调用。标准伤口 `(19,1,1)` 落在最近外壳附着面的支撑区。当前入仓仍复用外壳选点，伤口预留或支撑被挖开后，`/flex swallow` 会在启动时拒绝。入仓并不把材料放到该附着面，因此仓库接收跳过 3×3 完好面板和面板预留检查，仍核验区块加载、视线、活塞净空和连通支撑。支撑格本身是开口伤口时，改查其相邻承重格是否连根。`/flex coat` 规则未改。
+
+先加入 `TissueSwallowRepairTests`。第一场在入仓仍被外壳预留挡住时，本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到：
+
+```text
+swallowpreferrepair failed ... 最近的外表面 19, 1, 0 · 外表面或支撑区域已预留
+swallownbtheld failed ... 最近的外表面 19, 1, 0 · 外表面或支撑区域已预留
+swallowpreferrejected failed ... 最近的外表面 19, 1, 0 · 外表面或支撑区域已预留
+3 required tests failed
+FLEX_SWALLOW_REPAIR noWoundStored=1 wound=empty growth=empty occupied=989
+```
+
+无伤口对照当场通过。有伤口的三场失败是启动被外壳支撑预留挡住，还不是“入仓后伤口仍空”。
+
+打通有伤口时的入仓、尚未接线修补后，同命令：
+
+```text
+swallowpreferrepair failed ... Swallowed leftover did not fill the registered wound
+swallowpreferrejected failed ... Write failure left material in both warehouse and world
+2 required tests failed
+FLEX_SWALLOW_REPAIR noWoundStored=1 wound=empty growth=empty occupied=989
+FLEX_SWALLOW_REPAIR nbtHeld=1 packed=1 wound=empty stock=1
+FLEX_SWALLOW_REPAIR disconnected=DISCONNECTED stock=0 wound=empty source=kept
+```
+
+`swallowPreferRepair` 失败符合任务要求：吞入已入仓，伤口仍空。拒绝场失败是测试按接线后的放置否决写断言，当时修补尚未接线。断开场在承重切断后 `driveable` 为假，吞入启动被拒绝，来源花岗岩仍在，仓库为 0。
+
+接线后第一场：
+
+```text
+swallowpreferrepair failed ... 缺失已吞入物料
+swallowpreferrejected failed ... Swallow stalled 吸入 1/1 · 飞行 37 刻 → 19, 1, 0
+2 required tests failed
+FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:granite} stock=0
+FLEX_SWALLOW_REPAIR preferRepair 尚未打出
+```
+
+成功修补已把最后一份花岗岩写入伤口，但 `STORED` 回执仍要求仓库非空，台账读回失败。拒绝场连续多次吞入，单次飞行约 38 刻，原先 160 刻上限不够。随后允许修补花掉最后一份仓库材料，并把拒绝场停滞上限提高到 500 刻。
+
+修复后同命令：`All 373 required tests passed`。日志标记：
+
+```text
+FLEX_SWALLOW_REPAIR preferRepair=filled source=0 stock=0 assimilated=1 shell=storm_block occupied=989 reload=ok
+FLEX_SWALLOW_REPAIR noWoundStored=1 wound=empty growth=empty occupied=989
+FLEX_SWALLOW_REPAIR nbtHeld=1 packed=1 wound=empty stock=1
+FLEX_SWALLOW_REPAIR glass=blocked reserved=blocked playerFill=blocked placeVeto=rollback nativeAir=blocked permission=held stock=5
+FLEX_SWALLOW_REPAIR disconnected=DISCONNECTED stock=0 wound=empty source=kept
+FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:granite} stock=0
+```
+
+槽位：496 优先修补，497 无伤口入仓，498 NBT 留仓，499 拒绝，501 断开。选材、选伤口和扣账仍走现有 `healFromStock`。无人值守不自动修补。未改 `StageSupply`、`StormTunnelTests`、决策 003、004、005。未验证真实客户端 `/flex swallow`、专用服和双人。
+
+独立审查后，本分支先 rebase 到 `main` 的 `243ff48`，随后再 rebase 到 `5716f86`。入仓不再整段跳过 `CoatSite.conflict`。`STORED` 读回改为要求仓库非空，或 `healFromStock` 花掉最后一份时写下的 `StockSpent`。`preferRepair` 同时要求创造模式。补上入仓后失权和断开、多格吞入中途失权，以及拒绝场退还后的花岗岩与阶段断言。`swallowDisconnectedStored` 改名为 `swallowDisconnectedRejected`。
+
+审查修补后第一场把连通支撑仍绑在已挖空的支撑格上，本地同命令：
+
+```text
+swallowpreferrepair failed ... 最近的外表面 19, 1, 0 · 缺少连通支撑
+swallownbtheld failed ... 最近的外表面 19, 1, 0 · 缺少连通支撑
+swallowpreferrejected failed ... 最近的外表面 19, 1, 0 · 缺少连通支撑
+swallowpostarrivalpermission failed ... 最近的外表面 19, 1, 0 · 缺少连通支撑
+swallowpostarrivaldisconnect failed ... 最近的外表面 19, 1, 0 · 缺少连通支撑
+coatrefund failed ... io.github.resetsai.witherstorm.flex.GrowthTests$6
+6 required tests failed
+FLEX_SWALLOW_REPAIR storedMissingStock=rejected grown=unrelated
+```
+
+入仓在支撑格开口时改为核验相邻承重格连根后，第二场：
+
+```text
+swallownbtheld failed ... Swallow stalled 吸入 已暂停 · 飞行路径被占用
+1 required tests failed
+FLEX_SWALLOW_REPAIR preferRepair=filled source=0 stock=0 assimilated=1 shell=storm_block occupied=989 reload=ok
+FLEX_SWALLOW_REPAIR postArrival=permission stock=2 wound=open remaining=1
+FLEX_SWALLOW_REPAIR postArrival=disconnect stock=2 wound=open remaining=1
+```
+
+该 NBT 场启动后立刻报飞行路径被占用，同批其他吞入场已通过。未改飞行规则。第三场同命令：`All 376 required tests passed`。再 rebase 到 `5716f86` 后，同命令得到 `All 385 required tests passed`。日志标记：
+
+```text
+FLEX_SWALLOW_REPAIR preferRepair=filled source=0 stock=0 assimilated=1 shell=storm_block occupied=989 reload=ok
+FLEX_SWALLOW_REPAIR noWoundStored=1 wound=empty growth=empty occupied=989
+FLEX_SWALLOW_REPAIR nbtHeld=1 packed=1 wound=empty stock=1
+FLEX_SWALLOW_REPAIR glass=blocked reserved=blocked playerFill=blocked placeVeto=rollback nativeAir=blocked permission=held stock=5 refund=granite
+FLEX_SWALLOW_REPAIR disconnected=DISCONNECTED stock=0 wound=empty source=kept
+FLEX_SWALLOW_REPAIR postArrival=permission stock=2 wound=open remaining=1
+FLEX_SWALLOW_REPAIR postArrival=disconnect stock=2 wound=open remaining=1
+FLEX_SWALLOW_REPAIR storedMissingStock=rejected grown=unrelated
+FLEX_STOCK_REPAIR rig=... target=19, 1, 1 block=Block{minecraft:granite} stock=0
+```
+
+新增槽位 502 入仓后失权，503 入仓后断开。`swallowStoredMissingStockRejected` 不占夹具槽。

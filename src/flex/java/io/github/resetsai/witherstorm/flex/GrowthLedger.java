@@ -39,6 +39,8 @@ final class GrowthLedger {
     private boolean initial = true;
     private StormReserve stock = new StormReserve();
     private boolean toStock;
+    // Written only when healFromStock spends the last warehouse unit while Stage is STORED.
+    private boolean stockSpent;
 
     StormReserve stock() { return stock; }
     private final Set<BlockPos> grown = new HashSet<>();
@@ -90,6 +92,7 @@ final class GrowthLedger {
             var installed = TissueRepair.installStock(this,ctx,material);
             if (installed==null) return false;
             stock.take(material);
+            if (stage==Stage.STORED && stock.size()==0) stockSpent = true;
             var target = installed.local();
             GrowthChunk.confirm(ctx.grid(),ctx.address(target),installed.state());
             tissue.assimilate(ctx.rig(),target,installed.state());
@@ -253,14 +256,16 @@ final class GrowthLedger {
             if (coat) {
                 var site = CoatSite.nearest(ctx,grown);
                 local = site.target();
-                String reason = site.conflict(ctx,reserved,grown);
+                // Store still checks chunks, sight, pistons and attachment. Only the intact
+                // 3×3 panel and its reservations are skipped, because nothing is placed there.
+                String reason = site.conflict(ctx,reserved,grown,!store);
                 if (reason != null) throw new IllegalStateException("最近的外表面 " + local.toShortString() + " · " + reason);
             } else local = next(ctx);
             require(ctx.permits(local,VolumeActionEvent.Operation.ABSORB), "目标禁止吸附");
             require(!NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(ctx.world(),source,
                     selected.state(),ctx.player())).isCanceled(), "来源拒绝移除");
             GrowthRules.source(ctx,source,selected,flight != null);
-            require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
+            require(admitted(ctx,local,store), "附着位置已变化");
             if (flight != null) flight.accept(local);
             require(ctx.world().hasChunkAt(source) && ctx.world().getBlockEntity(source)==sourceBox,
                     "来源容器已替换，停止吸附");
@@ -270,7 +275,7 @@ final class GrowthLedger {
             toStock = store;
             record(ctx, Stage.PREPARED);
             GrowthRules.source(ctx,source,selected,flight != null);
-            require(GrowthRules.candidate(ctx,local,reserved,grown), "附着位置已变化");
+            require(admitted(ctx,local,store), "附着位置已变化");
             if (flight != null) flight.accept(local);
             require(ctx.world().hasChunkAt(source) && ctx.world().getBlockEntity(source)==sourceBox,
                     "来源容器已替换，停止吸附");
@@ -301,11 +306,25 @@ final class GrowthLedger {
                 "操作员、结构或目标区域不可用");
     }
 
+    private boolean admitted(VolumeAccess ctx, BlockPos local, boolean store) {
+        return store ? storeLanding(ctx,local) : GrowthRules.candidate(ctx,local,reserved,grown);
+    }
+
+    /** Store still needs a reachable empty ingress cell. The coat panel itself is not a placement target. */
+    private boolean storeLanding(VolumeAccess ctx, BlockPos local) {
+        if (!GrowthRules.slot(ctx.rig(),local) || reserved.contains(local) || grown.contains(local)) return false;
+        var site = CoatSite.at(ctx.rig(),local);
+        if (site != null) return site.conflict(ctx,reserved,grown,false) == null;
+        var at = ctx.address(local);
+        return ctx.grid().isPositionEntityTicking(at) && ctx.grid().isEmptyBlock(at)
+                && ctx.grid().getBlockEntity(at)==null && GrowthRules.clear(ctx,local);
+    }
+
     private void canInstall(VolumeAccess ctx) {
         verify(ctx);
-        require(ctx.world().isEmptyBlock(op.source) && GrowthRules.candidate(ctx,op.target,reserved,grown),
+        require(ctx.world().isEmptyBlock(op.source) && admitted(ctx,op.target,toStock),
                 "来源、目标或支撑已变化，材料仍在暂存");
-        cargo.destination(ctx.grid(),ctx.address(op.target));
+        if (!toStock) cargo.destination(ctx.grid(),ctx.address(op.target));
     }
 
     private String install(VolumeAccess ctx, Runnable check) {
@@ -318,6 +337,7 @@ final class GrowthLedger {
             // The old HELD payload and the new reserve commit share the same saved root.
             require(stage==Stage.HELD && ctx.player().isCreative(),"入仓操作或权限已变更");
             stock.add(cargo,op.rig,StormReserve.directory(ctx.world(),op.rig));
+            stockSpent = false;
             record(ctx,Stage.STORED);
             return stock.status();
         }
@@ -448,6 +468,7 @@ final class GrowthLedger {
         var tag = new CompoundTag();
         tag.putString("Stage",stage.name());
         if (stock.size()!=0) tag.put("Stock",stock.save());
+        if (stockSpent) tag.putBoolean("StockSpent",true);
         if (toStock) tag.putBoolean("ToStock",true);
         if (!rack.isEmpty()) tag.put("Carried",rack.save());
         // Missing Permanent means "all old reservations are permanent". Preserve the exact
@@ -475,6 +496,7 @@ final class GrowthLedger {
         initial = false;
         stock = tag.contains("Stock") ? StormReserve.read(tag.getCompound("Stock"),rig==null ? null : rig.id())
                 : new StormReserve();
+        stockSpent = tag.getBoolean("StockSpent");
         rack = CarryRack.read(tag);
         toStock = tag.getBoolean("ToStock");
         if (tag.isEmpty()) return;
@@ -497,7 +519,9 @@ final class GrowthLedger {
         stage = Stage.valueOf(tag.getString("Stage"));
         require(!toStock || stage==Stage.HELD || stage==Stage.PREPARED || stage==Stage.REFUNDING,"入仓凭据阶段错误");
         if (stage == Stage.EMPTY) return;
-        require(stage!=Stage.STORED || stock.size()!=0,"缺失已吞入物料");
+        // STORED means the last arrival entered the warehouse. Prefer-repair may spend the last unit
+        // only when healFromStock wrote StockSpent; unrelated grown cells are not a credential.
+        require(stage!=Stage.STORED || stock.size()!=0 || stockSpent,"缺失已吞入物料");
         var block = BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(tag.getString("Material")))
                 .filter(BlockCargo::supports)
                 .orElseThrow(() -> new IllegalArgumentException("未知吸附材料"));
