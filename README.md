@@ -70,7 +70,8 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 /stormconfig type remove minecraft:cow
 ```
 
-- 默认仅主动选择怪物（`MobCategory.MONSTER`）。创造玩家、旁观者、受托人及其宠物始终排除。宠物按 `OwnableEntity` 公开的主人 UUID 识别。主动索敌与误入弹道、光束或碰撞区分开判定。
+- 默认仅主动选择怪物（`MobCategory.MONSTER`）。创造玩家、旁观者、受托人及其宠物始终排除。宠物按 `OwnableEntity` 公开的主人 UUID 识别。
+- **风暴不能锁定或伤害自己和当前配对玩家。** 配对玩家就是这座风暴的受托人。显式允许也不能覆盖保护。按[保护规则](docs/decisions/0011-storm-protection.md)，发力和命中时还要防止误伤、牵走或炸掉脚下承托。换绑后按新关系复核。正常行走、建造、挖掘及其他来源的伤害不变。各攻击路径在 M6.1b 分项验收。
 - `/stormconfig reset` 恢复默认名单和 96 格观察半径，保留委托。只有管理员能转交或用 `/stormconfig revoke` 撤销。受托人不会因此获得生成、试射、停机或破坏地形的权限。
 - 名单配置本身不会启动攻击。按[指令表](docs/storm-management.md)配置类型、具体玩家、基准模式和范围。长期[选敌规则](docs/storm-targeting.md)考虑动静、接近程度、威胁和是否刚挣脱，玩家身份不加分。
 
