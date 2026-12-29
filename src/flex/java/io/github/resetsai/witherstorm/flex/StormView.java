@@ -60,7 +60,7 @@ public final class StormView {
         long age=level.getGameTime()-received;
         float delta=event.getPartialTick().getGameTimeDeltaPartialTick(false);
         if (pose==null || sampled!=packet || sampleAge!=age || sampleDelta!=delta || pose.rig()!=mesh.rig) {
-            pose=packet.render(mesh.rig,age,delta);
+            pose=StormFootPhase.sample(level,Minecraft.getInstance().getCameraEntity(),packet,mesh.rig,age,delta);
             StormBodyCompat.serial++;
             sampled=packet;
             sampleAge=age;

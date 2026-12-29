@@ -435,6 +435,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
     }
 
     static void clearClient() {
+        StormFootPhase.clear();
         mirror=null;
         replica=null;
         received=0;
@@ -478,6 +479,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         var next=new StormSupport(stage.id(),stage.serverTime(),packet.revision(),stage.origin(),view,verified,
                 stage.epoch(),stage.mode());
         sequence=next.sameStream(mirror) && mirror.tick+1==stage.serverTime();
+        StormFootPhase.received(stage,sequence);
         arrivalFrame=frameIndex;
         arrivalNanos=System.nanoTime();
         received=level.getGameTime();

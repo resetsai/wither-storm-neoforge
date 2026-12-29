@@ -248,8 +248,10 @@ public final class StormFloor {
         double distance=grounded ? .025 : StormPassage.MAX_REACH;
         if (!h.grid.bounds.intersects(body.expandTowards(0,-distance,0).inflate(.03))) return;
         var motion=new SurfaceMotion(h.grid);
-        if (motion.support(body,distance,grounded ? .025 : EPS)!=null && !motion.intersects(body.deflate(EPS)))
+        if (motion.support(body,distance,grounded ? .025 : EPS)!=null && !motion.intersects(body.deflate(EPS))) {
             h.feet.put(e,new Contact(body,h.grid,h.source.tick(),grounded));
+            if (grounded && e.level().isClientSide) StormFootPhase.remember(e,h.source);
+        }
     }
 
     /** Per simulation tick, independent of how often the actor calls move (including zero). */
