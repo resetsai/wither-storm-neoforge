@@ -9,6 +9,7 @@
 3. 读[架构](docs/architecture.md)、[决策 002](docs/decisions/0002-unified-volume.md)和[实验记录](docs/architecture-probes.md)，找到对应实现与失败对照。旧版双 Plot 和跨段端口仅作比较。遇到旧说明冲突时按当前决策开发。
 4. 先写可复现的失败条件或对照，再修改代码。保留一个可独立验证的提交范围。不要把已有开发实验表述成玩家功能。
 5. 质量细节、主人偏好、代码与测试风格、任务模板和审查清单见[质量手册](docs/process/codex-quality-playbook.md)、[任务提示模板](docs/process/task-prompt-template.md)和[审查清单](docs/process/review-checklist.md)。开发线是 `feat/flexible-volume`，当前进度以该分支为准。主人用口语纠正时，先抽出约束；被否定或撤回的方案立即停用。
+6. 再读[接手清单](docs/process/takeover-inventory.md)、[会话交接协议](docs/process/session-handover.md)和[最近一次交接](docs/process/handover-latest.md)。交接笔记与当前 git 不一致时，以 git 为准并先停。
 
 ## 质量硬规则
 
@@ -23,6 +24,9 @@
 - 交接写明：分支和提交、已验证范围、未验证范围、已知失败或反例、回退方式、下一项及其依赖。
 - 回答“能不能做 / 现在怎样工作”时，先给当前结论，再分开已验证、未验证和做不到的部分。不把理论角度、夹具结果或计划写成已经交付的能力。
 - 提交前的完整命令顺序以质量手册第 6 节为准，并与当前 `.github/workflows/build.yml` 一致。
+- 接手清单中的核心文件和 `docs/decisions/` 变更决策规则时，必须追加新的决策记录。只改实现、不改规则时，在 PR 里写明未改规则。
+- 增删或改名 GameTest 时，同一提交更新 `docs/process/gametest-baseline.txt`。
+- 一次提交保持可独立回退。玩法提交说明带 Issue 号。结束前按会话交接协议更新最近一次交接。
 
 ## 当前产品范围
 

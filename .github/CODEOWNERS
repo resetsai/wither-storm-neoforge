@@ -1,0 +1,15 @@
+# Core design and process files. Changing them needs a decision record
+# when the rule itself changes. GitHub requests review from the owner;
+# it does not by itself block a merge until branch protection requires it.
+/.github/CODEOWNERS @resetsai
+/AGENTS.md @resetsai
+/docs/decisions/ @resetsai
+/docs/process/ @resetsai
+/src/flex/java/io/github/resetsai/witherstorm/flex/WoundFront.java @resetsai
+/src/flex/java/io/github/resetsai/witherstorm/flex/TissueBook.java @resetsai
+/src/flex/java/io/github/resetsai/witherstorm/flex/TissueRepair.java @resetsai
+/src/flex/java/io/github/resetsai/witherstorm/flex/TissueHarvest.java @resetsai
+/src/flex/java/io/github/resetsai/witherstorm/flex/GrowthLedger.java @resetsai
+/src/flex/java/io/github/resetsai/witherstorm/flex/StormScars.java @resetsai
+/src/flex/java/io/github/resetsai/witherstorm/flex/StormSupport.java @resetsai
+/src/flex/java/io/github/resetsai/witherstorm/flex/FlexRig.java @resetsai

@@ -29,6 +29,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check takeover guards and GameTest baseline
+        run: |
+          python3 -B tools/check_takeover.py
+          python3 -B tools/check_gametest_baseline.py
+          python3 -B tools/check_commit_messages.py
+
       - name: Check deformation and room geometry
         run: |
           python3 tools/check_flex_grid.py
@@ -79,8 +85,9 @@ jobs:
           python3 -B tools/check_shot_uv.py docs/flex-shot-iris-results.txt --cover --makeup --negatives
 
       - name: Run dedicated server tests
-        if: github.event_name == 'workflow_dispatch' && inputs.game_tests
+        if: github.event_name != 'workflow_dispatch' || inputs.game_tests
         run: |
           set -o pipefail
           ./gradlew -Pflex -PsableLab runGameTestServer | tee "$RUNNER_TEMP/flex-gt.log"
           python3 -B tools/verify_flex.py --gametest "$RUNNER_TEMP/flex-gt.log"
+          python3 -B tools/check_gametest_baseline.py --gametest "$RUNNER_TEMP/flex-gt.log"

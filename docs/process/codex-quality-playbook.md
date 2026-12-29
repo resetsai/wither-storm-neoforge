@@ -305,7 +305,7 @@ Codex 实验文档通常按这个顺序写：
 
 ## 6. 每次提交前的最低动作
 
-当前 CI 在推送和 PR 上执行的命令如下。本地提交前按同一顺序跑；缺一项就在交接里写未验证。GameTest 在 CI 里只由手动 `workflow_dispatch` 触发，但柔性玩法或测试有改动时，本地仍要跑。
+当前 CI 在推送和 PR 上执行的命令如下。本地提交前按同一顺序跑；缺一项就在交接里写未验证。本 PR 之后，推送和 PR 也会跑柔性 GameTest，并用基线核对通过数。手动 `workflow_dispatch` 仍可单独触发同一组测试。
 
 ```sh
 git diff --check
@@ -341,11 +341,25 @@ python3 -B tools/check_shot_uv.py docs/flex-shot-iris-results.txt --cover --make
 ./gradlew -PsableLab runGameTestServer
 ./gradlew -Pflex -PsableLab runGameTestServer
 python3 -B tools/verify_flex.py --gametest <本次柔性 GameTest 日志>
+python3 -B tools/check_takeover.py
+python3 -B tools/check_gametest_baseline.py --gametest <本次柔性 GameTest 日志>
+python3 -B tools/check_commit_messages.py
 ```
 
 触及原稿时加 `python3 -B tools/bind_storm.py`。文档-only 改动至少做 `git diff --check`、打开相对链接，并确认文中数字与当前树一致；完整构建仍要能通过。
 
 Codex 在已有缓存的开发机上经常加 `--offline` 和 `-x downloadAssets`，并把日志写到仓库外的 scratch 目录。那是当时环境的做法。当前 CI 不使用 `--offline`。第一次构建需要联网。
+
+## 6.1 机械护栏与外部惯例
+
+书面规则不够。Antigravity 时期已有 `AGENTS.md`，仍出现绕过伤口判定、测试计数漂移和残留脚本。本仓库把能自动检查的规则放进 CI：
+
+- [AGENTS.md](https://agents.md/) 作为代理入口；GitHub 对 2500 份样本的总结要求写清 never-touch 边界：[How to write a great agents.md](https://blog.github.com/ai-and-ml/github-copilot/how-to-write-a-great-agents-md-lessons-from-over-2500-repositories/)。
+- 稳定规则与一次任务的现场分开。交接笔记只提供线索，接手方必须再核对 git：[session handoff notes](https://handover.sh/guides/preserve-context-across-ai-coding-agents)。
+- 能被静态检查抓住的规则，不要只写在说明里：[Keeping Knowledge Current](https://baohua.ai/books/ai_software_engineering_guide/en/04_architecture/4.3_repo_knowledge.html)。
+- [CODEOWNERS](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) 会请求所有者审查；要真正挡住合并，还需分支保护里的 required checks 和禁止 force-push：[protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)。本仓库不在本 PR 里改这些设置。
+
+本仓库新增的机械检查：`tools/check_takeover.py`、`tools/check_gametest_baseline.py`、`tools/check_commit_messages.py`。GameTest 基线在 `docs/process/gametest-baseline.txt`。
 
 ## 7. 本手册的自检演示
 
