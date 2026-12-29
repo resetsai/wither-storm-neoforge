@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
+import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -12,23 +13,64 @@ final class StormChart extends ContactGrid.Chart {
     private final int width, area;
     private final Vec3[] corners;
 
+    private final Pins pins;
+
+    /** Immutable model-space weights. An interpolated, dirty, reattached or
+     * otherwise different material chart cannot supply weights to a new one. */
+    private record Pins(StormFixtures fixtures,CellGrid material,StormRig rig,StormRig.Skin[] weights) {
+        boolean matches(StormSupport sample,CellGrid cells) {
+            return sample.cells()==fixtures && material==cells && sample.frame().rig()==rig;
+        }
+    }
+
     StormChart(StormSupport source, CellGrid material) {
+        this(source,material,null);
+    }
+
+    StormChart(StormSupport source,CellGrid material,StormChart previous) {
         min=source.min();
         var max=source.max();
         width=max.getX()-min.getX()+2;
         area=width*(max.getY()-min.getY()+2);
         corners=new Vec3[area*(max.getZ()-min.getZ()+2)];
-        for (var cell:material.occupied()) {
-            var p=cell.pos();
-            int base=index(p.getX(),p.getY(),p.getZ());
-            for (int mask=0;mask<8;mask++) {
-                int i=base+stride(mask);
-                if (corners[i]==null) corners[i]=source.corner(p,mask);
+        if (previous!=null && previous.pins!=null && previous.pins.matches(source,material)) {
+            pins=previous.pins;
+        } else {
+            var weights=new StormRig.Skin[corners.length];
+            var rig=source.frame().rig();
+            for (var cell:material.occupied()) {
+                var p=cell.pos();
+                int base=index(p.getX(),p.getY(),p.getZ());
+                int owner=source.group(p);
+                if (owner<0) throw new IllegalArgumentException("Invalid body corner");
+                for (int mask=0;mask<8;mask++) {
+                    int i=base+stride(mask);
+                    if (weights[i]==null) weights[i]=source.cells().corner(rig,owner,
+                            p.getX()+(mask&1),p.getY()+(mask>>1&1),p.getZ()+(mask>>2));
+                }
             }
+            pins=new Pins(source.cells(),material,rig,weights);
         }
+        // Reproject every occupied corner at the exact new accepted pose,
+        // including root motion. Never retain positions or swept triangles.
+        var frame=source.frame();
+        var origin=source.origin();
+        var point=new org.joml.Vector3d();
+        int i=0;
+        for (int z=min.getZ();z<=max.getZ()+1;z++)
+            for (int y=min.getY();y<=max.getY()+1;y++)
+                for (int x=min.getX();x<=max.getX()+1;x++,i++) {
+                    var weight=pins.weights[i];
+                    if (weight==null) continue;
+                    var v=frame.project(weight,point.set(x,y,z));
+                    corners[i]=new Vec3(v.x+origin.getX(),v.y+origin.getY(),v.z+origin.getZ());
+                }
     }
 
+    boolean sharesPins(StormChart m) { return pins!=null && pins==m.pins; }
+
     private StormChart(StormChart a,StormChart b,double t) {
+        pins=null;
         min=a.min;
         width=a.width;
         area=a.area;

@@ -149,7 +149,7 @@ public final class StormFloor {
             if (sample==null) { grid=null; return; }
             if (!fixed) {
                 var cells=same ? before.cells : material(sample);
-                var chart=cells==null?null:new StormChart(sample,cells);
+                var chart=cells==null?null:new StormChart(sample,cells,same?before.map:null);
                 if (chart!=null && sample.cells().site!=null
                         && !(same?before.map:chart).positive(cells,chart)) chart=null;
                 grid=chart==null?null:new ContactGrid<>(cells,chart);
