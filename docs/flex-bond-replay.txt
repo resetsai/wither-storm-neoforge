@@ -1,0 +1,88 @@
+origin 80 810 160
+hud off
+/time set 6500
+/difficulty normal
+cam 0 -532 0 0 -532 1
+wait 66
+/flex storm show 80 810 160 1
+cam 70 -536 1107 42 -540 1180
+wait 85
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+wait 660
+lens 142 -528 1157 40 -537 1111
+fov 68
+wait 17
+/stormconfig status
+/stormconfig range 36
+/stormconfig mode all
+/stormconfig type allow minecraft:wolf
+/summon minecraft:wolf 122.5 270 1340.5 {Owner:[I;0,0,0,1],NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:["huntWolf"]}
+wait 36
+/tp @e[tag=huntWolf,limit=1] 153 276 1349
+/setblock 122 270 1340 minecraft:stone keep
+/stormconfig manager Dev
+/stormconfig player allow Dev
+/stormconfig status
+feet 122.50 271.00 1340.50 180 8
+wait 17
+/flex storm reach 4 122.5 271.5 1340.5
+/flex storm reach 4 122.5 270.5 1340.5
+/flex storm strike 1 122 270 1340
+/flex storm fire 1 122 270 1340
+/flex storm rehearse 1 122 270 1340
+/flex storm reach 4 115 320 1070
+wait 44
+/execute if block 122 270 1340 minecraft:stone run say SUPPORT_HELD
+cam 70 -536 1107 42 -540 1180
+wait 22
+/flex storm rehearse 1 122 270 1340
+wait 102
+/execute if block 122 270 1340 minecraft:stone run say REHEARSAL_HELD
+/stormconfig revoke
+/flex storm rehearse 1 122 270 1340
+wait 31
+feet 122.50 271.00 1340.50 180 8
+wait 8
+/stormconfig manager Dev
+/stormconfig revoke
+wait 42
+/flex storm status
+/execute if block 122 270 1340 minecraft:stone run say TRANSFER_HELD
+cam 70 -536 1107 42 -540 1180
+wait 25
+/stormconfig manager Dev
+/flex storm rehearse 1 122 270 1340
+wait 102
+/flex storm status
+/stormconfig revoke
+/tp @e[tag=huntWolf,limit=1] 122.5 270 1340.5
+/setblock 122 270 1340 minecraft:air replace
+/stormconfig mode all
+/stormconfig type allow minecraft:wolf
+lens 142 -528 1157 40 -537 1111
+fov 68
+wait 44
+/flex storm hunt 1 122 270 1340
+wait 43
+shot WolfLocked
+/stormconfig manager 00000000-0000-0000-0000-000000000001
+/stormconfig revoke
+wait 5
+/flex storm status
+shot WolfDeny
+wait 29
+shot WolfRelease
+/flex storm status
+wait 28
+/flex storm hunt 1 122 270 1340
+wait 80
+shot WolfAllowed
+wait 25
+/data get entity @e[tag=huntWolf,limit=1] Health
+/stormconfig reset
+/flex storm stop
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+wait 20
+quit
