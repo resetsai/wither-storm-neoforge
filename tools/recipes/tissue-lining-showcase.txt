@@ -50,9 +50,11 @@ wait 15
 /flex repair 108 119 150 108 119 150
 cam 25.5 3.6 -13.5 27.0 1.5 1.0
 fov 58
-wait 18
+wait 10
 shot lining_flight
-wait 60
+wait 22
+shot lining_flight_assim
+wait 38
 /flex bend 18
 wait 120
 shot lining_repaired_bent
