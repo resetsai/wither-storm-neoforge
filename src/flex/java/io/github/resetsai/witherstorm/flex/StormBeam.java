@@ -41,6 +41,7 @@ final class StormBeam {
         require(order==null && cue.start()==world.getGameTime(),"上次光束尚未结算或目标时钟不匹配");
         require(cue.beat()==StormScore.Beat.PULL && TendrilTrace.loaded(world,target)
                 && owner.distanceToSqr(Vec3.atCenterOf(target))<=128.*128,"目标须在附近的已激活区块");
+        require(!StormEyeLedger.sample(world,cue.lead()).dark(),"该眼已失能，请修复后重新授权");
         var expected=world.getBlockState(target);
         require((lift==null?BeamExcavation.natural(expected):StormLift.material(expected))
                 && world.getBlockEntity(target)==null,"光束仅拆取已授权的实心材料");
@@ -53,6 +54,7 @@ final class StormBeam {
         var p=shot.owner;
         double age=world.getGameTime()-shot.cue.start();
         return world.getServer().isSameThread() && world.getServer().overworld()==world
+                && !StormEyeLedger.sample(world,shot.cue.lead()).dark()
                 && p.serverLevel()==world && p.isAlive() && !p.isRemoved() && !p.hasDisconnected()
                 && session.apply(world,p.getUUID())==p && p.mayBuild()
                 && age>=0 && age<=128 && p.isCreative() && p.hasPermissions(2)
@@ -91,6 +93,7 @@ final class StormBeam {
         if (frame.action()==null || cue.discharge() || (cue.beat()!=StormScore.Beat.PULL && cue.beat()!=StormScore.Beat.SWEEP))
             return List.of();
         int head=cue.lead();
+        if (StormEyeLedger.sample(world,head).dark()) return List.of();
         double power=frame.action().head(head).power();
         if (!(power>0)) return List.of();
         var source=Vec3.atLowerCornerOf(state.origin()).add(vec(frame.eye(head)).scale(1./state.divisor()));

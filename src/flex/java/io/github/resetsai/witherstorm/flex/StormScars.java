@@ -67,6 +67,7 @@ public final class StormScars {
         if (!(chunk.getLevel() instanceof ServerLevel level) || level.dimension()!=StormGenerator.KEY
                 || !level.getServer().isSameThread()) return;
         StormSupport.invalidate(level,pos);
+        StormEyeLedger.observe(level,pos);
         int i=chunk.getSectionIndex(pos.getY());
         if (i<0 || i>=256) return;
         var marks=chunk.getData(MARKS);
@@ -80,7 +81,14 @@ public final class StormScars {
 
     @SubscribeEvent public static void load(ChunkEvent.Load event) {
         if (!(event.getLevel() instanceof ServerLevel level) || level.dimension()!=StormGenerator.KEY
-                || !(event.getChunk() instanceof LevelChunk chunk) || !chunk.hasData(MARKS)) return;
+                || !(event.getChunk() instanceof LevelChunk chunk)) return;
+        var eye=chunk.getPos();
+        if (StormEyeLedger.relevant(eye.x,eye.z)) {
+            Runnable enqueue=()->StormEyeLedger.loaded(level,eye.x,eye.z);
+            if (level.getServer().isSameThread()) enqueue.run();
+            else level.getServer().execute(enqueue);
+        }
+        if (!chunk.hasData(MARKS)) return;
         // May be before FULL. Take only the marker and position, never a level lookup.
         var marks=chunk.getData(MARKS);
         var p=chunk.getPos();
@@ -94,11 +102,14 @@ public final class StormScars {
 
     @SubscribeEvent public static void unload(ChunkEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level && level.dimension()==StormGenerator.KEY
-                && event.getChunk() instanceof LevelChunk chunk && level.getServer().isSameThread())
+                && event.getChunk() instanceof LevelChunk chunk && level.getServer().isSameThread()) {
+            StormEyeLedger.leaving(level,chunk);
             StormSupport.unloaded(level,chunk);
+        }
     }
 
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
+        StormEyeLedger.close(event.getServer());
         StormSupport.reset(event.getServer().overworld());
         if (active!=null && active.level.getServer()==event.getServer()) active=null;
     }
@@ -157,6 +168,7 @@ public final class StormScars {
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
+        StormEyeLedger.tick(event.getServer());
         if (active!=null && active.level.getServer()==event.getServer()) active.drain();
     }
 
@@ -193,6 +205,7 @@ public final class StormScars {
     }
 
     static void publish(ServerPlayer player,StormPacket stage,boolean initial) {
+        StormEyeLedger.publish(player,stage,initial);
         var cache=active;
         if (cache==null || cache.level.getServer()!=player.getServer() || cache.revision==0) return;
         if (!initial && cache.sent.getOrDefault(player,-1L)==cache.revision) return;

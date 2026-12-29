@@ -51,7 +51,9 @@ void main() {
                     p*=depthParams.y/(-depthParams.z*p.z-(depthParams.x*depthParams.z-depthParams.y));
             } else if (discardShadow) p=vec3(0);
             uint color=colors[state*24u+uint(axis*2+signBit)*4u+ao];
-            if (hot>0 && (pane || state==16u)) {
+            if (hot<0 && pane) {
+                color=0xff000000u|((color&0xfc00fcu)>>2)|((color&0x00f800u)>>3);
+            } else if (hot>0 && (pane || state==16u)) {
                 uvec3 c=uvec3(color&255u,(color>>8)&255u,(color>>16)&255u);
                 c=min(uvec3(255u),c+uint(hot)*uvec3(17,48,28)/100u);
                 color=c.x|(c.y<<8)|(c.z<<16)|0xff000000u;

@@ -44,9 +44,10 @@ void main() {
     if (state==14 || state==15 || state==16) {
         // The window and the recessed lamp are separate materials in the supplied volume.
         float pane=state==15 ? 1.0:.52;
-        color=paint.rgb*(.97+.16*pane)+vec3(.04,.087,.078)*pane+vec3(.17,.48,.28)*hot;
+        color=paint.rgb*(.97+.16*pane)+vec3(.04,.087,.078)*pane+vec3(.17,.48,.28)*max(hot,0.0);
         color*=mix(.78,1.0,ambient);
         color=mix(color,color*(.72+.48*max(blockTex.r,blockTex.b)),detail*.84);
+        if (hot<0.0 && state!=16) color*=vec3(.25,.125,.25);
     } else if (state==17) {
         // Preserve the silhouette of neighbouring enamel. Full white erased the occluded rims.
         vec3 tooth=mix(paint.rgb,blockTex*.88+paint.rgb*.12,detail);
@@ -55,7 +56,7 @@ void main() {
     } else if (paint.a>.4) {
         color=mix(color,paint.rgb*1.17,min(1.0,paint.a+.33));
     } else {
-        color+=paint.rgb*paint.a*.7+vec3(.034,.009,.061)*hot*sky;
+        color+=paint.rgb*paint.a*.7+vec3(.034,.009,.061)*max(hot,0.0)*sky;
     }
     fragColor=vec4(clamp(color*Radiance.w,0.0,1.0),1.0);
 }

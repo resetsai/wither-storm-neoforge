@@ -47,6 +47,7 @@ final class StormDraft {
         last=state.serverTime();
         var world=owner.serverLevel();
         bond=StormStage.bondVersion(world,stage);
+        require(!StormEyeLedger.sample(world,cue.lead()).dark(),"该眼已失能，请修复后重新授权");
         require(state.divisor()==1 && state.mode()==StormPacket.Mode.LIVE && bond>=0
                 && cue.beat()==StormScore.Beat.PULL && !cue.discharge() && cue.start()==last
                 && allowed(world),"仅允许主世界创造管理员在 96 格内授权已激活的 1∶1 牵引区");
@@ -57,6 +58,7 @@ final class StormDraft {
 
     private boolean allowed(ServerLevel world) {
         return !closed && world.getServer().isSameThread() && !world.noSave && world==world.getServer().overworld()
+                && !StormEyeLedger.sample(world,cue.lead()).dark()
                 && StormStage.active(world,stage,epoch) && StormStage.bondVersion(world,stage)==bond
                 && owner.serverLevel()==world && world.getPlayerByUUID(owner.getUUID())==owner
                 && !owner.hasDisconnected() && owner.isAlive() && !owner.isRemoved()
@@ -142,6 +144,8 @@ final class StormDraft {
         // or a new estimate of the aperture. No camera or client import needed.
         var volume=StormLightShape.sample(frame,head,state.beam().length(),false,1,new Matrix4f(),0,0,0,true);
         if (volume==null) return;
+        var mask=StormEyeLedger.sample(world,head);
+        if (mask.dark()) return;
         nearby.clear();
         moved.clear();
         world.getEntities(EntityTypeTest.forClass(Entity.class),AABB.ofSize(center,2*RADIUS,2*RADIUS,2*RADIUS),
@@ -164,7 +168,16 @@ final class StormDraft {
             // The most recently accepted displacement includes local input;
             // a player's server-side delta alone only remembers our last impulse.
             var moving=e.getKnownMovement();
-            var next=velocity(moving,axis,radial,width,power);
+            double powerHere=power;
+            if (mask.count()>0) {
+                // The visible 44x44 middle face maps onto the pressure-bearing
+                // interior. Project in head space, including roll, never camera space.
+                var m=volume.modelView();
+                double k=volume.aperture()/(.8*width);
+                powerHere*=mask.gain(k*(m.m00()*radial.x+m.m01()*radial.y+m.m02()*radial.z),
+                        k*(m.m10()*radial.x+m.m11()*radial.y+m.m12()*radial.z));
+            }
+            var next=velocity(moving,axis,radial,width,powerHere);
             if (next==null || !(prior.lengthSqr()<=2.25) || next.distanceToSqr(prior)>.560001*.560001) continue;
             var ray=StormBeam.cast(world,eye,line.scale(1/distance),distance,frame,head,1,work.window);
             if (ray.stopped() || ray.block()!=null || !free(world,work,state,frame,box,next)
@@ -174,8 +187,8 @@ final class StormDraft {
             if (e instanceof ServerPlayer) e.hurtMarked=true;
             else e.hasImpulse=true;
             if (Boolean.getBoolean("witherstorm.draftAudit"))
-                LogUtils.getLogger().info("STORM_DRAFT_ECHO t={} id={} mid={} normalized={} before={} after={} known={}",
-                        time,e.getUUID(),mid,radial.length()/width,prior,next,moving);
+                LogUtils.getLogger().info("STORM_DRAFT_ECHO t={} id={} mid={} normalized={} before={} after={} known={} gain={}",
+                        time,e.getUUID(),mid,radial.length()/width,prior,next,moving,powerHere/power);
             count++;
         }
         frames++;

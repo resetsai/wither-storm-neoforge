@@ -122,6 +122,35 @@ final class StormMouth {
         }
     }
 
+    /** Preserve the original stepped rails and their eye plane. Split only
+     * the luminous front strips where the verified body lost a real column. */
+    StormMouth expose(StormEyeMask mask) {
+        return eye==StormEyeMask.HEAD && mask.count()>0 ? new StormMouth(this,mask):this;
+    }
+
+    private StormMouth(StormMouth source,StormEyeMask mask) {
+        eye=source.eye;
+        System.arraycopy(source.radii,0,radii,0,radii.length);
+        for (int i=0;i<source.ray.length;i++)
+            System.arraycopy(source.ray[i],0,ray[i],0,SIDES);
+        var kept=new ArrayList<Patch>();
+        for (var patch:source.patches) {
+            int x=Math.round(patch.a.x),end=Math.round(patch.b.x),y=Math.round(patch.a.y);
+            if (patch.a.y!=patch.b.y || patch.c.y!=patch.a.y+1 || patch.b.x<=patch.a.x)
+                throw new IllegalStateException("Aperture chart no longer horizontal");
+            while (x<end) {
+                if (mask.cut(x,y)) { x++; continue; }
+                int first=x++;
+                while (x<end && !mask.cut(x,y)) x++;
+                count[patch.band]+=x-first;
+                float z=patch.a.z;
+                kept.add(new Patch(patch.band,new Point(first,y,z),new Point(x,y,z),
+                        new Point(x,y+1,z),new Point(first,y+1,z)));
+            }
+        }
+        patches=List.copyOf(kept);
+    }
+
     float ratio(int layer) {
         return layer==4?radii[3]*.54f/radii[0]:radii[layer]/radii[0];
     }

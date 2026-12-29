@@ -185,7 +185,8 @@ final class StormExactRenderer implements AutoCloseable {
                     if (pass==1) StormDepth.project(p,m.transformPosition(point));
                     else if (s==14 || s==15) point.zero();
                     int rgba8=rgba[(s*6+axis*2+side)*4+ao];
-                    if (hot>0 && s>=14 && s<=16) {
+                    if (hot<0 && (s==14 || s==15)) rgba8=StormLightView.unlit(rgba8);
+                    else if (hot>0 && s>=14 && s<=16) {
                         rgba8=0xff000000|Math.min(255,(rgba8&255)+hot*17/100)
                                 |Math.min(255,(rgba8>>8&255)+hot*48/100)<<8
                                 |Math.min(255,(rgba8>>16&255)+hot*28/100)<<16;
@@ -268,6 +269,7 @@ final class StormExactRenderer implements AutoCloseable {
                         frame.palette(batch.family,controls);
                         hot=frame.action()!=null && owner>=10 && owner<16
                                 ?(int)(frame.action().head((owner-10)/2).charge()*255):0;
+                        if (owner==12 && StormLightView.eyeDark()) hot=-1;
                         if (!stock) shader.safeGetUniform("Frames").set(controls);
                         if (gpu!=null) gpu.select(owner,controls,hot);
                     }

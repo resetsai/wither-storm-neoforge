@@ -82,7 +82,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         // use a cached, immutable VBO. For w>split, z'=w-gap is itself linear.
         boolean cached(StormFrame frame,int family,int hot,Matrix4f model,Matrix4f projection,
                        ByteBufferBuilder scratch,net.minecraft.client.renderer.ShaderInstance shader) {
-            if (eyes && hot>0 || frame.action()!=null && rigid<0) return false;
+            if (eyes && hot!=0 || frame.action()!=null && rigid<0) return false;
             if (frame.action()!=null && rigid!=255) {
                 var anchor=frame.deform(new StormRig.Skin(family,rigid,1),new Vector3d());
                 var rotation=new Quaternionf(frame.orientation(family,rigid+1));
@@ -230,6 +230,7 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                 frame.palette(family,controls);
                 var pose=frame.action();
                 int hot=pose!=null && family>=10 && family<16?(int)(pose.head((family-10)/2).charge()*255):0;
+                if (family==12 && StormLightView.eyeDark()) hot=-1;
                 if ((!shadow || page.glass==null) && page.cached(frame,family,hot,model,projection,scratch,shader)) {
                     submitted+=page.size/16;
                     reused+=page.size/16;
@@ -267,7 +268,8 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                     model.transformPosition(point);
                     if (!shadow) StormDepth.project(projection,point);
                     int rgb=data[i+3];
-                    if (hot>0 && (zw>>>24)!=0) {
+                    if (hot<0 && page.glass!=null && page.glass.get(i>>4)) rgb=StormLightView.unlit(rgb);
+                    else if (hot>0 && (zw>>>24)!=0) {
                         rgb=(Math.min(255,(rgb>>>16)+hot*17/100)<<16)
                                 |(Math.min(255,(rgb>>>8&255)+hot*48/100)<<8)
                                 |Math.min(255,(rgb&255)+hot*28/100);

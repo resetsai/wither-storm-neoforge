@@ -30,7 +30,54 @@ public final class StormLightView {
     private static Bridge bridge;
     private static boolean bridgeFailed;
     private static boolean failed;
+    private static StormEyePacket latest;
+    private static StormEyeMask injury=StormEyeMask.CLEAR;
+    private static StormEyeMask applied;
+    private static StormMouth source,trimmed;
     private StormLightView() {}
+
+    static void accept(StormEyePacket value) {
+        if (!value.supersedes(latest)) return;
+        latest=value;
+        injury=value.pixels().length==0?StormEyeMask.CLEAR
+                :new StormEyeMask(value.latches(),java.util.BitSet.valueOf(value.pixels()));
+        LogUtils.getLogger().info("STORM_EYE_VIEW revision={} area={} trip={} active={}",
+                value.revision(),injury.count(),injury.latches(),!injury.dark());
+    }
+
+    // This is the confirmed mask for the current display, cleared on departure.
+    static boolean eyeDark() { return latest!=null && injury.dark(); }
+
+    // Packed RGB and ABGR both have green in the middle byte. Keep the pigment
+    // after removing the optical glow. Physical lights behind the panes stay visible.
+    static int unlit(int rgb) {
+        return (rgb&0xff000000) | ((rgb&0xfc00fc)>>>2) | ((rgb&0x00f800)>>>3);
+    }
+
+    static void forget() {
+        latest=null;
+        injury=StormEyeMask.CLEAR;
+    }
+
+    private static StormLightShape aperture(StormPacket stage,StormLightShape beam) {
+        // The stage and its optical snapshot are separate packets. Never flash an
+        // injured beam during a reconnect or before the matching epoch arrives.
+        if (latest==null || !stage.id().equals(latest.id()) || stage.epoch()!=latest.epoch()) return null;
+        var mask=injury;
+        if (mask.dark()) return null;
+        if (applied!=mask || source!=beam.mouth()) {
+            source=beam.mouth();
+            trimmed=source.expose(mask);
+            applied=mask;
+            if (meshes!=null && meshes[StormEyeMask.HEAD]!=null) {
+                meshes[StormEyeMask.HEAD].close();
+                meshes[StormEyeMask.HEAD]=null;
+            }
+        }
+        if (source==trimmed) return beam;
+        return new StormLightShape(beam.modelView(),beam.length(),beam.aperture(),beam.spread(),
+                beam.contact(),beam.power(),beam.phase(),beam.turns(),beam.boost(),trimmed);
+    }
 
     @SubscribeEvent public static void shaders(RegisterShadersEvent event) {
         var key=ResourceLocation.fromNamespaceAndPath("witherstorm","storm_light");
@@ -52,6 +99,8 @@ public final class StormLightView {
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { release(); }
 
     static void release() {
+        applied=null;
+        source=trimmed=null;
         var previous=meshes;
         var fallback=bridge;
         meshes=null;
@@ -185,6 +234,7 @@ public final class StormLightView {
                 double segment=surge ? beam.length():reach;
                 var light=StormLightShape.sample(view,i,segment,paid,state.divisor(),event.getModelViewMatrix(),
                         origin.getX()-camera.x,origin.getY()-camera.y,origin.getZ()-camera.z,surge);
+                if (i==StormEyeMask.HEAD && light!=null) light=aperture(state,light);
                 if (light==null) continue;
                 float length=(float)Math.max(reach,segment);
                 if (!light.visible(event.getProjectionMatrix(),length)) continue;

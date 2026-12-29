@@ -32,6 +32,7 @@ final class StormScarView {
     static void reload() { if (patch!=null) patch.atlas=false; }
 
     static void clear() {
+        StormLightView.forget();
         if (patch!=null) patch.close();
         patch=parent=null;
         packet=applied=null;
