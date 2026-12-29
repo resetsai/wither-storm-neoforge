@@ -20,13 +20,14 @@ def main():
     modes.add_argument("--idle", action="store_true", help="compare 4/8/12 second idle windows")
     modes.add_argument("--oral", action="store_true", help="compare mouth clearances with actual short selections")
     modes.add_argument("--dental", action="store_true", help="check every white tooth against rigid jaw rotation")
+    modes.add_argument("--bite", action="store_true", help="cross-check bite stops against real-volume contacts")
     parser.add_argument("--baseline", action="store_true", help="record historical dental distortion instead of rejecting it")
     args = parser.parse_args()
     if args.baseline and not args.dental:
         parser.error("--baseline requires --dental")
     tool = next((name for selected, name in (
         (args.idle, "StormIdlePulse"), (args.roots, "StormJawRoot"),
-        (args.oral, "StormOralTrace"), (args.dental, "StormDentalGrid")
+        (args.oral, "StormOralTrace"), (args.dental, "StormDentalGrid"), (args.bite, "StormBiteAudit")
     ) if selected), "StormJawTrace")
     options = ["--baseline"] if args.baseline else []
     libraries = [dependency("org.joml", "joml", "1.10.5"), dependency("com.google.code.gson", "gson", "2.10.1")]

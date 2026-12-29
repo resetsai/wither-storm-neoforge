@@ -48,8 +48,7 @@ public final class StormFrame {
         var hinge=q.transform(new Vector3d(h.hinge()).sub(h.pivot())).add(h.pivot());
         double gape=Math.clamp(attitude.gape(),0,1);
         // Only the middle mandible was built open. Its teeth travel up and back on closure.
-        double angle=h.open()? -CentralJaw.DEGREES*(1-Math.max(.012,gape)):32.5*gape;
-        var jaw=new Quaterniond(q).mul(h.basis()).rotateX(Math.toRadians(angle)).mul(inv).normalize();
+        var jaw=new Quaterniond(q).mul(h.basis()).rotateX(h.angle(gape)).mul(inv).normalize();
         var table=new Knot[4];
         knots[h.group()]=knots[h.group()+1]=table;
         table[0]=new Knot(h.pivot(),h.pivot(),new Quaterniond());
@@ -62,7 +61,7 @@ public final class StormFrame {
         var next=a.copy();
         var table=knots[a.group()]=new Knot[a.size()];
         double[] rolls=new double[a.size()];
-        for (int i=a.root()+1;i<a.size() && action!=null;i++) {
+        for (int i=a.root()+1;i<a.size() && action!=null && !action.fixedArms();i++) {
             double mid=(a.s(i-1)+a.s(i))*.5;
             var bend=action.bend(a.group(),mid);
             double onset=ArmPath.smooth((mid-a.s(a.root()))/.15);
@@ -72,8 +71,8 @@ public final class StormFrame {
             next[i].set(next[i-1]).add(step);
             rolls[i]=Math.toRadians(bend.roll()*onset*.26);
         }
-        if (action!=null && a.group()>=16) SanctumMotion.guide(a,next,action);
-        else if (action!=null) {
+        if (action!=null && !action.fixedArms() && a.group()>=16) SanctumMotion.guide(a,next,action);
+        else if (action!=null && !action.fixedArms()) {
             ArmRoam.guide(a,next,action);
             ArmLanes.guide(a,next);
         }

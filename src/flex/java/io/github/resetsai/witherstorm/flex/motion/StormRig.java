@@ -25,6 +25,10 @@ public final class StormRig {
         public Vector3d local(double x,double y,double z) {
             return basis.transform(new Vector3d(x,y,z)).add(eye);
         }
+        /** Physical angle, in radians, from the authored position. */
+        double angle(double gape) {
+            return Math.toRadians(open ? -CentralJaw.DEGREES*(1-Math.max(.012,gape)) : 32.5*gape);
+        }
     }
 
     /** The shader uses the same two frame indices and fraction as CPU projection. */

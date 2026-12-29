@@ -32,6 +32,14 @@ public final class StormScore {
     private static final Bend STRAIGHT=new Bend(0,0,0,1);
     public static Cue idle() { return IDLE; }
 
+    /** Isolated pressure trial. Keep the bind sockets fixed, but retain a
+     * live pose for collision, support and rendering of every moving tooth. */
+    public static Pose closure(double tick,int head,double gape) {
+        if (!Double.isFinite(tick) || head<0 || head>2 || !(gape>=0 && gape<=1))
+            throw new IllegalArgumentException("Invalid closure");
+        return new Pose(tick,head,gape);
+    }
+
     public static int duration(Beat beat) {
         return switch (beat) {
             case IDLE -> 0;
@@ -113,8 +121,21 @@ public final class StormScore {
         private final double clock,age,hand,accent;
         private final Pose before,after;
         private final double blend;
+        private final boolean fixedArms;
+
+        boolean fixedArms() { return fixedArms; }
+
+        private Pose(double tick,int head,double gape) {
+            before=after=null;
+            fixedArms=true;
+            dx=dy=dz=yaw=pitch=roll=age=hand=accent=blend=0;
+            clock=tick;
+            cue=IDLE;
+            for (int i=0;i<3;i++) heads[i]=new Head(0,0,0,i==head?gape:i==1?1:0,0,0);
+        }
 
         private Pose(Pose a,Pose b,double elapsed) {
+            fixedArms=false;
             before=a; after=b; blend=elapsed;
             double t=ease(elapsed/INTERRUPT_TICKS);
             cue=b.cue; clock=b.clock; age=b.age; hand=b.hand; accent=b.accent;
@@ -129,6 +150,7 @@ public final class StormScore {
         }
 
         private Pose(double ticks,Cue action,double t) {
+            fixedArms=false;
             before=after=null;
             blend=0;
             clock=ticks; cue=action; age=t;
@@ -193,6 +215,7 @@ public final class StormScore {
         /** Branch IDs are the zero-based indices of the authored volume groups. */
         public Bend bend(int group,double s) {
             if (!Double.isFinite(s)) throw new IllegalArgumentException("Invalid branch distance");
+            if (fixedArms) return STRAIGHT;
             boolean inner=group>=16 && group<=20;
             if (s<=0 || !inner && (group<2 || group>9)) return STRAIGHT;
             s=Math.min(s,1);
