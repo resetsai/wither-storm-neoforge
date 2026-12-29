@@ -185,6 +185,72 @@ public final class StormJoinTests {
     }
 
     @GameTest(template="joint",timeoutTicks=300)
+    public static void latePositionBetweenCentres(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var a=read(edits,new BlockPos(-949,-334,240));
+        var b=read(edits,new BlockPos(-945,-334,241));
+        var id=UUID.randomUUID();
+        var origin=new BlockPos(1000,480,160);
+        // The eighth walk. A -> B was proven on both ends. A four-tick frame
+        // burst then put the last position just 0.167 closer to A, for one tick.
+        var first=new Vec3(44.23173305147444,172.61572587077453,367.57580264527695);
+        var delayed=new Vec3(46.858828104313844,175.9673020003023,371.164660643159);
+        var updated=new Vec3(49.87052797962151,181.127077607507,376.1223366908245);
+        for (int t:new int[]{2473,2480,2481,2485}) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            var left=new StormSupport(id,t,2404,origin,frame,a);
+            var right=new StormSupport(id,t,2473,origin,frame,b);
+            var p=t==2473?first:t==2480?delayed:updated;
+            double da=left.center().distanceTo(p),db=right.center().distanceTo(p);
+            boolean hold=StormWorkset.retain(right,left,p);
+            LogUtils.getLogger().info("PATCH_TIE t={} da={} db={} retainB={}",t,da,db,hold);
+            if (t==2480) {
+                h.assertTrue(da<db && db-da<.17 && hold,"Unstable near-tie");
+                var mismatch=new StormSupport(id,t,2473,origin,frame,b,1,StormPacket.Mode.LIVE);
+                var moved=new StormSupport(id,t,2473,origin.east(),frame,b);
+                h.assertTrue(!StormWorkset.retain(mismatch,left,p) && !StormWorkset.retain(moved,left,p)
+                        && !StormWorkset.retain(right,null,p) && !StormWorkset.retain(null,left,p),
+                        "Held a stale or absent candidate");
+                h.assertTrue(edits.dig(-945,-334,241).changed(),"Missing test material");
+                var cut=new StormSupport(id,t,2480,origin,frame,read(edits,b.site));
+                h.assertTrue(!StormWorkset.retain(cut,left,p),"Ignored material mismatch");
+            } else if (t==2485) {
+                h.assertTrue(db>=12 && Math.abs(da-db)<.5 && !hold,"Outside retained near region");
+            } else {
+                h.assertTrue(db+2<da && !StormWorkset.retain(left,right,p),"Blocked genuine switch");
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void continueAfterLateBurst(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var material=read(new StormEdits(rig.design().volume()),new BlockPos(-945,-334,241));
+        var id=UUID.randomUUID();
+        var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"LateRider"));
+        var start=new Vec3(46.858828104313844,175.9673020003023,371.164660643159);
+        var shift=h.absolutePos(new BlockPos(6,6,5)).subtract(BlockPos.containing(start));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var box=AABB.ofSize(start.add(Vec3.atLowerCornerOf(shift)).add(0,.9f,0),.6f,1.8f,.6f);
+        var delta=new Vec3(2.58057528454799,5.239569664611537,4.947420701610952);
+        var streamed=new StormFloor.History(h.getLevel());
+        var rejected=new StormFloor.History(h.getLevel());
+        for (int t=2473;t<=2480;t++) {
+            var source=new StormSupport(id,t,2473,origin,rig.frame(StormScore.sample(t,StormScore.idle())),material);
+            streamed.accept(source);
+            if (t!=2477) rejected.accept(source);
+        }
+        h.assertTrue(streamed.matches(p,box,delta),"Lost four verified steps on B");
+        h.assertTrue(!rejected.matches(p,box,delta),"Accepted a missing intermediate pose");
+        for (var offset:java.util.List.of(new Vec3(.7,0,0),new Vec3(0,.01,0),new Vec3(0,-.01,0)))
+            h.assertTrue(!streamed.matches(p,box,delta.add(offset)),"Accepted an incorrect target");
+        LogUtils.getLogger().info("PATCH_BURST start=2475 end=2479 arrive=2480 steps=4 lost2477=refused");
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
     public static void stopOnRisingNeighbour(GameTestHelper h) {
         hold(h,true);
         hold(h,false);

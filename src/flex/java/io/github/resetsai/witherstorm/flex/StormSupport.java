@@ -203,6 +203,14 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         if (!e.level().isClientSide && active!=null) active.note(e);
     }
 
+    /** Motion follows the same verified window as the recipient's stream.
+     * For entities with no outbound view, selected() is just nearest(). */
+    static StormSupport at(Entity actor) {
+        var world=actor.level();
+        if (world.isClientSide) return contact(world);
+        return active==null?null:recent(world,active.selected(actor));
+    }
+
     static StormSupport at(Level level,Vec3 at) {
         if (level==null) return null;
         if (level.isClientSide) return contact(level);

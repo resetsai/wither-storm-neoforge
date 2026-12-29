@@ -191,7 +191,7 @@ public final class PerfFloorLanding {
         if (!acting && (level.isClientSide || !e.getUUID().equals(item))) return;
         long age=level.getGameTime()-start;
         if (age<0 || age>300) return;
-        var s=StormSupport.at(level,e.position());
+        var s=StormSupport.at(e);
         if (acting && level.isClientSide()) {
             // Local clocks can repeat or skip when a burst is delivered.
             // "request" is the nominal pose, not proof of a confirmed foot.

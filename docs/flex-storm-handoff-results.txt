@@ -169,3 +169,46 @@ STORM_LEASE t=2490 cols=0 users=0 tickets=[]
 [showcase] 49 forward off
 [showcase] 51 trace off
 100 个物品取样均为 5 件。
+
+第八档的回放依据。客户端测量间隔和当时服务端持有的两个位置。
+FOOT actor=server age=55 pose=2477 pos=(46.858828104313844, 175.9673020003023, 371.164660643159) ground=true speedY=-0.0784000015258789 mark=(41.81068341617703, 179.48307323808476, 376.92950775411566) count=0 face=-944, -334, 240@2475
+FOOT_CLOCK local=2476 request=2476 latest=2479 ground=true ms=1798515845594
+FOOT actor=server age=57 pose=2479 pos=(46.858828104313844, 175.9673020003023, 371.164660643159) ground=true speedY=-0.0784000015258789 mark=(43.07395881363419, 182.25205854487717, 379.4677365490475) count=0 face=-
+FOOT_CLOCK local=2478 request=2478 latest=2479 ground=true ms=1798515845599
+FOOT actor=server age=58 pose=2480 pos=(49.87052797962151, 181.127077607507, 376.1223366908245) ground=true speedY=-0.0 mark=(43.739114187323196, 183.69856411170568, 380.7540448873784) count=0 face=-943, -334, 240@2479
+FOOT_CLOCK local=2479 request=2481 latest=2481 ground=false ms=1798515845789
+在隔离 GameTest 中复核已记录坐标的原稿中心距离、重叠关系和同片连续扫掠。
+PATCH_BURST start=2475 end=2479 arrive=2480 steps=4 lost2477=refused
+PATCH_TIE t=2473 da=4.1941910548259855 db=1.3904338078353349 retainB=true
+PATCH_TIE t=2480 da=8.932792429533993 db=9.099447578837728 retainB=true
+PATCH_TIE t=2481 da=6.0784974149252635 db=3.840062059690145 retainB=true
+PATCH_TIE t=2485 da=11.829759963679221 db=12.092978160152416 retainB=false
+========= 35 GAME TESTS COMPLETE IN 9.145 s ======================
+All 35 required tests passed :)
+
+第九档。与第七、八档使用相同上升脚本。先到旧片包被拒绝，近等距选择在校正之后才出现。
+STORM_LEASE t=2333 cols=4 users=1 tickets=[[-59, 14], [-59, 15], [-60, 15], [-60, 14]]
+STORM_SUPPORT_SCAN revision=2391 holes=0 additions=0 volume=3375 us=814
+STORM_PATCH_OPEN t=2391 group=2 site=-949, -334, 240 loaded=4 active=1 witness=false queuedFoot=false
+FOOT_BEGIN t=2422 pose=2422 mark=-949, -334, 245 pos=(33.16818429151584, 162.92451401729662, 337.42969111234447) depth=2391 item=(31.023706668907096, 162.8144805022314, 336.7971872098359)
+FOOT_SOURCE actor=server time=2422 site=-949, -334, 240 revision=2391 token=3
+FOOT_SOURCE actor=item time=2422 site=-949, -334, 240 revision=2391 token=253
+FOOT_PLANE time=2471 at=2470 token=3 revision=2391 grounded=true error=0.0 local=(-944.3636429855783, -333.0, 241.87978606863146)
+FOOT actor=server age=50 pose=2471 pos=(43.40643101225715, 170.4203702122856, 366.0500353723487) ground=true speedY=-0.0 mark=(38.54512194882841, 172.1713071291299, 369.6505362144428) count=0 face=-945, -334, 241@2470
+FOOT_CLOCK local=2472 request=2471 latest=2471 ground=true ms=1798516563986
+FOOT actor=client age=50 pose=2471 pos=(44.07930168849202, 171.44397940036902, 367.1950807967315) ground=true speedY=-0.0784000015258789 mark=(38.54512194882841, 172.1713071291299, 369.6505362144428) count=0 face=-
+FOOT_CLOCK local=2473 request=2471 latest=2471 ground=true ms=1798516563987
+FOOT actor=client age=51 pose=2471 pos=(44.29486396777039, 171.41030927636655, 367.20020846975876) ground=true speedY=-0.0784000015258789 mark=(38.54512194882841, 172.1713071291299, 369.6505362144428) count=0 face=-
+STORM_SUPPORT_SCAN revision=2472 holes=0 additions=0 volume=3375 us=785
+STORM_PATCH_OPEN t=2472 group=2 site=-945, -334, 241 loaded=4 active=2 witness=true queuedFoot=true
+STORM_FOOT_TRANSFER side=client tick=2472 from=-949, -334, 240 to=-945, -334, 241 token=3
+STORM_CROSS_CHECK from=2472 now=2472 sameBox=true verified=false shift=(0.6728706762348722, 1.0236091880834124, 1.1450454243827721)
+FLEX_CORRECT v=2472 start=(43.40643101225715, 171.32037018844375, 366.0500353723487) requested=(0.6728706762348722, 1.0236091880834124, 1.1450454243827721)
+FOOT_SOURCE actor=server time=2472 site=-945, -334, 241 revision=2472 token=3
+FLEX_CORRECT v=2473 start=(43.40643101225715, 171.32037018844375, 366.0500353723487) requested=(0.0, 0.0, 0.0)
+STORM_KEEP t=2475 revision=2472 alternative=2391 held=7.606729195780125 nearest=7.198731514884959
+FOOT_SOURCE actor=server time=2476 site=-949, -334, 240 revision=2391 token=3
+STORM_LEASE t=2484 cols=0 users=0 tickets=[]
+[showcase] 49 forward off
+[showcase] 51 trace off
+101 个物品取样均为 5 件。

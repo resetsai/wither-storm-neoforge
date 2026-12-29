@@ -165,6 +165,27 @@ final class StormWorkset {
         return best;
     }
 
+    /** The position in the last movement packet can trail the rising arm.
+     * In the shared near region avoid trading an already published stream
+     * for a nearly equidistant one and back in consecutive ticks. This only
+     * chooses between verified sources; it cannot keep either source alive. */
+    static boolean retain(StormSupport sent,StormSupport other,Vec3 at) {
+        if (sent==null || other==null || sent.cells().site==null || other.cells().site==null) return false;
+        double d=at.distanceTo(sent.center()),candidate=at.distanceTo(other.center());
+        return d<12 && candidate<12 && d<=candidate+.5 && StormJoin.paired(sent,other);
+    }
+
+    StormSupport.Source selected(Entity e) {
+        var at=e.position();
+        var answer=nearest(at);
+        if (!joinable || answer==null) return answer;
+        var sent=previous.get(e);
+        if (sent==null || sent==answer || get(sent.site)!=sent || !aligned(sent,answer)
+                || sent.sent.getOrDefault(e,-1L)!=sent.accepted.revision()
+                || !retain(sent.accepted,answer.accepted,at)) return answer;
+        return sent;
+    }
+
     void note(Entity e) {
         if (e.level()!=jaw.world || !e.isAlive() || e.noPhysics || e.isSpectator() || e.isPassenger()) return;
         long time=jaw.world.getGameTime();
@@ -278,7 +299,14 @@ final class StormWorkset {
     }
 
     void publish(ServerPlayer player,StormPacket stage,boolean initial) {
-        var current=nearest(player.position());
+        var current=selected(player);
+        if (current!=null && joinable && Boolean.getBoolean("witherstorm.showcase")) {
+            var raw=nearest(player.position());
+            if (raw!=null && raw!=current)
+                LogUtils.getLogger().debug("STORM_KEEP t={} revision={} alternative={} held={} nearest={}",
+                        current.accepted.tick(),current.accepted.revision(),raw.accepted.revision(),
+                        current.center.distanceTo(player.position()),raw.center.distanceTo(player.position()));
+        }
         StormFloor.expire(player,current==null?null:current.accepted);
         var old=previous.get(player);
         if (old!=null && current!=old) {

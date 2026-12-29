@@ -190,7 +190,7 @@ public final class StormFloor {
     private static History history(Entity e,AABB bounds) {
         var level=e.level();
         if (level.dimension()!=Level.OVERWORLD) return null;
-        var sample=StormSupport.at(level,e.position());
+        var sample=StormSupport.at(e);
         if (sample==null) return null;
         var patches=CURRENT.get();
         if (patches==null || patches.level.get()!=level) CURRENT.set(patches=new Patches(level));
@@ -379,7 +379,7 @@ public final class StormFloor {
             var step=h.travel(e,previous.grid(),box,h.grid,previous.grounded());
             if (step!=null && step.lengthSqr()>1e-14) {
                 if (h.source.cells().site!=null && h.source.mode()==StormPacket.Mode.LIVE) {
-                    var selected=StormSupport.at(e.level(),e.position());
+                    var selected=StormSupport.at(e);
                     if (selected==null) return;
                     if (!selected.sameStream(h.source)) {
                         if (!h.overlap.test(h.source,h.grid,selected,box.move(step))) return;
