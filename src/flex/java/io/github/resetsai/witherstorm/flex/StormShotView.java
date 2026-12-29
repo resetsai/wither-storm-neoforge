@@ -6,11 +6,16 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
@@ -24,7 +29,9 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
     static final ResourceLocation SHOT=ResourceLocation.withDefaultNamespace("textures/entity/wither/wither.png");
     private static final StormShotTrack shots=new StormShotTrack();
     private static StormShotView active;
-    private static boolean failed;
+    private static final boolean ALLOW_LAYER=!Boolean.getBoolean("witherstorm.noShotLayer");
+    private static boolean failed,layerFailed,reported;
+    private MouthLayer layer;
     private final ByteBufferBuilder scratch=new ByteBufferBuilder(192*1024);
     private final VertexBuffer stream=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
     private final Matrix4f identity=new Matrix4f();
@@ -61,11 +68,12 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
 
     // A client resource reload invalidates buffers, not the server's flight.
     static void reload() {
-        failed=false;
+        failed=layerFailed=reported=false;
         release();
     }
 
     @Override public void close() {
+        if (layer!=null) layer.close();
         stream.close();
         scratch.close();
     }
@@ -85,20 +93,25 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
                 textured?GameRenderer.getPositionTexColorShader():GameRenderer.getPositionColorShader());
     }
 
-    private VertexConsumer position(double x,double y,double z) {
+    private void project(double x,double y,double z) {
         point.set((float)x,(float)y,(float)z);
         StormDepth.project(projection,matrix.transformPosition(point));
-        return out.addVertex(point.x,point.y,point.z);
     }
 
     private void emit(double x,double y,double z,int color) {
-        position(x,y,z).setColor(color);
+        project(x,y,z);
+        out.addVertex(point.x,point.y,point.z).setColor(color);
+    }
+
+    private void local(double x,double y,double z) {
+        project(offset.x+(x*right.x+y*up.x+z*forward.x)*scale,
+                offset.y+(x*right.y+y*up.y+z*forward.y)*scale,
+                offset.z+(x*right.z+y*up.z+z*forward.z)*scale);
     }
 
     @Override public void vertex(double x,double y,double z,int color) {
-        var v=position(offset.x+(x*right.x+y*up.x+z*forward.x)*scale,
-                offset.y+(x*right.y+y*up.y+z*forward.y)*scale,
-                offset.z+(x*right.z+y*up.z+z*forward.z)*scale);
+        local(x,y,z);
+        var v=out.addVertex(point.x,point.y,point.z);
         if (textured) v.setUv(StormShotShape.u(x),StormShotShape.v(y));
         // The texture pass has no entity lighting. Neutral gain for the vanilla front view (daylight).
         v.setColor(textured?0xffbababa:color);
@@ -123,6 +136,79 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
         double x=eye.x-offset.x,y=eye.y-offset.y,z=eye.z-offset.z;
         return StormShotShape.visible(x*right.x+y*right.y+z*right.z,x*up.x+y*up.y+z*up.z,
                 x*forward.x+y*forward.y+z*forward.z,radius);
+    }
+
+    // A pack can treat game entities and POSITION_TEX_COLOR very differently.
+    // Share the ordinary skull material, but never its entity or its dimensions.
+    private final class MouthLayer implements AutoCloseable,StormShotShape.Sink {
+        private final RenderType layer=RenderType.entityTranslucent(SHOT);
+        private final Vector3f normal=new Vector3f();
+        private final BlockPos.MutableBlockPos cell=new BlockPos.MutableBlockPos();
+        private final ByteBufferBuilder vertices=new ByteBufferBuilder(16*4*3*64);
+        private final VertexBuffer buffer=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+        private BufferBuilder builder;
+        private int light;
+
+        private int lighting(Vec3 center) {
+            // WitherSkullRenderer supplies block light 15 and samples the local sky.
+            // Distant shots can be outside the loaded world. Never request a column.
+            var world=Minecraft.getInstance().level;
+            if (world==null || !world.dimensionType().hasSkyLight()) return LightTexture.pack(15,0);
+            cell.set(center.x,center.y,center.z);
+            if (cell.getY()<world.getMinBuildHeight()) return LightTexture.pack(15,0);
+            if (cell.getY()>=world.getMaxBuildHeight() ||
+                    world.getChunkSource().getChunkNow(cell.getX()>>4,cell.getZ()>>4)==null ||
+                    !world.getLightEngine().lightOnInSection(SectionPos.of(cell))) return LightTexture.FULL_BRIGHT;
+            return LightTexture.pack(15,world.getBrightness(LightLayer.SKY,cell));
+        }
+
+        @Override public void vertex(double x,double y,double z,int color) {
+            local(x,y,z);
+            builder.addVertex(point.x,point.y,point.z,-1,StormShotShape.u(x),StormShotShape.v(y),
+                    OverlayTexture.NO_OVERLAY,light,normal.x,normal.y,normal.z);
+        }
+
+        void render() {
+            builder=new BufferBuilder(vertices,VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
+            for (int i=0;i<samples.length;i++) if (bands[i]==depthRange) {
+                orient(samples[i]);
+                matrix.transformDirection(normal.set((float)forward.x,(float)forward.y,(float)forward.z)).normalize();
+                light=lighting(samples[i].center());
+                StormShotShape.emit(this,true);
+            }
+            var data=builder.buildOrThrow();
+            builder=null;
+            StormMaterialPass.draw(layer,buffer,data,depthRange==1?projection:workingProjection);
+        }
+
+        @Override public void close() {
+            buffer.close();
+            vertices.close();
+        }
+    }
+
+    private void mouth(boolean pack) {
+        if (pack && ALLOW_LAYER && !layerFailed) {
+            try {
+                if (layer==null) layer=new MouthLayer();
+                layer.render();
+                if (!reported) {
+                    reported=true;
+                    LogUtils.getLogger().debug("STORM_SHOT_LAYER material=entity_translucent depth={}",depthRange);
+                }
+                return;
+            } catch (RuntimeException | LinkageError unavailable) {
+                layerFailed=true;
+                if (layer!=null) { layer.close();layer=null; }
+                LogUtils.getLogger().warn("Storm shot using basic UVs until resource reload",unavailable);
+            }
+        }
+        begin();
+        for (int i=0;i<samples.length;i++) if (bands[i]==depthRange) {
+            orient(samples[i]);
+            StormShotShape.emit(this,true);
+        }
+        draw();
     }
 
     private void heads() {
@@ -179,12 +265,7 @@ final class StormShotView implements AutoCloseable,StormShotShape.Sink {
                     StormDepth.subrange(projection,depthRange,workingProjection);
                     GL11.glDepthRange(1.-1./depthRange,1);
                 }
-                begin();
-                for (int i=0;i<samples.length;i++) if (bands[i]==depthRange) {
-                    orient(samples[i]);
-                    StormShotShape.emit(this,true);
-                }
-                draw();
+                mouth(adjust && cull);
             }
         } finally {
             if (depthRange>1) GL11.glDepthRange(savedRange[0],savedRange[1]);

@@ -52,7 +52,27 @@ def check_pair(text, prefix):
         cursor = text.index(token, cursor) + len(token)
 
 
-def log_check(text, shader, paired=False):
+def cover_log(text, prefix, shader):
+    label = 'Cover'+prefix[2:]
+    views = re.findall(r'\[showcase\] VIEW Cover(\w+) fps=\d+ pos=\(([^)]+)\) yaw=([-\d.]+) pitch=([-\d.]+)',text)
+    expect(['Cover'+tag for tag,*_ in views] == [label+k for k in ('Free','Closed','Slit','Clear')],
+           'Wall views')
+    for _, point, yaw, pitch in views:
+        eye = tuple(float(n) for n in point.split(', '))
+        expect(dist(eye,(119.424,274.474,1302.038)) < 1e-5 and float(yaw) == 180 and float(pitch) == 0,
+               'Wall view moved')
+    cursor = 0
+    for token in ['VIEW '+prefix+'StockNear','VIEW '+label+'Free','[Dev: Successfully filled 165 block(s)]',
+                  'VIEW '+label+'Closed','[Dev: Successfully filled 45 block(s)]','VIEW '+label+'Slit',
+                  '[Dev: Successfully filled 120 block(s)]','VIEW '+label+'Clear','VIEW '+prefix+'StockMid']:
+        cursor = text.index(token,cursor)+len(token)
+    expect('Storm shot using basic UVs' not in text and 'Storm projectile display paused' not in text,
+           'Render fallback')
+    layers = re.findall(r'STORM_SHOT_LAYER material=entity_translucent depth=(\d+)',text)
+    expect((len(layers) == 3 and all(int(b)>1 for b in layers)) if shader else not layers, 'Wrong active material')
+
+
+def log_check(text, shader, paired=False, cover=False):
     expect('BUILD SUCCESSFUL' in text and 'BUILD FAILED' not in text and 'invalid director input' not in text
            and 'native projectile check failed' not in text, 'Runner did not complete')
     expect(('Using shaderpack: MakeUp-UltraFast-9.6b.zip' in text) == shader, 'Unexpected shader pack')
@@ -92,10 +112,12 @@ def log_check(text, shader, paired=False):
                and float(yaw) == 180 and float(pitch) == 0, 'Camera changed')
     if paired:
         check_pair(text, prefix)
+    if cover:
+        cover_log(text, prefix, shader)
     return prefix
 
 
-def controls(text, shader, paired=False):
+def controls(text, shader, paired=False, cover=False):
     tweaks = [('quads=16', 'quads=15'), ('maxError=0.0', 'maxError=0.1'),
               ('step 71' if paired else 'step 77', 'step 76'), ('fixture=true', 'fixture=false'),
               ('head=1 age=12', 'head=0 age=12'), ('live=false', 'live=true'),
@@ -108,17 +130,22 @@ def controls(text, shader, paired=False):
                    ('age=79 compiled=true distanceOK=true dangerous=false',
                     'age=79 compiled=true distanceOK=true dangerous=true'),
                    ('Native fps=', 'Empty fps='), ('SHOT_WITNESS_TOTAL n=0', 'SHOT_WITNESS_TOTAL n=1')]
+    if cover:
+        tweaks += [('filled 165 block(s)', 'filled 164 block(s)'), ('Slit fps=', 'Clear fps='),
+                   ('filled 120 block(s)', 'filled 119 block(s)')]
+        if shader:
+            tweaks.append(('STORM_SHOT_LAYER material=entity_translucent', 'fallback'))
     for old, new in tweaks:
         expect(old in text, 'Missing negative case '+old)
         try:
-            log_check(text.replace(old,new,1), shader, paired)
+            log_check(text.replace(old,new,1), shader, paired, cover)
         except ValueError:
             continue
         raise ValueError('False pass: '+old)
     return len(tweaks)
 
 
-def compare_pair(frames, prefix, shader):
+def compare_pair(frames, prefix, shader, cover=False):
     from PIL import Image
     # The two faces are 16 blocks at depth 32, and 0.5 block at depth 1.
     # Capture only statistics. Never extract or redistribute game textures.
@@ -140,12 +167,38 @@ def compare_pair(frames, prefix, shader):
     after = max(errors(left,kept))
     expect(cleared >= 10, 'Removing the game projectile did not clear its silhouette')
     delta = errors(left,right)
+    mean = sum(abs(x-y) for a,b in zip(left,right) for x,y in zip(a,b))/48
+    if shader and cover:
+        # MakeUp 9.6b at this specific time and angle, not a pack-independent bound.
+        expect(mean < 16, 'Lit material diverges from the reference projectile')
+    print(f'Projected mouth centers, mean absolute channel difference {mean:.2f}')
     if not shader:
         dense = errors(*centers('Native', (-.4, -.2, 0, .2, .4)))
         expect(max(dense) <= 2 and max(before, after) <= 2, 'Stock mouth brightness or placement')
         print(f'Native mouth interiors, {len(dense)} sample pairs, peak {max(dense)}')
     print(f'Native pair, cleared sites {cleared}/16, maximum channel difference {max(delta)}, '
           f'repeat peak {before}, left after cleanup {after}')
+
+
+def cover_frames(frames, prefix):
+    from PIL import Image
+    def centers(stage):
+        with Image.open(frames / ('Cover'+prefix[2:]+stage+'.png')) as im:
+            w,h = im.size
+            step = h/(tan(radians(23))*27)
+            return [im.getpixel((int(w/2+(x-3.5)*step),int(h/2+(y+2.5)*step)))[:3]
+                    for y in range(2) for x in range(8)]
+    free,wall,gap,back = [centers(stage) for stage in ('Free','Closed','Slit','Clear')]
+    # Compare with this view's measured wall and projectile colors. Hard-coded
+    # thresholds on red fail under different light or color-mapping settings.
+    visible = []
+    for i,(a,b,c,d) in enumerate(zip(free,wall,gap,back)):
+        span = dist(b,d)
+        expect(span > 15 and dist(a,d) < .45*span, 'Ambiguous or unrestored mouth sample '+str(i))
+        if dist(c,d) < dist(c,b):
+            visible.append(i)
+    expect(visible == [3,4,11,12], 'Wrong aperture in mouth '+str(visible))
+    print('Mouth sites without wall, closed, center slit, cleared: 16, 0, 4, 16')
 
 
 def samples(frames, prefix, shader, paired=False):
@@ -183,16 +236,20 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('log', type=Path)
     parser.add_argument('--paired', action='store_true', help='verify the paired rehearsal with three cameras offset to see past the target')
+    parser.add_argument('--cover', action='store_true', help='verify all four occlusion poses including a three-block opening')
     parser.add_argument('--makeup', action='store_true')
     parser.add_argument('--frames', type=Path, help='raw screenshots from the same run')
     parser.add_argument('--negatives', action='store_true')
     args = parser.parse_args()
     log = args.log.read_text(encoding='utf-8')
-    tag = log_check(log, args.makeup, args.paired)
+    paired = args.paired or args.cover
+    tag = log_check(log, args.makeup, paired, args.cover)
     print(tag, 'native UV 64/64 before, during and after reload, 12 measured camera poses, 1 rehearsal')
     if args.negatives:
-        print(controls(log, args.makeup, args.paired), 'negative controls rejected')
+        print(controls(log, args.makeup, paired, args.cover), 'negative controls rejected')
     if args.frames:
-        if args.paired:
-            compare_pair(args.frames, tag, args.makeup)
-        samples(args.frames, tag, args.makeup, args.paired)
+        if paired:
+            compare_pair(args.frames, tag, args.makeup, args.cover)
+        if args.cover:
+            cover_frames(args.frames, tag)
+        samples(args.frames, tag, args.makeup, paired)

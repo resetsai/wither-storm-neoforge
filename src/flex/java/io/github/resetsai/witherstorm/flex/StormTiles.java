@@ -187,27 +187,6 @@ final class StormTiles implements AutoCloseable {
     private static final net.minecraft.client.renderer.RenderType LAYER=
             net.minecraft.client.renderer.RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
 
-    private static final class State {
-        private final int block=RenderSystem.getShaderTexture(0),overlay=RenderSystem.getShaderTexture(1),
-                sky=RenderSystem.getShaderTexture(2);
-        private final net.minecraft.client.renderer.ShaderInstance shader=RenderSystem.getShader();
-        void restore() {
-            RenderSystem.setShaderTexture(0,block);
-            RenderSystem.setShaderTexture(1,overlay);
-            RenderSystem.setShaderTexture(2,sky);
-            RenderSystem.setShader(()->shader);
-        }
-    }
-
-    // Vanilla's LEQUAL shard disables depth testing in its clear action.
-    // Restore the body pass state before either another batch or a later mesh.
-    private static void opaque() {
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(true);
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
-    }
-
     private boolean slope;
     private float oldFactor,oldUnits;
     private void beginTint() {
@@ -265,23 +244,8 @@ final class StormTiles implements AutoCloseable {
         var data=out.buildOrThrow();
         out=null;
         bytes+=data.vertexBuffer().remaining();
-        var state=new State();
-        try {
-            LAYER.setupRenderState();
-            RenderSystem.enableCull();
-            stream.bind();
-            stream.upload(data);
-            stream.drawWithShader(IDENTITY,projection,RenderSystem.getShader());
-            draws++;
-        } finally {
-            try {
-                LAYER.clearRenderState();
-            } finally {
-                VertexBuffer.unbind();
-                state.restore();
-                opaque();
-            }
-        }
+        StormMaterialPass.draw(LAYER,stream,data,projection);
+        draws++;
         drawBasic(tint,tintStream,true);
         tint=null;
     }

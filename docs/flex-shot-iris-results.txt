@@ -1,0 +1,80 @@
+[05:15:27] [Render thread/INFO] [Iris/]: Using shaderpack: MakeUp-UltraFast-9.6b.zip
+[05:15:50] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] ready at (119.5, 71.0, 175.5)
+[05:15:54] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 3 shotUv check
+[05:15:54] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: STORM_SHOT_UV head=WITHER_SKULL corners=64 quads=16 maxError=0.0
+[05:15:58] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=235 op=spawn 整模 LIVE · IDLE · 1/1 · 原点 80, 810, 160 · 触手拆取授权 0 条 · 未授权光束拆格 · 实收 0 格 · 环流 0 格 · 手持 0 格 · 放回 0 格 · 已吞入 0 格 · 普通材料 0 格，0 种状态 · 带数据 0 格 · 封存 0 页
+[05:15:58] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 9 fov 54
+[05:16:10] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 17 shotUv ready
+[05:16:14] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Marked 18 chunks in Overworld from [6, 71] to [8, 76] to be force loaded]
+[05:16:18] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Marked 36 chunks in Overworld from [6, 77] to [9, 85] to be force loaded]
+[05:16:21] [Server thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: STORM_SHOT_READY chunks=54 t=600
+[05:16:22] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] VOL_B_READY
+[05:16:23] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 23 fov 69
+[05:16:25] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Changed the block at 141, 286, 1303]
+[05:16:27] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 29 /tick freeze
+[05:16:28] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=735 op=rehearse 排练，不破坏地形 · 1 号头瞄准 122, 270, 1340
+[05:16:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Summoned new Wither Skull]
+[05:16:29] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 35 /tick step 6
+[05:16:31] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 37 shotUv witness
+[05:16:31] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: SHOT_WITNESS pos=(130.76775, 274.224, 1305.788) camera=(130.424, 274.47400011920934, 1312.038) rot=0.0,0.0 age=6 compiled=true distanceOK=true dangerous=false
+[05:16:31] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: SHOT_WITNESS_TOTAL n=1 player=(130.424, 272.8539999952317, 1312.038)
+[05:16:31] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Teleported Wither Skull to 130.767750, 274.224000, 1305.788000]
+[05:16:31] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 40 /tick step 71
+[05:16:35] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=447103f3-bcfa-4173-85e2-cd2b117e0915 h=1 target=122, 270, 1340 live=false age=72 result=已模拟发射 · 1 号头
+[05:16:35] [Render thread/DEBUG] [io.gi.re.wi.fl.StormShotView/]: STORM_SHOT_LAYER material=entity_translucent depth=64
+[05:16:40] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 43 shotUv witness
+[05:16:40] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: SHOT_WITNESS pos=(130.76775, 274.224, 1305.788) camera=(130.424, 274.47400011920934, 1312.038) rot=-180.0,0.0 age=77 compiled=true distanceOK=true dangerous=false
+[05:16:40] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: SHOT_WITNESS_TOTAL n=1 player=(130.424, 272.8539999952317, 1312.038)
+[05:16:40] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 44 /tick step 2
+[05:16:41] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 46 fov 46
+[05:16:44] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW PairKBefore fps=4 pos=(130.424, 274.47399988079076, 1307.038) yaw=180.0 pitch=-0.0
+[05:16:44] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 50 shotUv witness
+[05:16:44] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: SHOT_WITNESS pos=(130.76775, 274.224, 1305.788) camera=(130.424, 274.47399988079076, 1307.038) rot=-180.0,0.0 age=79 compiled=true distanceOK=true dangerous=false
+[05:16:44] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: SHOT_WITNESS_TOTAL n=1 player=(130.424, 272.8539999952317, 1312.038)
+[05:16:45] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] UV_NATIVE_READY
+[05:16:46] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW PairKNative fps=3 pos=(130.424, 274.47399988079076, 1307.038) yaw=180.0 pitch=-0.0
+[05:16:47] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 56 shotUv witness
+[05:16:47] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: SHOT_WITNESS pos=(130.76775, 274.224, 1305.788) camera=(130.424, 274.47399988079076, 1307.038) rot=-180.0,0.0 age=79 compiled=true distanceOK=true dangerous=false
+[05:16:47] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: SHOT_WITNESS_TOTAL n=1 player=(130.424, 272.8539999952317, 1312.038)
+[05:16:47] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Killed Wither Skull]
+[05:16:47] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] UV_NATIVE_GONE
+[05:16:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 61 shotUv witness
+[05:16:48] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: SHOT_WITNESS_TOTAL n=0 player=(130.424, 272.8539999952317, 1312.038)
+[05:16:48] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW PairKEmpty fps=4 pos=(130.424, 274.47399988079076, 1307.038) yaw=180.0 pitch=-0.0
+[05:16:49] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Successfully filled 1 block(s)]
+[05:16:49] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 66 fov 46
+[05:16:51] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKStockNear fps=4 pos=(119.424, 274.47399988079076, 1302.038) yaw=180.0 pitch=-0.0
+[05:16:52] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW CoverKFree fps=4 pos=(119.424, 274.47399988079076, 1302.038) yaw=180.0 pitch=-0.0
+[05:16:52] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Successfully filled 165 block(s)]
+[05:16:54] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW CoverKClosed fps=3 pos=(119.424, 274.47399988079076, 1302.038) yaw=180.0 pitch=-0.0
+[05:16:55] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Successfully filled 45 block(s)]
+[05:16:57] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW CoverKSlit fps=3 pos=(119.424, 274.47399988079076, 1302.038) yaw=180.0 pitch=-0.0
+[05:16:58] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Successfully filled 120 block(s)]
+[05:17:00] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW CoverKClear fps=4 pos=(119.424, 274.47399988079076, 1302.038) yaw=180.0 pitch=-0.0
+[05:17:02] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKStockMid fps=4 pos=(81.424, 274.47399988079076, 1427.038) yaw=180.0 pitch=-0.0
+[05:17:04] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKStockFar fps=4 pos=(11.174000000000007, 274.47399988079076, 1708.038) yaw=180.0 pitch=-0.0
+[05:17:06] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKStockTiny fps=4 pos=(-126.076, 274.47399988079076, 2257.038) yaw=180.0 pitch=-0.0
+[05:17:06] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 94 shotUv on
+[05:17:10] [Render thread/DEBUG] [io.gi.re.wi.fl.StormShotView/]: STORM_SHOT_LAYER material=entity_translucent depth=64
+[05:17:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: STORM_SHOT_UV head=WITHER_SKULL corners=64 quads=16 maxError=0.0
+[05:17:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: STORM_SHOT_PACK fixture=true
+[05:17:14] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKCheckNear fps=4 pos=(119.424, 274.47399988079076, 1302.038) yaw=180.0 pitch=-0.0
+[05:17:16] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKCheckMid fps=4 pos=(81.424, 274.47399988079076, 1427.038) yaw=180.0 pitch=-0.0
+[05:17:18] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKCheckFar fps=4 pos=(11.174000000000007, 274.47399988079076, 1708.038) yaw=180.0 pitch=-0.0
+[05:17:20] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKCheckTiny fps=4 pos=(-126.076, 274.47399988079076, 2257.038) yaw=180.0 pitch=-0.0
+[05:17:20] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 112 shotUv off
+[05:17:22] [Render thread/DEBUG] [io.gi.re.wi.fl.StormShotView/]: STORM_SHOT_LAYER material=entity_translucent depth=64
+[05:17:22] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: STORM_SHOT_UV head=WITHER_SKULL corners=64 quads=16 maxError=0.0
+[05:17:22] [Render thread/INFO] [io.gi.re.wi.fl.PerfShotUv/]: STORM_SHOT_PACK fixture=false
+[05:17:27] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKBackNear fps=3 pos=(119.424, 274.47399988079076, 1302.038) yaw=180.0 pitch=-0.0
+[05:17:28] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKBackMid fps=5 pos=(81.424, 274.47399988079076, 1427.038) yaw=180.0 pitch=-0.0
+[05:17:30] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKBackFar fps=5 pos=(11.174000000000007, 274.47399988079076, 1708.038) yaw=180.0 pitch=-0.0
+[05:17:32] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW UvKBackTiny fps=4 pos=(-126.076, 274.47399988079076, 2257.038) yaw=180.0 pitch=-0.0
+[05:17:32] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] 130 /tick unfreeze
+[05:17:33] [Server thread/INFO] [io.gi.re.wi.fl.StormShot/]: STORM_SHOT_HIT id=14e10507-88f8-4826-a372-2899097dbafa head=1 age=12 center=(122.1440468434444, 270.959866297256, 1332.0) impact=(122.1440468434444, 270.959866297256, 1340.0) target=122, 270, 1340 result=rehearsal
+[05:17:33] [Server thread/INFO] [io.gi.re.wi.fl.StormVolley/]: STORM_VOLLEY id=447103f3-bcfa-4173-85e2-cd2b117e0915 h=1 target=122, 270, 1340 live=false age=84 result=接触停止，未爆破
+[05:17:35] [Server thread/INFO] [minecraft/MinecraftServer]: [Not Secure] [Dev] VOLLEY_REHEARSE_PRESERVED
+[05:17:35] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Unmarked 18 chunks in Overworld from [6, 71] to [8, 76] for force loading]
+[05:17:35] [Server thread/INFO] [minecraft/MinecraftServer]: [Dev: Unmarked 36 chunks in Overworld from [6, 77] to [9, 85] for force loading]
+[05:17:35] [Server thread/INFO] [io.gi.re.wi.fl.StormStage/]: STORM_STAGE t=871 op=stop 整模 STOP · IDLE · 1/1 · 原点 80, 810, 160 · 触手拆取授权 0 条 · 未授权光束拆格 · 实收 0 格 · 环流 0 格 · 手持 0 格 · 放回 0 格 · 已吞入 0 格 · 普通材料 0 格，0 种状态 · 带数据 0 格 · 封存 0 页
+BUILD SUCCESSFUL in 2m 23s
