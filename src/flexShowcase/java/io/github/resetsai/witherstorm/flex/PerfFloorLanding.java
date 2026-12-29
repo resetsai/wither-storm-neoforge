@@ -47,6 +47,13 @@ public final class PerfFloorLanding {
                 .then(Commands.literal("focus").executes(ctx->visit(ctx.getSource(),5,4.1)))
                 .then(Commands.literal("visitTouch").executes(ctx->{
                     var src=ctx.getSource();
+                    if (Boolean.getBoolean("witherstorm.chaseCamera")) {
+                        var mc=net.minecraft.client.Minecraft.getInstance();
+                        mc.execute(()->{
+                            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                            LogUtils.getLogger().info("FOOT_CAMERA actual={}",mc.options.getCameraType());
+                        });
+                    }
                     int result=visit(src);
                     // Asking on the same clock avoids selecting a face that has
                     // overtaken the camera. No alternate lease admission path.
@@ -173,8 +180,8 @@ public final class PerfFloorLanding {
             // Local clocks can repeat or skip when a burst is delivered.
             // "request" is the nominal pose, not proof of a confirmed foot.
             var recent=StormSupport.current(level);
-            LogUtils.getLogger().info("FOOT_CLOCK local={} request={} latest={} ground={}",
-                    level.getGameTime(),s==null?-1:s.tick(),recent==null?-1:recent.tick(),e.onGround());
+            LogUtils.getLogger().info("FOOT_CLOCK local={} request={} latest={} ground={} ms={}",
+                    level.getGameTime(),s==null?-1:s.tick(),recent==null?-1:recent.tick(),e.onGround(),System.currentTimeMillis());
         }
         String label=!acting?"item":level.isClientSide?"client":"server";
         LogUtils.getLogger().info("FOOT actor={} age={} pose={} pos={} ground={} speedY={} mark={} count={} face={}",
