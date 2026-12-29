@@ -1,0 +1,93 @@
+origin 80 810 160
+hud off
+shotUv check
+/time set 6500
+cam 0 -532 0 0 -532 1
+wait 60
+/flex storm spawn 80 810 160 @s 1
+lens 190 -560 1910 0 -430 670
+fov 54
+wait 90
+cam 70 -536 1107 42 -540 1180
+wait 55
+cam 70 -536 1107 42 -540 1180
+wait 68
+/forceload add 96 1136 143 1231
+/forceload add 96 1232 159 1375
+shotUv ready
+wait 20
+/fill 115 263 1340 129 277 1341 minecraft:oak_planks keep
+/fill 121 268 1340 123 272 1340 minecraft:stone replace minecraft:oak_planks
+/execute if block 122 270 1340 minecraft:stone run say VOL_B_READY
+lens 137 -531 1167 42 -536 1108
+fov 69
+wait 20
+/tick freeze
+wait 8
+/flex storm rehearse 1 122 270 1340
+wait 10
+/tick step 77
+wait 156
+/tick step 2
+wait 30
+fov 46
+lens 39.424 -535.526 1142.038 39.424 -535.526 1107.038
+wait 20
+shot UvAStockNear
+wait 6
+lens 39.424 -535.526 1267.038 39.424 -535.526 1107.038
+wait 20
+shot UvAStockMid
+wait 6
+lens 39.424 -535.526 1548.038 39.424 -535.526 1107.038
+wait 20
+shot UvAStockFar
+wait 6
+lens 39.424 -535.526 2097.038 39.424 -535.526 1107.038
+wait 20
+shot UvAStockTiny
+wait 6
+shotUv on
+wait 65
+lens 39.424 -535.526 1142.038 39.424 -535.526 1107.038
+wait 20
+shot UvACheckNear
+wait 6
+lens 39.424 -535.526 1267.038 39.424 -535.526 1107.038
+wait 20
+shot UvACheckMid
+wait 6
+lens 39.424 -535.526 1548.038 39.424 -535.526 1107.038
+wait 20
+shot UvACheckFar
+wait 6
+lens 39.424 -535.526 2097.038 39.424 -535.526 1107.038
+wait 20
+shot UvACheckTiny
+wait 6
+shotUv off
+wait 65
+lens 39.424 -535.526 1142.038 39.424 -535.526 1107.038
+wait 20
+shot UvABackNear
+wait 6
+lens 39.424 -535.526 1267.038 39.424 -535.526 1107.038
+wait 20
+shot UvABackMid
+wait 6
+lens 39.424 -535.526 1548.038 39.424 -535.526 1107.038
+wait 20
+shot UvABackFar
+wait 6
+lens 39.424 -535.526 2097.038 39.424 -535.526 1107.038
+wait 20
+shot UvABackTiny
+wait 6
+/tick unfreeze
+wait 40
+/execute if block 122 270 1340 minecraft:stone run say VOLLEY_REHEARSE_PRESERVED
+/forceload remove 96 1136 143 1231
+/forceload remove 96 1232 159 1375
+/flex storm stop
+wait 20
+quit

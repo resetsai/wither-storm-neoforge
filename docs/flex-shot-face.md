@@ -102,6 +102,34 @@ Minecraft 1.21.1、NeoForge 21.1.269、Sodium 0.8.15 和 Iris 1.8.14-beta.1。�
 
 服务端第 72 刻发射，第 84 刻结束。此时弹体飞行了 12 刻，弹心 Z=1332，前表面 Z=1340，接触记录为 `(122.144, 270.960, 1340.000)`。排练结束后目标仍为石头，脚本三块区域的 18、36 和 4 列临时区块票均已解除。这次仅验证呈现和排练停止，不据此推断实弹伤害或保护范围。
 
+## 按原版游戏模型复核口部
+
+只在开发客户端使用 [PerfShotUv](../src/flexShowcase/java/io/github/resetsai/witherstorm/flex/PerfShotUv.java)。它从游戏实际烘焙的 `ModelLayers.WITHER_SKULL` 取朝前四个顶点，用双线性插值算出嘴部对应的坐标，再和方弹的 16 个四边形逐顶点比对。只检查几何和取样坐标，不导出原版贴图。
+
+在同一发排练的第 79 刻，先拍原版资源，再临时换上程序生成的 128×128 测试色卡，最后还原。三次核对各 64 角点，UV 最大误差均为 0。辨色测试分开检验。原生材质走统一的中性亮度，光影包能改变最终颜色。
+
+| 距弹心 | 720p 下每个原版材质像素横跨的屏幕像素 | MakeUp 切换后明显变化的口部中心 | 还原后与原场次的最大通道差 |
+| --- | ---: | ---: | ---: |
+| 35 格 | 62.82 | 16/16 | 16 |
+| 160 格 | 11.16 | 16/16 | 2 |
+| 441 格 | 3.92 | 16/16 | 10 |
+| 990 格 | 1.73 | 15/16 | 29 |
+
+[开 MakeUp 的场次](flex-shot-uv-makeup-results.txt)采用 1280×720、46°、`STANDARD`，视距 3 区块。任一 RGB 通道变化至少 16/255 计为明显。远处可能混色。此检查不表示两个渲染器逐像素相同，也无法推断独显帧率。
+
+第一次开包时，靶墙在服务器已能写入，但靶区还不能处理实体，服务器拒绝排练。那一轮没有弹体，未用于对照。[专用回放](flex-shot-uv-replay.txt)改为等两片临时区域共 54 个区块全部能处理实体，超过两分钟停止。成功场次中原靶未损坏，两片临时加载均已撤销。
+
+在全新隔离客户端运行，预先备份任何已有的 `director.txt`。测试资源包只用于这次开发档，不能对已有同名包覆盖写入。
+
+```sh
+python3 -B tools/shot_uv_fixture.py
+cp docs/flex-shot-uv-replay.txt run/flex-showcase/director.txt
+./gradlew -Pflex -Pshowcase runClient >shot-uv.log 2>&1
+python3 -B tools/check_shot_uv.py shot-uv.log --frames run/flex-showcase/screenshots --negatives
+```
+
+实拍取样需要 Pillow，启用 MakeUp 9.6b 时在最后一行追加 `--makeup`。只复核已提交的服务器与镜头记录可运行 `python3 -B tools/check_shot_uv.py docs/flex-shot-uv-makeup-results.txt --negatives --makeup`。仓库中的日志未包含图像像素。
+
 ## 怎样复拍
 
 用一次性全新档，在 `-Pflex -Pshowcase` 开发运行配置中将[实拍脚本](flex-shot-face-replay.txt)复制为 `run/flex-showcase/director.txt`。脚本会改时间，放置侧墙和试靶，冻结并步进游戏，临时强制加载三块区域，停机后退出。不要在现有玩家存档里使用。查看日志中 `VOL_B_READY`、`STORM_VOLLEY`、`STORM_SHOT_HIT`、`VOLLEY_REHEARSE_PRESERVED` 以及临时区块释放消息，缺少关键记录时不把截图当成已命中。

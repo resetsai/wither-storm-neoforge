@@ -64,6 +64,8 @@ public final class ShowcaseDirector {
     }
     /** Optional diagnostic installed by the flexible-volume test profile. Run on the server thread. */
     public static volatile java.util.function.ObjIntConsumer<ServerPlayer> sampleContact;
+    public static java.util.function.Function<String,java.util.concurrent.CompletableFuture<Void>> sampleShot;
+    private static java.util.concurrent.CompletableFuture<Void> checkingShot;
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
@@ -137,6 +139,16 @@ public final class ShowcaseDirector {
         }
         // This gates the script on the local game clock. Confirm the actual
         // server tick separately for each landing, especially after a stall.
+        if (checkingShot!=null) {
+            if (!checkingShot.isDone()) return;
+            try { checkingShot.join(); }
+            catch (RuntimeException failure) {
+                LOG.error("[showcase] native projectile check failed",failure);
+                mc.stop();
+                return;
+            }
+            checkingShot=null;
+        }
         if (mc.level.getGameTime()<until) return;
         if (awaitingVolume > 0) {
             if (!volumeReady) {
@@ -365,6 +377,10 @@ public final class ShowcaseDirector {
                         java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
                     LOG.info("[showcase] STALL requested={} elapsed={} ms={}",
                             count,serverClock-begin,(System.nanoTime()-start)/1_000_000L);
+                }
+                case "shotUv" -> {
+                    if (sampleShot==null) throw new IllegalStateException("Needs the flex showcase");
+                    checkingShot=sampleShot.apply(args[1]);
                 }
                 case "shot" -> {
                     var camera=mc.gameRenderer.getMainCamera();

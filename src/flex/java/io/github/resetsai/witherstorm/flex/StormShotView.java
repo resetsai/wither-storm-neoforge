@@ -21,7 +21,7 @@ import org.lwjgl.opengl.GL11;
 final class StormShotView implements AutoCloseable,StormShotShape.Sink {
     // Resource location used by WitherSkullRenderer.getTextureLocation for an ordinary shot.
     // Always resolve via Minecraft, including the player's selected pack and reloads.
-    private static final ResourceLocation SHOT=ResourceLocation.withDefaultNamespace("textures/entity/wither/wither.png");
+    static final ResourceLocation SHOT=ResourceLocation.withDefaultNamespace("textures/entity/wither/wither.png");
     private static final StormShotTrack shots=new StormShotTrack();
     private static StormShotView active;
     private static boolean failed;

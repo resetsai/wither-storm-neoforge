@@ -73,6 +73,7 @@ jobs:
           python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-*.jar
           python3 -B tools/check_storm_light.py
           python3 -B tools/check_storm_aim.py
+          python3 -B tools/check_shot_uv.py docs/flex-shot-uv-makeup-results.txt --negatives --makeup
 
       - name: Run dedicated server tests
         if: github.event_name == 'workflow_dispatch' && inputs.game_tests
