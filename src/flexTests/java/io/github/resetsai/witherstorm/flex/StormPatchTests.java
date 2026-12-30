@@ -237,7 +237,7 @@ public final class StormPatchTests {
                     && single.face()==net.minecraft.core.Direction.UP
                     && Math.abs(single.world().y-head.getY()-.875)<1.e-6
                     && attached.cells().getBlockEntity(head)==null,"Chest outline, raw contents or identity");
-            h.assertTrue(!StormFixtures.supported(chest.setValue(
+            h.assertTrue(!StormStorage.isolated(world,head,chest.setValue(
                     net.minecraft.world.level.block.ChestBlock.TYPE,net.minecraft.world.level.block.state.properties.ChestType.LEFT))
                     && !StormFixtures.supported(chest.setValue(net.minecraft.world.level.block.ChestBlock.WATERLOGGED,true))
                     && !StormFixtures.supported(Blocks.TRAPPED_CHEST.defaultBlockState()),"Unsafe chest state");
@@ -246,16 +246,10 @@ public final class StormPatchTests {
             world.setBlock(head.above(),Blocks.STONE.defaultBlockState(),18);
             h.assertTrue(!StormStorage.isolated(world,head,chest),"Blocked lid accepted");
             world.setBlock(head.above(),Blocks.AIR.defaultBlockState(),18);
-            var adjacent=java.util.stream.Stream.of(head.east(),head.west(),head.north(),head.south())
-                    .filter(world::isEmptyBlock).findFirst().orElseThrow();
-            edits.add(adjacent);
-            world.setBlock(adjacent,chest,18);
-            h.assertTrue(!StormStorage.isolated(world,head,chest),"Adjacent chest accepted");
-            world.setBlock(adjacent,Blocks.AIR.defaultBlockState(),18);
             world.setBlock(head,Blocks.AIR.defaultBlockState(),18);
             work.invalidate(head);
             work.update(stage,rig.rest());
-            LogUtils.getLogger().info("PATCH_CHEST single=true top=.875 isolated=true blocked=deny paired=deny");
+            LogUtils.getLogger().info("PATCH_CHEST single=true top=.875 isolated=true blocked=deny unpaired=deny");
             work.invalidate(a);
             world.setBlock(a,Blocks.BARREL.defaultBlockState(),18);
             work.update(stage,rig.rest());

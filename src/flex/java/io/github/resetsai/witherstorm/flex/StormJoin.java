@@ -27,29 +27,33 @@ final class StormJoin {
         }
     }
 
+    static boolean overlapMatches(StormSupport a,StormSupport b) {
+        var left=a.cells().grid;
+        var right=b.cells().grid;
+        int x0=Math.max(left.x0(),right.x0()),y0=Math.max(left.y0(),right.y0()),z0=Math.max(left.z0(),right.z0());
+        int x1=Math.min(left.x1(),right.x1())-1,y1=Math.min(left.y1(),right.y1())-1,z1=Math.min(left.z1(),right.z1())-1;
+        if (x0>x1 || y0>y1 || z0>z1) return false;
+        boolean solid=false;
+        for (var p:BlockPos.betweenClosed(x0,y0,z0,x1,y1,z1)) {
+            if (a.realState(p)!=b.realState(p)) return false;
+            if (a.state(p)==0) continue;
+            int group=a.group(p);
+            if (group<0 || group!=b.group(p)) return false;
+            solid=true;
+        }
+        return solid;
+    }
+
     static boolean paired(StormSupport a,StormSupport b) {
         if (a==null || b==null || a.cells().site==null || b.cells().site==null
                 || a.cells().site.equals(b.cells().site)
                 || a.mode()!=StormPacket.Mode.LIVE || b.mode()!=StormPacket.Mode.LIVE
                 || !a.id().equals(b.id()) || a.epoch()!=b.epoch() || a.tick()!=b.tick()
-                || a.frame()==null || a.frame()!=b.frame() || !a.origin().equals(b.origin())
-                || !a.cells().parts.isEmpty() || !b.cells().parts.isEmpty()) return false;
+                || a.frame()==null || a.frame()!=b.frame() || !a.origin().equals(b.origin())) return false;
         var offset=a.cells().site.subtract(b.cells().site);
         if (Math.abs(offset.getX())>MAX_SHIFT || Math.abs(offset.getY())>MAX_SHIFT
                 || Math.abs(offset.getZ())>MAX_SHIFT) return false;
-        var left=a.cells().grid;
-        var right=b.cells().grid;
-        int owner=-1;
-        for (var p:BlockPos.betweenClosed(Math.max(left.x0(),right.x0()),Math.max(left.y0(),right.y0()),
-                Math.max(left.z0(),right.z0()),Math.min(left.x1(),right.x1())-1,
-                Math.min(left.y1(),right.y1())-1,Math.min(left.z1(),right.z1())-1)) {
-            if (a.realState(p)!=b.realState(p)) return false;
-            if (a.state(p)==0) continue;
-            int group=a.group(p);
-            if (group<0 || group!=b.group(p) || owner>=0 && owner!=group) return false;
-            owner=group;
-        }
-        return owner>=0;
+        return overlapMatches(a,b);
     }
 
     // Share the verified target chart only within this endpoint. The swept

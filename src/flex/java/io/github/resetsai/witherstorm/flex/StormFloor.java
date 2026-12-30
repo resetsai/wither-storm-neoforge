@@ -176,16 +176,55 @@ public final class StormFloor {
 
     /** Only one continuous chart can share corner indices. Never fill absent cells or use
      * approximations when a material spans a second deformation chart. */
-    static CellGrid material(StormSupport sample) {
-        int owner=-1;
-        for (var p:BlockPos.betweenClosed(sample.min(),sample.max())) {
+    private static int[] cornerMasks(StormSupport sample) {
+        var min=sample.min();
+        var max=sample.max();
+        int w=max.getX()-min.getX()+2;
+        int h=max.getY()-min.getY()+2;
+        int d=max.getZ()-min.getZ()+2;
+        int[] cornerMask=new int[w*h*d];
+        boolean solid=false;
+        for (var p:BlockPos.betweenClosed(min,max)) {
             if (sample.state(p)==0) continue;
             int group=sample.group(p);
-            if (group<0 || owner>=0 && owner!=group) return null;
-            owner=group;
+            if (group<0) return null;
+            solid=true;
+            int bx=p.getX()-min.getX(),by=p.getY()-min.getY(),bz=p.getZ()-min.getZ();
+            for (int mask=0;mask<8;mask++) {
+                int idx=((bz+(mask>>2))*h+(by+(mask>>1&1)))*w+(bx+(mask&1));
+                if (!io.github.resetsai.witherstorm.flex.motion.StormRig.joinedMask(cornerMask[idx],group))
+                    return null;
+                cornerMask[idx]|=1<<group;
+            }
         }
+        return solid?cornerMask:null;
+    }
+
+    static boolean joinedWindow(StormSupport sample) {
+        return cornerMasks(sample)!=null;
+    }
+
+    static CellGrid material(StormSupport sample) {
+        var cornerMask=cornerMasks(sample);
+        if (cornerMask==null) return null;
         var grid=CellGrid.of(sample.min(),sample.max(),sample::realState);
-        for (var cell:grid.occupied()) if (!cell.overhang().isEmpty()) return null;
+        var min=sample.min();
+        var max=sample.max();
+        int w=max.getX()-min.getX()+2;
+        int h=max.getY()-min.getY()+2;
+        for (var cell:grid.occupied()) {
+            if (cell.overhang().isEmpty()) continue;
+            int owner=sample.group(cell.pos());
+            if (owner<0) return null;
+            for (var over:cell.overhang()) {
+                if (!sample.includes(over)) return null;
+                int bx=over.getX()-min.getX(),by=over.getY()-min.getY(),bz=over.getZ()-min.getZ();
+                for (int mask=0;mask<8;mask++) {
+                    int idx=((bz+(mask>>2))*h+(by+(mask>>1&1)))*w+(bx+(mask&1));
+                    if ((cornerMask[idx]&~(1<<owner))!=0) return null;
+                }
+            }
+        }
         return grid;
     }
 
@@ -240,7 +279,7 @@ public final class StormFloor {
         return h;
     }
 
-    private static boolean physical(Entity e) {
+    static boolean physical(Entity e) {
         return !e.noPhysics && !e.isSpectator() && !e.isPassenger() && e.isAlive();
     }
 
@@ -578,7 +617,7 @@ public final class StormFloor {
 
     static BlockPos recentFoot(AABB box,StormSupport observed,History h) {
         if (h==null || !observed.sameStream(h.source) || observed.cells().site==null
-                || observed.mode()!=StormPacket.Mode.LIVE || !observed.cells().parts.isEmpty()) return null;
+                || observed.mode()!=StormPacket.Mode.LIVE) return null;
         var poses=h.recent.descendingIterator();
         long age=observed.tick()-h.source.tick();
         if (age<0) return null;

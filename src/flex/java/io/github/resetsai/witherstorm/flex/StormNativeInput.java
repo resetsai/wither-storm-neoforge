@@ -17,15 +17,21 @@ public final class StormNativeInput {
     public static void click(InputEvent.InteractionKeyMappingTriggered event) {
         var mc=Minecraft.getInstance();
         var p=mc.player;
-        if (!event.isUseItem() || event.getHand()!=InteractionHand.MAIN_HAND || p==null
+        if ((!event.isUseItem() && !event.isAttack()) || event.getHand()!=InteractionHand.MAIN_HAND || p==null
                 || !p.isCreative() || p.isSpectator() || mc.screen!=null || mc.level==null
                 || mc.getCameraEntity()!=p || p.isPassenger()) return;
-        int value=StormNativePress.held(p.getMainHandItem());
-        if (value<0) return;
         var s=StormSupport.current(mc.level);
         if (s==null || s.cells().site==null) return;
         var hit=StormNativeAim.pick(p,s);
-        if (hit==null || value==0 && !StormStorage.accepts(s.realState(hit.pos()))) return;
+        if (hit==null) return;
+        int value=StormNativePress.resolveHand(s,hit.pos(),p.getMainHandItem(),event.isAttack(),p.isSecondaryUseActive());
+        if (value==StormNativePress.IGNORE) return;
+        var target=s.realState(hit.pos());
+        if (event.isAttack()) {
+            if (!StormNativeAction.breakable(mc.level,hit.pos(),target,p,p.getMainHandItem())) return;
+        } else if (value==0 || value==StormNativePress.USE) {
+            if (!StormFixtures.supported(target)) return;
+        }
         event.setCanceled(true);
         event.setSwingHand(false);
         PacketDistributor.sendToServer(new StormNativePress(s.id(),s.epoch(),s.tick(),s.revision(),

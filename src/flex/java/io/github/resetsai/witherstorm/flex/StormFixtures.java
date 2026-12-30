@@ -10,11 +10,30 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.BarrierBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.EndGatewayBlock;
+import net.minecraft.world.level.block.EndPortalBlock;
+import net.minecraft.world.level.block.EndPortalFrameBlock;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.GameMasterBlock;
+import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.level.block.NetherPortalBlock;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.SpawnerBlock;
+import net.minecraft.world.level.block.TrappedChestBlock;
+import net.minecraft.world.level.block.TrialSpawnerBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.piston.MovingPistonBlock;
+import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.FluidState;
 
 /** Native additions in verified authored air. Their actual shape is never replaced with a cube. */
@@ -44,9 +63,30 @@ final class StormFixtures implements BlockGetter {
         static final BlockState[] STATES=StormGenerator.states(StormAssets.load().join().design().volume());
     }
 
+    /** Explicit blacklist for blocks that break cross-dimension, lattice, or operator-safety invariants. */
+    static boolean blacklisted(Block block) {
+        return block instanceof GameMasterBlock
+                || block instanceof BarrierBlock || block instanceof LightBlock
+                || block instanceof EndPortalBlock || block instanceof EndPortalFrameBlock
+                || block instanceof NetherPortalBlock || block instanceof EndGatewayBlock
+                || block instanceof SpawnerBlock || block instanceof TrialSpawnerBlock
+                || block instanceof BedBlock || block instanceof RespawnAnchorBlock
+                || block instanceof FallingBlock
+                || block instanceof TrappedChestBlock
+                || block instanceof MovingPistonBlock || block instanceof PistonHeadBlock;
+    }
+
+    static boolean allowedBlock(Block block) {
+        var state=block.defaultBlockState();
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED))
+            state=state.setValue(BlockStateProperties.WATERLOGGED,false);
+        return !blacklisted(block) && supported(state);
+    }
+
     static boolean supported(BlockState state) {
-        return !state.isAir() && (!state.hasBlockEntity() || StormStorage.accepts(state)) && state.getFluidState().isEmpty()
-                && (state.getRenderShape()==RenderShape.MODEL || state.is(Blocks.CHEST))
+        return !state.isAir() && !blacklisted(state.getBlock())
+                && state.getFluidState().isEmpty()
+                && (state.getRenderShape()==RenderShape.MODEL || state.getBlock() instanceof EntityBlock)
                 && Block.stateById(Block.getId(state))==state;
     }
 
@@ -95,7 +135,7 @@ final class StormFixtures implements BlockGetter {
             if (!seen.add(start)) continue;
             component.clear();
             component.add(start);
-            int owner=-1;
+            int owner=-1, seenMask=0;
             for (int i=0;i<component.size();i++) for (var d:DIRECTIONS) {
                 var p=component.get(i).relative(d);
                 if (additions.containsKey(p)) {
@@ -106,12 +146,25 @@ final class StormFixtures implements BlockGetter {
                 if (!h.contains(x,y,z)) return null;
                 int next=base.groupAt(x,y,z);
                 if (next>=0) {
-                    if (owner>=0 && next!=owner) return null;
-                    owner=next;
+                    if (!StormRig.joinedMask(seenMask,next)) return null;
+                    seenMask|=1<<next;
+                    owner=owner<0?next:StormRig.common(owner,next);
                 }
             }
             if (owner<0) return null;
             for (var p:component) result.put(p,new Part(additions.get(p),owner));
+        }
+        for (var entry:result.entrySet()) {
+            var st=entry.getValue().state;
+            if (!st.is(Blocks.CHEST)) continue;
+            var type=st.getValue(ChestBlock.TYPE);
+            if (type==ChestType.SINGLE) continue;
+            var matePos=entry.getKey().relative(ChestBlock.getConnectedDirection(st));
+            var mate=result.get(matePos);
+            if (mate==null || !mate.state.is(Blocks.CHEST)
+                    || mate.state.getValue(ChestBlock.TYPE)!=type.getOpposite()
+                    || mate.state.getValue(ChestBlock.FACING)!=st.getValue(ChestBlock.FACING)
+                    || mate.owner!=entry.getValue().owner) return null;
         }
         return new StormFixtures(base,result);
     }

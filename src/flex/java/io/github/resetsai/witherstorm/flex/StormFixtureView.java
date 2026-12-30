@@ -18,6 +18,7 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
@@ -26,6 +27,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -36,6 +41,7 @@ import org.joml.Vector3f;
 final class StormFixtureView {
     private static StormFixtures previous;
     private static List<Cell> mesh=List.of();
+    private static List<AnimatedCell> animated=List.of();
     private static final int MAX_FACES=16_384;
     private static final Direction[] DIRECTIONS=Direction.values();
     private static ByteBufferBuilder scratch;
@@ -46,10 +52,13 @@ final class StormFixtureView {
     private record Vertex(float x,float y,float z,float u,float v) {}
     private record Face(Vertex[] v,int tint,int light) {}
     private record Cell(BlockPos pos,StormRig.Skin[] skins,List<Face> faces,boolean chest,boolean solid) {}
+    private record AnimatedCell(BlockPos pos,StormRig.Skin[] skins,BlockEntity entity,int light) {}
+    private record Batch(List<Cell> mesh,List<AnimatedCell> animated) {}
 
     static void clear() {
         previous=null;
         mesh=List.of();
+        animated=List.of();
         if (scratch!=null) scratch.close();
         if (shadow!=null) shadow.close();
         scratch=null;
@@ -59,11 +68,22 @@ final class StormFixtureView {
 
     // The active resource pack owns both model and sprite. The current native
     // support stream carries no opener count, so bake only the closed pose.
-    private static void chest(Minecraft mc,Direction facing,int light,List<Face> out,int remaining) {
-        var model=mc.getEntityModels().bakeLayer(ModelLayers.CHEST);
+    private static void chest(Minecraft mc,BlockState state,int light,List<Face> out,int remaining) {
+        var type=state.getValue(ChestBlock.TYPE);
+        var layer=switch (type) {
+            case LEFT -> ModelLayers.DOUBLE_CHEST_LEFT;
+            case RIGHT -> ModelLayers.DOUBLE_CHEST_RIGHT;
+            case SINGLE -> ModelLayers.CHEST;
+        };
+        var material=switch (type) {
+            case LEFT -> Sheets.CHEST_LOCATION_LEFT;
+            case RIGHT -> Sheets.CHEST_LOCATION_RIGHT;
+            case SINGLE -> Sheets.CHEST_LOCATION;
+        };
+        var model=mc.getEntityModels().bakeLayer(layer);
         var pose=new PoseStack();
         pose.translate(.5,.5,.5);
-        pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        pose.mulPose(Axis.YP.rotationDegrees(-state.getValue(ChestBlock.FACING).toYRot()));
         pose.translate(-.5,-.5,-.5);
         var sink=new VertexConsumer() {
             private final Vertex[] quad=new Vertex[4];
@@ -87,23 +107,40 @@ final class StormFixtureView {
             @Override public VertexConsumer setUv2(int u,int v) { return this; }
             @Override public VertexConsumer setNormal(float nx,float ny,float nz) { return this; }
         };
-        model.render(pose,Sheets.CHEST_LOCATION.sprite().wrap(sink),light,OverlayTexture.NO_OVERLAY);
+        model.render(pose,material.sprite().wrap(sink),light,OverlayTexture.NO_OVERLAY);
         if (sink.n!=0 || out.isEmpty()) throw new IllegalArgumentException("Invalid chest model");
     }
 
-    private static List<Cell> bake(Minecraft mc,StormFixtures grid,StormRig rig) {
+    private static StormRig.Skin[] cellSkins(StormFixtures grid,StormRig rig,BlockPos p,int owner) {
+        var skins=new StormRig.Skin[8];
+        for (int i=0;i<8;i++) skins[i]=grid.corner(rig,owner,p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2));
+        return skins;
+    }
+
+    private static Batch bake(Minecraft mc,StormFixtures grid,StormRig rig) {
         var result=new ArrayList<Cell>();
+        var animatedOut=new ArrayList<AnimatedCell>();
         var random=RandomSource.create(0);
         int count=0;
         for (var entry:grid.parts.entrySet()) {
             var p=entry.getKey();
             var state=entry.getValue().state();
-            var model=mc.getBlockRenderer().getBlockModel(state);
-            var faces=new ArrayList<Face>();
             int light=LightTexture.pack(state.getLightEmission(grid,p),15);
             boolean box=state.is(Blocks.CHEST);
+            if (!box && state.getRenderShape()!=RenderShape.MODEL) {
+                if (state.getBlock() instanceof EntityBlock eb) {
+                    var dummy=eb.newBlockEntity(p,state);
+                    if (dummy!=null) {
+                        if (mc.level!=null) dummy.setLevel(mc.level);
+                        animatedOut.add(new AnimatedCell(p,cellSkins(grid,rig,p,entry.getValue().owner()),dummy,light));
+                    }
+                }
+                continue;
+            }
+            var model=mc.getBlockRenderer().getBlockModel(state);
+            var faces=new ArrayList<Face>();
             if (box) {
-                chest(mc,state.getValue(ChestBlock.FACING),light,faces,MAX_FACES-count);
+                chest(mc,state,light,faces,MAX_FACES-count);
                 count+=faces.size();
             } else for (int j=0;j<=6;j++) {
                 var dir=j==6?null:DIRECTIONS[j];
@@ -125,9 +162,7 @@ final class StormFixtureView {
                 }
             }
             if (faces.isEmpty()) continue;
-            var skins=new StormRig.Skin[8];
-            for (int i=0;i<8;i++) skins[i]=grid.corner(rig,entry.getValue().owner(),
-                    p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2));
+            var skins=cellSkins(grid,rig,p,entry.getValue().owner());
             // Only unambiguous opaque surfaces can cast via POSITION_COLOR.
             // Sampling a cutout as opaque would cover its holes in the map.
             boolean solid=false;
@@ -143,7 +178,7 @@ final class StormFixtureView {
             result.add(new Cell(p,skins,faces,box,solid));
         }
         LogUtils.getLogger().info("STORM_FIXTURES cells={} faces={}",grid.parts.size(),count);
-        return List.copyOf(result);
+        return new Batch(List.copyOf(result),List.copyOf(animatedOut));
     }
 
     private static boolean ready(Minecraft mc,StormPacket stage,StormFrame frame) {
@@ -158,13 +193,16 @@ final class StormFixtureView {
             previous=scene;
             checkingSun=active;
             try {
-                mesh=bake(mc,previous,frame.rig());
+                var batch=bake(mc,previous,frame.rig());
+                mesh=batch.mesh();
+                animated=batch.animated();
             } catch (RuntimeException badModel) {
                 mesh=List.of();
+                animated=List.of();
                 LogUtils.getLogger().warn("Skipping unsupported local model batch",badModel);
             }
         }
-        return !mesh.isEmpty();
+        return !mesh.isEmpty() || !animated.isEmpty();
     }
 
     static void render(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
@@ -174,9 +212,38 @@ final class StormFixtureView {
             if (local) StormTileLight.ACTIVE.begin(mc.level,event.getCamera().getPosition(),event.getPoseStack().last().pose());
             draw(mc,event,stage,frame,false);
             draw(mc,event,stage,frame,true);
+            drawAnimated(mc,event,stage,frame);
         } finally {
             if (local) StormTileLight.ACTIVE.end();
         }
+    }
+
+    private static void drawAnimated(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
+        if (animated.isEmpty()) return;
+        var dispatcher=mc.getBlockEntityRenderDispatcher();
+        var buffers=mc.renderBuffers().bufferSource();
+        float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        var origin=Vec3.atLowerCornerOf(stage.origin()).subtract(event.getCamera().getPosition());
+        var poseStack=event.getPoseStack();
+        var vertices=new Vector3d[8];
+        for (var cell:animated) {
+            @SuppressWarnings("unchecked")
+            var renderer=(BlockEntityRenderer<BlockEntity>)dispatcher.getRenderer(cell.entity);
+            if (renderer==null) continue;
+            project(cell.pos,cell.skins,vertices,frame,origin);
+            var affine=StormChart.affineBasis(vertices);
+            if (affine==null) continue;
+            poseStack.pushPose();
+            try {
+                poseStack.mulPose(affine);
+                renderer.render(cell.entity,partial,poseStack,buffers,cell.light,OverlayTexture.NO_OVERLAY);
+            } catch (RuntimeException badBer) {
+                LogUtils.getLogger().debug("Skipping unsupported local BER {}",cell.entity.getType(),badBer);
+            } finally {
+                poseStack.popPose();
+            }
+        }
+        buffers.endBatch();
     }
 
     private static void draw(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame,boolean chest) {
@@ -215,8 +282,11 @@ final class StormFixtureView {
     }
 
     private static void project(Cell cell,Vector3d[] vertices,StormFrame frame,Vec3 origin) {
-        var p=cell.pos;
-        for (int i=0;i<8;i++) vertices[i]=frame.project(cell.skins[i],new Vector3d(
+        project(cell.pos,cell.skins,vertices,frame,origin);
+    }
+
+    private static void project(BlockPos p,StormRig.Skin[] skins,Vector3d[] vertices,StormFrame frame,Vec3 origin) {
+        for (int i=0;i<8;i++) vertices[i]=frame.project(skins[i],new Vector3d(
                 p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2))).add(origin.x,origin.y,origin.z);
     }
 

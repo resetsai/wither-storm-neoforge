@@ -4,6 +4,8 @@ import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3d;
 
 /** Indexed by authored block coordinates. No LOD vertices, scale approximations or entity dimensions here. */
 final class StormChart extends ContactGrid.Chart {
@@ -40,14 +42,10 @@ final class StormChart extends ContactGrid.Chart {
             var rig=source.frame().rig();
             for (var cell:material.occupied()) {
                 var p=cell.pos();
-                int base=index(p.getX(),p.getY(),p.getZ());
                 int owner=source.group(p);
                 if (owner<0) throw new IllegalArgumentException("Invalid body corner");
-                for (int mask=0;mask<8;mask++) {
-                    int i=base+stride(mask);
-                    if (weights[i]==null) weights[i]=source.cells().corner(rig,owner,
-                            p.getX()+(mask&1),p.getY()+(mask>>1&1),p.getZ()+(mask>>2));
-                }
+                pinCell(source,rig,weights,p,owner);
+                for (var over:cell.overhang()) pinCell(source,rig,weights,over,owner);
             }
             pins=new Pins(source.cells(),material,rig,weights);
         }
@@ -65,6 +63,31 @@ final class StormChart extends ContactGrid.Chart {
                     var v=frame.project(weight,point.set(x,y,z));
                     corners[i]=new Vec3(v.x+origin.getX(),v.y+origin.getY(),v.z+origin.getZ());
                 }
+    }
+
+    private void pinCell(StormSupport source,StormRig rig,StormRig.Skin[] weights,BlockPos p,int owner) {
+        int base=index(p.getX(),p.getY(),p.getZ());
+        for (int mask=0;mask<8;mask++) {
+            int i=base+stride(mask);
+            if (weights[i]==null) weights[i]=source.cells().corner(rig,owner,
+                    p.getX()+(mask&1),p.getY()+(mask>>1&1),p.getZ()+(mask>>2));
+        }
+    }
+
+    /** Builds the local 0..1 cell-to-camera affine matrix from its eight deformed corners.
+     * Returns null if the deformed frame is degenerate or inverted. */
+    static Matrix4f affineBasis(Vector3d[] v) {
+        if (v==null || v.length<8) return null;
+        var o=v[0];
+        float exx=(float)(v[1].x-o.x), exy=(float)(v[1].y-o.y), exz=(float)(v[1].z-o.z);
+        float eyx=(float)(v[2].x-o.x), eyy=(float)(v[2].y-o.y), eyz=(float)(v[2].z-o.z);
+        float ezx=(float)(v[4].x-o.x), ezy=(float)(v[4].y-o.y), ezz=(float)(v[4].z-o.z);
+        var m=new Matrix4f(
+                exx, exy, exz, 0f,
+                eyx, eyy, eyz, 0f,
+                ezx, ezy, ezz, 0f,
+                (float)o.x, (float)o.y, (float)o.z, 1f);
+        return m.determinant()>1e-6f ? m : null;
     }
 
     boolean sharesPins(StormChart m) { return pins!=null && pins==m.pins; }
@@ -87,18 +110,23 @@ final class StormChart extends ContactGrid.Chart {
     // certifies the entire interpolation, not merely its two instants.
     boolean positive(CellGrid material,StormChart next) {
         for (var cell:material.occupied()) {
-            var p=cell.pos();
-            int base=index(p.getX(),p.getY(),p.getZ());
-            for (int i=0;i<ORDERS.length;i++) {
-                int[] o=ORDERS[i];
-                int x=base+stride(o[0]),y=base+stride(o[0]|o[1]),z=base+stride(7);
-                int sign=i==0 || i==3 || i==4 ? 1 : -1;
-                for (int m=0;m<(next==this?1:8);m++) {
-                    var a=(m&1)==0?corners:next.corners;
-                    var b=(m&2)==0?corners:next.corners;
-                    var c=(m&4)==0?corners:next.corners;
-                    if (!(sign*det(a[base],a[x],b[x],b[y],c[y],c[z])>EPS)) return false;
-                }
+            if (!positiveCell(cell.pos(),next)) return false;
+            for (var over:cell.overhang()) if (!positiveCell(over,next)) return false;
+        }
+        return true;
+    }
+
+    private boolean positiveCell(BlockPos p,StormChart next) {
+        int base=index(p.getX(),p.getY(),p.getZ());
+        for (int i=0;i<ORDERS.length;i++) {
+            int[] o=ORDERS[i];
+            int x=base+stride(o[0]),y=base+stride(o[0]|o[1]),z=base+stride(7);
+            int sign=i==0 || i==3 || i==4 ? 1 : -1;
+            for (int m=0;m<(next==this?1:8);m++) {
+                var a=(m&1)==0?corners:next.corners;
+                var b=(m&2)==0?corners:next.corners;
+                var c=(m&4)==0?corners:next.corners;
+                if (!(sign*det(a[base],a[x],b[x],b[y],c[y],c[z])>EPS)) return false;
             }
         }
         return true;

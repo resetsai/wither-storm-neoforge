@@ -302,7 +302,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         // Four newer poses would expire a walk on the unchanged sole.
         // First verify the actual footprint's own time, then every leg.
         if (old!=null && wanted==old && newest!=null && old.mode==StormPacket.Mode.LIVE
-                && old.cells.site!=null && old.cells.parts.isEmpty() && (heldAt==local || heldAt==local-1)
+                && old.cells.site!=null && (heldAt==local || heldAt==local-1)
                 && old.tick==local && newest.tick-local==4) {
             long expected=heldAt;
             StormSupport third=null;
@@ -355,7 +355,7 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
             }
         }
         if (old==null || wanted==null || newest==null || old.mode!=StormPacket.Mode.LIVE
-                || old.cells.site==null || !old.cells.parts.isEmpty()
+                || old.cells.site==null
                 || !wanted.sameStream(old) || !newest.sameStream(old)
                 || newest.tick<=baseline.tick || newest.tick-baseline.tick>3
                 || baseline.tick<old.tick || newest.tick-old.tick>3
@@ -538,11 +538,11 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                     if (real.hasBlockEntity() || c.getBlockEntities().containsKey(p)) {
                         // Only the shape and BlockState of a native, standalone container are sent.
                         // A storage entity never replaces an original body cell.
-                        if (site==null || !expected.isAir() || !StormStorage.accepts(real)) return null;
+                        if (site==null || !expected.isAir() || !StormFixtures.supported(real)) return null;
                         var box=c.getBlockEntity(p,LevelChunk.EntityCreationType.CHECK);
-                        if (!StormStorage.matches(real,box)
-                                || box.getLevel()!=body || box.getBlockState()!=real || box.isRemoved()
-                                || !box.getBlockPos().equals(p)) return null;
+                        if (box==null || box.getLevel()!=body || box.getBlockState()!=real || box.isRemoved()
+                                || !box.getBlockPos().equals(p)
+                                || StormStorage.accepts(real) && !StormStorage.matches(real,box)) return null;
                     }
                     if (real==expected) {
                         if (!real.isAir() && !real.isCollisionShapeFullBlock(body,p)) return null;

@@ -22,7 +22,7 @@ import org.joml.Vector3d;
 
 /** Server-thread only. A surface witness is a hint, never a grant of occupancy. */
 final class StormWorkset {
-    static final int CAP=4,TTL=40;
+    static final int CAP=16,TTL=40;
     private static final int MAX_PROBES=4;
     static final int COOLDOWN_CAP=256,MISS_COOLDOWN=20;
     private final StormSupport.Source jaw;
@@ -118,19 +118,13 @@ final class StormWorkset {
 
     // A second verified window in the same address space may answer only
     // after both source identities, endpoint poses and material owners agree.
-    private int owner(StormSupport s) {
+    private boolean validWindow(StormSupport s) {
         var known=owners.get(s.cells());
-        if (known!=null) return known;
-        int n=-1;
-        for(var p:BlockPos.betweenClosed(s.min(),s.max())) {
-            if (s.state(p)==0) continue;
-            int group=s.group(p);
-            if (group<0 || n>=0 && n!=group) { n=-1; break; }
-            n=group;
-        }
+        if (known!=null) return known>0;
+        boolean ok=StormFloor.joinedWindow(s);
         if (owners.size()>=CAP) owners.clear();
-        owners.put(s.cells(),n);
-        return n;
+        owners.put(s.cells(),ok?1:-1);
+        return ok;
     }
 
     private boolean aligned(StormSupport.Source a,StormSupport.Source b) {
@@ -139,12 +133,11 @@ final class StormWorkset {
         var left=a.accepted;
         var right=b.accepted;
         return left.mode()==right.mode() && (left.mode()==StormPacket.Mode.BIND
-                || joinable && left.mode()==StormPacket.Mode.LIVE
-                    && left.cells().parts.isEmpty() && right.cells().parts.isEmpty())
+                || joinable && left.mode()==StormPacket.Mode.LIVE)
                 && left.epoch()==right.epoch() && left.tick()==right.tick()
                 && left.origin().equals(right.origin()) && left.frame()==right.frame()
-                && owner(left)>=0 && owner(left)==owner(right)
-                && overlap(a.grid,b.grid);
+                && validWindow(left) && validWindow(right)
+                && overlap(a.grid,b.grid) && StormJoin.overlapMatches(left,right);
     }
 
     private static boolean interior(StormSupport.Source s,Vec3 at) {
