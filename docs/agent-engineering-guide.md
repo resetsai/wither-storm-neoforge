@@ -106,7 +106,7 @@
   - `extra_python_checks`：追加位于 `tools/` 下的 `.py` 校验命令（零 shell 拼接，禁止目录穿越与绝对路径）。
   - `gametests`：控制是否运行基础（`-PsableLab`）与柔性（`-Pflex -PsableLab`）GameTest 及 PR 评论摘要匹配正则。
   - `cloud_client`：填写 `tools/recipes/*.txt` 剧本路径与可选 `detail`（`OVERVIEW`/`STANDARD`/`FINE`/`EXACT`）及 `post_check` 后置校验脚本，在 GitHub Actions 上通过 `Xvfb` + Mesa `llvmpipe` 软件光栅自动执行无头客户端走查并上传日志/截图 Artifact。
-- 云端每次在同仓库 PR 上跑完 `gametests`、`cloud-client` 或 `build` 失败时，会自动把遥测摘要与失败尾部回写到 PR 评论，纯 MCP 会话可直接用 `pull_request_read(method="get_check_runs")` 与 `pull_request_read(method="get_comments")` 验收。
+- 云端在 `main` 推送与所有 `pull_request` 上自动触发构建与 GameTest；工作流遵循最小权限（顶层 `contents: read`、`persist-credentials: false`、零 shell 表达式插值），并在同仓库 PR 上通过隐藏标记 `<!-- witherstorm-ci-summary:<kind> -->` 原地更新（sticky comment）`build`/`gametest`/`client` 摘要，避免重复刷屏；纯 MCP 会话可直接用 `pull_request_read(method="get_check_runs")` 与 `pull_request_read(method="get_comments")` 验收。
 - **诚实边界**：云端 `Xvfb` + Mesa `llvmpipe` 结果仅作功能、交互与日志契约验收，必须单列设备边界，绝不冒充 RTX 4070 硬件渲染帧率或光影实机验收。
 
 ---

@@ -199,5 +199,33 @@ class CiRunTests(unittest.TestCase):
             self.assertIn("foo failed at 1, 2, 3! boom", gt_md)
 
 
+    def test_sticky_comment_marker_and_lookup(self) -> None:
+        self.assertEqual(
+            ci_run.sticky_marker("gametest"),
+            "<!-- witherstorm-ci-summary:gametest -->",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            md = ci_run.build_summary(
+                kind="build",
+                status="success",
+                run_url="https://example.invalid/run/3",
+                sha="abcdef1234567",
+                run_number="101",
+                patterns=["SVOL_BIND_OK"],
+                log_paths=[Path(tmp) / "missing.log"],
+            )
+            self.assertTrue(md.startswith("<!-- witherstorm-ci-summary:build -->\n"))
+
+        comments = [
+            {"id": 10, "user": {"login": "resetsai"}, "body": "<!-- witherstorm-ci-summary:gametest --> spoof"},
+            {"id": 11, "user": {"login": "github-actions[bot]"}, "body": "<!-- witherstorm-ci-summary:build --> old"},
+            {"id": 12, "user": {"login": "github-actions[bot]"}, "body": "<!-- witherstorm-ci-summary:gametest --> first"},
+            {"id": 15, "user": {"login": "github-actions[bot]"}, "body": "<!-- witherstorm-ci-summary:gametest --> latest"},
+        ]
+        self.assertEqual(ci_run.find_sticky_comment_id(comments, "gametest"), 15)
+        self.assertEqual(ci_run.find_sticky_comment_id(comments, "build"), 11)
+        self.assertIsNone(ci_run.find_sticky_comment_id(comments, "client"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -388,6 +388,76 @@ def run_post_client(cfg: dict, log_path: Path, shots_dir: Path, root: Path = ROO
     _run_python(substituted, cwd=root)
 
 
+def sticky_marker(kind: str) -> str:
+    return f"<!-- witherstorm-ci-summary:{kind} -->"
+
+
+def find_sticky_comment_id(comments: list[dict], kind: str) -> int | None:
+    marker = sticky_marker(kind)
+    matched_id: int | None = None
+    for item in comments:
+        if not isinstance(item, dict):
+            continue
+        user = item.get("user") or {}
+        login = user.get("login", "") if isinstance(user, dict) else ""
+        body = item.get("body") or ""
+        if not isinstance(body, str) or marker not in body:
+            continue
+        if login and login not in ("github-actions[bot]", "github-actions"):
+            continue
+        cid = item.get("id")
+        if isinstance(cid, int):
+            matched_id = cid
+    return matched_id
+
+
+def publish_pr_comment(repo: str, pr_number: str, kind: str, body_file: Path) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ConfigError(f"非法仓库名：{repo}")
+    if not re.fullmatch(r"\d+", pr_number):
+        raise ConfigError(f"非法 PR 编号：{pr_number}")
+    if not body_file.is_file():
+        raise ConfigError(f"评论正文文件不存在：{body_file}")
+
+    proc = subprocess.run(
+        ["gh", "api", f"repos/{repo}/issues/{pr_number}/comments?per_page=100"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    comments = json.loads(proc.stdout or "[]")
+    comment_id = find_sticky_comment_id(comments, kind) if isinstance(comments, list) else None
+    if comment_id is not None:
+        subprocess.run(
+            [
+                "gh",
+                "api",
+                "--method",
+                "PATCH",
+                f"repos/{repo}/issues/comments/{comment_id}",
+                "-F",
+                f"body=@{body_file}",
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        return f"updated:{comment_id}"
+    subprocess.run(
+        [
+            "gh",
+            "api",
+            "--method",
+            "POST",
+            f"repos/{repo}/issues/{pr_number}/comments",
+            "-F",
+            f"body=@{body_file}",
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+    return "created"
+
+
 def build_summary(
     *,
     kind: str,
@@ -431,7 +501,7 @@ def build_summary(
     else:
         title = f"### Cloud GameTest 摘要（Run #{run_number} / `{short_sha}`）"
 
-    out = [title, "", f"- 状态：`{status}`", f"- 运行链接：{run_url}"]
+    out = [sticky_marker(kind), title, "", f"- 状态：`{status}`", f"- 运行链接：{run_url}"]
     if kind == "client":
         out.append(f"- 剧本：`{recipe}`（细节级别：`{detail or 'DEFAULT'}`）")
         out.append(
@@ -484,6 +554,12 @@ def main(argv: list[str] | None = None) -> int:
     p_sum.add_argument("--detail", default="")
     p_sum.add_argument("--out", type=Path, required=True)
     p_sum.add_argument("--logs", nargs="*", type=Path, default=[])
+
+    p_pub = sub.add_parser("publish-pr-comment")
+    p_pub.add_argument("--repo", required=True)
+    p_pub.add_argument("--pr", required=True)
+    p_pub.add_argument("--kind", choices=["build", "gametest", "client"], required=True)
+    p_pub.add_argument("--body-file", type=Path, required=True)
 
     args = parser.parse_args(argv)
     try:
@@ -540,6 +616,10 @@ def main(argv: list[str] | None = None) -> int:
                 detail=detail,
             )
             args.out.write_text(text, encoding="utf-8")
+            return 0
+        if args.cmd == "publish-pr-comment":
+            action = publish_pr_comment(args.repo, args.pr, args.kind, args.body_file)
+            print(f"PR_COMMENT_{action.upper()}", flush=True)
             return 0
     except ConfigError as exc:
         print(f"CI_CONFIG_ERROR: {exc}", file=sys.stderr)
