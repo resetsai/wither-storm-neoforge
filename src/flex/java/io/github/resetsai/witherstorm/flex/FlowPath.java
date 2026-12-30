@@ -46,14 +46,14 @@ final class FlowPath {
     // Immutable Art Baseline v3 (Pillar 1 & 5): 5 stepped layers, 19.6 deg tilt,
     // 3-5 tidal arcs with 25-40 deg dark windows, +/-1.5 deg precession, Keplerian omega, 2-12t lag.
     private static final double[] LAYER_RADIUS = {1.02, 1.09, 1.17, 1.25, 1.33};
-    private static final double[] LAYER_STEP_Y = {0.7, 1.1, 1.5, 1.9, 2.3};
+    private static final double[] LAYER_STEP_Y = {2.2, 3.0, 3.8, 4.6, 5.4};
     private static final int[] LAYER_ARCS = {3, 4, 5, 4, 3};
     private static final double[] DARK_WINDOW_DEG = {36.0, 32.0, 28.0, 34.0, 38.0};
     private static final double[] PRECESSION_DEG = {-1.5, 1.1, -0.9, 1.4, -1.2};
     private static final double[] LINEAR_SPEED = {0.42, 0.375, 0.33, 0.285, 0.24};
     private static final double[] LAYER_PHASE_OFFSET = {0.0, 0.82, 1.67, 2.41, 3.19};
     private static final int[] LAG_TICKS = {2, 4, 6, 9, 12};
-    private static final double[] LAYER_CORRUPTION_FLOOR = {0.82, 0.68, 0.45, 0.20, 0.10};
+    private static final double[] LAYER_CORRUPTION_FLOOR = {0.82, 0.68, 0.42, 0.14, 0.05};
     private static final double TILT_SIN = StrictMath.sin(Math.toRadians(19.6));
     private static final double HEAD_FRACTION = 0.24;
 
@@ -331,7 +331,7 @@ final class FlowPath {
         // At full scale (129..4096) tiltScale keeps height inside FlowBroadcast's 26*thickness(r) envelope.
         double thick = thickness(radius);
         double precSin = StrictMath.sin(Math.toRadians(PRECESSION_DEG[band]));
-        double tiltScale = Math.min(1.0,(21.0*thick)/Math.max(1e-6,lane*TILT_SIN));
+        double tiltScale = Math.min(1.0,(19.2*thick)/Math.max(1e-6,(lane+2.0)*(TILT_SIN+0.03)));
         double tiltY = (-s*TILT_SIN+c*precSin)*r*tiltScale;
         double height = tiltY+(LAYER_STEP_Y[band]+localY)*thick;
 

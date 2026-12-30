@@ -55,6 +55,7 @@ public final class FlowRenderer {
     };
     private static final ResourceLocation GRASS_TOP = ResourceLocation.withDefaultNamespace("block/grass_block_top");
     private static final ResourceLocation OAK_LOG_TOP = ResourceLocation.withDefaultNamespace("block/oak_log_top");
+    private static final ResourceLocation COMBAT_BRIGHT = ResourceLocation.withDefaultNamespace("block/white_concrete");
 
     private static final Draw REUSABLE = new Draw();
 
@@ -88,9 +89,10 @@ public final class FlowRenderer {
         private final RenderType paid = RenderType.entityCutoutNoCullZOffset(TextureAtlas.LOCATION_BLOCKS);
         private final TextureAtlasSprite[] stormIcons = new TextureAtlasSprite[STORM.length];
         private final TextureAtlasSprite[] terrainIcons = new TextureAtlasSprite[TERRAIN_SIDE.length];
-        private TextureAtlasSprite grassTopIcon, oakLogTopIcon;
+        private TextureAtlasSprite grassTopIcon, oakLogTopIcon, combatBrightIcon;
         private final Vector3f[] corner = new Vector3f[8];
         private final Vector3f localCorner = new Vector3f();
+        private final Vector3f eyeScratch = new Vector3f();
         private final Vector3f rotNormal = new Vector3f();
         private final Quaternionf tumbleRot = new Quaternionf();
         private final BlockPos.MutableBlockPos lightPos = new BlockPos.MutableBlockPos();
@@ -100,6 +102,7 @@ public final class FlowRenderer {
         private RenderType layer;
         private VertexConsumer out;
         private Matrix4f matrix;
+        private Matrix4fc modelView;
         private Matrix4fc projection;
         private Frustum frustum;
         private Vec3 eye;
@@ -115,6 +118,7 @@ public final class FlowRenderer {
             layer = null;
             out = null;
             matrix = event.getPoseStack().last().pose();
+            modelView = event.getModelViewMatrix();
             projection = event.getProjectionMatrix();
             frustum = event.getFrustum();
             eye = event.getCamera().getPosition();
@@ -124,6 +128,7 @@ public final class FlowRenderer {
             for (int i=0;i<terrainIcons.length;i++) terrainIcons[i] = atlas.apply(TERRAIN_SIDE[i]);
             grassTopIcon = atlas.apply(GRASS_TOP);
             oakLogTopIcon = atlas.apply(OAK_LOG_TOP);
+            combatBrightIcon = atlas.apply(COMBAT_BRIGHT);
         }
 
         @Override public void cube(UUID id,Vec3 center) { draw(null,id,center,0,0,FlowPath.DEFAULT_RADIUS,flow); }
@@ -142,6 +147,16 @@ public final class FlowRenderer {
             draw(unit,unit.id(),center,0,tick,radius,paid);
         }
 
+        private void projectCorner(Vector3f c) {
+            eyeScratch.set(c);
+            modelView.transformPosition(eyeScratch);
+            float ez = eyeScratch.z;
+            if (ez >= -1e-4f) return;
+            StormDepth.project(projection, eyeScratch);
+            float scale = eyeScratch.z / ez;
+            if (scale > 0.0f && scale < 0.9999f) c.mul(scale);
+        }
+
         void finish() {
             if (layer!=null) {
                 buffers.endBatch(layer);
@@ -153,6 +168,10 @@ public final class FlowRenderer {
         }
 
         private TextureAtlasSprite iconFor(FlowPath.Unit unit,UUID id,int palette,int side) {
+            if (unit!=null && (FlowPath.isCombatMagenta(unit)
+                    || FlowPath.visualPhase(unit.visual())==FlowPath.PHASE_LINED_DEFLECT)) {
+                return combatBrightIcon;
+            }
             if (palette==FlowPath.PALETTE_STORM) return stormIcons[Math.floorMod(id.hashCode(),stormIcons.length)];
             if (palette==FlowPath.PALETTE_GRASS) {
                 if (side==3) return grassTopIcon;
@@ -173,22 +192,26 @@ public final class FlowRenderer {
         }
 
         private void draw(FlowPath.Unit unit,UUID id,Vec3 center,double tumble,double tick,double radius,RenderType type) {
-            if (!shadowPass && frustum!=null && !frustum.isVisible(AABB.ofSize(center,1.2,1.2,1.2))) return;
+            double dx = center.x-eye.x, dy = center.y-eye.y, dz = center.z-eye.z;
+            double distSq = dx*dx+dy*dy+dz*dz;
+            if (!shadowPass && distSq<256.0*256.0 && frustum!=null && !frustum.isVisible(AABB.ofSize(center,1.6,1.6,1.6))) return;
             if (layer!=type) {
                 if (layer!=null) buffers.endBatch(layer);
                 layer = type;
                 out = buffers.getBuffer(layer);
             }
             float half = unit==null ? 0.5f : 0.5f*FlowPath.visualScale(unit);
+            if (!shadowPass && distSq>260.0*260.0) {
+                // Kilometre-scale discrete voxel-cluster LOD so 1:1 full-scale far views remain legible.
+                half *= (float)Math.min(18.0,Math.sqrt(distSq)/180.0);
+            }
             int palette = unit==null ? FlowPath.PALETTE_STORM : FlowPath.effectivePalette(unit);
-            double dx = center.x-eye.x, dy = center.y-eye.y, dz = center.z-eye.z;
-            double distSq = dx*dx+dy*dy+dz*dz;
             float x = (float)dx, y = (float)dy, z = (float)dz;
             int light = shadowPass || level==null
                     ? LightTexture.FULL_BRIGHT
                     : LevelRenderer.getLightColor(level,lightPos.set(Mth.floor(center.x),Mth.floor(center.y),Mth.floor(center.z)));
             if (!shadowPass && unit!=null && FlowPath.isCombatMagenta(unit)) {
-                light = LightTexture.pack(Math.max(12,LightTexture.block(light)),LightTexture.sky(light));
+                light = LightTexture.pack(15,LightTexture.sky(light));
             }
 
             boolean rotate = tumble>1e-3 && distSq<LOD_TUMBLE_SQ;
@@ -203,7 +226,7 @@ public final class FlowRenderer {
                     localCorner.set((i&1)==0 ? -half:half,(i&2)==0 ? -half:half,(i&4)==0 ? -half:half);
                     tumbleRot.transform(localCorner);
                     matrix.transformPosition(x+localCorner.x,y+localCorner.y,z+localCorner.z,corner[i]);
-                    if (!shadowPass) StormDepth.project(projection,corner[i]);
+                    if (!shadowPass) projectCorner(corner[i]);
                 }
                 for (int side=0;side<6;side++) {
                     float[] n = NORMALS[side];
@@ -218,7 +241,7 @@ public final class FlowRenderer {
                 for (int i=0;i<8;i++) {
                     matrix.transformPosition(x+((i&1)==0 ? -half:half),
                             y+((i&2)==0 ? -half:half),z+((i&4)==0 ? -half:half),corner[i]);
-                    if (!shadowPass) StormDepth.project(projection,corner[i]);
+                    if (!shadowPass) projectCorner(corner[i]);
                 }
                 if (shadowPass || Math.abs(x)>half) {
                     if (shadowPass || x>0) face(iconFor(unit,id,palette,0),0,-1,0,0,colorFor(unit,radius,tick,0),light);
