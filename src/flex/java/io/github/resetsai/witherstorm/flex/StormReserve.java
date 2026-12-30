@@ -72,9 +72,12 @@ final class StormReserve {
         require(amount>0 && amount<=Long.MAX_VALUE-size(),"吞入材料计数溢出");
     }
 
+    static boolean bulkState(BlockState state) {
+        return state!=null && !state.isAir() && !state.hasBlockEntity() && state.getFluidState().isEmpty();
+    }
+
     void add(BlockState state,long amount) {
-        require(BlockCargo.supports(state.getBlock()) && !state.hasBlockEntity()
-                        && state.getFluidState().isEmpty(), "该方块需要完整数据或不支持吞入");
+        require(bulkState(state),"该方块需要完整数据或不支持吞入");
         room(amount);
         bulk.addTo(state,amount);
         loose+=amount;

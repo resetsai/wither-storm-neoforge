@@ -35,7 +35,8 @@ public final class BodyWoundWatch {
     private static final int QUEUE = 512;
     private static BodyWoundWatch active;
     private final ServerLevel level;
-    private final ArrayDeque<BlockPos> pending = new ArrayDeque<>();
+    private record Sight(BlockPos pos, BlockState previous) {}
+    private final ArrayDeque<Sight> pending = new ArrayDeque<>();
     private StormEdits edits;
     private BlockState[] palette;
     private StormVolume volume;
@@ -46,9 +47,13 @@ public final class BodyWoundWatch {
 
     /** Called after a successful vanilla chunk write. Never alters the write result. */
     public static void observe(LevelChunk chunk, BlockPos pos) {
+        observe(chunk, pos, chunk.getBlockState(pos));
+    }
+
+    public static void observe(LevelChunk chunk, BlockPos pos, BlockState previous) {
         if (!(chunk.getLevel() instanceof ServerLevel level) || level.dimension() != StormGenerator.KEY
                 || !level.getServer().isSameThread()) return;
-        get(level).enqueue(pos.immutable());
+        get(level).enqueue(pos.immutable(), previous);
     }
 
     /**
@@ -148,12 +153,12 @@ public final class BodyWoundWatch {
         return active;
     }
 
-    private void enqueue(BlockPos pos) {
-        if (pending.size() >= QUEUE && !pending.contains(pos)) {
+    private void enqueue(BlockPos pos, BlockState previous) {
+        if (pending.size() >= QUEUE && pending.stream().noneMatch(sight -> sight.pos.equals(pos))) {
             LogUtils.getLogger().warn("FLEX_BODY_WOUND queue full pos={} skipped", pos.toShortString());
             return;
         }
-        pending.addLast(pos);
+        pending.addLast(new Sight(pos, previous));
         drain();
     }
 
@@ -173,12 +178,13 @@ public final class BodyWoundWatch {
         if (store.unverified()) return;
         int budget = Math.min(QUEUE, pending.size());
         while (budget-- > 0 && !pending.isEmpty()) {
-            var pos = pending.removeFirst();
-            recordLive(store, pos);
+            var sight = pending.removeFirst();
+            recordLive(store, sight);
         }
     }
 
-    private void recordLive(BodyWoundStore store, BlockPos pos) {
+    private void recordLive(BodyWoundStore store, Sight sight) {
+        var pos = sight.pos;
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
         boolean loaded = chunk != null;
@@ -191,9 +197,11 @@ public final class BodyWoundWatch {
             var decision = recordVerifiedBreak(store.book(), edits, x, y, z, loaded, true, source, tag -> {
                 store.persist(level);
             });
-            if (decision == Decision.RECORDED)
+            if (decision == Decision.RECORDED) {
                 LogUtils.getLogger().info("FLEX_BODY_WOUND live=recorded pos={} count={}",
                         pos.toShortString(), store.book().woundCount());
+                StormStage.acceptDebris(level, pos, sight.previous);
+            }
         } catch (RuntimeException failure) {
             LogUtils.getLogger().warn("FLEX_BODY_WOUND live=rejected pos={} reason={}",
                     pos.toShortString(), failure.toString());

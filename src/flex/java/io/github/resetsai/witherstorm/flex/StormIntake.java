@@ -200,23 +200,8 @@ final class StormIntake {
     }
 
     boolean intercept(VolumeAccess ctx,UUID id) {
-        var seen=target();
-        if (owner==null || seen==null || !seen.id().equals(id)) return false;
-        // A claimed preview is never allowed to complete its old automatic delivery.
-        try {
-            return ledger.intercept(ctx,flight,() -> {
-                var current=target();
-                return seen.equals(current) && preview.position().equals(point)
-                        && ctx.world().getEntity(preview.getUUID())==preview
-                        && ctx.world().isPositionEntityTicking(BlockPos.containing(point))
-                        && ctx.world().mayInteract(ctx.player(),BlockPos.containing(point))
-                        && current.reachable(ctx.player(),ctx.rig().projected())
-                        && GrowthRules.current(ctx)==ctx.rig().projected().cells;
-            });
-        } finally {
-            var held=ledger.carrying(ctx.player().getUUID());
-            if (held!=null && held.id().equals(id)) finish("已在途中抓取");
-        }
+        // ADR 0013: bare-hand grab is retired. The flight continues to automatic delivery.
+        return false;
     }
 
     String stop() { return owner == null ? status() : finish("手动停止或结构释放"); }

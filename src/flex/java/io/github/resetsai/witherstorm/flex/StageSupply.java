@@ -19,9 +19,18 @@ import net.minecraft.world.phys.Vec3;
 
 /** One server-side owner for the stage. No entities, world tickets or material in a motion packet. */
 final class StageSupply {
-    static final int CIRCULATE=400;
+    static final int N_MAX=256, SHRINK=8;
     private static final int CHECKPOINT=100, MAX_HANDS=1024, MAX_DISTANCE=8192;
-    private record Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo) {
+    enum Origin { ATTRACTED, DEBRIS }
+    enum Phase { ORBIT, EVICTING }
+
+    record Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,Origin origin,Phase phase,long evictAt) {
+        Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,Origin origin) {
+            this(unit,source,cargo,origin,Phase.ORBIT,0);
+        }
+
+        Flight evicting(long at) { return new Flight(unit,source,cargo,origin,Phase.EVICTING,at); }
+
         CompoundTag save() {
             var row=new CompoundTag();
             row.putUUID("Id",unit.id());
@@ -32,6 +41,9 @@ final class StageSupply {
             row.putDouble("Z",unit.origin().z);
             row.put("Cargo",cargo.save());
             if (unit.peel()!=null) row.putByte("Peel",unit.peel().packed());
+            row.putByte("Origin",(byte)origin.ordinal());
+            row.putByte("Phase",(byte)phase.ordinal());
+            if (phase==Phase.EVICTING) row.putLong("EvictAt",evictAt);
             return row;
         }
     }
@@ -45,7 +57,9 @@ final class StageSupply {
     private ServerLevel world;
     private StageSupplyFile file;
     private boolean busy,failed;
-    private long clock,placed,lastTick=Long.MIN_VALUE;
+    private long clock,placed,repaired,falling,lastTick=Long.MIN_VALUE;
+    private int nMax=N_MAX;
+    private int flightCap=FlowPacket.LIMIT;
     private Vec3 center;
     private double radius;
 
@@ -70,11 +84,22 @@ final class StageSupply {
     long time() { return clock; }
     long stored() { return reserve.size(); }
     long placed() { return placed; }
+    long repaired() { return repaired; }
+    long falling() { return falling; }
     int credited() { return ids.size(); }
+    int nMax() { return nMax; }
     CarryRack.Parcel carrying(UUID player) { return failed ? null : hands.get(player); }
+    Origin origin(UUID id) {
+        var flight=flights.get(id);
+        return flight==null?null:flight.origin;
+    }
+    Phase phase(UUID id) {
+        var flight=flights.get(id);
+        return flight==null?null:flight.phase;
+    }
     String status() {
         return failed ? "整模物料暂停核账" : "实收 "+credited()+" 格 · 环流 "+flights.size()
-                +" 格 · 手持 "+hands.size()+" 格 · 放回 "+placed+" 格 · "+reserve.status();
+                +" 格 · 手持 "+hands.size()+" 格 · 修补 "+repaired+" 格 · 放回 "+placed+" 格 · "+reserve.status();
     }
 
     List<FlowPath.Unit> units() {
@@ -83,19 +108,36 @@ final class StageSupply {
         return motion;
     }
 
+    /** Fixture-only capacity. Production keeps the default until a later measured lock. */
+    void limit(int next) {
+        require(next>=1 && next<FlowPacket.LIMIT,"环流上限无效");
+        nMax=next;
+        if (world!=null) persist();
+    }
+
+    /** Fixture-only hard ring cap. Production stays at {@link FlowPacket#LIMIT}. */
+    void flightCap(int next) {
+        require(next>=1 && next<=FlowPacket.LIMIT,"环流硬上限无效");
+        flightCap=next;
+    }
+
     private void balance() {
-        require(clock>=0 && placed>=0 && placed<=ids.size() && reserve.packed()==0
-                && reserve.size()==(long)ids.size()-flights.size()-hands.size()-placed,
+        require(clock>=0 && placed>=0 && repaired>=0 && falling>=0 && nMax>=1 && nMax<FlowPacket.LIMIT
+                && placed+repaired+falling<=ids.size() && reserve.packed()==0
+                && reserve.size()==(long)ids.size()-flights.size()-hands.size()-placed-repaired-falling,
                 "整模物料归属或数量不符");
     }
 
     private CompoundTag save() {
         balance();
         var tag=new CompoundTag();
-        tag.putInt("Format",1);
+        tag.putInt("Format",2);
         tag.putUUID("Stage",stage);
         tag.putLong("Clock",clock);
         tag.putLong("Placed",placed);
+        tag.putLong("Repaired",repaired);
+        tag.putLong("Falling",falling);
+        tag.putInt("NMax",nMax);
         tag.put("Spent",ids.save());
         tag.put("Reserve",reserve.save());
         tag.put("Carried",hands.save());
@@ -106,10 +148,14 @@ final class StageSupply {
     }
 
     private void read(CompoundTag tag) {
-        require(tag.getInt("Format")==1 && stage.equals(tag.getUUID("Stage")),"整模物料版本或归属不符");
+        int format=tag.getInt("Format");
+        require((format==1 || format==2) && stage.equals(tag.getUUID("Stage")),"整模物料版本或归属不符");
         ids.load(file,tag.getCompound("Spent"));
         clock=tag.getLong("Clock");
         placed=tag.getLong("Placed");
+        repaired=format==2?tag.getLong("Repaired"):0;
+        falling=format==2?tag.getLong("Falling"):0;
+        nMax=format==2?tag.getInt("NMax"):N_MAX;
         reserve=StormReserve.read(tag.getCompound("Reserve"),stage);
         hands=CarryRack.read(tag);
         var held=tag.getList("Carried",Tag.TAG_COMPOUND);
@@ -126,12 +172,33 @@ final class StageSupply {
             var start=new Vec3(row.getDouble("X"),row.getDouble("Y"),row.getDouble("Z"));
             var unit=new FlowPath.Unit(id,row.getLong("Born"),Vec3.atCenterOf(p),start,
                     row.contains("Peel")?FlowPath.Peel.unpack(row.getByte("Peel")):null);
-            var cargo=BlockCargo.read(row.getCompound("Cargo"));
+            var origin=format==2 && row.contains("Origin")?originOf(row.getByte("Origin")):Origin.ATTRACTED;
+            var cargo=origin==Origin.DEBRIS?BlockCargo.readDebris(row.getCompound("Cargo"))
+                    :BlockCargo.read(row.getCompound("Cargo"));
+            var phase=format==2 && row.contains("Phase")?phaseOf(row.getByte("Phase")):Phase.ORBIT;
+            long evictAt=phase==Phase.EVICTING?row.getLong("EvictAt"):0;
             require(ids.contains(id) && !hands.contains(id) && unit.born()<=clock && near(unit.source(),start)
-                    && StormLift.material(cargo.state())
-                    && flights.putIfAbsent(id,new Flight(unit,p,cargo))==null,"环流材料无来源、重复或越界");
+                    && admitted(origin,cargo) && flights.putIfAbsent(id,new Flight(unit,p,cargo,origin,phase,evictAt))==null,
+                    "环流材料无来源、重复或越界");
         }
-        require(save().equals(tag),"整模物料记录损坏或不完整");
+        if (format==1) persist();
+        else require(save().equals(tag),"整模物料记录损坏或不完整");
+    }
+
+    private static Origin originOf(byte value) {
+        require(value==0 || value==1,"环流来源无效");
+        return Origin.values()[value];
+    }
+
+    private static Phase phaseOf(byte value) {
+        require(value==0 || value==1,"环流阶段无效");
+        return Phase.values()[value];
+    }
+
+    private static boolean admitted(Origin origin,BlockCargo cargo) {
+        var state=cargo.state();
+        if (origin==Origin.DEBRIS) return !state.isAir() && !state.hasBlockEntity();
+        return StormLift.material(state);
     }
 
     private void persist() {
@@ -169,6 +236,32 @@ final class StageSupply {
         return accept(null,point,lane);
     }
 
+    /** Body debris already verified as removed from the authored volume. */
+    boolean receiveDebris(ServerLevel level,UUID id,BlockPos source,BlockCargo cargo,Vec3 point,double lane) {
+        load(level);
+        if (id==null || source==null || cargo==null || !admitted(Origin.DEBRIS,cargo)) return false;
+        busy=true;
+        try {
+            anchor(point,lane);
+            if (ids.contains(id) || ids.full()) return false;
+            failed=true;
+            ids.add(file,id);
+            if (flights.size()>=flightCap) {
+                require(StormReserve.bulkState(cargo.state()),"残骸无法入仓");
+                reserve.add(cargo.state(),1);
+                persist();
+                return true;
+            }
+            var start=near(Vec3.atCenterOf(source),point)?Vec3.atCenterOf(source):point;
+            var unit=new FlowPath.Unit(id,clock,start,point);
+            flights.put(id,new Flight(unit,BlockPos.containing(start),cargo,Origin.DEBRIS));
+            motion=null;
+            markOverflow();
+            persist();
+            return true;
+        } finally { busy=false; }
+    }
+
     private boolean accept(TendrilCut.Receipt expected,Vec3 point,double lane) {
         busy=true;
         try {
@@ -183,15 +276,16 @@ final class StageSupply {
                 return cut.ack(world,held.id());
             }
             var source=Vec3.atCenterOf(held.source());
-            if (!near(source,point) || flights.size()>=FlowPacket.LIMIT || ids.full()
+            if (!near(source,point) || flights.size()>=flightCap || ids.full()
                     || !TendrilTrace.loaded(world,held.source())) return false;
             var checked=cut.pending(world);
             require(checked!=null && same(held,checked),"触手交付收据已变化");
             var unit=new FlowPath.Unit(held.id(),clock,source,point,held.peel());
             failed=true;
             ids.add(file,held.id());
-            flights.put(held.id(),new Flight(unit,held.source(),held.cargo()));
+            flights.put(held.id(),new Flight(unit,held.source(),held.cargo(),Origin.ATTRACTED));
             motion=null;
+            markOverflow();
             persist();
             require(cut.ack(world,held.id()),"整模已入账，触手收据待确认");
             return true;
@@ -200,6 +294,10 @@ final class StageSupply {
 
     /** Call once per accepted server frame. Neither wall time nor unloaded time earns a delivery. */
     void tick(ServerLevel level,Vec3 point,double lane) {
+        tick(level,point,lane,RingControl.IDLE);
+    }
+
+    void tick(ServerLevel level,Vec3 point,double lane,RingControl control) {
         load(level);
         anchor(point,lane);
         long now=level.getGameTime();
@@ -207,18 +305,72 @@ final class StageSupply {
         lastTick=now;
         if (flights.isEmpty()) return;
         clock=Math.incrementExact(clock);
+        boolean changed=dispatch(control);
+        changed|=markOverflow();
+        changed|=finishEviction();
+        if (changed || clock%CHECKPOINT==0) persist();
+    }
+
+    private boolean dispatch(RingControl control) {
+        int budget=RingDispatch.budget(control);
+        if (budget<=0) return false;
+        boolean changed=false;
+        for (int i=0;i<budget;i++) {
+            var chosen=RingDispatch.pick(RingDispatch.orbiting(flights.values()),control,center,radius,clock);
+            if (chosen==null) break;
+            var from=FlowPath.position(chosen.unit(),center,radius,clock);
+            if (!control.sink().repair(chosen.cargo(),from)) break;
+            flights.remove(chosen.unit().id());
+            motion=null;
+            repaired++;
+            changed=true;
+        }
+        return changed;
+    }
+
+    private int orbiting() {
+        int count=0;
+        for (var flight : flights.values()) if (flight.phase()==Phase.ORBIT) count++;
+        return count;
+    }
+
+    private boolean markOverflow() {
+        boolean changed=false;
+        int excess=orbiting()-nMax;
+        while (excess-->0) {
+            var victim=oldestVictim();
+            if (victim==null) break;
+            flights.put(victim.unit().id(),victim.evicting(clock));
+            motion=null;
+            changed=true;
+        }
+        return changed;
+    }
+
+    private Flight oldestVictim() {
+        Flight attracted=null,debris=null;
+        for (var flight : flights.values()) {
+            if (flight.phase()!=Phase.ORBIT) continue;
+            if (flight.origin()==Origin.ATTRACTED) {
+                if (attracted==null || flight.unit().born()<attracted.unit().born()) attracted=flight;
+            } else if (debris==null || flight.unit().born()<debris.unit().born()) debris=flight;
+        }
+        return attracted!=null?attracted:debris;
+    }
+
+    private boolean finishEviction() {
         boolean changed=false;
         var iterator=flights.values().iterator();
         while (iterator.hasNext()) {
-            var f=iterator.next();
-            if (clock-f.unit.born()<FlowPath.ingress(f.unit,center,radius)+CIRCULATE) continue;
+            var flight=iterator.next();
+            if (flight.phase()!=Phase.EVICTING || clock-flight.evictAt()<SHRINK) continue;
             failed=true;
-            reserve.add(f.cargo.state(),1);
+            reserve.add(flight.cargo().state(),1);
             iterator.remove();
             motion=null;
             changed=true;
         }
-        if (changed || clock%CHECKPOINT==0) persist();
+        return changed;
     }
 
     /** Immutable ray result only. Pickability includes live world, entity and Sable obstruction. */
@@ -242,19 +394,8 @@ final class StageSupply {
     }
 
     boolean intercept(ServerPlayer player,UUID id,Predicate<FlowPath.Hit> visible) {
-        load(player.serverLevel());
-        if (hands.size()>=MAX_HANDS || !flights.containsKey(id)) return false;
-        busy=true;
-        try {
-            var hit=pick(player);
-            if (hit==null || !hit.id().equals(id) || !visible.test(hit) || !hit.equals(pick(player))) return false;
-            var f=flights.get(id);
-            hands.take(player,id,f.cargo,f.source);
-            flights.remove(id);
-            motion=null;
-            persist();
-            return true;
-        } finally { busy=false; }
+        // ADR 0013: bare-hand grab is retired. Historical hands may still be placed.
+        return false;
     }
 
     boolean place(ServerPlayer player,UUID id,BlockHitResult exact,Predicate<BlockPos> clear) {

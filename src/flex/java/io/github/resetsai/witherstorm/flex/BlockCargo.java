@@ -80,8 +80,25 @@ final class BlockCargo {
     }
 
     static BlockCargo read(CompoundTag tag) {
+        return read(tag,false);
+    }
+
+    /** Body debris may be an authored storm block outside the carry whitelist. */
+    static BlockCargo debris(BlockState state) {
+        require(state!=null && !state.isAir() && !state.hasBlockEntity() && state.getFluidState().isEmpty(),
+                "残骸必须是无方块实体的实心状态");
+        return new BlockCargo(state,null);
+    }
+
+    static BlockCargo readDebris(CompoundTag tag) {
+        return read(tag,true);
+    }
+
+    private static BlockCargo read(CompoundTag tag,boolean debris) {
         var state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),tag.getCompound("State"));
-        validate(state);
+        if (debris) require(!state.isAir() && !state.hasBlockEntity() && state.getFluidState().isEmpty(),
+                "残骸必须是无方块实体的实心状态");
+        else validate(state);
         var entity = state.hasBlockEntity() ? tag.getCompound("Entity") : null;
         if (entity != null) validate(entity,state);
         var cargo = new BlockCargo(state,entity);

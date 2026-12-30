@@ -82,6 +82,49 @@ final class GrowthLedger {
                 permanent::contains,rig.connectivity()::rooted);
     }
 
+    /** Spend one ring block on a registered wound. Does not touch the warehouse. */
+    boolean healFromCargo(VolumeAccess ctx,BlockState material) {
+        if (busy || pending() || !ctx.live() || material==null) return false;
+        busy = true;
+        var before = save();
+        TissueRepair installed = null;
+        try {
+            installed = TissueRepair.installStock(this,ctx,material);
+            if (installed==null) return false;
+            var target = installed.local();
+            GrowthChunk.confirm(ctx.grid(),ctx.address(target),installed.state());
+            tissue.assimilate(ctx.rig(),target,installed.state());
+            grown.add(target);
+            ctx.rig().setDirty();
+            checkpoint.persist(ctx,this);
+            LogUtils.getLogger().info("FLEX_RING_REPAIR rig={} target={} block={}",
+                    ctx.rig().id(),target.toShortString(),installed.state().getBlock());
+            return true;
+        } catch (RuntimeException failure) {
+            if (installed!=null) rollbackCargo(ctx,installed,before);
+            throw failure;
+        } finally {
+            busy = false;
+        }
+    }
+
+    private void rollbackCargo(VolumeAccess ctx,TissueRepair installed,CompoundTag before) {
+        var at = ctx.address(installed.local());
+        var grid = ctx.grid();
+        if (grid.getBlockState(at)==installed.state() && grid.getBlockEntity(at)==null) {
+            grid.restoringBlockSnapshots = true;
+            try {
+                require(grid.setBlock(at,Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL)
+                        && grid.isEmptyBlock(at),"修复回滚不明确");
+            } finally {
+                grid.restoringBlockSnapshots = false;
+            }
+        }
+        read(before,ctx.rig());
+        require(grid.isEmptyBlock(at) && tissue.damaged(installed.local())
+                && !tissue.assimilated(installed.local()),"修复回滚后仍双持有");
+    }
+
     /** Spend one leftover warehouse block on a registered wound after a verified write. */
     boolean healFromStock(VolumeAccess ctx) {
         if (busy || pending() || !ctx.live()) return false;
@@ -201,26 +244,9 @@ final class GrowthLedger {
         } finally { busy=false; }
     }
 
-    private boolean mayTake(VolumeAccess ctx,Flight ticket) {
-        if (!ctx.live() || !CarryRack.available(ctx.player()) || ctx.world().noSave || ctx.grid().noSave
-                || ticket==null || ticket!=airborne || stage!=Stage.HELD || !ctx.rig().id().equals(op.rig)
-                || rack.get(ctx.player().getUUID())!=null) return false;
-        var level=ctx.world();
-        return level.isPositionEntityTicking(op.source) && level.mayInteract(ctx.player(),op.source)
-                && level.isEmptyBlock(op.source);
-    }
-
     boolean intercept(VolumeAccess ctx, Flight ticket, java.util.function.BooleanSupplier visible) {
-        if (busy || !mayTake(ctx,ticket) || !visible.getAsBoolean()) return false;
-        busy=true;
-        try {
-            if (!ctx.permits(op.target,VolumeActionEvent.Operation.INTERCEPT) || !mayTake(ctx,ticket)
-                    || !visible.getAsBoolean()) return false;
-            rack.take(ctx,op.id,cargo,op.source);
-            airborne=null;
-            record(ctx,Stage.CARRIED);
-            return true;
-        } finally { busy=false; }
+        // ADR 0013: bare-hand grab is retired. Existing carried parcels may still be placed.
+        return false;
     }
 
     void release(Flight ticket) {

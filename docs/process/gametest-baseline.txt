@@ -1,7 +1,7 @@
 # Required GameTest inventory for ./gradlew -Pflex -PsableLab runGameTestServer
 # Source roots: src/flexTests, src/blockTests, src/sableLab
 # Update this file in the same commit that adds, removes or renames a test.
-count=414
+count=431
 test=ArmatureTests.armCarapace
 test=BeaconTests.beaconInterlocks
 test=BeaconTests.followItem
@@ -193,6 +193,23 @@ test=ReserveTests.swallowAbort
 test=ReweighTests.stationaryRider
 test=ReweighTests.editingDuringBend
 test=RiderDriftTests.waveRider
+test=RingLifecycleTests.ringAttractedEntry
+test=RingLifecycleTests.ringDebrisEntry
+test=RingLifecycleTests.ringFiveStateConservation
+test=RingLifecycleTests.ringBeamDirectRepair
+test=RingLifecycleTests.ringPullbackRepair
+test=RingLifecycleTests.ringDebrisPriorityRescue
+test=RingLifecycleTests.ringUnattendedLeavesWound
+test=RingLifecycleTests.ringReserveNeverRepairs
+test=RingLifecycleTests.ringNMaxOldestAttractedFirst
+test=RingLifecycleTests.ringNoTimedEviction
+test=RingLifecycleTests.ringHandGrabDisabled
+test=RingLifecycleTests.ringGlassBlocksRepair
+test=RingLifecycleTests.ringLargeWoundBidirectional
+test=RingLifecycleTests.ringReloadKeepsSources
+test=RingLifecycleTests.ringDebrisLimitStoresReserve
+test=RingLifecycleTests.ringObsidianDebrisEvicts
+test=RingLifecycleTests.ringRepairRollbackKeepsOwner
 test=ShellBlockTests.harvestShell
 test=StageSupplyTests.stageHandDelivery
 test=StageSupplyTests.stageSwallowAfterOrbit

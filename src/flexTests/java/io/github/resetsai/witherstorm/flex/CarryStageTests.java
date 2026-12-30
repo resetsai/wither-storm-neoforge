@@ -158,54 +158,10 @@ public final class CarryStageTests {
             if (t==6) {
                 line(modelFirst);
                 var claim=intent(modelFirst,null);
-                h.assertTrue(dispatch(claim) && !dispatch(claim),"Missing or replayed first claim");
-                held(modelFirst);
-            }
-            if (t==9) {
-                single(!modelFirst);
-                h.assertTrue(!dispatch(intent(!modelFirst,null)),"Second simultaneous hand");
-                held(modelFirst);
-            }
-            if (t==12) {
-                clear=false;
-                h.assertTrue(!dispatch(intent(modelFirst,aim(modelFirst))),"Placed inside staged model");
-                clear=true;
-                held(modelFirst);
-            }
-            if (t==15) {
-                if (modelFirst) {
-                    owner=new StageSupply(stage);
-                    running=false;
-                }
-                h.assertTrue(dispatch(intent(modelFirst,aim(modelFirst))),"First placement");
-                running=true;
-            }
-            if (t==18) {
-                single(!modelFirst);
-                h.assertTrue(dispatch(intent(!modelFirst,null)),"Failed second catch after release");
-                held(!modelFirst);
-            }
-            if (t==21) {
-                boolean next=!modelFirst;
-                var base=aim(next);
-                var right=intent(next,base);
-                h.assertTrue(!dispatch(new CarryNet.Intent(right.rig(),right.tick(),right.token(),
-                        right.sequence(),base,Direction.DOWN)),"Forged face accepted");
-                held(next);
-            }
-            if (t==24) {
-                var place=intent(!modelFirst,aim(!modelFirst));
-                h.assertTrue(dispatch(place) && !dispatch(place),"Missing or replayed second placement");
-            }
-            if (t==27) {
-                var again=new StageSupply(stage);
-                again.load(world);
-                h.assertTrue(again.credited()==1 && again.placed()==1 && again.units().isEmpty()
-                        && again.carrying(player.getUUID())==null && ledger.carrying(player.getUUID())==null
-                        && world.getBlockState(target(true)).is(Blocks.GRANITE)
-                        && BlockCargo.read(inventory).matches(world,target(false))
-                        && displays().isEmpty() && !dispatch(intent(modelFirst,aim(modelFirst))),"Loss or duplicate");
-                LogUtils.getLogger().info("CARRY_STAGE front={} placed=2 chestNBT=exact dual=denied farther=denied replay=denied",
+                h.assertTrue(!dispatch(claim) && !dispatch(claim) && owner.units().size()==1
+                        && owner.carrying(player.getUUID())==null && intake.target()!=null
+                        && ledger.carrying(player.getUUID())==null,"Bare-hand grab still claimed a flight");
+                LogUtils.getLogger().info("CARRY_STAGE front={} grab=blocked dual=kept farther=denied replay=denied",
                         modelFirst?"stage":"legacy");
                 return true;
             }
@@ -259,23 +215,14 @@ public final class CarryStageTests {
                 PlayerFixture.look(player,point.add(0,0,-4),point);
                 var live=new StageHand(id,supply,net,true,(a,b)->true,p->true);
                 var request=new CarryNet.Intent(id,world.getGameTime(),token,2,null,null);
-                h.assertTrue(net.act(player,request,null,live),"Stage-only claim failed");
+                h.assertTrue(!net.act(player,request,null,live) && supply.units().size()==1
+                        && supply.carrying(player.getUUID())==null,"Stage-only grab still succeeded");
                 disconnected=true;
                 var restarted=new StageSupply(id);
-                var next=new CarryNet();
-                var stopped=new StageHand(id,restarted,next,false,(a,b)->true,p->true);
-                var place=new CarryNet.Intent(id,world.getGameTime(),token,1,source,Direction.NORTH);
-                world.setBlockAndUpdate(source,Blocks.STONE.defaultBlockState());
-                var thief=PlayerFixture.make(world,"OtherHand");
-                thief.setGameMode(GameType.CREATIVE);
-                PlayerFixture.look(thief,point.add(0,0,-4),point);
-                h.assertTrue(!next.act(thief,place,null,stopped),"Copied another owner's hand");
-                var same=PlayerFixture.connect(world,player.getGameProfile());
-                same.setGameMode(GameType.CREATIVE);
-                PlayerFixture.look(same,point.add(0,0,-4),point);
-                h.assertTrue(next.act(same,place,null,stopped) && restarted.placed()==1
-                        && world.getBlockState(source.north()).is(Blocks.GRANITE),"Stopped owner delivery");
-                LogUtils.getLogger().info("CARRY_STAGE noFlexRig=true admin=false claimant=owner rejoin=placed stopped=ok");
+                restarted.load(world);
+                h.assertTrue(restarted.credited()==1 && restarted.units().size()==1 && restarted.placed()==0
+                        && restarted.carrying(player.getUUID())==null,"Reload lost ring material");
+                LogUtils.getLogger().info("CARRY_STAGE noFlexRig=true admin=false grab=blocked ring=1 stopped=kept");
                 return true;
             }
 

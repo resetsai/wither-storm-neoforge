@@ -18,7 +18,7 @@ abstract class AuthoredSection {
         if (result.getReturnValue()!=null) {
             var chunk = (LevelChunk)(Object)this;
             StormScars.observe(chunk, pos);
-            BodyWoundWatch.observe(chunk, pos);
+            BodyWoundWatch.observe(chunk, pos, result.getReturnValue());
         }
     }
 }
