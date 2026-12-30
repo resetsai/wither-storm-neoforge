@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.BarrierBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.EndGatewayBlock;
@@ -26,11 +27,13 @@ import net.minecraft.world.level.block.NetherPortalBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.RespawnAnchorBlock;
 import net.minecraft.world.level.block.SpawnerBlock;
+import net.minecraft.world.level.block.TrappedChestBlock;
 import net.minecraft.world.level.block.TrialSpawnerBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.MovingPistonBlock;
 import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.FluidState;
 
 /** Native additions in verified authored air. Their actual shape is never replaced with a cube. */
@@ -70,6 +73,7 @@ final class StormFixtures implements BlockGetter {
                 || block instanceof BedBlock || block instanceof RespawnAnchorBlock
                 || block instanceof FallingBlock
                 || block instanceof DoublePlantBlock || block instanceof DoorBlock
+                || block instanceof TrappedChestBlock
                 || block instanceof MovingPistonBlock || block instanceof PistonHeadBlock;
     }
 
@@ -79,7 +83,7 @@ final class StormFixtures implements BlockGetter {
 
     static boolean supported(BlockState state) {
         return !state.isAir() && !blacklisted(state.getBlock())
-                && (!state.hasBlockEntity() || StormStorage.accepts(state) || StormStorage.redstoneEntity(state))
+                && (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE)==ChestType.SINGLE)
                 && state.getFluidState().isEmpty()
                 && (state.getRenderShape()==RenderShape.MODEL || state.is(Blocks.CHEST))
                 && Block.stateById(Block.getId(state))==state;

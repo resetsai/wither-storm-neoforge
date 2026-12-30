@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
@@ -28,6 +29,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
@@ -255,8 +257,10 @@ final class StormNativeAction {
                         && (!(b instanceof RandomizableContainerBlockEntity r) || r.getLootTable()==null)
                         && b.isEmpty(),"原格存储块未就绪");
                 empty=created.saveWithFullMetadata(body.registryAccess());
-            } else if (StormStorage.redstoneEntity(state)) {
-                require(created!=null && StormStorage.matchesEntity(state,created),"原格红石实体未就绪");
+            } else if (state.hasBlockEntity()) {
+                require(created!=null && !created.isRemoved() && created.getLevel()==body
+                        && created.getBlockPos().equals(at) && created.getBlockState()==state
+                        && (!(created instanceof Container c) || c.isEmpty()),"原格方块实体未就绪");
                 empty=created.saveWithFullMetadata(body.registryAccess());
             } else require(created==null,"未知方块实体");
             require(changes.size()==1 && changes.getFirst().getPos().equals(at)
@@ -331,15 +335,41 @@ final class StormNativeAction {
         return hit!=null && hit.pos().equals(at);
     }
 
+    private boolean visibleBlock(Player user,BlockState expectedState,BlockEntity expectedEntity) {
+        if (user!=p) return false;
+        var current=StormSupport.at(p);
+        var currentSource=StormSupport.nativeSource(world,current);
+        if (current==null || currentSource==null || currentSource.body!=body
+                || !current.id().equals(s.id()) || current.epoch()!=s.epoch()
+                || current.mode()!=s.mode() || !current.origin().equals(s.origin())
+                || !current.includes(at) || !current.realState(at).is(expectedState.getBlock())
+                || !chunk.getBlockState(at).is(expectedState.getBlock())
+                || expectedEntity!=null && (expectedEntity.isRemoved() || chunk.getBlockEntities().get(at)!=expectedEntity))
+            return false;
+        var point=mid(current,at);
+        if (!authorized(point) || !allows(VolumeActionEvent.Operation.KEEP_OPEN,point)
+                || !authorized(point) || !chunk.getBlockState(at).is(expectedState.getBlock())
+                || expectedEntity!=null && (expectedEntity.isRemoved() || chunk.getBlockEntities().get(at)!=expectedEntity)
+                || StormSupport.at(p)!=current) return false;
+        var hit=StormNativeAim.pick(p,current,point,Math.min(7,p.blockInteractionRange()+1));
+        return hit!=null && hit.pos().equals(at);
+    }
+
     private void open() {
         var state=s.realState(at);
         if (!StormStorage.accepts(state)) {
-            require((!state.hasBlockEntity() || StormStorage.redstoneEntity(state)) && StormFixtures.supported(state)
-                    && valid(false) && chunk.getBlockState(at)==state
+            require(StormFixtures.supported(state) && valid(false) && chunk.getBlockState(at)==state
                     && allows(VolumeActionEvent.Operation.USE,center) && valid(false),"不能交互目标原格");
+            final BlockEntity be=state.hasBlockEntity()?chunk.getBlockEntities().get(at):null;
+            if (state.hasBlockEntity())
+                require(be!=null && !be.isRemoved() && be.getBlockState()==state,"原格方块实体未就绪");
             var hit=new BlockHitResult(Vec3.atCenterOf(at),request.face(),at,false);
             var switched=state.useWithoutItem(body,p,hit);
-            LogUtils.getLogger().info("STORM_NATIVE_USE t={} pos={} result={}",s.tick(),at.toShortString(),switched);
+            if (p.containerMenu!=p.inventoryMenu)
+                StormNativeMenu.bind(p,p.containerMenu.containerId,body,at,be,
+                        viewer->visibleBlock(viewer,state,be));
+            LogUtils.getLogger().info("STORM_NATIVE_USE t={} pos={} result={} menu={}",
+                    s.tick(),at.toShortString(),switched,p.containerMenu!=p.inventoryMenu);
             return;
         }
         require(valid(false),"查看目标已改变");

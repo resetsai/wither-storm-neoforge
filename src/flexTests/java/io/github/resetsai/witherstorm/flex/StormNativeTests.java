@@ -21,8 +21,11 @@ import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +44,7 @@ import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.RepeaterBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.AABB;
@@ -886,6 +890,86 @@ public final class StormNativeTests {
         var dugFoot=dugMotion.support(pigMoved,.01,.01);
         h.assertTrue(dugFoot==null || !dugFoot.cell().equals(pigFoot),
                 "Dug supporting cell still supported entity");
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void scopedMenuProxyAndGeneralBlockEntities(GameTestHelper h) {
+        // 1. General BE blacklist accepts model BEs & workstations while rejecting blacklisted ones.
+        for (var ok:new Item[]{Items.BREWING_STAND,Items.CRAFTER,Items.ENCHANTING_TABLE,
+                Items.CRAFTING_TABLE,Items.STONECUTTER,Items.SMITHING_TABLE,Items.GRINDSTONE,
+                Items.CARTOGRAPHY_TABLE,Items.LECTERN,Items.JUKEBOX})
+            h.assertTrue(StormNativePress.held(new ItemStack(ok))>0,"General BE blacklist rejected "+ok);
+        for (var bad:new Item[]{Items.TRAPPED_CHEST,Items.COMMAND_BLOCK,Items.SPAWNER,
+                Items.WHITE_BED,Items.ANVIL,Items.SAND,Items.WATER_BUCKET})
+            h.assertTrue(StormNativePress.held(new ItemStack(bad))==-1,"Blacklist accepted "+bad);
+        var renamed=new ItemStack(Items.BREWING_STAND);
+        renamed.set(DataComponents.CUSTOM_NAME,Component.literal("Spoofed"));
+        h.assertTrue(StormNativePress.held(renamed)==-1,"Patched BE stack accepted");
+
+        var world=h.getLevel();
+        var player=PlayerFixture.make(world,"ProxyA");
+        var other=PlayerFixture.make(world,"ProxyB");
+        var farPos=SITE_A.above(3);
+        player.setPos(farPos.getX()+200.5,farPos.getY(),farPos.getZ()+0.5);
+        other.setPos(farPos.getX()+200.5,farPos.getY(),farPos.getZ()+0.5);
+        boolean[] allow={true};
+        try {
+            // 2. Scoped AbstractContainerMenu.stillValid proxy (CraftingMenu).
+            h.assertTrue(world.isEmptyBlock(farPos),"Far fixture occupied");
+            world.setBlock(farPos,Blocks.CRAFTING_TABLE.defaultBlockState(),18);
+            var craft=new CraftingMenu(7,player.getInventory(),ContainerLevelAccess.create(world,farPos));
+            player.containerMenu=craft;
+            h.assertTrue(!craft.stillValid(player),"Unbound far CraftingMenu bypassed vanilla reach");
+            StormNativeMenu.bind(player,craft.containerId,world,farPos,null,v->allow[0]);
+            h.assertTrue(craft.stillValid(player),"Bound CraftingMenu rejected while valid");
+            // Negative controls: other player & respawned same-ID player.
+            h.assertTrue(!craft.stillValid(other),"Other player bypassed scoped session");
+            var respawned=PlayerFixture.connect(world,player.getGameProfile());
+            respawned.setId(player.getId());
+            h.assertTrue(!craft.stillValid(respawned),"Respawned player inherited session via network ID");
+            // Negative control: callback flips false & auto-clears.
+            allow[0]=false;
+            h.assertTrue(!craft.stillValid(player),"Denied callback still kept menu open");
+            allow[0]=true;
+            h.assertTrue(!craft.stillValid(player),"Cleared session stayed alive");
+            // Negative control: block replaced.
+            StormNativeMenu.bind(player,craft.containerId,world,farPos,null,v->allow[0]);
+            world.setBlock(farPos,Blocks.STONE.defaultBlockState(),18);
+            h.assertTrue(!craft.stillValid(player),"Replaced workstation still kept menu open");
+            player.containerMenu=player.inventoryMenu;
+
+            // 3. Scoped Player.canInteractWithBlock proxy (BrewingStandBlockEntity).
+            world.setBlock(farPos,Blocks.BREWING_STAND.defaultBlockState(),18);
+            var stand=(BrewingStandBlockEntity)world.getBlockEntity(farPos);
+            h.assertTrue(stand!=null,"Missing BrewingStandBlockEntity");
+            var brew=new BrewingStandMenu(8,player.getInventory(),stand,
+                    new net.minecraft.world.inventory.SimpleContainerData(2));
+            player.containerMenu=brew;
+            h.assertTrue(!Container.stillValidBlockEntity(stand,player),
+                    "Unbound far BrewingStand bypassed vanilla reach");
+            StormNativeMenu.bind(player,brew.containerId,world,farPos,stand,v->allow[0]);
+            h.assertTrue(Container.stillValidBlockEntity(stand,player),
+                    "Bound BrewingStand rejected while valid");
+            h.assertTrue(!Container.stillValidBlockEntity(stand,other),
+                    "Other player bypassed scoped BE session");
+            allow[0]=false;
+            h.assertTrue(!Container.stillValidBlockEntity(stand,player),
+                    "Denied callback kept BrewingStand open");
+            allow[0]=true;
+            StormNativeMenu.bind(player,brew.containerId,world,farPos,stand,v->allow[0]);
+            world.setBlock(farPos,Blocks.BARREL.defaultBlockState(),18);
+            h.assertTrue(!Container.stillValidBlockEntity(stand,player),
+                    "Replaced BE kept BrewingStand open");
+            player.containerMenu=player.inventoryMenu;
+        } finally {
+            StormNativeMenu.clear(player);
+            player.containerMenu=player.inventoryMenu;
+            other.containerMenu=other.inventoryMenu;
+            var be=world.getBlockEntity(farPos);
+            if (be instanceof Container c) c.clearContent();
+            world.setBlock(farPos,Blocks.AIR.defaultBlockState(),18);
+        }
         h.succeed();
     }
 }

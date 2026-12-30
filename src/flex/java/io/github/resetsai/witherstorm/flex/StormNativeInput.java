@@ -33,8 +33,7 @@ public final class StormNativeInput {
                     || target.getDestroySpeed(mc.level,hit.pos())<0
                     || !tool.isEmpty() && !tool.getItem().canAttackBlock(target,mc.level,hit.pos(),p)) return;
         } else if (value==0) {
-            if (!StormStorage.accepts(target)
-                    && (target.hasBlockEntity() && !StormStorage.redstoneEntity(target) || !StormFixtures.supported(target))) return;
+            if (!StormFixtures.supported(target)) return;
         }
         event.setCanceled(true);
         event.setSwingHand(false);

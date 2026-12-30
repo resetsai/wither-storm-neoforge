@@ -538,12 +538,11 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
                     if (real.hasBlockEntity() || c.getBlockEntities().containsKey(p)) {
                         // Only the shape and BlockState of a native, standalone container are sent.
                         // A storage entity never replaces an original body cell.
-                        if (site==null || !expected.isAir()
-                                || !StormStorage.accepts(real) && !StormStorage.redstoneEntity(real)) return null;
+                        if (site==null || !expected.isAir() || !StormFixtures.supported(real)) return null;
                         var box=c.getBlockEntity(p,LevelChunk.EntityCreationType.CHECK);
-                        if (!StormStorage.matchesEntity(real,box)
-                                || box.getLevel()!=body || box.getBlockState()!=real || box.isRemoved()
-                                || !box.getBlockPos().equals(p)) return null;
+                        if (box==null || box.getLevel()!=body || box.getBlockState()!=real || box.isRemoved()
+                                || !box.getBlockPos().equals(p)
+                                || StormStorage.accepts(real) && !StormStorage.matches(real,box)) return null;
                     }
                     if (real==expected) {
                         if (!real.isAir() && !real.isCollisionShapeFullBlock(body,p)) return null;
