@@ -1,6 +1,8 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
@@ -131,8 +133,30 @@ public final class PerfM65b1Walkthrough {
         return BlockPos.of(data.getLong("Origin"));
     }
 
-    private static Vec3 cellTop(StormSupport sample, BlockPos cell) {
-        return sample.corner(cell, 2).lerp(sample.corner(cell, 7), 0.5);
+    private static Vec3 futureCorner(StormSupport sample, BlockPos origin, BlockPos cell, int bits, int leadTicks) {
+        if (leadTicks <= 0 || sample.frame().action() == null) {
+            return sample.corner(cell, bits);
+        }
+        int owner = sample.group(cell);
+        if (owner < 0) return sample.corner(cell, bits);
+        StormFrame future = sample.frame().rig().frame(
+                StormScore.sample(sample.frame().action().clock() + leadTicks, StormScore.idle()));
+        int x = cell.getX() + (bits & 1);
+        int y = cell.getY() + ((bits >> 1) & 1);
+        int z = cell.getZ() + (bits >> 2);
+        var skin = sample.cells().corner(future.rig(), owner, x, y, z);
+        var v = future.project(skin, new Vector3d(x, y, z));
+        return new Vec3(v.x + origin.getX(), v.y + origin.getY(), v.z + origin.getZ());
+    }
+
+    private static Vec3 futureTop(StormSupport sample, BlockPos origin, BlockPos cell, int leadTicks) {
+        return futureCorner(sample, origin, cell, 2, leadTicks)
+                .lerp(futureCorner(sample, origin, cell, 7, leadTicks), 0.5);
+    }
+
+    private static Vec3 futureCenter(StormSupport sample, BlockPos origin, BlockPos cell, int leadTicks) {
+        return futureCorner(sample, origin, cell, 0, leadTicks)
+                .lerp(futureCorner(sample, origin, cell, 7, leadTicks), 0.5);
     }
 
     private static boolean clientMatchesServer(StormSupport serverSample) {
@@ -200,7 +224,8 @@ public final class PerfM65b1Walkthrough {
         if (s == null || !s.includes(ARM_ANCHOR) || s.state(ARM_ANCHOR) <= 0) {
             throw new IllegalStateException("触手根目标窗口尚未就绪: sample=" + s);
         }
-        Vec3 top = cellTop(s, ARM_ANCHOR).add(0, 0.25, 0);
+        BlockPos origin = stageOrigin(src);
+        Vec3 top = futureTop(s, origin, ARM_ANCHOR, 2).add(0, 0.45, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -225,6 +250,8 @@ public final class PerfM65b1Walkthrough {
                 p.getUUID(), mode, group, supported, clientMatch,
                 body.getChunkSource().getLoadedChunksCount(),
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), site);
+        LogUtils.getLogger().info("M65B1_DEBUG phase=TENTACLE pos={} ground={} anchorTop={}",
+                p.position(), p.onGround(), s == null ? "-" : futureTop(s, stageOrigin(src), ARM_ANCHOR, 0));
         return 1;
     }
 
@@ -268,7 +295,8 @@ public final class PerfM65b1Walkthrough {
         StormSupport.invalidate(body, ARM_ANCHOR);
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         if (s != null && s.includes(ARM_ANCHOR)) {
-            Vec3 top = cellTop(s, ARM_ANCHOR).add(0, 0.25, 0);
+            BlockPos origin = stageOrigin(src);
+            Vec3 top = futureTop(s, origin, ARM_ANCHOR, 2).add(0, 0.45, 0);
             p.getAbilities().flying = false;
             p.onUpdateAbilities();
             p.setDeltaMovement(Vec3.ZERO);
@@ -290,6 +318,8 @@ public final class PerfM65b1Walkthrough {
                 "M65B1_REFILL uuid={} mode={} supported={} clientMatch={} invCobble={} invLadder={}",
                 p.getUUID(), mode, supported, clientMatch,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+        LogUtils.getLogger().info("M65B1_DEBUG phase=REFILL pos={} ground={} anchorTop={}",
+                p.position(), p.onGround(), s == null ? "-" : futureTop(s, stageOrigin(src), ARM_ANCHOR, 0));
         return 1;
     }
 
@@ -350,8 +380,8 @@ public final class PerfM65b1Walkthrough {
         }
         StormSupport.invalidate(body, found);
         StormSupport refreshed = StormSupport.at(src.getLevel(), p.position());
-        Vec3 center = (refreshed != null ? refreshed : s).corner(found, 0)
-                .lerp((refreshed != null ? refreshed : s).corner(found, 7), 0.5);
+        BlockPos origin = stageOrigin(src);
+        Vec3 center = futureCenter(refreshed != null ? refreshed : s, origin, found, 2);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -391,7 +421,8 @@ public final class PerfM65b1Walkthrough {
         if (s == null || !s.includes(TORSO_SITE) || s.state(TORSO_SITE) <= 0) {
             throw new IllegalStateException("躯干目标格不在当前跨臂根窗口内: sample=" + s);
         }
-        Vec3 top = cellTop(s, TORSO_SITE).add(0, 0.25, 0);
+        BlockPos origin = stageOrigin(src);
+        Vec3 top = futureTop(s, origin, TORSO_SITE, 2).add(0, 0.45, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -413,6 +444,8 @@ public final class PerfM65b1Walkthrough {
                 "M65B1_TORSO uuid={} mode={} group={} supported={} clientMatch={} invCobble={} invLadder={}",
                 p.getUUID(), mode, group, supported, clientMatch,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+        LogUtils.getLogger().info("M65B1_DEBUG phase=TORSO pos={} ground={} torsoTop={}",
+                p.position(), p.onGround(), s == null ? "-" : futureTop(s, stageOrigin(src), TORSO_SITE, 0));
         return 1;
     }
 

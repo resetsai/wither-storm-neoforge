@@ -1,11 +1,11 @@
-origin 1000 720 160
+origin 1000 760 160
 hud off
 fov 73
 /time set 3000
 /forceload add 1000 160
 cam -115 -590 250 -115 -601 237
 wait 60
-/flex storm show 1000 720 160 1
+/flex storm show 1000 760 160 1
 /flex storm bind
 wait 420
 /stormlocal start
@@ -13,36 +13,36 @@ wait 420
 /flex storm idle
 wait 40
 /stormm65b1 approach
-wait 260
+wait 150
 /flex storm window ready
 wait 20
 /stormm65b1 landTentacle
-wait 25
+wait 15
 /stormm65b1 checkTentacle
 shot m65b1-01-tentacle
 /stormm65b1 digHole
-wait 18
+wait 10
 /stormm65b1 checkHole
 /stormm65b1 refillHole
-wait 20
+wait 15
 /stormm65b1 checkRefill
 shot m65b1-02-refill
 /stormm65b1 mountLadder
 wait 4
 jump on
-wait 20
+wait 16
 jump off
-wait 5
+wait 4
 /stormm65b1 checkLadder
 /stormm65b1 stepTorso
-wait 20
+wait 15
 /stormm65b1 checkTorso
 shot m65b1-03-ladder-torso
 /stormm65b1 jumpOff
-wait 15
+wait 12
 /stormm65b1 checkJumpOff
 /stormm65b1 moveAway
-wait 120
+wait 110
 /stormm65b1 checkRelease
 shot m65b1-04-released
 /flex storm stop
