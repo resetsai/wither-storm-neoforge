@@ -12,6 +12,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.HopperMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -19,10 +20,17 @@ import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.RepeaterBlock;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
@@ -69,10 +77,33 @@ final class StormNativeAction {
         return s.corner(at,0).lerp(s.corner(at,7),.5);
     }
 
+    static boolean interactive(BlockState state) {
+        return state.is(Blocks.LEVER) || state.is(Blocks.REPEATER);
+    }
+
     private BlockState block() {
         if (stack.is(Items.CHEST)) {
             var facing=request.face().getAxis().isHorizontal()?request.face():p.getDirection().getOpposite();
             return Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING,facing);
+        }
+        if (stack.is(Items.HOPPER)) {
+            var facing=request.face().getAxis().isHorizontal()?request.face().getOpposite():Direction.DOWN;
+            return Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING,facing);
+        }
+        if (stack.is(Items.LEVER)) {
+            var attach=request.face()==Direction.UP?AttachFace.FLOOR
+                    :request.face()==Direction.DOWN?AttachFace.CEILING:AttachFace.WALL;
+            var facing=request.face().getAxis().isHorizontal()?request.face():p.getDirection();
+            return Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE,attach).setValue(LeverBlock.FACING,facing);
+        }
+        if (stack.is(Items.REPEATER))
+            return Blocks.REPEATER.defaultBlockState().setValue(RepeaterBlock.FACING,p.getDirection().getOpposite());
+        if (stack.is(Items.REDSTONE)) return Blocks.REDSTONE_WIRE.defaultBlockState();
+        if (stack.is(Items.REDSTONE_LAMP)) return Blocks.REDSTONE_LAMP.defaultBlockState();
+        if (stack.is(Items.REDSTONE_BLOCK)) return Blocks.REDSTONE_BLOCK.defaultBlockState();
+        if (stack.is(Items.LADDER)) {
+            var facing=request.face().getAxis().isHorizontal()?request.face():p.getDirection().getOpposite();
+            return Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING,facing);
         }
         return stack.is(Items.BARREL)?Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING,request.face())
                                    :Blocks.STONE.defaultBlockState();
@@ -272,15 +303,32 @@ final class StormNativeAction {
     }
 
     private void open() {
-        require(StormStorage.accepts(s.realState(at)) && valid(false),"查看目标已改变");
+        var state=s.realState(at);
+        if (interactive(state)) {
+            require(valid(false) && chunk.getBlockState(at)==state
+                    && allows(VolumeActionEvent.Operation.USE,center) && valid(false),"不能切换原格红石开关");
+            var hit=new BlockHitResult(Vec3.atCenterOf(at),request.face(),at,false);
+            var switched=state.useWithoutItem(body,p,hit);
+            LogUtils.getLogger().info("STORM_NATIVE_SWITCH t={} pos={} result={}",s.tick(),at.toShortString(),switched);
+            return;
+        }
+        require(StormStorage.accepts(state) && valid(false),"查看目标已改变");
         var raw=chunk.getBlockEntities().get(at);
-        require(StormStorage.matches(s.realState(at),raw),"真实存储方块不存在");
+        require(StormStorage.matches(state,raw),"真实存储方块不存在");
         var box=(RandomizableContainerBlockEntity)raw;
         require(bound(box) && box.canOpen(p) && allows(VolumeActionEvent.Operation.USE,center)
                 && allows(VolumeActionEvent.Operation.OPEN,center)
                 && valid(false) && visible(p,box),"不能打开原格容器");
         var result=p.openMenu(new SimpleMenuProvider((id,inventory,user)->{
             if (!valid(false) || !visible(user,box)) return null;
+            if (box instanceof HopperBlockEntity) return new HopperMenu(id,inventory,box) {
+                @Override public boolean stillValid(Player viewer) {
+                    boolean allowed=visible(viewer,box);
+                    if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
+                            world.getGameTime(),bound(box),StormSupport.at(p)!=null);
+                    return allowed;
+                }
+            };
             return new ChestMenu(MenuType.GENERIC_9x3,id,inventory,box,3) {
                 @Override public boolean stillValid(Player viewer) {
                     boolean allowed=visible(viewer,box);

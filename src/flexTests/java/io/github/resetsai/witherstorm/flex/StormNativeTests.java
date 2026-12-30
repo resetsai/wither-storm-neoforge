@@ -2,15 +2,19 @@ package io.github.resetsai.witherstorm.flex;
 
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import io.github.resetsai.witherstorm.flex.skin.StormPatch;
+import io.github.resetsai.witherstorm.flex.volume.StormEdits;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.UUID;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestServer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -22,10 +26,18 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.RepeaterBlock;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -281,5 +293,288 @@ public final class StormNativeTests {
             for (var p:edits) world.setBlock(p,Blocks.AIR.defaultBlockState(),18);
         }
         h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void liveAttachmentsSliceHandoff(GameTestHelper h) {
+        // Verify held() whitelist accepts default-component Stage B items and rejects patched/unsupported ones.
+        for (var ok:new Item[]{Items.BARREL,Items.CHEST,Items.HOPPER,Items.STONE,Items.LEVER,
+                Items.REPEATER,Items.REDSTONE,Items.REDSTONE_LAMP,Items.REDSTONE_BLOCK,Items.LADDER})
+            h.assertTrue(StormNativePress.held(new ItemStack(ok))>0,"Whitelist rejected "+ok);
+        for (var bad:new Item[]{Items.DIAMOND_BLOCK,Items.TRAPPED_CHEST,Items.FURNACE})
+            h.assertTrue(StormNativePress.held(new ItemStack(bad))==-1,"Whitelist accepted "+bad);
+        var renamed=new ItemStack(Items.HOPPER);
+        renamed.set(DataComponents.CUSTOM_NAME,Component.literal("Spoofed"));
+        h.assertTrue(StormNativePress.held(renamed)==-1,"Patched component stack accepted");
+
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var volume=edits.volume();
+        var siteA=new BlockPos(-949,-334,240);
+        var siteB=new BlockPos(-945,-334,240);
+        var boundsA=StormSupport.area(siteA);
+        var boundsB=StormSupport.area(siteB);
+        var baseA=edits.window(StormPatch.halo(boundsA));
+        var baseB=edits.window(StormPatch.halo(boundsB));
+
+        // Pick an authored-air cell directly on top of a solid group-2 arm cell inside both slices.
+        BlockPos anchorCell=null;
+        for (int z=236;z<=245 && anchorCell==null;z++)
+            for (int x=-950;x<=-944 && anchorCell==null;x++)
+                for (int y=-336;y<=-330;y++)
+                    if (volume.stateAt(x,y,z)>0 && volume.groupAt(x,y,z)==2
+                            && volume.stateAt(x,y+1,z)==0
+                            && boundsA.contains(x,y+1,z) && boundsB.contains(x,y+1,z)) {
+                        anchorCell=new BlockPos(x,y+1,z);
+                        break;
+                    }
+        h.assertTrue(anchorCell!=null,"No overlap surface cell found on 2nd arm");
+        var lever=Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE,AttachFace.FLOOR)
+                .setValue(LeverBlock.FACING,Direction.EAST).setValue(LeverBlock.POWERED,false);
+        var hopper=Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING,Direction.DOWN);
+        var chest=Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING,Direction.NORTH);
+        var cellsA=StormFixtures.read(baseA,new long[]{
+                StormFixtures.encode(anchorCell,lever,boundsA),
+                StormFixtures.encode(anchorCell.east(),hopper,boundsA),
+                StormFixtures.encode(anchorCell.east(2),chest,boundsA)
+        },siteA);
+        var cellsB=StormFixtures.read(baseB,new long[]{
+                StormFixtures.encode(anchorCell,lever,boundsB),
+                StormFixtures.encode(anchorCell.east(),hopper,boundsB),
+                StormFixtures.encode(anchorCell.east(2),chest,boundsB)
+        },siteB);
+        h.assertTrue(cellsA!=null && cellsB!=null && !cellsA.parts.isEmpty() && !cellsB.parts.isEmpty(),
+                "Failed to construct LIVE attachment slices");
+
+        var id=UUID.randomUUID();
+        var origin=new BlockPos(1000,480,160);
+        var chain=new ArrayList<StormSupport>();
+        StormChart prevChart=null;
+        for (int t=2470;t<=2474;t++) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            var a=new StormSupport(id,t,2400,origin,frame,cellsA,0,StormPacket.Mode.LIVE);
+            var b=new StormSupport(id,t,2400,origin,frame,cellsB,0,StormPacket.Mode.LIVE);
+            h.assertTrue(StormJoin.paired(a,b),"LIVE paired rejected matching attachments at t="+t);
+            var mat=StormFloor.material(a);
+            h.assertTrue(mat!=null,"Missing material for LIVE attachment slice");
+            var chart=new StormChart(a,mat);
+            if (prevChart!=null) h.assertTrue(prevChart.positive(mat,chart),"Attachment fold at t="+t);
+            prevChart=chart;
+            chain.add(a);
+        }
+        // confirmedStep and nextFromSole must now accept valid LIVE chains with non-empty parts.
+        h.assertTrue(StormSupport.confirmedStep(chain,chain.get(0),chain.get(1),chain.get(3))==chain.get(3),
+                "confirmedStep rejected LIVE attachment chain");
+        h.assertTrue(StormSupport.nextFromSole(chain,chain.get(0),chain.get(0),chain.get(4),2470,2470)==chain.get(4)
+                || StormSupport.nextFromSole(chain,chain.get(0),chain.get(0),chain.get(4),2470,2470)==chain.get(3),
+                "nextFromSole rejected LIVE attachment chain");
+
+        // Negative control: mismatched lever state or missing attachment on slice B must fail paired().
+        var flippedLever=lever.setValue(LeverBlock.POWERED,true);
+        var mismatchB=StormFixtures.read(baseB,new long[]{
+                StormFixtures.encode(anchorCell,flippedLever,boundsB),
+                StormFixtures.encode(anchorCell.east(),hopper,boundsB),
+                StormFixtures.encode(anchorCell.east(2),chest,boundsB)
+        },siteB);
+        var missingB=StormFixtures.read(baseB,new long[]{
+                StormFixtures.encode(anchorCell,lever,boundsB),
+                StormFixtures.encode(anchorCell.east(),hopper,boundsB)
+        },siteB);
+        var frame2470=rig.frame(StormScore.sample(2470,StormScore.idle()));
+        var supA=new StormSupport(id,2470,2400,origin,frame2470,cellsA,0,StormPacket.Mode.LIVE);
+        h.assertTrue(!StormJoin.paired(supA,new StormSupport(id,2470,2400,origin,frame2470,mismatchB,0,StormPacket.Mode.LIVE))
+                && !StormJoin.paired(supA,new StormSupport(id,2470,2400,origin,frame2470,missingB,0,StormPacket.Mode.LIVE)),
+                "paired() accepted mismatched attachment states");
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=260)
+    public static void hopperAndRedstoneMovingArm(GameTestHelper h) {
+        var world=h.getLevel();
+        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("GT only");
+        var rig=StormAssets.load().join();
+        var volume=rig.design().volume();
+        var palette=StormGenerator.states(volume);
+        var id=UUID.randomUUID();
+        var live0=new StormPacket(id,2440,BlockPos.ZERO,1,
+                StormPacket.Mode.LIVE,0,StormScore.idle(),StormScore.idle());
+        var frame0=rig.rest();
+        var work=new StormWorkset(new StormSupport.Source(world,world,live0,frame0,null));
+        var edits=new ArrayList<BlockPos>();
+        var forced=new ArrayList<ChunkPos>();
+        var loaded=new HashSet<ChunkPos>();
+        var player=PlayerFixture.make(world,"RedstoneA");
+        var wrongBody=world.getServer().getLevel(Level.END);
+
+        // Build a 3x3 stone deck anchored on SITE_A so hopper line (z=138) and redstone line (z=140)
+        // stay separated by 1 air row and fully inside both SITE_A and SITE_B grids.
+        var h1=new BlockPos(-1926,111,138);
+        var h2=h1.east();
+        var chestPos=h2.east();
+        var leverPos=new BlockPos(-1926,111,140);
+        var repeaterPos=leverPos.east();
+        var lampPos=repeaterPos.east();
+        var cleanup=new Runnable() {
+            boolean done;
+            @Override public void run() {
+                if (done) return;
+                done=true;
+                for (var pos:new BlockPos[]{h1,h2,chestPos}) {
+                    var be=world.getBlockEntity(pos);
+                    if (be instanceof Container c) c.clearContent();
+                }
+                for (int i=edits.size()-1;i>=0;i--) world.setBlock(edits.get(i),Blocks.AIR.defaultBlockState(),18);
+                for (var cp:forced) world.setChunkForced(cp.x,cp.z,false);
+            }
+        };
+
+        try {
+            for (var site:new BlockPos[]{SITE_A,SITE_B}) {
+                var halo=StormPatch.halo(StormSupport.area(site));
+                for (int cz=halo.z0()>>4;cz<=(halo.z1()-1)>>4;cz++)
+                    for (int cx=halo.x0()>>4;cx<=(halo.x1()-1)>>4;cx++) {
+                        var cp=new ChunkPos(cx,cz);
+                        if (loaded.add(cp) && world.setChunkForced(cx,cz,true)) forced.add(cp);
+                    }
+                for (int z=halo.z0();z<halo.z1();z++) for (int x=halo.x0();x<halo.x1();x++)
+                    for (int y=halo.y0();y<halo.y1();y++) {
+                        var pos=new BlockPos(x,y,z);
+                        if (edits.contains(pos)) continue;
+                        var state=palette[volume.stateAt(x,y,z)];
+                        h.assertTrue(world.isEmptyBlock(pos),"Fixture not empty at "+pos);
+                        if (!state.isAir()) {
+                            edits.add(pos);
+                            h.assertTrue(world.setBlock(pos,state,18),"Write arm at "+pos);
+                        }
+                    }
+            }
+
+            // Place solid stone bases at y=110 (plus a deck bridge at (-1926,110,139) so both rows
+            // share one face-connected group-2 attachment component anchored on SITE_A).
+            var bases=new BlockPos[]{h1.below(),h2.below(),chestPos.below(),
+                    new BlockPos(-1926,110,139),
+                    leverPos.below(),repeaterPos.below(),lampPos.below()};
+            for (var bpos:bases) {
+                h.assertTrue(volume.stateAt(bpos.getX(),bpos.getY(),bpos.getZ())==0 && world.isEmptyBlock(bpos),
+                        "Deck position occupied at "+bpos);
+                edits.add(bpos);
+                world.setBlock(bpos,Blocks.STONE.defaultBlockState(),18);
+            }
+            for (var tpos:new BlockPos[]{h1,h2,chestPos,leverPos,repeaterPos,lampPos}) {
+                h.assertTrue(volume.stateAt(tpos.getX(),tpos.getY(),tpos.getZ())==0 && world.isEmptyBlock(tpos),
+                        "Machine position occupied at "+tpos);
+                edits.add(tpos);
+            }
+            world.setBlock(h1,Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING,Direction.EAST),18);
+            world.setBlock(h2,Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING,Direction.EAST),18);
+            world.setBlock(chestPos,Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING,Direction.NORTH),18);
+            world.setBlock(leverPos,Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE,AttachFace.FLOOR)
+                    .setValue(LeverBlock.FACING,Direction.EAST),18);
+            world.setBlock(repeaterPos,Blocks.REPEATER.defaultBlockState().setValue(RepeaterBlock.FACING,Direction.WEST),18);
+            world.setBlock(lampPos,Blocks.REDSTONE_LAMP.defaultBlockState(),18);
+
+            // Open both overlapping slices directly in LIVE mode with all 13 attachments present.
+            work.update(live0,frame0);
+            for (var site:new BlockPos[]{SITE_A,SITE_B}) {
+                var probe=EntityType.PIG.create(world);
+                probe.setPos(Vec3.atCenterOf(site).add(0,1.3,0));
+                probe.setOnGround(true);
+                work.note(probe);
+                work.update(live0,frame0);
+            }
+            var srcA=work.get(SITE_A);
+            var srcB=work.get(SITE_B);
+            h.assertTrue(srcA!=null && srcB!=null && srcA!=srcB
+                    && srcA.accepted!=null && srcB.accepted!=null,
+                    "Missing overlapping LIVE arm slices with attachments");
+
+            // Verify StormStorage & matchesTarget for real HopperBlockEntity across both slices.
+            var firstHopper=(RandomizableContainerBlockEntity)world.getBlockEntity(h1);
+            var secondHopper=(RandomizableContainerBlockEntity)world.getBlockEntity(h2);
+            var destChest=(RandomizableContainerBlockEntity)world.getBlockEntity(chestPos);
+            h.assertTrue(firstHopper!=null && secondHopper!=null && destChest!=null,"Missing machine BEs");
+            h.assertTrue(StormStorage.accepts(world.getBlockState(h1))
+                    && StormStorage.matches(world.getBlockState(h1),firstHopper)
+                    && !StormStorage.matches(world.getBlockState(h1),destChest),
+                    "Hopper storage check failed");
+            var chunkH1=world.getChunkAt(h1);
+            h.assertTrue(StormNativeAction.matchesTarget(srcA.accepted,srcB.accepted,srcB,world,chunkH1,h1,firstHopper,false)
+                    && !StormNativeAction.matchesTarget(srcA.accepted,srcB.accepted,srcB,wrongBody,chunkH1,h1,firstHopper,false)
+                    && StormJoin.paired(srcA.accepted,srcB.accepted),
+                    "Cross-slice LIVE hopper verification failed");
+
+            firstHopper.setItem(0,new ItemStack(Items.IRON_INGOT,3));
+        } catch (RuntimeException | AssertionError e) {
+            cleanup.run();
+            throw e;
+        }
+
+        final int[] state={0,0}; // [phase, ticksInPhase]
+        h.onEachTick(()->{
+            try {
+                if (state[0]==3) return;
+                int t=state[1]++;
+                var liveTick=2440+t;
+                var liveStage=new StormPacket(id,liveTick,BlockPos.ZERO,1,
+                        StormPacket.Mode.LIVE,0,StormScore.idle(),StormScore.idle());
+                var frame=rig.frame(StormScore.sample(liveTick,StormScore.idle()));
+                if (state[0]==0) {
+                    if (!world.isPositionEntityTicking(h1) || !world.isPositionEntityTicking(lampPos)) return;
+                    // Toggle lever ON once chunks are entity-ticking.
+                    world.getBlockState(leverPos).useWithoutItem(world,player,
+                            new BlockHitResult(Vec3.atCenterOf(leverPos),Direction.UP,leverPos,false));
+                    state[0]=1;
+                    return;
+                }
+                var first=(RandomizableContainerBlockEntity)world.getBlockEntity(h1);
+                var second=(RandomizableContainerBlockEntity)world.getBlockEntity(h2);
+                var dest=(RandomizableContainerBlockEntity)world.getBlockEntity(chestPos);
+                var curA=work.get(SITE_A);
+                var curB=work.get(SITE_B);
+                if (curA!=null) curA.touched=world.getGameTime();
+                if (curB!=null) curB.touched=world.getGameTime();
+                if (state[0]==1) {
+                    if (count(dest,Items.IRON_INGOT)<3 || !world.getBlockState(lampPos).getValue(RedstoneLampBlock.LIT)) return;
+                    h.assertTrue(count(first,Items.IRON_INGOT)==0 && count(second,Items.IRON_INGOT)==0
+                            && count(dest,Items.IRON_INGOT)==3,"Iron ingots not conserved on moving arm");
+                    work.invalidate(h1);
+                    work.invalidate(lampPos);
+                    work.update(liveStage,frame);
+                    var liveA=work.get(SITE_A);
+                    var liveB=work.get(SITE_B);
+                    h.assertTrue(liveA!=null && liveB!=null
+                            && liveA.accepted!=null && liveB.accepted!=null
+                            && liveA.accepted.realState(lampPos).getValue(RedstoneLampBlock.LIT)
+                            && liveB.accepted.realState(lampPos).getValue(RedstoneLampBlock.LIT)
+                            && StormJoin.paired(liveA.accepted,liveB.accepted),
+                            "LIT lamp state failed to pair across LIVE slices");
+                    // Toggle lever OFF and verify lamp turns off while chest keeps all 3 ingots.
+                    world.getBlockState(leverPos).useWithoutItem(world,player,
+                            new BlockHitResult(Vec3.atCenterOf(leverPos),Direction.UP,leverPos,false));
+                    state[0]=2;
+                    return;
+                }
+                if (state[0]==2 && !world.getBlockState(lampPos).getValue(RedstoneLampBlock.LIT)) {
+                    work.invalidate(lampPos);
+                    work.update(liveStage,frame);
+                    var liveA=work.get(SITE_A);
+                    var liveB=work.get(SITE_B);
+                    h.assertTrue(liveA!=null && liveB!=null
+                            && liveA.accepted!=null && liveB.accepted!=null
+                            && !liveA.accepted.realState(lampPos).getValue(RedstoneLampBlock.LIT)
+                            && !liveB.accepted.realState(lampPos).getValue(RedstoneLampBlock.LIT)
+                            && StormJoin.paired(liveA.accepted,liveB.accepted)
+                            && count(dest,Items.IRON_INGOT)==3,
+                            "OFF lamp or cargo conservation failed across LIVE slices");
+                    state[0]=3;
+                    cleanup.run();
+                    h.succeed();
+                }
+            } catch (RuntimeException | AssertionError e) {
+                state[0]=3;
+                cleanup.run();
+                throw e;
+            }
+        });
     }
 }

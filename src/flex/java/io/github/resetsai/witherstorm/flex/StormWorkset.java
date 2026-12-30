@@ -140,7 +140,8 @@ final class StormWorkset {
         var right=b.accepted;
         return left.mode()==right.mode() && (left.mode()==StormPacket.Mode.BIND
                 || joinable && left.mode()==StormPacket.Mode.LIVE
-                    && left.cells().parts.isEmpty() && right.cells().parts.isEmpty())
+                    && (left.cells().parts.isEmpty() && right.cells().parts.isEmpty()
+                        || StormJoin.overlapMatches(left,right)))
                 && left.epoch()==right.epoch() && left.tick()==right.tick()
                 && left.origin().equals(right.origin()) && left.frame()==right.frame()
                 && owner(left)>=0 && owner(left)==owner(right)

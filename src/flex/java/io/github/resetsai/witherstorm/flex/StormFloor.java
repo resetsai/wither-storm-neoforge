@@ -578,7 +578,7 @@ public final class StormFloor {
 
     static BlockPos recentFoot(AABB box,StormSupport observed,History h) {
         if (h==null || !observed.sameStream(h.source) || observed.cells().site==null
-                || observed.mode()!=StormPacket.Mode.LIVE || !observed.cells().parts.isEmpty()) return null;
+                || observed.mode()!=StormPacket.Mode.LIVE) return null;
         var poses=h.recent.descendingIterator();
         long age=observed.tick()-h.source.tick();
         if (age<0) return null;

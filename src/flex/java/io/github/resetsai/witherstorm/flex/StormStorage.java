@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 
@@ -16,13 +17,15 @@ final class StormStorage {
     private StormStorage() {}
 
     static boolean accepts(BlockState state) {
-        return state.is(Blocks.BARREL) || state.is(Blocks.CHEST)
+        return state.is(Blocks.BARREL) || state.is(Blocks.HOPPER) || state.is(Blocks.CHEST)
                 && state.getValue(ChestBlock.TYPE)==ChestType.SINGLE && state.getFluidState().isEmpty();
     }
 
     static boolean matches(BlockState state,BlockEntity box) {
-        return box!=null && accepts(state)
-                && box.getClass()==(state.is(Blocks.BARREL)?BarrelBlockEntity.class:ChestBlockEntity.class);
+        if (box==null || !accepts(state)) return false;
+        if (state.is(Blocks.BARREL)) return box.getClass()==BarrelBlockEntity.class;
+        if (state.is(Blocks.HOPPER)) return box.getClass()==HopperBlockEntity.class;
+        return box.getClass()==ChestBlockEntity.class;
     }
 
     // No implicit joining, even if a neighbour currently points away. Vanilla

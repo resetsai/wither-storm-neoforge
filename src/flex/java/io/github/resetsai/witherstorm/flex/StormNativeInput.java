@@ -25,7 +25,8 @@ public final class StormNativeInput {
         var s=StormSupport.current(mc.level);
         if (s==null || s.cells().site==null) return;
         var hit=StormNativeAim.pick(p,s);
-        if (hit==null || value==0 && !StormStorage.accepts(s.realState(hit.pos()))) return;
+        if (hit==null || value==0 && !StormStorage.accepts(s.realState(hit.pos()))
+                && !StormNativeAction.interactive(s.realState(hit.pos()))) return;
         event.setCanceled(true);
         event.setSwingHand(false);
         PacketDistributor.sendToServer(new StormNativePress(s.id(),s.epoch(),s.tick(),s.revision(),
