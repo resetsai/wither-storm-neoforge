@@ -9,12 +9,11 @@ Minecraft Java 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 的创造模式纯方块
 1. 在 `resetsai/wither-storm-neoforge` 执行 `git status --short --branch`、`git rev-parse --short HEAD`、`git log -5 --oneline`、`git remote -v`。确认工作树、授权分支与远端，保护已有改动。
 2. 查看 `git diff --stat ba06b9e..HEAD`。基线事实用 `git show ba06b9e:相对路径` 核对，新变动查实际分支。旧说明里的分支、PR 和 JAR 版本不能证明当前进度。
 3. 先读 [HANDOFF](docs/HANDOFF.md) 的状态表和一个任务。无指定任务时从 H01 开始。每轮保留可复现的失败条件，只做一个可回退的改动。
-4. Linux 上 `docs/ARCHITECTURE.md` 与既有 `docs/architecture.md` 同时存在。用区分大小写的工作树，遇到冲突先用 `git show HEAD:docs/ARCHITECTURE.md` 与小写路径分别读，勿互相覆盖。
 
 | 任务 | 首读 | 需要证据时再读 |
 |---|---|---|
 | 能力、范围、优先级 | [交接](docs/HANDOFF.md)、[试玩](README.md) | [M6](ROADMAP.md)、[创造模式](docs/creative-body.md) |
-| 数据归属、调用链、常量与交叉检查 | [基线架构](docs/ARCHITECTURE.md) | [原架构](docs/architecture.md)、[实验](docs/architecture-probes.md) |
+| 数据归属、调用链、常量与交叉检查 | [基线架构](docs/architecture.md#基线实现与不变量) | [长期设计](docs/architecture.md#长期设计与验收)、[实验](docs/architecture-probes.md) |
 | 选型、否决方案、基线反例 | [决策索引](docs/DECISIONS.md) | [原始 ADR](docs/decisions/)、[故事设定](docs/story-storm.md) |
 | 第二臂失足、切片、原格操作与 AI | [最后失败场次](docs/flex-storm-lease-handoff.md) | [邻片](docs/flex-storm-nearby.md)、[容器](docs/flex-native-cell.md)、[居民与访客](docs/flex-mobile-authority.md) |
 | 身体损伤、环流与工坊修补 | [战损](docs/flex-storm-scars.md)、[整模账本](docs/flex-stage-supply.md) | [拦截](docs/flex-stage-hand.md)、[组织修补](docs/flex-tissue-repair.md) |
