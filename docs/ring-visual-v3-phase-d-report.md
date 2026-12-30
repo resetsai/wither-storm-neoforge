@@ -59,3 +59,14 @@ All media captured via `tools/recipes/ring-v3-phase-d.txt` (`1280×720`, heroic 
 - `src/flex/java/io/github/resetsai/witherstorm/flex/FlowRenderer.java`
 - `tools/recipes/ring-v3-phase-d.txt`
 - `docs/ring-visual-v3-phase-d-report.md`
+
+## 5. GitHub Actions Cloud-First CI & M6.5a Standing Mandate (2026-12-30)
+
+- **3-Way Parallel GitHub Actions Verification (`Run #52821800276` on `1bc27df`, ALL GREEN)**:
+  - `Guardrails + Build + 360 GameTests`: PASS (`360 GAME TESTS COMPLETE IN 4.212 min`, `AIR_LOAD n=8192`: `serverNsP50=1.88ms / P95=1.91ms`, `clientNsP50=1.66ms / P95=1.69ms`).
+  - `1:32 Four-Lighting Stills + 30-Frame Video`: PASS (~2 min).
+  - `1:1 Kilometre-Scale (4096 Units) Showcase`: PASS (~2 min; next 1:1 re-shoot will pull camera to `radius=1800`, `lens ~4200` and enable `-Dwitherstorm.detail=EXACT`).
+- **Standing Rendering Baseline (M6.5a 全身原格渲染 · 逐格表面)**:
+  - All subsequent development and 1:1 visual validation target `-Dwitherstorm.detail=EXACT` per `ROADMAP.md` #4 (`docs/flex-exact-renderer.md`, `docs/flex-exact-atlas.md`, 44,712,048 exposed unit faces, per-block surface & near-field 1×1 atlas expansion). `OVERVIEW`/`STANDARD`/`FINE` remain transitional fallbacks only.
+- **Cloud-First Verification Policy**:
+  - Source code, tests (`src/flexTests/`), showcase code (`src/flexShowcase/`), recipes (`tools/recipes/`), offline verifiers (`tools/check_*.py`), and workflows (`.github/workflows/`) are maintained in Git and verified automatically on public-repo GitHub Actions runners upon `git push`.

@@ -31,11 +31,14 @@
    - 远景深度投影统一调用现有 `StormDepth.project(proj, v)`（`m65a` 升级了内部 50% C0 对数曲线但签名不变，日后合入 `main` 自动生效）。
    - Iris 开包与阴影分流统一通过 `main` 已就绪的 `StormPipeline` 与 `StormShadow.render(...)`，严格遵守 ADR 010，不注入自定义着色器。
    - `FlowRenderer` 热循环严格实行零 per-unit GC 分配（复用 `Matrix4f`/`Vector3f` 缓冲）、按层视锥保守剔除与远层体素合并 LOD，不依赖任何 NVIDIA 私有扩展。
-2. **云端分工闭环（当前云机 + Kaggle 4 核 30 GB / T4）**：
-   - 逻辑、守恒、360+ GameTest 与 8192 满载 CPU/GC 性能对照在当前云机快速闭环。
-   - 完整凋零风暴客户端双尺度（1:1 远景 + 1:32 中近景）四路光影实拍、Iris + Sodium + MakeUp Ultra Fast 9.6b 开包日食投影与动态视频渲染优先在 **Kaggle（4 核 30 GB RAM / T4）** 批处理完成，当前云机作为即时兜底。
-   - **安全隔离**：Kaggle Token 与临时拉取的 Sodium/Iris/光影包绝不写入 Git 仓库、绝不写入持久记忆。
-3. **上游合入后收口（非阻塞）**：
+2. **M6.5a 全身原格渲染 · 逐格表面硬基线（2026-12-30 锁定）**：
+   - 后续所有视觉、渲染与 1:1 实拍开发一律以 **M6.5a 全身原格渲染、逐格表面**（`ROADMAP.md` #4、[`docs/flex-exact-renderer.md`](flex-exact-renderer.md)、[`docs/flex-exact-atlas.md`](flex-exact-atlas.md)）为准：运行期使用 `-Dwitherstorm.detail=EXACT`，不论距离以真实体素逐面确定轮廓、材料、空隙、共享角点与变形权重（覆盖原稿 44,712,048 个暴露单位面，`OVERVIEW`/`STANDARD`/`FINE` 仅作过渡与回退），1:1 + 光影包近景保持 1×1 原版方块图集逐格展开。
+   - 离线几何与逐格不变量通过 `python3 tools/check_storm_exact.py` 与 `python3 tools/check_storm_stream.py` 校验；软件光栅（`llvmpipe`）仅验收几何正确性与相对开销，RTX 4070 Laptop 8GB 绝对帧率单独留作真机验收。
+3. **GitHub Actions 云端优先闭环（2026-12-30 批准启用）**：
+   - 本仓库为公开仓库，重算力编译、360+ 全量 GameTest、8192 满载性能采集、以及无头客户端双尺度（1:32 中近景 + 1:1 `EXACT` 全尺寸）四路光影实拍与动态视频渲染，全部优先卸载至 **GitHub Actions 4 核 16 GB 并行云机**（`.github/workflows/build.yml` + `.github/workflows/ring-visual-v3-ci.yml`）。
+   - 验证代码本身（`src/flexTests/`、`src/flexShowcase/`、`tools/recipes/*.txt`、`tools/check_*.py`、`.github/workflows/*.yml`）均可直接修改提交并 `git push` 触发云端自动编译与并行验证；当前云机仅负责代码编辑、秒级护栏/单测与 Artifact 审片。
+   - **安全隔离**：GitHub/Kaggle Token、私有存档与临时拉取的第三方 JAR/光影包绝不写入 Git 仓库或持久记忆。
+4. **上游合入后收口（非阻塞）**：
    - 待上游 PR 合入 `main` 后，将 `feat/ring-visual-v3` 零冲突 rebase/merge 至最新 `main`；未来具备 RTX 4070 真机时仅补测绝对 GPU 帧率与 exact 本体同框，无需返工业务代码。
 
 ---
