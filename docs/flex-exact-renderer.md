@@ -194,4 +194,44 @@ line 35, column 35: error: invalid local parameter number (Limit exceeded: 969 >
 4. **按 `owner` 合并的 `source` SSBO 缓冲池 + 单次 2D 派发**（[StormExactRenderer.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormExactRenderer.java) / [StormUnpack.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormUnpack.java) / [storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl)）：21 个 `owner` 各自合并为单个 SSBO（总显存不变约 403 MiB，支持局部挖洞 `glBufferSubData` 原地更新与容量增长时单 `owner` 重分配），通过 `gl_WorkGroupID.y` 索引槽位把每帧 `516` 次 `binding=0` 绑定与 `516` 次 `glDispatchCompute` 压至 `21` 次绑定与 `43` 次 2D 派发；当 `exactMiB` 低于总源数据大小时自动回退至现有逐批 LRU 缓存（`dispatchSingle`）。
 
 - **正确性与释放**：5 视角（`px-nocull` vs `px-pool`）中 `PxLip`/`PxArm`/`PxTurn` 为 `BYTE_IDENTICAL`，`PxWide`（`draws=43`，`survived=401665`）与 `PxBack`（`draws=52`，`survived=266181`）剔除云层后均为 `storm_px=0`；`AbLip` `draws=18`、`AbArm` `draws=4`、`AbTurn` `draws=36`；`exactVerify=true` 下 `pooled=true` 的 `pass=0` 21/21 组 `peak=0.0`、`pass=1`（`-Prenderer=STANDARD`）21/21 组颜色逐比特一致且最大位置差 `1.8310547E-4`；低显存回退 `-PexactMiB=64`（日志确认 `pooled=false`）同样 21/21 组 `peak=0.0`；`check_storm_stream.py --bounds` 覆盖 8 姿态 403,929,888 动态角与 123 帧中颌 260,548,932 角全部通过；所有运行停机 `STORM_EXACT_CLOSED sourceBytes=0`，零 GL 错误。离线 `-Pflex verifySableRelease build`、`verify_flex.py --jar`、`bind_storm.py`、`check_storm_stream.py`（SHA-256 `8f8225c6...`）全部通过。
-- **暂缓 Hi-Z 与下一步判断**：原生 GL 4.6 下稳态 `cpuUs` 已压至 **0.63–0.80 ms**，整帧达 **283–310 FPS（3.21–3.54 ms）** 且仅 0.4%–2.2% 矩形覆盖像素中心；继续投入复杂 Hi-Z 深度金字塔在原生路径已无显著收益，且需处理玻璃/薄臂/跨帧相机防误剔。下一步直接进入 RTX 4070 上 `Sodium 0.8.15 + Iris 1.8.14-beta.1 + MakeUp Ultra Fast 9.6b` 对照矩阵，仅当开包近景出现片元瓶颈时再评估 Hi-Z。
+- **暂缓 Hi-Z 与下一步判断**：原生 GL 4.6 下稳态 `cpuUs` 已压至 **0.63–0.80 ms**，整帧达 **283–310 FPS（3.21–3.54 ms）** 且仅 0.4%–2.2% 矩形覆盖像素中心；继续投入复杂 Hi-Z 深度金字塔在原生路径已无显著收益，且需处理玻璃/薄臂/跨帧相机防误剔。
+
+## RTX 4070 上 Sodium 0.8.15 + Iris 1.8.14-beta.1 + MakeUp Ultra Fast 9.6b 对照矩阵
+
+### 测试环境与组件版本
+
+- 硬件：NVIDIA GeForce RTX 4070 Laptop GPU（`4.6.0 NVIDIA 621.47`，8,188 MiB GDDR6），Intel i9-14900HX（32 逻辑线程），1280×720，`view=12`，`sim=12`，`vsync=false`，`cap=260`，`-Pflex -Pshowcase -PnoMouseGrab=true -Pdetail=EXACT`。
+- 外置测试依赖（仅临时拷贝至被忽略的 `run/flex-showcase/mods` 与 `shaderpacks`，测完即清理，不入库）：Sodium `0.8.15+mc1.21.1`、Iris `1.8.14-beta.1+mc1.21.1`（SHA-512 均与 [光影兼容说明](flex-shader-compat.md) 一致）及 `MakeUp-UltraFast-9.6b.zip`。
+- 脚本：`tools/recipes/storm-meter.txt`（远景全身机位 `1100, 260, 7800 -> 0, 0, 125`）。
+
+### 首轮开包截图暴露的 TAA 抖动 × 亚像素剔除缺陷与修复
+
+首轮 MakeUp Ultra Fast 9.6b 开包截图（`MuDiag-cull.png`、`meterBind.png`、`meterLive.png`）发现严重视觉缺陷：`pass=1` 且 `cull=true subpixel=true` 时仅剩 `owner=0..1` 刚性躯干与三条牵引光（`survived=100,607`），而 **`owner=2..20`（全部三颗头与十三条触手）完全消失**；关闭剔除（`-PexactNoCull=true`，`MuDiag-nocull.png`）则 21 个归属组全部正常显示。
+
+根因：Iris 光影包在 `pass=1`（标准 `POSITION_COLOR`）接管顶点着色器，MakeUp 9.6b 对 `gl_Position.xy` 施加了亚像素 TAA 抖动（未体现在 `event.getProjectionMatrix()` 中）。远景 `z=7800` 处动态 `owner=2..20` 面均为 `1×1` 单位面（约 `0.066` px 宽）；未抖动的 `subpixelCull` 仅保留中心附近面，被 TAA 抖动再次偏移后全部脱靶像素中心而被硬件光栅器丢弃，大面积贪心合面的躯干（`>0.5` px）仍能命中。
+
+修复方案（纯标准 GL 4.3，零私有扩展，零实体特判）：
+1. [StormExactRenderer.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormExactRenderer.java)：将 `subpixel` 限定在 `pass == 0`（自研 `storm_body.vsh` 独占 `gl_Position`，无第三方 TAA 抖动）。
+2. [storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl)：在刚性 `fastRigid` 与动态两处屏幕视锥剔除边界均增加 `2` px 保守保护带（`-2.` 与 `viewport + 2.`），防止 TAA 抖动误切视口边缘面。
+
+修复后复测 `MuDiag-cull-fix.png`（`pass=1 compute=true cull=true subpixel=false`）存活面恢复至 `7,139,882`，**三颗头、白牙、发光眼与十三条触手全部完整呈现**，与 `MuDiag-nocull.png` 视觉一致；修复后的 `meterBind.png` 与 `meterLive.png` 均完整显示全身与三条牵引光。
+
+### 四路不限帧实测矩阵（RTX 4070，1280×720，`view=12`，`vsync=false cap=260`）
+
+| 组合 | 渲染路径 (`STORM_RENDER`) | `empty` | `bind` | `live` | `swing` | `move` | `clear` | 稳态 `cpuUs` (min/avg/max) | `draws` | 显存 (`nvidia-smi`) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
+| 原生 | `authored` | 3,704.99 (0.239 ms) | **309.83 (3.205 / P95 4.316 ms)** | **282.89 (3.535 / P95 4.579 ms)** | **287.71 (3.478 / P95 4.383 ms)** | **283.16 (3.535 / P95 4.531 ms)** | 3,493.02 (0.252 ms) | 0.53 / 0.99 / 2.35 ms | 43 | — |
+| Sodium 0.8.15 | `authored` (`sodium=true`) | 3,730.65 (0.245 ms) | **296.11 (3.353 / P95 4.004 ms)** | **288.62 (3.421 / P95 4.356 ms)** | **302.08 (3.292 / P95 4.111 ms)** | **282.10 (3.556 / P95 4.417 ms)** | 3,044.97 (0.294 ms) | 0.52 / 0.97 / 1.82 ms | 43 | — |
+| Sodium + Iris 关包 | `authored` (`activeOrUnknown=false`) | 2,978.28 (0.305 ms) | **310.56 (3.207 / P95 3.849 ms)** | **296.75 (3.350 / P95 4.031 ms)** | **301.85 (3.296 / P95 3.973 ms)** | **285.70 (3.529 / P95 4.222 ms)** | 2,999.06 (0.308 ms) | 0.51 / 0.81 / 1.55 ms | 43 | — |
+| **Sodium + Iris + MakeUp 9.6b** | `position_color` (`pass=1`, `subpixel=false`) | 1,224.01 (0.757 ms) | **112.35 (8.827 / P95 10.165 ms)** | **109.64 (8.977 / P95 10.446 ms)** | **113.37 (8.735 / P95 10.240 ms)** | **114.69 (8.664 / P95 9.715 ms)** | 1,236.80 (0.753 ms) | 1.76 / 2.58 / 3.32 ms | 43–44 | **1,549 → 2,481 MiB (+932 MiB)** |
+
+注：四路运行全程 `tps=20.00`、`pooled=true`、`resident=422548588`（约 403 MiB），停机均记录 `STORM_EXACT_CLOSED sourceBytes=0`。MakeUp 9.6b 下其余阶段：`cold` 339.51 FPS、`coldWindow` 1,246.56 FPS、`loadedWindow` 1,283.73 FPS、`release` 1,264.81 FPS、`afterRelease` 1,265.29 FPS，结束时显存回落至 `1,531 MiB`（峰值占 8,188 MiB 的 30.3%）。此前因 `subpixel=true` 丢弃 `owner=2..20` 得到的无效 MakeUp 帧率已作废，表中均为修复后的实测数据。
+
+### 修复后真机回读与离线门禁
+
+- **MakeUp 9.6b 白天远景 `AbWide`（`time=6000`，`150,-510,3300 -> 0,-305,610`）**：`exactVerify=true` 下 `pass=1` **21/21 归属组（`owner=0..20`）全部通过**，颜色逐比特一致，最大绝对位置分量差 `1.8310547E-4`（`owner=11`）；因 `z=3300` 超出 MakeUp 默认阴影视锥，此机位 `pass=2` 为 `pages=0/10153`。
+- **MakeUp 9.6b 白天近颌 `MuShadowVerify`（`time=6000`，`-10,-577,1010 -> 2.5,-582,998`）**：`pass=2`（太阳阴影，`pages=93/10153`，`faces=426,415`，`draws=24`）**7/7 可见组（`owner=7, 10..15`）全部 `peak=0.0`**，截图海晶灯牙面图集与阶梯阴影清晰无伪影。
+- **原生 `pass=0` 回归**：`exactVerify=true` **21/21 组（`owner=0..20`）全部 `peak=0.0`**，停机 `STORM_EXACT_CLOSED sourceBytes=0`。
+- **离线门禁**：`-Pflex verifySableRelease build` 通过；`tools/verify_flex.py --jar` 通过（`0.4.0-alpha.1`，254 生产类）；`tools/check_storm_stream.py` 通过（SHA-256 `8f8225c6...`）；发行包泄漏检查 `LEAK_COUNT=0`。
+
+边界说明：本轮未涵盖其他光影包（如 Complementary / BSL）、高分辨率（1440p/4K）与同机位频繁热切换压测；在 MakeUp 9.6b 下为保证第三方 TAA 抖动下零漏面，`pass=1` 关闭了亚像素剔除，远景全量光栅化约 714 万正面（仍达 110–115 FPS，若后续更重光影包出现瓶颈再评估保守膨胀亚像素或分包白名单）；默认画质仍保持 `STANDARD`。

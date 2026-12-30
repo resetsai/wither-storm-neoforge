@@ -441,7 +441,8 @@ final class StormExactRenderer implements AutoCloseable {
                     vpW=vp.get(2);
                     vpH=vp.get(3);
                 }
-                subpixel=!Boolean.getBoolean("witherstorm.exactNoSubpixel")
+                // Restrict subpixel culling to pass==0 where our vertex shader owns gl_Position without pack TAA jitter.
+                subpixel=pass==0 && !Boolean.getBoolean("witherstorm.exactNoSubpixel")
                         && vpW>0 && vpH>0 && glGetInteger(GL_SAMPLES)==0;
             }
             glBindVertexArray(vao[stock?1:0]);

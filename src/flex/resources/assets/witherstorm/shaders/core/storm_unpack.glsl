@@ -74,7 +74,7 @@ void main() {
                     sMax=max(sMax,s);
                 }
                 if (!clipNear) {
-                    if (sMax.x<0. || sMin.x>=viewport.x || sMax.y<0. || sMin.y>=viewport.y) {
+                    if (sMax.x<-2. || sMin.x>=viewport.x+2. || sMax.y<-2. || sMin.y>=viewport.y+2.) {
                         alive=false;
                     } else if (subpixelCull!=0) {
                         // Conservative margin for 1/256 HW subpixel snapping and FP32 rounding.
@@ -120,7 +120,7 @@ void main() {
                         sMax=max(sMax,s);
                     }
                     if (!clipNear) {
-                        if (sMax.x<0. || sMin.x>=viewport.x || sMax.y<0. || sMin.y>=viewport.y) {
+                        if (sMax.x<-2. || sMin.x>=viewport.x+2. || sMax.y<-2. || sMin.y>=viewport.y+2.) {
                             alive=false;
                         } else if (subpixelCull!=0) {
                             // Conservative margin for 1/256 HW subpixel snapping and FP32 rounding.
