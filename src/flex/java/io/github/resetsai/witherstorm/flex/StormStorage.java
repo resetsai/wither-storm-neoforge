@@ -9,7 +9,6 @@ import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.DropperBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
@@ -44,14 +43,6 @@ final class StormStorage {
         if (state.is(Blocks.BLAST_FURNACE)) return box.getClass()==BlastFurnaceBlockEntity.class;
         if (state.is(Blocks.SMOKER)) return box.getClass()==SmokerBlockEntity.class;
         return box.getClass()==ChestBlockEntity.class;
-    }
-
-    static boolean redstoneEntity(BlockState state) {
-        return state.is(Blocks.COMPARATOR);
-    }
-
-    static boolean matchesEntity(BlockState state,BlockEntity box) {
-        return matches(state,box) || redstoneEntity(state) && box!=null && box.getClass()==ComparatorBlockEntity.class;
     }
 
     // Paired double chests require both halves loaded, matching facing and opposite type.

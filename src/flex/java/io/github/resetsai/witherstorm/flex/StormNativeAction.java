@@ -303,6 +303,27 @@ final class StormNativeAction {
                 && (tool.isEmpty() || tool.getItem().canAttackBlock(state,body,at,player));
     }
 
+    private BlockState[] snapshotNeighbors() {
+        var dirs=Direction.values();
+        var before=new BlockState[dirs.length];
+        for (int i=0;i<dirs.length;i++) {
+            var np=at.relative(dirs[i]);
+            var nc=body.getChunkSource().getChunkNow(np.getX()>>4,np.getZ()>>4);
+            if (nc!=null) before[i]=nc.getBlockState(np);
+        }
+        return before;
+    }
+
+    private void invalidateChangedNeighbors(BlockState[] before) {
+        var dirs=Direction.values();
+        for (int i=0;i<dirs.length;i++) {
+            if (before[i]==null) continue;
+            var np=at.relative(dirs[i]);
+            var nc=body.getChunkSource().getChunkNow(np.getX()>>4,np.getZ()>>4);
+            if (nc!=null && nc.getBlockState(np)!=before[i]) StormSupport.invalidate(body,np);
+        }
+    }
+
     private void destroy() {
         var state=s.realState(at);
         require(breakable(body,at,state,p,stack) && valid(false)
@@ -311,18 +332,12 @@ final class StormNativeAction {
         if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(body,at,state,p)).isCanceled()
                 || !valid(false) || chunk.getBlockState(at)!=state)
             throw new IllegalStateException("原格破坏被取消或目标已改变");
-        var dirs=Direction.values();
-        var neighborBefore=new BlockState[dirs.length];
-        for (int i=0;i<dirs.length;i++) {
-            var np=at.relative(dirs[i]);
-            var nc=body.getChunkSource().getChunkNow(np.getX()>>4,np.getZ()>>4);
-            if (nc!=null) neighborBefore[i]=nc.getBlockState(np);
-        }
+        var neighborBefore=snapshotNeighbors();
         var nearby=new AABB(at).inflate(2);
         var existing=body.getEntities((Entity)null,nearby,e->e instanceof ItemEntity || e instanceof ExperienceOrb);
         var block=state.getBlock();
         var removed=block.playerWillDestroy(body,at,state,p);
-        require(removed.onDestroyedByPlayer(body,at,p,false,body.getFluidState(at)),"真实原格破坏被拒绝");
+        require(removed.onDestroyedByPlayer(body,at,p,false,chunk.getFluidState(at)),"真实原格破坏被拒绝");
         block.destroy(body,at,removed);
         for (var drop:body.getEntities((Entity)null,nearby,e->e instanceof ItemEntity || e instanceof ExperienceOrb)) {
             if (existing.contains(drop)) continue;
@@ -331,12 +346,7 @@ final class StormNativeAction {
         }
         require(chunk.getBlockState(at).isAir(),"真实原格未清空");
         StormSupport.invalidate(body,at);
-        for (int i=0;i<dirs.length;i++) {
-            if (neighborBefore[i]==null) continue;
-            var np=at.relative(dirs[i]);
-            var nc=body.getChunkSource().getChunkNow(np.getX()>>4,np.getZ()>>4);
-            if (nc!=null && nc.getBlockState(np)!=neighborBefore[i]) StormSupport.invalidate(body,np);
-        }
+        invalidateChangedNeighbors(neighborBefore);
         LogUtils.getLogger().info("STORM_NATIVE_BREAK t={} pos={} state={}",s.tick(),at.toShortString(),state);
     }
 
@@ -353,6 +363,7 @@ final class StormNativeAction {
         var createdBEs=new LinkedHashMap<BlockPos,BlockEntity>();
         var emptyTags=new LinkedHashMap<BlockPos,CompoundTag>();
         var upgradedPartner=new LinkedHashMap<BlockPos,BlockState>();
+        var preExistingPartnerBEs=new LinkedHashMap<BlockPos,BlockEntity>();
         boolean accepted=false;
         try {
             body.captureBlockSnapshots=true;
@@ -361,11 +372,16 @@ final class StormNativeAction {
                 if (state.is(Blocks.CHEST) && state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE) {
                     var mate=StormStorage.partner(at,state);
                     if (mate!=null) {
-                        var mateOld=body.getBlockState(mate);
+                        var mateChunk=body.getChunkSource().getChunkNow(mate.getX()>>4,mate.getZ()>>4);
+                        require(mateChunk!=null,"双箱伴生格未驻留");
+                        var mateOld=mateChunk.getBlockState(mate);
                         var mateNew=mateOld.is(Blocks.CHEST)
                                 ? mateOld.setValue(ChestBlock.TYPE,state.getValue(ChestBlock.TYPE).getOpposite()) : null;
-                        if (chestPairUpgrade(mateOld,mateNew))
+                        if (chestPairUpgrade(mateOld,mateNew)) {
+                            var mateBe=mateChunk.getBlockEntities().get(mate);
+                            if (mateBe!=null) preExistingPartnerBEs.put(mate.immutable(),mateBe);
                             require(body.setBlock(mate,mateNew,Block.UPDATE_ALL),"双箱伴生格写入被拒绝");
+                        }
                     }
                 }
                 state.getBlock().setPlacedBy(body,at,state,p,stack);
@@ -373,8 +389,8 @@ final class StormNativeAction {
                 body.captureBlockSnapshots=false;
                 changes.addAll(body.capturedBlockSnapshots);
                 body.capturedBlockSnapshots.clear();
+                for (var snap:changes) byPos.putIfAbsent(snap.getPos().immutable(),snap);
             }
-            for (var snap:changes) byPos.putIfAbsent(snap.getPos().immutable(),snap);
             require(!byPos.isEmpty() && byPos.size()<=MAX_MULTI_CELLS && byPos.containsKey(at),
                     "放置快照数量超限或缺少主格");
             for (var entry:byPos.entrySet()) {
@@ -442,30 +458,8 @@ final class StormNativeAction {
             accepted=true;
         } finally {
             if (!accepted) {
-                var keys=new ArrayList<>(byPos.keySet());
-                body.restoringBlockSnapshots=true;
-                try {
-                    for (int i=keys.size()-1;i>=0;i--) {
-                        var pos=keys.get(i);
-                        var c=chunksByPos.get(pos);
-                        if (c==null) c=body.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
-                        if (c==null) continue;
-                        var live=liveStates.get(pos);
-                        var be=createdBEs.get(pos);
-                        if (live!=null && c.getBlockState(pos)!=live) continue;
-                        if (upgradedPartner.containsKey(pos)) {
-                            if (be!=null && c.getBlockEntities().get(pos)!=be) continue;
-                            body.setBlock(pos,upgradedPartner.get(pos),
-                                    Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
-                            continue;
-                        }
-                        var empty=emptyTags.get(pos);
-                        if (be!=null && (c.getBlockEntities().get(pos)!=be || empty==null
-                                || !empty.equals(be.saveWithFullMetadata(body.registryAccess())))) continue;
-                        body.setBlock(pos,Blocks.AIR.defaultBlockState(),
-                                Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
-                    }
-                } finally { body.restoringBlockSnapshots=false; }
+                rollbackSnapshots(body,byPos,liveStates,chunksByPos,createdBEs,emptyTags,
+                        upgradedPartner,preExistingPartnerBEs);
             }
         }
         for (var entry:byPos.entrySet()) {
@@ -481,6 +475,55 @@ final class StormNativeAction {
         }
         LogUtils.getLogger().info("STORM_NATIVE_PLACE t={} pos={} cells={} state={}",
                 s.tick(),at.toShortString(),byPos.size(),liveStates.get(at));
+    }
+
+    static void rollbackSnapshots(ServerLevel body,
+                                  Map<BlockPos,BlockSnapshot> byPos,
+                                  Map<BlockPos,BlockState> liveStates,
+                                  Map<BlockPos,LevelChunk> chunksByPos,
+                                  Map<BlockPos,BlockEntity> createdBEs,
+                                  Map<BlockPos,CompoundTag> emptyTags,
+                                  Map<BlockPos,BlockState> upgradedPartner,
+                                  Map<BlockPos,BlockEntity> preExistingPartnerBEs) {
+        var keys=new ArrayList<>(byPos.keySet());
+        body.restoringBlockSnapshots=true;
+        try {
+            for (int i=keys.size()-1;i>=0;i--) {
+                var pos=keys.get(i);
+                var snap=byPos.get(pos);
+                var prevState=snap!=null?snap.getState():null;
+                var c=chunksByPos.get(pos);
+                if (c==null) c=body.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+                if (c==null) continue;
+                var live=liveStates.get(pos);
+                var be=createdBEs.get(pos);
+                if (live!=null && c.getBlockState(pos)!=live) continue;
+                if (upgradedPartner.containsKey(pos)) {
+                    if (be!=null && c.getBlockEntities().get(pos)!=be) continue;
+                    body.setBlock(pos,upgradedPartner.get(pos),
+                            Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
+                    continue;
+                }
+                if (prevState!=null && !prevState.isAir()) {
+                    // 绝不对原本非 AIR 的已有方块（例如提前失败尚未登记 upgradedPartner 的伴生单箱）写入 AIR。
+                    var expectedBe=be!=null?be:preExistingPartnerBEs.get(pos);
+                    if (expectedBe!=null && c.getBlockEntities().get(pos)!=expectedBe) continue;
+                    if (c.getBlockState(pos)!=prevState)
+                        body.setBlock(pos,prevState,
+                                Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
+                    continue;
+                }
+                var empty=emptyTags.get(pos);
+                if (be!=null && (c.getBlockEntities().get(pos)!=be || empty==null
+                        || !empty.equals(be.saveWithFullMetadata(body.registryAccess())))) continue;
+                if (be==null && c.getBlockEntities().get(pos)!=null) {
+                    var currentBe=c.getBlockEntities().get(pos);
+                    if (currentBe instanceof Container box && !box.isEmpty()) continue;
+                }
+                body.setBlock(pos,Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
+            }
+        } finally { body.restoringBlockSnapshots=false; }
     }
 
     private static boolean bound(ServerLevel body,LevelChunk chunk,BlockPos at,BaseContainerBlockEntity box) {
@@ -604,19 +647,11 @@ final class StormNativeAction {
             final BlockEntity be=state.hasBlockEntity()?chunk.getBlockEntities().get(at):null;
             if (state.hasBlockEntity())
                 require(be!=null && !be.isRemoved() && be.getBlockState()==state,"原格方块实体未就绪");
-            var abovePos=at.above();
-            var belowPos=at.below();
-            var aboveChunk=body.getChunkSource().getChunkNow(abovePos.getX()>>4,abovePos.getZ()>>4);
-            var belowChunk=body.getChunkSource().getChunkNow(belowPos.getX()>>4,belowPos.getZ()>>4);
-            var aboveBefore=aboveChunk!=null?aboveChunk.getBlockState(abovePos):null;
-            var belowBefore=belowChunk!=null?belowChunk.getBlockState(belowPos):null;
+            var neighborBefore=snapshotNeighbors();
             var hit=new BlockHitResult(Vec3.atCenterOf(at),request.face(),at,false);
             var switched=state.useWithoutItem(body,p,hit);
             if (chunk.getBlockState(at)!=state) StormSupport.invalidate(body,at);
-            if (aboveBefore!=null && aboveChunk.getBlockState(abovePos)!=aboveBefore)
-                StormSupport.invalidate(body,abovePos);
-            if (belowBefore!=null && belowChunk.getBlockState(belowPos)!=belowBefore)
-                StormSupport.invalidate(body,belowPos);
+            invalidateChangedNeighbors(neighborBefore);
             if (p.containerMenu!=p.inventoryMenu)
                 StormNativeMenu.bind(p,p.containerMenu.containerId,body,at,be,
                         viewer->visibleBlock(viewer,state,be));
