@@ -58,7 +58,7 @@
 - 紧贴服务端姿态和材料流的显示只保留图样，在同一世界、原点、场次、代际和模式下取当前发送周期内的同一份材料。物理与交互仍使用原来的严检和时钟，不引用显示图样，也不因慢帧扩大权限。
 - 同一轮新世界复测，回填六格后第 2780 刻再次在 (−949,−333,245) 放入单箱。STANDARD 实际看到带搭扣的闭合模型，`STORM_FIXTURES cells=1 faces=18`。2844 刻空手右键打开，2856 刻从服务端查到菜单。该次没有向箱内存入物品，属于独立画面与点击对照，不能和前两次拼成同一档。EXACT 慢帧画面仍需单独复查。
 
-## 全身连续性、黑名单能力化与原格左键破坏（阶段 A / B / B1–B3）
+## 全身连续性、黑名单能力化与原格交互升级（阶段 A / B / B1–B9 与审计修复）
 
 在独立分支 `feat/m65b-part2-native-interaction` 上，按接手延续性、架构一致性与后续开发性三原则完成五项底座升级：
 
@@ -74,6 +74,7 @@
 10. **B8（`5f2512c`）**：对齐原版潜行/交互分流语义——`StormNativePress` 新增 `USE=-2` 与 `resolveHand(...)`，`StormNativeAction` 新增 `shouldTryUse(...)` 并让 `open()` 返回消费标志。非潜行手持工具或方块右键已附着容器/门/拉杆/模组台时优先打开或切换（未消费如普通石头则回落到 `place()`）；潜行右键已附着方块优先放置（如漏斗贴箱）；右键原始本体格（`state < 256`）时不劫持吃食物、拉弓等非方块物品。
 11. **审计重构（`c95f9a1`）**：将 `StormNativeMenu` 改为 `getChunkNow(...)` 非加载校验并抽出 `activeSession(sp)`；`destroy()` / `open()` 补齐邻格失效；`visibleBlock` 调整为先验 `authorized(point)` 再读 `chunk`；客户端 `StormNativeInput` 复用 `StormNativeAction.breakable(Level, ...)`；消除 `StormFloor.material` 二次 `cornerMask` 分配、`StormFixtureView.bake` 重复 `cellSkins` 及 6 段容器菜单日志样板。
 12. **B9（`ddc0982` + `baac4d1`，配对双箱完整支持）**：经用户确认以方案 A 替代原 `paired=deny` 契约——`StormFixtures` 与 `StormStorage` 放开完整配对的 `LEFT`↔`RIGHT`（同朝向、同运动组、无含水、双方顶盖均无阻挡），仍严格拒绝孤立半箱与错配；`StormStorage.canPlace(...)` 负责合并前校验，并在 `captureBlockSnapshots` 期间显式同步写入伴生箱升级；`StormNativeAction` 以 `CompoundContainer` 打开 `GENERIC_9x6` 54 格共享菜单（`visiblePair` 每刻重验双侧 `bound` 与权限）；`StormFixtureView` 接入 `DOUBLE_CHEST_LEFT/RIGHT` 与对应图集，两半各自绑定自身 8 角点变形权重。
+13. **审计修复（合并前收口）**：修复 `StormNativeAction.place()` 双重回滚漏洞——在内层 `finally` 立即填充 `byPos` 防止 `setPlacedBy`/伴生写入抛异常漏回滚，并在外层 `rollbackSnapshots(...)` 中禁止对原本非 `AIR` 的已有方块写入 `Blocks.AIR | UPDATE_SUPPRESS_DROPS`（核验原 `ChestBlockEntity` 身份后安全恢复 `SINGLE` 状态与全部物品/NBT）；补齐 `StormNativeTests.doubleChestEarlyRollbackPreservesPartnerAndItems`（总计 **372/372** GameTest）；`StormNativeAction.open()` 统一对齐 `destroy()` 的 6 邻格快照失效；收口 `place()`/`destroy()` 经已加载区块读取，并清理 `StormStorage` 残留死方法。
 
 ### RTX 4070 1∶1 客户端实机验收（`-PnoMouseGrab=true`）
 
@@ -102,6 +103,12 @@
    - **预检与自动 `eula=true`**：先验证本地已有 `eula=false` 时自动改写为 `eula=true`、缺失 `server.properties` 自动创建离线回环默认配置且关闭 Sable 额外 UDP，正常停服退出码 `0`。
    - **首轮联机（`flex-m65b2-lan`）**：`FLEX_INSTALL id=a688a52f-2c90-4244-9758-922dab06a5c3` → 漏斗向工坊箱 `(20,111,4)` 输送 3 钻 → `Dev` 与 `FlexGuest` 经 TCP `127.0.0.1:39144` 同时打开同一原格箱（`FLEX_OPEN v=226` / `v=227`，`local=8, 1, 4`，`slots=27`）→ `/flex bend -9` 弯折中双方随动并保持 `ChestMenu` 有效（`Dev z=164.50→165.25`、`FlexGuest z=162.80→163.28`）→ `FlexGuest` 取走 3 钻（箱内归 `[]`、访客 `diamonds=3`，总量守恒）→ 存入 17 圆石 → 双方断开 → `save-all flush` + `stop`（`FLEX_RELEASE pose=593 ticketsRemoved=2 handles=0`，退出码 `0`）。
    - **冷重开持久性**：同世界冷重启 `-Pflex runServer`，自动唤醒同一 UUID 与姿态版本（`FLEX_WAKE id=a688a52f-2c90-4244-9758-922dab06a5c3 pose=593 tickets=2`）→ 双方重连（`FLEX_LANDING_END waited=1`）→ 复核箱内仍为 17 圆石、`FlexGuest` 仍持 3 钻 → 双方再次同时打开同一 `ChestMenu`（`FLEX_OPEN v=771` / `v=772`）→ 干净退出并停服（`FLEX_RELEASE pose=856 ticketsRemoved=2 handles=0`，四进程退出码均为 `0`）。
+
+### 相对 `ba06b9e` 基线的两处已批准契约放开边界
+
+为避免后续会话误判回归，特此明示以下两处经仓库主人正式裁决采纳的契约演进：
+1. **配对双箱契约（`StormPatchTests`：`paired=deny` → `unpaired=deny`，`ddc0982`）**：由“禁止任意相邻单箱合并”演进为“仅放开同朝向、同运动组、无含水、双方顶盖均无阻挡的严格配对 `LEFT`↔`RIGHT` 双箱，仍拒绝孤立半箱、错配双箱、含水箱与陷阱箱”。
+2. **臂根连续接缝契约（`StormJoinTests`：`StormRig.joinedMask`，`3811c17`）**：由“单窗口仅允许单一 `group`”演进为“允许触手根（如 `group 2 ↔ 0`）、颈部与躯干共享连续蒙皮接缝并跨切片配对，**仅**对两条铰链侧颌缝（`10↔11`、`14↔15`）保留拆分隔离，杜绝焊接张口”。
 
 ### 已知边界
 

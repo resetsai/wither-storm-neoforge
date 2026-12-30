@@ -102,11 +102,11 @@
 
 ---
 
-## 4. 当前基线速览（`feat/m65b-part2-native-interaction` @ `5bee7b5`）
+## 4. 当前基线速览（`main` 合入 `hygiene` + `M6.5a` + `M6.5b part2`）
 
 - **版本基线**：Minecraft `1.21.1` / NeoForge `21.1.269` / Sable `2.0.7` / JDK `21`。
-- **GameTest / 类计数**：`370/370` 通过；`257` 顶层生产类；`LEAK_COUNT=0`。
-- **已完成并验证的核心能力（B1–B8 + 审计重构）**：
+- **GameTest / 发布门禁**：`372/372` 全量通过；`verifySableRelease` 通过；`LEAK_COUNT=0`。
+- **已完成并验证的核心能力（B1–B9 + 审计修复 + M6.5b 第 2 条闭环）**：
   - `f0417f1`（阶段 A）：`StormSupport.actorMap()` 防重生撞号，双人共开与跨已对齐切片维持容器菜单。
   - `0fcee24`（阶段 B）：放开 `LIVE` 附着物切片交接，扩展漏斗/红石/梯子支持。
   - `003dbe1`（B1）：安全黑名单 + 变形局部系 `LocalPlacement` + 单格容器/熔炉/发射器/比较器能力化。
@@ -119,10 +119,15 @@
   - `c95f9a1`（审计重构）：封堵 `StormNativeMenu` 冷区强载、补齐邻格失效、复用 `breakable` / `cornerMasks` / `cellSkins` / `storageMenu`。
   - `5f2512c`（B8）：原版潜行放置与持物右键交互分流，不劫持本体格非方块物品。
   - `5bee7b5`（实机验收）：RTX 4070 `-PnoMouseGrab=true` 通过单箱冷重开 `check_storm_chest.py`、工作台持镐跨维菜单（租约到期自动关闭）、潜影盒 BER 截图、橡木栅栏 `overhang` 截图及双格门持镐开关。
-- **当前明确待定项**：
-  1. 双箱合并策略（目前沿用 `StormPatchTests` `paired=deny` 契约，待与用户拍板）。
-  2. 独立专用服 + 双客户端真人联机验收（M6.5b 第 2、4 条最终闭合条件）。
-  3. 动态方块实体客户端轻量化渲染 NBT / 开盖状态同步。
+  - `ddc0982` + `baac4d1`（B9）：配对双箱完整支持（54 格共享菜单、`DOUBLE_CHEST_LEFT/RIGHT` 局部变形渲染、`canPlace()` 合并前校验与伴生升级），并通过 RTX 4070 双箱合并与双客户端 TCP 回环联机验收。
+  - `0abd427` + `2e21922`（云机独立离线专用服验收）：经仓库主人批准在云机软件光栅（Mesa `llvmpipe`）下完成 `-Pflex runServer` 离线局域网双客户端联机、弯折共开取物与冷重开持久性闭环（**M6.5b 第 2 条已完成**；父项 `M6.5b` 因第 1/3/4 条仍待实机测量保持 `[ ]`）。
+  - 合并前审计修复：根治 `StormNativeAction.place()` 双重事务回滚漏洞（内层 `finally` 立即填充 `byPos`，绝不对原有非 `AIR` 伴生单箱写 `AIR`）并补齐第 372 项强负例 GameTest；`open()` 对齐 `destroy()` 的 6 邻格快照失效；收口非加载区块读取并清理 `StormStorage` 死代码。
+- **相对 `ba06b9e` 基线的两处已批准契约边界（勿误判为回归）**：
+  1. `StormPatchTests` 已由 `paired=deny` 正式演进为 `unpaired=deny`（允许严格配对双箱，仍拒绝孤立半箱与错配）。
+  2. `StormJoinTests` 已按 `StormRig.joinedMask` 正式放开臂根/颈部/躯干连续接缝（如 `group 2 ↔ 0`），仅保留两条铰链侧颌缝（`10↔11`、`14↔15`）隔离。
+- **当前明确后续项**：
+  1. M6.5b 第 1、3、4 条的 1∶1 连续路线、原格居民 AI 与多人远隔/高速跨区实机测量（父项 `M6.5b` 保持 `[ ]`）。
+  2. 动态方块实体客户端轻量化渲染 NBT / 开盖状态同步。
 
 ---
 
