@@ -1,0 +1,87 @@
+# Phase D 1:1 Kilometre-Scale (4096-unit) Distant Showcase Recipe (GitHub Actions 16 GiB Runner)
+origin 80 320 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6000
+/weather clear
+/forceload add 49 129 111 191
+
+# 1:1 colossal scale: 4096 ring units at radius=900, viewed from ~2400 blocks away via StormDepth.project + voxel-cluster LOD
+/flex storm show 80 320 160 1
+/flex storm bind
+lens 950 -120 2150 0 -60 0
+fov 52
+wait 100
+
+# 1) 1:1 Noon Steady (zero combat magenta, kilometre-scale 5-layer silhouette)
+/ringv3 seed 4096 steady 80 300 160 900
+wait 24
+shot RingFull_Noon_Steady
+
+# 2) 1:1 Sunset Steady (natural warm sunset light, zero hardcoded gold)
+/time set 12500
+wait 24
+shot RingFull_Sunset_Steady
+
+# 3) 1:1 Thunder/Rain Steady (natural fog & atmospheric desaturation)
+/time set 6000
+/weather thunder
+wait 24
+shot RingFull_Storm_Steady
+
+# 4) 1:1 Midnight Combat (real dark night vs exclusive vibrant combat magenta)
+/weather clear
+/time set 18000
+/ringv3 seed 4096 combat 80 300 160 900
+wait 24
+shot RingFull_Night_Combat
+
+# 5) 20-frame 1:1 kilometre-scale orbit video (sunset combat)
+/time set 12500
+wait 10
+shot RingFullVid_001
+wait 3
+shot RingFullVid_002
+wait 3
+shot RingFullVid_003
+wait 3
+shot RingFullVid_004
+wait 3
+shot RingFullVid_005
+wait 3
+shot RingFullVid_006
+wait 3
+shot RingFullVid_007
+wait 3
+shot RingFullVid_008
+wait 3
+shot RingFullVid_009
+wait 3
+shot RingFullVid_010
+wait 3
+shot RingFullVid_011
+wait 3
+shot RingFullVid_012
+wait 3
+shot RingFullVid_013
+wait 3
+shot RingFullVid_014
+wait 3
+shot RingFullVid_015
+wait 3
+shot RingFullVid_016
+wait 3
+shot RingFullVid_017
+wait 3
+shot RingFullVid_018
+wait 3
+shot RingFullVid_019
+wait 3
+shot RingFullVid_020
+
+/ringv3 clear
+/flex storm stop
+/forceload remove 49 129 111 191
+wait 15
+quit

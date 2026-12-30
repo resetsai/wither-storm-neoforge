@@ -42,6 +42,9 @@ PHASE_ALLOWLIST = {
         "src/flexTests/java/io/github/resetsai/witherstorm/flex/RingFlowLifecycleTests.java",
         "src/flexShowcase/java/io/github/resetsai/witherstorm/flex/RingShowcase.java",
         "tools/recipes/ring-v3-phase-d.txt",
+        "tools/recipes/ring-v3-fullscale.txt",
+        ".github/workflows/ring-visual-v3-ci.yml",
+        "tools/check_ring_visual_guardrails.py",
     },
 }
 
