@@ -17,7 +17,7 @@ fov 38
 wait 280
 
 # 1) 1:1 Noon Steady (upper-torso y=1960, radius=2200 -> layers 2244..2926 enveloping 3000-block storm)
-/ringv3 seed 4096 steady 80 1960 160 2200
+/ringv3 seed 4096 steady 80 2080 160 2200
 wait 24
 shot RingFull_Noon_Steady
 
@@ -35,7 +35,7 @@ shot RingFull_Storm_Steady
 # 4) 1:1 Midnight Combat (real dark night vs exclusive vibrant combat magenta)
 /weather clear
 /time set 18000
-/ringv3 seed 4096 combat 80 1960 160 2200
+/ringv3 seed 4096 combat 80 2080 160 2200
 wait 24
 shot RingFull_Night_Combat
 

@@ -73,7 +73,7 @@ public final class RingShowcase {
     }
 
     private static int seed(net.minecraft.commands.CommandSourceStack src, int count, String mode, Vec3 anchor, double r) {
-        long now = Math.max(1200L, src.getLevel().getGameTime());
+        long now = Math.max(40_000L, src.getLevel().getGameTime());
         if (active) {
             serial++;
             PacketDistributor.sendToAllPlayers(FlowPacket.hide(DEMO_STAGE, serial, now));
@@ -105,9 +105,11 @@ public final class RingShowcase {
             }
 
             short visual = FlowPath.packVisual(phase, palette, bias);
-            long born = Math.max(0L, now - 400L - (i % 400));
             double ang = (i * 2.399963229728653) % (2.0 * Math.PI);
             Vec3 source = anchor.add(Math.cos(ang) * Math.min(24.0, r * 0.2), -Math.min(18.0, r * 0.25), Math.sin(ang) * Math.min(24.0, r * 0.2));
+            FlowPath.Unit probe = new FlowPath.Unit(id, 0L, source, anchor, null, visual);
+            int enter = FlowPath.ingress(probe, anchor, r);
+            long born = Math.max(0L, now - enter - 300L - (i % 600));
             units.add(new FlowPath.Unit(id, born, source, anchor, null, visual));
         }
 

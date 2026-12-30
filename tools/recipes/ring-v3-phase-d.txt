@@ -17,7 +17,7 @@ fov 50
 wait 240
 
 # 1) Mid Noon Steady (upper-torso y=175, radius=64, 2000 units, zero combat magenta, full back-ring visibility)
-/ringv3 seed 2000 steady 80 175 160 64
+/ringv3 seed 2000 steady 80 181 160 64
 wait 24
 shot RingD_MidNoon_Steady
 
@@ -31,23 +31,23 @@ shot RingD_MidStorm_Steady
 /time set 18000
 wait 24
 shot RingD_MidNight_Steady
-/ringv3 seed 2000 combat 80 175 160 64
+/ringv3 seed 2000 combat 80 181 160 64
 wait 20
 shot RingD_MidNight_Combat
 
 # 4) Mid Sunset Steady & Noon Overcap (0.3x matte dark-gray shred)
 /time set 12500
-/ringv3 seed 2000 steady 80 175 160 64
+/ringv3 seed 2000 steady 80 181 160 64
 wait 24
 shot RingD_MidSunset_Steady
 /time set 6000
-/ringv3 seed 2000 overcap 80 175 160 64
+/ringv3 seed 2000 overcap 80 181 160 64
 wait 20
 shot RingD_MidNoon_Overcap
 
 # 5) 30-frame smooth orbit video sequence (1:32 sunset combat, 19.6 deg diagonal slash)
 /time set 12500
-/ringv3 seed 2000 combat 80 175 160 64
+/ringv3 seed 2000 combat 80 181 160 64
 wait 10
 shot RingVid_001
 wait 3
