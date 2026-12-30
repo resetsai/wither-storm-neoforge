@@ -25,6 +25,14 @@ PHASE_ALLOWLIST = {
         "src/flex/java/io/github/resetsai/witherstorm/flex/StormView.java",
         "src/flexTests/java/io/github/resetsai/witherstorm/flex/FlowFlightTests.java",
     },
+    "C": {
+        "src/flex/java/io/github/resetsai/witherstorm/flex/StageSupply.java",
+        "src/flex/java/io/github/resetsai/witherstorm/flex/StormReserve.java",
+        "src/flex/java/io/github/resetsai/witherstorm/flex/WoundFront.java",
+        "src/flex/java/io/github/resetsai/witherstorm/flex/TissueRepair.java",
+        "src/flex/java/io/github/resetsai/witherstorm/flex/StageHand.java",
+        "src/flexTests/java/io/github/resetsai/witherstorm/flex/RingFlowLifecycleTests.java",
+    },
 }
 
 FORBIDDEN_FILES = {
