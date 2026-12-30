@@ -1,0 +1,427 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.logging.LogUtils;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.joml.Vector3d;
+
+/**
+ * Isolated showcase probe for M6.5b.1 1:1 continuous client walkthrough
+ * (moving tentacle -> moving hole/refill -> arm-root ladder into torso -> jump off -> release).
+ * Uses only production StormLandingLease, StormFloor, FlexBodies.ladder, and body_v1 block edits.
+ */
+@EventBusSubscriber(modid = "witherstorm", value = net.neoforged.api.distmarker.Dist.CLIENT)
+public final class PerfM65b1Walkthrough {
+    private static final BlockPos ARM_ANCHOR = new BlockPos(-115, -601, 237);
+    private static final BlockPos TORSO_SITE = new BlockPos(-114, -605, 236);
+
+    private static volatile BlockState savedFloorState;
+    private static volatile BlockPos ladderCell;
+    private static volatile Direction ladderFacing;
+    private static volatile double preHoleY;
+    private static volatile double maxDropY;
+    private static volatile double preClimbY;
+    private static volatile double maxClimbY;
+    private static volatile boolean sawLadder;
+    private static volatile boolean sawClimbable;
+    private static volatile String activeWatch;
+    private static volatile UUID trackedPlayer;
+
+    @SubscribeEvent
+    public static void register(RegisterCommandsEvent event) {
+        var root = Commands.literal("stormm65b1").requires(PerfFloorLanding::allowed);
+        root.then(Commands.literal("init").executes(ctx -> init(ctx.getSource())));
+        root.then(Commands.literal("approach").executes(ctx -> approach(ctx.getSource())));
+        root.then(Commands.literal("landTentacle").executes(ctx -> landTentacle(ctx.getSource())));
+        root.then(Commands.literal("checkTentacle").executes(ctx -> checkTentacle(ctx.getSource())));
+        root.then(Commands.literal("digHole").executes(ctx -> digHole(ctx.getSource())));
+        root.then(Commands.literal("checkHole").executes(ctx -> checkHole(ctx.getSource())));
+        root.then(Commands.literal("refillHole").executes(ctx -> refillHole(ctx.getSource())));
+        root.then(Commands.literal("checkRefill").executes(ctx -> checkRefill(ctx.getSource())));
+        root.then(Commands.literal("mountLadder").executes(ctx -> mountLadder(ctx.getSource())));
+        root.then(Commands.literal("checkLadder").executes(ctx -> checkLadder(ctx.getSource())));
+        root.then(Commands.literal("stepTorso").executes(ctx -> stepTorso(ctx.getSource())));
+        root.then(Commands.literal("checkTorso").executes(ctx -> checkTorso(ctx.getSource())));
+        root.then(Commands.literal("jumpOff").executes(ctx -> jumpOff(ctx.getSource())));
+        root.then(Commands.literal("checkJumpOff").executes(ctx -> checkJumpOff(ctx.getSource())));
+        root.then(Commands.literal("moveAway").executes(ctx -> moveAway(ctx.getSource())));
+        root.then(Commands.literal("checkRelease").executes(ctx -> checkRelease(ctx.getSource())));
+        event.getDispatcher().register(root);
+    }
+
+    @SubscribeEvent
+    public static void onTick(ServerTickEvent.Post event) {
+        String watch = activeWatch;
+        UUID id = trackedPlayer;
+        if (watch == null || id == null) return;
+        ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
+        if (player == null) return;
+        if ("HOLE".equals(watch)) {
+            double drop = preHoleY - player.getY();
+            if (drop > maxDropY) maxDropY = drop;
+        } else if ("LADDER".equals(watch)) {
+            if (FlexBodies.ladder(player)) sawLadder = true;
+            if (player.onClimbable()) sawClimbable = true;
+            double climb = player.getY() - preClimbY;
+            if (climb > maxClimbY) maxClimbY = climb;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onStop(ServerStoppedEvent event) {
+        savedFloorState = null;
+        ladderCell = null;
+        ladderFacing = null;
+        activeWatch = null;
+        trackedPlayer = null;
+    }
+
+    private static StormWork requireWork(CommandSourceStack src) {
+        ServerLevel world = src.getLevel();
+        var stage = world.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
+        if (stage == null) throw new IllegalStateException("1:1 整模尚未加载");
+        var data = stage.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess());
+        var work = StormStage.currentWork(world, data.getUUID("Id"), data.getLong("Epoch"));
+        if (work == null || data.getInt("Divisor") != 1) {
+            throw new IllegalStateException("缺少当前 1:1 整模姿态");
+        }
+        return work;
+    }
+
+    private static BlockPos stageOrigin(CommandSourceStack src) {
+        ServerLevel world = src.getLevel();
+        var stage = world.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
+        var data = stage.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess());
+        return BlockPos.of(data.getLong("Origin"));
+    }
+
+    private static Vec3 cellTop(StormSupport sample, BlockPos cell) {
+        return sample.corner(cell, 2).lerp(sample.corner(cell, 7), 0.5);
+    }
+
+    private static boolean clientMatchesServer(StormSupport serverSample) {
+        if (serverSample == null || serverSample.cells().site == null) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return false;
+        StormSupport clientSample = StormSupport.at(mc.level, mc.player.position());
+        return clientSample != null
+                && clientSample.cells().site != null
+                && clientSample.cells().site.equals(serverSample.cells().site)
+                && clientSample.mode() == serverSample.mode();
+    }
+
+    private static int countItem(ServerPlayer p, net.minecraft.world.item.Item item) {
+        return p.getInventory().countItem(item);
+    }
+
+    private static int init(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        if (p == null || body == null) return 0;
+        p.getInventory().clearContent();
+        p.getInventory().add(new ItemStack(Items.COBBLESTONE, 5));
+        p.getInventory().add(new ItemStack(Items.LADDER, 8));
+        trackedPlayer = p.getUUID();
+        activeWatch = null;
+        int chunks = body.getChunkSource().getLoadedChunksCount();
+        int forced = body.getForcedChunks().size();
+        LogUtils.getLogger().info(
+                "M65B1_INIT uuid={} invCobble={} invLadder={} bodyChunks={} force={}",
+                p.getUUID(), countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), chunks, forced);
+        return 1;
+    }
+
+    private static int approach(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        StormWork work = requireWork(src);
+        BlockPos origin = stageOrigin(src);
+        var frame = work.frame();
+        Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
+        var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
+        p.getAbilities().flying = true;
+        p.onUpdateAbilities();
+        p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
+        src.getServer().getCommands().performPrefixedCommand(src, "flex storm window touch");
+        LogUtils.getLogger().info("M65B1_APPROACH t={} anchor={} pos={}",
+                src.getLevel().getGameTime(), ARM_ANCHOR.toShortString(), p.position());
+        return 1;
+    }
+
+    private static int landTentacle(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        if (s == null || !s.includes(ARM_ANCHOR) || s.state(ARM_ANCHOR) <= 0) {
+            throw new IllegalStateException("触手根目标窗口尚未就绪: sample=" + s);
+        }
+        Vec3 top = cellTop(s, ARM_ANCHOR).add(0, 0.25, 0);
+        p.getAbilities().flying = false;
+        p.onUpdateAbilities();
+        p.setDeltaMovement(Vec3.ZERO);
+        p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
+        LogUtils.getLogger().info("M65B1_LAND_TENTACLE t={} site={} pos={}",
+                src.getLevel().getGameTime(), s.cells().site.toShortString(), top);
+        return 1;
+    }
+
+    private static int checkTentacle(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        if (p == null || body == null) return 0;
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        boolean supported = StormFloor.supported(p, 0, 0, 0.15);
+        boolean clientMatch = clientMatchesServer(s);
+        int group = s == null ? -1 : s.group(ARM_ANCHOR);
+        String mode = s == null ? "NONE" : s.mode().name();
+        String site = s == null || s.cells().site == null ? "-" : s.cells().site.toShortString();
+        LogUtils.getLogger().info(
+                "M65B1_TENTACLE uuid={} mode={} group={} supported={} clientMatch={} bodyChunks={} invCobble={} invLadder={} site={}",
+                p.getUUID(), mode, group, supported, clientMatch,
+                body.getChunkSource().getLoadedChunksCount(),
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), site);
+        return 1;
+    }
+
+    private static int digHole(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        if (p == null || body == null) return 0;
+        savedFloorState = body.getBlockState(ARM_ANCHOR);
+        if (savedFloorState.isAir()) {
+            throw new IllegalStateException("脚下原格已为空，无法执行开孔测试");
+        }
+        preHoleY = p.getY();
+        maxDropY = 0.0;
+        activeWatch = "HOLE";
+        body.setBlock(ARM_ANCHOR, Blocks.AIR.defaultBlockState(), 3);
+        StormSupport.invalidate(body, ARM_ANCHOR);
+        LogUtils.getLogger().info("M65B1_DIG_HOLE t={} cell={} orig={}",
+                src.getLevel().getGameTime(), ARM_ANCHOR.toShortString(), savedFloorState);
+        return 1;
+    }
+
+    private static int checkHole(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        activeWatch = null;
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        String mode = s == null ? "NONE" : s.mode().name();
+        boolean dropped = maxDropY > 0.35;
+        LogUtils.getLogger().info(
+                "M65B1_HOLE uuid={} mode={} dropped={} dropY={} invCobble={} invLadder={}",
+                p.getUUID(), mode, dropped, String.format(java.util.Locale.ROOT, "%.4f", maxDropY),
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+        return 1;
+    }
+
+    private static int refillHole(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        if (p == null || body == null || savedFloorState == null) return 0;
+        body.setBlock(ARM_ANCHOR, savedFloorState, 3);
+        StormSupport.invalidate(body, ARM_ANCHOR);
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        if (s != null && s.includes(ARM_ANCHOR)) {
+            Vec3 top = cellTop(s, ARM_ANCHOR).add(0, 0.25, 0);
+            p.getAbilities().flying = false;
+            p.onUpdateAbilities();
+            p.setDeltaMovement(Vec3.ZERO);
+            p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
+        }
+        LogUtils.getLogger().info("M65B1_REFILL_SET t={} cell={} state={}",
+                src.getLevel().getGameTime(), ARM_ANCHOR.toShortString(), savedFloorState);
+        return 1;
+    }
+
+    private static int checkRefill(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        boolean supported = StormFloor.supported(p, 0, 0, 0.15);
+        boolean clientMatch = clientMatchesServer(s);
+        String mode = s == null ? "NONE" : s.mode().name();
+        LogUtils.getLogger().info(
+                "M65B1_REFILL uuid={} mode={} supported={} clientMatch={} invCobble={} invLadder={}",
+                p.getUUID(), mode, supported, clientMatch,
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+        return 1;
+    }
+
+    private static int mountLadder(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        if (p == null || body == null) return 0;
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        if (s == null || s.cells().site == null) {
+            throw new IllegalStateException("挂载梯子时缺少活动切片");
+        }
+        var area = StormSupport.area(s.cells().site);
+        Direction[] horiz = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
+        BlockPos found = null;
+        Direction facing = null;
+        for (int y = area.y0() + 1; y <= area.y1() - 2 && found == null; y++) {
+            for (int z = area.z0() + 1; z <= area.z1() - 1 && found == null; z++) {
+                for (int x = area.x0() + 1; x <= area.x1() - 1 && found == null; x++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (!body.getBlockState(pos).isAir()) continue;
+                    for (Direction d : horiz) {
+                        BlockPos wall = pos.relative(d.getOpposite());
+                        if (!body.getBlockState(wall).isAir() && body.getBlockState(wall).isSolidRender(body, wall)) {
+                            found = pos;
+                            facing = d;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (found == null || facing == null) {
+            throw new IllegalStateException("1:1 触手根窗口内未找到可挂梯子的真实墙面");
+        }
+        ladderCell = found;
+        ladderFacing = facing;
+        BlockState state = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, facing);
+        body.setBlock(found, state, 3);
+        // Consume 1 ladder from player's inventory for honest material accounting.
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            ItemStack st = p.getInventory().getItem(i);
+            if (st.is(Items.LADDER) && !st.isEmpty()) {
+                st.shrink(1);
+                break;
+            }
+        }
+        StormSupport.invalidate(body, found);
+        StormSupport refreshed = StormSupport.at(src.getLevel(), p.position());
+        Vec3 center = (refreshed != null ? refreshed : s).corner(found, 0)
+                .lerp((refreshed != null ? refreshed : s).corner(found, 7), 0.5);
+        p.getAbilities().flying = false;
+        p.onUpdateAbilities();
+        p.setDeltaMovement(Vec3.ZERO);
+        p.connection.teleport(center.x, center.y - 0.25, center.z, 180f, 0f);
+        preClimbY = center.y - 0.25;
+        maxClimbY = 0.0;
+        sawLadder = false;
+        sawClimbable = false;
+        activeWatch = "LADDER";
+        LogUtils.getLogger().info("M65B1_MOUNT_LADDER t={} cell={} facing={} pos={}",
+                src.getLevel().getGameTime(), found.toShortString(), facing, center);
+        return 1;
+    }
+
+    private static int checkLadder(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        activeWatch = null;
+        if (FlexBodies.ladder(p)) sawLadder = true;
+        if (p.onClimbable()) sawClimbable = true;
+        double climb = p.getY() - preClimbY;
+        if (climb > maxClimbY) maxClimbY = climb;
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        String mode = s == null ? "NONE" : s.mode().name();
+        LogUtils.getLogger().info(
+                "M65B1_LADDER uuid={} mode={} ladder={} onClimbable={} climbY={} invCobble={} invLadder={}",
+                p.getUUID(), mode, sawLadder, sawClimbable,
+                String.format(java.util.Locale.ROOT, "%.4f", maxClimbY),
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+        return 1;
+    }
+
+    private static int stepTorso(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        if (s == null || !s.includes(TORSO_SITE) || s.state(TORSO_SITE) <= 0) {
+            throw new IllegalStateException("躯干目标格不在当前跨臂根窗口内: sample=" + s);
+        }
+        Vec3 top = cellTop(s, TORSO_SITE).add(0, 0.25, 0);
+        p.getAbilities().flying = false;
+        p.onUpdateAbilities();
+        p.setDeltaMovement(Vec3.ZERO);
+        p.connection.teleport(top.x, top.y, top.z, 180f, 35f);
+        LogUtils.getLogger().info("M65B1_STEP_TORSO t={} torso={} pos={}",
+                src.getLevel().getGameTime(), TORSO_SITE.toShortString(), top);
+        return 1;
+    }
+
+    private static int checkTorso(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        boolean supported = StormFloor.supported(p, 0, 0, 0.15);
+        boolean clientMatch = clientMatchesServer(s);
+        int group = s == null ? -1 : s.group(TORSO_SITE);
+        String mode = s == null ? "NONE" : s.mode().name();
+        LogUtils.getLogger().info(
+                "M65B1_TORSO uuid={} mode={} group={} supported={} clientMatch={} invCobble={} invLadder={}",
+                p.getUUID(), mode, group, supported, clientMatch,
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+        return 1;
+    }
+
+    private static int jumpOff(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        Vec3 pos = p.position();
+        p.getAbilities().flying = false;
+        p.onUpdateAbilities();
+        p.connection.teleport(pos.x, pos.y + 32.0, pos.z + 32.0, 0f, 20f);
+        LogUtils.getLogger().info("M65B1_JUMPOFF_START t={} pos={}", src.getLevel().getGameTime(), p.position());
+        return 1;
+    }
+
+    private static int checkJumpOff(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        boolean supported = StormFloor.supported(p, 0, 0, 0.15);
+        boolean ladder = FlexBodies.ladder(p);
+        boolean climbable = p.onClimbable();
+        LogUtils.getLogger().info(
+                "M65B1_JUMPOFF uuid={} supported={} ladder={} onClimbable={} invCobble={} invLadder={}",
+                p.getUUID(), supported, ladder, climbable,
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+        return 1;
+    }
+
+    private static int moveAway(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        p.getAbilities().flying = true;
+        p.onUpdateAbilities();
+        p.connection.teleport(1000.0, 260.0, 160.0, 0f, 10f);
+        src.getServer().getCommands().performPrefixedCommand(src, "flex storm window leave");
+        return 1;
+    }
+
+    private static int checkRelease(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        if (p == null || body == null) return 0;
+        int chunks = body.getChunkSource().getLoadedChunksCount();
+        int forced = body.getForcedChunks().size();
+        LogUtils.getLogger().info(
+                "M65B1_RELEASE uuid={} bodyChunks={} force={} invCobble={} invLadder={}",
+                p.getUUID(), chunks, forced,
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+        return 1;
+    }
+
+    private PerfM65b1Walkthrough() {}
+}
