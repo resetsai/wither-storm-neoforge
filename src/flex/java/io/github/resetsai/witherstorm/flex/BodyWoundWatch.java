@@ -201,6 +201,9 @@ public final class BodyWoundWatch {
                 LogUtils.getLogger().info("FLEX_BODY_WOUND live=recorded pos={} count={}",
                         pos.toShortString(), store.book().woundCount());
                 StormStage.acceptDebris(level, pos, sight.previous);
+                var overworld = level.getServer().getLevel(net.minecraft.world.level.Level.OVERWORLD);
+                var supply = overworld==null ? null : StormStage.ring(overworld);
+                RingWave.body(supply==null ? level.getGameTime() : supply.time(), x, z);
             }
         } catch (RuntimeException failure) {
             LogUtils.getLogger().warn("FLEX_BODY_WOUND live=rejected pos={} reason={}",

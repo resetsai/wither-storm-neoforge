@@ -23,6 +23,7 @@ DECISIONS = [
     "0012-sparse-wound-ledger.md",
     "0013-ring-lifecycle-and-no-hand-grab.md",
     "0014-ring-knockdown-and-disk.md",
+    "0015-ring-waves-and-tuning.md",
 ]
 
 WOUND_REASONS = [

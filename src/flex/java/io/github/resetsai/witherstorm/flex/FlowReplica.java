@@ -42,13 +42,19 @@ final class FlowReplica {
             active = new FlowReplica();
             level = world;
             RingDisk.clear();
+            RingWave.clear();
         }
-        if (packet.center()==null) RingDisk.clear();
-        else RingDisk.followTick(packet.center(),packet.tick());
+        if (packet.center()==null) {
+            RingDisk.clear();
+            RingWave.clear();
+        } else {
+            RingDisk.followTick(packet.center(),packet.tick());
+            RingWave.adopt(packet.pulse());
+        }
         active.accept(packet,world.getGameTime());
     }
 
-    static void clear() { active = null; level = null; RingDisk.clear(); }
+    static void clear() { active = null; level = null; RingDisk.clear(); RingWave.clear(); }
 
     static FlowReplica view(Level world) {
         return active!=null && world==level && active.visible(world.getGameTime()) ? active : null;

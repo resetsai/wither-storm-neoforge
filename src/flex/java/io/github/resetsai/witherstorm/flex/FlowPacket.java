@@ -13,7 +13,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** A public motion anchor and changes to the set of real units. No block identity or inventory payload. */
 record FlowPacket(UUID structure,long serial,long tick,long base,long revision,Vec3 center,double radius,
-                  List<FlowPath.Unit> added,List<UUID> removed,List<Vec3> lag) implements CustomPacketPayload {
+                  List<FlowPath.Unit> added,List<UUID> removed,List<Vec3> lag,RingWave.Pulse pulse)
+        implements CustomPacketPayload {
     static final int LIMIT = 8192;
     static final Type<FlowPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("witherstorm","material_flow"));
     static final StreamCodec<RegistryFriendlyByteBuf,FlowPacket> CODEC = StreamCodec.ofMember(
@@ -34,6 +35,7 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
         removed = List.copyOf(removed);
         lag = lag==null ? RingDisk.lagList() : List.copyOf(lag);
         if (lag.size()!=RingDisk.LAYERS) throw new DecoderException("Invalid ring lag");
+        pulse = pulse==null ? RingWave.Pulse.NONE : pulse;
         if (!added.isEmpty() || !removed.isEmpty()) {
             var ids = new HashSet<UUID>();
             for (var unit : added) if (unit.born()>tick || !ids.add(unit.id()))
@@ -44,11 +46,16 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
 
     FlowPacket(UUID structure,long serial,long tick,long base,long revision,Vec3 center,double radius,
                List<FlowPath.Unit> added,List<UUID> removed) {
-        this(structure,serial,tick,base,revision,center,radius,added,removed,RingDisk.lagList());
+        this(structure,serial,tick,base,revision,center,radius,added,removed,RingDisk.lagList(),RingWave.Pulse.NONE);
+    }
+
+    FlowPacket(UUID structure,long serial,long tick,long base,long revision,Vec3 center,double radius,
+               List<FlowPath.Unit> added,List<UUID> removed,List<Vec3> lag) {
+        this(structure,serial,tick,base,revision,center,radius,added,removed,lag,RingWave.Pulse.NONE);
     }
 
     static FlowPacket hide(UUID structure,long serial,long tick) {
-        return new FlowPacket(structure,serial,tick,-1,0,null,0,List.of(),List.of(),RingDisk.lagList());
+        return new FlowPacket(structure,serial,tick,-1,0,null,0,List.of(),List.of(),RingDisk.lagList(),RingWave.Pulse.NONE);
     }
 
     @Override public Type<FlowPacket> type() { return TYPE; }
@@ -82,6 +89,7 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             if (unit.peel()!=null) b.writeByte(unit.peel().packed());
         }
         for (var id : removed) b.writeUUID(id);
+        pulse.write(b);
     }
 
     // Preserve exact block centers at arbitrary build heights, including Y beyond packed BlockPos.
@@ -126,7 +134,9 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
                 added.add(unit.withLook(look));
             }
             for (int i=0;i<m;i++) removed.add(b.readUUID());
-            return new FlowPacket(structure,serial,tick,base,revision,center,radius,added,removed,RingDisk.lagList());
+            var pulse=RingWave.Pulse.read(b);
+            if (b.isReadable()) throw new DecoderException("Trailing flow bytes");
+            return new FlowPacket(structure,serial,tick,base,revision,center,radius,added,removed,RingDisk.lagList(),pulse);
         } catch (IllegalArgumentException | IndexOutOfBoundsException error) {
             throw new DecoderException("Invalid material flow",error);
         }

@@ -100,10 +100,10 @@ final class FlowBroadcast {
             if (bounds.distanceToSqr(player.position())>distance*distance) continue;
             if (!known || full) {
                 if (initial==null) initial = new FlowPacket(id,version,tick,-1,revision,center,radius,
-                        roster.values().stream().map(m -> m.unit).toList(),List.of(),RingDisk.lagList());
+                        roster.values().stream().map(m -> m.unit).toList(),List.of(),RingDisk.lagList(),RingWave.snapshot());
                 send.accept(player,initial);
             } else {
-                if (delta==null) delta = new FlowPacket(id,version,tick,base,revision,center,radius,added,removed,RingDisk.lagList());
+                if (delta==null) delta = new FlowPacket(id,version,tick,base,revision,center,radius,added,removed,RingDisk.lagList(),RingWave.snapshot());
                 send.accept(player,delta);
             }
             watchers.put(player,version);
@@ -132,5 +132,6 @@ final class FlowBroadcast {
         structure = null;
         time = revision = baseline = 0;
         RingDisk.clear();
+        RingWave.clear();
     }
 }

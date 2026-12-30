@@ -12,9 +12,9 @@
 
 ## 夹具与未验证项
 
-`RingPhase2Tests` 使用夹具槽位 610–629。几何与颜色测试不改世界。击落与落地夹具在工坊主世界生成真实下坠方块，不代表 `witherstorm:body_v1` 或 3,000 格原稿已验收。真实客户端瞄准、专用服联机、Sodium/Iris 和第三期波纹未做。
+`RingPhase2Tests` 使用夹具槽位 610–629。几何与颜色测试不改世界。击落与落地夹具在工坊主世界生成真实下坠方块，不代表 `witherstorm:body_v1` 或 3,000 格原稿已验收。真实客户端瞄准、专用服联机和 Sodium/Iris 未做。第三期编码切片见[环流第三期](flex-ring-phase3.md)。
 
-本地快速校验只跑离线护栏与构建。全量 GameTest 以当次 CI 的 `All N required tests passed` 为准。基线现为 451 项。
+本地快速校验只跑离线护栏与构建。全量 GameTest 以当次 CI 的 `All N required tests passed` 为准。第二期合入时基线为 451 项；当前基线见[第三期编码切片](flex-ring-phase3.md)。
 
 ## 失败场次
 
