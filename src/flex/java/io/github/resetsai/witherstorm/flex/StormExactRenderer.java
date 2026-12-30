@@ -21,11 +21,15 @@ import static org.lwjgl.opengl.GL43C.*;
  * decisions about camera visibility nor ownership of the game render target. */
 final class StormExactRenderer implements AutoCloseable {
     private static final int MAX=StormExactData.LIMIT;
+    private static final int SLOTS=StormUnpack.SLOTS;
     private static final int BUDGET_MB=Math.clamp(Integer.getInteger("witherstorm.exactMiB",512),32,1024);
     private final StormExactData data;
     private final int[] rgba=new int[32*6*4];
-    private final int[] vao=new int[2];
-    private int output,elements;
+    private final int[] output=new int[SLOTS];
+    private final int[][] vao=new int[2][SLOTS];
+    private final StormExactData.Batch[] qBatch=new StormExactData.Batch[SLOTS];
+    private final int[] qSource=new int[SLOTS], qFirst=new int[SLOTS], qCount=new int[SLOTS];
+    private int elements, queued, survived;
     private StormUnpack gpu;
     private boolean tried;
     private static volatile int revision;
@@ -100,10 +104,7 @@ final class StormExactRenderer implements AutoCloseable {
 
     private void prepare() {
         if (generation!=revision) { reload(); generation=revision; }
-        if (output==0) {
-            output=glGenBuffers();
-            glBindBuffer(GL_ARRAY_BUFFER,output);
-            glBufferData(GL_ARRAY_BUFFER,(long)MAX*112,GL_STREAM_DRAW);
+        if (output[0]==0) {
             int[] indices=new int[MAX*6];
             for (int i=0;i<MAX;i++) {
                 int k=i*6;
@@ -113,11 +114,18 @@ final class StormExactRenderer implements AutoCloseable {
                 indices[k+4]=i*4+3;
             }
             elements=glGenBuffers();
-            for (int i=0;i<2;i++) {
-                glBindVertexArray(vao[i]=glGenVertexArrays());
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,elements);
-                if (i==0) glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices,GL_STATIC_DRAW);
-                (i==0?DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL:DefaultVertexFormat.POSITION_COLOR).setupBufferState();
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,elements);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices,GL_STATIC_DRAW);
+            for (int s=0;s<SLOTS;s++) {
+                output[s]=glGenBuffers();
+                glBindBuffer(GL_ARRAY_BUFFER,output[s]);
+                glBufferData(GL_ARRAY_BUFFER,(long)MAX*112,GL_STREAM_DRAW);
+                for (int i=0;i<2;i++) {
+                    glBindVertexArray(vao[i][s]=glGenVertexArrays());
+                    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,elements);
+                    glBindBuffer(GL_ARRAY_BUFFER,output[s]);
+                    (i==0?DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL:DefaultVertexFormat.POSITION_COLOR).setupBufferState();
+                }
             }
         }
         if (tried) return;
@@ -202,7 +210,7 @@ final class StormExactRenderer implements AutoCloseable {
         }
         cpu.flip();
         if (!send) return;
-        glBindBuffer(GL_ARRAY_BUFFER,output);
+        glBindBuffer(GL_ARRAY_BUFFER,output[0]);
         glBufferData(GL_ARRAY_BUFFER,cpu,GL_STREAM_DRAW);
         uploaded+=cpu.remaining();
     }
@@ -210,7 +218,7 @@ final class StormExactRenderer implements AutoCloseable {
     // Deliberately synchronous, small opt-in diagnostic. Never read a running
     // player's framebuffer. Compare a compact test span with the CPU decoder.
     private final BitSet verified=new BitSet();
-    private void verify(StormExactData.Batch batch,int first,int count,Matrix4f m,Matrix4f p,float[] controls) {
+    private void verify(int buffer,StormExactData.Batch batch,int first,int count,Matrix4f m,Matrix4f p,float[] controls) {
         if (!Boolean.getBoolean("witherstorm.exactVerify")) return;
         int key=batch.owner+pass*32;
         if (verified.get(key)) return;
@@ -220,7 +228,7 @@ final class StormExactRenderer implements AutoCloseable {
         int step=pass==0?28:16;
         try {
             glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
-            glBindBuffer(GL_ARRAY_BUFFER,output);
+            glBindBuffer(GL_ARRAY_BUFFER,buffer);
             glGetBufferSubData(GL_ARRAY_BUFFER,0L,observed);
             float worst=0;
             for (int i=0;i<observed.limit();i+=4) {
@@ -237,6 +245,57 @@ final class StormExactRenderer implements AutoCloseable {
         }
     }
 
+    private void flush(Matrix4f applied,Matrix4f model,Matrix4f projection,ShaderInstance shader,
+                       boolean stock,boolean cull,boolean doVerify,boolean trace,float[] controls) {
+        if (queued==0) return;
+        int passKind=stock?1:0;
+        int count=queued;
+        queued=0;
+        if (gpu!=null) {
+            try {
+                gpu.beginBatch();
+                for (int s=0;s<count;s++) gpu.dispatch(s,output[s],qSource[s],qFirst[s],qCount[s]);
+                gpu.finishBatch(count);
+                if (doVerify) verify(output[0],qBatch[0],qFirst[0],qCount[0],model,projection,controls);
+                shader.setDefaultUniforms(VertexFormat.Mode.QUADS,applied,projection,Minecraft.getInstance().getWindow());
+                try {
+                    shader.apply();
+                    for (int s=0;s<count;s++) {
+                        glBindVertexArray(vao[passKind][s]);
+                        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,cull?gpu.cullElements():elements);
+                        if (cull) glDrawElementsIndirect(GL_TRIANGLES,GL_UNSIGNED_INT,(long)s*StormUnpack.CMD_BYTES);
+                        else glDrawElements(GL_TRIANGLES,qCount[s]*6,GL_UNSIGNED_INT,0L);
+                        faces+=qCount[s];
+                        draws++;
+                    }
+                } finally {
+                    shader.clear();
+                }
+                if (cull && trace) survived+=gpu.readCulledFaces(count);
+                return;
+            } catch (RuntimeException failure) {
+                gpu.end();
+                gpu.close();
+                gpu=null;
+                for (var slot:cache) release(slot);
+                LogUtils.getLogger().warn("STORM_EXACT reverting to CPU decoding",failure);
+            }
+        }
+        glBindVertexArray(vao[passKind][0]);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,elements);
+        for (int s=0;s<count;s++) {
+            expand(qBatch[s],qFirst[s],qCount[s],model,projection,controls,true);
+            shader.setDefaultUniforms(VertexFormat.Mode.QUADS,applied,projection,Minecraft.getInstance().getWindow());
+            try {
+                shader.apply();
+                glDrawElements(GL_TRIANGLES,qCount[s]*6,GL_UNSIGNED_INT,0L);
+            } finally {
+                shader.clear();
+            }
+            faces+=qCount[s];
+            draws++;
+        }
+    }
 
     void draw(StormFrame frame,Matrix4f clip,Matrix4f model,Matrix4f projection,
               ShaderInstance shader,boolean stock,float[] controls,org.joml.Vector3dc viewer,float[] atlas) {
@@ -249,13 +308,34 @@ final class StormExactRenderer implements AutoCloseable {
         var applied=pass==1?new Matrix4f():model;
         int previous=glGetInteger(GL_CURRENT_PROGRAM),array=glGetInteger(GL_ARRAY_BUFFER_BINDING);
         int vertexArray=glGetInteger(GL_VERTEX_ARRAY_BINDING);
+        boolean doVerify=Boolean.getBoolean("witherstorm.exactVerify");
+        boolean trace=Boolean.getBoolean("witherstorm.exactTrace");
+        boolean cull=false, subpixel=false;
+        int flushLimit=doVerify?1:SLOTS;
+        queued=0;
+        survived=0;
         try {
             prepare();
-            glBindVertexArray(vao[stock?1:0]);
+            cull=gpu!=null && pass!=2 && !Boolean.getBoolean("witherstorm.exactNoCull") && !doVerify
+                    && glIsEnabled(GL_CULL_FACE)
+                    && projection.m00()>0f && projection.m11()>0f
+                    && projection.m23()==-1f && projection.m33()==0f;
+            int vpW=0, vpH=0;
+            if (cull) {
+                try (var stack=org.lwjgl.system.MemoryStack.stackPush()) {
+                    var vp=stack.mallocInt(4);
+                    glGetIntegerv(GL_VIEWPORT,vp);
+                    vpW=vp.get(2);
+                    vpH=vp.get(3);
+                }
+                subpixel=!Boolean.getBoolean("witherstorm.exactNoSubpixel")
+                        && vpW>0 && vpH>0 && glGetInteger(GL_SAMPLES)==0;
+            }
+            glBindVertexArray(vao[stock?1:0][0]);
             faces=pages=draws=0;
             uploaded=0;
             int owner=-1;
-            if (gpu!=null) gpu.begin(output,pass,model,projection,rgba);
+            if (gpu!=null) gpu.begin(pass,cull,subpixel,vpW,vpH,viewer,clip,model,projection,rgba);
             for (int i=0;i<data.batches.size();i++) {
                 var batch=data.batches.get(i);
                 int start=-1,end=0,source=0;
@@ -277,6 +357,7 @@ final class StormExactRenderer implements AutoCloseable {
                     }
                     if (start<0) continue;
                     if (owner!=batch.owner) {
+                        flush(applied,model,projection,shader,stock,cull,doVerify,trace,controls);
                         owner=batch.owner;
                         frame.palette(batch.family,controls);
                         hot=frame.action()!=null && owner>=10 && owner<16
@@ -290,31 +371,31 @@ final class StormExactRenderer implements AutoCloseable {
                         if (gpu!=null) {
                             try {
                                 if (source==0) source=bindSource(i,batch);
-                                gpu.decode(source,first,n);
-                                verify(batch,first,n,model,projection,controls);
                             } catch (RuntimeException failure) {
-                                gpu.end();
-                                gpu.close();
-                                gpu=null;
-                                for (var slot:cache) release(slot);
-                                LogUtils.getLogger().warn("STORM_EXACT reverting to CPU decoding",failure);
+                                flush(applied,model,projection,shader,stock,cull,doVerify,trace,controls);
+                                if (gpu!=null) {
+                                    gpu.end();
+                                    gpu.close();
+                                    gpu=null;
+                                    for (var slot:cache) release(slot);
+                                    LogUtils.getLogger().warn("STORM_EXACT reverting to CPU decoding",failure);
+                                }
                             }
                         }
-                        if (gpu==null) expand(batch,first,n,model,projection,controls,true);
-                        shader.setDefaultUniforms(VertexFormat.Mode.QUADS,applied,projection,Minecraft.getInstance().getWindow());
-                        try {
-                            shader.apply();
-                            glDrawElements(GL_TRIANGLES,n*6,GL_UNSIGNED_INT,0L);
-                        } finally {
-                            shader.clear();
-                        }
-                        faces+=n;
-                        draws++;
+                        qBatch[queued]=batch;
+                        qSource[queued]=source;
+                        qFirst[queued]=first;
+                        qCount[queued]=n;
+                        queued++;
+                        if (queued>=flushLimit || gpu==null)
+                            flush(applied,model,projection,shader,stock,cull,doVerify,trace,controls);
                     }
                     start=-1;
                 }
             }
+            flush(applied,model,projection,shader,stock,cull,doVerify,trace,controls);
         } finally {
+            queued=0;
             if (gpu!=null) gpu.end();
             glBindVertexArray(vertexArray);
             glBindBuffer(GL_ARRAY_BUFFER,array);
@@ -348,10 +429,16 @@ final class StormExactRenderer implements AutoCloseable {
             StormView.batches+=draws;
             mainCount++;
         }
-        if (serial<=4 || pass!=2 && (priorPass!=pass || mainCount%240==0) || Boolean.getBoolean("witherstorm.exactTrace"))
-            LogUtils.getLogger().info("STORM_EXACT_DRAW pass={} compute={} pages={}/{} faces={} draws={} resident={} upload={} cpuUs={} tiles={} considered={} visible={} tints={} tileBytes={}",
-                    pass,gpu!=null,pages,data.pages,faces,draws,resident,uploaded,(System.nanoTime()-started)/1000,
-                    nearPages.size(),considered,visible,tints,tilesBytes);
+        if (serial<=4 || pass!=2 && (priorPass!=pass || mainCount%240==0) || trace) {
+            if (trace && cull)
+                LogUtils.getLogger().info("STORM_EXACT_DRAW pass={} compute={} cull={} subpixel={} survived={} pages={}/{} faces={} draws={} resident={} upload={} cpuUs={} tiles={} considered={} visible={} tints={} tileBytes={}",
+                        pass,gpu!=null,true,subpixel,survived,pages,data.pages,faces,draws,resident,uploaded,(System.nanoTime()-started)/1000,
+                        nearPages.size(),considered,visible,tints,tilesBytes);
+            else
+                LogUtils.getLogger().info("STORM_EXACT_DRAW pass={} compute={} cull={} subpixel={} pages={}/{} faces={} draws={} resident={} upload={} cpuUs={} tiles={} considered={} visible={} tints={} tileBytes={}",
+                        pass,gpu!=null,cull,subpixel,pages,data.pages,faces,draws,resident,uploaded,(System.nanoTime()-started)/1000,
+                        nearPages.size(),considered,visible,tints,tilesBytes);
+        }
         if (pass!=2) priorPass=pass;
     }
 
@@ -366,11 +453,17 @@ final class StormExactRenderer implements AutoCloseable {
         if (gpu!=null) gpu.close();
         gpu=null;
         tried=false;
-        if (output!=0) {
-            glDeleteBuffers(output);
-            output=0;
-            glDeleteBuffers(elements);
-            for (int id:vao) glDeleteVertexArrays(id);
+        if (output[0]!=0) {
+            for (int s=0;s<SLOTS;s++) {
+                if (output[s]!=0) glDeleteBuffers(output[s]);
+                output[s]=0;
+                for (int i=0;i<2;i++) {
+                    if (vao[i][s]!=0) glDeleteVertexArrays(vao[i][s]);
+                    vao[i][s]=0;
+                }
+            }
+            if (elements!=0) glDeleteBuffers(elements);
+            elements=0;
         }
     }
 

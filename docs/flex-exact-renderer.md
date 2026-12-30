@@ -116,3 +116,50 @@ line 35, column 35: error: invalid local parameter number (Limit exceeded: 969 >
 | `afterRelease` | 5.250 | 20.00 | 2.424/3.017/3.214 | 610 | 116.51 | 8.339/9.885/28.006 | 0/0/0 |
 
 - 瓶颈判断与边界：全身远景下 **CPU 提交仅 3.2–4.4 ms，帧时约 34 ms（~29 FPS）主要由 GPU 光栅化与计算解包约 1,509 万个矩形（~3,018 万三角形）主导**，几乎没有背面/法线锥/遮挡剔除（516–538 次绘制，10,005–10,153/10,153 页可见）。本基线仅覆盖原生 GL 4.6 计算路径（无 Sodium/Iris 与光影包）；默认画质仍保持 `STANDARD`，Sodium/Iris + 光影包 RTX 4070 对照矩阵及背面/遮挡剔除优化待续。
+
+## GPU 计算阶段剔除与 8 槽批处理（RTX 4070 实测）
+
+为在不降低体素精度、不修改深度压缩或碰撞语义的前提下彻底打破 1,509 万矩形的 GPU 瓶颈，最终实现了 **8 槽环形输出缓冲 + 3-Pass 并行确定性保序剔除管线（背面 + 屏幕空间视锥 + 非 MSAA 零像素中心亚像素剔除）**。可通过 `-Dwitherstorm.exactNoCull=true`（仅保留 8 槽批处理）和 `-Dwitherstorm.exactNoSubpixel=true`（仅保留背面与视锥剔除）分段对照；`-Dwitherstorm.exactVerify=true` 与阴影阶段 `pass == 2` 自动跳过剔除：
+
+1. **Pass 1（[storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl)）**：64 线程/组。
+   - **背面剔除**：刚性组（`owner < 2`）按半空间剔除，变形组（`owner >= 2`）复用 `skin()` 后的四角做双三角形同侧背面剔除（带 `1e-8` 尺度无关掠射余量）。
+   - **屏幕空间视锥与零像素中心亚像素剔除**：用 `clipMat` 投影四角（任一角 `c.w <= 0` 保守保留）；若屏幕包围盒完全在视口外则剔除。在非 MSAA 帧缓冲（`GL_SAMPLES == 0`）下，OpenGL 像素中心位于 `(ix + 0.5, iy + 0.5)`，因此屏幕包围盒未覆盖任何像素中心的面**永远不可能产生任何片元**，按 `eps = 1/64` 保守余量（吸收硬件 1/256 亚像素对齐与 FP32 舍入误差）精确剔除。
+   - 仅通过 `shared uint wgMask[2]` 记录 64 位存活掩码与 `wgCounts`，剔除面跳过全部顶点写入。
+2. **Pass 2（[storm_prefix.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_prefix.glsl)）**：512 线程/槽做 9 步 Hillis-Steele 前缀和，写出 `wgOffsets` 与 `DrawElementsIndirectCommand`（含 `firstIndex = slot * 32768 * 6`），无需 CPU 每批 `glBufferSubData` 清零。
+3. **Pass 3（[storm_scatter.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_scatter.glsl)）**：`glDispatchCompute(maxGroups, slots, 1)`，64 线程/组，零循环、零共享内存、零原子操作，用 `bitCount` 常数时间计算组内升序排名并直接写入 6 MiB `cullIndices` SSBO（8 槽总临时显存约 34 MiB，仅占 8 GB 显存的 0.42%）。
+4. **编排（[StormUnpack.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormUnpack.java) / [StormExactRenderer.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormExactRenderer.java)）**：同一 `owner` 最多合并 8 个 32,768 面分块后单次 `shader.apply()` + `glDrawElementsIndirect`；每帧仅查询一次 `GL_VIEWPORT` 与 `GL_SAMPLES`；复用 `matBuf` 消除每帧矩阵数组分配；`begin()`/`end()` 完整保存恢复 SSBO `0..3` 与 `GL_DRAW_INDIRECT_BUFFER`，`close()` 释放全部缓冲与计算程序；仅 `-Dwitherstorm.exactTrace=true` 时同步回读 `cmds[]`。
+
+### 被否决的候选方案
+
+1. **动态组（`owner >= 2`）同权重 + 同 AO 贪心合面**：离线探针统计显示 `12,622,809` 个动态面中仅 `626,727`（5.0%）满足四角同骨点同权重且四倍均 AO，贪心合面后总面数仅减少 `568,873`（**3.8%**），收益远低于风险与冷启动成本，故不采纳。
+2. **1-Pass `atomicAdd` 顶点压紧**：RTX 4070 `bind` 达到 68.76 FPS（14.47 ms），但跨工作组 `atomicAdd` 打乱了绘制顺序。在 `storm_body.vsh` 的远景深度压缩（`g ≈ 0.0350`，`w=3300` 时 1 个 D24 单位 ≈ 37.09 格，`w=1000` 时 ≈ 3.41 格）下，远景出现 0.09%–0.76% 离散闪烁（如牙齿与后方暗腔平局翻转），`cull1` 与 `cull2` 自身亦不等价，故不采纳。
+3. **2-Pass 串行索引写出**：零本体像素差，但每个槽位仅启动 1 个 512 线程工作组，每线程串行写出至多 384 个非合并 `uint`，导致 GPU SM 大量空置，`bind` 跌回 36.23 FPS（27.58 ms），故替换为 3-Pass 并行 `POPC` 散射。
+
+### RTX 4070 六路同机对照（原生 GL 4.6，1280×720，`view=12`，`vsync=true cap=120`，无 Sodium/Iris）
+
+| 阶段 | 基线 `5efb1db` | 4-Slot 无剔除 | 1-Pass `atomicAdd`（否决） | 2-Pass 串行（否决） | 4-Slot + 3-Pass 仅背面 | **8-Slot + 3-Pass 背面+视锥+亚像素** |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `empty` | 116.54 (8.34) | 116.85 (8.34) | 116.65 (8.35) | 118.60 (8.34) | 118.44 (8.34) | **117.38 FPS (8.35 ms)** |
+| `cold` | 41.49 (33.44) | 45.88 (28.61) | 75.96 (13.91) | 48.35 (26.28) | 75.18 (14.42) | **116.32 FPS (8.35 ms)** |
+| `bind` | 28.81 (34.52) | 33.01 (30.34) | 68.76 (14.47) | 36.23 (27.58) | 64.03 (15.60) | **117.77 FPS (8.35 ms)** |
+| `live` | 28.98 (34.43) | 32.44 (30.88) | 67.42 (14.81) | 36.38 (27.45) | 60.81 (16.38) | **117.18 FPS (8.35 ms)** |
+| `swing` | 29.62 (33.71) | 34.31 (29.15) | 69.21 (14.36) | 36.75 (27.18) | 62.29 (16.05) | **117.18 FPS (8.35 ms)** |
+| `move` | 29.28 (34.13) | 33.89 (29.54) | 67.95 (14.69) | 35.34 (28.29) | 61.64 (16.25) | **117.61 FPS (8.35 ms)** |
+| 稳态 `cpuUs` | 3.24–4.35 ms | ~2.4–2.8 ms | ~2.2–2.9 ms | ~2.9–3.3 ms | 2.78–3.07 ms | **2.66–2.93 ms** |
+| 远景像素确定性 | 基准 | 基准 | 0.09–0.76% 闪烁 | 零本体差异 | 零本体差异 | **零本体差异** |
+
+注：**最终版本所有阶段均顶满 `vsync=true cap=120` 帧率上限（P50 帧时均为 `8.35 ms`，与空场 `117.38 FPS / 8.35 ms` 一致）**，相对基线 `bind` 由 `28.81 → 117.77 FPS`（**+308.8%，4.09×**）。其余阶段同样满帧（全程 `tps=20.00`）：`clear` 118.10 FPS、`coldWindow` 117.94 FPS、`loadedWindow` 118.26 FPS、`release` 118.33 FPS、`afterRelease` 117.95 FPS。停机记录 `STORM_EXACT_CLOSED sourceBytes=0`，零 GL 错误。
+
+### 剔除率、像素一致性与回读核验
+
+- **剔除率**（`exactTrace=true`，`owner=0..20` 静态 `bind`，1280×720）：
+  - 远景正面 `AbWide`：`13,061,649 → 6,106,785`（仅背面）→ **`401,665`（总剔除 96.93%，32.5× 缩减）**。
+  - 远景背面 `AbBack`：`14,417,164 → 6,754,652`（仅背面）→ **`266,181`（总剔除 98.15%，54.2× 缩减）**。
+  - 下颌 `AbLip`：`3,045,598 → 1,443,544` → **`662,157`（总剔除 78.26%）**。
+  - 第 2 臂近景 `AbArm`：`256,429 → 74,640` → **`24,253`（总剔除 90.54%）**。
+  - 侧转 `AbTurn`：`1,263,474 → 591,321` → **`98,569`（总剔除 92.20%）**。
+- **5 视角像素对比**（`px-nocull` vs `px-subpx`，共 4,608,000 像素）：`PxLip.png`、`PxArm.png`、`PxTurn.png` 为逐字节一致（`BYTE_IDENTICAL`）；`PxWide.png`（`diff_px=1133`，全为天空/云层）与 `PxBack.png`（`diff_px=961`，全为天空/云层）剔除云层后均为 **`storm_px=0`**。
+- **回读核验（`exactVerify=true`）**：`pass=0` 21/21 组 `peak=0.0`；`pass=1`（`-Prenderer=STANDARD`）21/21 组颜色逐比特一致、最大绝对位置分量差 `1.8310547E-4`（`owner=0`，其余 ≤ `1.2207031E-4`）。
+- **离线校验**：`-Pflex verifySableRelease build`、`tools/verify_flex.py --jar`（`0.4.0-alpha.1`，254 生产类）、`tools/bind_storm.py` 与 `tools/check_storm_stream.py`（SHA-256 `8f8225c6...`）全部通过。
+
+边界说明：本轮仍仅覆盖原生 GL 4.6（无 Sodium/Iris 与光影包），且受 `vsync=true cap=120` 上限限制尚未测得不限帧真实上限；远景 D24 深度压缩量化（`g ≈ 0.0350`）本身未修改；默认画质仍保持 `STANDARD`。下一步为 RTX 4070 上不限帧余量测试与 Sodium/Iris + MakeUp Ultra Fast 9.6b 对照矩阵（原生、Sodium、Iris 关包、Iris 开包、热切换与显存）。

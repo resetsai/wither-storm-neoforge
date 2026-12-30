@@ -145,7 +145,7 @@ neoForge {
                 if (reopen.isPresent()) systemProperty 'witherstorm.reopen', reopen.get()
                 def noGrab = project.providers.gradleProperty("noMouseGrab")
                 if (noGrab.isPresent()) systemProperty 'witherstorm.noMouseGrab', noGrab.get()
-                for (name in ['detail', 'renderer', 'exactTrace', 'exactVerify', 'exactCpu', 'exactMiB']) {
+                for (name in ['detail', 'renderer', 'exactTrace', 'exactVerify', 'exactCpu', 'exactMiB', 'exactNoCull', 'exactNoSubpixel']) {
                     def prop = project.providers.gradleProperty(name)
                     if (prop.isPresent()) systemProperty "witherstorm.${name}", prop.get()
                 }
