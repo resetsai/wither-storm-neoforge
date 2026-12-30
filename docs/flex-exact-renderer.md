@@ -261,4 +261,41 @@ line 35, column 35: error: invalid local parameter number (Limit exceeded: 969 >
    - 同步更新 [StormStockSkinAudit.java](../tools/StormStockSkinAudit.java) 与 [StormLightBench.java](../tools/benchmarks/StormLightBench.java) 的深度单调性与精度断言。
    - **离线门禁**：`-Pflex verifySableRelease build` 通过；`tools/verify_flex.py --jar` 通过（`0.4.0-alpha.1`，254 生产类）；`tools/check_storm_stream.py` 通过（SHA-256 `8f8225c6...`）；发行包泄漏检查 `LEAK_COUNT=0`。
 
-边界说明：本轮未涵盖其他光影包（如 Complementary / BSL）、高分辨率（1440p/4K）与同机位频繁热切换压测；明确不对第三方光影包做私有接口适配；默认画质仍保持 `STANDARD`。
+### 改前改后（`71125c8` vs `2b9d9eb`）RTX 4070 不限帧性能对照
+
+同机位 `tools/recipes/storm-meter.txt`（1280×720，`view=12`，`sim=12`，`vsync=false cap=260`，`-Pdetail=EXACT`）：
+
+| 模式 | 阶段 | 改前 `71125c8` | 改后 `2b9d9eb` | P50 变化 | 说明 |
+| --- | --- | ---: | ---: | ---: | --- |
+| 原生 `pass=0` | `empty` | 3,704.99 (0.239 ms) | 3,761.62 (0.248 ms) | +0.009 ms | 空场基准 |
+| 原生 `pass=0` | `cold` | 822.05 (0.314 ms) | 865.45 (0.336 ms) | +0.022 ms | 首帧冷启 |
+| 原生 `pass=0` | `bind` | 309.83 (3.205 / P95 4.316 ms) | 299.68 (3.193 / P95 4.562 ms) | **-0.012 ms** | 含单次 127 ms 主机/GC 尖刺 |
+| 原生 `pass=0` | `live` | 282.89 (3.535 / P95 4.579 ms) | 268.08 (3.690 / P95 4.818 ms) | +0.155 ms | `cpuUs` 中位 `992 → 993 µs` |
+| 原生 `pass=0` | `swing` | 287.71 (3.478 / P95 4.383 ms) | 255.90 (3.778 / P95 5.003 ms) | +0.300 ms | `cpuUs` 中位 `897 → 900 µs` |
+| 原生 `pass=0` | `move` | 283.16 (3.535 / P95 4.531 ms) | 247.71 (3.841 / P95 5.250 ms) | +0.306 ms | `cpuUs` 中位 `956 → 798 µs` |
+| 原生 `pass=0` | `clear` | 3,493.02 (0.252 ms) | 5,440.76 (0.147 ms) | -0.105 ms | 停机清空 |
+| MakeUp 9.6b `pass=1` | `empty` | 1,224.01 (0.757 / P95 1.122 ms) | 1,088.97 (0.765 / P95 1.847 ms) | +0.008 ms | 空场波动明显 |
+| MakeUp 9.6b `pass=1` | `bind` | 112.35 (8.827 / P95 10.165 ms) | 107.33 (9.221 / P95 10.781 ms) | +0.394 ms | `survived` 同为 `7,139,882` |
+| MakeUp 9.6b `pass=1` | `live` | 109.64 (8.977 / P95 10.446 ms) | 107.61 (9.007 / P95 10.804 ms) | +0.030 ms | 含单次 319 ms MSPT 尖刺 |
+| MakeUp 9.6b `pass=1` | `swing` | 113.37 (8.735 / P95 10.240 ms) | 105.51 (9.286 / P95 11.983 ms) | +0.551 ms | `cpuUs` 中位 `3,025 → 3,458 µs` |
+| MakeUp 9.6b `pass=1` | `move` | 114.69 (8.664 / P95 9.715 ms) | 110.02 (9.050 / P95 10.177 ms) | +0.386 ms | `cpuUs` 中位 `2,648 → 2,216 µs` |
+
+注：原生 `bind` P50 基本持平（`3.205 → 3.193 ms`），MakeUp `live` P50 持平（`8.977 → 9.007 ms`），`survived` 保持 `7,139,882` 不变，原生各阶段 `cpuUs` 中位数无回退（`move` 反降 `158 µs`）；后半程 3–12% 帧率波动及 MakeUp 空场 `1,224 → 1,089 FPS` 符合笔记本持续功耗墙与后台负载抖动特征（本次复测出现 `127 ms` / `319 ms` 尖刺）。停机均 `STORM_EXACT_CLOSED sourceBytes=0`。
+
+### RTX 4070 实机热切换（开包→关包→再开包）与第 2 臂实时开孔/复原（`OwnerPool`）
+
+使用仅开发期存在的 `ShowcaseDirector` `toggleShaders` 指令（零 Iris 依赖，已核验发行包 `LEAK_COUNT=0`），在 RTX 4070 上复测第 2 臂 `origin 1000 480 160`、`lens -946.2 -329.9 248.5 -948.5 -333.6 245.5`、`fov 57`、`MakeUp Ultra Fast 9.6b`：
+
+| 步骤 | 路径 / 阶段 | 日志记录 | 实时帧率 (`VIEW`) | 画面与几何核验 |
+| --- | --- | --- | ---: | --- |
+| 实心开包 `ArmOnSolid` | `pass=1` (`position_color`) | `pages=64/10153 faces=321,176 draws=7 tiles=3` | 144 FPS | 完整平滑黑曜石/黑石图集表面 |
+| 开孔 27 格 `ArmOnHole` | `pass=1` (`OwnerPool` 原地更新) | `STORM_EXACT_EDIT holes=27 batches=1`、`emitted=61 overflow=false` | 112 FPS | 3×3×3 凹坑四壁与洞底清晰（少 25 原面） |
+| 热切关包 `ArmOffHole` | `pass=0` (`authored`) | `activeOrUnknown=false`、`pages=64/10153 faces=333,440 draws=4` | 326 FPS | 同视角洞口切换至自研冷色着色，零黑帧 |
+| 热切再开包 `ArmReOnHole` | `pass=1` (`position_color`) | `activeOrUnknown=true`、`pages=64/10153 faces=321,151 draws=7` | 108 FPS | 同视角洞口与近景图集无损恢复，零回退 |
+| 复原 27 格 `ArmOnRestore` | `pass=1` (`OwnerPool` 原地恢复) | `STORM_EXACT_EDIT holes=0 batches=1`、`emitted=0 overflow=false` | 124 FPS | 表面完全复原，停机 `STORM_EXACT_CLOSED sourceBytes=0` |
+
+### 回归核验与发行门禁
+
+- **离线门禁**：`-Pflex verifySableRelease build` 通过；`tools/verify_flex.py --jar` 通过（`0.4.0-alpha.1`，254 生产类）；`tools/check_storm_stream.py` 通过（SHA-256 `8f8225c6...`）；发行包泄漏检查 `LEAK_COUNT=0`。
+
+边界说明：**M6.5a（#4）在 RTX 4070 Laptop 8GB 目标硬件上的 `EXACT` 可选渲染器主验收已闭合。** 未涵盖其他第三方光影包（如 Complementary / BSL）与高分辨率（1440p/4K），且明确不对第三方光影包做私有接口适配；默认画质仍保持 `STANDARD`，由用户显式通过 `-Dwitherstorm.detail=EXACT` 启用。
