@@ -163,3 +163,35 @@ line 35, column 35: error: invalid local parameter number (Limit exceeded: 969 >
 - **离线校验**：`-Pflex verifySableRelease build`、`tools/verify_flex.py --jar`（`0.4.0-alpha.1`，254 生产类）、`tools/bind_storm.py` 与 `tools/check_storm_stream.py`（SHA-256 `8f8225c6...`）全部通过。
 
 边界说明：本轮仍仅覆盖原生 GL 4.6（无 Sodium/Iris 与光影包），且受 `vsync=true cap=120` 上限限制尚未测得不限帧真实上限；远景 D24 深度压缩量化（`g ≈ 0.0350`）本身未修改；默认画质仍保持 `STANDARD`。下一步为 RTX 4070 上不限帧余量测试与 Sodium/Iris + MakeUp Ultra Fast 9.6b 对照矩阵（原生、Sodium、Iris 关包、Iris 开包、热切换与显存）。
+
+## 不限帧上限与 16 槽 `glMultiDrawElementsIndirect`（RTX 4070 实测）
+
+为测出 `adca406` 的真实余量，临时在被忽略的 `run/flex-showcase/options.txt` 中设置 `enableVsync:false`、`maxFps:260`（测完已移除恢复默认）。结果显示 **8 槽逐块绘制已达 220–243 FPS（3.96–4.36 ms）**，其中稳态 `cpuUs` 占 `2.55–3.92 ms`，瓶颈已从 GPU 光栅化转为 **CPU 提交与每槽 VAO/绘制切换**。
+
+随后将输出区合并为 **单个连续 `output` VBO（`16 × 32,768 × 112 B ≈ 58.7 MiB`）+ `vao[2]` + 16 槽 `glMultiDrawElementsIndirect`**：
+- [storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl)、[storm_prefix.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_prefix.glsl)、[storm_scatter.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_scatter.glsl) 扩展 `CullScratch` 至 16 槽（128 KiB），`storm_unpack` 按 `((cmdSlot * 32768 + face) * 4 + j)` 写入连续缓冲，`storm_prefix` 写入 `baseVertex = slot * 32768 * 4`。
+- [StormUnpack.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormUnpack.java) 校验 `glMultiDrawElementsIndirect` 与 `GL_MAX_SHADER_STORAGE_BLOCK_SIZE >= 58.7 MiB`；每批只绑定一次 `output`，`beginBatch()` 完整恢复 SSBO `1/2/3`（注：首版漏恢复 `binding = 1` 导致后续批次误写 `cullIndices`，由 5 视角截图肉眼检查发现并修复）。
+- [StormExactRenderer.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormExactRenderer.java) 简化为单 `output` VBO / `vao[2]`，每组最多 16 块仅调用一次 `glMultiDrawElementsIndirect`（CPU 回退改用 `glBufferSubData(0, cpu)` 防止缩容共享 VBO）。
+
+### RTX 4070 不限帧 A/B 对照（原生 GL 4.6，1280×720，`view=12`，`vsync=false cap=260`，无 Sodium/Iris）
+
+| 阶段 | 基线 `5efb1db`（限帧 120） | 8 槽逐块（不限帧） | 16 槽 MDI（不限帧） | + `Reach.classify` / `rigidOwner` | **+ `OwnerPool` + 2D 派发（当前）** | 本轮提升 | 相对基线 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `empty` | 116.54 (8.34 ms) | 3,890.90 (0.229 ms) | 3,425.57 (0.258 ms) | 3,353.06 (0.264 ms) | 3,704.99 (0.239 ms) | — | — |
+| `cold` | 41.49 (33.44 ms) | 789.16 (0.347 ms) | 845.13 (0.298 ms) | 798.96 (0.322 ms) | 822.05 (0.314 ms) | +2.9% | 19.8× |
+| `bind` | 28.81 (34.52 ms) | 242.53 (3.964 ms) | 271.37 (3.551 ms) | 279.11 (3.590 ms) | **309.83 FPS (3.205 ms, P95 4.316)** | **+11.0%** | **10.75×** |
+| `live` | 28.98 (34.43 ms) | 223.62 (4.309 ms) | 243.54 (3.968 ms) | 260.08 (3.774 ms) | **282.89 FPS (3.535 ms, P95 4.579)** | **+8.8%** | **9.76×** |
+| `swing` | 29.62 (33.71 ms) | 220.08 (4.357 ms) | 230.90 (4.189 ms) | 255.68 (3.878 ms) | **287.71 FPS (3.478 ms, P95 4.383)** | **+12.5%** | **9.71×** |
+| `move` | 29.28 (34.13 ms) | 226.73 (4.209 ms) | 234.81 (4.129 ms) | 253.96 (3.903 ms) | **283.16 FPS (3.535 ms, P95 4.531)** | **+11.5%** | **9.67×** |
+| 源绑定 / 计算派发 | `516` / `516` | `516` / `516` | `516` / `516` | `516` / `516` | **`21` / `43`**（`AbWide`） | **-95.9% / -91.7%** | **-95.9%** |
+| 绘制调用 (`draws`) | `516` | `516` | `43` | `43` | **`43`**（`AbWide`） | — | **-91.7%** |
+| 稳态 `cpuUs` | 3.24–4.35 ms | 2.55–3.92 ms | 2.04–3.21 ms | 1.39–1.67 ms | **0.63–0.80 ms** | **-52% ~ -55%** | **-81%** |
+
+本轮追加四项零妥协优化（均已通过 `check_storm_stream.py --bounds` 6.64 亿角点核验与 5 视角零本体像素差校验）：
+1. **`Reach.classify()` 视锥快路径**（[SurfacePages.java](../src/flex/java/io/github/resetsai/witherstorm/flex/skin/SurfacePages.java) / [StormExactData.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormExactData.java)）：动态页粗包围球完全落在视锥内时直接返回 `+1`，跳过每帧 2,890 次 `StormSpanBounds.update(frame)`。
+2. **`rigidOwner` + 延迟读取 `source[]`**（[storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl) / [StormUnpack.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormUnpack.java)）：刚性组（`owner < 2`）及所有控制点为单位变换的动态组在剔除前仅读 `source[o..o+1]`（8 B 替代 28 B，减少 3.5× 访存），跳过 `skin()` 与权重读取，仅在存活面（0.4%–4.6%）后解包 `slots` 与权重。
+3. **CPU 热路径清理**：`glUseProgram(program)` 由 `dispatch()` 上移至 `beginBatch()`；`shader.setDefaultUniforms()` 上移至 `draw()` 循环前（43× → 1×/帧）；`owner < 2` 跳过 `frame.palette()` 与 `Frames` 上传。
+4. **按 `owner` 合并的 `source` SSBO 缓冲池 + 单次 2D 派发**（[StormExactRenderer.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormExactRenderer.java) / [StormUnpack.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormUnpack.java) / [storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl)）：21 个 `owner` 各自合并为单个 SSBO（总显存不变约 403 MiB，支持局部挖洞 `glBufferSubData` 原地更新与容量增长时单 `owner` 重分配），通过 `gl_WorkGroupID.y` 索引槽位把每帧 `516` 次 `binding=0` 绑定与 `516` 次 `glDispatchCompute` 压至 `21` 次绑定与 `43` 次 2D 派发；当 `exactMiB` 低于总源数据大小时自动回退至现有逐批 LRU 缓存（`dispatchSingle`）。
+
+- **正确性与释放**：5 视角（`px-nocull` vs `px-pool`）中 `PxLip`/`PxArm`/`PxTurn` 为 `BYTE_IDENTICAL`，`PxWide`（`draws=43`，`survived=401665`）与 `PxBack`（`draws=52`，`survived=266181`）剔除云层后均为 `storm_px=0`；`AbLip` `draws=18`、`AbArm` `draws=4`、`AbTurn` `draws=36`；`exactVerify=true` 下 `pooled=true` 的 `pass=0` 21/21 组 `peak=0.0`、`pass=1`（`-Prenderer=STANDARD`）21/21 组颜色逐比特一致且最大位置差 `1.8310547E-4`；低显存回退 `-PexactMiB=64`（日志确认 `pooled=false`）同样 21/21 组 `peak=0.0`；`check_storm_stream.py --bounds` 覆盖 8 姿态 403,929,888 动态角与 123 帧中颌 260,548,932 角全部通过；所有运行停机 `STORM_EXACT_CLOSED sourceBytes=0`，零 GL 错误。离线 `-Pflex verifySableRelease build`、`verify_flex.py --jar`、`bind_storm.py`、`check_storm_stream.py`（SHA-256 `8f8225c6...`）全部通过。
+- **暂缓 Hi-Z 与下一步判断**：原生 GL 4.6 下稳态 `cpuUs` 已压至 **0.63–0.80 ms**，整帧达 **283–310 FPS（3.21–3.54 ms）** 且仅 0.4%–2.2% 矩形覆盖像素中心；继续投入复杂 Hi-Z 深度金字塔在原生路径已无显著收益，且需处理玻璃/薄臂/跨帧相机防误剔。下一步直接进入 RTX 4070 上 `Sodium 0.8.15 + Iris 1.8.14-beta.1 + MakeUp Ultra Fast 9.6b` 对照矩阵，仅当开包近景出现片元瓶颈时再评估 Hi-Z。

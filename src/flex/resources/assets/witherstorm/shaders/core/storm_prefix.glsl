@@ -1,12 +1,12 @@
 #version 430 core
 layout(local_size_x=512) in;
 layout(std430,binding=0) buffer CullScratch {
-    uint aliveBits[8192];
-    uint wgCounts[4096];
-    uint wgOffsets[4096];
+    uint aliveBits[16384];
+    uint wgCounts[8192];
+    uint wgOffsets[8192];
 };
 layout(std430,binding=1) writeonly buffer DrawCommands { uint cmds[]; };
-uniform int slotGroups[8];
+uniform int slotGroups[16];
 shared uint scan[512];
 
 void main() {
@@ -30,7 +30,7 @@ void main() {
         cmds[cmd]=inclusive*6u;
         cmds[cmd+1u]=1u;
         cmds[cmd+2u]=slot*32768u*6u;
-        cmds[cmd+3u]=0u;
+        cmds[cmd+3u]=slot*32768u*4u;
         cmds[cmd+4u]=0u;
     }
 }

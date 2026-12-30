@@ -7,11 +7,12 @@ layout(std430,binding=2) readonly buffer DecodeTables {
     uint colors[768];
 };
 layout(std430,binding=3) writeonly buffer CullScratch {
-    uint aliveBits[8192];
-    uint wgCounts[4096];
-    uint wgOffsets[4096];
+    uint aliveBits[16384];
+    uint wgCounts[8192];
+    uint wgOffsets[8192];
 };
-uniform int offsetFace, faceCount, owner, mode, hot, cull, cmdSlot, subpixelCull;
+uniform int slotBase, owner, mode, hot, cull, subpixelCull, rigidOwner;
+uniform int slotOffset[16], slotCount[16];
 uniform mat4 model, clipMat;
 uniform vec3 depthParams, eyeLocal;
 uniform vec2 viewport;
@@ -28,17 +29,21 @@ vec3 skin(int frame, float w, vec3 point) {
 }
 
 void main() {
+    uint slot=uint(slotBase)+gl_WorkGroupID.y;
+    int fCount=slotCount[slot];
+    if (int(gl_WorkGroupID.x)*64>=fCount) return;
     int face=int(gl_GlobalInvocationID.x);
-    bool alive=face<faceCount;
+    bool alive=face<fCount;
+    int o=(face+slotOffset[slot])*7;
     vec3 p[4], q[4];
     int ks[4];
     uint aos[4], weights[4];
     int axis=0, signBit=0;
     uint state=0u;
     bool pane=false, discardShadow=false;
+    bool fastRigid=cull!=0 && rigidOwner!=0;
     if (alive) {
-        int o=(face+offsetFace)*7;
-        uint xy=source[o], z=source[o+1], slots=source[o+2];
+        uint xy=source[o], z=source[o+1];
         ivec3 cell=ivec3(xy&8191u,(xy>>13)&8191u,z&8191u)-ivec3(4096);
         int W=int((z>>13)&63u)+1,H=int((z>>19)&63u)+1;
         axis=int((z>>25)&3u);
@@ -54,31 +59,15 @@ void main() {
             pt[u]+=float(j==1||j==2?W:0);
             pt[v]+=float(j>=2?H:0);
             p[j]=pt;
-            ks[j]=int((slots>>(8+j*6))&63u);
-            aos[j]=(slots>>(2*j))&3u;
-            weights[j]=source[o+3+j];
         }
-        if (cull!=0) {
-            if (owner<2) {
-                float dir=signBit!=0?1.:-1.;
-                if ((eyeLocal[axis]-origin[axis])*dir < -1e-4) alive=false;
-            } else {
-                for (int j=0;j<4;j++) q[j]=skin(ks[j],uintBitsToFloat(weights[j]),p[j]);
-                vec3 n0=cross(q[1]-q[0],q[2]-q[0]);
-                vec3 n1=cross(q[3]-q[2],q[0]-q[2]);
-                vec3 d0=q[0]-eyeLocal, d2=q[2]-eyeLocal;
-                float s0=dot(d0,n0), s1=dot(d2,n1);
-                if (s0>0. && s1>0.
-                        && s0*s0 > 1e-8*dot(d0,d0)*dot(n0,n0)
-                        && s1*s1 > 1e-8*dot(d2,d2)*dot(n1,n1)) {
-                    alive=false;
-                }
-            }
+        if (fastRigid) {
+            float dir=signBit!=0?1.:-1.;
+            if ((eyeLocal[axis]-origin[axis])*dir < -1e-4) alive=false;
             if (alive) {
                 vec2 sMin=vec2(1e30), sMax=vec2(-1e30);
                 bool clipNear=false;
                 for (int j=0;j<4;j++) {
-                    vec4 c=clipMat*vec4(owner<2?p[j]:q[j],1.);
+                    vec4 c=clipMat*vec4(p[j],1.);
                     if (c.w<=0.) { clipNear=true; break; }
                     vec2 s=(c.xy/c.w*.5+.5)*viewport;
                     sMin=min(sMin,s);
@@ -97,6 +86,53 @@ void main() {
                     }
                 }
             }
+        } else {
+            uint slots=source[o+2];
+            for (int j=0;j<4;j++) {
+                aos[j]=(slots>>(2*j))&3u;
+                if (owner<2) {
+                    ks[j]=0;
+                    weights[j]=0u;
+                } else {
+                    ks[j]=int((slots>>(8+j*6))&63u);
+                    weights[j]=source[o+3+j];
+                }
+            }
+            if (cull!=0) {
+                for (int j=0;j<4;j++) q[j]=skin(ks[j],uintBitsToFloat(weights[j]),p[j]);
+                vec3 n0=cross(q[1]-q[0],q[2]-q[0]);
+                vec3 n1=cross(q[3]-q[2],q[0]-q[2]);
+                vec3 d0=q[0]-eyeLocal, d2=q[2]-eyeLocal;
+                float s0=dot(d0,n0), s1=dot(d2,n1);
+                if (s0>0. && s1>0.
+                        && s0*s0 > 1e-8*dot(d0,d0)*dot(n0,n0)
+                        && s1*s1 > 1e-8*dot(d2,d2)*dot(n1,n1)) {
+                    alive=false;
+                }
+                if (alive) {
+                    vec2 sMin=vec2(1e30), sMax=vec2(-1e30);
+                    bool clipNear=false;
+                    for (int j=0;j<4;j++) {
+                        vec4 c=clipMat*vec4(q[j],1.);
+                        if (c.w<=0.) { clipNear=true; break; }
+                        vec2 s=(c.xy/c.w*.5+.5)*viewport;
+                        sMin=min(sMin,s);
+                        sMax=max(sMax,s);
+                    }
+                    if (!clipNear) {
+                        if (sMax.x<0. || sMin.x>=viewport.x || sMax.y<0. || sMin.y>=viewport.y) {
+                            alive=false;
+                        } else if (subpixelCull!=0) {
+                            // Conservative margin for 1/256 HW subpixel snapping and FP32 rounding.
+                            const float eps=1./64.;
+                            if (floor(sMax.x-.5+eps)<ceil(sMin.x-.5-eps)
+                                    || floor(sMax.y-.5+eps)<ceil(sMin.y-.5-eps)) {
+                                alive=false;
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     // Keep all threads in the workgroup aligned across barrier() when culling is active.
@@ -110,20 +146,34 @@ void main() {
         barrier();
         if (gl_LocalInvocationIndex==0u) {
             uint wg=gl_WorkGroupID.x;
-            aliveBits[uint(cmdSlot)*1024u+wg*2u]=wgMask[0];
-            aliveBits[uint(cmdSlot)*1024u+wg*2u+1u]=wgMask[1];
-            wgCounts[uint(cmdSlot)*512u+wg]=uint(bitCount(wgMask[0])+bitCount(wgMask[1]));
+            aliveBits[slot*1024u+wg*2u]=wgMask[0];
+            aliveBits[slot*1024u+wg*2u+1u]=wgMask[1];
+            wgCounts[slot*512u+wg]=uint(bitCount(wgMask[0])+bitCount(wgMask[1]));
         }
         if (!alive) return;
     } else if (!alive) {
         return;
+    }
+    if (fastRigid) {
+        uint slots=source[o+2];
+        for (int j=0;j<4;j++) {
+            aos[j]=(slots>>(2*j))&3u;
+            if (owner<2) {
+                ks[j]=0;
+                weights[j]=0u;
+            } else {
+                ks[j]=int((slots>>(8+j*6))&63u);
+                weights[j]=source[o+3+j];
+                q[j]=p[j];
+            }
+        }
     }
     for (int j=0;j<4;j++) {
         vec3 pt=p[j];
         int k=ks[j];
         uint ao=aos[j];
         uint weight=weights[j];
-        int i=(face*4+j)*(mode==0?7:4);
+        int i=((int(slot)*32768+face)*4+j)*(mode==0?7:4);
         if (mode==0) {
             vertices[i+3]=floatBitsToUint(float(k));
             vertices[i+4]=weight;

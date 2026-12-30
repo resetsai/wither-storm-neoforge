@@ -12,31 +12,35 @@ import static org.lwjgl.opengl.GL43C.*;
 
 /** GL 4.3 is optional. No retention of game-owned shader handles or Iris internals. */
 final class StormUnpack implements AutoCloseable {
-    static final int SLOTS=8;
+    static final int SLOTS=16;
     static final int CMD_BYTES=5*4;
     private static final int CMD_INTS=5;
     private static final long COLORS_OFFSET=48L*64L, TABLE_BYTES=COLORS_OFFSET+768L*4L;
     private static final long INDIRECT_BYTES=(long)SLOTS*CMD_BYTES;
-    private static final long SCRATCH_BYTES=(8192L+4096L+4096L)*4L;
+    private static final long SCRATCH_BYTES=(16384L+8192L+8192L)*4L;
     private static final long CULL_INDICES_BYTES=(long)SLOTS*StormExactData.LIMIT*6L*4L;
     private final int program, prefixProgram, scatterProgram, tables, indirect, cullScratch, cullIndices;
-    private final int owner,mode,model,clipMat,viewport,subpixelCull,split,first,count,hot,eyeLocal,cull,cmdSlot,slotGroupsLoc,scatterGroupsLoc;
+    private final int owner,mode,model,clipMat,viewport,subpixelCull,rigidOwner,split,slotBaseLoc,slotOffsetLoc,slotCountLoc,hot,eyeLocal,cull,slotGroupsLoc,scatterGroupsLoc;
+    private final long maxSsbo;
     private final int[] slotGroups=new int[SLOTS];
+    private final int[] singleOff=new int[SLOTS], singleCnt=new int[SLOTS];
     private final float[] matBuf=new float[16];
 
     static boolean supported() {
         var c=GL.getCapabilities();
-        return c.OpenGL43 && c.glDispatchCompute!=0 && c.glMemoryBarrier!=0 && c.glDrawElementsIndirect!=0
+        return c.OpenGL43 && c.glDispatchCompute!=0 && c.glMemoryBarrier!=0
+                && c.glDrawElementsIndirect!=0 && c.glMultiDrawElementsIndirect!=0
                 && glGetInteger(GL_MAX_COMPUTE_UNIFORM_COMPONENTS)>=64
                 && glGetInteger(GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS)>=4
                 && glGetIntegeri(GL_MAX_COMPUTE_WORK_GROUP_COUNT,0)>=512
                 && glGetIntegeri(GL_MAX_COMPUTE_WORK_GROUP_COUNT,1)>=SLOTS
                 && glGetIntegeri(GL_MAX_COMPUTE_WORK_GROUP_SIZE,0)>=512
                 && glGetInteger(GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS)>=512
-                && glGetInteger64(GL_MAX_SHADER_STORAGE_BLOCK_SIZE)>=Math.max(StormExactData.LIMIT*112L,CULL_INDICES_BYTES);
+                && glGetInteger64(GL_MAX_SHADER_STORAGE_BLOCK_SIZE)>=Math.max((long)SLOTS*StormExactData.LIMIT*112L,CULL_INDICES_BYTES);
     }
 
     int cullElements() { return cullIndices; }
+    long maxSsboBytes() { return maxSsbo; }
 
     private static int location(int prog,String name) {
         int loc=glGetUniformLocation(prog,name);
@@ -79,15 +83,17 @@ final class StormUnpack implements AutoCloseable {
             clipMat=location(mainProg,"clipMat");
             viewport=location(mainProg,"viewport");
             subpixelCull=location(mainProg,"subpixelCull");
+            rigidOwner=location(mainProg,"rigidOwner");
             split=location(mainProg,"depthParams");
-            first=location(mainProg,"offsetFace");
-            count=location(mainProg,"faceCount");
+            slotBaseLoc=location(mainProg,"slotBase");
+            slotOffsetLoc=location(mainProg,"slotOffset");
+            slotCountLoc=location(mainProg,"slotCount");
             hot=location(mainProg,"hot");
             eyeLocal=location(mainProg,"eyeLocal");
             cull=location(mainProg,"cull");
-            cmdSlot=location(mainProg,"cmdSlot");
             slotGroupsLoc=location(prefProg,"slotGroups");
             scatterGroupsLoc=location(scatProg,"slotGroups");
+            maxSsbo=glGetInteger64(GL_MAX_SHADER_STORAGE_BLOCK_SIZE);
             // Keep large constant tables out of the default uniform block: NVIDIA caps
             // compute local parameters at 512 slots even when GL_MAX_COMPUTE_UNIFORM_COMPONENTS is large.
             int prior=glGetInteger(GL_SHADER_STORAGE_BUFFER_BINDING);
@@ -137,14 +143,15 @@ final class StormUnpack implements AutoCloseable {
         }
     }
 
-    private int generic, priorIndirect, activePass;
+    private int generic, priorIndirect, activePass, activeOutput;
     private boolean activeCull;
     private int[] uploadedColors;
     private Binding source,target,table,command;
-    void begin(int pass, boolean culling, boolean subpixel, int vpW, int vpH,
+    void begin(int outputBuffer, int pass, boolean culling, boolean subpixel, int vpW, int vpH,
                Vector3dc viewer, Matrix4f clip, Matrix4f view, Matrix4f proj, int[] pigments) {
         activePass=pass;
         activeCull=culling;
+        activeOutput=outputBuffer;
         generic=glGetInteger(GL_SHADER_STORAGE_BUFFER_BINDING);
         priorIndirect=glGetInteger(GL_DRAW_INDIRECT_BUFFER_BINDING);
         source=Binding.save(0);
@@ -158,6 +165,7 @@ final class StormUnpack implements AutoCloseable {
         glUniform2f(viewport,(float)vpW,(float)vpH);
         glUniform3f(eyeLocal,(float)viewer.x(),(float)viewer.y(),(float)viewer.z());
         glUniformMatrix4fv(clipMat,false,clip.get(matBuf));
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER,1,outputBuffer);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER,2,tables);
         // Only pass!=0 reads colors[]; upload once per palette instance.
         if (pass!=0 && uploadedColors!=pigments) {
@@ -173,12 +181,24 @@ final class StormUnpack implements AutoCloseable {
         glUniform3f(split,depth,b,a);
     }
 
+    private static boolean isIdentity(float[] controls) {
+        if (controls.length<48*16) return false;
+        for (int k=0;k<48*16;k+=16) {
+            if (controls[k+3]!=1f || controls[k]!=0f || controls[k+1]!=0f || controls[k+2]!=0f
+                    || controls[k+4]!=controls[k+8] || controls[k+5]!=controls[k+9] || controls[k+6]!=controls[k+10])
+                return false;
+        }
+        return true;
+    }
+
     void select(int group,float[] controls,int heat) {
         glUseProgram(program);
         glUniform1i(owner,group);
         glUniform1i(hot,heat);
-        // mode!=0 and activeCull (even pass==0) read frames[] from binding 2 for owner>=2.
-        if (group>=2 && (activePass!=0 || activeCull)) {
+        boolean rigid=group<2 || isIdentity(controls);
+        glUniform1i(rigidOwner,rigid?1:0);
+        // mode!=0 and activeCull (even pass==0) read frames[] from binding 2 only for non-rigid groups.
+        if (!rigid && (activePass!=0 || activeCull)) {
             if (controls.length>48*16) throw new IllegalArgumentException("Frames exceed decode table");
             glBindBuffer(GL_SHADER_STORAGE_BUFFER,tables);
             glBufferSubData(GL_SHADER_STORAGE_BUFFER,0L,controls);
@@ -186,23 +206,40 @@ final class StormUnpack implements AutoCloseable {
     }
 
     void beginBatch() {
+        glUseProgram(program);
         // Wait for previous uses of scratch VBOs / CullScratch before writing them again.
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         if (activeCull) {
+            glBindBufferBase(GL_SHADER_STORAGE_BUFFER,1,activeOutput);
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER,2,tables);
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER,3,cullScratch);
         }
     }
 
-    void dispatch(int slot,int outputBuffer,int sourceBuffer,int off,int n) {
+    void dispatchPooled(int ownerBuffer,int slots,int[] offsets,int[] counts) {
+        int maxGroups=0;
+        for (int s=0;s<slots;s++) {
+            int groups=(counts[s]+63)/64;
+            slotGroups[s]=groups;
+            if (groups>maxGroups) maxGroups=groups;
+        }
+        if (maxGroups==0) return;
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER,0,ownerBuffer);
+        glUniform1i(slotBaseLoc,0);
+        glUniform1iv(slotOffsetLoc,offsets);
+        glUniform1iv(slotCountLoc,counts);
+        glDispatchCompute(maxGroups,slots,1);
+    }
+
+    void dispatchSingle(int slot,int sourceBuffer,int off,int n) {
         int groups=(n+63)/64;
         slotGroups[slot]=groups;
-        glUseProgram(program);
+        singleOff[slot]=off;
+        singleCnt[slot]=n;
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER,0,sourceBuffer);
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER,1,outputBuffer);
-        glUniform1i(cmdSlot,slot);
-        glUniform1i(first,off);
-        glUniform1i(count,n);
+        glUniform1i(slotBaseLoc,slot);
+        glUniform1iv(slotOffsetLoc,singleOff);
+        glUniform1iv(slotCountLoc,singleCnt);
         glDispatchCompute(groups,1,1);
     }
 

@@ -1,12 +1,12 @@
 #version 430 core
 layout(local_size_x=64) in;
 layout(std430,binding=0) readonly buffer CullScratch {
-    uint aliveBits[8192];
-    uint wgCounts[4096];
-    uint wgOffsets[4096];
+    uint aliveBits[16384];
+    uint wgCounts[8192];
+    uint wgOffsets[8192];
 };
 layout(std430,binding=1) writeonly buffer CullIndices { uint indices[]; };
-uniform int slotGroups[8];
+uniform int slotGroups[16];
 
 void main() {
     uint wg=gl_WorkGroupID.x;
