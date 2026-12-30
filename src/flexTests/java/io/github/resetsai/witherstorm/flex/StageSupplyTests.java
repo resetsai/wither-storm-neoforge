@@ -203,7 +203,7 @@ public final class StageSupplyTests {
                 var at=FlowPath.sample(unit,anchor,3000,enter);
                 double distance=at.center().subtract(anchor).horizontalDistance();
                 h.assertTrue(packets.size()==1 && packets.getFirst().added().equals(owner.units())
-                        && distance>2994 && distance<4086 && at.size()==1 && enter>400
+                        && distance>2994 && distance<RingDisk.extentXZ(3000) && at.size()==1 && enter>400
                         && !world.hasChunkAt(cold),"Large flight clipped, duplicated or force loaded");
                 out.reset();
                 h.assertTrue(packets.size()==2 && packets.getLast().center()==null,"Stale view");

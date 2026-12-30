@@ -1,7 +1,7 @@
 # Required GameTest inventory for ./gradlew -Pflex -PsableLab runGameTestServer
 # Source roots: src/flexTests, src/blockTests, src/sableLab
 # Update this file in the same commit that adds, removes or renames a test.
-count=431
+count=451
 test=ArmatureTests.armCarapace
 test=BeaconTests.beaconInterlocks
 test=BeaconTests.followItem
@@ -210,6 +210,26 @@ test=RingLifecycleTests.ringReloadKeepsSources
 test=RingLifecycleTests.ringDebrisLimitStoresReserve
 test=RingLifecycleTests.ringObsidianDebrisEvicts
 test=RingLifecycleTests.ringRepairRollbackKeepsOwner
+test=RingPhase2Tests.ringKnockdownLeavesRing
+test=RingPhase2Tests.ringKnockdownKeepsTangent
+test=RingPhase2Tests.ringBlastLocalPatch
+test=RingPhase2Tests.ringBlastOutsideMisses
+test=RingPhase2Tests.ringAttractedLandsOriginal
+test=RingPhase2Tests.ringDebrisLandsStorm
+test=RingPhase2Tests.ringLandingDropFallback
+test=RingPhase2Tests.ringCooldownBlocksIntake
+test=RingPhase2Tests.ringCooldownExpires
+test=RingPhase2Tests.ringFallingConservation
+test=RingPhase2Tests.ringReloadKeepsFalling
+test=RingPhase2Tests.ringFiveTierRadii
+test=RingPhase2Tests.ringTierGaps
+test=RingPhase2Tests.ringDebrisInnerAttractedOuter
+test=RingPhase2Tests.ringTiltIndependent
+test=RingPhase2Tests.ringPrecessionSlow
+test=RingPhase2Tests.ringLayerLag
+test=RingPhase2Tests.ringKeplerInnerFaster
+test=RingPhase2Tests.ringFourStateColors
+test=RingPhase2Tests.ringNoBottomTornado
 test=ShellBlockTests.harvestShell
 test=StageSupplyTests.stageHandDelivery
 test=StageSupplyTests.stageSwallowAfterOrbit

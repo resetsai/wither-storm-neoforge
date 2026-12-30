@@ -19,15 +19,15 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class RingLifecycleTests {
     private static final BlockPos SITE = new BlockPos(19,1,1);
 
-    private abstract static class Test extends StageSupplyTestsAccess {
+    private abstract static class Test extends Fixture {
         Test(GameTestHelper helper,int i) { super(helper,i); }
     }
 
     /** Reuses the stage supply fixture helpers without widening StageSupplyTests. */
-    private abstract static class StageSupplyTestsAccess extends StormIntakeTests.Test {
+    abstract static class Fixture extends StormIntakeTests.Test {
         Vec3 point;
         UUID stage=rig.id();
-        StageSupplyTestsAccess(GameTestHelper helper,int i) { super(helper,i); }
+        Fixture(GameTestHelper helper,int i) { super(helper,i); }
 
         @Override boolean sample() {
             if (source==null) {
@@ -193,7 +193,16 @@ public final class RingLifecycleTests {
                     return false;
                 }
                 readyWound(ctx,SITE);
-                owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
+                if (owner.repaired()==0) {
+                    owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
+                    if (owner.repaired()==0) {
+                        h.assertTrue(owner.units().size()==1
+                                && owner.phase(owner.units().getFirst().id())==StageSupply.Phase.REPAIRING
+                                && RingDisk.phase(owner.units().getFirst().look())==RingDisk.PHASE_REPAIRING,
+                                "Repair dispatch skipped the visible repairing state");
+                        return false;
+                    }
+                }
                 var target=origin.offset(SITE);
                 h.assertTrue(owner.repaired()==1 && owner.units().isEmpty() && owner.stored()==0
                         && grid.getBlockState(target).is(Blocks.GRANITE) && ledger.tissue.assimilated(SITE)
@@ -223,7 +232,10 @@ public final class RingLifecycleTests {
                     return false;
                 }
                 readyWound(ctx,SITE);
-                owner.tick(world,point,50,new RingControl(true,true,sink(ctx)));
+                if (owner.repaired()==0) {
+                    owner.tick(world,point,50,new RingControl(true,true,sink(ctx)));
+                    if (owner.repaired()==0) return false;
+                }
                 h.assertTrue(owner.repaired()==1 && owner.units().isEmpty()
                         && grid.getBlockState(origin.offset(SITE)).is(Blocks.GRANITE),
                         "Busy beam did not pull the ring block back");
@@ -252,7 +264,16 @@ public final class RingLifecycleTests {
                     return false;
                 }
                 readyWound(ctx,SITE);
-                owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
+                if (owner.repaired()==0) {
+                    owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
+                    if (owner.repaired()==0) {
+                        h.assertTrue(owner.units().size()==2
+                                && owner.units().stream().anyMatch(unit -> owner.phase(unit.id())==StageSupply.Phase.REPAIRING
+                                && owner.origin(unit.id())==StageSupply.Origin.DEBRIS),
+                                "Debris rescue skipped repairing");
+                        return false;
+                    }
+                }
                 h.assertTrue(owner.repaired()==1 && owner.units().size()==1
                         && owner.units().getFirst().id().equals(attracted)
                         && owner.origin(attracted)==StageSupply.Origin.ATTRACTED
@@ -308,7 +329,10 @@ public final class RingLifecycleTests {
                     return false;
                 }
                 readyWound(ctx,SITE);
-                owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
+                if (owner.repaired()==0) {
+                    owner.tick(world,point,50,new RingControl(true,false,sink(ctx)));
+                    if (owner.repaired()==0) return false;
+                }
                 h.assertTrue(owner.stored()==1 && owner.repaired()==1 && owner.units().isEmpty()
                         && grid.getBlockState(origin.offset(SITE)).is(Blocks.GRANITE),
                         "Reserve repaired the body or leftover ring failed");
@@ -453,17 +477,24 @@ public final class RingLifecycleTests {
                     return false;
                 }
                 var sink=sink(ctx);
-                if (t==1) {
-                    faceWound(ctx,SITE);
+                faceWound(ctx,SITE);
+                if (owner.repaired()==0)
                     h.assertTrue(sink.readyWounds()>=4,"Large wound count missing");
-                    owner.tick(world,point,50,new RingControl(true,true,sink));
-                    h.assertTrue(owner.repaired()==1 && owner.units().size()==1 && owner.stored()==0,
+                else
+                    h.assertTrue(sink.readyWounds()+owner.repaired()>=4,
+                            "Large wound lost a ready site without a repair credit");
+                owner.tick(world,point,50,new RingControl(true,true,sink));
+                if (owner.repaired()==0) {
+                    h.assertTrue(owner.units().stream().anyMatch(unit -> owner.phase(unit.id())==StageSupply.Phase.REPAIRING),
+                            "Large wound skipped repairing");
+                    return false;
+                }
+                if (owner.repaired()==1) {
+                    h.assertTrue(owner.units().size()==1 && owner.stored()==0 && sink.readyWounds()>=3,
                             "Large wound skipped the first ring pull or filled twice before a new snapshot");
                     conserved(owner);
                     return false;
                 }
-                faceWound(ctx,SITE);
-                owner.tick(world,point,50,new RingControl(true,true,sink));
                 h.assertTrue(owner.repaired()==2 && owner.units().isEmpty() && owner.stored()==0,
                         "Large wound did not pull two ring blocks");
                 conserved(owner);
@@ -577,6 +608,7 @@ public final class RingLifecycleTests {
         new Test(h,606) {
             StageSupply owner;
             GrowthLedger failing;
+            boolean repairing;
             @Override boolean step(VolumeAccess ctx,int t) {
                 if (t==0) {
                     wound(SITE);
@@ -602,8 +634,17 @@ public final class RingLifecycleTests {
                         return failing.healFromCargo(ctx,cargo.state());
                     }
                 };
+                if (!repairing) {
+                    owner.tick(world,point,50,new RingControl(true,false,sink));
+                    h.assertTrue(owner.phase(owner.units().getFirst().id())==StageSupply.Phase.REPAIRING
+                            && owner.repaired()==0,"Failed repair never entered repairing");
+                    repairing=true;
+                    return false;
+                }
                 deny(() -> owner.tick(world,point,50,new RingControl(true,false,sink)));
                 var again=reopen();
+                h.assertTrue(again.phase(again.units().getFirst().id())==StageSupply.Phase.ORBIT,
+                        "Rollback left the flight repairing");
                 h.assertTrue(again.repaired()==0 && again.units().size()==1 && again.stored()==0
                         && grid.isEmptyBlock(origin.offset(SITE)) && failing.tissue.damaged(SITE)
                         && !failing.tissue.assimilated(SITE),

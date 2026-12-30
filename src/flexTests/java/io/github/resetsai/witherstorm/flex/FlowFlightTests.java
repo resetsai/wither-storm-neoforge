@@ -74,8 +74,8 @@ public final class FlowFlightTests {
                         prior=p;
                     }
                     var delta=prior.subtract(center);
-                    h.assertTrue(delta.horizontalDistance()>=r-4 && delta.horizontalDistance()<=r*1.36+4 &&
-                            Math.abs(delta.y)<=26*FlowPath.thickness(r),"Unit outside published bounds");
+                    h.assertTrue(delta.horizontalDistance()>=r-4 && delta.horizontalDistance()<=RingDisk.extentXZ(r) &&
+                            Math.abs(delta.y)<=RingDisk.extentY(r),"Unit outside published bounds");
                     var hit=FlowPath.pick(packet.added(),center,r,NOW+n+70,prior.add(0,0,-2),prior);
                     h.assertTrue(hit!=null && hit.id().equals(unit.id()) && hit.size()==1,"Ray missed real cargo");
                 }
@@ -116,7 +116,8 @@ public final class FlowFlightTests {
                 }
             }
         }
-        h.assertTrue(speed<1 && min>45 && max>68 && front>1000 && clearance>=15.9,"Bad flight profile "+speed);
+        h.assertTrue(speed<1 && min>45 && max>60 && max<=RingDisk.extentXZ(R) && front>1000 && clearance>=2,
+                "Bad flight profile "+speed);
         var saved = unit(3);
         var earlier = FlowPath.sample(saved,CENTER,R,NOW);
         var shifted = FlowPath.sample(saved,CENTER.add(123,0,50),R,NOW);
@@ -279,7 +280,7 @@ public final class FlowFlightTests {
                 long after = time.getAsLong();
                 int shown = display.draw(NOW+t,1,checksum);
                 long rendered = time.getAsLong();
-                h.assertTrue(shown==n && wire.bytes<100,"Unexpected steady payload");
+                h.assertTrue(shown==n && wire.bytes<240,"Unexpected steady payload");
                 if (t>16) {
                     server[t-17] = after-before;
                     client[t-17] = rendered-after;

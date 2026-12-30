@@ -56,9 +56,10 @@ final class FlowBroadcast {
         boolean full = base==0 || tick-baseline>=BASELINE_INTERVAL;
         var added = new ArrayList<FlowPath.Unit>();
         var removed = new ArrayList<UUID>();
-        double extent = 1.36*radius+5;
+        RingDisk.followTick(center,tick);
+        double extent = RingDisk.extentXZ(radius);
         double x0 = center.x-extent, x1 = center.x+extent, z0 = center.z-extent, z1 = center.z+extent;
-        double height=26*FlowPath.thickness(radius);
+        double height=RingDisk.extentY(radius);
         double y0 = center.y-height, y1 = center.y+height;
         for (var unit : units) {
             var member = roster.get(unit.id());
@@ -99,10 +100,10 @@ final class FlowBroadcast {
             if (bounds.distanceToSqr(player.position())>distance*distance) continue;
             if (!known || full) {
                 if (initial==null) initial = new FlowPacket(id,version,tick,-1,revision,center,radius,
-                        roster.values().stream().map(m -> m.unit).toList(),List.of());
+                        roster.values().stream().map(m -> m.unit).toList(),List.of(),RingDisk.lagList());
                 send.accept(player,initial);
             } else {
-                if (delta==null) delta = new FlowPacket(id,version,tick,base,revision,center,radius,added,removed);
+                if (delta==null) delta = new FlowPacket(id,version,tick,base,revision,center,radius,added,removed,RingDisk.lagList());
                 send.accept(player,delta);
             }
             watchers.put(player,version);
@@ -130,5 +131,6 @@ final class FlowBroadcast {
         world = null;
         structure = null;
         time = revision = baseline = 0;
+        RingDisk.clear();
     }
 }

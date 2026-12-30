@@ -2,6 +2,7 @@ package io.github.resetsai.witherstorm.flex;
 
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
@@ -13,6 +14,8 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -22,7 +25,7 @@ final class StageSupply {
     static final int N_MAX=256, SHRINK=8;
     private static final int CHECKPOINT=100, MAX_HANDS=1024, MAX_DISTANCE=8192;
     enum Origin { ATTRACTED, DEBRIS }
-    enum Phase { ORBIT, EVICTING }
+    enum Phase { ORBIT, EVICTING, REPAIRING }
 
     record Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,Origin origin,Phase phase,long evictAt) {
         Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,Origin origin) {
@@ -30,6 +33,8 @@ final class StageSupply {
         }
 
         Flight evicting(long at) { return new Flight(unit,source,cargo,origin,Phase.EVICTING,at); }
+        Flight repairing(long at) { return new Flight(unit,source,cargo,origin,Phase.REPAIRING,at); }
+        Flight orbit() { return new Flight(unit,source,cargo,origin,Phase.ORBIT,0); }
 
         CompoundTag save() {
             var row=new CompoundTag();
@@ -43,14 +48,16 @@ final class StageSupply {
             if (unit.peel()!=null) row.putByte("Peel",unit.peel().packed());
             row.putByte("Origin",(byte)origin.ordinal());
             row.putByte("Phase",(byte)phase.ordinal());
-            if (phase==Phase.EVICTING) row.putLong("EvictAt",evictAt);
+            if (phase==Phase.EVICTING || phase==Phase.REPAIRING) row.putLong("EvictAt",evictAt);
             return row;
         }
     }
 
+    private static final List<StageSupply> LOADED=new ArrayList<>();
     private final UUID stage;
     private final StageSupplyIds ids;
     private final LinkedHashMap<UUID,Flight> flights=new LinkedHashMap<>();
+    private final LinkedHashMap<UUID,Drop> drops=new LinkedHashMap<>();
     private List<FlowPath.Unit> motion;
     private CarryRack hands=new CarryRack();
     private StormReserve reserve=new StormReserve();
@@ -62,6 +69,7 @@ final class StageSupply {
     private int flightCap=FlowPacket.LIMIT;
     private Vec3 center;
     private double radius;
+    private final LinkedHashMap<UUID,Long> swung=new LinkedHashMap<>();
 
     StageSupply(UUID stage) {
         this.stage=Objects.requireNonNull(stage);
@@ -79,6 +87,31 @@ final class StageSupply {
         var tag=file.open();
         if (tag!=null) read(tag);
         failed=false;
+        if (!LOADED.contains(this)) LOADED.add(this);
+        for (var drop : List.copyOf(drops.values())) recoverFall(drop);
+    }
+
+    /** Persist the mixin-observed place or drop before the next supply tick. */
+    static void recordFall(ServerLevel world,UUID stage,UUID fall,BlockPos pos) {
+        if (world==null || stage==null || fall==null || pos==null) return;
+        boolean found=false;
+        for (var supply : List.copyOf(LOADED)) {
+            if (supply.world==world && stage.equals(supply.stage) && supply.noteOutcome(fall,pos)) found=true;
+        }
+        if (found) return;
+        var supply=new StageSupply(stage);
+        supply.load(world);
+        supply.noteOutcome(fall,pos);
+    }
+
+    private boolean noteOutcome(UUID fall,BlockPos pos) {
+        var drop=drops.get(fall);
+        if (drop==null || failed) return false;
+        if (drop.outcome==null) {
+            drops.put(fall,drop.withOutcome(pos));
+            persist();
+        }
+        return true;
     }
 
     long time() { return clock; }
@@ -104,8 +137,12 @@ final class StageSupply {
 
     List<FlowPath.Unit> units() {
         if (failed) return List.of();
-        if (motion==null) motion=flights.values().stream().map(Flight::unit).toList();
+        if (motion==null) motion=flights.values().stream().map(this::shown).toList();
         return motion;
+    }
+
+    private FlowPath.Unit shown(Flight flight) {
+        return flight.unit().withLook(RingDisk.look(flight.origin().ordinal(),flight.phase().ordinal()));
     }
 
     /** Fixture-only capacity. Production keeps the default until a later measured lock. */
@@ -124,14 +161,17 @@ final class StageSupply {
     private void balance() {
         require(clock>=0 && placed>=0 && repaired>=0 && falling>=0 && nMax>=1 && nMax<FlowPacket.LIMIT
                 && placed+repaired+falling<=ids.size() && reserve.packed()==0
+                && falling==drops.size()
                 && reserve.size()==(long)ids.size()-flights.size()-hands.size()-placed-repaired-falling,
                 "整模物料归属或数量不符");
+        for (var id : drops.keySet())
+            require(ids.contains(id) && !flights.containsKey(id) && !hands.contains(id),"下坠材料仍被环流或手持占用");
     }
 
     private CompoundTag save() {
         balance();
         var tag=new CompoundTag();
-        tag.putInt("Format",2);
+        tag.putInt("Format",3);
         tag.putUUID("Stage",stage);
         tag.putLong("Clock",clock);
         tag.putLong("Placed",placed);
@@ -144,18 +184,21 @@ final class StageSupply {
         var rows=new ListTag();
         for (var f : flights.values()) rows.add(f.save());
         tag.put("Flying",rows);
+        var fallingRows=new ListTag();
+        for (var drop : drops.values()) fallingRows.add(drop.save());
+        tag.put("FallingRows",fallingRows);
         return tag;
     }
 
     private void read(CompoundTag tag) {
         int format=tag.getInt("Format");
-        require((format==1 || format==2) && stage.equals(tag.getUUID("Stage")),"整模物料版本或归属不符");
+        require((format==1 || format==2 || format==3) && stage.equals(tag.getUUID("Stage")),"整模物料版本或归属不符");
         ids.load(file,tag.getCompound("Spent"));
         clock=tag.getLong("Clock");
         placed=tag.getLong("Placed");
-        repaired=format==2?tag.getLong("Repaired"):0;
-        falling=format==2?tag.getLong("Falling"):0;
-        nMax=format==2?tag.getInt("NMax"):N_MAX;
+        repaired=format>=2?tag.getLong("Repaired"):0;
+        falling=format>=2?tag.getLong("Falling"):0;
+        nMax=format>=2?tag.getInt("NMax"):N_MAX;
         reserve=StormReserve.read(tag.getCompound("Reserve"),stage);
         hands=CarryRack.read(tag);
         var held=tag.getList("Carried",Tag.TAG_COMPOUND);
@@ -172,16 +215,25 @@ final class StageSupply {
             var start=new Vec3(row.getDouble("X"),row.getDouble("Y"),row.getDouble("Z"));
             var unit=new FlowPath.Unit(id,row.getLong("Born"),Vec3.atCenterOf(p),start,
                     row.contains("Peel")?FlowPath.Peel.unpack(row.getByte("Peel")):null);
-            var origin=format==2 && row.contains("Origin")?originOf(row.getByte("Origin")):Origin.ATTRACTED;
+            var origin=format>=2 && row.contains("Origin")?originOf(row.getByte("Origin")):Origin.ATTRACTED;
             var cargo=origin==Origin.DEBRIS?BlockCargo.readDebris(row.getCompound("Cargo"))
                     :BlockCargo.read(row.getCompound("Cargo"));
-            var phase=format==2 && row.contains("Phase")?phaseOf(row.getByte("Phase")):Phase.ORBIT;
-            long evictAt=phase==Phase.EVICTING?row.getLong("EvictAt"):0;
+            var phase=format>=2 && row.contains("Phase")?phaseOf(row.getByte("Phase")):Phase.ORBIT;
+            long evictAt=phase==Phase.EVICTING || phase==Phase.REPAIRING?row.getLong("EvictAt"):0;
             require(ids.contains(id) && !hands.contains(id) && unit.born()<=clock && near(unit.source(),start)
                     && admitted(origin,cargo) && flights.putIfAbsent(id,new Flight(unit,p,cargo,origin,phase,evictAt))==null,
                     "环流材料无来源、重复或越界");
         }
-        if (format==1) persist();
+        if (format==3) {
+            var fallingRows=tag.getList("FallingRows",Tag.TAG_COMPOUND);
+            require(fallingRows.size()==falling,"下坠记录与计数不符");
+            for (int i=0;i<fallingRows.size();i++) {
+                var drop=Drop.read(fallingRows.getCompound(i));
+                require(ids.contains(drop.id) && !flights.containsKey(drop.id) && !hands.contains(drop.id)
+                        && drops.putIfAbsent(drop.id,drop)==null,"下坠材料无来源或重复");
+            }
+        } else require(falling==0,"旧档下坠计数必须为 0");
+        if (format<3) persist();
         else require(save().equals(tag),"整模物料记录损坏或不完整");
     }
 
@@ -191,7 +243,7 @@ final class StageSupply {
     }
 
     private static Phase phaseOf(byte value) {
-        require(value==0 || value==1,"环流阶段无效");
+        require(value==0 || value==1 || value==2,"环流阶段无效");
         return Phase.values()[value];
     }
 
@@ -303,11 +355,14 @@ final class StageSupply {
         long now=level.getGameTime();
         if (lastTick==now) return;
         lastTick=now;
-        if (flights.isEmpty()) return;
         clock=Math.incrementExact(clock);
-        boolean changed=dispatch(control);
-        changed|=markOverflow();
-        changed|=finishEviction();
+        boolean changed=settleFalls();
+        if (!flights.isEmpty()) {
+            changed|=finishRepair(control);
+            changed|=dispatch(control);
+            changed|=markOverflow();
+            changed|=finishEviction();
+        }
         if (changed || clock%CHECKPOINT==0) persist();
     }
 
@@ -318,9 +373,35 @@ final class StageSupply {
         for (int i=0;i<budget;i++) {
             var chosen=RingDispatch.pick(RingDispatch.orbiting(flights.values()),control,center,radius,clock);
             if (chosen==null) break;
-            var from=FlowPath.position(chosen.unit(),center,radius,clock);
-            if (!control.sink().repair(chosen.cargo(),from)) break;
-            flights.remove(chosen.unit().id());
+            flights.put(chosen.unit().id(),chosen.repairing(clock));
+            motion=null;
+            changed=true;
+        }
+        return changed;
+    }
+
+    private boolean finishRepair(RingControl control) {
+        if (control==null || control.sink()==null) return revertRepair();
+        boolean changed=false;
+        for (var flight : List.copyOf(flights.values())) {
+            if (flight.phase()!=Phase.REPAIRING) continue;
+            var from=FlowPath.position(shown(flight),center,radius,clock);
+            boolean ok;
+            try {
+                ok=control.sink().repair(flight.cargo(),from);
+            } catch (RuntimeException failure) {
+                flights.put(flight.unit().id(),flight.orbit());
+                motion=null;
+                persist();
+                throw failure;
+            }
+            if (!ok) {
+                flights.put(flight.unit().id(),flight.orbit());
+                motion=null;
+                changed=true;
+                continue;
+            }
+            flights.remove(flight.unit().id());
             motion=null;
             repaired++;
             changed=true;
@@ -328,9 +409,20 @@ final class StageSupply {
         return changed;
     }
 
+    private boolean revertRepair() {
+        boolean changed=false;
+        for (var flight : List.copyOf(flights.values())) {
+            if (flight.phase()!=Phase.REPAIRING) continue;
+            flights.put(flight.unit().id(),flight.orbit());
+            motion=null;
+            changed=true;
+        }
+        return changed;
+    }
+
     private int orbiting() {
         int count=0;
-        for (var flight : flights.values()) if (flight.phase()==Phase.ORBIT) count++;
+        for (var flight : flights.values()) if (flight.phase()!=Phase.EVICTING) count++;
         return count;
     }
 
@@ -396,6 +488,230 @@ final class StageSupply {
     boolean intercept(ServerPlayer player,UUID id,Predicate<FlowPath.Hit> visible) {
         // ADR 0013: bare-hand grab is retired. Historical hands may still be placed.
         return false;
+    }
+
+    /** Knock one orbiting block into a real overworld falling entity. */
+    boolean strike(ServerLevel level,UUID id,Vec3 impulse) {
+        load(level);
+        if (id==null || center==null || impulse==null || !FlowPath.valid(impulse)) return false;
+        var flight=flights.get(id);
+        if (flight==null || drops.containsKey(id)) return false;
+        busy=true;
+        try {
+            var unit=shown(flight);
+            var at=FlowPath.position(unit,center,radius,clock);
+            var velocity=RingDisk.tangent(unit,center,radius,clock).add(impulse);
+            if (!FlowPath.valid(at) || !FlowPath.valid(velocity)) return false;
+            flights.remove(id);
+            motion=null;
+            falling++;
+            var drop=new Drop(id,flight.cargo(),flight.origin(),at,velocity,null,clock);
+            drops.put(id,drop);
+            persist();
+            spawn(drop);
+            persist();
+            return true;
+        } finally { busy=false; }
+    }
+
+    boolean strike(ServerPlayer player) {
+        if (player==null || player.isSpectator() || !CarryRack.available(player)) return false;
+        var hit=pick(player);
+        return hit!=null && strike(player.serverLevel(),hit.id(),Vec3.ZERO);
+    }
+
+    int blast(ServerLevel level,Vec3 at,double reach,Vec3 impulse) {
+        load(level);
+        if (center==null || at==null || !FlowPath.valid(at) || reach<=0 || reach>32) return 0;
+        int knocked=0;
+        for (var flight : List.copyOf(flights.values())) {
+            var point=FlowPath.position(shown(flight),center,radius,clock);
+            if (point.distanceTo(at)>reach) continue;
+            var push=impulse==null?point.subtract(at).normalize().scale(.35):impulse;
+            if (strike(level,flight.unit().id(),push)) knocked++;
+        }
+        return knocked;
+    }
+
+    boolean guarded(BlockPos pos) {
+        return world!=null && RingGuard.blocked(world,stage,pos);
+    }
+
+    void watch(ServerLevel level) {
+        load(level);
+        if (center==null || flights.isEmpty()) return;
+        long now=level.getGameTime();
+        for (var player : level.players()) {
+            if (!player.swinging || player.isSpectator()) continue;
+            long last=swung.getOrDefault(player.getUUID(),Long.MIN_VALUE);
+            if (now-last<6) continue;
+            if (strike(player)) swung.put(player.getUUID(),now);
+        }
+        var area=new AABB(center,center).inflate(RingDisk.extentXZ(radius),RingDisk.extentY(radius),RingDisk.extentXZ(radius));
+        for (var shot : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class,area)) {
+            if (!shot.isAlive() || shot.getOwner() instanceof ServerPlayer owner && owner.isSpectator()) continue;
+            var from=shot.position();
+            var to=from.add(shot.getDeltaMovement());
+            var hit=FlowPath.pick(units(),center,radius,clock,from,to);
+            if (hit==null) continue;
+            var push=shot.getDeltaMovement().scale(.25);
+            if (strike(level,hit.id(),push)) shot.discard();
+        }
+    }
+
+    Vec3 fallingVelocity(UUID id) {
+        var drop=drops.get(id);
+        return drop==null?null:drop.velocity;
+    }
+
+    Vec3 fallingAt(UUID id) {
+        var drop=drops.get(id);
+        return drop==null?null:drop.pos;
+    }
+
+    private void recoverFall(Drop drop) {
+        var existing=findFall(drop);
+        if (existing!=null) {
+            drops.put(drop.id,drop.withEntity(existing.getUUID()).at(existing.position(),existing.getDeltaMovement()));
+            return;
+        }
+        if (drop.outcome!=null) return;
+        var cell=BlockPos.containing(drop.pos);
+        if (!world.hasChunkAt(cell) || !world.isPositionEntityTicking(cell)) return;
+        // A saved entity UUID means this fall already spawned. Do not create a second body.
+        if (drop.entity!=null) return;
+        spawn(drop);
+    }
+
+    private void spawn(Drop drop) {
+        if (world==null) return;
+        var existing=findFall(drop);
+        if (existing!=null) {
+            drops.put(drop.id,drop.withEntity(existing.getUUID()));
+            return;
+        }
+        var cell=BlockPos.containing(drop.pos);
+        if (!world.hasChunkAt(cell) || !world.isPositionEntityTicking(cell)) return;
+        var state=landing(drop);
+        var spawnAt=spawnCell(drop.pos);
+        if (spawnAt==null) return;
+        var entity=FallingBlockEntity.fall(world,spawnAt,state);
+        entity.setPos(drop.pos.x,drop.pos.y,drop.pos.z);
+        entity.setDeltaMovement(drop.velocity);
+        entity.dropItem=true;
+        entity.time=1;
+        entity.getPersistentData().putUUID(RingGuard.FALL,drop.id);
+        entity.getPersistentData().putUUID("witherstorm_ring_stage",stage);
+        drops.put(drop.id,drop.withEntity(entity.getUUID()));
+    }
+
+    private FallingBlockEntity findFall(Drop drop) {
+        if (drop.entity!=null && world.getEntity(drop.entity) instanceof FallingBlockEntity tagged
+                && tagged.isAlive() && drop.id.equals(RingGuard.fallId(tagged)))
+            return tagged;
+        var area=new AABB(drop.pos,drop.pos).inflate(96);
+        for (var entity : world.getEntitiesOfClass(FallingBlockEntity.class,area))
+            if (entity.isAlive() && drop.id.equals(RingGuard.fallId(entity))) return entity;
+        return null;
+    }
+
+    int fallingEntities(UUID id) {
+        if (world==null || id==null) return 0;
+        int count=0;
+        var drop=drops.get(id);
+        var at=drop==null?center:drop.pos;
+        if (at==null) return 0;
+        for (var entity : world.getEntitiesOfClass(FallingBlockEntity.class,new AABB(at,at).inflate(96)))
+            if (entity.isAlive() && id.equals(RingGuard.fallId(entity))) count++;
+        return count;
+    }
+
+    private BlockPos spawnCell(Vec3 at) {
+        var origin=BlockPos.containing(at);
+        if (world.isEmptyBlock(origin)) return origin;
+        for (var pos : BlockPos.betweenClosed(origin.offset(-1,-1,-1),origin.offset(1,1,1)))
+            if (world.isEmptyBlock(pos) && world.isPositionEntityTicking(pos)) return pos.immutable();
+        return null;
+    }
+
+    private boolean settleFalls() {
+        if (drops.isEmpty()) return false;
+        boolean changed=false;
+        for (var drop : List.copyOf(drops.values())) {
+            var current=drops.get(drop.id);
+            var entity=findFall(current);
+            if (entity!=null) {
+                drops.put(drop.id,current.withEntity(entity.getUUID()).at(entity.position(),entity.getDeltaMovement()));
+                continue;
+            }
+            var landed=current.outcome;
+            if (landed==null) {
+                var observed=RingFallWatch.outcome(drop.id);
+                if (observed!=null) landed=observed.pos();
+            }
+            if (landed!=null) {
+                drops.remove(drop.id);
+                falling--;
+                placed++;
+                RingGuard.protect(stage,landed,world.getGameTime()+RingDisk.COOLDOWN);
+                RingFallWatch.forget(drop.id);
+                changed=true;
+                continue;
+            }
+            var cell=BlockPos.containing(current.pos);
+            if (!world.hasChunkAt(cell) || !world.isPositionEntityTicking(cell)) continue;
+            // Spawn only when this fall never received an entity. A vanished body without
+            // a recorded place or drop stays in the falling ledger.
+            if (current.entity==null) spawn(current);
+        }
+        return changed;
+    }
+
+    private static BlockState landing(Drop drop) {
+        return drop.origin==Origin.DEBRIS?ShellBlocks.STORM.get().defaultBlockState():drop.cargo.state();
+    }
+
+    private record Drop(UUID id,BlockCargo cargo,Origin origin,Vec3 pos,Vec3 velocity,UUID entity,long born,BlockPos outcome) {
+        Drop(UUID id,BlockCargo cargo,Origin origin,Vec3 pos,Vec3 velocity,UUID entity,long born) {
+            this(id,cargo,origin,pos,velocity,entity,born,null);
+        }
+        Drop at(Vec3 next,Vec3 speed) { return new Drop(id,cargo,origin,next,speed,entity,born,outcome); }
+        Drop withEntity(UUID next) { return new Drop(id,cargo,origin,pos,velocity,next,born,outcome); }
+        Drop withOutcome(BlockPos next) { return new Drop(id,cargo,origin,pos,velocity,entity,born,next.immutable()); }
+
+        CompoundTag save() {
+            var row=new CompoundTag();
+            row.putUUID("Id",id);
+            row.put("Cargo",cargo.save());
+            row.putByte("Origin",(byte)origin.ordinal());
+            row.putDouble("X",pos.x);
+            row.putDouble("Y",pos.y);
+            row.putDouble("Z",pos.z);
+            row.putDouble("VX",velocity.x);
+            row.putDouble("VY",velocity.y);
+            row.putDouble("VZ",velocity.z);
+            if (entity!=null) row.putUUID("Entity",entity);
+            row.putLong("Born",born);
+            if (outcome!=null) {
+                row.putInt("OutcomeX",outcome.getX());
+                row.putInt("OutcomeY",outcome.getY());
+                row.putInt("OutcomeZ",outcome.getZ());
+            }
+            return row;
+        }
+
+        static Drop read(CompoundTag row) {
+            var origin=originOf(row.getByte("Origin"));
+            var cargo=origin==Origin.DEBRIS?BlockCargo.readDebris(row.getCompound("Cargo"))
+                    :BlockCargo.read(row.getCompound("Cargo"));
+            var pos=new Vec3(row.getDouble("X"),row.getDouble("Y"),row.getDouble("Z"));
+            var velocity=new Vec3(row.getDouble("VX"),row.getDouble("VY"),row.getDouble("VZ"));
+            require(FlowPath.valid(pos) && FlowPath.valid(velocity),"下坠位置或速度无效");
+            BlockPos outcome=row.contains("OutcomeX")
+                    ? new BlockPos(row.getInt("OutcomeX"),row.getInt("OutcomeY"),row.getInt("OutcomeZ")) : null;
+            return new Drop(row.getUUID("Id"),cargo,origin,pos,velocity,
+                    row.hasUUID("Entity")?row.getUUID("Entity"):null,row.getLong("Born"),outcome);
+        }
     }
 
     boolean place(ServerPlayer player,UUID id,BlockHitResult exact,Predicate<BlockPos> clear) {

@@ -179,6 +179,7 @@ final class StormDraft implements StormPatrol.Order {
                 || e.isPassenger() || e.isVehicle() || StormStage.protectedByBond(world,stage,e)) return false;
         // Narrow effect grant. Never steer ordnance, arbitrary mod transports,
         // or a never-pickable material owned by a different collection order.
+        if (RingGuard.blocked(e)) return false;
         return e instanceof LivingEntity || e instanceof FallingBlockEntity
                 || e instanceof ItemEntity item && !item.hasPickUpDelay();
     }

@@ -73,17 +73,21 @@ public final class FlowRenderer {
             for (int i=0;i<8;i++) corner[i] = new Vector3f();
         }
 
-        @Override public void cube(UUID id,Vec3 center) { draw(id,center,flow); }
+        @Override public void cube(UUID id,Vec3 center) { draw(id,center,flow,1f,0xffffffff); }
+
+        @Override public void cube(UUID id,Vec3 center,byte look,long age) {
+            draw(id,center,flow,RingDisk.drawScale(look),RingDisk.tint(look,age));
+        }
 
         // A paid block can remain in vanilla's compiled chunk for a few frames.
         // Use the stock depth bias while exactly coplanar. No extra geometry,
         // prediction of future debits, or change to the cube or picking centre.
-        @Override public void handoff(UUID id,Vec3 center) { draw(id,center,paid); }
+        @Override public void handoff(UUID id,Vec3 center) { draw(id,center,paid,1f,0xffffffff); }
 
         void finish() { if (layer!=null) buffers.endBatch(layer); }
 
-        private void draw(UUID id,Vec3 center,RenderType type) {
-            if (!frustum.isVisible(AABB.ofSize(center,1,1,1))) return;
+        private void draw(UUID id,Vec3 center,RenderType type,float scale,int tint) {
+            if (!frustum.isVisible(AABB.ofSize(center,scale,scale,scale))) return;
             if (layer!=type) {
                 finish();
                 layer=type;
@@ -91,15 +95,23 @@ public final class FlowRenderer {
             }
             var icon = icons[Math.floorMod(id.hashCode(),icons.length)];
             float x = (float)(center.x-eye.x), y = (float)(center.y-eye.y), z = (float)(center.z-eye.z);
-            for (int i=0;i<8;i++) matrix.transformPosition(x+((i&1)==0 ? -.5f:.5f),
-                    y+((i&2)==0 ? -.5f:.5f),z+((i&4)==0 ? -.5f:.5f),corner[i]);
+            float half=.5f*scale;
+            for (int i=0;i<8;i++) matrix.transformPosition(x+((i&1)==0 ? -half:half),
+                    y+((i&2)==0 ? -half:half),z+((i&4)==0 ? -half:half),corner[i]);
+            this.tint=tint;
             if (Math.abs(x)>.5f) face(icon,x>0 ? 0:1,x>0 ? -1:1,0,0);
             if (Math.abs(y)>.5f) face(icon,y>0 ? 2:3,0,y>0 ? -1:1,0);
             if (Math.abs(z)>.5f) face(icon,z>0 ? 4:5,0,0,z>0 ? -1:1);
         }
 
+        int tint=0xffffffff;
+
         private void face(TextureAtlasSprite icon,int side,float nx,float ny,float nz) {
-            int color = 0xff000000|SHADE[side]*0x010101;
+            int shade=SHADE[side];
+            int color = 0xff000000
+                    | ((tint>>16)&255)*shade/255<<16
+                    | ((tint>>8)&255)*shade/255<<8
+                    | (tint&255)*shade/255;
             for (int i : SIDES[side]) {
                 var p = corner[i];
                 float u = (i&(nx==0 ? 1:4))==0 ? icon.getU0():icon.getU1();
