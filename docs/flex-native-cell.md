@@ -103,4 +103,4 @@
 
 - 床/重生锚、流体/含水态、重力落沙（含铁砧）、陷阱箱与活塞运动块仍按黑名单保守拒绝；孤立半箱或错配双箱亦严格拒绝。
 - 动态方块实体客户端代理目前仅实例化无 NBT 的默认状态渲染替身，未同步容器开盖动画或任意模组自定义渲染 NBT。
-- 独立 `runServer` 经服主授权已于 [gradle/flex-server.gradle](../gradle/flex-server.gradle) 切换为离线局域网开发模式（`online-mode=false`，仅限本机回环或 RFC1918 私有局域网 IPv4 监听，且在本地 `gameDirectory` 缺失 `eula.txt` 时自动写入 `eula=true`，不提交仓库）；尚未在本机完成独立离线专用服双客户端实机联机复测。
+- 独立 `runServer` 经服主授权已于 [gradle/flex-server.gradle](../gradle/flex-server.gradle) 切换为离线局域网开发模式（`online-mode=false`，仅限本机回环或 RFC1918 私有局域网 IPv4 监听，且在本地 `gameDirectory` 中 `eula.txt` 缺失或非 `eula=true` 时自动写入 `eula=true`，不提交仓库）；尚未在本机完成独立离线专用服双客户端实机联机复测。
