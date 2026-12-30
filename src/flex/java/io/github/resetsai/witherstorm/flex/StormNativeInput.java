@@ -20,16 +20,16 @@ public final class StormNativeInput {
         if ((!event.isUseItem() && !event.isAttack()) || event.getHand()!=InteractionHand.MAIN_HAND || p==null
                 || !p.isCreative() || p.isSpectator() || mc.screen!=null || mc.level==null
                 || mc.getCameraEntity()!=p || p.isPassenger()) return;
-        int value=event.isAttack()?StormNativePress.BREAK:StormNativePress.held(p.getMainHandItem());
-        if (!event.isAttack() && value<0) return;
         var s=StormSupport.current(mc.level);
         if (s==null || s.cells().site==null) return;
         var hit=StormNativeAim.pick(p,s);
         if (hit==null) return;
+        int value=StormNativePress.resolveHand(s,hit.pos(),p.getMainHandItem(),event.isAttack(),p.isSecondaryUseActive());
+        if (value==StormNativePress.IGNORE) return;
         var target=s.realState(hit.pos());
         if (event.isAttack()) {
             if (!StormNativeAction.breakable(mc.level,hit.pos(),target,p,p.getMainHandItem())) return;
-        } else if (value==0) {
+        } else if (value==0 || value==StormNativePress.USE) {
             if (!StormFixtures.supported(target)) return;
         }
         event.setCanceled(true);

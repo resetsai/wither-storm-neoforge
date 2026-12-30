@@ -1325,4 +1325,92 @@ public final class StormNativeTests {
         }
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void vanillaSneakVsUseInteractionSemantics(GameTestHelper h) {
+        var world=h.getLevel();
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var volume=edits.volume();
+        var siteA=new BlockPos(-949,-334,240);
+        var boundsA=StormSupport.area(siteA);
+        var baseA=edits.window(StormPatch.halo(boundsA));
+        var cellsA=StormFixtures.read(baseA,new long[0],siteA);
+        var id=UUID.randomUUID();
+        var origin=new BlockPos(1000,480,160);
+        var frame=rig.frame(StormScore.sample(2470,StormScore.idle()));
+        var supA=new StormSupport(id,2470,2400,origin,frame,cellsA,0,StormPacket.Mode.LIVE);
+
+        BlockPos anchor=null;
+        for (int z=237;z<=244 && anchor==null;z++)
+            for (int x=-950;x<=-944 && anchor==null;x++)
+                for (int y=-332;y>=-336;y--)
+                    if (volume.stateAt(x,y,z)>0 && volume.groupAt(x,y,z)==2
+                            && volume.stateAt(x,y+1,z)==0 && boundsA.contains(x,y+1,z)) {
+                        anchor=new BlockPos(x,y+1,z);
+                        break;
+                    }
+        h.assertTrue(anchor!=null,"No anchor on 2nd arm");
+        var rawCell=anchor.below();
+        var withChest=StormNativeAction.extendAll(supA,java.util.Map.of(anchor,Blocks.CHEST.defaultBlockState()));
+        h.assertTrue(withChest.state(anchor)>=256 && withChest.state(rawCell)<256,"Expected attached vs raw state IDs");
+
+        // 1. StormNativePress.resolveHand routing.
+        var hopper=new ItemStack(Items.HOPPER);
+        var pickaxe=new ItemStack(Items.DIAMOND_PICKAXE);
+        var apple=new ItemStack(Items.GOLDEN_APPLE);
+        h.assertTrue(StormNativePress.resolveHand(withChest,anchor,pickaxe,true,false)==StormNativePress.BREAK
+                && StormNativePress.resolveHand(withChest,anchor,ItemStack.EMPTY,false,false)==0
+                && StormNativePress.resolveHand(withChest,anchor,hopper,false,false)>0
+                && StormNativePress.resolveHand(withChest,anchor,pickaxe,false,false)==StormNativePress.USE
+                && StormNativePress.resolveHand(withChest,anchor,pickaxe,false,true)==StormNativePress.IGNORE
+                && StormNativePress.resolveHand(withChest,rawCell,apple,false,false)==StormNativePress.IGNORE
+                && StormNativePress.resolveHand(withChest,rawCell,pickaxe,false,false)==StormNativePress.IGNORE,
+                "Unexpected resolveHand routing");
+
+        // 2. StormNativeAction.shouldTryUse routing.
+        int hopperId=StormNativePress.held(hopper);
+        h.assertTrue(StormNativeAction.shouldTryUse(withChest,anchor,0,false)
+                && StormNativeAction.shouldTryUse(withChest,anchor,StormNativePress.USE,false)
+                && StormNativeAction.shouldTryUse(withChest,anchor,hopperId,false)
+                && !StormNativeAction.shouldTryUse(withChest,anchor,hopperId,true)
+                && !StormNativeAction.shouldTryUse(withChest,rawCell,hopperId,false)
+                && !StormNativeAction.shouldTryUse(withChest,anchor,StormNativePress.BREAK,false),
+                "Unexpected shouldTryUse routing");
+
+        // 3. Real useWithoutItem consumption semantics (lever, 2-cell door, stone).
+        var player=PlayerFixture.make(world,"SneakB8");
+        var arena=SITE_A.above(4);
+        try {
+            h.assertTrue(world.isEmptyBlock(arena) && world.isEmptyBlock(arena.above()),"Arena occupied");
+            world.setBlock(arena,Blocks.STONE.defaultBlockState(),18);
+            var stoneHit=new BlockHitResult(Vec3.atCenterOf(arena),Direction.UP,arena,false);
+            h.assertTrue(!world.getBlockState(arena).useWithoutItem(world,player,stoneHit).consumesAction(),
+                    "Stone unexpectedly consumed useWithoutItem");
+
+            var lever=Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE,AttachFace.FLOOR);
+            world.setBlock(arena,lever,18);
+            var leverResult=world.getBlockState(arena).useWithoutItem(world,player,stoneHit);
+            h.assertTrue(leverResult.consumesAction() && world.getBlockState(arena).getValue(LeverBlock.POWERED),
+                    "Lever did not consume or flip POWERED");
+
+            var lower=Blocks.OAK_DOOR.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+            var upper=Blocks.OAK_DOOR.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+            world.setBlock(arena,lower,18);
+            world.setBlock(arena.above(),upper,18);
+            var doorResult=world.getBlockState(arena).useWithoutItem(world,player,stoneHit);
+            h.assertTrue(doorResult.consumesAction()
+                    && world.getBlockState(arena).getValue(net.minecraft.world.level.block.DoorBlock.OPEN)
+                    && world.getBlockState(arena.above()).getValue(net.minecraft.world.level.block.DoorBlock.OPEN),
+                    "Door did not consume or flip OPEN on both halves");
+        } finally {
+            world.setBlock(arena.above(),Blocks.AIR.defaultBlockState(),18);
+            world.setBlock(arena,Blocks.AIR.defaultBlockState(),18);
+        }
+        h.succeed();
+    }
 }

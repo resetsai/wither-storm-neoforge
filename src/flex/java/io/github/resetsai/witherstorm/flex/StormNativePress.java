@@ -21,6 +21,8 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public record StormNativePress(UUID id,long epoch,long tick,long revision,BlockPos site,BlockPos cell,
                                Direction face,int hand,long sequence) implements CustomPacketPayload {
     static final int BREAK = -1;
+    static final int USE = -2;
+    static final int IGNORE = Integer.MIN_VALUE;
     private static final Type<StormNativePress> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(
             "witherstorm","native_press"));
     private static final StreamCodec<RegistryFriendlyByteBuf,StormNativePress> CODEC=
@@ -35,6 +37,14 @@ public record StormNativePress(UUID id,long epoch,long tick,long revision,BlockP
         if (!stack.isComponentsPatchEmpty() || !(stack.getItem() instanceof BlockItem blockItem)) return -1;
         return StormFixtures.allowedBlock(blockItem.getBlock())
                 ? BuiltInRegistries.ITEM.getId(blockItem) : -1;
+    }
+
+    static int resolveHand(StormSupport s,BlockPos cell,ItemStack mainHand,boolean attack,boolean sneaking) {
+        if (attack) return BREAK;
+        int value=held(mainHand);
+        if (value>=0) return value;
+        return !sneaking && s!=null && s.state(cell)>=256 && StormFixtures.supported(s.realState(cell))
+                ? USE : IGNORE;
     }
 
     private void write(RegistryFriendlyByteBuf b) {

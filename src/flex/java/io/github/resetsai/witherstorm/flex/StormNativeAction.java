@@ -72,7 +72,7 @@ final class StormNativeAction {
     private final Vec3 center;
     private final AABB footprint;
 
-    private StormNativeAction(ServerPlayer p,StormNativePress request,StormSupport s,StormSupport.Source source) {
+    private StormNativeAction(ServerPlayer p,StormNativePress request,StormSupport s,StormSupport.Source source,boolean placing) {
         this.p=p;
         this.request=request;
         this.s=s;
@@ -81,13 +81,13 @@ final class StormNativeAction {
         body=source.body;
         stack=p.getMainHandItem();
         count=stack.getCount();
-        at=request.hand()<=0?request.cell():request.cell().relative(request.face());
+        at=placing?request.cell().relative(request.face()):request.cell();
         require(s.includes(at),"越过已验证的原稿边界");
         snapshot=source.chunks.clone();
         chunk=body.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
         require(chunk!=null,"真实材料未驻留");
-        placedState=request.hand()<=0?null:resolvePlacement();
-        candidate=request.hand()<=0?s:extended();
+        placedState=placing?resolvePlacement():null;
+        candidate=placing?extended():s;
         center=mid(candidate,at);
         var bounds=new AABB(center,center);
         for(int i=0;i<8;i++) bounds=bounds.minmax(new AABB(candidate.corner(at,i),candidate.corner(at,i)));
@@ -152,21 +152,32 @@ final class StormNativeAction {
         return extendAll(s,Map.of(at,placedState));
     }
 
+    static boolean shouldTryUse(StormSupport s,BlockPos cell,int hand,boolean sneaking) {
+        if (hand==StormNativePress.BREAK) return false;
+        if (hand==0 || hand==StormNativePress.USE) return true;
+        return hand>0 && !sneaking && s.state(cell)>=256 && StormFixtures.supported(s.realState(cell));
+    }
+
     static void handle(ServerPlayer player,StormNativePress request) {
         var world=player.serverLevel();
         if (!world.getServer().isSameThread() || player.isPassenger() || player.isSpectator()
                 || player.containerMenu!=player.inventoryMenu || !player.isCreative() || !player.hasPermissions(2)
-                || request.hand()<StormNativePress.BREAK
+                || request.hand()<StormNativePress.USE
                 || request.hand()>=0 && StormNativePress.held(player.getMainHandItem())!=request.hand()) return;
         var s=StormSupport.at(player);
         if (!request.matches(s)) return;
         var source=StormSupport.nativeSource(world,s);
         if (source==null) return;
         try {
-            var action=new StormNativeAction(player,request,s,source);
-            if (request.hand()==StormNativePress.BREAK) action.destroy();
-            else if (request.hand()==0) action.open();
-            else action.place();
+            if (request.hand()==StormNativePress.BREAK) {
+                new StormNativeAction(player,request,s,source,false).destroy();
+            } else if (request.hand()==0 || request.hand()==StormNativePress.USE) {
+                new StormNativeAction(player,request,s,source,false).open();
+            } else {
+                if (shouldTryUse(s,request.cell(),request.hand(),player.isSecondaryUseActive())
+                        && new StormNativeAction(player,request,s,source,false).open()) return;
+                new StormNativeAction(player,request,s,source,true).place();
+            }
         } catch (IllegalArgumentException | IllegalStateException denied) {
             LogUtils.getLogger().debug("STORM_NATIVE_DENY cell={} reason={}",request.cell(),denied.getMessage());
         }
@@ -504,7 +515,7 @@ final class StormNativeAction {
         };
     }
 
-    private void open() {
+    private boolean open() {
         var state=s.realState(at);
         if (!StormStorage.accepts(state)) {
             require(StormFixtures.supported(state) && valid(false) && chunk.getBlockState(at)==state
@@ -530,7 +541,7 @@ final class StormNativeAction {
                         viewer->visibleBlock(viewer,state,be));
             LogUtils.getLogger().info("STORM_NATIVE_USE t={} pos={} result={} menu={}",
                     s.tick(),at.toShortString(),switched,p.containerMenu!=p.inventoryMenu);
-            return;
+            return switched.consumesAction() || p.containerMenu!=p.inventoryMenu;
         }
         require(valid(false),"查看目标已改变");
         var raw=chunk.getBlockEntities().get(at);
@@ -543,5 +554,6 @@ final class StormNativeAction {
                 !valid(false) || !visible(user,box) ? null : storageMenu(id,inventory,box),
                 box.getDisplayName()));
         LogUtils.getLogger().info("STORM_NATIVE_OPEN t={} pos={} menu={}",s.tick(),at.toShortString(),result);
+        return true;
     }
 }
