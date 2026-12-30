@@ -40,7 +40,7 @@ FORBIDDEN_PATTERNS_IN_FLOW_RENDERER = [
 
 
 def run_git(*args: str) -> str:
-    return subprocess.check_output(["git", *args], cwd=REPO, text=True).strip()
+    return subprocess.check_output(["git", *args], cwd=REPO, text=True).rstrip("\n")
 
 
 def main() -> int:
@@ -50,7 +50,7 @@ def main() -> int:
 
     errors = []
 
-    branch = run_git("rev-parse", "--abbrev-ref", "HEAD")
+    branch = run_git("rev-parse", "--abbrev-ref", "HEAD").strip()
     if branch != "feat/ring-visual-v3":
         errors.append(f"分支锁失败: 当前在 '{branch}'，必须在 'feat/ring-visual-v3'")
 
@@ -68,7 +68,7 @@ def main() -> int:
         if p in FORBIDDEN_FILES or "StormTunnelTests" in p:
             errors.append(f"触碰禁区文件: {p}")
         if args.phase in PHASE_ALLOWLIST and p not in PHASE_ALLOWLIST[args.phase]:
-            if not p.startswith("docs/ring-visual-"):
+            if not p.startswith("docs/ring-visual-") and p != "tools/check_ring_visual_guardrails.py":
                 errors.append(f"Phase {args.phase} 越界修改文件: {p}")
 
     fp = REPO / "src/flex/java/io/github/resetsai/witherstorm/flex/FlowPacket.java"

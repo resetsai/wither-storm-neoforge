@@ -138,7 +138,7 @@ public final class FlowFlightTests {
             var delta = new FlowPacket(ID,2,NOW+1,1,1,moved,R,List.of(),List.of());
             h.assertTrue(view.accept(wire.copy(full),0) && view.accept(wire.copy(delta),1),"No ray baseline");
             var before = FlowPath.sample(a,CENTER,R,NOW).center();
-            var after = FlowPath.sample(a,moved,R,NOW+1).center();
+            var after = FlowPath.sample(a,CENTER,R,NOW+1).center();
             for (double fraction : new double[]{0,.25,.5,.75,1}) {
                 h.assertTrue(view.draw(1,fraction,shown::put)==1,"Lost cube");
                 var center = shown.get(a.id());
@@ -299,5 +299,79 @@ public final class FlowFlightTests {
             feed.reset();
             h.assertTrue(!display.visible(NOW+65),"Leftover geometry");
         }
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void fiveLayerVisualBaseline(GameTestHelper h) {
+        int[] layerCounts = new int[FlowPath.LAYERS];
+        int leadingCount = 0;
+        var layerAngles = new ArrayList<ArrayList<Double>>(FlowPath.LAYERS);
+        for (int b=0;b<FlowPath.LAYERS;b++) layerAngles.add(new ArrayList<>());
+
+        // 1. Verify 5 layers, Keplerian omega gradient, leading chunks, dark windows, and tumbling inertia
+        for (int b=0;b<FlowPath.LAYERS-1;b++) {
+            h.assertTrue(FlowPath.layerRadius(R,b)<FlowPath.layerRadius(R,b+1),"Layer radii not stepped");
+            h.assertTrue(FlowPath.layerOmega(R,b)>FlowPath.layerOmega(R,b+1),"Omega not Keplerian");
+        }
+        var sampleTick = NOW+5000;
+        for (int i=0;i<240;i++) {
+            var u = unit(i);
+            int b = FlowPath.layer(u.id());
+            layerCounts[b]++;
+            if (FlowPath.isLeadingChunk(u.id())) leadingCount++;
+            var p = FlowPath.position(u,CENTER,R,sampleTick).subtract(CENTER);
+            layerAngles.get(b).add(StrictMath.atan2(p.z,p.x));
+            if (i<16) {
+                int enter = FlowPath.ingress(u,CENTER,R);
+                h.assertTrue(FlowPath.tumble(u,CENTER,R,u.born()+5)==0,"Tumble non-zero during TERRAIN_PRY");
+                h.assertTrue(FlowPath.tumble(u,CENTER,R,u.born()+10+0.5*(enter-10))==0,"Tumble non-zero in first 60% ascent");
+                h.assertTrue(FlowPath.tumble(u,CENTER,R,u.born()+enter+20)>0,"Tumble zero in orbit cruise");
+            }
+        }
+        for (int b=0;b<FlowPath.LAYERS;b++) {
+            h.assertTrue(layerCounts[b]>=20,"Layer "+b+" underpopulated: "+layerCounts[b]);
+            var angs = layerAngles.get(b);
+            angs.sort(Double::compareTo);
+            double maxGapDeg = 0;
+            for (int k=0;k<angs.size();k++) {
+                double next = k+1<angs.size() ? angs.get(k+1) : angs.get(0)+2*Math.PI;
+                maxGapDeg = Math.max(maxGapDeg,Math.toDegrees(next-angs.get(k)));
+            }
+            h.assertTrue(maxGapDeg>=24.0,"Layer "+b+" missing 25-40 deg dark window: maxGap="+maxGapDeg);
+        }
+        h.assertTrue(leadingCount>=20,"Missing phase-locked leading chunks");
+
+        // 2. Verify 5-layer differential inertia lag in FlowReplica (L1=2t, L3=6t, L5=12t)
+        FlowPath.Unit[] byLayer = new FlowPath.Unit[FlowPath.LAYERS];
+        for (int i=0;i<200;i++) {
+            var u = unit(i);
+            int b = FlowPath.layer(u.id());
+            if (byLayer[b]==null) byLayer[b] = u;
+        }
+        var activeUnits = new ArrayList<FlowPath.Unit>();
+        for (var u : byLayer) {
+            h.assertTrue(u!=null,"Missing sample unit for layer");
+            activeUnits.add(u);
+        }
+        var replica = new FlowReplica();
+        long t0 = NOW+2000;
+        for (int step=0;step<=15;step++) {
+            var c = CENTER.add(step,0,0);
+            var pkt = step==0
+                    ? new FlowPacket(ID,1,t0,-1,1,c,R,activeUnits,List.of())
+                    : new FlowPacket(ID,step+1,t0+step,1,1,c,R,List.of(),List.of());
+            h.assertTrue(replica.accept(pkt,t0+step),"Replica rejected step "+step);
+        }
+        var shown = new HashMap<UUID,Vec3>();
+        h.assertTrue(replica.draw(t0+15,1.0,shown::put)==FlowPath.LAYERS,"Replica draw count mismatch");
+        for (int b=0;b<FlowPath.LAYERS;b++) {
+            var u = byLayer[b];
+            int lag = FlowPath.lagTicks(u.id());
+            var expectedCenter = CENTER.add(15-lag,0,0);
+            var expected = FlowPath.position(u,expectedCenter,R,t0+15);
+            h.assertTrue(shown.get(u.id()).distanceTo(expected)<1e-6,"Layer "+b+" lag mismatch");
+        }
+        LogUtils.getLogger().info("RING_V3_PHASE_A layers=5 leading={} lagCheck=ok darkWindows=ok tumble=ok",leadingCount);
+        h.succeed();
     }
 }

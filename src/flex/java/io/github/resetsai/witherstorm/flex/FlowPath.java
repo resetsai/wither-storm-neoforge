@@ -8,9 +8,23 @@ import net.minecraft.world.phys.Vec3;
 /** One authorized material, one world-space cube. No camera, registry, inventory or entity state. */
 final class FlowPath {
     static final double DEFAULT_RADIUS = 50;
+    static final int LAYERS = 5;
     private static final int LIFT = 10;
     private static final int BREAKUP = 24;
     private static final double TAU = 2*Math.PI;
+
+    // Immutable Art Baseline v3 (Pillar 1 & 5): 5 stepped layers, 19.6 deg tilt,
+    // 3-5 tidal arcs with 25-40 deg dark windows, +/-1.5 deg precession, Keplerian omega, 2-12t lag.
+    private static final double[] LAYER_RADIUS = {1.02, 1.09, 1.17, 1.25, 1.33};
+    private static final double[] LAYER_STEP_Y = {0.7, 1.1, 1.5, 1.9, 2.3};
+    private static final int[] LAYER_ARCS = {3, 4, 5, 4, 3};
+    private static final double[] DARK_WINDOW_DEG = {36.0, 32.0, 28.0, 34.0, 38.0};
+    private static final double[] PRECESSION_DEG = {-1.5, 1.1, -0.9, 1.4, -1.2};
+    private static final double[] LINEAR_SPEED = {0.42, 0.375, 0.33, 0.285, 0.24};
+    private static final double[] LAYER_PHASE_OFFSET = {0.0, 0.82, 1.67, 2.41, 3.19};
+    private static final int[] LAG_TICKS = {2, 4, 6, 9, 12};
+    private static final double TILT_SIN = StrictMath.sin(Math.toRadians(19.6));
+    private static final double HEAD_FRACTION = 0.24;
 
     /** One additional byte only for material from a surface order. Delay
      * counts the other planned debits, never grants or reserves their blocks. */
@@ -68,26 +82,52 @@ final class FlowPath {
     /** Widen the original lanes for a full-scale volume, never the material being carried. */
     static double thickness(double radius) { return Math.max(1,radius/128); }
 
-    private static long seed(UUID id) {
+    static long seed(UUID id) {
         long x = id.getMostSignificantBits() ^ Long.rotateLeft(id.getLeastSignificantBits(),29);
         x = (x^(x>>>30))*0xbf58476d1ce4e5b9L;
         x = (x^(x>>>27))*0x94d049bb133111ebL;
         return x^(x>>>31);
     }
 
+    static int layer(UUID id) { return Math.floorMod((int)(seed(id)&0x7fffffffL),LAYERS); }
+
+    static int lagTicks(UUID id) { return LAG_TICKS[layer(id)]; }
+
+    static double layerRadius(double radius,int band) { return radius*LAYER_RADIUS[band]; }
+
+    static double layerOmega(double radius,int band) { return LINEAR_SPEED[band]/layerRadius(radius,band); }
+
+    static boolean isLeadingChunk(UUID id) { return unitArcFraction(seed(id))<HEAD_FRACTION; }
+
+    private static double unitArcFraction(long bits) { return ((bits>>>16)&1023)/1023.0; }
+
     private static double noise(long s,int shift) { return ((s>>>shift)&1023)/511.5-1; }
     private static double ease(double u) { return u*u*(3-2*u); }
 
     static int ingress(Unit unit,Vec3 center,double radius) {
         if (!valid(center) || !valid(radius)) throw new IllegalArgumentException("Invalid flow geometry");
-        return travel(unit,radius*(1+.12*(seed(unit.id)&3)));
+        return travel(unit,layerRadius(radius,layer(unit.id)));
     }
 
     private static int travel(Unit unit,double ring) {
         if (unit.origin==null) return (int)Math.ceil(240+ring*3);
         double x = unit.source.x-unit.origin.x, z = unit.source.z-unit.origin.z;
         double radial = Math.abs(Math.sqrt(x*x+z*z)-ring);
-        return unit.separation()+48+(int)Math.ceil(2.35*(radial+Math.abs(unit.source.y-unit.origin.y)+.5*ring));
+        return unit.separation()+48+(int)Math.ceil(2.35*(radial+Math.abs(unit.source.y-unit.origin.y)+.95*ring));
+    }
+
+    /** Tumbling inertia factor in [0, 1]: strictly 0 during TERRAIN_PRY and first 60% of BEAM_ASCENT. */
+    static double tumble(Unit unit,Vec3 center,double radius,double tick) {
+        double age = tick-unit.born;
+        int free = unit.separation();
+        if (age<=free) return 0;
+        long bits = seed(unit.id);
+        int band = Math.floorMod((int)(bits&0x7fffffffL),LAYERS);
+        int enter = travel(unit,layerRadius(radius,band));
+        double t = Math.min(1,(age-free)/(double)Math.max(1,enter-free));
+        if (t<=0.60) return 0;
+        double ramp = ease((t-0.60)/0.40);
+        return unitArcFraction(bits)<HEAD_FRACTION ? ramp*0.15 : ramp;
     }
 
     static Sample sample(Unit unit,Vec3 center,double radius,double tick) {
@@ -99,40 +139,86 @@ final class FlowPath {
     static Vec3 position(Unit unit,Vec3 center,double radius,double tick) {
         double age = tick-unit.born;
         if (age<=0) return unit.source;
-        // Extract vertically before moving laterally past the adjacent blocks.
+        // Extract vertically before moving laterally past the adjacent blocks (0.5s TERRAIN_PRY).
         if (unit.peel==null && age<=LIFT) return unit.source.add(0,2*ease(age/LIFT),0);
         long bits = seed(unit.id);
-        int free=unit.separation();
+        int free = unit.separation();
         if (unit.peel!=null && age<=free) return unit.source.add(unit.peel.offset(bits,age));
-        int band = (int)(bits&3);
-        double lane = radius*(1+.12*band);
+
+        int band = Math.floorMod((int)(bits&0x7fffffffL),LAYERS);
+        double lane = layerRadius(radius,band);
         int enter = travel(unit,lane);
-        double t = Math.min(1,(age-free)/(enter-free));
-        double bearing = unit.origin==null ? Math.PI*noise(bits,2)
-                : StrictMath.atan2(unit.source.z-unit.origin.z,unit.source.x-unit.origin.x);
-        double omega = (.345-.024*band+.035*noise(bits,12))/lane;
-        // Smooth endpoint tangent at the handoff. The lobes vary density without allocating copies.
-        double phase = bearing+.22+.19*noise(bits,2)+omega*(age-enter)*t*t;
-        double lobe = phase*3+band*1.61;
-        double angle = phase+.206*StrictMath.sin(lobe);
+        double t = Math.min(1,(age-free)/(double)Math.max(1,enter-free));
+
+        // 3-5 tidal arcs per layer with guaranteed 25-40 deg dark windows between arcs.
+        int arcs = LAYER_ARCS[band];
+        double sector = TAU/arcs;
+        double darkWindow = Math.toRadians(DARK_WINDOW_DEG[band]);
+        double arcSpan = sector-darkWindow;
+        double u = unitArcFraction(bits);
+        boolean head = u<HEAD_FRACTION;
+        double omega = LINEAR_SPEED[band]/lane;
+        int arcIdx;
+        if (unit.origin==null) {
+            arcIdx = Math.floorMod((int)(bits>>>8),arcs);
+        } else {
+            double bearing = StrictMath.atan2(unit.source.z-unit.origin.z,unit.source.x-unit.origin.x);
+            double enterTick = unit.born+enter;
+            double baseHead = LAYER_PHASE_OFFSET[band]+omega*enterTick-u*arcSpan;
+            double delta = Math.IEEEremainder(bearing-baseHead,TAU);
+            arcIdx = Math.floorMod((int)Math.round(delta/sector),arcs);
+        }
+        double arcHeadAngle = LAYER_PHASE_OFFSET[band]+arcIdx*sector+omega*tick;
+
+        double localArcOffset;
+        double radialOffset;
+        double localY;
+        if (head) {
+            // Phase-locked 2x2 (L1/L2/L4/L5) or 3x2 (L3) leading terrain chunk.
+            int cols = band==2 ? 3 : 2;
+            int slot = Math.floorMod((int)(bits>>>26),cols*2);
+            int col = slot%cols;
+            int row = slot/cols;
+            localArcOffset = (col*1.05)/lane;
+            radialOffset = (row-0.5)*1.05;
+            localY = (((bits>>>30)&1)==0 ? -0.45 : 0.45);
+        } else {
+            // Sheared debris tail trailing strictly inside [0, arcSpan] so dark windows stay clean.
+            double tailU = (u-HEAD_FRACTION)/(1.0-HEAD_FRACTION);
+            double tailStart = (band==2 ? 3.4 : 2.3)/lane;
+            double available = Math.max(0.02,arcSpan-tailStart);
+            double ripple = Math.min(0.03*available,1.5/lane)*StrictMath.sin(0.015*tick+noise(bits,12)*TAU);
+            localArcOffset = Math.clamp(tailStart+tailU*available+ripple,tailStart,arcSpan);
+            radialOffset = (0.75+1.15*tailU)*noise(bits,22);
+            localY = (0.45+0.65*tailU)*noise(bits,32);
+        }
+
+        double angle = arcHeadAngle-localArcOffset;
         double c = StrictMath.cos(angle), s = StrictMath.sin(angle);
-        double r = lane+(1.15+.52*StrictMath.sin(lobe))*noise(bits,22)
-                +1.23*StrictMath.sin(2*angle+band*.73)+.62*StrictMath.cos(4*angle);
-        // Wide radial bands separated vertically at close range. Raise/lower the front (-Z)
-        // lanes out of the body's vertical range instead of hiding material as the camera moves.
-        double front = ease(Math.max(0,Math.min(1,(-s-.63)/.29)));
-        double height = 6+2.35*band+1.6*noise(bits,32)+1.55*StrictMath.sin(2*angle+band*1.1);
-        height += front*(17+1.65*band+noise(bits,32)-height);
-        if ((bits&(1L<<42))!=0) height = -height;
-        var ring = center.add(c*r,height*thickness(radius),s*r);
+        double r = lane+radialOffset;
+
+        // 19.6 deg celestial tilt + +/-1.5 deg inter-layer precession + stepped elevation.
+        // At default radius (50) tiltScale == 1.0 (pure geometric 19.6 deg plane).
+        // At full scale (129..4096) tiltScale keeps height inside FlowBroadcast's 26*thickness(r) envelope.
+        double thick = thickness(radius);
+        double precSin = StrictMath.sin(Math.toRadians(PRECESSION_DEG[band]));
+        double tiltScale = Math.min(1.0,(21.0*thick)/Math.max(1e-6,lane*TILT_SIN));
+        double tiltY = (-s*TILT_SIN+c*precSin)*r*tiltScale;
+        double height = tiltY+(LAYER_STEP_Y[band]+localY)*thick;
+
+        var ring = center.add(c*r,height,s*r);
         if (age>=enter) return ring;
-        // One local rising curl during entry, zero offset and zero derivative at both ends.
+
+        // Asymmetric double-helix ascent + ~0.3s throat compression deceleration around t=0.84.
+        double throatWindow = Math.clamp((t-0.76)/0.16,0.0,1.0);
+        double tThroat = t-0.015*StrictMath.sin(TAU*throatWindow);
         double envelope = 16*t*t*(1-t)*(1-t);
-        double spin = TAU*(.86*t+.5*noise(bits,43));
-        double wind = envelope*(2.45+.7*noise(bits,53));
-        var departure=unit.peel==null?unit.source.add(0,2,0):unit.source.add(unit.peel.offset(bits,free));
-        return departure.lerp(ring,ease(t))
-                .add(wind*StrictMath.cos(spin),1.2*envelope,wind*StrictMath.sin(spin));
+        double strand = (bits&(1L<<40))==0 ? 0.0 : Math.PI+0.48;
+        double spin = TAU*(1.15*t)+strand+0.35*noise(bits,43);
+        double wind = envelope*(2.55+0.65*noise(bits,53));
+        var departure = unit.peel==null ? unit.source.add(0,2,0) : unit.source.add(unit.peel.offset(bits,free));
+        return departure.lerp(ring,ease(tThroat))
+                .add(wind*StrictMath.cos(spin),1.15*envelope,wind*StrictMath.sin(spin));
     }
 
     static Hit pick(Iterable<Unit> units,Vec3 center,double radius,double tick,Vec3 from,Vec3 to) {

@@ -8,28 +8,40 @@ import net.minecraft.world.phys.Vec3;
 /** Client-only view of the current registered structure. No world mutation or independent flight clock. */
 final class FlowReplica {
     static final int TIMEOUT = 12;
+    private static final int HISTORY = 16;
     private static Level level;
     private static FlowReplica active;
     private UUID structure;
     private long serial, revision, received;
     private Anchor prior, latest;
+    private final Vec3[] centerHistory = new Vec3[HISTORY];
+    private int historyHead, historyCount;
     private LinkedHashMap<UUID,Track> tracks = new LinkedHashMap<>();
 
     @FunctionalInterface interface Sink {
         void cube(UUID id,Vec3 center);
+        default void cube(FlowPath.Unit unit,Vec3 center,double tick,double radius,Vec3 ringCenter) {
+            cube(unit.id(),center);
+        }
         default void handoff(UUID id,Vec3 center) { cube(id,center); }
+        default void handoff(FlowPath.Unit unit,Vec3 center,double tick,double radius,Vec3 ringCenter) {
+            handoff(unit.id(),center);
+        }
     }
 
-    private record Anchor(long serial,long tick,Vec3 center,double radius) {
-        Vec3 position(FlowPath.Unit unit) { return FlowPath.position(unit,center,radius,tick); }
-    }
+    private record Anchor(long serial,long tick,Vec3 center,double radius) {}
 
     private static final class Track {
         final FlowPath.Unit unit;
+        final int lag;
         final long since;
         long sampled;
         Vec3 from, to, shown;
-        Track(FlowPath.Unit unit,long since) { this.unit = unit; this.since = since; }
+        Track(FlowPath.Unit unit,long since) {
+            this.unit = unit;
+            this.lag = FlowPath.lagTicks(unit.id());
+            this.since = since;
+        }
     }
 
     static void receive(Level world,FlowPacket packet) {
@@ -85,6 +97,15 @@ final class FlowReplica {
         }
         prior = continuous ? latest : null;
         latest = new Anchor(serial,p.tick(),p.center(),p.radius());
+        if (continuous) {
+            historyHead = (historyHead+1)&(HISTORY-1);
+            centerHistory[historyHead] = p.center();
+            if (historyCount<HISTORY) historyCount++;
+        } else {
+            historyHead = 0;
+            centerHistory[0] = p.center();
+            historyCount = 1;
+        }
         structure = p.structure();
         revision = p.revision();
         received = now;
@@ -94,7 +115,14 @@ final class FlowReplica {
     private void forget() {
         tracks.clear();
         prior = latest = null;
+        historyHead = historyCount = 0;
         revision = 0;
+    }
+
+    private Vec3 laggedCenter(int stepsBack) {
+        if (historyCount<=0) return latest.center;
+        int clamped = Math.min(stepsBack,historyCount-1);
+        return centerHistory[(historyHead-clamped)&(HISTORY-1)];
     }
 
     boolean visible(long now) { return latest!=null && now>=received && now-received<=TIMEOUT && !tracks.isEmpty(); }
@@ -104,18 +132,27 @@ final class FlowReplica {
     int draw(long now,double partial,Sink sink) {
         if (!visible(now)) return 0;
         double fraction = now>received ? 1 : Math.clamp(partial,0,1);
+        double interpTick = prior==null ? latest.tick : prior.tick+(latest.tick-prior.tick)*fraction;
         for (var track : tracks.values()) {
             if (track.sampled!=latest.serial) {
-                var end = latest.position(track.unit);
-                track.from = prior==null || track.since>prior.serial ? end
-                        : track.sampled==prior.serial ? track.to : prior.position(track.unit);
+                var endCenter = laggedCenter(track.lag);
+                var end = FlowPath.position(track.unit,endCenter,latest.radius,latest.tick);
+                if (prior==null || track.since>prior.serial) {
+                    track.from = end;
+                } else if (track.sampled==prior.serial) {
+                    track.from = track.to;
+                } else {
+                    var priorCenter = laggedCenter(track.lag+1);
+                    track.from = FlowPath.position(track.unit,priorCenter,prior.radius,prior.tick);
+                }
                 track.to = end;
                 track.sampled = latest.serial;
             }
             track.shown = track.from==track.to ? track.to : track.from.lerp(track.to,fraction);
+            var ringCenter = laggedCenter(track.lag);
             if (track.unit.peel()!=null && track.unit.source().equals(track.shown))
-                sink.handoff(track.unit.id(),track.shown);
-            else sink.cube(track.unit.id(),track.shown);
+                sink.handoff(track.unit,track.shown,interpTick,latest.radius,ringCenter);
+            else sink.cube(track.unit,track.shown,interpTick,latest.radius,ringCenter);
         }
         return tracks.size();
     }
