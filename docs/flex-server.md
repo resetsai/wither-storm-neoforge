@@ -8,7 +8,7 @@
 
 ModDevGradle 2.0.152 的 `RunGameTask.exec()` 在 `doFirst` 之后用 `gameDirectory` 重设工作目录。只检查 `JavaExec.workingDir` 会验证错误的配置。开发 JVM 缺省的 `online-mode` 是 false。一轮准备试验由此启动了默认新世界，短时监听所有接口的 25565 端口。发现后已停服，日志无玩家接入，未加载目标旧档。这次失败不计入上面的同世界复测。
 
-[开发服预检](../gradle/flex-server.gradle)直接读取任务的 `gameDirectory`。经服主授权，本分支已将开发服默认配置切换为离线局域网模式：首次运行 `-Pflex runServer` 时，缺失的 `server.properties` 会以仅回环（`127.0.0.1`）、`online-mode=false`、`enforce-secure-profile=false`、`white-list=false`、关闭远程控制和查询的设置创建，缺失的本地 `eula.txt` 会自动写入 `eula=true`（不覆盖已有文件，不入库），回环及 RFC1918 私有局域网测试的全新 Sable 配置同时关闭额外 UDP。预检不改已有配置，仍拒绝空监听地址和通配地址（`0.0.0.0`/`::`），并在离线模式（`online-mode=false`）下拒绝非回环且非 RFC1918 私有局域网 IPv4 地址。普通发布 JAR、GameTest 和集成服不执行这段 Gradle 代码。
+[开发服预检](../gradle/flex-server.gradle)直接读取任务的 `gameDirectory`。经服主授权，本分支已将开发服默认配置切换为离线局域网模式：首次运行 `-Pflex runServer` 时，缺失的 `server.properties` 会以仅回环（`127.0.0.1`）、`online-mode=false`、`enforce-secure-profile=false`、`white-list=false`、关闭远程控制和查询的设置创建，本地 `eula.txt` 缺失或非 `eula=true` 时会自动写入 `eula=true`（不入库），回环及 RFC1918 私有局域网测试的全新 Sable 配置同时关闭额外 UDP。预检不改已有 `server.properties` 与 Sable 配置，仍拒绝空监听地址和通配地址（`0.0.0.0`/`::`），并在离线模式（`online-mode=false`）下拒绝非回环且非 RFC1918 私有局域网 IPv4 地址。普通发布 JAR、GameTest 和集成服不执行这段 Gradle 代码。
 
 使用不启动任何 Minecraft 进程的临时 Gradle 任务复查过新目录、通配地址和显式关闭认证三组配置。只有新目录通过，另外两组保持原文件逐字节不变。随后用真实任务的最终目录和本机 TCP 监听再做了一轮交叉核对。测试服停止后，两个涉及的端口都没有监听。
 
