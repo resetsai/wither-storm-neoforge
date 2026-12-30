@@ -18,11 +18,15 @@ final class LocalPlacement extends BlockPlaceContext {
 
     LocalPlacement(ServerPlayer player, ServerLevel grid, InteractionHand hand, BlockHitResult hit,
                    Lattice map, BlockPos local) {
+        this(player, grid, hand, hit,
+                map.project(Vec3.atCenterOf(local).add(.5,0,0)).subtract(map.project(Vec3.atCenterOf(local).add(-.5,0,0))),
+                map.project(Vec3.atCenterOf(local).add(0,.5,0)).subtract(map.project(Vec3.atCenterOf(local).add(0,-.5,0))),
+                map.project(Vec3.atCenterOf(local).add(0,0,.5)).subtract(map.project(Vec3.atCenterOf(local).add(0,0,-.5))));
+    }
+
+    LocalPlacement(ServerPlayer player, ServerLevel grid, InteractionHand hand, BlockHitResult hit,
+                   Vec3 x, Vec3 y, Vec3 z) {
         super(grid,player,hand,player.getItemInHand(hand),hit);
-        var center = Vec3.atCenterOf(local);
-        var x = map.project(center.add(.5,0,0)).subtract(map.project(center.add(-.5,0,0)));
-        var y = map.project(center.add(0,.5,0)).subtract(map.project(center.add(0,-.5,0)));
-        var z = map.project(center.add(0,0,.5)).subtract(map.project(center.add(0,0,-.5)));
         var dir = player.getViewVector(1);
         look = new Vec3(dir.dot(y.cross(z)),dir.dot(z.cross(x)),dir.dot(x.cross(y))).normalize();
         horizontal = look.horizontalDistanceSqr() < 1e-10 ? player.getDirection() : Direction.getNearest(look.x,0,look.z);

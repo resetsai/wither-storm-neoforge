@@ -3,31 +3,35 @@ package io.github.resetsai.witherstorm.flex;
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.mixin.FurnaceData;
 import java.util.ArrayList;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.BlastFurnaceMenu;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.DispenserMenu;
+import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.inventory.HopperMenu;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.SmokerMenu;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.HopperBlock;
-import net.minecraft.world.level.block.LadderBlock;
-import net.minecraft.world.level.block.LeverBlock;
-import net.minecraft.world.level.block.RepeaterBlock;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.entity.SmokerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -47,6 +51,7 @@ final class StormNativeAction {
     private final ItemStack stack;
     private final int count;
     private final BlockPos at;
+    private final BlockState placedState;
     private final LevelChunk chunk;
     private final LevelChunk[] snapshot;
     private final Vec3 center;
@@ -66,6 +71,7 @@ final class StormNativeAction {
         snapshot=source.chunks.clone();
         chunk=body.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
         require(chunk!=null,"真实材料未驻留");
+        placedState=request.hand()==0?null:resolvePlacement();
         var candidate=request.hand()==0?s:extended();
         center=mid(candidate,at);
         var bounds=new AABB(center,center);
@@ -77,36 +83,19 @@ final class StormNativeAction {
         return s.corner(at,0).lerp(s.corner(at,7),.5);
     }
 
-    static boolean interactive(BlockState state) {
-        return state.is(Blocks.LEVER) || state.is(Blocks.REPEATER);
-    }
-
-    private BlockState block() {
-        if (stack.is(Items.CHEST)) {
-            var facing=request.face().getAxis().isHorizontal()?request.face():p.getDirection().getOpposite();
-            return Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING,facing);
-        }
-        if (stack.is(Items.HOPPER)) {
-            var facing=request.face().getAxis().isHorizontal()?request.face().getOpposite():Direction.DOWN;
-            return Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING,facing);
-        }
-        if (stack.is(Items.LEVER)) {
-            var attach=request.face()==Direction.UP?AttachFace.FLOOR
-                    :request.face()==Direction.DOWN?AttachFace.CEILING:AttachFace.WALL;
-            var facing=request.face().getAxis().isHorizontal()?request.face():p.getDirection();
-            return Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE,attach).setValue(LeverBlock.FACING,facing);
-        }
-        if (stack.is(Items.REPEATER))
-            return Blocks.REPEATER.defaultBlockState().setValue(RepeaterBlock.FACING,p.getDirection().getOpposite());
-        if (stack.is(Items.REDSTONE)) return Blocks.REDSTONE_WIRE.defaultBlockState();
-        if (stack.is(Items.REDSTONE_LAMP)) return Blocks.REDSTONE_LAMP.defaultBlockState();
-        if (stack.is(Items.REDSTONE_BLOCK)) return Blocks.REDSTONE_BLOCK.defaultBlockState();
-        if (stack.is(Items.LADDER)) {
-            var facing=request.face().getAxis().isHorizontal()?request.face():p.getDirection().getOpposite();
-            return Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING,facing);
-        }
-        return stack.is(Items.BARREL)?Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING,request.face())
-                                   :Blocks.STONE.defaultBlockState();
+    private BlockState resolvePlacement() {
+        require(stack.getItem() instanceof BlockItem,"非方块物品无法放置");
+        var blockItem=(BlockItem)stack.getItem();
+        var cell=request.cell();
+        var origin=s.corner(cell,0);
+        var x=s.corner(cell,1).subtract(origin);
+        var y=s.corner(cell,2).subtract(origin);
+        var z=s.corner(cell,4).subtract(origin);
+        var hit=new BlockHitResult(Vec3.atCenterOf(cell),request.face(),cell,false);
+        var ctx=new LocalPlacement(p,body,InteractionHand.MAIN_HAND,hit,x,y,z);
+        var state=blockItem.getBlock().getStateForPlacement(ctx);
+        require(state!=null && StormFixtures.supported(state),"目标放置状态不受支持或在黑名单中");
+        return state;
     }
 
     private StormSupport extended() {
@@ -116,7 +105,7 @@ final class StormNativeAction {
         long[] entries=new long[old.parts.size()+1];
         int i=0;
         for(var e:old.parts.entrySet()) entries[i++]=StormFixtures.encode(e.getKey(),e.getValue().state(),old.grid);
-        entries[i]=StormFixtures.encode(at,block(),old.grid);
+        entries[i]=StormFixtures.encode(at,placedState,old.grid);
         var expanded=StormFixtures.read(old.base,entries,old.site);
         require(expanded!=null,"放置格的运动分组不明确");
         var next=new StormSupport(s.id(),s.tick(),s.revision(),s.origin(),s.frame(),expanded,s.epoch(),s.mode());
@@ -179,7 +168,7 @@ final class StormNativeAction {
     }
 
     private boolean available() {
-        if (!StormStorage.isolated(body,at,block())) return false;
+        if (!StormStorage.isolated(body,at,placedState)) return false;
         var path=footprint.inflate(1);
         if (!world.hasChunksAt(BlockPos.containing(path.minX,path.minY,path.minZ),
                 BlockPos.containing(path.maxX,path.maxY,path.maxZ))
@@ -207,7 +196,7 @@ final class StormNativeAction {
     }
 
     private void place() {
-        var state=block();
+        var state=placedState;
         require(valid(false) && available() && allows(VolumeActionEvent.Operation.PLACE,center)
                 && valid(false) && available() && unchanged(Blocks.AIR.defaultBlockState())
                 && !chunk.getBlockEntities().containsKey(at) && state.canSurvive(body,at),
@@ -227,8 +216,12 @@ final class StormNativeAction {
                 body.capturedBlockSnapshots.clear();
             }
             if (StormStorage.accepts(state)) {
-                require(created instanceof RandomizableContainerBlockEntity b && StormStorage.matches(state,b)
-                        && b.getLootTable()==null && b.isEmpty(),"原格存储块未就绪");
+                require(created instanceof BaseContainerBlockEntity b && StormStorage.matches(state,b)
+                        && (!(b instanceof RandomizableContainerBlockEntity r) || r.getLootTable()==null)
+                        && b.isEmpty(),"原格存储块未就绪");
+                empty=created.saveWithFullMetadata(body.registryAccess());
+            } else if (StormStorage.redstoneEntity(state)) {
+                require(created!=null && StormStorage.matchesEntity(state,created),"原格红石实体未就绪");
                 empty=created.saveWithFullMetadata(body.registryAccess());
             } else require(created==null,"未知方块实体");
             require(changes.size()==1 && changes.getFirst().getPos().equals(at)
@@ -256,20 +249,21 @@ final class StormNativeAction {
         LogUtils.getLogger().info("STORM_NATIVE_PLACE t={} pos={} state={}",s.tick(),at.toShortString(),state);
     }
 
-    private static boolean bound(ServerLevel body,LevelChunk chunk,BlockPos at,RandomizableContainerBlockEntity box) {
+    private static boolean bound(ServerLevel body,LevelChunk chunk,BlockPos at,BaseContainerBlockEntity box) {
         return !box.isRemoved() && box.getLevel()==body && box.getBlockPos().equals(at)
                 && chunk.getBlockEntities().get(at)==box && StormStorage.matches(chunk.getBlockState(at),box)
                 && StormStorage.isolated(body,at,chunk.getBlockState(at))
-                && chunk.getBlockState(at)==box.getBlockState() && box.getLootTable()==null;
+                && chunk.getBlockState(at)==box.getBlockState()
+                && (!(box instanceof RandomizableContainerBlockEntity r) || r.getLootTable()==null);
     }
 
-    private boolean bound(RandomizableContainerBlockEntity box) {
+    private boolean bound(BaseContainerBlockEntity box) {
         return bound(body,chunk,at,box);
     }
 
     static boolean matchesTarget(StormSupport opened,StormSupport current,StormSupport.Source currentSource,
                                  ServerLevel body,LevelChunk chunk,BlockPos at,
-                                 RandomizableContainerBlockEntity box,boolean flipped) {
+                                 BaseContainerBlockEntity box,boolean flipped) {
         return current!=null && currentSource!=null && currentSource.body==body
                 && current.id().equals(opened.id()) && current.epoch()==opened.epoch()
                 && current.mode()==opened.mode() && current.origin().equals(opened.origin())
@@ -281,14 +275,14 @@ final class StormNativeAction {
     // Opening a vanilla barrel flips OPEN synchronously, invalidating the
     // chart before the next accepted frame. Only bridge that one mutation
     // after rereading the identical loaded chunks and all neighbouring states.
-    private boolean justOpened(RandomizableContainerBlockEntity box) {
+    private boolean justOpened(BaseContainerBlockEntity box) {
         return s.realState(at).is(Blocks.BARREL) && source.accepted==null && source.dirty && StormSupport.nativeSource(world,s)==source
                 && world.getGameTime()-s.tick()<=1 && bound(box)
                 && box.getBlockState()==s.realState(at).setValue(BarrelBlock.OPEN,true)
                 && unchanged(box.getBlockState());
     }
 
-    private boolean visible(Player user,RandomizableContainerBlockEntity box) {
+    private boolean visible(Player user,BaseContainerBlockEntity box) {
         if (user!=p) return false;
         var current=StormSupport.at(p);
         boolean flipped=current==null && justOpened(box);
@@ -304,18 +298,19 @@ final class StormNativeAction {
 
     private void open() {
         var state=s.realState(at);
-        if (interactive(state)) {
-            require(valid(false) && chunk.getBlockState(at)==state
-                    && allows(VolumeActionEvent.Operation.USE,center) && valid(false),"不能切换原格红石开关");
+        if (!StormStorage.accepts(state)) {
+            require((!state.hasBlockEntity() || StormStorage.redstoneEntity(state)) && StormFixtures.supported(state)
+                    && valid(false) && chunk.getBlockState(at)==state
+                    && allows(VolumeActionEvent.Operation.USE,center) && valid(false),"不能交互目标原格");
             var hit=new BlockHitResult(Vec3.atCenterOf(at),request.face(),at,false);
             var switched=state.useWithoutItem(body,p,hit);
-            LogUtils.getLogger().info("STORM_NATIVE_SWITCH t={} pos={} result={}",s.tick(),at.toShortString(),switched);
+            LogUtils.getLogger().info("STORM_NATIVE_USE t={} pos={} result={}",s.tick(),at.toShortString(),switched);
             return;
         }
-        require(StormStorage.accepts(state) && valid(false),"查看目标已改变");
+        require(valid(false),"查看目标已改变");
         var raw=chunk.getBlockEntities().get(at);
         require(StormStorage.matches(state,raw),"真实存储方块不存在");
-        var box=(RandomizableContainerBlockEntity)raw;
+        var box=(BaseContainerBlockEntity)raw;
         require(bound(box) && box.canOpen(p) && allows(VolumeActionEvent.Operation.USE,center)
                 && allows(VolumeActionEvent.Operation.OPEN,center)
                 && valid(false) && visible(p,box),"不能打开原格容器");
@@ -329,6 +324,41 @@ final class StormNativeAction {
                     return allowed;
                 }
             };
+            if (box instanceof DispenserBlockEntity) return new DispenserMenu(id,inventory,box) {
+                @Override public boolean stillValid(Player viewer) {
+                    boolean allowed=visible(viewer,box);
+                    if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
+                            world.getGameTime(),bound(box),StormSupport.at(p)!=null);
+                    return allowed;
+                }
+            };
+            if (box instanceof FurnaceBlockEntity)
+                return new FurnaceMenu(id,inventory,box,((FurnaceData)box).witherstorm$furnaceData()) {
+                    @Override public boolean stillValid(Player viewer) {
+                        boolean allowed=visible(viewer,box);
+                        if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
+                                world.getGameTime(),bound(box),StormSupport.at(p)!=null);
+                        return allowed;
+                    }
+                };
+            if (box instanceof BlastFurnaceBlockEntity)
+                return new BlastFurnaceMenu(id,inventory,box,((FurnaceData)box).witherstorm$furnaceData()) {
+                    @Override public boolean stillValid(Player viewer) {
+                        boolean allowed=visible(viewer,box);
+                        if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
+                                world.getGameTime(),bound(box),StormSupport.at(p)!=null);
+                        return allowed;
+                    }
+                };
+            if (box instanceof SmokerBlockEntity)
+                return new SmokerMenu(id,inventory,box,((FurnaceData)box).witherstorm$furnaceData()) {
+                    @Override public boolean stillValid(Player viewer) {
+                        boolean allowed=visible(viewer,box);
+                        if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
+                                world.getGameTime(),bound(box),StormSupport.at(p)!=null);
+                        return allowed;
+                    }
+                };
             return new ChestMenu(MenuType.GENERIC_9x3,id,inventory,box,3) {
                 @Override public boolean stillValid(Player viewer) {
                     boolean allowed=visible(viewer,box);

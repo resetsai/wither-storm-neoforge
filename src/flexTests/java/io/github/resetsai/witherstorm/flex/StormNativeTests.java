@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.ChestMenu;
@@ -29,12 +30,17 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.ObserverBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.RepeaterBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.BlockHitResult;
@@ -297,12 +303,19 @@ public final class StormNativeTests {
 
     @GameTest(template="joint",timeoutTicks=200)
     public static void liveAttachmentsSliceHandoff(GameTestHelper h) {
-        // Verify held() whitelist accepts default-component Stage B items and rejects patched/unsupported ones.
-        for (var ok:new Item[]{Items.BARREL,Items.CHEST,Items.HOPPER,Items.STONE,Items.LEVER,
-                Items.REPEATER,Items.REDSTONE,Items.REDSTONE_LAMP,Items.REDSTONE_BLOCK,Items.LADDER})
-            h.assertTrue(StormNativePress.held(new ItemStack(ok))>0,"Whitelist rejected "+ok);
-        for (var bad:new Item[]{Items.DIAMOND_BLOCK,Items.TRAPPED_CHEST,Items.FURNACE})
-            h.assertTrue(StormNativePress.held(new ItemStack(bad))==-1,"Whitelist accepted "+bad);
+        // Verify blacklist/capability held() accepts ordinary, redstone, and single-cell container blocks
+        // while rejecting blacklisted, multi-cell, non-block, and component-patched items.
+        for (var ok:new Item[]{Items.DIAMOND_BLOCK,Items.OAK_STAIRS,Items.GLASS,Items.OBSERVER,
+                Items.COMPARATOR,Items.NOTE_BLOCK,Items.BARREL,Items.CHEST,Items.HOPPER,
+                Items.DISPENSER,Items.DROPPER,Items.FURNACE,Items.BLAST_FURNACE,Items.SMOKER,
+                Items.STONE,Items.LEVER,Items.REPEATER,Items.REDSTONE,Items.REDSTONE_LAMP,
+                Items.REDSTONE_BLOCK,Items.LADDER})
+            h.assertTrue(StormNativePress.held(new ItemStack(ok))>0,"Capability held() rejected "+ok);
+        for (var bad:new Item[]{Items.COMMAND_BLOCK,Items.STRUCTURE_BLOCK,Items.JIGSAW,
+                Items.BARRIER,Items.LIGHT,Items.END_PORTAL_FRAME,Items.SPAWNER,
+                Items.WHITE_BED,Items.RESPAWN_ANCHOR,Items.SAND,Items.GRAVEL,
+                Items.OAK_DOOR,Items.TRAPPED_CHEST,Items.DIAMOND_PICKAXE,Items.WATER_BUCKET})
+            h.assertTrue(StormNativePress.held(new ItemStack(bad))==-1,"Blacklist/held() accepted "+bad);
         var renamed=new ItemStack(Items.HOPPER);
         renamed.set(DataComponents.CUSTOM_NAME,Component.literal("Spoofed"));
         h.assertTrue(StormNativePress.held(renamed)==-1,"Patched component stack accepted");
@@ -576,5 +589,87 @@ public final class StormNativeTests {
                 throw e;
             }
         });
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void blacklistAndFurnaceDispenserStorage(GameTestHelper h) {
+        var world=h.getLevel();
+        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("GT only");
+        var rig=StormAssets.load().join();
+        var volume=rig.design().volume();
+        var palette=StormGenerator.states(volume);
+        var id=UUID.randomUUID();
+        var stage=new StormPacket(id,world.getGameTime(),BlockPos.ZERO,1,
+                StormPacket.Mode.BIND,0,StormScore.idle(),StormScore.idle());
+        var work=new StormWorkset(new StormSupport.Source(world,world,stage,rig.rest(),null));
+        var head=SITE_A.above();
+        var edits=new ArrayList<BlockPos>();
+        var wrongBody=world.getServer().getLevel(Level.END);
+
+        // Verify LocalPlacement under a 90-degree rotated local frame maps player look to local facing.
+        var player=PlayerFixture.make(world,"PlaceB1");
+        PlayerFixture.look(player,Vec3.atCenterOf(head).add(0,1.6,0),Vec3.atCenterOf(head).add(0,1.6,5));
+        // Rotate local X -> world Z, local Z -> world -X (90 deg yaw about Y).
+        var rotHit=new BlockHitResult(Vec3.atCenterOf(SITE_A),Direction.UP,SITE_A,false);
+        var stairsCtx=new LocalPlacement(player,world,InteractionHand.MAIN_HAND,rotHit,
+                new Vec3(0,0,1),new Vec3(0,1,0),new Vec3(-1,0,0));
+        var stairsState=Blocks.OAK_STAIRS.getStateForPlacement(stairsCtx);
+        var furnaceState=Blocks.FURNACE.getStateForPlacement(stairsCtx);
+        var observerState=Blocks.OBSERVER.getStateForPlacement(stairsCtx);
+        var hopperState=Blocks.HOPPER.getStateForPlacement(stairsCtx);
+        h.assertTrue(stairsState!=null && stairsState.getValue(StairBlock.FACING)==Direction.EAST
+                && furnaceState!=null && furnaceState.getValue(FurnaceBlock.FACING)==Direction.WEST
+                && observerState!=null && observerState.getValue(ObserverBlock.FACING)==Direction.EAST
+                && hopperState!=null && hopperState.getValue(HopperBlock.FACING)==Direction.DOWN,
+                "Deformed LocalPlacement orientation mismatch stairs="+stairsState
+                        +" furnace="+furnaceState+" observer="+observerState+" hopper="+hopperState);
+
+        try {
+            for (var site:new BlockPos[]{SITE_A,SITE_B}) {
+                var halo=StormPatch.halo(StormSupport.area(site));
+                for (int z=halo.z0();z<halo.z1();z++) for (int x=halo.x0();x<halo.x1();x++)
+                    for (int y=halo.y0();y<halo.y1();y++) {
+                        var pos=new BlockPos(x,y,z);
+                        if (edits.contains(pos)) continue;
+                        var state=palette[volume.stateAt(x,y,z)];
+                        h.assertTrue(world.isEmptyBlock(pos),"Fixture not empty at "+pos);
+                        if (!state.isAir()) {
+                            edits.add(pos);
+                            h.assertTrue(world.setBlock(pos,state,18),"Write arm at "+pos);
+                        }
+                    }
+                var probe=EntityType.PIG.create(world);
+                probe.setPos(Vec3.atCenterOf(site).add(0,1.3,0));
+                work.update(stage,rig.rest());
+                work.note(probe);
+                work.update(stage,rig.rest());
+            }
+            var srcA=work.get(SITE_A);
+            var srcB=work.get(SITE_B);
+            h.assertTrue(srcA!=null && srcB!=null && srcA!=srcB,"Missing overlapping BIND windows");
+            edits.add(head);
+            var chunk=world.getChunkAt(head);
+            var targets=new Block[]{Blocks.FURNACE,Blocks.BLAST_FURNACE,Blocks.SMOKER,
+                    Blocks.DISPENSER,Blocks.DROPPER};
+            for (var block:targets) {
+                var state=block.defaultBlockState();
+                world.setBlock(head,state,18);
+                work.invalidate(head);
+                work.update(stage,rig.rest());
+                var box=(BaseContainerBlockEntity)world.getBlockEntity(head);
+                var wrongState=(block==Blocks.FURNACE?Blocks.SMOKER:Blocks.FURNACE).defaultBlockState();
+                h.assertTrue(box!=null && StormStorage.accepts(state) && StormStorage.matches(state,box)
+                        && !StormStorage.matches(wrongState,box)
+                        && StormNativeAction.matchesTarget(srcA.accepted,srcB.accepted,srcB,world,chunk,head,box,false)
+                        && !StormNativeAction.matchesTarget(srcA.accepted,srcB.accepted,srcB,wrongBody,chunk,head,box,false)
+                        && !StormNativeAction.matchesTarget(srcA.accepted,srcB.accepted,null,world,chunk,head,box,false),
+                        "Capability container verification failed for "+block);
+            }
+        } finally {
+            var be=world.getBlockEntity(head);
+            if (be instanceof Container c) c.clearContent();
+            for (var p:edits) world.setBlock(p,Blocks.AIR.defaultBlockState(),18);
+        }
+        h.succeed();
     }
 }

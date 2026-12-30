@@ -10,8 +10,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -31,11 +31,9 @@ public record StormNativePress(UUID id,long epoch,long tick,long revision,BlockP
 
     static int held(ItemStack stack) {
         if (stack.isEmpty()) return 0;
-        if (!stack.isComponentsPatchEmpty()) return -1;
-        return stack.is(Items.BARREL) || stack.is(Items.CHEST) || stack.is(Items.HOPPER) || stack.is(Items.STONE)
-                || stack.is(Items.LEVER) || stack.is(Items.REPEATER) || stack.is(Items.REDSTONE)
-                || stack.is(Items.REDSTONE_LAMP) || stack.is(Items.REDSTONE_BLOCK) || stack.is(Items.LADDER)
-                ?BuiltInRegistries.ITEM.getId(stack.getItem()):-1;
+        if (!stack.isComponentsPatchEmpty() || !(stack.getItem() instanceof BlockItem blockItem)) return -1;
+        return StormFixtures.allowedBlock(blockItem.getBlock())
+                ? BuiltInRegistries.ITEM.getId(blockItem) : -1;
     }
 
     private void write(RegistryFriendlyByteBuf b) {
