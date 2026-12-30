@@ -152,7 +152,7 @@ public final class FlowRenderer {
             shadowPass = shadow;
             if (level!=null) {
                 rainLevel = Mth.clamp(level.getRainLevel(partialTick),0.0f,1.0f);
-                float sky = Mth.clamp(1.0f-level.getSkyDarken()/12.2f,0.16f,1.0f);
+                float sky = Mth.clamp(1.0f-level.getSkyDarken()/11.6f,0.09f,1.0f);
                 skyBrightness = sky*(1.0f-0.16f*rainLevel);
             } else {
                 rainLevel = 0.0f;
@@ -252,7 +252,7 @@ public final class FlowRenderer {
             float half = unit==null ? 0.5f : 0.5f*FlowPath.visualScale(unit);
             if (!shadowPass && dist>240.0) {
                 // Kilometre-scale discrete voxel-cluster LOD so 1:1 full-scale far views remain legible.
-                half *= (float)Math.min(28.0,dist/160.0);
+                half *= (float)Math.min(22.0,dist/220.0);
             }
             int palette = unit==null ? FlowPath.PALETTE_STORM : FlowPath.effectivePalette(unit);
             float x = (float)dx, y = (float)dy, z = (float)dz;
@@ -275,7 +275,7 @@ public final class FlowRenderer {
                         int packed = LevelRenderer.getLightColor(level,lightPos);
                         float skyL = (LightTexture.sky(packed)/15.0f)*skyBrightness;
                         float blkL = LightTexture.block(packed)/15.0f;
-                        lightScale = Mth.clamp(Math.max(skyL,blkL),0.14f,1.0f);
+                        lightScale = Mth.clamp(Math.max(skyL,blkL),0.08f,1.0f);
                     } else {
                         lightScale = skyBrightness;
                     }

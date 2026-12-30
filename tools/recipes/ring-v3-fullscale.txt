@@ -1,4 +1,4 @@
-# Phase D True 1:1 Colossal Scale (3000-block Wither Storm, M6.5a EXACT voxel body + 4096-unit ring at radius=2200)
+# Phase D True 1:1 Colossal Scale (3000-block LIVE Wither Storm, M6.5a EXACT voxel body + 4096-unit ring at radius=1820)
 origin 80 1650 160
 hud off
 /gamerule doDaylightCycle false
@@ -7,17 +7,17 @@ hud off
 /weather clear
 /forceload add 49 129 111 191
 
-# 1:1 M6.5a EXACT full body (bbox X -2176..2159, Y -1500..1499 around origin 1650 -> bottom at y=150)
+# 1:1 M6.5a EXACT full LIVE body (bbox X -2176..2159, Y -1500..1499 around origin 1650 -> bottom at y=150)
 /flex storm show 80 1650 160 1
 wait 15
-/flex storm bind
-# Hero 3/4 view ~7350 blocks away showing full 19.6 deg diagonal slash across 3000-block body
-lens -2800 380 6800 0 220 0
+/flex storm idle
+# Hero 3/4 view ~6400 blocks away showing full 19.6 deg diagonal slash hugging 3000-block live body
+lens -2450 320 5900 0 220 0
 fov 38
 wait 280
 
-# 1) 1:1 Noon Steady (upper-torso y=1960, radius=2200 -> layers 2244..2926 enveloping 3000-block storm)
-/ringv3 seed 4096 steady 80 2080 160 2200
+# 1) 1:1 Noon Steady (upper-torso y=2020, radius=1820 -> layers 1856..2420 hugging 1100-1400 upper torso)
+/ringv3 seed 4096 steady 80 2020 160 1820
 wait 24
 shot RingFull_Noon_Steady
 
@@ -32,14 +32,16 @@ shot RingFull_Sunset_Steady
 wait 24
 shot RingFull_Storm_Steady
 
-# 4) 1:1 Midnight Combat (real dark night vs exclusive vibrant combat magenta)
+# 4) 1:1 Midnight Steady vs Combat (real dark night vs exclusive vibrant combat magenta)
 /weather clear
 /time set 18000
-/ringv3 seed 4096 combat 80 2080 160 2200
+wait 24
+shot RingFull_Night_Steady
+/ringv3 seed 4096 combat 80 2020 160 1820
 wait 24
 shot RingFull_Night_Combat
 
-# 5) 20-frame 1:1 kilometre-scale orbit video (sunset combat)
+# 5) 20-frame 1:1 kilometre-scale LIVE storm + ring orbit video (sunset combat)
 /time set 12500
 wait 10
 shot RingFullVid_001
@@ -81,6 +83,13 @@ wait 3
 shot RingFullVid_019
 wait 3
 shot RingFullVid_020
+
+# 6) 1:1 Live Tractor Beam Showcase (/flex storm pull with 3 oblique purple beams, no bottom tornado)
+/time set 6000
+/weather clear
+/flex storm pull
+wait 50
+shot RingFull_RealPull
 
 /ringv3 clear
 /flex storm stop

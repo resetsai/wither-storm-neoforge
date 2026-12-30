@@ -36,7 +36,8 @@ final class FlowPath {
     static final int PALETTE_OBSIDIAN = 10;
     static final int PALETTE_COUNT = 11;
 
-    static final int OBSIDIAN_PURPLE_RGB = 0x160E26; // RGB(22, 14, 38)
+    static final int OBSIDIAN_PURPLE_RGB = 0x24163D; // Rich obsidian-purple for terrain corruption
+    static final int STORM_OBSIDIAN_TINT_RGB = 0x7050A4; // Lifts already-dark storm_block texture so L1-L2 reads obsidian-purple, not ink-black
     static final int MAGENTA_COMBAT_RGB = 0xEB3AE0;  // RGB(235, 58, 224)
     static final int OVERCAP_MATTE_RGB = 0x34303C;   // RGB(52, 48, 60)
     static final int DEFLECT_SPARK_RGB = 0xE8D8FF;   // Cool-white + magenta tint
@@ -48,10 +49,10 @@ final class FlowPath {
     private static final double[] LAYER_RADIUS = {1.02, 1.09, 1.17, 1.25, 1.33};
     private static final double[] LAYER_STEP_Y = {6.0, 6.8, 7.6, 8.4, 9.2};
     private static final int[] LAYER_ARCS = {3, 4, 5, 4, 3};
-    private static final double[] DARK_WINDOW_DEG = {40.0, 36.0, 32.0, 38.0, 40.0};
+    private static final double[] DARK_WINDOW_DEG = {40.0, 38.0, 35.0, 39.0, 40.0};
     private static final double[] PRECESSION_DEG = {-1.5, 1.1, -0.9, 1.4, -1.2};
     private static final double[] LINEAR_SPEED = {0.42, 0.375, 0.33, 0.285, 0.24};
-    private static final double[] LAYER_PHASE_OFFSET = {0.0, 0.82, 1.67, 2.41, 3.19};
+    private static final double[] LAYER_PHASE_OFFSET = {0.0, 0.22, -0.18, 0.31, -0.24};
     private static final int[] LAG_TICKS = {2, 4, 6, 9, 12};
     private static final double[] LAYER_CORRUPTION_FLOOR = {0.82, 0.68, 0.42, 0.14, 0.05};
     private static final double TILT_SIN = StrictMath.sin(Math.toRadians(19.6));
@@ -218,7 +219,8 @@ final class FlowPath {
         int baseRgb = (pal==PALETTE_GRASS && side==3) ? GRASS_TOP_RGB : 0xFFFFFF;
         double c = corruption(unit,radius,tick);
         if (c<=1e-4) return baseRgb;
-        return lerpRgb(baseRgb,OBSIDIAN_PURPLE_RGB,c);
+        int targetRgb = pal==PALETTE_STORM ? STORM_OBSIDIAN_TINT_RGB : OBSIDIAN_PURPLE_RGB;
+        return lerpRgb(baseRgb,targetRgb,c);
     }
 
     private static int lerpRgb(int a,int b,double t) {
@@ -305,9 +307,9 @@ final class FlowPath {
         double radialOffset;
         double localY;
         double thick = thickness(radius);
-        double chunkSpacing = Math.min(1.05*Math.sqrt(thick), 14.0);
+        double chunkSpacing = Math.min(Math.max(1.25, 0.42*thick), 24.0);
         if (head) {
-            // Cohesive phase-locked 3x2x2 (L3) or 2x2x2 (L1/L2/L4/L5) leading terrain slab.
+            // Cohesive phase-locked 3x2x2 (L3) or 2x2x2 (L1/L2/L4/L5) leading terrain slab with 3D vertical mass.
             int cols = band==2 ? 3 : 2;
             int slot = Math.floorMod((int)(bits>>>26),cols*4);
             int col = slot%cols;
@@ -315,9 +317,9 @@ final class FlowPath {
             int tier = slot/(cols*2);
             localArcOffset = (col*chunkSpacing)/lane;
             radialOffset = (row-0.5)*chunkSpacing;
-            localY = (tier==0 ? -0.32 : 0.32);
+            localY = (tier==0 ? -0.52 : 0.52);
         } else {
-            // Sheared debris tail concentrated behind the leading slab, preserving clean 32-40 deg dark windows.
+            // Sheared debris tail concentrated behind the leading slab, preserving clean 35-40 deg dark windows.
             double tailU = (u-HEAD_FRACTION)/(1.0-HEAD_FRACTION);
             double tailDense = tailU*tailU*0.72+tailU*0.28;
             double tailStart = ((band==2 ? 3.2 : 2.2)*chunkSpacing)/lane;
@@ -325,7 +327,7 @@ final class FlowPath {
             double ripple = Math.min(0.025*available,1.4/lane)*StrictMath.sin(0.015*tick+noise(bits,12)*TAU);
             localArcOffset = Math.clamp(tailStart+tailDense*available+ripple,tailStart,arcSpan);
             radialOffset = (0.65+1.10*tailU)*noise(bits,22);
-            localY = (0.30+0.42*tailU)*noise(bits,32);
+            localY = (0.40+0.45*tailU)*noise(bits,32);
         }
 
         double angle = arcHeadAngle-localArcOffset;

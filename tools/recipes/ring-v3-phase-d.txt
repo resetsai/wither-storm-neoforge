@@ -1,4 +1,4 @@
-# Phase D 1:32 Mid/Near Scale: 4-lighting, upper-torso 19.6 deg diagonal tilt, no far-fog cutoff, real-pull E2E & 30-frame video
+# Phase D 1:32 Mid/Near Scale: LIVE storm (/flex storm idle + pull), 4-lighting, 19.6 deg diagonal tilt, real-pull E2E & 30-frame video
 origin 80 165 160
 hud off
 /gamerule doDaylightCycle false
@@ -7,16 +7,16 @@ hud off
 /weather clear
 /forceload add 49 129 111 191
 
-# 1:32 Mid-scale: wait 240 ticks after bind so Wither Storm body is 100% rendered before shot 1
+# 1:32 Mid-scale LIVE storm (13-arm root motion + 3-head independent attention, never static bind)
 /fill 50 122 130 110 122 190 minecraft:calcite
 /flex storm show 80 165 160 32
 wait 15
-/flex storm bind
+/flex storm idle
 lens -78 14 145 0 10 0
 fov 50
 wait 240
 
-# 1) Mid Noon Steady (upper-torso y=175, radius=64, 2000 units, zero combat magenta, full back-ring visibility)
+# 1) Mid Noon Steady (upper-torso y=181, radius=64, 2000 units, zero combat magenta, full back-ring visibility)
 /ringv3 seed 2000 steady 80 181 160 64
 wait 24
 shot RingD_MidNoon_Steady
@@ -45,7 +45,7 @@ shot RingD_MidSunset_Steady
 wait 20
 shot RingD_MidNoon_Overcap
 
-# 5) 30-frame smooth orbit video sequence (1:32 sunset combat, 19.6 deg diagonal slash)
+# 5) 30-frame smooth orbit video sequence (1:32 LIVE storm + sunset combat, 19.6 deg diagonal slash)
 /time set 12500
 /ringv3 seed 2000 combat 80 181 160 64
 wait 10
@@ -109,7 +109,7 @@ shot RingVid_029
 wait 3
 shot RingVid_030
 
-# 6) Real gameplay /flex storm pull E2E capture (no ringv3 seed)
+# 6) Real gameplay /flex storm pull E2E capture (3 oblique purple tractor beams, no ringv3 seed)
 /ringv3 clear
 /time set 6000
 /weather clear

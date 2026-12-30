@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   gametest-and-guardrails:
-    name: Guardrails + Build + 360 GameTests
+    name: Guardrails + Build + 372+ GameTests
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -34,9 +34,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Run Guardrails & Python Tooling Tests
+      - name: Run Guardrails, Model Bind, Whitespace & Python Tooling Tests
         run: |
           python3 -B tools/check_ring_visual_guardrails.py --phase D
+          python3 -B tools/bind_storm.py
+          git diff --check
           python3 -B -m unittest discover -s tools -p 'test_*.py'
 
       - name: Setup Temurin JDK 21
@@ -48,21 +50,26 @@ jobs:
       - name: Setup Gradle (with Actions Cache)
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Verify Sable Release & Build
-        run: ./gradlew -Pflex verifySableRelease build --no-daemon
+      - name: Verify Sable Release, Build & Zero Showcase Leak Check
+        run: |
+          ./gradlew -Pflex verifySableRelease build --no-daemon --no-configuration-cache
+          LEAK_COUNT=$(jar tf build/flex/libs/witherstorm-0.4.0-alpha.1.jar | grep -Ec "NoGrabMixin|WindowNoFocusMixin|showcase" || true)
+          echo "LEAK_COUNT=$LEAK_COUNT"
+          test "$LEAK_COUNT" -eq 0
 
-      - name: Run Full 360 GameTest Suite
+      - name: Run Full 372+ GameTest Suite
         run: |
           set -o pipefail
-          ./gradlew -Pflex -PsableLab runGameTestServer --no-daemon | tee "$RUNNER_TEMP/ring-v3-gametest.log"
-          python3 -B tools/verify_flex.py --gametest "$RUNNER_TEMP/ring-v3-gametest.log"
+          rm -rf run/gametest-flex
+          ./gradlew -Pflex -PsableLab runGameTestServer --no-daemon --no-configuration-cache | tee "$RUNNER_TEMP/ring-v3-gametest.log"
+          python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-0.4.0-alpha.1.jar --gametest "$RUNNER_TEMP/ring-v3-gametest.log"
 
       - name: Publish Telemetry Summary
         if: always()
         run: |
           echo "## Ring-Flow v3 GameTest & 8192-Unit Telemetry" >> "$GITHUB_STEP_SUMMARY"
           echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          grep -E "GAME TESTS COMPLETE|RING_V3_PHASE|AIR_LOAD|AIR_PATH|PASS GameTest" "$RUNNER_TEMP/ring-v3-gametest.log" || true
+          grep -E "GAME TESTS COMPLETE|All .* required tests passed|RING_V3_PHASE|AIR_LOAD|AIR_PATH|PASS GameTest" "$RUNNER_TEMP/ring-v3-gametest.log" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload GameTest Log Artifact
@@ -74,7 +81,7 @@ jobs:
           retention-days: 14
 
   showcase-midscale-and-video:
-    name: 1:32 Four-Lighting Stills + 30-Frame Video
+    name: 1:32 LIVE Four-Lighting Stills + 30-Frame Video
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -95,13 +102,13 @@ jobs:
       - name: Setup Gradle (with Actions Cache)
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Capture Mid-Scale Stills, Real Pull & 30-Frame Orbit Video
+      - name: Capture Mid-Scale LIVE Stills, Real Pull & 30-Frame Orbit Video
         run: |
           mkdir -p run/flex-showcase out/midscale
           cp tools/recipes/ring-v3-phase-d.txt run/flex-showcase/director.txt
           LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450 \
             xvfb-run -a -s "-screen 0 1280x720x24" \
-            ./gradlew -Pflex -Pshowcase runClient --no-daemon
+            ./gradlew -Pflex -Pshowcase runClient --no-daemon --no-configuration-cache
           cp -f run/flex-showcase/screenshots/RingD_*.png out/midscale/
           ffmpeg -y -framerate 10 -i run/flex-showcase/screenshots/RingVid_%03d.png \
             -c:v libx264 -pix_fmt yuv420p -crf 20 out/midscale/ring_v3_phase_d_orbit.mp4
@@ -115,7 +122,7 @@ jobs:
           retention-days: 14
 
   showcase-fullscale-1to1:
-    name: 1:1 Kilometre-Scale (4096 Units) Showcase
+    name: 1:1 LIVE Kilometre-Scale (EXACT, 4096 Units) Showcase
     if: github.event_name == 'push' || inputs.run_fullscale
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -137,14 +144,14 @@ jobs:
       - name: Setup Gradle (with Actions Cache)
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Capture 1:1 Kilometre-Scale Stills & Orbit Video
+      - name: Capture 1:1 LIVE Kilometre-Scale EXACT Stills, Real Pull & Orbit Video
         run: |
           mkdir -p run/flex-showcase out/fullscale
           cp tools/recipes/ring-v3-fullscale.txt run/flex-showcase/director.txt
           LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450 \
             JAVA_TOOL_OPTIONS="-Dwitherstorm.detail=EXACT" \
           xvfb-run -a -s "-screen 0 1280x720x24" \
-            ./gradlew -Pflex -Pshowcase runClient --no-daemon
+            ./gradlew -Pflex -Pshowcase runClient --no-daemon --no-configuration-cache
           cp -f run/flex-showcase/screenshots/RingFull_*.png out/fullscale/
           ffmpeg -y -framerate 10 -i run/flex-showcase/screenshots/RingFullVid_%03d.png \
             -c:v libx264 -pix_fmt yuv420p -crf 20 out/fullscale/ring_v3_fullscale_orbit.mp4
@@ -155,4 +162,68 @@ jobs:
         with:
           name: ring-v3-fullscale-showcase
           path: out/fullscale/
+          retention-days: 14
+
+  showcase-main-baseline:
+    name: Main Baseline Before/After Reference (1:32)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout main baseline
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Install Xvfb & Mesa Software GL
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri
+
+      - name: Setup Temurin JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle (with Actions Cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Capture Main Baseline Same-Camera Reference Shot
+        run: |
+          mkdir -p run/flex-showcase out/baseline
+          cat << 'EOF' > run/flex-showcase/director.txt
+          origin 80 165 160
+          hud off
+          /gamerule doDaylightCycle false
+          /gamerule doWeatherCycle false
+          /time set 6000
+          /weather clear
+          /forceload add 49 129 111 191
+          /fill 50 122 130 110 122 190 minecraft:calcite
+          /flex storm show 80 165 160 32
+          wait 15
+          /flex storm idle
+          lens -78 14 145 0 10 0
+          fov 50
+          wait 240
+          shot MainBaseline_MidNoon
+          /time set 12500
+          wait 24
+          shot MainBaseline_MidSunset
+          /flex storm stop
+          /forceload remove 49 129 111 191
+          wait 15
+          quit
+          EOF
+          LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450 \
+            xvfb-run -a -s "-screen 0 1280x720x24" \
+            ./gradlew -Pflex -Pshowcase runClient --no-daemon --no-configuration-cache
+          cp -f run/flex-showcase/screenshots/MainBaseline_*.png out/baseline/
+          ls -lh out/baseline/
+
+      - name: Upload Main Baseline Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ring-v3-main-baseline
+          path: out/baseline/
           retention-days: 14
