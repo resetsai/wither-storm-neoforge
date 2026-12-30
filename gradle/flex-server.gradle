@@ -1,7 +1,8 @@
 // RunGameTask.exec() resets workingDir from gameDirectory after doFirst.
 // Read the same directory the child JVM will use. Never modify an existing
-// configuration. Local dev-server EULA acceptance is explicitly approved by the
-// repository owner for isolated offline LAN testing only.
+// server.properties or Sable configuration. Local dev-server EULA acceptance
+// is explicitly approved by the repository owner for isolated offline LAN
+// testing only.
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.StandardOpenOption
@@ -10,13 +11,17 @@ tasks.matching { it.name == "runServer" }.configureEach {
     doFirst { task ->
         def directory = task.gameDirectory.get().asFile.toPath()
         def eula = directory.resolve("eula.txt")
-        if (Files.notExists(eula, LinkOption.NOFOLLOW_LINKS)) {
-            Files.createDirectories(directory)
-            Files.writeString(eula, "eula=true\n", StandardOpenOption.CREATE_NEW)
+        def eulaAccepted = false
+        if (Files.exists(eula, LinkOption.NOFOLLOW_LINKS)) {
+            def eulaProps = new Properties()
+            eula.toFile().withInputStream { stream -> eulaProps.load(stream) }
+            eulaAccepted = eulaProps.getProperty("eula", "false").equalsIgnoreCase("true")
         }
-        def eulaProps = new Properties()
-        eula.toFile().withInputStream { stream -> eulaProps.load(stream) }
-        def eulaAccepted = eulaProps.getProperty("eula", "false").equalsIgnoreCase("true")
+        if (!eulaAccepted) {
+            Files.createDirectories(directory)
+            Files.writeString(eula, "eula=true\n", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)
+            eulaAccepted = true
+        }
         def settings = directory.resolve("server.properties")
         if (Files.notExists(settings, LinkOption.NOFOLLOW_LINKS)) {
             Files.createDirectories(directory)
