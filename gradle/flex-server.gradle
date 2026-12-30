@@ -1,6 +1,7 @@
 // RunGameTask.exec() resets workingDir from gameDirectory after doFirst.
 // Read the same directory the child JVM will use. Never modify an existing
-// configuration or accept the EULA for someone running a checkout.
+// configuration. Local dev-server EULA acceptance is explicitly approved by the
+// repository owner for isolated offline LAN testing only.
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.StandardOpenOption
@@ -8,6 +9,11 @@ import java.nio.file.StandardOpenOption
 tasks.matching { it.name == "runServer" }.configureEach {
     doFirst { task ->
         def directory = task.gameDirectory.get().asFile.toPath()
+        def eula = directory.resolve("eula.txt")
+        if (Files.notExists(eula, LinkOption.NOFOLLOW_LINKS)) {
+            Files.createDirectories(directory)
+            Files.writeString(eula, "eula=true\n", StandardOpenOption.CREATE_NEW)
+        }
         def settings = directory.resolve("server.properties")
         if (Files.notExists(settings, LinkOption.NOFOLLOW_LINKS)) {
             Files.createDirectories(directory)
@@ -43,7 +49,7 @@ enable-status=false
                 Files.writeString(sable, "disable_udp_pipeline = true\nattempt_udp_networking = false\n", StandardOpenOption.CREATE_NEW)
             }
         }
-        task.logger.lifecycle("Flexible development server preflight: gameDirectory={} bind={} online-mode={}",
+        task.logger.lifecycle("Flexible development server preflight: gameDirectory={} bind={} online-mode={} eula=true",
                 directory, host, onlineMode)
     }
 }
