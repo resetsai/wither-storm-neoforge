@@ -187,7 +187,10 @@ final class StormExactData {
         // X/Y and positive W only. The distant projection split changes Z and
         // the sun and main camera must never share a rejection result.
         boolean visible(StormFrame frame,Matrix4fc m) {
-            if (reach!=null) return reach.visible(frame,family,m) && (WIDE || tight.visible(frame,m));
+            if (reach!=null) {
+                int c=reach.classify(frame,family,m);
+                return c>0 || c==0 && (WIDE || tight.visible(frame,m));
+            }
             int common=31;
             for (int j=0;j<8;j++) {
                 float x=(j&1)==0?bounds.x0():bounds.x1();

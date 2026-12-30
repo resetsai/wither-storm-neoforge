@@ -21,11 +21,18 @@ import static org.lwjgl.opengl.GL43C.*;
  * decisions about camera visibility nor ownership of the game render target. */
 final class StormExactRenderer implements AutoCloseable {
     private static final int MAX=StormExactData.LIMIT;
+    private static final int SLOTS=StormUnpack.SLOTS;
     private static final int BUDGET_MB=Math.clamp(Integer.getInteger("witherstorm.exactMiB",512),32,1024);
     private final StormExactData data;
     private final int[] rgba=new int[32*6*4];
     private final int[] vao=new int[2];
-    private int output,elements;
+    private final StormExactData.Batch[] qBatch=new StormExactData.Batch[SLOTS];
+    private final int[] qSource=new int[SLOTS], qFirst=new int[SLOTS], qLocalFirst=new int[SLOTS], qCount=new int[SLOTS];
+    private final OwnerPool[] pools=new OwnerPool[32];
+    private final int[] poolIndexOfBatch;
+    private final long totalPoolBytes, maxOwnerPoolBytes;
+    private boolean pooled;
+    private int output, elements, queued, survived, activePoolBuffer;
     private StormUnpack gpu;
     private boolean tried;
     private static volatile int revision;
@@ -48,10 +55,44 @@ final class StormExactRenderer implements AutoCloseable {
         long cost,used;
     }
 
+    private static final class OwnerPool {
+        int buffer;
+        long cost;
+        final int[] batches, baseFaces, capWords, versions;
+        OwnerPool(int count) {
+            batches=new int[count];
+            baseFaces=new int[count];
+            capWords=new int[count];
+            versions=new int[count];
+        }
+    }
+
     StormExactRenderer(StormExactData data) {
         this.data=data;
         cache=new Slot[data.batches.size()];
         Arrays.setAll(cache,k->new Slot());
+        poolIndexOfBatch=new int[data.batches.size()];
+        int[] counts=new int[32];
+        long[] ownerBytes=new long[32];
+        for (var b:data.batches) {
+            counts[b.owner]++;
+            ownerBytes[b.owner]+=b.words.length*4L;
+        }
+        long total=0, worst=0;
+        for (int o=0;o<32;o++) if (counts[o]>0) {
+            pools[o]=new OwnerPool(counts[o]);
+            total+=ownerBytes[o];
+            if (ownerBytes[o]>worst) worst=ownerBytes[o];
+        }
+        totalPoolBytes=total;
+        maxOwnerPoolBytes=worst;
+        int[] fill=new int[32];
+        for (int i=0;i<data.batches.size();i++) {
+            int o=data.batches.get(i).owner;
+            int idx=fill[o]++;
+            pools[o].batches[idx]=i;
+            poolIndexOfBatch[i]=idx;
+        }
         int n=data.rig.design().volume().palette().size();
         for (int s=1;s<n;s++) for (int side=0;side<6;side++) for (int a=0;a<4;a++) {
             int c=StormBodyCompat.color(data.rig,s,side/2,(side&1)*2-1,255-39*a);
@@ -103,7 +144,7 @@ final class StormExactRenderer implements AutoCloseable {
         if (output==0) {
             output=glGenBuffers();
             glBindBuffer(GL_ARRAY_BUFFER,output);
-            glBufferData(GL_ARRAY_BUFFER,(long)MAX*112,GL_STREAM_DRAW);
+            glBufferData(GL_ARRAY_BUFFER,(long)SLOTS*MAX*112L,GL_STREAM_DRAW);
             int[] indices=new int[MAX*6];
             for (int i=0;i<MAX;i++) {
                 int k=i*6;
@@ -113,10 +154,12 @@ final class StormExactRenderer implements AutoCloseable {
                 indices[k+4]=i*4+3;
             }
             elements=glGenBuffers();
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,elements);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices,GL_STATIC_DRAW);
             for (int i=0;i<2;i++) {
                 glBindVertexArray(vao[i]=glGenVertexArrays());
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,elements);
-                if (i==0) glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices,GL_STATIC_DRAW);
+                glBindBuffer(GL_ARRAY_BUFFER,output);
                 (i==0?DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL:DefaultVertexFormat.POSITION_COLOR).setupBufferState();
             }
         }
@@ -129,8 +172,77 @@ final class StormExactRenderer implements AutoCloseable {
                 LogUtils.getLogger().warn("STORM_EXACT CPU decoder until resource reload",failure);
             }
         }
-        LogUtils.getLogger().info("STORM_EXACT_BACKEND compute={} capable={} gl={} renderer={} sourceBudgetMiB={}",
-                gpu!=null,capable,glGetString(GL_VERSION),glGetString(GL_RENDERER),BUDGET_MB);
+        pooled=gpu!=null && totalPoolBytes<=((long)BUDGET_MB<<20) && maxOwnerPoolBytes<=gpu.maxSsboBytes();
+        LogUtils.getLogger().info("STORM_EXACT_BACKEND compute={} capable={} pooled={} gl={} renderer={} sourceBudgetMiB={}",
+                gpu!=null,capable,pooled,glGetString(GL_VERSION),glGetString(GL_RENDERER),BUDGET_MB);
+    }
+
+    private void releasePool(OwnerPool pool) {
+        if (pool==null || pool.buffer==0) return;
+        glDeleteBuffers(pool.buffer);
+        pool.buffer=0;
+        resident-=pool.cost;
+        pool.cost=0;
+    }
+
+    private void releaseAllSources() {
+        for (var slot:cache) release(slot);
+        for (var pool:pools) releasePool(pool);
+        activePoolBuffer=0;
+    }
+
+    private int bindPool(int owner) {
+        var pool=pools[owner];
+        if (pool.buffer!=0) {
+            boolean grow=false;
+            for (int k=0;k<pool.batches.length;k++) {
+                var b=data.batches.get(pool.batches[k]);
+                if (pool.versions[k]!=b.version && b.words.length>pool.capWords[k]) {
+                    grow=true;
+                    break;
+                }
+            }
+            if (grow) {
+                releasePool(pool);
+            } else {
+                for (int k=0;k<pool.batches.length;k++) {
+                    var b=data.batches.get(pool.batches[k]);
+                    if (pool.versions[k]!=b.version) {
+                        glBindBuffer(GL_ARRAY_BUFFER,pool.buffer);
+                        glBufferSubData(GL_ARRAY_BUFFER,(long)pool.baseFaces[k]*28L,b.words);
+                        pool.versions[k]=b.version;
+                        uploaded+=b.words.length*4L;
+                    }
+                }
+                return pool.buffer;
+            }
+        }
+        int baseFace=0;
+        long bytes=0;
+        for (int k=0;k<pool.batches.length;k++) {
+            var b=data.batches.get(pool.batches[k]);
+            pool.baseFaces[k]=baseFace;
+            pool.capWords[k]=b.words.length;
+            baseFace+=b.words.length/StormExactData.WORDS;
+            bytes+=b.words.length*4L;
+        }
+        if (bytes>gpu.maxSsboBytes()) throw new IllegalStateException("Owner pool exceeds SSBO limit");
+        pool.buffer=glGenBuffers();
+        glBindBuffer(GL_ARRAY_BUFFER,pool.buffer);
+        glBufferData(GL_ARRAY_BUFFER,bytes,GL_STATIC_DRAW);
+        if (glGetBufferParameteri64(GL_ARRAY_BUFFER,GL_BUFFER_SIZE)!=bytes) {
+            releasePool(pool);
+            throw new IllegalStateException("Exact pool allocation refused");
+        }
+        for (int k=0;k<pool.batches.length;k++) {
+            var b=data.batches.get(pool.batches[k]);
+            glBufferSubData(GL_ARRAY_BUFFER,(long)pool.baseFaces[k]*28L,b.words);
+            pool.versions[k]=b.version;
+        }
+        pool.cost=bytes;
+        resident+=bytes;
+        uploaded+=bytes;
+        return pool.buffer;
     }
 
     private void release(Slot slot) {
@@ -176,8 +288,9 @@ final class StormExactRenderer implements AutoCloseable {
             int xy=in[k],z=in[k+1],slots=in[k+2],axis=(z>>>25)&3,side=(z>>>27)&1;
             int x0=(xy&8191)-4096,y0=(xy>>13&8191)-4096,z0=(z&8191)-4096;
             int u=(axis+2-side)%3,w=(z>>13&63)+1,h=(z>>19&63)+1,s=xy>>>26;
+            float pad=(w>1 || h>1)?0.0078125f:0f;
             for (int j=0;j<4;j++) {
-                int a=(j==1 || j==2)?w:0,b=j>=2?h:0;
+                float a=(j==1 || j==2)?w+pad:-pad,b=j>=2?h+pad:-pad;
                 point.set(x0+(axis==0?side:u==0?a:b),y0+(axis==1?side:u==1?a:b),z0+(axis==2?side:u==2?a:b));
                 int i=(slots>>>(8+j*6))&63,ao=(slots>>(2*j))&3;
                 float mix=Float.intBitsToFloat(in[k+3+j]);
@@ -203,14 +316,14 @@ final class StormExactRenderer implements AutoCloseable {
         cpu.flip();
         if (!send) return;
         glBindBuffer(GL_ARRAY_BUFFER,output);
-        glBufferData(GL_ARRAY_BUFFER,cpu,GL_STREAM_DRAW);
+        glBufferSubData(GL_ARRAY_BUFFER,0L,cpu);
         uploaded+=cpu.remaining();
     }
 
     // Deliberately synchronous, small opt-in diagnostic. Never read a running
     // player's framebuffer. Compare a compact test span with the CPU decoder.
     private final BitSet verified=new BitSet();
-    private void verify(StormExactData.Batch batch,int first,int count,Matrix4f m,Matrix4f p,float[] controls) {
+    private void verify(int buffer,StormExactData.Batch batch,int first,int count,Matrix4f m,Matrix4f p,float[] controls) {
         if (!Boolean.getBoolean("witherstorm.exactVerify")) return;
         int key=batch.owner+pass*32;
         if (verified.get(key)) return;
@@ -220,7 +333,7 @@ final class StormExactRenderer implements AutoCloseable {
         int step=pass==0?28:16;
         try {
             glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
-            glBindBuffer(GL_ARRAY_BUFFER,output);
+            glBindBuffer(GL_ARRAY_BUFFER,buffer);
             glGetBufferSubData(GL_ARRAY_BUFFER,0L,observed);
             float worst=0;
             for (int i=0;i<observed.limit();i+=4) {
@@ -237,6 +350,66 @@ final class StormExactRenderer implements AutoCloseable {
         }
     }
 
+    private void flush(Matrix4f applied,Matrix4f model,Matrix4f projection,ShaderInstance shader,
+                       boolean stock,boolean cull,boolean doVerify,boolean trace,float[] controls) {
+        if (queued==0) return;
+        int passKind=stock?1:0;
+        int count=queued;
+        queued=0;
+        if (gpu!=null) {
+            try {
+                gpu.beginBatch();
+                if (pooled) {
+                    gpu.dispatchPooled(activePoolBuffer,count,qFirst,qCount);
+                } else {
+                    for (int s=0;s<count;s++) gpu.dispatchSingle(s,qSource[s],qLocalFirst[s],qCount[s]);
+                }
+                gpu.finishBatch(count);
+                if (doVerify) verify(output,qBatch[0],qLocalFirst[0],qCount[0],model,projection,controls);
+                try {
+                    shader.apply();
+                    glBindVertexArray(vao[passKind]);
+                    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,cull?gpu.cullElements():elements);
+                    if (cull) {
+                        glMultiDrawElementsIndirect(GL_TRIANGLES,GL_UNSIGNED_INT,0L,count,0);
+                        for (int s=0;s<count;s++) faces+=qCount[s];
+                        draws++;
+                    } else {
+                        for (int s=0;s<count;s++) {
+                            glDrawElementsBaseVertex(GL_TRIANGLES,qCount[s]*6,GL_UNSIGNED_INT,0L,s*MAX*4);
+                            faces+=qCount[s];
+                            draws++;
+                        }
+                    }
+                } finally {
+                    shader.clear();
+                }
+                if (cull && trace) survived+=gpu.readCulledFaces(count);
+                return;
+            } catch (RuntimeException failure) {
+                gpu.end();
+                gpu.close();
+                gpu=null;
+                pooled=false;
+                releaseAllSources();
+                LogUtils.getLogger().warn("STORM_EXACT reverting to CPU decoding",failure);
+            }
+        }
+        glBindVertexArray(vao[passKind]);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,elements);
+        for (int s=0;s<count;s++) {
+            expand(qBatch[s],qLocalFirst[s],qCount[s],model,projection,controls,true);
+            shader.setDefaultUniforms(VertexFormat.Mode.QUADS,applied,projection,Minecraft.getInstance().getWindow());
+            try {
+                shader.apply();
+                glDrawElements(GL_TRIANGLES,qCount[s]*6,GL_UNSIGNED_INT,0L);
+            } finally {
+                shader.clear();
+            }
+            faces+=qCount[s];
+            draws++;
+        }
+    }
 
     void draw(StormFrame frame,Matrix4f clip,Matrix4f model,Matrix4f projection,
               ShaderInstance shader,boolean stock,float[] controls,org.joml.Vector3dc viewer,float[] atlas) {
@@ -249,13 +422,36 @@ final class StormExactRenderer implements AutoCloseable {
         var applied=pass==1?new Matrix4f():model;
         int previous=glGetInteger(GL_CURRENT_PROGRAM),array=glGetInteger(GL_ARRAY_BUFFER_BINDING);
         int vertexArray=glGetInteger(GL_VERTEX_ARRAY_BINDING);
+        boolean doVerify=Boolean.getBoolean("witherstorm.exactVerify");
+        boolean trace=Boolean.getBoolean("witherstorm.exactTrace");
+        boolean cull=false, subpixel=false;
+        int flushLimit=doVerify?1:SLOTS;
+        queued=0;
+        survived=0;
         try {
             prepare();
+            cull=gpu!=null && pass!=2 && !Boolean.getBoolean("witherstorm.exactNoCull") && !doVerify
+                    && glIsEnabled(GL_CULL_FACE)
+                    && projection.m00()>0f && projection.m11()>0f
+                    && projection.m23()==-1f && projection.m33()==0f;
+            int vpW=0, vpH=0;
+            if (cull) {
+                try (var stack=org.lwjgl.system.MemoryStack.stackPush()) {
+                    var vp=stack.mallocInt(4);
+                    glGetIntegerv(GL_VIEWPORT,vp);
+                    vpW=vp.get(2);
+                    vpH=vp.get(3);
+                }
+                // Restrict subpixel culling to pass==0 where our vertex shader owns gl_Position without pack TAA jitter.
+                subpixel=pass==0 && !Boolean.getBoolean("witherstorm.exactNoSubpixel")
+                        && vpW>0 && vpH>0 && glGetInteger(GL_SAMPLES)==0;
+            }
             glBindVertexArray(vao[stock?1:0]);
+            shader.setDefaultUniforms(VertexFormat.Mode.QUADS,applied,projection,Minecraft.getInstance().getWindow());
             faces=pages=draws=0;
             uploaded=0;
             int owner=-1;
-            if (gpu!=null) gpu.begin(output,pass,model,projection,rgba);
+            if (gpu!=null) gpu.begin(output,pass,cull,subpixel,vpW,vpH,viewer,clip,model,projection,rgba);
             for (int i=0;i<data.batches.size();i++) {
                 var batch=data.batches.get(i);
                 int start=-1,end=0,source=0;
@@ -277,44 +473,63 @@ final class StormExactRenderer implements AutoCloseable {
                     }
                     if (start<0) continue;
                     if (owner!=batch.owner) {
+                        flush(applied,model,projection,shader,stock,cull,doVerify,trace,controls);
                         owner=batch.owner;
-                        frame.palette(batch.family,controls);
                         hot=frame.action()!=null && owner>=10 && owner<16
                                 ?(int)(frame.action().head((owner-10)/2).charge()*255):0;
                         if (owner>=10 && owner<16 && StormLightView.eyeDark((owner-10)/2)) hot=-1;
-                        if (!stock) shader.safeGetUniform("Frames").set(controls);
-                        if (gpu!=null) gpu.select(owner,controls,hot);
+                        if (owner>=2) {
+                            frame.palette(batch.family,controls);
+                            if (!stock) shader.safeGetUniform("Frames").set(controls);
+                        }
+                        if (gpu!=null) {
+                            gpu.select(owner,controls,hot);
+                            if (pooled) {
+                                try {
+                                    activePoolBuffer=bindPool(owner);
+                                } catch (RuntimeException failure) {
+                                    gpu.end();
+                                    gpu.close();
+                                    gpu=null;
+                                    pooled=false;
+                                    releaseAllSources();
+                                    LogUtils.getLogger().warn("STORM_EXACT reverting to CPU decoding",failure);
+                                }
+                            }
+                        }
                     }
                     for (int first=start;first<end;first+=MAX) {
                         int n=Math.min(MAX,end-first);
-                        if (gpu!=null) {
+                        if (gpu!=null && !pooled) {
                             try {
                                 if (source==0) source=bindSource(i,batch);
-                                gpu.decode(source,first,n);
-                                verify(batch,first,n,model,projection,controls);
                             } catch (RuntimeException failure) {
-                                gpu.end();
-                                gpu.close();
-                                gpu=null;
-                                for (var slot:cache) release(slot);
-                                LogUtils.getLogger().warn("STORM_EXACT reverting to CPU decoding",failure);
+                                flush(applied,model,projection,shader,stock,cull,doVerify,trace,controls);
+                                if (gpu!=null) {
+                                    gpu.end();
+                                    gpu.close();
+                                    gpu=null;
+                                    pooled=false;
+                                    releaseAllSources();
+                                    LogUtils.getLogger().warn("STORM_EXACT reverting to CPU decoding",failure);
+                                }
                             }
                         }
-                        if (gpu==null) expand(batch,first,n,model,projection,controls,true);
-                        shader.setDefaultUniforms(VertexFormat.Mode.QUADS,applied,projection,Minecraft.getInstance().getWindow());
-                        try {
-                            shader.apply();
-                            glDrawElements(GL_TRIANGLES,n*6,GL_UNSIGNED_INT,0L);
-                        } finally {
-                            shader.clear();
-                        }
-                        faces+=n;
-                        draws++;
+                        qBatch[queued]=batch;
+                        qSource[queued]=source;
+                        qLocalFirst[queued]=first;
+                        qFirst[queued]=pooled && gpu!=null ? pools[owner].baseFaces[poolIndexOfBatch[i]]+first : first;
+                        qCount[queued]=n;
+                        queued++;
+                        if (queued>=flushLimit || gpu==null)
+                            flush(applied,model,projection,shader,stock,cull,doVerify,trace,controls);
                     }
                     start=-1;
                 }
             }
+            flush(applied,model,projection,shader,stock,cull,doVerify,trace,controls);
         } finally {
+            queued=0;
             if (gpu!=null) gpu.end();
             glBindVertexArray(vertexArray);
             glBindBuffer(GL_ARRAY_BUFFER,array);
@@ -348,10 +563,16 @@ final class StormExactRenderer implements AutoCloseable {
             StormView.batches+=draws;
             mainCount++;
         }
-        if (serial<=4 || pass!=2 && (priorPass!=pass || mainCount%240==0) || Boolean.getBoolean("witherstorm.exactTrace"))
-            LogUtils.getLogger().info("STORM_EXACT_DRAW pass={} compute={} pages={}/{} faces={} draws={} resident={} upload={} cpuUs={} tiles={} considered={} visible={} tints={} tileBytes={}",
-                    pass,gpu!=null,pages,data.pages,faces,draws,resident,uploaded,(System.nanoTime()-started)/1000,
-                    nearPages.size(),considered,visible,tints,tilesBytes);
+        if (serial<=4 || pass!=2 && (priorPass!=pass || mainCount%240==0) || trace) {
+            if (trace && cull)
+                LogUtils.getLogger().info("STORM_EXACT_DRAW pass={} compute={} cull={} subpixel={} survived={} pages={}/{} faces={} draws={} resident={} upload={} cpuUs={} tiles={} considered={} visible={} tints={} tileBytes={}",
+                        pass,gpu!=null,true,subpixel,survived,pages,data.pages,faces,draws,resident,uploaded,(System.nanoTime()-started)/1000,
+                        nearPages.size(),considered,visible,tints,tilesBytes);
+            else
+                LogUtils.getLogger().info("STORM_EXACT_DRAW pass={} compute={} cull={} subpixel={} pages={}/{} faces={} draws={} resident={} upload={} cpuUs={} tiles={} considered={} visible={} tints={} tileBytes={}",
+                        pass,gpu!=null,cull,subpixel,pages,data.pages,faces,draws,resident,uploaded,(System.nanoTime()-started)/1000,
+                        nearPages.size(),considered,visible,tints,tilesBytes);
+        }
         if (pass!=2) priorPass=pass;
     }
 
@@ -369,8 +590,12 @@ final class StormExactRenderer implements AutoCloseable {
         if (output!=0) {
             glDeleteBuffers(output);
             output=0;
-            glDeleteBuffers(elements);
-            for (int id:vao) glDeleteVertexArrays(id);
+            for (int i=0;i<2;i++) {
+                if (vao[i]!=0) glDeleteVertexArrays(vao[i]);
+                vao[i]=0;
+            }
+            if (elements!=0) glDeleteBuffers(elements);
+            elements=0;
         }
     }
 
@@ -378,7 +603,7 @@ final class StormExactRenderer implements AutoCloseable {
         reload();
         if (cpu!=null) MemoryUtil.memFree(cpu);
         cpu=null;
-        for (var slot:cache) release(slot);
+        releaseAllSources();
         LogUtils.getLogger().debug("STORM_EXACT_CLOSED sourceBytes={}",resident);
     }
 }

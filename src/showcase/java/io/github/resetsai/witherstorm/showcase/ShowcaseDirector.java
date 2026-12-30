@@ -389,6 +389,10 @@ public final class ShowcaseDirector {
                     Screenshot.grab(mc.gameDirectory, args[1] + ".png", mc.getMainRenderTarget(),
                             result -> LOG.info("[showcase] {}", result.getString()));
                 }
+                case "toggleShaders" -> {
+                    for (var k : mc.options.keyMappings)
+                        if (k.getName().contains("toggleShaders")) net.minecraft.client.KeyMapping.click(k.getKey());
+                }
                 case "clientcmd" -> mc.player.connection.sendCommand(line.substring(10));
                 case "quit" -> mc.stop();
                 default -> {
