@@ -73,7 +73,7 @@
 9. **B7（`de119bd`）**：将 `StormWorkset.CAP` 从 `4` 扩展至 `16`（保持单刻至多 1 新快照、`TTL=40` 空闲释放与 `COOLDOWN_CAP=256` 不变），补齐 `multiPlayerScatteredWindowsAndColdZoneGate`（验证 0 人基线、冷区未加载不强制载入也不按空气放行、5 处远隔窗口同时驻留、以及空闲 `TTL` 释放零区块引用残留）。
 10. **B8（`5f2512c`）**：对齐原版潜行/交互分流语义——`StormNativePress` 新增 `USE=-2` 与 `resolveHand(...)`，`StormNativeAction` 新增 `shouldTryUse(...)` 并让 `open()` 返回消费标志。非潜行手持工具或方块右键已附着容器/门/拉杆/模组台时优先打开或切换（未消费如普通石头则回落到 `place()`）；潜行右键已附着方块优先放置（如漏斗贴箱）；右键原始本体格（`state < 256`）时不劫持吃食物、拉弓等非方块物品。
 11. **审计重构（`c95f9a1`）**：将 `StormNativeMenu` 改为 `getChunkNow(...)` 非加载校验并抽出 `activeSession(sp)`；`destroy()` / `open()` 补齐邻格失效；`visibleBlock` 调整为先验 `authorized(point)` 再读 `chunk`；客户端 `StormNativeInput` 复用 `StormNativeAction.breakable(Level, ...)`；消除 `StormFloor.material` 二次 `cornerMask` 分配、`StormFixtureView.bake` 重复 `cellSkins` 及 6 段容器菜单日志样板。
-12. **B9（配对双箱完整支持）**：经用户确认以方案 A 替代原 `paired=deny` 契约——`StormFixtures` 与 `StormStorage` 放开完整配对的 `LEFT`↔`RIGHT`（同朝向、同运动组、无含水、双方顶盖均无阻挡），仍严格拒绝孤立半箱与错配；`StormNativeAction` 支持原位 `SINGLE -> LEFT/RIGHT` 伴生升级与失败回滚，并以 `CompoundContainer` 打开 `GENERIC_9x6` 54 格共享菜单（每刻重验双侧 `bound` 与权限）；`StormFixtureView` 接入 `DOUBLE_CHEST_LEFT/RIGHT` 与对应图集，两半各自绑定自身 8 角点变形权重。
+12. **B9（`ddc0982` + `baac4d1`，配对双箱完整支持）**：经用户确认以方案 A 替代原 `paired=deny` 契约——`StormFixtures` 与 `StormStorage` 放开完整配对的 `LEFT`↔`RIGHT`（同朝向、同运动组、无含水、双方顶盖均无阻挡），仍严格拒绝孤立半箱与错配；`StormStorage.canPlace(...)` 负责合并前校验，并在 `captureBlockSnapshots` 期间显式同步写入伴生箱升级；`StormNativeAction` 以 `CompoundContainer` 打开 `GENERIC_9x6` 54 格共享菜单（`visiblePair` 每刻重验双侧 `bound` 与权限）；`StormFixtureView` 接入 `DOUBLE_CHEST_LEFT/RIGHT` 与对应图集，两半各自绑定自身 8 角点变形权重。
 
 ### RTX 4070 1∶1 客户端实机验收（`-PnoMouseGrab=true`）
 
@@ -92,8 +92,15 @@
    - **双格橡木门（原子放置 + 持镐开关 + 邻格同步）**：`t=1620` `STORM_NATIVE_PLACE cells=2`（`STORM_FIXTURES cells=2 faces=9`）→ `t=1700` 手持钻石镐命中上半格 `STORM_NATIVE_USE pos=-949, -332, 245 result=CONSUME menu=false`，同秒 `STORM_FIXTURES cells=2 faces=9` 同步重绘。门扇开启后原稿黑石露出，`t=1730` `attack` 命中并破坏 `(-949,-334,245)` `blackstone`。
    - 失败轮如实记录：首轮因 PowerShell 写出 UTF-8 BOM 导致 `\uFEFForigin` 未识别；次轮门放置在正中视角后掠过 `3/16` 薄门板命中黑石（均已修正脚本顺序与编码并复测通过）。
 
+4. **阶段 3：B9 双箱合并 1∶1 实机验收**（临时档 `Showcase-8f155c0b-4fa7-4a87-b93a-ca1daa7bfd1b`，日志 `m65b-live-double-chest-4.log`）：
+   - `t=1262` 首只单箱放置（`STORM_FIXTURES cells=1 faces=18`）→ `t=1327` 相邻放箱自动原位合并成双箱（`cells=2`，`type=right`，`STORM_FIXTURES cells=2 faces=36`）→ 截图 `LiveDoubleChest.png` 确认双箱接缝、金属搭扣与光照完全准确 → `t=1441` 打开 54 格共享菜单（`STORM_NATIVE_OPEN ... menu=OptionalInt[1] double=true`）→ `t=1475` 租约到期释放（`tickets=[]`）并干净退出。
+   - 失败轮如实记录：第 1 轮世界加载期遇偶发 `jvm.dll+0x3026bd` 访问违例；第 2 轮定位写入前 `available()` 误调合并后 `isolated(...)`；第 3 轮定位 `captureBlockSnapshots=true` 延迟 `updateNeighbourShapes` 导致伴生箱未升级——均已在 `baac4d1` 根治并通过 **371/371 GameTest**。
+5. **阶段 4：真实双客户端 TCP 回环联机验收**（`Dev` + `FlexGuest` 经 `127.0.0.1:39144`，双端 `-PshowcaseGuest` 独立构建/运行目录与 `-PnoMouseGrab=true`，执行 `docs/flex-pair.txt`，日志 `m65b-pair-host-3.log` & `m65b-pair-guest-3.log`）：
+   - 共开 `FlexMenus$2`（`storage=3`）→ 弯折 `-9°` 随动保持有效（`host z=164.5→165.25`、`guest z=162.8→163.28`）→ 访客取走 3 钻（`storage=0, guest=3`，总量守恒）→ 断开重连重开 → 替换箱子双方自动关菜单 → 远距/跨维末地仅失效访客 → `/flex sleep` 双方自动关菜单并释放票据，双端退出码均为 `0`。
+   - 失败轮如实记录：首轮误用 `-Pguest` 导致共用 `run/flex-showcase` 触发 Rapier DLL 文件锁；次轮因 Gradle `:compileJava FROM-CACHE` 缺少 `EntityMovement.class`，加 `--rerun-tasks --no-build-cache` 预编译后一次通过。
+
 ### 已知边界
 
 - 床/重生锚、流体/含水态、重力落沙（含铁砧）、陷阱箱与活塞运动块仍按黑名单保守拒绝；孤立半箱或错配双箱亦严格拒绝。
 - 动态方块实体客户端代理目前仅实例化无 NBT 的默认状态渲染替身，未同步容器开盖动画或任意模组自定义渲染 NBT。
-- 独立专用服双客户端真人联机验收（M6.5b 第 2、4 条联机实测）仍待单独完成。
+- 独立 `runServer` 受 [gradle/flex-server.gradle](../gradle/flex-server.gradle) 保护（须服主显式接受 `eula.txt` 且开启 `online-mode=true` 使用两枚正版账号），尚未在未获授权下启动离线专用服。
