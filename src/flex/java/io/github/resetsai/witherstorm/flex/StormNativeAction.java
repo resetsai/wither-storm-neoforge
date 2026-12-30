@@ -101,7 +101,7 @@ final class StormNativeAction {
         if (!world.getServer().isSameThread() || player.isPassenger() || player.isSpectator()
                 || player.containerMenu!=player.inventoryMenu || !player.isCreative() || !player.hasPermissions(2)
                 || request.hand()<0 || StormNativePress.held(player.getMainHandItem())!=request.hand()) return;
-        var s=StormSupport.at(world,player.position());
+        var s=StormSupport.at(player);
         if (!request.matches(s)) return;
         var source=StormSupport.nativeSource(world,s);
         if (source==null) return;
@@ -136,7 +136,7 @@ final class StormNativeAction {
     private boolean valid(boolean placed) {
         if (!authorized(center) || p.getMainHandItem()!=stack || stack.getCount()!=count
                 || StormNativePress.held(stack)!=request.hand() || p.containerMenu!=p.inventoryMenu
-                || StormSupport.nativeSource(world,s)!=source || !placed && StormSupport.at(world,p.position())!=s)
+                || StormSupport.nativeSource(world,s)!=source || !placed && StormSupport.at(p)!=s)
             return false;
         var hit=StormNativeAim.pick(p,s);
         return hit!=null && hit.pos().equals(request.cell()) && hit.face()==request.face()
@@ -225,11 +225,26 @@ final class StormNativeAction {
         LogUtils.getLogger().info("STORM_NATIVE_PLACE t={} pos={} state={}",s.tick(),at.toShortString(),state);
     }
 
-    private boolean bound(RandomizableContainerBlockEntity box) {
+    private static boolean bound(ServerLevel body,LevelChunk chunk,BlockPos at,RandomizableContainerBlockEntity box) {
         return !box.isRemoved() && box.getLevel()==body && box.getBlockPos().equals(at)
                 && chunk.getBlockEntities().get(at)==box && StormStorage.matches(chunk.getBlockState(at),box)
                 && StormStorage.isolated(body,at,chunk.getBlockState(at))
                 && chunk.getBlockState(at)==box.getBlockState() && box.getLootTable()==null;
+    }
+
+    private boolean bound(RandomizableContainerBlockEntity box) {
+        return bound(body,chunk,at,box);
+    }
+
+    static boolean matchesTarget(StormSupport opened,StormSupport current,StormSupport.Source currentSource,
+                                 ServerLevel body,LevelChunk chunk,BlockPos at,
+                                 RandomizableContainerBlockEntity box,boolean flipped) {
+        return current!=null && currentSource!=null && currentSource.body==body
+                && current.id().equals(opened.id()) && current.epoch()==opened.epoch()
+                && current.mode()==opened.mode() && current.origin().equals(opened.origin())
+                && current.includes(at) && StormStorage.accepts(current.realState(at))
+                && bound(body,chunk,at,box)
+                && (flipped || current.realState(at)==box.getBlockState());
     }
 
     // Opening a vanilla barrel flips OPEN synchronously, invalidating the
@@ -244,17 +259,14 @@ final class StormNativeAction {
 
     private boolean visible(Player user,RandomizableContainerBlockEntity box) {
         if (user!=p) return false;
-        var current=StormSupport.at(world,p.position());
+        var current=StormSupport.at(p);
         boolean flipped=current==null && justOpened(box);
         if (flipped) current=s;
-        if (current==null || !current.id().equals(s.id()) || current.epoch()!=s.epoch()
-                || current.mode()!=s.mode() || !current.origin().equals(s.origin())
-                || !current.includes(at) || !StormStorage.accepts(current.realState(at))
-                || StormSupport.nativeSource(world,current)!=source || !bound(box)) return false;
+        if (!matchesTarget(s,current,StormSupport.nativeSource(world,current),body,chunk,at,box,flipped)) return false;
         var point=mid(current,at);
         if (!authorized(point) || !allows(VolumeActionEvent.Operation.KEEP_OPEN,point)
                 || !authorized(point) || !bound(box) || !box.canOpen(p)
-                || (flipped ? !justOpened(box) : StormSupport.at(world,p.position())!=current)) return false;
+                || (flipped ? !justOpened(box) : StormSupport.at(p)!=current)) return false;
         var hit=StormNativeAim.pick(p,current,point,Math.min(7,p.blockInteractionRange()+1));
         return hit!=null && hit.pos().equals(at);
     }
@@ -273,7 +285,7 @@ final class StormNativeAction {
                 @Override public boolean stillValid(Player viewer) {
                     boolean allowed=visible(viewer,box);
                     if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
-                            world.getGameTime(),bound(box),StormSupport.at(world,p.position())!=null);
+                            world.getGameTime(),bound(box),StormSupport.at(p)!=null);
                     return allowed;
                 }
             };

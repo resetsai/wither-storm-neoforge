@@ -1,7 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
+import java.util.Map;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,7 +25,7 @@ public record StormNativePress(UUID id,long epoch,long tick,long revision,BlockP
     private static final StreamCodec<RegistryFriendlyByteBuf,StormNativePress> CODEC=
             StreamCodec.ofMember(StormNativePress::write,StormNativePress::read);
     private record Gate(long tick,long sequence) {}
-    private static final WeakHashMap<ServerPlayer,Gate> previous=new WeakHashMap<>();
+    private static final Map<ServerPlayer,Gate> previous=StormSupport.actorMap();
 
     @Override public Type<StormNativePress> type() { return TYPE; }
 
@@ -58,14 +58,18 @@ public record StormNativePress(UUID id,long epoch,long tick,long revision,BlockP
                 && s.includes(cell);
     }
 
+    static boolean admit(ServerPlayer player,StormNativePress packet) {
+        long time=player.serverLevel().getGameTime();
+        var old=previous.get(player);
+        if (packet.sequence<1 || old!=null && (packet.sequence<=old.sequence || time-old.tick<3)) return false;
+        previous.put(player,new Gate(time,packet.sequence));
+        return true;
+    }
+
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("storm_native1").playToServer(TYPE,CODEC,(packet,ctx)->{
             if (!(ctx.player() instanceof ServerPlayer player)) return;
-            long time=player.serverLevel().getGameTime();
-            var old=previous.get(player);
-            if (packet.sequence<1 || old!=null && (packet.sequence<=old.sequence || time-old.tick<3)) return;
-            previous.put(player,new Gate(time,packet.sequence));
-            StormNativeAction.handle(player,packet);
+            if (admit(player,packet)) StormNativeAction.handle(player,packet);
         });
     }
 }
