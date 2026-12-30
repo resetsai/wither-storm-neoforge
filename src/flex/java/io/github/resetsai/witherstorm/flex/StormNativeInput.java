@@ -28,10 +28,7 @@ public final class StormNativeInput {
         if (hit==null) return;
         var target=s.realState(hit.pos());
         if (event.isAttack()) {
-            var tool=p.getMainHandItem();
-            if (target.isAir() || !target.getFluidState().isEmpty()
-                    || target.getDestroySpeed(mc.level,hit.pos())<0
-                    || !tool.isEmpty() && !tool.getItem().canAttackBlock(target,mc.level,hit.pos(),p)) return;
+            if (!StormNativeAction.breakable(mc.level,hit.pos(),target,p,p.getMainHandItem())) return;
         } else if (value==0) {
             if (!StormFixtures.supported(target)) return;
         }

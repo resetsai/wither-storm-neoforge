@@ -27,30 +27,32 @@ public final class StormNativeMenu {
         sessions.remove(player);
     }
 
-    public static Boolean checkBlock(Player player,Level level,BlockPos pos,Block targetBlock) {
-        if (!(player instanceof ServerPlayer sp)) return null;
+    private static Session activeSession(ServerPlayer sp) {
         var s=sessions.get(sp);
         if (s==null) return null;
         if (sp.containerMenu==sp.inventoryMenu || sp.containerMenu.containerId!=s.containerId) {
             sessions.remove(sp);
             return null;
         }
-        if (level!=s.body || !pos.equals(s.at)) return null;
-        boolean ok=level.getBlockState(pos).is(targetBlock) && s.valid.test(sp);
+        return s;
+    }
+
+    public static Boolean checkBlock(Player player,Level level,BlockPos pos,Block targetBlock) {
+        if (!(player instanceof ServerPlayer sp)) return null;
+        var s=activeSession(sp);
+        if (s==null || level!=s.body || !pos.equals(s.at)) return null;
+        var chunk=s.body.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+        boolean ok=chunk!=null && chunk.getBlockState(pos).is(targetBlock) && s.valid.test(sp);
         if (!ok) sessions.remove(sp);
         return ok;
     }
 
     public static Boolean checkBlockPos(Player player,BlockPos pos) {
         if (!(player instanceof ServerPlayer sp)) return null;
-        var s=sessions.get(sp);
-        if (s==null) return null;
-        if (sp.containerMenu==sp.inventoryMenu || sp.containerMenu.containerId!=s.containerId) {
-            sessions.remove(sp);
-            return null;
-        }
-        if (!pos.equals(s.at)) return null;
-        if (s.entity!=null && (s.entity.isRemoved() || s.body.getBlockEntity(s.at)!=s.entity)) {
+        var s=activeSession(sp);
+        if (s==null || !pos.equals(s.at)) return null;
+        var chunk=s.body.getChunkSource().getChunkNow(s.at.getX()>>4,s.at.getZ()>>4);
+        if (chunk==null || s.entity!=null && (s.entity.isRemoved() || chunk.getBlockEntities().get(s.at)!=s.entity)) {
             sessions.remove(sp);
             return false;
         }

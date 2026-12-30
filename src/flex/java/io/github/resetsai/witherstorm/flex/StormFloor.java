@@ -176,7 +176,7 @@ public final class StormFloor {
 
     /** Only one continuous chart can share corner indices. Never fill absent cells or use
      * approximations when a material spans a second deformation chart. */
-    static boolean joinedWindow(StormSupport sample) {
+    private static int[] cornerMasks(StormSupport sample) {
         var min=sample.min();
         var max=sample.max();
         int w=max.getX()-min.getX()+2;
@@ -187,41 +187,31 @@ public final class StormFloor {
         for (var p:BlockPos.betweenClosed(min,max)) {
             if (sample.state(p)==0) continue;
             int group=sample.group(p);
-            if (group<0) return false;
+            if (group<0) return null;
             solid=true;
             int bx=p.getX()-min.getX(),by=p.getY()-min.getY(),bz=p.getZ()-min.getZ();
             for (int mask=0;mask<8;mask++) {
                 int idx=((bz+(mask>>2))*h+(by+(mask>>1&1)))*w+(bx+(mask&1));
                 if (!io.github.resetsai.witherstorm.flex.motion.StormRig.joinedMask(cornerMask[idx],group))
-                    return false;
+                    return null;
                 cornerMask[idx]|=1<<group;
             }
         }
-        return solid;
+        return solid?cornerMask:null;
+    }
+
+    static boolean joinedWindow(StormSupport sample) {
+        return cornerMasks(sample)!=null;
     }
 
     static CellGrid material(StormSupport sample) {
-        if (!joinedWindow(sample)) return null;
+        var cornerMask=cornerMasks(sample);
+        if (cornerMask==null) return null;
         var grid=CellGrid.of(sample.min(),sample.max(),sample::realState);
-        boolean hasOverhang=false;
-        for (var cell:grid.occupied()) if (!cell.overhang().isEmpty()) { hasOverhang=true; break; }
-        if (!hasOverhang) return grid;
         var min=sample.min();
         var max=sample.max();
         int w=max.getX()-min.getX()+2;
         int h=max.getY()-min.getY()+2;
-        int d=max.getZ()-min.getZ()+2;
-        int[] cornerMask=new int[w*h*d];
-        for (var cell:grid.occupied()) {
-            var p=cell.pos();
-            int group=sample.group(p);
-            if (group<0) return null;
-            int bx=p.getX()-min.getX(),by=p.getY()-min.getY(),bz=p.getZ()-min.getZ();
-            for (int mask=0;mask<8;mask++) {
-                int idx=((bz+(mask>>2))*h+(by+(mask>>1&1)))*w+(bx+(mask&1));
-                cornerMask[idx]|=1<<group;
-            }
-        }
         for (var cell:grid.occupied()) {
             if (cell.overhang().isEmpty()) continue;
             int owner=sample.group(cell.pos());

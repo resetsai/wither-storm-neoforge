@@ -961,6 +961,19 @@ public final class StormNativeTests {
             world.setBlock(farPos,Blocks.BARREL.defaultBlockState(),18);
             h.assertTrue(!Container.stillValidBlockEntity(stand,player),
                     "Replaced BE kept BrewingStand open");
+            // Cold-zone negative control: menu session checks must never force-load an unloaded chunk.
+            var coldPos=new BlockPos(25_000_000,104,25_000_000);
+            int loadedBefore=world.getChunkSource().getLoadedChunksCount();
+            StormNativeMenu.bind(player,brew.containerId,world,coldPos,null,v->true);
+            var coldBlockOk=StormNativeMenu.checkBlock(player,world,coldPos,Blocks.CRAFTING_TABLE);
+            h.assertTrue(Boolean.FALSE.equals(coldBlockOk)
+                    && world.getChunkSource().getLoadedChunksCount()==loadedBefore,
+                    "checkBlock force-loaded or accepted cold chunk");
+            StormNativeMenu.bind(player,brew.containerId,world,coldPos,null,v->true);
+            var coldPosOk=StormNativeMenu.checkBlockPos(player,coldPos);
+            h.assertTrue(Boolean.FALSE.equals(coldPosOk)
+                    && world.getChunkSource().getLoadedChunksCount()==loadedBefore,
+                    "checkBlockPos force-loaded or accepted cold chunk");
             player.containerMenu=player.inventoryMenu;
         } finally {
             StormNativeMenu.clear(player);

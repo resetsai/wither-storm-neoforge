@@ -99,6 +99,12 @@ final class StormFixtureView {
         if (sink.n!=0 || out.isEmpty()) throw new IllegalArgumentException("Invalid chest model");
     }
 
+    private static StormRig.Skin[] cellSkins(StormFixtures grid,StormRig rig,BlockPos p,int owner) {
+        var skins=new StormRig.Skin[8];
+        for (int i=0;i<8;i++) skins[i]=grid.corner(rig,owner,p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2));
+        return skins;
+    }
+
     private static Batch bake(Minecraft mc,StormFixtures grid,StormRig rig) {
         var result=new ArrayList<Cell>();
         var animatedOut=new ArrayList<AnimatedCell>();
@@ -114,10 +120,7 @@ final class StormFixtureView {
                     var dummy=eb.newBlockEntity(p,state);
                     if (dummy!=null) {
                         if (mc.level!=null) dummy.setLevel(mc.level);
-                        var skins=new StormRig.Skin[8];
-                        for (int i=0;i<8;i++) skins[i]=grid.corner(rig,entry.getValue().owner(),
-                                p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2));
-                        animatedOut.add(new AnimatedCell(p,skins,dummy,light));
+                        animatedOut.add(new AnimatedCell(p,cellSkins(grid,rig,p,entry.getValue().owner()),dummy,light));
                     }
                 }
                 continue;
@@ -147,9 +150,7 @@ final class StormFixtureView {
                 }
             }
             if (faces.isEmpty()) continue;
-            var skins=new StormRig.Skin[8];
-            for (int i=0;i<8;i++) skins[i]=grid.corner(rig,entry.getValue().owner(),
-                    p.getX()+(i&1),p.getY()+(i>>1&1),p.getZ()+(i>>2));
+            var skins=cellSkins(grid,rig,p,entry.getValue().owner());
             // Only unambiguous opaque surfaces can cast via POSITION_COLOR.
             // Sampling a cutout as opaque would cover its holes in the map.
             boolean solid=false;

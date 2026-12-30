@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,7 +19,9 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.BlastFurnaceMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.DispenserMenu;
@@ -28,6 +31,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SmokerMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -56,6 +60,7 @@ final class StormNativeAction {
     private final ServerPlayer p;
     private final ServerLevel world,body;
     private final StormSupport s;
+    private final StormSupport candidate;
     private final StormSupport.Source source;
     private final StormNativePress request;
     private final ItemStack stack;
@@ -82,7 +87,7 @@ final class StormNativeAction {
         chunk=body.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
         require(chunk!=null,"真实材料未驻留");
         placedState=request.hand()<=0?null:resolvePlacement();
-        var candidate=request.hand()<=0?s:extended();
+        candidate=request.hand()<=0?s:extended();
         center=mid(candidate,at);
         var bounds=new AABB(center,center);
         for(int i=0;i<8;i++) bounds=bounds.minmax(new AABB(candidate.corner(at,i),candidate.corner(at,i)));
@@ -245,7 +250,7 @@ final class StormNativeAction {
         return unchangedAll(Map.of(at,requested));
     }
 
-    static boolean breakable(ServerLevel body,BlockPos at,BlockState state,ServerPlayer player,ItemStack tool) {
+    static boolean breakable(Level body,BlockPos at,BlockState state,Player player,ItemStack tool) {
         return !state.isAir() && state.getFluidState().isEmpty() && state.getDestroySpeed(body,at)>=0
                 && (tool.isEmpty() || tool.getItem().canAttackBlock(state,body,at,player));
     }
@@ -258,6 +263,13 @@ final class StormNativeAction {
         if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(body,at,state,p)).isCanceled()
                 || !valid(false) || chunk.getBlockState(at)!=state)
             throw new IllegalStateException("原格破坏被取消或目标已改变");
+        var dirs=Direction.values();
+        var neighborBefore=new BlockState[dirs.length];
+        for (int i=0;i<dirs.length;i++) {
+            var np=at.relative(dirs[i]);
+            var nc=body.getChunkSource().getChunkNow(np.getX()>>4,np.getZ()>>4);
+            if (nc!=null) neighborBefore[i]=nc.getBlockState(np);
+        }
         var nearby=new AABB(at).inflate(2);
         var existing=body.getEntities((Entity)null,nearby,e->e instanceof ItemEntity || e instanceof ExperienceOrb);
         var block=state.getBlock();
@@ -271,6 +283,12 @@ final class StormNativeAction {
         }
         require(chunk.getBlockState(at).isAir(),"真实原格未清空");
         StormSupport.invalidate(body,at);
+        for (int i=0;i<dirs.length;i++) {
+            if (neighborBefore[i]==null) continue;
+            var np=at.relative(dirs[i]);
+            var nc=body.getChunkSource().getChunkNow(np.getX()>>4,np.getZ()>>4);
+            if (nc!=null && nc.getBlockState(np)!=neighborBefore[i]) StormSupport.invalidate(body,np);
+        }
         LogUtils.getLogger().info("STORM_NATIVE_BREAK t={} pos={} state={}",s.tick(),at.toShortString(),state);
     }
 
@@ -324,7 +342,7 @@ final class StormNativeAction {
                 chunksByPos.put(pos,c);
                 createdBEs.put(pos,created);
             }
-            var multiSup=extendAll(s,liveStates);
+            var multiSup=byPos.size()==1 && liveStates.get(at)==placedState ? candidate : extendAll(s,liveStates);
             var boxes=new LinkedHashMap<BlockPos,AABB>();
             for (var pos:byPos.keySet()) boxes.put(pos,cellFootprint(multiSup,pos));
             for (var pos:byPos.keySet()) if (!pos.equals(at)) {
@@ -441,17 +459,49 @@ final class StormNativeAction {
         if (current==null || currentSource==null || currentSource.body!=body
                 || !current.id().equals(s.id()) || current.epoch()!=s.epoch()
                 || current.mode()!=s.mode() || !current.origin().equals(s.origin())
-                || !current.includes(at) || !current.realState(at).is(expectedState.getBlock())
-                || !chunk.getBlockState(at).is(expectedState.getBlock())
-                || expectedEntity!=null && (expectedEntity.isRemoved() || chunk.getBlockEntities().get(at)!=expectedEntity))
+                || !current.includes(at) || !current.realState(at).is(expectedState.getBlock()))
             return false;
         var point=mid(current,at);
-        if (!authorized(point) || !allows(VolumeActionEvent.Operation.KEEP_OPEN,point)
+        if (!authorized(point)
+                || !chunk.getBlockState(at).is(expectedState.getBlock())
+                || expectedEntity!=null && (expectedEntity.isRemoved() || chunk.getBlockEntities().get(at)!=expectedEntity)
+                || !allows(VolumeActionEvent.Operation.KEEP_OPEN,point)
                 || !authorized(point) || !chunk.getBlockState(at).is(expectedState.getBlock())
                 || expectedEntity!=null && (expectedEntity.isRemoved() || chunk.getBlockEntities().get(at)!=expectedEntity)
                 || StormSupport.at(p)!=current) return false;
         var hit=StormNativeAim.pick(p,current,point,Math.min(7,p.blockInteractionRange()+1));
         return hit!=null && hit.pos().equals(at);
+    }
+
+    private boolean stillValidStorage(Player viewer,BaseContainerBlockEntity box) {
+        boolean allowed=visible(viewer,box);
+        if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
+                world.getGameTime(),bound(box),StormSupport.at(p)!=null);
+        return allowed;
+    }
+
+    private AbstractContainerMenu storageMenu(int id,Inventory inventory,BaseContainerBlockEntity box) {
+        if (box instanceof HopperBlockEntity) return new HopperMenu(id,inventory,box) {
+            @Override public boolean stillValid(Player viewer) { return stillValidStorage(viewer,box); }
+        };
+        if (box instanceof DispenserBlockEntity) return new DispenserMenu(id,inventory,box) {
+            @Override public boolean stillValid(Player viewer) { return stillValidStorage(viewer,box); }
+        };
+        if (box instanceof FurnaceBlockEntity)
+            return new FurnaceMenu(id,inventory,box,((FurnaceData)box).witherstorm$furnaceData()) {
+                @Override public boolean stillValid(Player viewer) { return stillValidStorage(viewer,box); }
+            };
+        if (box instanceof BlastFurnaceBlockEntity)
+            return new BlastFurnaceMenu(id,inventory,box,((FurnaceData)box).witherstorm$furnaceData()) {
+                @Override public boolean stillValid(Player viewer) { return stillValidStorage(viewer,box); }
+            };
+        if (box instanceof SmokerBlockEntity)
+            return new SmokerMenu(id,inventory,box,((FurnaceData)box).witherstorm$furnaceData()) {
+                @Override public boolean stillValid(Player viewer) { return stillValidStorage(viewer,box); }
+            };
+        return new ChestMenu(MenuType.GENERIC_9x3,id,inventory,box,3) {
+            @Override public boolean stillValid(Player viewer) { return stillValidStorage(viewer,box); }
+        };
     }
 
     private void open() {
@@ -462,8 +512,19 @@ final class StormNativeAction {
             final BlockEntity be=state.hasBlockEntity()?chunk.getBlockEntities().get(at):null;
             if (state.hasBlockEntity())
                 require(be!=null && !be.isRemoved() && be.getBlockState()==state,"原格方块实体未就绪");
+            var abovePos=at.above();
+            var belowPos=at.below();
+            var aboveChunk=body.getChunkSource().getChunkNow(abovePos.getX()>>4,abovePos.getZ()>>4);
+            var belowChunk=body.getChunkSource().getChunkNow(belowPos.getX()>>4,belowPos.getZ()>>4);
+            var aboveBefore=aboveChunk!=null?aboveChunk.getBlockState(abovePos):null;
+            var belowBefore=belowChunk!=null?belowChunk.getBlockState(belowPos):null;
             var hit=new BlockHitResult(Vec3.atCenterOf(at),request.face(),at,false);
             var switched=state.useWithoutItem(body,p,hit);
+            if (chunk.getBlockState(at)!=state) StormSupport.invalidate(body,at);
+            if (aboveBefore!=null && aboveChunk.getBlockState(abovePos)!=aboveBefore)
+                StormSupport.invalidate(body,abovePos);
+            if (belowBefore!=null && belowChunk.getBlockState(belowPos)!=belowBefore)
+                StormSupport.invalidate(body,belowPos);
             if (p.containerMenu!=p.inventoryMenu)
                 StormNativeMenu.bind(p,p.containerMenu.containerId,body,at,be,
                         viewer->visibleBlock(viewer,state,be));
@@ -478,60 +539,9 @@ final class StormNativeAction {
         require(bound(box) && box.canOpen(p) && allows(VolumeActionEvent.Operation.USE,center)
                 && allows(VolumeActionEvent.Operation.OPEN,center)
                 && valid(false) && visible(p,box),"不能打开原格容器");
-        var result=p.openMenu(new SimpleMenuProvider((id,inventory,user)->{
-            if (!valid(false) || !visible(user,box)) return null;
-            if (box instanceof HopperBlockEntity) return new HopperMenu(id,inventory,box) {
-                @Override public boolean stillValid(Player viewer) {
-                    boolean allowed=visible(viewer,box);
-                    if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
-                            world.getGameTime(),bound(box),StormSupport.at(p)!=null);
-                    return allowed;
-                }
-            };
-            if (box instanceof DispenserBlockEntity) return new DispenserMenu(id,inventory,box) {
-                @Override public boolean stillValid(Player viewer) {
-                    boolean allowed=visible(viewer,box);
-                    if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
-                            world.getGameTime(),bound(box),StormSupport.at(p)!=null);
-                    return allowed;
-                }
-            };
-            if (box instanceof FurnaceBlockEntity)
-                return new FurnaceMenu(id,inventory,box,((FurnaceData)box).witherstorm$furnaceData()) {
-                    @Override public boolean stillValid(Player viewer) {
-                        boolean allowed=visible(viewer,box);
-                        if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
-                                world.getGameTime(),bound(box),StormSupport.at(p)!=null);
-                        return allowed;
-                    }
-                };
-            if (box instanceof BlastFurnaceBlockEntity)
-                return new BlastFurnaceMenu(id,inventory,box,((FurnaceData)box).witherstorm$furnaceData()) {
-                    @Override public boolean stillValid(Player viewer) {
-                        boolean allowed=visible(viewer,box);
-                        if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
-                                world.getGameTime(),bound(box),StormSupport.at(p)!=null);
-                        return allowed;
-                    }
-                };
-            if (box instanceof SmokerBlockEntity)
-                return new SmokerMenu(id,inventory,box,((FurnaceData)box).witherstorm$furnaceData()) {
-                    @Override public boolean stillValid(Player viewer) {
-                        boolean allowed=visible(viewer,box);
-                        if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
-                                world.getGameTime(),bound(box),StormSupport.at(p)!=null);
-                        return allowed;
-                    }
-                };
-            return new ChestMenu(MenuType.GENERIC_9x3,id,inventory,box,3) {
-                @Override public boolean stillValid(Player viewer) {
-                    boolean allowed=visible(viewer,box);
-                    if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
-                            world.getGameTime(),bound(box),StormSupport.at(p)!=null);
-                    return allowed;
-                }
-            };
-        },box.getDisplayName()));
+        var result=p.openMenu(new SimpleMenuProvider((id,inventory,user)->
+                !valid(false) || !visible(user,box) ? null : storageMenu(id,inventory,box),
+                box.getDisplayName()));
         LogUtils.getLogger().info("STORM_NATIVE_OPEN t={} pos={} menu={}",s.tick(),at.toShortString(),result);
     }
 }
