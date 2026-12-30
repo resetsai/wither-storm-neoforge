@@ -18,7 +18,11 @@ public final class RingStrike {
         var boom=event.getExplosion();
         var at=boom.center();
         double reach=Math.max(2,boom.radius());
-        supply.blast(world,at,reach,Vec3.ZERO);
+        splash(supply,world,at,reach);
+    }
+
+    static int splash(StageSupply supply,ServerLevel world,Vec3 at,double reach) {
+        return supply.blast(world,at,reach,null);
     }
 
     private RingStrike() {}

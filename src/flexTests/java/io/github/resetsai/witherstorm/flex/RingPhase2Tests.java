@@ -72,10 +72,14 @@ public final class RingPhase2Tests {
                 var second=cut(source.north(2),Blocks.GRANITE);
                 h.assertTrue(owner.receive(world,second,point,50),"Second credit");
                 owner.tick(world,point,50);
-                var a=FlowPath.position(owner.units().getFirst(),point,50,owner.time());
-                int hit=owner.blast(world,a,1.2,new Vec3(0,.1,0));
-                h.assertTrue(hit>=1 && owner.falling()==hit && owner.units().size()==2-hit,
-                        "Blast missed the local ring patch");
+                var unit=owner.units().getFirst();
+                var a=FlowPath.position(unit,point,50,owner.time());
+                var tangent=RingDisk.tangent(unit,point,50,owner.time());
+                int hit=RingStrike.splash(owner,world,a.add(0.4,0,0),1.2);
+                var speed=owner.fallingVelocity(unit.id());
+                h.assertTrue(hit>=1 && owner.falling()==hit && owner.units().size()==2-hit
+                        && speed!=null && speed.distanceTo(tangent)>0.05,
+                        "Blast missed the local ring patch or dropped radial impulse");
                 conserved(owner);
                 LogUtils.getLogger().info("FLEX_RING2 blast={} ring={} falling={}",hit,owner.units().size(),owner.falling());
                 return true;
@@ -115,11 +119,15 @@ public final class RingPhase2Tests {
                     owner.tick(world,point,50);
                     var pad=source.east(4).below();
                     world.setBlockAndUpdate(pad,Blocks.STONE.defaultBlockState());
+                    world.setBlockAndUpdate(source.east(2),Blocks.GRANITE.defaultBlockState());
                     h.assertTrue(owner.strike(world,id,new Vec3(0,-.2,0)),"Strike failed");
                     return false;
                 }
                 owner.tick(world,point,50);
-                if (owner.falling()>0 && ++waited<80) return false;
+                if (owner.falling()>0) {
+                    h.assertTrue(owner.placed()==0,"Nearby granite was mistaken for a landing");
+                    if (++waited<80) return false;
+                }
                 boolean original=false;
                 for (var pos : BlockPos.betweenClosed(source.offset(-6,-8,-6),source.offset(8,4,8)))
                     if (world.getBlockState(pos).is(Blocks.GRANITE)) original=true;
@@ -132,6 +140,7 @@ public final class RingPhase2Tests {
             @Override void cleanup() {
                 world.getEntitiesOfClass(FallingBlockEntity.class,new net.minecraft.world.phys.AABB(source).inflate(16))
                         .forEach(FallingBlockEntity::discard);
+                if (source!=null) world.removeBlock(source.east(2),false);
                 super.cleanup();
             }
         }.run(620);
@@ -293,10 +302,12 @@ public final class RingPhase2Tests {
                 var owner=reopen();
                 h.assertTrue(owner.receive(world,row,point,50),"Missing credit");
                 owner.tick(world,point,50);
-                h.assertTrue(owner.strike(world,row.id(),Vec3.ZERO),"Strike failed");
+                h.assertTrue(owner.strike(world,row.id(),Vec3.ZERO) && owner.fallingEntities(row.id())==1,
+                        "Strike failed");
                 var again=reopen();
                 h.assertTrue(again.falling()==1 && again.units().isEmpty() && again.credited()==1
-                        && again.fallingAt(row.id())!=null,"Reload revived a knocked-down block in the ring");
+                        && again.fallingAt(row.id())!=null && again.fallingEntities(row.id())==1,
+                        "Reload revived a knocked-down block in the ring or spawned a second entity");
                 conserved(again);
                 LogUtils.getLogger().info("FLEX_RING2 reloadFalling=1 ring=0");
                 return true;
@@ -332,11 +343,13 @@ public final class RingPhase2Tests {
     public static void ringDebrisInnerAttractedOuter(GameTestHelper h) {
         var debris=RingDisk.look(RingDisk.LOOK_DEBRIS,RingDisk.PHASE_ORBIT);
         var attracted=RingDisk.look(RingDisk.LOOK_ATTRACTED,RingDisk.PHASE_ORBIT);
-        var id=UUID.fromString("6d10d272-70e0-4993-b347-71cb4eac117d");
-        h.assertTrue(RingDisk.layer(id,debris)<=1 && RingDisk.layer(id,attracted)>=3,
-                "Sources did not prefer inner debris and outer attracted layers");
-        LogUtils.getLogger().info("FLEX_RING2 debrisLayer={} attractedLayer={}",
-                RingDisk.layer(id,debris),RingDisk.layer(id,attracted));
+        for (int i=0;i<16;i++) {
+            var id=new UUID(81173L*i+1,17401L*i+3);
+            h.assertTrue(RingDisk.layer(id,debris)<=1 && RingDisk.layer(id,attracted)>=3
+                            && RingDisk.layer(id,(byte)0)>=3,
+                    "Sources did not prefer inner debris and outer attracted layers");
+        }
+        LogUtils.getLogger().info("FLEX_RING2 debrisInner=1 attractedOuter=1 samples=16");
         h.succeed();
     }
 

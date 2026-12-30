@@ -46,6 +46,11 @@ final class RingGuard {
         return tag.hasUUID("witherstorm_ring_stage")?tag.getUUID("witherstorm_ring_stage"):null;
     }
 
+    static UUID fallId(Entity entity) {
+        var tag=entity.getPersistentData();
+        return tag.hasUUID(FALL)?tag.getUUID(FALL):null;
+    }
+
     static void expire(long now) {
         Iterator<Map.Entry<Key,Long>> it=HOLD.entrySet().iterator();
         while (it.hasNext()) if (it.next().getValue()<=now) it.remove();

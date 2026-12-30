@@ -26,7 +26,7 @@ final class RingDisk {
 
     static int layer(UUID id,byte look) {
         int hash=Math.floorMod(id.hashCode(),2);
-        if (look==0) return Math.floorMod(id.hashCode(),LAYERS);
+        // look==0 is ATTRACTED+ORBIT, not an unspecified source.
         return origin(look)==LOOK_DEBRIS ? hash : 3+hash;
     }
 
