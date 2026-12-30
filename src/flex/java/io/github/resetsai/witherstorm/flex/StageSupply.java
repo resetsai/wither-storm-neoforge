@@ -15,7 +15,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -553,6 +552,8 @@ final class StageSupply {
         }
         var cell=BlockPos.containing(drop.pos);
         if (!world.hasChunkAt(cell) || !world.isPositionEntityTicking(cell)) return;
+        // A saved entity UUID means this fall already spawned. Do not create a second body.
+        if (drop.entity!=null) return;
         spawn(drop);
     }
 
@@ -576,7 +577,6 @@ final class StageSupply {
         entity.getPersistentData().putUUID(RingGuard.FALL,drop.id);
         entity.getPersistentData().putUUID("witherstorm_ring_stage",stage);
         drops.put(drop.id,drop.withEntity(entity.getUUID()));
-        RingFallWatch.track(drop.id,entity.blockPosition(),world.getBlockState(entity.blockPosition()));
     }
 
     private FallingBlockEntity findFall(Drop drop) {
@@ -616,39 +616,25 @@ final class StageSupply {
             var entity=findFall(current);
             if (entity!=null) {
                 drops.put(drop.id,current.withEntity(entity.getUUID()).at(entity.position(),entity.getDeltaMovement()));
-                RingFallWatch.track(drop.id,entity.blockPosition(),world.getBlockState(entity.blockPosition()));
                 continue;
             }
-            var cell=BlockPos.containing(current.pos);
-            if (!world.hasChunkAt(cell) || !world.isPositionEntityTicking(cell)) continue;
-            var outcome=landed(current);
+            var outcome=RingFallWatch.outcome(drop.id);
             if (outcome!=null) {
                 drops.remove(drop.id);
                 falling--;
                 placed++;
-                RingGuard.protect(stage,outcome,world.getGameTime()+RingDisk.COOLDOWN);
+                RingGuard.protect(stage,outcome.pos(),world.getGameTime()+RingDisk.COOLDOWN);
                 RingFallWatch.forget(drop.id);
                 changed=true;
-            } else spawn(drops.get(drop.id));
+                continue;
+            }
+            var cell=BlockPos.containing(current.pos);
+            if (!world.hasChunkAt(cell) || !world.isPositionEntityTicking(cell)) continue;
+            // Spawn only when this fall never received an entity. A vanished body without
+            // a recorded place or drop stays in the falling ledger.
+            if (current.entity==null) spawn(current);
         }
         return changed;
-    }
-
-    private BlockPos landed(Drop drop) {
-        var placed=RingFallWatch.placed(drop.id);
-        if (placed!=null) return placed;
-        var state=landing(drop);
-        var origin=BlockPos.containing(drop.pos);
-        var before=RingFallWatch.seen(drop.id);
-        if (world.getBlockState(origin).is(state.getBlock())
-                && (before==null || !before.is(state.getBlock())))
-            return origin;
-        var item=state.getBlock().asItem();
-        if (item==null) return null;
-        var area=new AABB(drop.pos,drop.pos).inflate(1.25);
-        for (var entity : world.getEntitiesOfClass(ItemEntity.class,area))
-            if (entity.getItem().is(item) && entity.tickCount<=5) return entity.blockPosition();
-        return null;
     }
 
     private static BlockState landing(Drop drop) {

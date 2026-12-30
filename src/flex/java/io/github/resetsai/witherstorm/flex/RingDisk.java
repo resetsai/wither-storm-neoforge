@@ -16,6 +16,7 @@ final class RingDisk {
     private static final Vec3[] ZERO={Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO};
     private static Vec3[] lag=ZERO;
     private static Vec3 lastCenter;
+    private static long followedTick=Long.MIN_VALUE;
 
     static byte look(int origin,int phase) {
         return (byte)((phase&3)<<2 | (origin&1));
@@ -56,6 +57,14 @@ final class RingDisk {
     static void clear() {
         lag=ZERO;
         lastCenter=null;
+        followedTick=Long.MIN_VALUE;
+    }
+
+    /** One follow step per game tick, so a singleplayer client packet cannot apply lag twice. */
+    static void followTick(Vec3 center,long tick) {
+        if (tick==followedTick) return;
+        followedTick=tick;
+        follow(center);
     }
 
     static void follow(Vec3 center) {

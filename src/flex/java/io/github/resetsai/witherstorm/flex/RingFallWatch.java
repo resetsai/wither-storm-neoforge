@@ -4,41 +4,31 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.level.BlockEvent;
 
-/** Records the actual place outcome of a tagged ring falling block. */
-@EventBusSubscriber(modid="witherstorm")
-final class RingFallWatch {
-    private static final Map<UUID,BlockPos> PLACED=new ConcurrentHashMap<>();
-    private static final Map<UUID,BlockState> SEEN=new ConcurrentHashMap<>();
-    private static final Map<UUID,BlockPos> AT=new ConcurrentHashMap<>();
+/** Records the exact place or drop that ended a tagged ring falling block. */
+public final class RingFallWatch {
+    record Outcome(BlockPos pos,boolean placed) {}
 
-    static void track(UUID fall,BlockPos pos,BlockState state) {
-        if (fall==null || pos==null) return;
-        AT.put(fall,pos.immutable());
-        SEEN.put(fall,state);
-    }
+    private static final Map<UUID,Outcome> DONE=new ConcurrentHashMap<>();
 
-    static BlockPos placed(UUID fall) { return fall==null?null:PLACED.get(fall); }
-    static BlockState seen(UUID fall) { return fall==null?null:SEEN.get(fall); }
+    static Outcome outcome(UUID fall) { return fall==null?null:DONE.get(fall); }
 
     static void forget(UUID fall) {
-        if (fall==null) return;
-        PLACED.remove(fall);
-        SEEN.remove(fall);
-        AT.remove(fall);
+        if (fall!=null) DONE.remove(fall);
     }
 
-    @SubscribeEvent
-    public static void place(BlockEvent.EntityPlaceEvent event) {
-        if (!(event.getEntity() instanceof FallingBlockEntity falling)) return;
-        var id=RingGuard.fallId(falling);
-        if (id==null) return;
-        PLACED.put(id,event.getPos().immutable());
+    /** Called after {@code FallingBlockEntity.tick}. Vanilla writes with {@code level.setBlock}. */
+    public static void observe(FallingBlockEntity entity) {
+        if (entity==null || entity.level().isClientSide || !entity.isRemoved()) return;
+        if (entity.getRemovalReason()!=Entity.RemovalReason.DISCARDED) return;
+        var id=RingGuard.fallId(entity);
+        if (id==null || DONE.containsKey(id)) return;
+        var pos=entity.blockPosition();
+        var state=entity.getBlockState();
+        boolean placed=state!=null && !state.isAir() && entity.level().getBlockState(pos).is(state.getBlock());
+        DONE.put(id,new Outcome(pos.immutable(),placed));
     }
 
     private RingFallWatch() {}

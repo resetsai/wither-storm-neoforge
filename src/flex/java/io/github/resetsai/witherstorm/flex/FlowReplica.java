@@ -41,11 +41,14 @@ final class FlowReplica {
         if (world!=level) {
             active = new FlowReplica();
             level = world;
+            RingDisk.clear();
         }
+        if (packet.center()==null) RingDisk.clear();
+        else RingDisk.followTick(packet.center(),packet.tick());
         active.accept(packet,world.getGameTime());
     }
 
-    static void clear() { active = null; level = null; }
+    static void clear() { active = null; level = null; RingDisk.clear(); }
 
     static FlowReplica view(Level world) {
         return active!=null && world==level && active.visible(world.getGameTime()) ? active : null;
@@ -88,7 +91,7 @@ final class FlowReplica {
             }
         }
         prior = continuous ? latest : null;
-        latest = new Anchor(serial,p.tick(),p.center(),p.radius(),p.lag());
+        latest = new Anchor(serial,p.tick(),p.center(),p.radius(),RingDisk.lagList());
         structure = p.structure();
         revision = p.revision();
         received = now;

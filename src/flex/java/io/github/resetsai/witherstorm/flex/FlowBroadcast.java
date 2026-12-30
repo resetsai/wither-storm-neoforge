@@ -56,7 +56,7 @@ final class FlowBroadcast {
         boolean full = base==0 || tick-baseline>=BASELINE_INTERVAL;
         var added = new ArrayList<FlowPath.Unit>();
         var removed = new ArrayList<UUID>();
-        RingDisk.follow(center);
+        RingDisk.followTick(center,tick);
         double extent = RingDisk.extentXZ(radius);
         double x0 = center.x-extent, x1 = center.x+extent, z0 = center.z-extent, z1 = center.z+extent;
         double height=RingDisk.extentY(radius);

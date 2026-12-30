@@ -355,7 +355,7 @@ public final class RingPhase2Tests {
 
     @GameTest(batch="flowFlight",template="joint")
     public static void ringTiltIndependent(GameTestHelper h) {
-        var flat=new Vec3(10,0,0);
+        var flat=new Vec3(0,0,10);
         var tilted=RingDisk.tilt(flat,0);
         double angle=Math.toDegrees(Math.acos(Math.clamp(tilted.normalize().dot(flat.normalize()),-1,1)));
         h.assertTrue(Math.abs(angle-15)<1.5 && Math.abs(tilted.y)>1,"Independent 15 degree tilt missing");

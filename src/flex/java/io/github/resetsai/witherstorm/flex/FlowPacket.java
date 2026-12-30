@@ -63,7 +63,6 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
         b.writeVarLong(revision);
         b.writeVec3(center);
         b.writeDouble(radius);
-        for (var offset : lag) b.writeVec3(offset);
         b.writeVarInt(added.size());
         b.writeVarInt(removed.size());
         for (var unit : added) {
@@ -72,7 +71,8 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             var p = unit.source();
             boolean voxel = centered(p.x) && centered(p.y) && centered(p.z);
             int origin = unit.origin()==null ? 0 : center.equals(unit.origin()) ? 2 : 4;
-            b.writeByte(origin | (voxel ? 1 : 0) | (unit.peel()==null?0:8));
+            // look occupies the unused high nibble so look==0 keeps the legacy byte.
+            b.writeByte(origin | (voxel ? 1 : 0) | (unit.peel()==null?0:8) | ((unit.look()&0x0f)<<4));
             if (voxel) {
                 writeOffset(b,p.x,center.x);
                 writeOffset(b,p.y,center.y);
@@ -80,7 +80,6 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             } else b.writeVec3(p);
             if (origin==4) b.writeVec3(unit.origin());
             if (unit.peel()!=null) b.writeByte(unit.peel().packed());
-            b.writeByte(unit.look());
         }
         for (var id : removed) b.writeUUID(id);
     }
@@ -106,9 +105,6 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             long base = b.readVarLong()-1, revision = b.readVarLong();
             var center = b.readVec3();
             double radius = b.readDouble();
-            var lag = new Vec3[RingDisk.LAYERS];
-            for (int i=0;i<lag.length;i++) lag[i]=b.readVec3();
-            var offsets = List.of(lag[0],lag[1],lag[2],lag[3],lag[4]);
             int n = b.readVarInt(), m = b.readVarInt();
             if (n<0 || n>LIMIT || m<0 || m>LIMIT || b.readableBytes()<22*n+16*m)
                 throw new DecoderException("Invalid flow count");
@@ -117,7 +113,9 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             for (int i=0;i<n;i++) {
                 var id = b.readUUID();
                 long age = b.readVarLong();
-                int flags = b.readUnsignedByte();
+                int raw = b.readUnsignedByte();
+                byte look = (byte)(raw>>>4);
+                int flags = raw&0x0f;
                 boolean peel=(flags&8)!=0;
                 flags&=~8;
                 if (age<0 || age>tick || flags>5 || peel && flags!=3 && flags!=5) throw new DecoderException("Invalid flow birth");
@@ -125,10 +123,10 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
                         readOffset(b,center.y),readOffset(b,center.z));
                 var origin = flags>=4 ? b.readVec3() : flags>=2 ? center : null;
                 var unit = new FlowPath.Unit(id,tick-age,source,origin,peel?FlowPath.Peel.unpack(b.readByte()):null);
-                added.add(unit.withLook(b.readByte()));
+                added.add(unit.withLook(look));
             }
             for (int i=0;i<m;i++) removed.add(b.readUUID());
-            return new FlowPacket(structure,serial,tick,base,revision,center,radius,added,removed,offsets);
+            return new FlowPacket(structure,serial,tick,base,revision,center,radius,added,removed,RingDisk.lagList());
         } catch (IllegalArgumentException | IndexOutOfBoundsException error) {
             throw new DecoderException("Invalid material flow",error);
         }

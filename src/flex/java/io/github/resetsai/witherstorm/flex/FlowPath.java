@@ -83,14 +83,13 @@ final class FlowPath {
 
     static int ingress(Unit unit,Vec3 center,double radius) {
         if (!valid(center) || !valid(radius)) throw new IllegalArgumentException("Invalid flow geometry");
-        return travel(unit,radius*(1+.12*(seed(unit.id)&3)));
-    }
-
-    private static int travel(Unit unit,double ring) {
-        if (unit.origin==null) return (int)Math.ceil(240+ring*3);
-        double x = unit.source.x-unit.origin.x, z = unit.source.z-unit.origin.z;
-        double radial = Math.abs(Math.sqrt(x*x+z*z)-ring);
-        return unit.separation()+48+(int)Math.ceil(2.35*(radial+Math.abs(unit.source.y-unit.origin.y)+.5*ring));
+        // Duration follows the actual disk point. The UUID bearing can sit on the far rim,
+        // so the old radial lane gap underestimates the chord and the step exceeds 1.
+        if (unit.origin==null) return (int)Math.ceil(240+RingDisk.extentXZ(radius)*3);
+        var dest=RingDisk.position(unit,center,radius,unit.born());
+        // 5 blocks of travel budget per block of chord keeps the step under 1 while the
+        // tilted disk is still precessing at full scale.
+        return unit.separation()+48+(int)Math.ceil(5*unit.source.distanceTo(dest));
     }
 
     static Sample sample(Unit unit,Vec3 center,double radius,double tick) {
@@ -107,9 +106,7 @@ final class FlowPath {
         long bits = seed(unit.id);
         int free=unit.separation();
         if (unit.peel!=null && age<=free) return unit.source.add(unit.peel.offset(bits,age));
-        int band = (int)(bits&3);
-        double lane = radius*(1+.12*band);
-        int enter = travel(unit,lane);
+        int enter = ingress(unit,center,radius);
         double t = Math.min(1,(age-free)/(enter-free));
         var ring = RingDisk.position(unit,center,radius,tick);
         if (age>=enter) return ring;
