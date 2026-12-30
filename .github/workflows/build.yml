@@ -8,9 +8,27 @@ on:
   workflow_dispatch:
     inputs:
       game_tests:
-        description: Run dedicated NeoForge GameTests
-        type: boolean
-        default: true
+        description: Override gametests.enabled in tools/ci_config.json (config=use file)
+        type: choice
+        default: config
+        options:
+          - config
+          - 'true'
+          - 'false'
+      client_recipe:
+        description: Optional director recipe path under tools/recipes/ for headless Xvfb+llvmpipe client check
+        type: string
+        default: ''
+      client_detail:
+        description: Optional detail override (config=use file)
+        type: choice
+        default: config
+        options:
+          - config
+          - OVERVIEW
+          - STANDARD
+          - FINE
+          - EXACT
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -21,45 +39,31 @@ permissions:
 
 jobs:
   build:
+    name: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           fetch-tags: true
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Check deformation and room geometry
+      - name: Validate CI config and run offline checks
+        id: offline
         run: |
-          python3 tools/check_flex_grid.py
-          python3 tools/check_flexible_room.py
-
-      - name: Test offline tools and validate recorded client runs
-        run: |
-          python3 -B -m unittest discover -s tools -p 'test_*.py'
-          python3 -B tools/verify_flex.py --pair
-          python3 -B tools/check_storm_escape.py --negatives docs/flex-draft-escape-results.txt docs/flex-draft-escape-controls-results.txt
-          python3 -B tools/check_storm_pull.py --negatives docs/flex-patrol-pull-results.txt docs/flex-patrol-pull-controls-results.txt
-          python3 -B tools/check_storm_engage.py --negatives docs/flex-patrol-engage-results.txt docs/flex-patrol-engage-early-results.txt --sides docs/flex-patrol-sides-results.txt --escaped docs/flex-patrol-escape-results.txt --order docs/flex-patrol-order-before-results.txt docs/flex-patrol-order-results.txt
-          python3 -B tools/check_storm_lead.py --negatives docs/flex-patrol-lead-before-results.txt docs/flex-patrol-lead-results.txt
-          python3 -B tools/check_height_probe.py docs/flex-height-results.txt
-          python3 -B tools/check_flex_column.py docs/flex-column-results.txt
-          python3 -B tools/check_flex_column.py --stream docs/flex-column-stream-results.txt
-          python3 -B tools/check_flex_column_watch.py docs/flex-column-watch-results.txt
-          python3 -B tools/check_flex_column.py --stream docs/flex-column-stream-watch-results.txt
-          python3 -B tools/check_flex_shaft.py docs/flex-shafts-results.txt
-          python3 -B tools/check_flex_gate.py docs/flex-gate-client-results.txt
-          python3 -B tools/check_flex_stall.py docs/flex-stall-results.txt
-          python3 -B tools/check_flex_perf.py docs/flex-tail-arm-results.txt --players 1 --require-controls 5 --table
-          python3 -B tools/check_flex_perf.py docs/flex-tail-room-results.txt --players 2 --require-controls 3 --table
-          python3 -B tools/check_flex_perf.py docs/flex-perf-room-results.txt --require-controls 0 3 --table
-          python3 -B tools/check_flex_perf.py docs/flex-perf-arm-results.txt --require-controls 3 5 9 --wave --table
+          set -o pipefail
+          python3 -B tools/ci_run.py validate 2>&1 | tee "$RUNNER_TEMP/build.log"
+          python3 -B tools/ci_run.py offline 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
       - name: Setup JDK 21
         uses: actions/setup-java@v4
@@ -71,22 +75,270 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build with Gradle
-        run: ./gradlew build
-
-      - name: Build opt-in flexible prototype
-        run: |
-          ./gradlew -Pflex verifySableRelease build
-          python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-*.jar
-          python3 -B tools/check_storm_light.py
-          python3 -B tools/check_storm_aim.py
-          python3 -B tools/check_shot_uv.py docs/flex-shot-uv-makeup-results.txt --negatives --makeup
-          python3 -B tools/check_shot_uv.py docs/flex-shot-uv-stock-results.txt --negatives
-          python3 -B tools/check_shot_uv.py docs/flex-shot-pair-results.txt --paired --negatives
-          python3 -B tools/check_shot_uv.py docs/flex-shot-iris-results.txt --cover --makeup --negatives
-
-      - name: Run dedicated server tests
-        if: github.event_name == 'workflow_dispatch' && inputs.game_tests
+        id: gradle_base
         run: |
           set -o pipefail
-          ./gradlew -Pflex -PsableLab runGameTestServer | tee "$RUNNER_TEMP/flex-gt.log"
-          python3 -B tools/verify_flex.py --gametest "$RUNNER_TEMP/flex-gt.log"
+          ./gradlew build 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      - name: Build opt-in flexible prototype and run post-build gates
+        id: gradle_flex
+        run: |
+          set -o pipefail
+          ./gradlew -Pflex verifySableRelease build 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+          python3 -B tools/ci_run.py post-build 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_id }}
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build and publish build summary
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python3 -B tools/ci_run.py summarize \
+            --kind build \
+            --status "$JOB_STATUS" \
+            --run-url "$RUN_URL" \
+            --sha "$COMMIT_SHA" \
+            --run-number "$RUN_NUMBER" \
+            --out "$RUNNER_TEMP/build-comment.md" \
+            --logs "$RUNNER_TEMP/build.log"
+          cat "$RUNNER_TEMP/build-comment.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$PR_NUMBER" ]; then
+            python3 -B tools/ci_run.py publish-pr-comment \
+              --repo "$REPO" \
+              --pr "$PR_NUMBER" \
+              --kind build \
+              --body-file "$RUNNER_TEMP/build-comment.md"
+          fi
+
+  gametests:
+    name: Dedicated GameTests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Resolve declarative CI config
+        id: cfg
+        env:
+          OVERRIDE_GAME_TESTS: ${{ inputs.game_tests }}
+        run: |
+          python3 -B tools/ci_run.py validate \
+            --override-game-tests "$OVERRIDE_GAME_TESTS" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Setup JDK 21
+        if: steps.cfg.outputs.gametests_enabled == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        if: steps.cfg.outputs.gametests_enabled == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run configured GameTest suites
+        if: steps.cfg.outputs.gametests_enabled == 'true'
+        id: gt
+        env:
+          RUN_BASE: ${{ steps.cfg.outputs.run_base }}
+          RUN_FLEX: ${{ steps.cfg.outputs.run_flex }}
+        run: |
+          set -o pipefail
+          if [ "$RUN_BASE" = "true" ]; then
+            ./gradlew -PsableLab runGameTestServer --no-daemon --no-configuration-cache 2>&1 | tee "$RUNNER_TEMP/base-gt.log"
+          fi
+          if [ "$RUN_FLEX" = "true" ]; then
+            ./gradlew -Pflex verifySableRelease build --no-daemon --no-configuration-cache
+            rm -rf run/gametest-flex
+            ./gradlew -Pflex -PsableLab runGameTestServer --no-daemon --no-configuration-cache 2>&1 | tee "$RUNNER_TEMP/flex-gt.log"
+            python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-*.jar --gametest "$RUNNER_TEMP/flex-gt.log" 2>&1 | tee "$RUNNER_TEMP/verify-flex.log"
+          fi
+
+      - name: Upload GameTest logs
+        if: always() && steps.cfg.outputs.gametests_enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gametest-logs-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/base-gt.log
+            ${{ runner.temp }}/flex-gt.log
+            ${{ runner.temp }}/verify-flex.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build and publish GameTest summary
+        if: always() && steps.cfg.outputs.gametests_enabled == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          GT_STATUS: ${{ steps.gt.outcome }}
+        run: |
+          python3 -B tools/ci_run.py summarize \
+            --kind gametest \
+            --status "$GT_STATUS" \
+            --run-url "$RUN_URL" \
+            --sha "$COMMIT_SHA" \
+            --run-number "$RUN_NUMBER" \
+            --out "$RUNNER_TEMP/gt-comment.md" \
+            --logs "$RUNNER_TEMP/base-gt.log" "$RUNNER_TEMP/flex-gt.log" "$RUNNER_TEMP/verify-flex.log"
+          cat "$RUNNER_TEMP/gt-comment.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$PR_NUMBER" ]; then
+            python3 -B tools/ci_run.py publish-pr-comment \
+              --repo "$REPO" \
+              --pr "$PR_NUMBER" \
+              --kind gametest \
+              --body-file "$RUNNER_TEMP/gt-comment.md"
+          fi
+
+  cloud-client:
+    name: Headless Cloud Client (Xvfb + Mesa llvmpipe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Resolve declarative CI config
+        id: cfg
+        env:
+          OVERRIDE_RECIPE: ${{ inputs.client_recipe }}
+          OVERRIDE_DETAIL: ${{ inputs.client_detail }}
+        run: |
+          python3 -B tools/ci_run.py validate \
+            --override-recipe "$OVERRIDE_RECIPE" \
+            --override-detail "$OVERRIDE_DETAIL" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Install Xvfb and Mesa software GL
+        if: steps.cfg.outputs.client_enabled == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri
+
+      - name: Setup JDK 21
+        if: steps.cfg.outputs.client_enabled == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        if: steps.cfg.outputs.client_enabled == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run headless client walkthrough
+        if: steps.cfg.outputs.client_enabled == 'true'
+        id: client
+        env:
+          CLIENT_RECIPE: ${{ steps.cfg.outputs.client_recipe }}
+          CLIENT_DETAIL: ${{ steps.cfg.outputs.client_detail }}
+          CLIENT_RESOLUTION: ${{ steps.cfg.outputs.client_resolution }}
+        run: |
+          set -o pipefail
+          mkdir -p run/flex-showcase out/cloud-client
+          cp "$CLIENT_RECIPE" run/flex-showcase/director.txt
+          if [ -n "$CLIENT_DETAIL" ]; then
+            export JAVA_TOOL_OPTIONS="-Dwitherstorm.detail=$CLIENT_DETAIL ${JAVA_TOOL_OPTIONS:-}"
+          fi
+          LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450 \
+            xvfb-run -a -s "-screen 0 $CLIENT_RESOLUTION" \
+            ./gradlew -Pflex -Pshowcase -PnoMouseGrab=true runClient --no-daemon --no-configuration-cache \
+            2>&1 | tee "$RUNNER_TEMP/cloud-client.log"
+          cp -f run/flex-showcase/screenshots/*.png out/cloud-client/ 2>/dev/null || true
+          python3 -B tools/ci_run.py post-client --log "$RUNNER_TEMP/cloud-client.log" --shots out/cloud-client 2>&1 | tee -a "$RUNNER_TEMP/cloud-client.log"
+
+      - name: Upload cloud client logs and screenshots
+        if: always() && steps.cfg.outputs.client_enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-client-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/cloud-client.log
+            out/cloud-client/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build and publish cloud client summary
+        if: always() && steps.cfg.outputs.client_enabled == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          CLIENT_STATUS: ${{ steps.client.outcome }}
+          CLIENT_RECIPE: ${{ steps.cfg.outputs.client_recipe }}
+          CLIENT_DETAIL: ${{ steps.cfg.outputs.client_detail }}
+        run: |
+          python3 -B tools/ci_run.py summarize \
+            --kind client \
+            --status "$CLIENT_STATUS" \
+            --run-url "$RUN_URL" \
+            --sha "$COMMIT_SHA" \
+            --run-number "$RUN_NUMBER" \
+            --recipe "$CLIENT_RECIPE" \
+            --detail "$CLIENT_DETAIL" \
+            --out "$RUNNER_TEMP/client-comment.md" \
+            --logs "$RUNNER_TEMP/cloud-client.log"
+          cat "$RUNNER_TEMP/client-comment.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$PR_NUMBER" ]; then
+            python3 -B tools/ci_run.py publish-pr-comment \
+              --repo "$REPO" \
+              --pr "$PR_NUMBER" \
+              --kind client \
+              --body-file "$RUNNER_TEMP/client-comment.md"
+          fi
