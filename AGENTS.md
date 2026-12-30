@@ -19,7 +19,7 @@ Minecraft Java 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 的创造模式纯方块
 | 身体损伤、环流与工坊修补 | [战损](docs/flex-storm-scars.md)、[整模账本](docs/flex-stage-supply.md) | [拦截](docs/flex-stage-hand.md)、[组织修补](docs/flex-tissue-repair.md) |
 | 原稿、表皮、动作、渲染 | [原稿](models/storm-v1/README.md)、[绑定](docs/flex-storm-volume.md) | [动作](docs/flex-storm-score.md)、[逐格](docs/flex-exact-renderer.md)、[光影约定](docs/decisions/0010-pack-lighting.md) |
 | 管理、眼、口、臂、攻击 | [授权](docs/storm-management.md)、[能力](docs/storm-abilities.md) | [巡视](docs/flex-patrol.md)、[眼损](docs/flex-eye.md)、[咬合](docs/flex-bite.md)、[弹头](docs/flex-shot-face.md) |
-| 构建、实机、存档 | [贡献](CONTRIBUTING.md)、[CI](.github/workflows/build.yml) | [柔性试验](docs/flex.md)、[备份](docs/flex-backup.md)、[专用服](docs/flex-server.md) |
+| 构建、实机、存档 | [贡献](CONTRIBUTING.md)、[CI](.github/workflows/build.yml)、[CI 配置](tools/ci_config.json)、[CI 执行器](tools/ci_run.py) | [柔性试验](docs/flex.md)、[备份](docs/flex-backup.md)、[专用服](docs/flex-server.md)、[工程指南](docs/agent-engineering-guide.md#34-云端声明式构建与无-workflow-权限-mcp-协作机制) |
 
 ## 绝对红线
 

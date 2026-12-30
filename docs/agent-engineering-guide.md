@@ -105,8 +105,10 @@
 - 后续仅具备普通 `repo` 写权限、无 `workflow` 权限的纯 GitHub MCP 会话，可在各自功能分支上直接修改 `tools/ci_config.json` 与 `tools/recipes/*.txt`（无需修改 `.github/workflows/`）：
   - `extra_python_checks`：追加位于 `tools/` 下的 `.py` 校验命令（零 shell 拼接，禁止目录穿越与绝对路径）。
   - `gametests`：控制是否运行基础（`-PsableLab`）与柔性（`-Pflex -PsableLab`）GameTest 及 PR 评论摘要匹配正则。
-  - `cloud_client`：填写 `tools/recipes/*.txt` 剧本路径与可选 `detail`（`OVERVIEW`/`STANDARD`/`FINE`/`EXACT`）及 `post_check` 后置校验脚本，在 GitHub Actions 上通过 `Xvfb` + Mesa `llvmpipe` 软件光栅自动执行无头客户端走查并上传日志/截图 Artifact。
+  - `cloud_client`：填写 `tools/recipes/*.txt` 剧本路径与可选 `detail`（通过 `build.gradle` 原生 `-Pdetail=<tier>` 透传 `OVERVIEW`/`STANDARD`/`FINE`/`EXACT`）及 `post_check` 后置校验脚本，在 GitHub Actions 上通过 `Xvfb` + Mesa `llvmpipe` 软件光栅自动执行无头客户端走查并上传日志/截图 Artifact。
 - 云端在 `main` 推送与所有 `pull_request` 上自动触发构建与 GameTest；工作流遵循最小权限（顶层 `contents: read`、`persist-credentials: false`、零 shell 表达式插值），并在同仓库 PR 上通过隐藏标记 `<!-- witherstorm-ci-summary:<kind> -->` 原地更新（sticky comment）`build`/`gametest`/`client` 摘要，避免重复刷屏；纯 MCP 会话可直接用 `pull_request_read(method="get_check_runs")` 与 `pull_request_read(method="get_comments")` 验收。
+- **失败诊断与评论保护**：失败时 `tools/ci_run.py` 自动全量扫描日志中段 Java 异常堆栈（`Exception`/`Error:`/`Caused by:`/`at io.github.resetsai.`、`LogTestReporter`）与 `compileJava` 报错块输出至 `--- FAILURE DIAGNOSTICS ---`，并强制 60,000 字符上限截断（避免触及 GitHub PR 评论 65,536 字符 HTTP 422 限制）。
+- **仓库结构变更记录**：自 `a9d0c64` + `e592946` 起新增 `tools/ci_config.json`、`tools/ci_run.py`、`tools/test_ci_run.py`，`.github/workflows/build.yml` 收敛为薄壳入口（不再承载具体 Python 参数列表）。
 - **诚实边界**：云端 `Xvfb` + Mesa `llvmpipe` 结果仅作功能、交互与日志契约验收，必须单列设备边界，绝不冒充 RTX 4070 硬件渲染帧率或光影实机验收。
 
 ---
@@ -114,7 +116,8 @@
 ## 4. 当前基线速览（`main` 合入 `hygiene` + `M6.5a` + `M6.5b part2`）
 
 - **版本基线**：Minecraft `1.21.1` / NeoForge `21.1.269` / Sable `2.0.7` / JDK `21`。
-- **GameTest / 发布门禁**：`372/372` 全量通过；`verifySableRelease` 通过；`LEAK_COUNT=0`。
+- **GameTest / 离线 / 发布门禁**：基础 `12/12` + 柔性 `372/372` GameTest 全量通过；`tools/test_*.py` 共 `48/48` 通过；`verifySableRelease` 通过；`LEAK_COUNT=0`。
+- **云端 CI 基线**（`a9d0c64`、`e592946`）：`main` 推送与全部 PR 自动触发薄壳工作流 + 声明式配置 + 原地 Sticky PR 摘要回传。
 - **已完成并验证的核心能力（B1–B9 + 审计修复 + M6.5b 第 2 条闭环）**：
   - `f0417f1`（阶段 A）：`StormSupport.actorMap()` 防重生撞号，双人共开与跨已对齐切片维持容器菜单。
   - `0fcee24`（阶段 B）：放开 `LIVE` 附着物切片交接，扩展漏斗/红石/梯子支持。
