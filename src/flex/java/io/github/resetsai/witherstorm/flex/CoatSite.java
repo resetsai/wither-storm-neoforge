@@ -57,14 +57,15 @@ record CoatSite(BlockPos target, Direction inward, String panel) {
 
     /** Null means the geometry and local protection permit this site. No permission event here. */
     String conflict(VolumeAccess ctx, Set<BlockPos> reserved, Set<BlockPos> grown) {
-        return conflict(ctx,reserved,grown,true);
+        return conflict(ctx,reserved,grown,null);
     }
 
     /**
      * Warehouse intake still flies to this coat cell, but the leftover is not placed on the panel.
-     * {@code requireIntactPanel == false} skips only the 3×3 reserved and original-support checks.
+     * A non-null intake book skips only the 3×3 reserved and original-support checks.
      */
-    String conflict(VolumeAccess ctx, Set<BlockPos> reserved, Set<BlockPos> grown, boolean requireIntactPanel) {
+    String conflict(VolumeAccess ctx, Set<BlockPos> reserved, Set<BlockPos> grown, TissueBook intake) {
+        boolean requireIntactPanel=intake==null;
         var eye = ctx.player().getEyePosition();
         var center = ctx.center(target);
         if (eye.distanceToSqr(center) > 32*32) return "距离超过 32 格";
@@ -78,7 +79,14 @@ record CoatSite(BlockPos target, Direction inward, String panel) {
             var inside = outside.relative(inward);
             if (requireIntactPanel && (reserved.contains(outside) || reserved.contains(inside)))
                 return "外表面或支撑区域已预留";
-            if (!untouched(ctx,outside,grown) || !untouched(ctx,inside,grown)) return "保护区内有设备、历史附着或未加载格";
+            // A paid repair on the inner panel can support the next delivery.
+            // It never frees the outside slot or exempts a foreign block or machine.
+            if (!untouched(ctx,outside,grown) || !untouched(ctx,inside,grown) &&
+                    !(intake!=null && ctx.rig().contains(inside)
+                      && ctx.grid().isPositionEntityTicking(ctx.address(inside))
+                      && ctx.grid().getBlockEntity(ctx.address(inside))==null
+                      && intake.owns(ctx.rig(),inside,ctx.grid().getBlockState(ctx.address(inside)))))
+                return "保护区内有设备、历史附着或未加载格";
             if (!ctx.grid().isEmptyBlock(ctx.address(outside))) return "外层被占用 " + outside.toShortString();
             if (requireIntactPanel && ctx.grid().getBlockState(ctx.address(inside)) != material(panel.charAt(i)).defaultBlockState())
                 return "原始支撑已改变 " + inside.toShortString();

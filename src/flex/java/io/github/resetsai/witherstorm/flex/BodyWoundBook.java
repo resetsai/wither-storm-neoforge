@@ -281,12 +281,6 @@ public final class BodyWoundBook {
     /** Restores verified sparse wounds after verifying format, volume digest, order and baseline solidity. */
     public synchronized void read(CompoundTag tag) {
         Objects.requireNonNull(tag);
-        if (tag.isEmpty()) {
-            wounds.clear();
-            woundCount = 0;
-            revision++;
-            return;
-        }
         require(tag.contains("Format", Tag.TAG_INT) && tag.getInt("Format") == FORMAT,
                 "原体伤口账本格式不兼容");
         require(tag.contains("Sha256", Tag.TAG_STRING) && volume.sha256().equals(tag.getString("Sha256")),

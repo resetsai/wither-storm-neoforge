@@ -323,8 +323,31 @@ def verify_pair(host, guest=None):
     return "pair: host + guest, bend, transfer, reconnect, replace, distance, dimension, sleep"
 
 
+def game_receipts(text):
+    """Recognize only the one deliberate bad-palette receipt in the dedicated GameTest log."""
+    marker = "FLEX_GROWTH_CHUNK failed"
+    if marker not in text:
+        return text
+    require(text.count(marker) == 1, "unexpected chunk receipt failures")
+    _, tail = text.split(marker)
+    trace = tail.splitlines()
+    require(len(trace) > 8 and trace[1] == "java.lang.IllegalStateException: 区块坐标或状态不符",
+            "unexpected chunk failure")
+    frames = ("GrowthRules.require", "GrowthChunk.verify", "GrowthChunk.confirm",
+              "GrowthChunk.confirm", "GrowthLedger.repair", "GrowthLedger.healFromStock")
+    for frame, method in zip(trace[2:8], frames):
+        require(frame.lstrip().startswith("at ") and ".flex." + method + "(" in frame, "unexpected chunk caller")
+    require(re.search(r"\.flex\.TissueRepairReceiptTests\$\d+\.lambda\$step\$", trace[8]),
+            "chunk failure outside the injection fixture")
+    proof = "FLEX_REPAIR_RECEIPT fault=CHUNK retry=1 stock=0 disk=verified"
+    require(tail.count(proof) == 1 and tail.index(proof) < tail.find(" required tests passed"),
+            "missing verified chunk rollback and retry")
+    # Keep every other marker, stack frame and the original log on disk untouched.
+    return text.replace(marker, "FLEX_GROWTH_CHUNK refused-by-fixture", 1)
+
+
 def verify_game(text):
-    lines = list(records(text))
+    lines = list(records(game_receipts(text)))
     markers = [line.split()[0] for line in lines]
     sequence([m for m in markers if m in ("All", "BUILD")], ["All", "BUILD"], "GameTest exit")
     summary = lines[markers.index("All")]

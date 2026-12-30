@@ -93,6 +93,24 @@ class EvidenceTests(unittest.TestCase):
             with self.subTest(pattern=pattern), self.assertRaises(ValueError):
                 v.verify_pair(replace(PAIR, pattern, replacement))
 
+    def test_game_injected_chunk_refusal(self):
+        trace = ("FLEX_GROWTH_CHUNK failed dim=minecraft:the_end\n"
+                 "java.lang.IllegalStateException: 区块坐标或状态不符\n")
+        for method in ("GrowthRules.require", "GrowthChunk.verify", "GrowthChunk.confirm",
+                       "GrowthChunk.confirm", "GrowthLedger.repair", "GrowthLedger.healFromStock",
+                       "TissueRepairReceiptTests$2.lambda$step$1"):
+            trace += "\tat io.github.resetsai.witherstorm.flex." + method + "(Example.java:1)\n"
+        proof = "FLEX_REPAIR_RECEIPT fault=CHUNK retry=1 stock=0 disk=verified\n"
+        v.verify_game(trace + proof + GAME)
+        for wrong in (trace, trace * 2 + proof, proof + trace,
+                      trace.replace("TissueRepairReceiptTests", "Other") + proof,
+                      trace.replace("区块坐标或状态不符", "IO") + proof,
+                      trace + proof + "FLEX_OTHER failed\n"):
+            with self.assertRaises(ValueError):
+                v.verify_game(wrong + GAME)
+        with self.assertRaises(ValueError):
+            list(v.records(trace + proof + GAME))
+
     def test_gametest_failures(self):
         for pattern, replacement in (
             (r"All \d+ required", "All 1 required"), (r"target=false", "target=true"),

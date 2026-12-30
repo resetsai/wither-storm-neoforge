@@ -49,10 +49,15 @@ record TissueRepair(BlockPos local,BlockState state) {
         return repair.place(ledger,ctx,item,face,cells) ? repair : null;
     }
 
+    static boolean authorized(VolumeAccess ctx) {
+        return ctx.live() && !ctx.world().noSave && !ctx.grid().noSave
+                && ctx.player().isCreative() && ctx.player().hasPermissions(2);
+    }
+
     private static boolean clear(GrowthLedger ledger,VolumeAccess ctx,ItemEntity item,BlockPos local) {
         var grid = ctx.grid();
         var at = ctx.address(local);
-        if (!ctx.live() || grid.noSave || item!=null && !BeamExcavation.delivered(ctx.player(),item)
+        if ((item==null ? !authorized(ctx) : !ctx.live() || grid.noSave || !BeamExcavation.delivered(ctx.player(),item))
                 || !ctx.rig().contains(local) || !grid.isPositionEntityTicking(at)
                 || !grid.getWorldBorder().isWithinBounds(at) || !grid.mayInteract(ctx.player(),at)
                 || grid.getBlockEntity(at)!=null || grid.captureBlockSnapshots || grid.restoringBlockSnapshots

@@ -82,72 +82,73 @@ final class GrowthLedger {
                 permanent::contains,rig.connectivity()::rooted);
     }
 
-    /** Spend one ring block on a registered wound. Does not touch the warehouse. */
     boolean healFromCargo(VolumeAccess ctx,BlockState material) {
-        if (busy || pending() || !ctx.live() || material==null) return false;
-        busy = true;
-        var before = save();
-        TissueRepair installed = null;
+        return repair(ctx,material,false);
+    }
+
+    boolean healFromStock(VolumeAccess ctx) {
+        return !busy && !pending() && repair(ctx,stock.peekNatural(),true);
+    }
+
+    // The world and the ledger have independent writers. Confirm the chunk first,
+    // then charge exactly one owner. A rejected receipt must undo BOTH writers.
+    private boolean repair(VolumeAccess ctx,BlockState material,boolean fromStock) {
+        if (busy || pending() || material==null || !TissueRepair.authorized(ctx)) return false;
+        busy=true;
         try {
-            installed = TissueRepair.installStock(this,ctx,material);
+            var before=save();
+            var installed=TissueRepair.installStock(this,ctx,material);
             if (installed==null) return false;
-            var target = installed.local();
-            GrowthChunk.confirm(ctx.grid(),ctx.address(target),installed.state());
-            tissue.assimilate(ctx.rig(),target,installed.state());
-            grown.add(target);
-            ctx.rig().setDirty();
-            checkpoint.persist(ctx,this);
-            LogUtils.getLogger().info("FLEX_RING_REPAIR rig={} target={} block={}",
-                    ctx.rig().id(),target.toShortString(),installed.state().getBlock());
+            var target=installed.local();
+            try {
+                GrowthChunk.confirm(ctx.grid(),ctx.address(target),installed.state());
+                require(TissueRepair.authorized(ctx),"修补授权已变更");
+                if (fromStock) {
+                    stock.take(material);
+                    if (stage==Stage.STORED && stock.size()==0) stockSpent=true;
+                }
+                tissue.assimilate(ctx.rig(),target,installed.state());
+                grown.add(target);
+                ctx.rig().setDirty();
+                checkpoint.persist(ctx,this);
+            } catch (RuntimeException failure) {
+                try {
+                    rollbackRepair(ctx,installed,before);
+                } catch (RuntimeException unconfirmed) {
+                    failure.addSuppressed(unconfirmed);
+                }
+                throw failure;
+            }
+            LogUtils.getLogger().info("{} rig={} target={} block={} stock={}",
+                    fromStock?"FLEX_STOCK_REPAIR":"FLEX_RING_REPAIR",ctx.rig().id(),
+                    target.toShortString(),installed.state().getBlock(),stock.size());
             return true;
-        } catch (RuntimeException failure) {
-            if (installed!=null) rollbackCargo(ctx,installed,before);
-            throw failure;
         } finally {
-            busy = false;
+            busy=false;
         }
     }
 
-    private void rollbackCargo(VolumeAccess ctx,TissueRepair installed,CompoundTag before) {
-        var at = ctx.address(installed.local());
-        var grid = ctx.grid();
-        if (grid.getBlockState(at)==installed.state() && grid.getBlockEntity(at)==null) {
-            grid.restoringBlockSnapshots = true;
+    private void rollbackRepair(VolumeAccess ctx,TissueRepair installed,CompoundTag before) {
+        var at=ctx.address(installed.local());
+        var grid=ctx.grid();
+        require(grid.isPositionEntityTicking(at) && !grid.restoringBlockSnapshots
+                && !grid.captureBlockSnapshots && grid.getBlockEntity(at)==null,"修复目标不再可回滚");
+        if (grid.getBlockState(at)==installed.state()) {
+            grid.restoringBlockSnapshots=true;
             try {
-                require(grid.setBlock(at,Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL)
-                        && grid.isEmptyBlock(at),"修复回滚不明确");
+                require(grid.setBlock(at,Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL|Block.UPDATE_SUPPRESS_DROPS),
+                        "修复回滚不明确");
             } finally {
-                grid.restoringBlockSnapshots = false;
+                grid.restoringBlockSnapshots=false;
             }
         }
+        require(grid.getBlockState(at).is(Blocks.AIR),"第三方替换了修复目标，保留现场");
         read(before,ctx.rig());
-        require(grid.isEmptyBlock(at) && tissue.damaged(installed.local())
-                && !tissue.assimilated(installed.local()),"修复回滚后仍双持有");
-    }
-
-    /** Spend one leftover warehouse block on a registered wound after a verified write. */
-    boolean healFromStock(VolumeAccess ctx) {
-        if (busy || pending() || !ctx.live()) return false;
-        var material = stock.peekNatural();
-        if (material==null) return false;
-        busy = true;
-        try {
-            var installed = TissueRepair.installStock(this,ctx,material);
-            if (installed==null) return false;
-            stock.take(material);
-            if (stage==Stage.STORED && stock.size()==0) stockSpent = true;
-            var target = installed.local();
-            GrowthChunk.confirm(ctx.grid(),ctx.address(target),installed.state());
-            tissue.assimilate(ctx.rig(),target,installed.state());
-            grown.add(target);
-            ctx.rig().setDirty();
-            checkpoint.persist(ctx,this);
-            LogUtils.getLogger().info("FLEX_STOCK_REPAIR rig={} target={} block={} stock={}",
-                    ctx.rig().id(),target.toShortString(),installed.state().getBlock(),stock.size());
-            return true;
-        } finally {
-            busy = false;
-        }
+        ctx.rig().setDirty();
+        GrowthChunk.confirm(grid,at,Blocks.AIR.defaultBlockState());
+        require(tissue.damaged(installed.local()) && !tissue.assimilated(installed.local()),
+                "修复回滚后仍双持有");
+        checkpoint.persist(ctx,this);
     }
 
     /** Only the actual arrival from this operator's live beam can pay for a repair. */
@@ -284,7 +285,7 @@ final class GrowthLedger {
                 local = site.target();
                 // Store still checks chunks, sight, pistons and attachment. Only the intact
                 // 3×3 panel and its reservations are skipped, because nothing is placed there.
-                String reason = site.conflict(ctx,reserved,grown,!store);
+                String reason = site.conflict(ctx,reserved,grown,store?tissue:null);
                 if (reason != null) throw new IllegalStateException("最近的外表面 " + local.toShortString() + " · " + reason);
             } else local = next(ctx);
             require(ctx.permits(local,VolumeActionEvent.Operation.ABSORB), "目标禁止吸附");
@@ -340,7 +341,7 @@ final class GrowthLedger {
     private boolean storeLanding(VolumeAccess ctx, BlockPos local) {
         if (!GrowthRules.slot(ctx.rig(),local) || reserved.contains(local) || grown.contains(local)) return false;
         var site = CoatSite.at(ctx.rig(),local);
-        if (site != null) return site.conflict(ctx,reserved,grown,false) == null;
+        if (site != null) return site.conflict(ctx,reserved,grown,tissue) == null;
         var at = ctx.address(local);
         return ctx.grid().isPositionEntityTicking(at) && ctx.grid().isEmptyBlock(at)
                 && ctx.grid().getBlockEntity(at)==null && GrowthRules.clear(ctx,local);

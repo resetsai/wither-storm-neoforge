@@ -142,7 +142,7 @@ public final class BodyWoundWatch {
                          int baseState, int baseGroup) {
         var actual = chunk.getBlockState(pos);
         if (actual.hasBlockEntity() || chunk.getBlockEntities().containsKey(pos)) return Cell.UNKNOWN;
-        if (actual.isAir()) return Cell.AIR;
+        if (actual.is(net.minecraft.world.level.block.Blocks.AIR)) return Cell.AIR;
         if (baseState > 0 && baseState < palette.length && actual == palette[baseState])
             return new Cell(baseState, baseGroup);
         return Cell.UNKNOWN;
