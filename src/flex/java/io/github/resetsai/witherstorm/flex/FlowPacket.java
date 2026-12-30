@@ -106,7 +106,7 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             var center = b.readVec3();
             double radius = b.readDouble();
             int n = b.readVarInt(), m = b.readVarInt();
-            if (n<0 || n>LIMIT || m<0 || m>LIMIT || b.readableBytes()<22*n+16*m)
+            if (n<0 || n>LIMIT || m<0 || m>LIMIT || b.readableBytes()<21*n+16*m)
                 throw new DecoderException("Invalid flow count");
             var added = new ArrayList<FlowPath.Unit>(n);
             var removed = new ArrayList<UUID>(m);

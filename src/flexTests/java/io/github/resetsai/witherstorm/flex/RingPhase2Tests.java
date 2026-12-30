@@ -17,6 +17,12 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class RingPhase2Tests {
     private abstract static class Test extends RingLifecycleTests.Fixture {
         Test(GameTestHelper helper,int i) { super(helper,i); }
+
+        /** GameTest air has no floor under the fixture column. Give the fall a real landing pad. */
+        void pad(BlockPos center) {
+            for (var pos : BlockPos.betweenClosed(center.offset(-3,-3,-3),center.offset(3,-3,3)))
+                world.setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());
+        }
     }
 
     @GameTest(template="joint",timeoutTicks=500)
@@ -117,8 +123,7 @@ public final class RingPhase2Tests {
                     owner=reopen();
                     h.assertTrue(owner.receive(world,row,point,50),"Missing credit");
                     owner.tick(world,point,50);
-                    var pad=source.east(4).below();
-                    world.setBlockAndUpdate(pad,Blocks.STONE.defaultBlockState());
+                    pad(source);
                     world.setBlockAndUpdate(source.east(2),Blocks.GRANITE.defaultBlockState());
                     h.assertTrue(owner.strike(world,id,new Vec3(0,-.2,0)),"Strike failed");
                     return false;
@@ -158,7 +163,7 @@ public final class RingPhase2Tests {
                     owner=reopen();
                     h.assertTrue(owner.receiveDebris(world,id,source,debrisCargo(),point,50),"Missing debris");
                     owner.tick(world,point,50);
-                    world.setBlockAndUpdate(source.east(4).below(),Blocks.STONE.defaultBlockState());
+                    pad(source);
                     h.assertTrue(owner.strike(world,id,new Vec3(0,-.2,0)),"Strike failed");
                     return false;
                 }
@@ -192,6 +197,7 @@ public final class RingPhase2Tests {
                     var land=BlockPos.containing(owner.fallingAt(id)==null
                             ? FlowPath.position(owner.units().getFirst(),point,50,owner.time())
                             : owner.fallingAt(id));
+                    pad(land);
                     world.setBlockAndUpdate(land.below(),Blocks.TORCH.defaultBlockState());
                     h.assertTrue(owner.strike(world,id,new Vec3(0,-.4,0)),"Strike failed");
                     return false;
@@ -218,6 +224,7 @@ public final class RingPhase2Tests {
                     owner=reopen();
                     h.assertTrue(owner.receive(world,row,point,50),"Missing credit");
                     owner.tick(world,point,50);
+                    pad(source);
                     h.assertTrue(owner.strike(world,row.id(),new Vec3(0,-.2,0)),"Strike failed");
                     return false;
                 }
@@ -246,6 +253,7 @@ public final class RingPhase2Tests {
                     owner=reopen();
                     h.assertTrue(owner.receive(world,row,point,50),"Missing credit");
                     owner.tick(world,point,50);
+                    pad(source);
                     h.assertTrue(owner.strike(world,row.id(),new Vec3(0,-.2,0)),"Strike failed");
                     return false;
                 }

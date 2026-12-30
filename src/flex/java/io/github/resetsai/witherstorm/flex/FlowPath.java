@@ -86,7 +86,8 @@ final class FlowPath {
         // Duration follows the actual disk point. The UUID bearing can sit on the far rim,
         // so the old radial lane gap underestimates the chord and the step exceeds 1.
         if (unit.origin==null) return (int)Math.ceil(240+RingDisk.extentXZ(radius)*3);
-        var dest=RingDisk.position(unit,center,radius,unit.born());
+        // Launch origin fixes the chord. A later center shift must not change the entry tick.
+        var dest=RingDisk.position(unit,unit.origin,radius,unit.born());
         // 5 blocks of travel budget per block of chord keeps the step under 1 while the
         // tilted disk is still precessing at full scale.
         return unit.separation()+48+(int)Math.ceil(5*unit.source.distanceTo(dest));
