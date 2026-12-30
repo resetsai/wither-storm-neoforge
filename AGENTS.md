@@ -60,5 +60,5 @@ git status --short
 ```
 
 - 全部退出 0，差异检查无输出，绑定打印 `SVOL_BIND_OK` 且末尾为 `13 3`，单测 `OK`，构建 `BUILD SUCCESSFUL`，两个 GameTest 各自出现 `All N required tests passed`。核对用例未被筛掉，记录各自 N。专项、历史日志与全量分开。
-- 再核对 [CI 的完整脚本参数](.github/workflows/build.yml)，按改动跑对应场景及反例。检查已有记录只能证明旧记录可解析。涉及画面需留同机位实机对照，涉及状态需验拒绝、重开和守恒。
+- 再核对 [CI 执行器](tools/ci_run.py)、[声明式配置](tools/ci_config.json)与 [CI 工作流](.github/workflows/build.yml)的完整脚本参数，按改动跑对应场景及反例。检查已有记录只能证明旧记录可解析。涉及画面需留同机位实机对照，涉及状态需验拒绝、重开和守恒。
 - 交接写明任务号、提交、场次、未通过项、回退和下一步。可玩范围变更更新 README，达到整项验收才勾路线图。改变产品约束另写编号 ADR。`[待新会话核实]` 不作通过依据。
