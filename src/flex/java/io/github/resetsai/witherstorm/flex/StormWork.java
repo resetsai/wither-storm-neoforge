@@ -128,8 +128,9 @@ final class StormWork {
             RingWave.sweep(null,supply.time());
             return;
         }
-        RingWave.sweep(nearestRingTip(true),supply.time());
-        if (RingWave.snapshot().arm()==null) RingWave.sweep(nearestRingTip(false),supply.time());
+        var tip=nearestRingTip(true);
+        if (tip==null) tip=nearestRingTip(false);
+        RingWave.sweep(tip,supply.time());
     }
 
     /** Outer arms 2–3 win when they enter the wake radius. Distance is to orbiting blocks, never to the disk center. */

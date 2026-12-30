@@ -84,7 +84,9 @@ final class RingTune {
 
     static boolean waveAmp(double value) {
         if (!Double.isFinite(value) || value<WAVE_AMP_MIN || value>WAVE_AMP_MAX) return false;
+        double old=waveAmp;
         waveAmp=value;
+        if (!fullScaleSafe()) { waveAmp=old; return false; }
         return true;
     }
 
@@ -118,10 +120,23 @@ final class RingTune {
         return true;
     }
 
-    /** Peak R=4096 step, plus one wake-ramp tick, must stay strictly below 1. */
+    /** Peak R=4096 step, plus one wake-ramp tick and one seismic tick, must stay strictly below 1. */
     static boolean fullScaleSafe() {
         double wakeStep=wakeAmp*Math.sqrt(1+0.35*0.35)/RingWave.WAKE_RAMP;
-        return fullScalePeak()+wakeStep<1;
+        return fullScalePeak()+wakeStep+seismicStep()<1;
+    }
+
+    /** Worst-case single-tick seismic displacement change at facing 1 and layer 0. */
+    static double seismicStep() {
+        double prev=0, best=0;
+        for (int age=0;age<=RingWave.LIFE;age++) {
+            double u=age/(double)RingWave.LIFE;
+            double env=Math.sin(Math.PI*u)*Math.exp(-1.6*u);
+            double mag=waveAmp*env*Math.sqrt(1+0.28*0.28);
+            best=Math.max(best,Math.abs(mag-prev));
+            prev=mag;
+        }
+        return best;
     }
 
     static double fullScalePeak() {

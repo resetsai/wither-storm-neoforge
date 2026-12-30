@@ -316,7 +316,9 @@ public final class RingPhase3Tests {
         h.assertTrue(!RingTune.precess(2000) && RingTune.precess()==12_000,"precess 2000 was accepted");
         h.assertTrue(!RingTune.radial(4,1.8) && RingTune.radial(4)==1.36,"radial 1.8 was accepted");
         h.assertTrue(!RingTune.wakeAmp(0.35) && RingTune.wakeAmp(RingTune.WAKE_AMP_MAX),"Unsafe wake amplitude was accepted");
-        h.assertTrue(RingTune.fullScaleSafe(),"Accepted max wake broke the R=4096 step");
+        h.assertTrue(!RingTune.tilt(Math.toRadians(18.5)) && Math.abs(RingTune.tilt()-Math.toRadians(15))<1e-12,
+                "tilt 18.5 with seismic and wake broke the R=4096 step");
+        h.assertTrue(RingTune.waveAmp(RingTune.waveAmp()) && RingTune.fullScaleSafe(),"Accepted max wake broke the R=4096 step");
         var center=new Vec3(72,1650,120);
         double scale=4096;
         double peak=0;

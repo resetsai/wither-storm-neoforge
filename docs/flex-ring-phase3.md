@@ -8,7 +8,7 @@
 
 `look==0` 且没有活动脉冲时，`FlowPacket` 字节与第二期旧包一致。地震波在 `LIFE + 4 × LAYER_DELAY` 之后清回空闲。臂尖只按它到绕行块 `RingDisk.position` 的距离是否小于 `RingWave.reach` 来判定；先看外臂 2–3，不按到盘心的距离挑选。进入拨浪半径后才把臂尖写入脉冲，离开后立刻清掉。活动脉冲只在包尾追加短标记。位移由刻和脉冲本地计算，不逐块发送向量。拨浪在 4 刻内升起，`wakeAmp` 上限收到 0.20。
 
-`RingTune` 集中保存 `N_max`、各层半径与配额、颜色冷却、碎块化节奏、远距微粒阈值、倾角、进动和波幅。配额权重会改 `RingDisk` 在同来源两层之间的分配，残骸仍偏内层、吸引块仍偏外层。远距微粒阈值会改 `FlowBroadcast` 的明细推送距离。`tilt`、`precess`、`radial` 和 `wakeAmp` 写入还要核对 `R=4096` 的步长，加上拨浪升起后仍须严格小于 1。越界或超步长的写入拒绝。默认值仍是第二期环盘，留给实机录像后再改。
+`RingTune` 集中保存 `N_max`、各层半径与配额、颜色冷却、碎块化节奏、远距微粒阈值、倾角、进动和波幅。配额权重会改 `RingDisk` 在同来源两层之间的分配，残骸仍偏内层、吸引块仍偏外层。远距微粒阈值会改 `FlowBroadcast` 的明细推送距离。`tilt`、`precess`、`radial`、`wakeAmp` 和 `waveAmp` 写入还要核对 `R=4096` 的步长，加上拨浪升起和单刻地震波变化后仍须严格小于 1。越界或超步长的写入拒绝。默认值仍是第二期环盘，留给实机录像后再改。外臂不在拨浪半径内时，才改用其他已进入半径的臂尖；同一次扫过只写一次脉冲，避免把 `wakeBorn` 清掉。
 
 ## 夹具与未验证项
 
@@ -24,3 +24,6 @@
 - 再审查指出：`sweepRing` 按到盘心的距离挑选内腔触手，外臂扫过环带时挂不上拨浪；`tilt(28°)`、`precess(2000)` 和 `radial(4, 1.8)` 仍被接受，但 `R=4096` 步长分别约为 1.43、4.62 和 1.02。`ringSweepRequiresNearbyBlock` 改为直接扫远处臂尖。`ringWakeAmpKeepsFullScaleStep` 改为在 `R=4096` 上核对拒绝和步长。
 - CI `52653975584` 与 `52653981917` 在 `f7405be` 上均得到 `All 468 required tests passed`，没有测试失败。
 - 本次修正后本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 468 required tests passed`。`FLEX_RING3 wakeAmpStep=0.7881008731660865 scale=4096`。全量仍以当次 CI 为准。
+- CI `52655551980` 与 `52655558595` 在 `1e7d78b` 上均得到 `All 468 required tests passed`。
+- 终审指出：外臂未入半径时先 `sweep(null)` 会清掉 `wakeBorn`，备用臂尖的拨浪升不过 1/4；`fullScaleSafe()` 没计入地震波单刻步长，`waveAmp` 写入也没走这项检查。`tilt(18.5°)` 加上默认波幅和拨浪后，`R=4096` 步长会超过 1。
+- 本次修正后本地 `./gradlew -Pflex -PsableLab runGameTestServer` 得到 `All 468 required tests passed`。全量仍以当次 CI 为准。
