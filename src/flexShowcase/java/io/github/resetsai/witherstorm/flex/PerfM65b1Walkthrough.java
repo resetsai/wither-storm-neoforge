@@ -73,7 +73,26 @@ public final class PerfM65b1Walkthrough {
         if (watch == null || id == null) return;
         ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
         if (player == null) return;
-        if ("HOLE".equals(watch)) {
+        if ("HOVER".equals(watch)) {
+            if (!player.getAbilities().flying) {
+                player.getAbilities().mayfly = true;
+                player.getAbilities().flying = true;
+                player.onUpdateAbilities();
+            }
+            var world = player.serverLevel();
+            var stage = world.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
+            if (stage != null) {
+                var data = stage.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess());
+                var work = StormStage.currentWork(world, data.getUUID("Id"), data.getLong("Epoch"));
+                if (work != null && data.getInt("Divisor") == 1) {
+                    BlockPos origin = BlockPos.of(data.getLong("Origin"));
+                    var frame = work.frame();
+                    Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
+                    var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
+                    player.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
+                }
+            }
+        } else if ("HOLE".equals(watch)) {
             double drop = preHoleY - player.getY();
             if (drop > maxDropY) maxDropY = drop;
         } else if ("LADDER".equals(watch)) {
@@ -167,6 +186,7 @@ public final class PerfM65b1Walkthrough {
         p.onUpdateAbilities();
         p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
         src.getServer().getCommands().performPrefixedCommand(src, "flex storm window touch");
+        activeWatch = "HOVER";
         LogUtils.getLogger().info("M65B1_APPROACH t={} anchor={} pos={}",
                 src.getLevel().getGameTime(), ARM_ANCHOR.toShortString(), p.position());
         return 1;
@@ -175,6 +195,7 @@ public final class PerfM65b1Walkthrough {
     private static int landTentacle(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
+        activeWatch = null;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         if (s == null || !s.includes(ARM_ANCHOR) || s.state(ARM_ANCHOR) <= 0) {
             throw new IllegalStateException("触手根目标窗口尚未就绪: sample=" + s);
