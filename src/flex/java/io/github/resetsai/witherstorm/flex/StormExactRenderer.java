@@ -288,8 +288,9 @@ final class StormExactRenderer implements AutoCloseable {
             int xy=in[k],z=in[k+1],slots=in[k+2],axis=(z>>>25)&3,side=(z>>>27)&1;
             int x0=(xy&8191)-4096,y0=(xy>>13&8191)-4096,z0=(z&8191)-4096;
             int u=(axis+2-side)%3,w=(z>>13&63)+1,h=(z>>19&63)+1,s=xy>>>26;
+            float pad=(w>1 || h>1)?0.0078125f:0f;
             for (int j=0;j<4;j++) {
-                int a=(j==1 || j==2)?w:0,b=j>=2?h:0;
+                float a=(j==1 || j==2)?w+pad:-pad,b=j>=2?h+pad:-pad;
                 point.set(x0+(axis==0?side:u==0?a:b),y0+(axis==1?side:u==1?a:b),z0+(axis==2?side:u==2?a:b));
                 int i=(slots>>>(8+j*6))&63,ao=(slots>>(2*j))&3;
                 float mix=Float.intBitsToFloat(in[k+3+j]);

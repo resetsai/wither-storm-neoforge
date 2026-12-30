@@ -54,10 +54,12 @@ void main() {
         state=xy>>26;
         pane=state==14u||state==15u;
         discardShadow=mode==2 && pane;
+        // Exact 1/128-block tangent pad on greedy-merged faces seals FP32 T-junction cracks.
+        float pad=(W>1 || H>1)?0.0078125:0.;
         for (int j=0;j<4;j++) {
             vec3 pt=origin;
-            pt[u]+=float(j==1||j==2?W:0);
-            pt[v]+=float(j>=2?H:0);
+            pt[u]+=j==1||j==2?float(W)+pad:-pad;
+            pt[v]+=j>=2?float(H)+pad:-pad;
             p[j]=pt;
         }
         if (fastRigid) {
@@ -183,8 +185,13 @@ void main() {
             if (owner>=2) pt=cull!=0 ? q[j] : skin(k,uintBitsToFloat(weight),pt);
             if (mode==1) {
                 pt=(model*vec4(pt,1.)).xyz;
-                if (-pt.z>depthParams.x && depthParams.x>0.)
-                    pt*=depthParams.y/(-depthParams.z*pt.z-(depthParams.x*depthParams.z-depthParams.y));
+                float w=-pt.z;
+                if (w>depthParams.x && depthParams.x>0.) {
+                    float t=log2(w/depthParams.x)*0.2;
+                    float s=t<=1. ? 0.95*t : 0.95+0.05*(1.-1./(1.+(t-1.)));
+                    float r=(depthParams.z-depthParams.y/depthParams.x)*(1.-s);
+                    pt*=depthParams.y/(w*(depthParams.z-r));
+                }
             } else if (discardShadow) pt=vec3(0);
             uint color=colors[state*24u+uint(axis*2+signBit)*4u+ao];
             if (hot<0 && pane) {

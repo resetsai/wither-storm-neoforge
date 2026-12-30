@@ -177,7 +177,7 @@ final class StormUnpack implements AutoCloseable {
         if (culling) glBindBuffer(GL_DRAW_INDIRECT_BUFFER,indirect);
         glUniformMatrix4fv(model,false,view.get(matBuf));
         float a=1+proj.m22(),b=proj.m32();
-        float depth=a<0 && b<0 && proj.m23()==-1 && proj.m33()==0?.65f*b/a:0f;
+        float depth=a<0 && b<0 && proj.m23()==-1 && proj.m33()==0?.50f*b/a:0f;
         glUniform3f(split,depth,b,a);
     }
 

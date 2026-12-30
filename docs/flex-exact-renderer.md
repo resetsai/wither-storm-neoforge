@@ -234,4 +234,31 @@ line 35, column 35: error: invalid local parameter number (Limit exceeded: 969 >
 - **原生 `pass=0` 回归**：`exactVerify=true` **21/21 组（`owner=0..20`）全部 `peak=0.0`**，停机 `STORM_EXACT_CLOSED sourceBytes=0`。
 - **离线门禁**：`-Pflex verifySableRelease build` 通过；`tools/verify_flex.py --jar` 通过（`0.4.0-alpha.1`，254 生产类）；`tools/check_storm_stream.py` 通过（SHA-256 `8f8225c6...`）；发行包泄漏检查 `LEAK_COUNT=0`。
 
-边界说明：本轮未涵盖其他光影包（如 Complementary / BSL）、高分辨率（1440p/4K）与同机位频繁热切换压测；在 MakeUp 9.6b 下为保证第三方 TAA 抖动下零漏面，`pass=1` 关闭了亚像素剔除，远景全量光栅化约 714 万正面（仍达 110–115 FPS，若后续更重光影包出现瓶颈再评估保守膨胀亚像素或分包白名单）；默认画质仍保持 `STANDARD`。
+### MakeUp 9.6b 开包性能落差根因分析（仅记录、不做包专属适配）
+
+`bind` 阶段从 `Iris 关包 310.56 FPS (3.207 ms)` 跌至 **`MakeUp 9.6b 开包 112.35 FPS (8.827 ms)`**，总落差 **`+5.620 ms`**：
+
+1. **光影包自身基础开销（空场差值）**：`empty` 由 `0.305 ms` 升至 `0.757 ms`（**`+0.452 ms`**），来自天空、云层、G-Buffer 与 TAA/后处理。
+2. **安全禁用亚像素剔除后的几何与带宽放大**：为防止第三方 TAA 抖动丢弃 `owner=2..20` 亚像素面，`pass=1` 强制 `subpixel=false`，存活面由 `100,607`（作废对照 run，净增 `4.098 ms`）飙升至 **`7,139,882` 矩形（`14.28M` 三角形）**，仅这一项在 MakeUp 管线内就增加 **`+4.729 ms`**。按未共享索引顶点流估算为 `28.56M × 16 B ≈ 456.95 MB/帧`（`subpixel=true` 时仅约 `6.44–7.30 MB/帧`），叠加 `~0.066` px 小三角形造成的 2×2 quad 辅助线程浪费与 MRT G-Buffer 写入放大。
+3. **CPU 提交差异**：稳态 `cpuUs` 由 `0.81 ms`（Iris 关包）升至 `2.58 ms`（MakeUp 开包，**`+1.77 ms`**），来自 Iris 光影管线切换与 `pass=1` 蒙皮路径开销。
+
+**工程立场（遵循三原则）**：明确**不做任何针对 MakeUp 或其他第三方光影包的专属适配**——不探测私有 TAA 抖动 uniform、不维护光影包白名单、不注入或篡改用户光影包源码。`pass=1` 统一走保守无漏面的标准 `POSITION_COLOR` + `subpixel=false` 路径（RTX 4070 仍稳在 `110–115 FPS`），将精确根因与成本账留档备查。
+
+## 远景亮紫色条纹 Z-fighting 与贪心合面 T-junction 漏光预防修复
+
+针对实机截图中远景（`z=7800`）躯干暗柱上出现的**亮紫色条纹闪烁**（与内腔亮紫方块同深度 Z-fighting）及近中距观察对 T-junction 针孔的担忧，按三原则实施两项零帧率开销、零显存增量的通用修复：
+
+1. **远景平滑单调对数深度压缩（消除亮紫条纹 Z-fighting）**
+   - **根因**：旧版在 `w > 0.65 * far`（`view=12` 时 `499.2` 格）后使用 `1 - gap/w` 压缩（`gap ≈ 0.0350`），`w = 3300` 时 1 个 D24 刻度 ≈ **`37.1` 格**，`w = 7800` 时 ≈ **`207.2` 格**——约 600 格厚的躯干在深度缓冲中仅占 **`2.9` 个整数刻度**，导致内腔 `magenta_concrete` / `magenta_stained_glass` 等亮紫方块直接穿出外壳，在 TAA 抖动下形成闪烁条纹。
+   - **修复**：在 [StormDepth.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormDepth.java)、[StormUnpack.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormUnpack.java)、[storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl)、[storm_body.vsh](../src/flex/resources/assets/witherstorm/shaders/core/storm_body.vsh)、[storm_light.vsh](../src/flex/resources/assets/witherstorm/shaders/core/storm_light.vsh) 与 [StormBodyCompat.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormBodyCompat.java) 统一改为 **`split = 0.50 * far`**（始终大于所有视距下的 `sqrt(2) * renderDistance`，不影响近景地形遮挡）的 C0 连续严格单调对数曲线：`t = log2(w / split) * 0.2`，`s = t <= 1 ? 0.95 * t : 0.95 + 0.05 * (1 - 1 / (1 + (t - 1)))`，`r = (a - b / split) * (1 - s)`；`pass=1` 使用 `StormDepth.farGap()` 直接返回 `r` 避免 FP32 下 `1 - (1 - r)` 精度抵消。`w = 7800` 精度由 **`207.2` 提升至 `26.1` 格/D24 刻度（8.0×）**，600 格躯干增至 **`23.0` 个刻度**；`w = 3300` 由 `37.1` 提升至 **`14.6` 格/刻度**。
+   - **实测对比**（MakeUp 9.6b `z=7800`，4× 放大裁剪 `MuDiag-cull-fix-zoom.png` vs `MuDiag-depth-fix-zoom.png`）：旧图在暗柱中央清晰可见的亮紫 Z-fighting 条纹与散点（上躯干 **7 个**亮紫像素，`RGB ~ (182, 49, 142)`）在新图中**降至 0 个**，且三颗头与十三条触手完整无缺。（仅余 1 个 `(702, 353)` 为外层暖棕方块 `(169, 108, 113)`。）
+2. **刚性贪心合面 `1/128` 格切向保守外扩（预防 T-junction 漏光）**
+   - 在 [storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl) 与 [StormExactRenderer.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormExactRenderer.java) `expand()` 对 `W > 1 || H > 1` 的贪心合面沿切向 `u/v` 外扩精确二进制浮点 `0.0078125`（`1/128` 格 = `0.125` 像素，不改动 `StormExactData.Batch.words`，不影响动态 `1×1` 面、碰撞或阴影）。
+   - **诚实复核说明**：用严格 4 邻域检测复核原生 `PxWide.png` / `PxTurn.png` 时，确认此前脚本粗筛的 `63` / `9` 个亮蓝点均为**剪影拐角与头牙**（`strict 4-neighbor torso-interior sky/white pinholes = 0`，上躯干亮白点 `0`）；该极小外扩作为零成本预防措施保留，确保任意角度下贪心合面边沿不发生 FP32 T-junction 裂纹。
+3. **回归核验与发行门禁**
+   - **原生 `pass=0` `exactVerify=true`**：**21/21 组（`owner=0..20`）全部 `peak=0.0`**（证明 `1/128` 格外扩 GPU/CPU 逐比特一致），停机 `STORM_EXACT_CLOSED sourceBytes=0`。
+   - **MakeUp 9.6b `pass=1` `exactVerify=true`**：首跑捕获 `StormDepth.project()` 中 `1f - (1f - r)` 的 FP32 精度抵消（误差 `0.1338`），改为 `farGap()` 直接返回 `r` 后复跑 **21/21 组全部通过，最大位置分量差 `1.8310547E-4`**（收紧 730×），停机 `STORM_EXACT_CLOSED sourceBytes=0`。
+   - 同步更新 [StormStockSkinAudit.java](../tools/StormStockSkinAudit.java) 与 [StormLightBench.java](../tools/benchmarks/StormLightBench.java) 的深度单调性与精度断言。
+   - **离线门禁**：`-Pflex verifySableRelease build` 通过；`tools/verify_flex.py --jar` 通过（`0.4.0-alpha.1`，254 生产类）；`tools/check_storm_stream.py` 通过（SHA-256 `8f8225c6...`）；发行包泄漏检查 `LEAK_COUNT=0`。
+
+边界说明：本轮未涵盖其他光影包（如 Complementary / BSL）、高分辨率（1440p/4K）与同机位频繁热切换压测；明确不对第三方光影包做私有接口适配；默认画质仍保持 `STANDARD`。

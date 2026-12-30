@@ -55,11 +55,9 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         Matrix4f sharedProjection(Matrix4f model,Matrix4f projection) {
             float a=1+projection.m22(),b=projection.m32();
             if (!(a<0 && b<0 && projection.m23()==-1 && projection.m33()==0)) return null;
-            float split=.65f*b/a;
+            float split=.50f*b/a;
             float x=-model.m02(),y=-model.m12(),z=-model.m22();
             float far=(x>0?maxX:minX)*x+(y>0?maxY:minY)*y+(z>0?maxZ:minZ)*z-model.m32();
-            float near=(x>0?minX:maxX)*x+(y>0?minY:maxY)*y+(z>0?minZ:maxZ)*z-model.m32();
-            if (near>split+.01f) return new Matrix4f(projection).m22(-1).m32(b-split*a);
             return far<split-.01f?projection:null;
         }
 
@@ -104,13 +102,10 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
             }
             float a=1+projection.m22(),b=projection.m32();
             if (a<0 && b<0 && projection.m23()==-1 && projection.m33()==0) {
-                float split=.65f*b/a;
+                float split=.50f*b/a;
                 float x=-model.m02(),y=-model.m12(),z=-model.m22();
                 float far=(x>0?x1:x0)*x+(y>0?y1:y0)*y+(z>0?z1:z0)*z-model.m32();
-                float near=(x>0?x0:x1)*x+(y>0?y0:y1)*y+(z>0?z0:z1)*z-model.m32();
-                if (near>split+.01f)
-                    projection=new Matrix4f(projection).m22(-1).m32(b-split*a);
-                else if (far>split-.01f) return false;
+                if (far>=split-.01f) return false;
             }
             if (baked==null) {
                 var out=new BufferBuilder(scratch,VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);

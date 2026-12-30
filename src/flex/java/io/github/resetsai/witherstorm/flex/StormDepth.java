@@ -39,16 +39,30 @@ final class StormDepth {
         target.set(p).m22((1+p.m22())*band-1).m32(p.m32()*band);
     }
 
+    // Shared C0-continuous monotonic log mapping beyond 50% of the far plane
+    // (always > sqrt(2)*renderDistance), preserving far D24 depth resolution.
+    // Return r = 1 - ndcZ directly so FP32 callers avoid 1 - (1 - r) cancellation.
+    static float farGap(float a,float b,float split,float w) {
+        float rem=a-b/split;
+        float t=(float)(Math.log(w/split)*(0.2/Math.log(2.0)));
+        float s=t<=1f ? 0.95f*t : 0.95f+0.05f*(1f-1f/(1f+(t-1f)));
+        return rem*(1f-s);
+    }
+
+    static float farNdc(float a,float b,float split,float w) {
+        return 1f-farGap(a,b,split,w);
+    }
+
     // Positive scaling along the camera ray preserves screen x/w and y/w.
-    // After ordinary perspective division, z/w becomes 1 - gap/w, just as
-    // in the distant branch in storm_body.vsh and storm_light.vsh.
+    // After ordinary perspective division, z/w matches the distant branch in
+    // storm_body.vsh, storm_light.vsh, and storm_unpack.glsl.
     static Vector3f project(Matrix4fc proj,Vector3f v) {
         float a=1+proj.m22(),b=proj.m32();
         if (a>=0 || b>=0 || proj.m23()!=-1 || proj.m33()!=0) return v;
-        float split=.65f*b/a,w=-v.z;
+        float split=.50f*b/a,w=-v.z;
         if (w>split && split>0) {
-            float gap=split*a-b;
-            v.mul(b/(a*w-gap));
+            float r=farGap(a,b,split,w);
+            v.mul(b/(w*(a-r)));
         }
         return v;
     }
