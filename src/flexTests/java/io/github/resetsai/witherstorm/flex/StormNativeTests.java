@@ -1198,4 +1198,118 @@ public final class StormNativeTests {
         h.assertTrue(rejectedBoundary,"Top-boundary overhang was not rejected");
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void multiPlayerScatteredWindowsAndColdZoneGate(GameTestHelper h) {
+        var world=h.getLevel();
+        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("GT only");
+        var rig=StormAssets.load().join();
+        var volume=rig.design().volume();
+        var palette=StormGenerator.states(volume);
+        var stage=new StormPacket(UUID.randomUUID(),world.getGameTime(),BlockPos.ZERO,1,
+                StormPacket.Mode.BIND,0,StormScore.idle(),StormScore.idle());
+        var jaw=new StormSupport.Source(world,world,stage,rig.rest(),null);
+        var work=new StormWorkset(jaw);
+
+        // 1. Zero-actor baseline opens no nearby patch.
+        work.update(stage,rig.rest());
+        h.assertTrue(work.nearby.isEmpty(),"Zero-actor baseline opened unexpected window");
+
+        // 2. Cold/unloaded zone must never force chunk load or answer as air.
+        var far=StormSupport.area(new BlockPos(25_000_000,104,25_000_000));
+        int loadedBefore=world.getChunkSource().getLoadedChunksCount();
+        h.assertTrue(!StormSupport.Source.ready(world,far)
+                && world.getChunkSource().getLoadedChunksCount()==loadedBefore,
+                "Cold-zone query forced chunk load or treated unloaded region as ready");
+
+        // 3. Collect 5 disjoint surface sites (> previous CAP=4) inside legal flat-world height.
+        var sites=new ArrayList<BlockPos>();
+        for (int group:new int[]{2,1}) {
+            if (sites.size()>=5) break;
+            volume.forGroup(group,(x0,y0,z0,x1,y1,z1,state,g)->{
+                if (sites.size()>=5 || state<=0) return;
+                for (int z=z0;z<z1 && sites.size()<5;z++)
+                    for (int x=x0;x<x1 && sites.size()<5;x++)
+                        for (int y=Math.max(64,y0);y<=Math.min(240,y1-1) && sites.size()<5;y++) {
+                            if (volume.stateAt(x,y,z)<=0 || volume.stateAt(x,y+1,z)!=0 || volume.stateAt(x,y+2,z)!=0)
+                                continue;
+                            var candidate=new BlockPos(x,y,z);
+                            var halo=StormPatch.halo(StormSupport.area(candidate));
+                            if (halo.x0()<jaw.halo.x1() && jaw.halo.x0()<halo.x1()
+                                    && halo.y0()<jaw.halo.y1() && jaw.halo.y0()<halo.y1()
+                                    && halo.z0()<jaw.halo.z1() && jaw.halo.z0()<halo.z1()) continue;
+                            boolean farEnough=true;
+                            for (var prev:sites)
+                                if (Math.max(Math.abs(x-prev.getX()),Math.abs(z-prev.getZ()))<32) {
+                                    farEnough=false;
+                                    break;
+                                }
+                            if (!farEnough) continue;
+                            var ray=io.github.resetsai.witherstorm.flex.motion.StormSpatial.ray(
+                                    rig.rest(),
+                                    new org.joml.Vector3d(x+0.5,y+2.1,z+0.5),
+                                    new org.joml.Vector3d(x+0.5,y-6.7,z+0.5));
+                            if (ray.status()==io.github.resetsai.witherstorm.flex.motion.StormSpatial.Status.HIT
+                                    && !ray.hit().inside() && ray.hit().normal().y()>0
+                                    && ray.hit().x()==x && ray.hit().y()==y && ray.hit().z()==z) {
+                                sites.add(candidate);
+                                break;
+                            }
+                        }
+            });
+        }
+        h.assertTrue(sites.size()==5,"Found only "+sites.size()+" disjoint surface sites");
+
+        var edits=new ArrayList<BlockPos>();
+        var actors=new ArrayList<net.minecraft.world.entity.Entity>();
+        try {
+            for (var site:sites) {
+                var halo=StormPatch.halo(StormSupport.area(site));
+                for (int z=halo.z0();z<halo.z1();z++)
+                    for (int x=halo.x0();x<halo.x1();x++)
+                        for (int y=halo.y0();y<halo.y1();y++) {
+                            var p=new BlockPos(x,y,z);
+                            world.isEmptyBlock(p); // Ensure pure-air chunks are loaded too.
+                            var st=palette[volume.stateAt(x,y,z)];
+                            if (!st.isAir()) {
+                                edits.add(p);
+                                world.setBlock(p,st,18);
+                            }
+                        }
+                var actor=EntityType.COW.create(world);
+                actor.setPos(Vec3.atCenterOf(site).add(0,1.3,0));
+                actors.add(actor);
+                work.note(actor);
+                work.update(stage,rig.rest());
+            }
+            h.assertTrue(work.nearby.size()==5,"Expected 5 scattered windows (> old CAP=4), got "+work.nearby.size());
+            for (int i=0;i<5;i++) {
+                var src=work.get(sites.get(i));
+                h.assertTrue(src!=null && src.accepted!=null && work.nearest(actors.get(i).position())==src,
+                        "Scattered window missing or misrouted for site "+i);
+            }
+
+            // 4. Idle TTL eviction releases evicted sources and leaves zero chunk refs.
+            long now=world.getGameTime();
+            var evicted=new StormSupport.Source[3];
+            for (int i=0;i<3;i++) {
+                evicted[i]=work.get(sites.get(i));
+                evicted[i].touched=now-StormWorkset.TTL-1;
+            }
+            for (int i=3;i<5;i++) work.get(sites.get(i)).touched=now;
+            work.update(stage,rig.rest());
+            h.assertTrue(work.nearby.size()==2,"Expected 2 active windows after TTL eviction, got "+work.nearby.size());
+            for (int i=0;i<3;i++) {
+                h.assertTrue(work.get(sites.get(i))==null && evicted[i].accepted==null,
+                        "Evicted source still active at site "+i);
+                for (var c:evicted[i].chunks) h.assertTrue(c==null,"Evicted source leaked chunk reference");
+            }
+            for (int i=3;i<5;i++)
+                h.assertTrue(work.get(sites.get(i))!=null && work.get(sites.get(i)).accepted!=null,
+                        "Fresh source prematurely evicted at site "+i);
+        } finally {
+            for (var p:edits) world.setBlock(p,Blocks.AIR.defaultBlockState(),18);
+        }
+        h.succeed();
+    }
 }

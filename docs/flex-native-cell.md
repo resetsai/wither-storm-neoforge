@@ -69,10 +69,11 @@
 5. **B3（`f3167bb`）**：补齐主世界左键破坏 `StormNativePress.BREAK` / `StormNativeAction.destroy()`（遵守决策 009 `canAttackBlock`、`VolumeActionEvent.BREAK`、`BlockEvent.BreakEvent`，并将 `body_v1` 掉落物迁回主世界），并新增 `nativeBreakRulesAndAuthoredHole` 与 `generalContactMovingArmMobs`（猪、村民、物品在运动第 2 臂上零实体分类随动、跨切片与挖空反例）。
 6. **B4（`cf323c1`）**：新增 `StormNativeMenu` 与作用域受限 Mixin（`NativeMenuBlock`、`NativeMenuEntity`），移除 `BlockEntity` 白名单（仅将 `TrappedChestBlock` 补入黑名单保留原有测试不变量），支持所有非黑名单 `RenderShape.MODEL` 方块实体与跨维自定义菜单（如工作台、酿造台、以及同类模组功能台）。
 7. **B5（`84c6e4b`）**：将 `StormNativeAction.place()` 升级为 **`1..8` 格原子放置与逆序回滚事务**（捕获 `setBlock` + `setPlacedBy` 快照，全格校验越界/空气/碰撞/BE/`StormChart.positive`/事件，任一格拒绝则逆序原子回滚至 `AIR`），解除 `DoorBlock` 与 `DoublePlantBlock` 黑名单，为门、双高植物与多格模组台提供统一底座。
-8. **B6**：放开非黑名单 `EntityBlock`（含 `RenderShape.ENTITYBLOCK_ANIMATED` 与 `BaseEntityBlock` 默认 `RenderShape.INVISIBLE`，如潜影盒、钟、饰纹陶罐、潮涌核心、告示牌、旗帜及同类模组 BER/GeckoLib 方块；非 `EntityBlock` 的 `RenderShape.INVISIBLE` 如结构空位仍拒绝），在 `StormFixtureView` 增加基于局部 8 角点仿射基向量的客户端 `BlockEntityRenderer` 代理（无服务端 NBT、退化或翻转基返回 `null`）；同时解除 `StormFloor.material` 对 `overhang` 的一刀切拒绝，在确认超格碰撞范围不越出窗口且不跨不同运动组的前提下，于 `StormChart` 中对 `overhang` 目标格同步绑定角点权重并参与 `positive` 校验，使讲台（`18/16`）、栅栏与石墙（`24/16`）等超格碰撞箱参与真实物理阻挡。
+8. **B6（`756bd48`）**：放开非黑名单 `EntityBlock`（含 `RenderShape.ENTITYBLOCK_ANIMATED` 与 `BaseEntityBlock` 默认 `RenderShape.INVISIBLE`，如潜影盒、钟、饰纹陶罐、潮涌核心、告示牌、旗帜及同类模组 BER/GeckoLib 方块；非 `EntityBlock` 的 `RenderShape.INVISIBLE` 如结构空位仍拒绝），在 `StormFixtureView` 增加基于局部 8 角点仿射基向量的客户端 `BlockEntityRenderer` 代理（无服务端 NBT、退化或翻转基返回 `null`，纯数学 `affineBasis` 位于服务端安全的 `StormChart`）；同时解除 `StormFloor.material` 对 `overhang` 的一刀切拒绝，在确认超格碰撞范围不越出窗口且不跨不同运动组的前提下，于 `StormChart` 中对 `overhang` 目标格同步绑定角点权重并参与 `positive` 校验，使讲台（`18/16`）、栅栏与石墙（`24/16`）等超格碰撞箱参与真实物理阻挡。
+9. **B7**：将 `StormWorkset.CAP` 从 `4` 扩展至 `16`（保持单刻至多 1 新快照、`TTL=40` 空闲释放与 `COOLDOWN_CAP=256` 不变），补齐 `multiPlayerScatteredWindowsAndColdZoneGate`（验证 0 人基线、冷区未加载不强制载入也不按空气放行、5 处远隔窗口同时驻留、以及空闲 `TTL` 释放零区块引用残留）。
 
 ### 已知边界
 
-- 双箱、床/重生锚、流体/含水态、重力落沙（含铁砧）、陷阱箱与活塞运动块仍按黑名单保守拒绝。
-- 多人分散在全身各部位的 `CAP=4` 扩展、`ENTITYBLOCK_ANIMATED` / 左键破坏 / 多格放置与 `overhang` 的 1∶1 客户端实机连续录像、以及独立专用服双客户端联机仍待单独验收。
+- 双箱（沿用 `StormPatchTests` `paired=deny` 契约）、床/重生锚、流体/含水态、重力落沙（含铁砧）、陷阱箱与活塞运动块仍按黑名单保守拒绝。
 - 动态方块实体客户端代理目前仅实例化无 NBT 的默认状态渲染替身，未同步容器开盖动画或任意模组自定义渲染 NBT。
+- `ENTITYBLOCK_ANIMATED` / 左键破坏 / 多格放置 / `overhang` / `CAP=16` 多人远隔窗口的 1∶1 客户端实机连续录像、以及独立专用服双客户端联机仍待单独验收。

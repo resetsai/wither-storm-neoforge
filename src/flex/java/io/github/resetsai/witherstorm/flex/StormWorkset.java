@@ -22,7 +22,7 @@ import org.joml.Vector3d;
 
 /** Server-thread only. A surface witness is a hint, never a grant of occupancy. */
 final class StormWorkset {
-    static final int CAP=4,TTL=40;
+    static final int CAP=16,TTL=40;
     private static final int MAX_PROBES=4;
     static final int COOLDOWN_CAP=256,MISS_COOLDOWN=20;
     private final StormSupport.Source jaw;
