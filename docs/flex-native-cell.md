@@ -66,9 +66,12 @@
 2. **阶段 B（`0fcee24`）**：移除 `StormJoin.paired`、`StormWorkset.aligned`、`StormFloor.recentFoot`、`StormSupport.nextFromSole`/`confirmedStep` 对 `LIVE` 非空 `parts` 的一刀切限制，改为严格校验重叠区两端 `realState` 与 `group` 一致；补齐 `LIVE` 模式下 `HOPPER -> HOPPER -> CHEST` 与 `LEVER -> REPEATER -> REDSTONE_LAMP` 运货及通断同步验证。
 3. **B1（`003dbe1`）**：由 10 物品白名单改为**安全黑名单 + 变形局部系 `LocalPlacement` + 单格容器/红石实体能力化**（拦截命令/结构/拼图、屏障/光源、传送门/末地门框、刷怪笼、床/重生锚、落沙、双高植物/门、活塞运动块及改组件物品；放开其余默认组件原版与模组 `BlockItem`、单格容器/熔炉/高炉/烟熏炉/发射器/投掷器及无库存 `COMPARATOR`）。
 4. **B2（`3811c17`）**：新增 `StormRig.joinedMask(mask, group)`，解除单运动组一刀切限制，打通触手根 ↔ 躯干、颈部等连续接缝（实测 `(-438, -181, 122)` `group 2 ↔ 0` 在 `t=2468..2472` 连续 `paired`、`material != null` 且 `StormChart.positive`，跨接缝附着物归属共享父组 `0`），**仅**对两条铰链侧颌缝（`10↔11`、`14↔15`）保留拆分保护，杜绝焊接张口。
-5. **B3**：补齐主世界左键破坏 `StormNativePress.BREAK` / `StormNativeAction.destroy()`（遵守决策 009 `canAttackBlock`、`VolumeActionEvent.BREAK`、`BlockEvent.BreakEvent`，并将 `body_v1` 掉落物迁回主世界），并新增 `nativeBreakRulesAndAuthoredHole` 与 `generalContactMovingArmMobs`（猪、村民、物品在运动第 2 臂上零实体分类随动、跨切片与挖空反例）。
+5. **B3（`f3167bb`）**：补齐主世界左键破坏 `StormNativePress.BREAK` / `StormNativeAction.destroy()`（遵守决策 009 `canAttackBlock`、`VolumeActionEvent.BREAK`、`BlockEvent.BreakEvent`，并将 `body_v1` 掉落物迁回主世界），并新增 `nativeBreakRulesAndAuthoredHole` 与 `generalContactMovingArmMobs`（猪、村民、物品在运动第 2 臂上零实体分类随动、跨切片与挖空反例）。
+6. **B4（`cf323c1`）**：新增 `StormNativeMenu` 与作用域受限 Mixin（`NativeMenuBlock`、`NativeMenuEntity`），移除 `BlockEntity` 白名单（仅将 `TrappedChestBlock` 补入黑名单保留原有测试不变量），支持所有非黑名单 `RenderShape.MODEL` 方块实体与跨维自定义菜单（如工作台、酿造台、以及同类模组功能台）。
+7. **B5**：将 `StormNativeAction.place()` 升级为 **`1..8` 格原子放置与逆序回滚事务**（捕获 `setBlock` + `setPlacedBy` 快照，全格校验越界/空气/碰撞/BE/`StormChart.positive`/事件，任一格拒绝则逆序原子回滚至 `AIR`），解除 `DoorBlock` 与 `DoublePlantBlock` 黑名单，为门、双高植物与多格模组台提供统一底座。
 
 ### 已知边界
 
-- 双箱、门/双高植物、床/重生锚、流体/含水态、重力落沙及碰撞箱超 `0..1` 格的 `overhang`（栅栏/石墙等）仍按黑名单保守拒绝。
-- 多人分散在全身各部位的 `CAP=4` 扩展、左键破坏的 1∶1 客户端实机连续录像、以及独立专用服双客户端联机仍待单独验收。
+- 双箱、床/重生锚、流体/含水态、重力落沙（含铁砧）、陷阱箱、活塞运动块及碰撞箱超 `0..1` 格的 `overhang`（栅栏/石墙等）仍按黑名单保守拒绝。
+- 使用 `RenderShape.ENTITYBLOCK_ANIMATED`（BER / GeckoLib）动态渲染的模组多方块仍需独立的客户端仿射基向量渲染代理。
+- 多人分散在全身各部位的 `CAP=4` 扩展、左键破坏与多格放置的 1∶1 客户端实机连续录像、以及独立专用服双客户端联机仍待单独验收。

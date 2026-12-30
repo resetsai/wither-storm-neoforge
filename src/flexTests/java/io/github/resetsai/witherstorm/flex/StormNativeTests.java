@@ -314,12 +314,12 @@ public final class StormNativeTests {
                 Items.COMPARATOR,Items.NOTE_BLOCK,Items.BARREL,Items.CHEST,Items.HOPPER,
                 Items.DISPENSER,Items.DROPPER,Items.FURNACE,Items.BLAST_FURNACE,Items.SMOKER,
                 Items.STONE,Items.LEVER,Items.REPEATER,Items.REDSTONE,Items.REDSTONE_LAMP,
-                Items.REDSTONE_BLOCK,Items.LADDER})
+                Items.REDSTONE_BLOCK,Items.LADDER,Items.OAK_DOOR})
             h.assertTrue(StormNativePress.held(new ItemStack(ok))>0,"Capability held() rejected "+ok);
         for (var bad:new Item[]{Items.COMMAND_BLOCK,Items.STRUCTURE_BLOCK,Items.JIGSAW,
                 Items.BARRIER,Items.LIGHT,Items.END_PORTAL_FRAME,Items.SPAWNER,
                 Items.WHITE_BED,Items.RESPAWN_ANCHOR,Items.SAND,Items.GRAVEL,
-                Items.OAK_DOOR,Items.TRAPPED_CHEST,Items.DIAMOND_PICKAXE,Items.WATER_BUCKET})
+                Items.TRAPPED_CHEST,Items.DIAMOND_PICKAXE,Items.WATER_BUCKET})
             h.assertTrue(StormNativePress.held(new ItemStack(bad))==-1,"Blacklist/held() accepted "+bad);
         var renamed=new ItemStack(Items.HOPPER);
         renamed.set(DataComponents.CUSTOM_NAME,Component.literal("Spoofed"));
@@ -969,6 +969,117 @@ public final class StormNativeTests {
             var be=world.getBlockEntity(farPos);
             if (be instanceof Container c) c.clearContent();
             world.setBlock(farPos,Blocks.AIR.defaultBlockState(),18);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void multiCellAtomicPlacementAndRollback(GameTestHelper h) {
+        var world=h.getLevel();
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var volume=edits.volume();
+        var siteA=new BlockPos(-949,-334,240);
+        var siteB=siteA.east(4);
+        var boundsA=StormSupport.area(siteA);
+        var boundsB=StormSupport.area(siteB);
+        var baseA=edits.window(StormPatch.halo(boundsA));
+        var baseB=edits.window(StormPatch.halo(boundsB));
+        var cellsA=StormFixtures.read(baseA,new long[0],siteA);
+        var cellsB=StormFixtures.read(baseB,new long[0],siteB);
+        var id=UUID.randomUUID();
+        var origin=new BlockPos(1000,480,160);
+        var frame=rig.frame(StormScore.sample(2470,StormScore.idle()));
+        var supA=new StormSupport(id,2470,2400,origin,frame,cellsA,0,StormPacket.Mode.LIVE);
+        var supB=new StormSupport(id,2470,2400,origin,frame,cellsB,0,StormPacket.Mode.LIVE);
+
+        // Pick an authored-air cell on top of a solid arm cell inside both slices with clear room above and east.
+        BlockPos anchor=null;
+        for (int z=237;z<=244 && anchor==null;z++)
+            for (int x=-950;x<=-944 && anchor==null;x++)
+                for (int y=-332;y>=-336;y--)
+                    if (volume.stateAt(x,y,z)>0 && volume.groupAt(x,y,z)==2
+                            && volume.stateAt(x,y+1,z)==0 && volume.stateAt(x,y+2,z)==0
+                            && volume.stateAt(x+1,y+1,z)==0
+                            && boundsA.contains(x,y+1,z) && boundsB.contains(x,y+1,z)
+                            && boundsA.contains(x,y+2,z) && boundsB.contains(x,y+2,z)
+                            && boundsA.contains(x+1,y+1,z) && boundsB.contains(x+1,y+1,z)) {
+                        anchor=new BlockPos(x,y+1,z);
+                        break;
+                    }
+        h.assertTrue(anchor!=null,"No shared multi-cell anchor on 2nd arm");
+
+        // 1. Positive: 2-cell vertical DoorBlock via extendAll.
+        var lower=Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                        net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+        var upper=Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                        net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+        var doorA=StormNativeAction.extendAll(supA,java.util.Map.of(anchor,lower,anchor.above(),upper));
+        var doorMat=StormFloor.material(doorA);
+        h.assertTrue(doorA.realState(anchor).is(Blocks.OAK_DOOR) && doorA.realState(anchor.above()).is(Blocks.OAK_DOOR)
+                && doorMat!=null && new StormChart(doorA,doorMat).positive(doorMat,new StormChart(doorA,doorMat)),
+                "Multi-cell door extendAll failed");
+
+        // 2. Positive: 2-cell horizontal workstation + BE (modeling a 2-block mod table) paired across LIVE slices.
+        var tableParts=java.util.Map.of(
+                anchor,Blocks.CRAFTING_TABLE.defaultBlockState(),
+                anchor.east(),Blocks.ENCHANTING_TABLE.defaultBlockState());
+        var tableA=StormNativeAction.extendAll(supA,tableParts);
+        var tableB=StormNativeAction.extendAll(supB,tableParts);
+        h.assertTrue(StormJoin.paired(tableA,tableB),"Multi-cell workstation+BE failed to pair across LIVE slices");
+
+        // 3. Negative controls for extendAll: >8 cells, out-of-bounds, solid authored cell, blacklisted block.
+        var tooMany=new java.util.LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+        for (int i=0;i<=StormNativeAction.MAX_MULTI_CELLS;i++)
+            tooMany.put(anchor.offset(i%3,i/3,0),Blocks.STONE.defaultBlockState());
+        boolean rejectedCount=false,rejectedOob=false,rejectedSolid=false,rejectedBlack=false;
+        try { StormNativeAction.extendAll(supA,tooMany); } catch (IllegalArgumentException | IllegalStateException e) { rejectedCount=true; }
+        try { StormNativeAction.extendAll(supA,java.util.Map.of(anchor,Blocks.STONE.defaultBlockState(),
+                siteA.offset(20,0,0),Blocks.STONE.defaultBlockState())); } catch (IllegalArgumentException | IllegalStateException e) { rejectedOob=true; }
+        try { StormNativeAction.extendAll(supA,java.util.Map.of(anchor,Blocks.STONE.defaultBlockState(),
+                anchor.below(),Blocks.STONE.defaultBlockState())); } catch (IllegalArgumentException | IllegalStateException e) { rejectedSolid=true; }
+        try { StormNativeAction.extendAll(supA,java.util.Map.of(anchor,Blocks.STONE.defaultBlockState(),
+                anchor.east(),Blocks.COMMAND_BLOCK.defaultBlockState())); } catch (IllegalArgumentException | IllegalStateException e) { rejectedBlack=true; }
+        h.assertTrue(rejectedCount && rejectedOob && rejectedSolid && rejectedBlack,
+                "extendAll failed negative control count="+rejectedCount+" oob="+rejectedOob
+                        +" solid="+rejectedSolid+" black="+rejectedBlack);
+
+        // 4. Real GameTestServer multi-cell snapshot capture + reverse rollback for OAK_DOOR (zero leftover half-door).
+        var basePos=SITE_A.above(4);
+        var player=PlayerFixture.make(world,"DoorB5");
+        var snapshots=new ArrayList<net.neoforged.neoforge.common.util.BlockSnapshot>();
+        try {
+            h.assertTrue(world.isEmptyBlock(basePos) && world.isEmptyBlock(basePos.above()),
+                    "Door rollback arena occupied");
+            world.captureBlockSnapshots=true;
+            try {
+                world.setBlock(basePos,lower,Block.UPDATE_ALL);
+                lower.getBlock().setPlacedBy(world,basePos,lower,player,new ItemStack(Items.OAK_DOOR));
+            } finally {
+                world.captureBlockSnapshots=false;
+                snapshots.addAll(world.capturedBlockSnapshots);
+                world.capturedBlockSnapshots.clear();
+            }
+            h.assertTrue(snapshots.size()>=2 && world.getBlockState(basePos).is(Blocks.OAK_DOOR)
+                    && world.getBlockState(basePos.above()).is(Blocks.OAK_DOOR),
+                    "Door placement did not capture both halves snaps="+snapshots.size());
+            // Reverse rollback in snapshot order leaves zero leftover half-door.
+            var seen=new java.util.LinkedHashMap<BlockPos,net.neoforged.neoforge.common.util.BlockSnapshot>();
+            for (var snap:snapshots) seen.putIfAbsent(snap.getPos().immutable(),snap);
+            var keys=new ArrayList<>(seen.keySet());
+            world.restoringBlockSnapshots=true;
+            try {
+                for (int i=keys.size()-1;i>=0;i--)
+                    world.setBlock(keys.get(i),Blocks.AIR.defaultBlockState(),
+                            Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
+            } finally { world.restoringBlockSnapshots=false; }
+            h.assertTrue(world.isEmptyBlock(basePos) && world.isEmptyBlock(basePos.above()),
+                    "Reverse rollback left a partial multi-cell block");
+        } finally {
+            world.setBlock(basePos.above(),Blocks.AIR.defaultBlockState(),18);
+            world.setBlock(basePos,Blocks.AIR.defaultBlockState(),18);
         }
         h.succeed();
     }

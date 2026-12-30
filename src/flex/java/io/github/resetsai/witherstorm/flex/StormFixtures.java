@@ -15,8 +15,6 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.EndGatewayBlock;
 import net.minecraft.world.level.block.EndPortalBlock;
 import net.minecraft.world.level.block.EndPortalFrameBlock;
@@ -72,7 +70,6 @@ final class StormFixtures implements BlockGetter {
                 || block instanceof SpawnerBlock || block instanceof TrialSpawnerBlock
                 || block instanceof BedBlock || block instanceof RespawnAnchorBlock
                 || block instanceof FallingBlock
-                || block instanceof DoublePlantBlock || block instanceof DoorBlock
                 || block instanceof TrappedChestBlock
                 || block instanceof MovingPistonBlock || block instanceof PistonHeadBlock;
     }
