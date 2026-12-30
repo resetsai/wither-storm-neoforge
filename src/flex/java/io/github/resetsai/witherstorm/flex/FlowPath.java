@@ -307,9 +307,10 @@ final class FlowPath {
         double radialOffset;
         double localY;
         double thick = thickness(radius);
-        double chunkSpacing = Math.min(Math.max(1.25, 0.42*thick), 24.0);
+        double scaleBoost = Math.clamp((thick-2.0)/12.0, 0.0, 1.0);
+        double chunkSpacing = Math.min(Math.max(1.05, 0.42*thick), 24.0);
         if (head) {
-            // Cohesive phase-locked 3x2x2 (L3) or 2x2x2 (L1/L2/L4/L5) leading terrain slab with 3D vertical mass.
+            // Cohesive phase-locked 3x2x2 (L3) or 2x2x2 (L1/L2/L4/L5) leading terrain slab with 3D vertical mass at 1:1.
             int cols = band==2 ? 3 : 2;
             int slot = Math.floorMod((int)(bits>>>26),cols*4);
             int col = slot%cols;
@@ -317,7 +318,8 @@ final class FlowPath {
             int tier = slot/(cols*2);
             localArcOffset = (col*chunkSpacing)/lane;
             radialOffset = (row-0.5)*chunkSpacing;
-            localY = (tier==0 ? -0.52 : 0.52);
+            double headHalfY = 0.32+0.23*scaleBoost;
+            localY = (tier==0 ? -headHalfY : headHalfY);
         } else {
             // Sheared debris tail concentrated behind the leading slab, preserving clean 35-40 deg dark windows.
             double tailU = (u-HEAD_FRACTION)/(1.0-HEAD_FRACTION);
@@ -327,7 +329,7 @@ final class FlowPath {
             double ripple = Math.min(0.025*available,1.4/lane)*StrictMath.sin(0.015*tick+noise(bits,12)*TAU);
             localArcOffset = Math.clamp(tailStart+tailDense*available+ripple,tailStart,arcSpan);
             radialOffset = (0.65+1.10*tailU)*noise(bits,22);
-            localY = (0.40+0.45*tailU)*noise(bits,32);
+            localY = ((0.30+0.12*scaleBoost)+(0.42+0.04*scaleBoost)*tailU)*noise(bits,32);
         }
 
         double angle = arcHeadAngle-localArcOffset;
