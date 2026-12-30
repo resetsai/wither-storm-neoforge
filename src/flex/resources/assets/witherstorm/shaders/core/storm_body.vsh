@@ -42,12 +42,15 @@ void main() {
     }
     vec4 pos=ModelViewMat*vec4(p,1.0);
     gl_Position=ProjMat*pos;
-    // Keep vanilla depth at nearby terrain. Beyond 65% of its far plane compress only this mesh's
-    // remaining depth interval monotonically, so kilometre-scale geometry survives the far clip.
-    float split=.65*ProjMat[3][2]/(1.0+ProjMat[2][2]);
+    // Keep vanilla depth at nearby terrain. Beyond 50% of its far plane compress only this mesh's
+    // remaining depth interval with a smooth monotonic log curve, preserving far D24 precision.
+    float a=1.0+ProjMat[2][2],b=ProjMat[3][2];
+    float split=.50*b/a;
     if (split>0.0 && gl_Position.w>split) {
-        float gap=split*(1.0+ProjMat[2][2])-ProjMat[3][2];
-        gl_Position.z=gl_Position.w-gap;
+        float t=log2(gl_Position.w/split)*0.2;
+        float s=t<=1.0 ? 0.95*t : 0.95+0.05*(1.0-1.0/(1.0+(t-1.0)));
+        float r=(a-b/split)*(1.0-s);
+        gl_Position.z=gl_Position.w*(1.0-r);
     }
     localPos=Position;
     toEye=-pos.xyz;

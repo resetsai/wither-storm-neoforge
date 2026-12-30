@@ -21,11 +21,14 @@ public final class StormLightBench {
         int n=0;
         for (float far:new float[]{32,96,160,256,512,1024,4096}) {
             var m=new Matrix4f().perspective(1.05f,1.66f,.05f,far);
-            float a=1+m.m22(),b=m.m32(),split=.65f*b/a,gap=split*a-b;
+            float a=1+m.m22(),b=m.m32(),split=.50f*b/a;
+            float prevZ=-2f;
             for (float w=.05f;w<18000;w*=1.001f) {
                 var v=StormDepth.project(m,new Vector3f(-w*.124f,w*.96f,-w));
-                float expected=w>split ? 1-gap/w : b/w-m.m22();
+                float expected=w>split ? StormDepth.farNdc(a,b,split,w) : b/w-m.m22();
                 var got=m.transformProject(v);
+                require(got.z>=prevZ && got.z<1f,"Non-monotonic or clipped depth");
+                prevZ=got.z;
                 max=Math.max(max,Math.max(Math.abs(got.z-expected),Math.abs(got.x+m.m00()*.124f)));
                 n++;
             }

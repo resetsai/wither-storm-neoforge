@@ -97,24 +97,32 @@ public final class SurfacePages implements VolumeSurface.Sink {
             last=Math.max(last,w==0?i:i+1);
         }
 
-        public boolean visible(StormFrame frame,int family,Matrix4fc m) {
-            if (m==null || last<0) return true;
+        public int classify(StormFrame frame,int family,Matrix4fc m) {
+            if (m==null || last<0) return 0;
             // Each radius is in pre-model-view units. Bound the changes in
             // w +/- x and w +/- y by |rowW| + max(|rowX|, |rowY|).
             double extent=length(m.m03(),m.m13(),m.m23())+
                     Math.max(length(m.m00(),m.m10(),m.m20()),length(m.m01(),m.m11(),m.m21()));
             if (!Double.isFinite(extent) || extent>256 || Math.abs(m.m30())>65536
-                    || Math.abs(m.m31())>65536 || Math.abs(m.m33())>65536) return true;
+                    || Math.abs(m.m31())>65536 || Math.abs(m.m33())>65536) return 0;
             int common=31;
+            boolean inside=true;
             for (int j=0;j<=last;j++) if (radii[j]!=0) {
                 var p=frame.station(family,j);
                 double x=m.m00()*p.x()+m.m10()*p.y()+m.m20()*p.z()+m.m30();
                 double y=m.m01()*p.x()+m.m11()*p.y()+m.m21()*p.z()+m.m31();
-                double w=m.m03()*p.x()+m.m13()*p.y()+m.m23()*p.z()+m.m33()+1+radii[j]*extent;
+                double w0=m.m03()*p.x()+m.m13()*p.y()+m.m23()*p.z()+m.m33();
+                double pad=radii[j]*extent;
+                double w=w0+1+pad;
                 common&=(x< -w?1:0)|(x>w?2:0)|(y< -w?4:0)|(y>w?8:0)|(w<0?16:0);
-                if (common==0) return true;
+                double wIn=w0-1-pad;
+                if (inside && !(wIn>0 && x>=-wIn && x<=wIn && y>=-wIn && y<=wIn)) inside=false;
+                if (common==0 && !inside) return 0;
             }
-            return false;
+            return common!=0?-1:inside?1:0;
+        }
+        public boolean visible(StormFrame frame,int family,Matrix4fc m) {
+            return classify(frame,family,m)>=0;
         }
         private static double length(double x,double y,double z) {
             return Math.sqrt(x*x+y*y+z*z);

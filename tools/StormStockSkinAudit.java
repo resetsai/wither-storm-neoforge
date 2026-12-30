@@ -39,14 +39,16 @@ public final class StormStockSkinAudit {
         for (int far:new int[]{160,512,1024}) {
             var proj=new Matrix4f().setPerspective((float)Math.toRadians(48),16f/9,.05f,far);
             float a=1+proj.m22(),b=proj.m32();
-            float split=.65f*b/a,gap=split*a-b;
-            var cached=new Matrix4f(proj).m22(-1).m32(-gap);
+            float split=.50f*b/a;
+            float prevZ=-2f;
             for (float w=.0625f;w<20000;w*=1.001f) {
                 var in=new Vector3f(-w*.32f,w*.24f,-w);
-                var original=new Vector4f(in,1).mul(w>split?cached:proj);
+                float expected=w>split?StormDepth.farNdc(a,b,split,w):b/w-proj.m22();
                 var actual=new Vector4f(StormDepth.project(proj,in),1).mul(proj);
-                for (int i=0;i<3;i++) depth=Math.max(depth,
-                        Math.abs(original.get(i)/original.w-actual.get(i)/actual.w));
+                float ndcZ=actual.z/actual.w;
+                depth=Math.max(depth,Math.abs(expected-ndcZ));
+                if (!(ndcZ>=prevZ && ndcZ<1f)) throw new AssertionError("Non-monotonic or clipped depth at w="+w);
+                prevZ=ndcZ;
             }
         }
         pose(rig,Beat.SWEEP,112);

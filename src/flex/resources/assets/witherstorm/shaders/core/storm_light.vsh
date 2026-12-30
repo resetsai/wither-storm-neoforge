@@ -16,7 +16,8 @@ flat out int layer;
 
 void main() {
     layer=int(UV0.x);
-    float split=.65*ProjMat[3][2]/(1.0+ProjMat[2][2]);
+    float a=1.0+ProjMat[2][2],b=ProjMat[3][2];
+    float split=.50*b/a;
     vec3 local;
     if (layer<5) {
         float station=8.0*fract(UV0.x);
@@ -51,8 +52,10 @@ void main() {
     vec4 pos=ModelViewMat*vec4(local,1.0);
     gl_Position=ProjMat*pos;
     if (split>0.0 && gl_Position.w>split) {
-        float gap=split*(1.0+ProjMat[2][2])-ProjMat[3][2];
-        gl_Position.z=gl_Position.w-gap;
+        float t=log2(gl_Position.w/split)*0.2;
+        float s=t<=1.0 ? 0.95*t : 0.95+0.05*(1.0-1.0/(1.0+(t-1.0)));
+        float r=(a-b/split)*(1.0-s);
+        gl_Position.z=gl_Position.w*(1.0-r);
     }
     if ((layer==6 && Beam.w<=0.0) || (Optics>2.5 && Optics<3.5 && (layer==0 || layer==7)))
         gl_Position=vec4(0.0,0.0,2.0,1.0);

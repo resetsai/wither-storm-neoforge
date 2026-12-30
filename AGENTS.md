@@ -1,72 +1,64 @@
-# 开发交接
+# 凋零风暴 · 短会话入口
 
-适用于整个仓库。文档及交接用中文。保留 Java API、路径、标识符和指令的原始写法。
+Minecraft Java 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 的创造模式纯方块完全体，目标是在同一座 3,000 格原稿上统一动作、战损、真实交互与材料收支。
 
-## 接手顺序
+**干净代码基线** `ba06b9e17b5780c673945f62cb4ce14939eb1cbd`（简称 `ba06b9e`）。勿为对齐基线重置别人的工作。中文交接，保留原始 API、指令与路径。
 
-1. 用 `git status --short --branch`、`git log -3 --oneline` 和 `git remote -v` 核对现场。保留已有未提交工作。远程失效时保留本地提交，先核实仓库身份，不能凭 NeoForge 版本相同就改投其他项目。
-2. 读 [README](README.md) 确认可玩范围，读 [ROADMAP](ROADMAP.md) 顶部确定当前任务。按 Issue 或用户要求限定工作范围。没有另行指定时，接手路线图中首个符合依赖的未完成项。
-3. 读[架构](docs/architecture.md)、[决策 002](docs/decisions/0002-unified-volume.md)和[实验记录](docs/architecture-probes.md)，找到对应实现与失败对照。旧版双 Plot 和跨段端口仅作比较。遇到旧说明冲突时按当前决策开发。
-4. 先写可复现的失败条件或对照，再修改代码。保留一个可独立验证的提交范围。不要把已有开发实验表述成玩家功能。
+## 首轮只读，按任务展开
 
-## 当前产品范围
+1. 在 `resetsai/wither-storm-neoforge` 执行 `git status --short --branch`、`git rev-parse --short HEAD`、`git log -5 --oneline`、`git remote -v`。确认工作树、授权分支与远端，保护已有改动。
+2. 查看 `git diff --stat ba06b9e..HEAD`。基线事实用 `git show ba06b9e:相对路径` 核对，新变动查实际分支。旧说明里的分支、PR 和 JAR 版本不能证明当前进度。
+3. 先读 [HANDOFF](docs/HANDOFF.md) 的状态表和一个任务。无指定任务时从 H01 开始。每轮保留可复现的失败条件，只做一个可回退的改动。
 
-主线是[创造模式的本体行为](docs/creative-body.md)。按路线图 M6 的验收先后推进。保留已可用的方块交互和旧档，不扩展生存流程、剧情关卡或外围内容。视觉优先采用原版方块，缺少相应功能或表现时才添加与新版原版风格相容的原创方块。日常开发与游戏内验收使用[建筑会话交付的整模原稿](models/storm-v1/README.md)，基准为建筑分支的 `65c11af`。变更建筑源保持独立提交，保留原始状态、分组、接面和路标。吸来的材料按[决策 004](docs/decisions/0004-assimilation.md)保留真实原物并显示为完整风暴方块。只对同化材料使用特殊采集规则。
+| 任务 | 首读 | 需要证据时再读 |
+|---|---|---|
+| 能力、范围、优先级 | [交接](docs/HANDOFF.md)、[试玩](README.md) | [M6](ROADMAP.md)、[创造模式](docs/creative-body.md) |
+| 数据归属、调用链、常量与交叉检查 | [基线架构](docs/architecture.md#基线实现与不变量) | [长期设计](docs/architecture.md#长期设计与验收)、[实验](docs/architecture-probes.md) |
+| 选型、否决方案、基线反例 | [决策索引](docs/DECISIONS.md) | [原始 ADR](docs/decisions/)、[故事设定](docs/story-storm.md) |
+| 第二臂失足、切片、原格操作与 AI | [最后失败场次](docs/flex-storm-lease-handoff.md) | [邻片](docs/flex-storm-nearby.md)、[容器](docs/flex-native-cell.md)、[居民与访客](docs/flex-mobile-authority.md) |
+| 身体损伤、环流与工坊修补 | [战损](docs/flex-storm-scars.md)、[整模账本](docs/flex-stage-supply.md) | [拦截](docs/flex-stage-hand.md)、[组织修补](docs/flex-tissue-repair.md) |
+| 原稿、表皮、动作、渲染 | [原稿](models/storm-v1/README.md)、[绑定](docs/flex-storm-volume.md) | [动作](docs/flex-storm-score.md)、[逐格](docs/flex-exact-renderer.md)、[光影约定](docs/decisions/0010-pack-lighting.md) |
+| 管理、眼、口、臂、攻击 | [授权](docs/storm-management.md)、[能力](docs/storm-abilities.md) | [巡视](docs/flex-patrol.md)、[眼损](docs/flex-eye.md)、[咬合](docs/flex-bite.md)、[弹头](docs/flex-shot-face.md) |
+| 构建、实机、存档 | [贡献](CONTRIBUTING.md)、[CI](.github/workflows/build.yml) | [柔性试验](docs/flex.md)、[备份](docs/flex-backup.md)、[专用服](docs/flex-server.md) |
 
-## 整模优先
+## 绝对红线
 
-- **接手入口。** 在[草稿 PR #5](https://github.com/resetsai/wither-storm-neoforge/pull/5)跟踪集成。在[主世界交互 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7)按 M6.5b 记录原格、碰撞、建造、菜单和 AI 的独立证据。玩家和普通访客留在主世界，用通用接口处理原版及模组实体。不得靠复制库存、强制换维、切换替身或按生物注册名写特例来通过验收。先读[原格居民与访客对照](docs/flex-mobile-authority.md)和[运动支撑](docs/flex-storm-ride.md)。
+1. **NEVER** 用控制实体、总血条、每格实体或第二份可操作库存代替本体。运动不改原格地址、邻接、机器内部空气，不按玩家或机器类型锁直。
+2. **MUST** 保留原稿状态、分组、接面与根到尖路径。全部触手从根部带动，待机错开，允许攻击可达域重叠。换稿先独立审计，禁止原地覆盖原稿。
+3. **MUST** 分清整模 `witherstorm:body_v1`、工程臂 `witherstorm:workshop`、旧双 Plot。已生成区块含玩家改动，未知、卸载、过期一律拒绝依赖它的交互，不能回填蓝图或把未知当空气。
+4. **NEVER** 以全局放宽碰撞、菜单距离、移动校验、强制换维、复制替身、无限强载或按生物 ID 特判解决局部接触。画面、射线、承托、操作必须可追溯到同一原格和有效姿态。
+5. **MUST** 由服务端复核权限、会话、遮挡、射程、载入、占用与事件后的现场。挥剑、命中、客户端预测均不等于成功破坏，遵守模式、`canAttackBlock` 和原版方块事件。
+6. **NEVER** 锁定或伤害风暴自身和当前受托人。主动名单默认怪物，硬排除创造、旁观、受托人及其宠物。实际作用前重新检查换绑、共乘和遮挡，不给任何玩家全局免疫。
+7. **MUST** 一份实材只有一个所有者，远景亦然。收据先持久化再确认，歧义就停账。普通掉落物不补身体。只修已登记、受损、可连根的组织，尊重普通玻璃逐面衬里、预留、设备与原生空气。
+8. **MUST** 区分同化外观与原 ID、状态和允许的 NBT。仅同化后区分精准取回和普通采集，后者不得另掉内容物。未验的任意容器不能放行。
+9. **NEVER** 改天空、雾、天气、用户配置或原版世界光照掩饰效果。光影包单验投影、受光、遮挡、重载和回退。缩比、夹具、软件渲染不得冒充 1∶1 物理或目标显卡实测。
+10. **NEVER** 强推、清理他人现场、提交私有存档、凭据、缓存、第三方 JAR 或整份私人日志。只在一次性测试世界用自动脚本。未获授权不合并主线。
 
-- 遵守[决策 009](docs/decisions/0009-local-damage.md)。不设全身生命实体、总血条或攻击靶子，不按怪物模组定制适配。不把命中、投射物经过或挥剑转换为破坏。只在遵守原版游戏模式、持物 `canAttackBlock`、方块与事件规则并已授权实际改变原格后记局部缺口。创造模式持钻石剑不能挖海晶灯。修补另排队，保留玻璃、机器和原始身份。主世界实体删除或只查原生地形可能错过运动表面，不得宣传无敌。当前管理命令的原格窗口不代表全体积已可正常采掘。
-- **视觉范围。** 按[决策 010](docs/decisions/0010-pack-lighting.md)，开包时验证真实投影、包内受光和牵引光局部补光，关包时不改原版世界受光。始终不改天空、雾、天气或用户配置。Sodium 和 Iris 按 Minecraft 1.21.1 已发布的最新可兼容组合做开包、关包、原版路径和近端遮挡回归，记录具体版本、包、分辨率与耗时。不能依靠允许未知着色器、关闭光影或绑定私有实现来通过。
-- 先读[原稿绑定决策](docs/decisions/0007-authored-model.md)。修改运动、外形、交互和性能默认使用这份完整 3,000 格原稿。44 格单臂和双臂机房只作为可复现的回归夹具。
-- 使用 `python3 -B tools/bind_storm.py` 检查源码、体积文件和绑定的对应关系。新版原稿先做[完整接面审计](docs/flex-storm-volume.md)，再更新绑定。不要重置用户的美术分支或原地改写交接。
-- 遵守[决策 008](docs/decisions/0008-motion-and-reach.md)。全部触手从根部带动，待机错开且不穿插。允许攻击可达域重叠和共享目标。不得把待机通道当作攻击禁区。任务分配、动态避碰和实际碰撞响应留给后续算法。
-- 触手默认有独立的待机和余摆。任务接管前后检查位置、速度、目标接触与障碍。远景采样、显示比例、真实方块维度、实际授权攻击和客户端实录分别记录。不得把缩比画面写成全尺寸物理验收。
+## 提交前验收
 
-## 必须保持的设计
+JDK 21，Python 3.12，仓库 Wrapper。默认构建为 0.3.0 双 Plot，柔性开发必须带 `-Pflex`。每次提交前按下列顺序验收。用户明确限制为只读或文档轻检时服从当轮范围，仅核对文档、路径、符号与 Git 差异，明确哪些项未重跑。
 
-- **索敌与管理。** 遵守[攻击名单和授权约定](docs/storm-targeting.md)。管理员生成时可指定该风暴的管理玩家，非 OP 也可配置这一座风暴。默认主动目标为怪物。创造玩家、旁观者、指定玩家本人及其宠物始终排除。其余活着的 `LivingEntity` 经名单筛选后按动静、接近程度、威胁和刚挣脱的经历选择。不要把测试授权、主动索敌和物理接触合并。按[能力范围](docs/storm-abilities.md)优先本体动作和攻击，暂缓巨颌吞入、凋零病和护符追踪。
-- **禁止自伤和伤害配对玩家。** 遵守[决策 011](docs/decisions/0011-storm-protection.md)。所有部位都不能瞄准风暴自身或当前管理玩家。旧位置、掩体、邻头协攻和显式名单不得绕过。发力、首碰、爆破、施加冲量和写入方块前按实际风暴与当前关系复核。用换绑、共乘及另一来源的伤害作对照，不给玩家全局免疫。
-- **完整体出场，持续吸引。** [决策 005](docs/decisions/0005-full-size-intake.md)要求修补、环流和吞噬并行。吞入余料保留原始状态与适用 NBT。环流远景用 A 宽带、近身 D 断带、地面 C 涡流。所有能辨认的大块都有唯一真实来源，远景同样遵守。[决策 006](docs/decisions/0006-interception.md)要求空手右键拦截后可以带走和放回，原状态与 NBT 在同化前保持。普通物品受气流影响但不作修补材料。
-
-- **身体由实际方块构成。** 不用控制实体、展示实体或每格实体充当身体，不建立第二份可操作库存。结构登记表保存索引、运动和恢复信息。
-- **整座结构共享连续逻辑网格。** 下一代每个结构占共享空白维度中的独立区域。服务端按结构 UUID 和局部整数格找到真实方块。物理段可变，机器地址和邻居关系不因弯曲而变。
-- **全体积一起变形。** 内外壁、空气、玩家建筑和设备都走同一映射。禁止依据玩家归属、容器类型或施工行为自动锁直。保护格只约束自动增生，不能阻止玩家挖掘。禁止向机器中间插层。普通增生不能封住通道。按[决策 003](docs/decisions/0003-wound-lining.md)，玩家挖开的本体组织可由真实材料逐面修复，玻璃衬里能阻断修复，设备、原生空气与显式预留保持受保护。
-- **几何与交互可追溯。** 渲染、选取、碰撞和支撑共享来源格和姿态版本。保持各自原版形状的差异。服务端检查遮挡、射程、权限、失效目标和重复提交。不要全局关闭菜单距离检查。一个操作只变更一次库存或掉落。
-- **按实测声明能力。** Sable 用于工程臂的运动代理和约束。原稿整模使用自研姿态与局部接触。分别验收玩家支撑、反向选取、菜单、AI 和跨维度事件。20% 是静态试验的暂定形变预算。不能把测试里的角度写成所有形状的安全范围。
-
-## 工程边界
-
-| 位置 | 用途 |
-| --- | --- |
-| [src/main](src/main) | 默认 0.3.0 双 Plot 试验台。不要让未完成的验证场景进普通存档。 |
-| [src/flex](src/flex) 与 [src/flexTests](src/flexTests) | 新开发启用 `-Pflex`。加 `-PsableLab` 才编译柔性测试。参阅[开发指南](docs/flex.md)。 |
-| [src/blockTests](src/blockTests) | 当前方块试验、GameTest 及测试维度。先看 [GridProbeTests](src/blockTests/java/io/github/resetsai/witherstorm/lab/GridProbeTests.java)。 |
-| [src/sableLab](src/sableLab) | `-PsableLab` 共用的实验代码。 |
-| [src/showcase](src/showcase) 与 [src/flexShowcase](src/flexShowcase) | `-Pshowcase` 自动化客户端。脚本会执行命令，只用专用测试存档。 |
-| [src/heightProbe](src/heightProbe) | 仅在单独的 `-PheightProbe` 工程测试世界验证极限高度，见[操作指南](docs/flex-height-probe.md)。保持普通工坊和发行 JAR 隔离。 |
-| [src/createLab](src/createLab) | [机械动力专用测试](docs/flex-create-lab.md)借助本地校验过的 Create 6.0.10，只在 `-Pflex -PsableLab -PcreateLab=绝对路径` 中运行。勿把依赖或实验类打进普通 JAR。 |
-| [src/legacy](src/legacy) | `-PlegacyTendril` 历史原型。不要将实体或插层生长方案带入主线。 |
-| [build.gradle](build.gradle) 与 [Sable 依赖](gradle/sable-lab.gradle) | 源集、运行模式、依赖版本与校验。依赖升级要复核 API、哈希和授权。 |
-| [tools](tools) | 离线几何基准，不依赖 Minecraft。 |
-
-## 验证与交付
-
-用 JDK 21 和仓库的 Gradle Wrapper。按改动类型执行[贡献指南](CONTRIBUTING.md)的检查。核心命令如下。
-
-```sh
-python3 tools/check_flex_grid.py
-python3 tools/check_flexible_room.py
+```bash
+set -eo pipefail
+git diff --check
+git diff --cached --check
+python3 -B tools/bind_storm.py
+python3 -B tools/check_flex_grid.py
+python3 -B tools/check_flexible_room.py
+python3 -B -m unittest discover -s tools -p 'test_*.py'
+python3 -B tools/verify_flex.py --pair
 ./gradlew build
 ./gradlew -PsableLab runGameTestServer
-./gradlew -Pflex build
-./gradlew -Pflex -PsableLab runGameTestServer
-git diff --check
+./gradlew -Pflex verifySableRelease build
+python3 -B tools/verify_flex.py --jar build/flex/libs/witherstorm-*.jar
+python3 -B tools/check_storm_light.py
+python3 -B tools/check_storm_aim.py
+log=$(mktemp)
+./gradlew -Pflex -PsableLab runGameTestServer | tee "$log"
+python3 -B tools/verify_flex.py --gametest "$log"
+git status --short
 ```
 
-- 若涉及自定义维度，复现[单人集成服务器试验](docs/architecture-probes.md)。GameTest 中的测试末地与正式自定义维度有区别。不得把专用服、集成服、真实客户端和离线脚本的结果拼成一次端到端验收。
-- 触及玩家或机器的改动，至少报告静止与运动、正例与反例、重载前后的差异。涉及跨维度库存时核对总量。游戏证据附版本、命令、观测点和失败条件。做不到的项要写清范围。
-- 在用户授权的开发分支下，按可独立回退的工作单元验证、提交并及时普通推送，无需等待所有场次。明确列出本次文件，尽快在关联 Issue 或 PR 记录证据、剩余限制和 CI 状态。拒绝推送先核对远端与本地，不强制覆盖。开发分支权限不含合并主线。
-- 在 PR 或交接中写明路线图编号、改动、运行结果、未验证项、回退方式及下一项。满足验收再勾选 [ROADMAP](ROADMAP.md) 并更新顶部。改变可玩范围时更新 README，重大设计变化追加带编号的决策记录。
-- 不提交测试世界、完整私人日志、凭据、缓存、第三方 JAR 或个人仓库清单。
+- 全部退出 0，差异检查无输出，绑定打印 `SVOL_BIND_OK` 且末尾为 `13 3`，单测 `OK`，构建 `BUILD SUCCESSFUL`，两个 GameTest 各自出现 `All N required tests passed`。核对用例未被筛掉，记录各自 N。专项、历史日志与全量分开。
+- 再核对 [CI 的完整脚本参数](.github/workflows/build.yml)，按改动跑对应场景及反例。检查已有记录只能证明旧记录可解析。涉及画面需留同机位实机对照，涉及状态需验拒绝、重开和守恒。
+- 交接写明任务号、提交、场次、未通过项、回退和下一步。可玩范围变更更新 README，达到整项验收才勾路线图。改变产品约束另写编号 ADR。`[待新会话核实]` 不作通过依据。
