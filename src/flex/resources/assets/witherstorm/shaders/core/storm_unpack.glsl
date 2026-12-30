@@ -2,10 +2,13 @@
 layout(local_size_x=64) in;
 layout(std430,binding=0) readonly buffer SourceFaces { uint source[]; };
 layout(std430,binding=1) writeonly buffer DrawVertices { uint vertices[]; };
+layout(std430,binding=2) readonly buffer DecodeTables {
+    mat4 frames[48];
+    uint colors[768];
+};
 uniform int offsetFace, faceCount, owner, mode, hot;
-uniform mat4 frames[48], model;
+uniform mat4 model;
 uniform vec3 depthParams;
-uniform uint colors[768];
 
 vec3 skin(int frame, float w, vec3 point) {
     mat4 a=frames[frame], b=frames[frame+1];

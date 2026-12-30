@@ -10,14 +10,15 @@ import static org.lwjgl.opengl.GL43C.*;
 
 /** GL 4.3 is optional. No retention of game-owned shader handles or Iris internals. */
 final class StormUnpack implements AutoCloseable {
-    private final int program;
-    private final int owner,mode,pose,model,split,first,count,hot,colors;
+    private static final long COLORS_OFFSET=48L*64L, TABLE_BYTES=COLORS_OFFSET+768L*4L;
+    private final int program, tables;
+    private final int owner,mode,model,split,first,count,hot;
 
     static boolean supported() {
         var c=GL.getCapabilities();
         return c.OpenGL43 && c.glDispatchCompute!=0 && c.glMemoryBarrier!=0
-                && glGetInteger(GL_MAX_COMPUTE_UNIFORM_COMPONENTS)>=1600
-                && glGetInteger(GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS)>=2
+                && glGetInteger(GL_MAX_COMPUTE_UNIFORM_COMPONENTS)>=64
+                && glGetInteger(GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS)>=3
                 && glGetIntegeri(GL_MAX_COMPUTE_WORK_GROUP_COUNT,0)>=512
                 && glGetIntegeri(GL_MAX_COMPUTE_WORK_GROUP_SIZE,0)>=64
                 && glGetInteger64(GL_MAX_SHADER_STORAGE_BLOCK_SIZE)>=StormExactData.LIMIT*112L;
@@ -36,6 +37,7 @@ final class StormUnpack implements AutoCloseable {
             source=new String(in.readAllBytes(),StandardCharsets.UTF_8);
         }
         int cs=glCreateShader(GL_COMPUTE_SHADER);
+        int buffer=0;
         program=glCreateProgram();
         try {
             glShaderSource(cs,source);
@@ -46,14 +48,24 @@ final class StormUnpack implements AutoCloseable {
             if (glGetProgrami(program,GL_LINK_STATUS)!=GL_TRUE) throw new IllegalStateException(glGetProgramInfoLog(program));
             this.owner=location("owner");
             mode=location("mode");
-            pose=location("frames");
             model=location("model");
             split=location("depthParams");
             first=location("offsetFace");
             count=location("faceCount");
             hot=location("hot");
-            colors=location("colors");
+            // Keep large constant tables out of the default uniform block: NVIDIA caps
+            // compute local parameters at 512 slots even when GL_MAX_COMPUTE_UNIFORM_COMPONENTS is large.
+            int prior=glGetInteger(GL_SHADER_STORAGE_BUFFER_BINDING);
+            buffer=glGenBuffers();
+            try {
+                glBindBuffer(GL_SHADER_STORAGE_BUFFER,buffer);
+                glBufferData(GL_SHADER_STORAGE_BUFFER,TABLE_BYTES,GL_DYNAMIC_DRAW);
+            } finally {
+                glBindBuffer(GL_SHADER_STORAGE_BUFFER,prior);
+            }
+            tables=buffer;
         } catch (RuntimeException cause) {
+            if (buffer!=0) glDeleteBuffers(buffer);
             glDeleteProgram(program);
             throw cause;
         } finally { glDeleteShader(cs); }
@@ -70,15 +82,24 @@ final class StormUnpack implements AutoCloseable {
         }
     }
 
-    private int generic;
-    private Binding source,target;
+    private int generic, activePass;
+    private int[] uploadedColors;
+    private Binding source,target,table;
     void begin(int output, int pass, Matrix4f view,Matrix4f proj,int[] pigments) {
+        activePass=pass;
         generic=glGetInteger(GL_SHADER_STORAGE_BUFFER_BINDING);
         source=Binding.save(0);
         target=Binding.save(1);
+        table=Binding.save(2);
         glUseProgram(program);
         glUniform1i(mode,pass);
-        glUniform1uiv(colors,pigments);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER,2,tables);
+        // Only pass!=0 reads colors[]; upload once per palette instance.
+        if (pass!=0 && uploadedColors!=pigments) {
+            if (pigments.length>768) throw new IllegalArgumentException("Palette exceeds decode table");
+            glBufferSubData(GL_SHADER_STORAGE_BUFFER,COLORS_OFFSET,pigments);
+            uploadedColors=pigments;
+        }
         glUniformMatrix4fv(model,false,view.get(new float[16]));
         float a=1+proj.m22(),b=proj.m32();
         float depth=a<0 && b<0 && proj.m23()==-1 && proj.m33()==0?.65f*b/a:0f;
@@ -90,7 +111,12 @@ final class StormUnpack implements AutoCloseable {
         glUseProgram(program);
         glUniform1i(owner,group);
         glUniform1i(hot,heat);
-        glUniformMatrix4fv(pose,false,controls);
+        // Only mode!=0 and owner>=2 call skin() and read frames[] from binding 2.
+        if (activePass!=0 && group>=2) {
+            if (controls.length>48*16) throw new IllegalArgumentException("Frames exceed decode table");
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER,tables);
+            glBufferSubData(GL_SHADER_STORAGE_BUFFER,0L,controls);
+        }
     }
 
     void decode(int buffer,int off,int n) {
@@ -109,9 +135,14 @@ final class StormUnpack implements AutoCloseable {
         if (source==null) return;
         source.restore();
         target.restore();
+        table.restore();
         glBindBuffer(GL_SHADER_STORAGE_BUFFER,generic);
-        source=target=null;
+        source=target=table=null;
     }
 
-    @Override public void close() { glDeleteProgram(program); }
+    @Override public void close() {
+        uploadedColors=null;
+        glDeleteBuffers(tables);
+        glDeleteProgram(program);
+    }
 }

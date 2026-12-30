@@ -67,3 +67,52 @@
 开孔使原批次少 25 面。补面另计，5×5 外缘保留 16 面，加四壁 36 面和洞底 9 面。客户端记录 `holes=27 exact=27 emitted=61 overflow=false`，复原后为零。主画和影图分别筛选，计数只证明几何提交发生了相应变化，不证明特定接收面有正确的日照。两次热切换到首次记下有效帧约为 1.01 和 2.35 秒。初次异步建索引约 10.80 秒、打包约 5.57 秒，受同机其他任务影响。该样本是静止绑定姿态下的表面和真实缺格实验，不代表所有姿态、影包或玩家交互已通过。
 
 新一轮[逐格活动范围筛选](flex-exact-bounds.md)单独核对了原格界限、洞口、主相机及太阳投影，给出了可切换的基准和局限。
+
+## RTX 4070 Laptop 8GB 首次实机基线与 NVIDIA 计算着色器修复（无光影包）
+
+### 环境与运行方式
+
+- 硬件：Windows、Intel i9-14900HX（32 逻辑线程）、31.6 GB RAM、NVIDIA GeForce RTX 4070 Laptop GPU（`4.6.0 NVIDIA 621.47`，驱动 `32.0.16.2147`）。
+- 软件：Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7、JDK 21.0.13.1、1280×720、`view=12`、`sim=12`、`vsync=true`、`cap=120`，无 Sodium/Iris 与光影包。
+- 脚本与参数：`tools/recipes/storm-meter.txt`（远景全身机位，相对原点 `1100, 260, 7800` 看向 `0, 0, 125`），`-Pflex -Pshowcase -PnoMouseGrab=true -Pdetail=EXACT`（[build.gradle](../build.gradle) 仅在 `-Pshowcase` 下透传 `detail` / `exactTrace` / `exactVerify` / `exactCpu` / `exactMiB`）。
+
+### 首轮真机暴露的 NVIDIA 编译超限与修复
+
+首轮 RTX 4070 运行（`exactVerify=true`）中，`StormUnpack.supported()` 报告 `capable=true`，但 NVIDIA 驱动编译 [storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl) 失败并静默回退到 CPU 解码（单帧 `cpuUs` 约 557–656 ms）：
+
+```text
+Internal error: assembly compile error for compute shader at offset 1081:
+line 35, column 35: error: invalid local parameter number (Limit exceeded: 969 >= 512)
+```
+
+原因是默认 uniform 块中的 `uniform uint colors[768]` + `uniform mat4 frames[48]` 在 NVIDIA 计算着色器后端占用了 969 个 local parameter 槽位，超过了 512 上限（而 `GL_MAX_COMPUTE_UNIFORM_COMPONENTS` 仍远大于 1,600，Mesa llvmpipe 亦未拦截）。
+
+修复方案：将 `mat4 frames[48]` 与 `uint colors[768]` 迁入只读 `std430` SSBO `binding = 2`（[storm_unpack.glsl](../src/flex/resources/assets/witherstorm/shaders/core/storm_unpack.glsl) 与 [StormUnpack.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormUnpack.java)），默认 uniform 块降至仅含 `offsetFace`、`faceCount`、`owner`、`mode`、`hot`、`model`、`depthParams`；`supported()` 改查 `GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS >= 3` 与 `GL_MAX_COMPUTE_UNIFORM_COMPONENTS >= 64`；`begin()` / `end()` 完整保存与恢复 `binding = 2` 绑定范围，`close()` 释放缓冲。同时避免无效上传：`pass == 0` 跳过 `colors` 与 `frames` 上传；`pass != 0` 时 `colors[768]` 仅按调色板实例上传一次，`frames[48]` 仅在 `owner >= 2` 时上传。
+
+### Run 1：GPU 计算着色器回读核验（`exactVerify=true`）
+
+- 后端：`STORM_EXACT_BACKEND compute=true capable=true gl=4.6.0 NVIDIA 621.47 renderer=NVIDIA GeForce RTX 4070 Laptop GPU/PCIe/SSE2 sourceBudgetMiB=512`。
+- **`pass=0`（自研着色，`mode == 0`）**：**21/21 归属组（`owner=0..20`）**，每组 512 顶点（共 10,752 顶点），**全部 `peak=0.0`**，零 GL 错误、零警告，停机后 `STORM_EXACT_CLOSED sourceBytes=0`。
+- **`pass=1`（兼容路径 `-Dwitherstorm.renderer=STANDARD`，真正执行 `skin(frames[k])` 并读取 `binding = 2` 的 `frames[48]` 与 `colors[768]`）**：**21/21 归属组（`owner=0..20`）全部通过**，每组 512 顶点（共 10,752 顶点），全部颜色字与 CPU 逐比特一致，位置最大绝对分量差为 **`1.8310547E-4`**（`owner=0`，其余 `owner=10` 为 `6.1035156E-5`、其余组均为 `1.2207031E-4`，远低于 `0.01` 阈值），稳态 `cpuUs` 为 **2,890–3,917 µs**，零 GL 错误、零警告，停机后 `STORM_EXACT_CLOSED sourceBytes=0`。
+
+### Run 2：纯 `EXACT` 性能基线（关闭 `exactVerify`）
+
+- 构建与显存：`pages=10153`、`batches=516`、`units=44712048`、`rectangles=15091021`（实绘 `15091012`）、`source=91238689` 字节、`packed=422548336` 字节，`indexMs=1444`、`packMs=1423`。
+- 上传与 CPU 提交：首帧 `upload=422548588` 字节、`cpuUs=219947`；稳态每帧 **`upload=0`**、驻留 **`resident=422548588`** 字节（约 403 MiB）、稳态 `cpuUs` 为 **3,235–4,354 µs**（约 3.2–4.4 ms，相对首轮 CPU 回退 557 ms 提速约 160×）。远景 `pages=10005..10153/10153`、`draws=516..538`。
+- `STORM_METER` 各阶段（`mspt` 与 `ms` 格式均为 `P50/P95/MAX`）：
+
+| 阶段 | 时长 (s) | TPS | MSPT (ms) | 帧数 | FPS | 帧时 (ms) | `body` (`full/holders/ticking`) |
+| --- | ---: | ---: | --- | ---: | ---: | --- | --- |
+| `empty` | 15.250 | 20.00 | 2.792/4.171/5.906 | 1776 | 116.54 | 8.341/9.593/45.509 | 0/0/0 |
+| `cold` | 21.350 | 20.00 | 2.661/4.031/25.941 | 885 | 41.49 | 33.437/38.561/229.610 | 0/0/0 |
+| `bind` | 20.250 | 20.00 | 2.434/3.488/6.269 | 582 | 28.81 | 34.516/37.636/54.762 | 0/0/0 |
+| `live` | 20.250 | 20.00 | 2.437/3.300/5.732 | 586 | 28.98 | 34.426/36.119/59.890 | 0/0/0 |
+| `swing` | 9.750 | 20.00 | 2.403/3.184/4.159 | 287 | 29.62 | 33.711/35.719/38.051 | 0/0/0 |
+| `move` | 11.000 | 20.00 | 2.385/3.434/5.763 | 321 | 29.28 | 34.126/36.056/39.543 | 0/0/0 |
+| `clear` | 11.750 | 20.00 | 2.276/3.164/4.924 | 1376 | 117.17 | 8.339/9.531/43.135 | 0/0/0 |
+| `coldWindow` | 5.650 | 20.00 | 2.430/3.556/26.393 | 659 | 116.90 | 8.338/9.612/26.044 | 0..25/0..729/0..1 |
+| `loadedWindow` | 6.501 | 20.00 | 2.407/3.479/4.755 | 764 | 117.71 | 8.339/9.567/25.636 | 25/729/1 |
+| `release` | 10.449 | 20.00 | 2.446/49.779/51.091 | 1212 | 116.11 | 8.339/9.655/44.047 | 0..25/0..729/0..1 |
+| `afterRelease` | 5.250 | 20.00 | 2.424/3.017/3.214 | 610 | 116.51 | 8.339/9.885/28.006 | 0/0/0 |
+
+- 瓶颈判断与边界：全身远景下 **CPU 提交仅 3.2–4.4 ms，帧时约 34 ms（~29 FPS）主要由 GPU 光栅化与计算解包约 1,509 万个矩形（~3,018 万三角形）主导**，几乎没有背面/法线锥/遮挡剔除（516–538 次绘制，10,005–10,153/10,153 页可见）。本基线仅覆盖原生 GL 4.6 计算路径（无 Sodium/Iris 与光影包）；默认画质仍保持 `STANDARD`，Sodium/Iris + 光影包 RTX 4070 对照矩阵及背面/遮挡剔除优化待续。
