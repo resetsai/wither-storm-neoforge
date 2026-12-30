@@ -1,11 +1,31 @@
 # 凋零风暴 · 方块环流视觉升华 v3 分阶段执行规范与防跑偏契约
 
-**状态**：已获用户批准（不等待 `main` 合入、云机 + Kaggle 4 核 30 GB / T4 闭环路线），**Phase A / B / C 已完成并推送，Phase D 执行中**
+**状态**：已获用户批准（GitHub Actions 云端优先闭环路线），**Phase A / B / C 已完成并推送，Phase D 执行中**
 **工作分支**：`feat/ring-visual-v3`（干净分叉自 `main @ c9f0063`，绝不合入未审上游分支）
 **不可变美术基线**：[`docs/ring-visual-baseline-v3.md`](ring-visual-baseline-v3.md)
 **自动红线巡检工具**：[`tools/check_ring_visual_guardrails.py`](../tools/check_ring_visual_guardrails.py)
 
-本文件固化 `feat/ring-visual-v3` 的分阶段开发路径、文件修改白名单、阶段闸门、4070 优化接口承接策略与纯云端视觉/视频验收标准，确保任何会话、任何代理在长周期开发或上下文压缩后都不会偏离不可变美术基线 v3 与 `AGENTS.md` 绝对红线。
+本文件固化 `feat/ring-visual-v3` 的分阶段开发路径、文件修改白名单、阶段闸门、美术参考位置索引、M6.5a 逐格基线与纯云端视觉/视频验收标准，确保任何会话、任何代理在长周期开发或上下文压缩后都不会偏离不可变美术基线 v3 与 `AGENTS.md` 绝对红线。
+
+---
+
+## 0. 美术参考与唯一真相源位置索引（防跑偏必读）
+
+开工、审片或调参前必须直接核对下列仓库内路径（**仓库内定稿文档为最高优先级唯一真相源**，云端历史草稿仅作概念图与动态片辅助参照，严禁反向覆盖仓库定稿）：
+
+1. **环流不可变美术基线与玩法决策（仓库内）**：
+   - [`docs/ring-visual-baseline-v3.md`](ring-visual-baseline-v3.md)：不可变美术基线 v3（五大视觉支柱、八态生命周期、色彩语法与红线）
+   - [`docs/decisions/0012-ring-knockdown-replaces-grab.md`](decisions/0012-ring-knockdown-replaces-grab.md)：决策 012（环带击落/爆炸震落 `KNOCKDOWN_FALL` 替代空手抓取）
+   - [`docs/decisions/0010-pack-lighting.md`](decisions/0010-pack-lighting.md)：决策 010（光影包光照、阴影与雾气兼容红线，禁用 `setupNoFog()` 与硬编码暖金）
+   - [`docs/decisions/0003-wound-lining.md`](decisions/0003-wound-lining.md) / [`0004-assimilation.md`](decisions/0004-assimilation.md) / [`0005-full-size-intake.md`](decisions/0005-full-size-intake.md) / [`0011-storm-protection.md`](decisions/0011-storm-protection.md)
+2. **光影、轮廓与环流构图参考（仓库内）**：
+   - [`docs/art-reference-1201.md`](art-reference-1201.md)：主世界四时天光、牵引光锥层次与实机画面验收口径
+   - [`docs/flex-flow-study.md`](flex-flow-study.md) 与 `docs/media/flow-study/`（`flowA.jpg`、`flowB.jpg`、`flowC.jpg`、`flowD.jpg`、`flowBetween.jpg`、`flowBlind.jpg`、`flowGap.jpg`）：远景宽带与近景错层留空对照
+   - [`docs/flex-storm-light.md`](flex-storm-light.md) 与 [`docs/flex-storm-shadow.md`](flex-storm-shadow.md)：牵引光锥与 `StormShadow` 移动体素日食投影口径
+   - [`docs/flex-storm-exact.md`](flex-storm-exact.md)、[`docs/flex-exact-renderer.md`](flex-exact-renderer.md) 与 [`docs/flex-exact-atlas.md`](flex-exact-atlas.md)：M6.5a 全身原格渲染・逐格表面（`EXACT`）规范
+   - [`models/storm-v1/README.md`](../models/storm-v1/README.md) 与 `models/storm-v1/previews/`：3,000 格整模建筑原稿轮廓与预览
+3. **辅助视觉概念图与动态参考片（Google Drive，只读参照）**：
+   - 文件夹 `凋零风暴-方块环设计与美术参考-20261230`（存放概念氛围图、四幕动态参考片及早期设计底稿 `ring-mechanics-and-art.md` / `open-questions.md`）
 
 ---
 
@@ -60,14 +80,14 @@
 ### Phase D · 双尺度四路光影实拍、动态视频审片调优与性能闭环验收（进行中）
 - **允许修改白名单**：
   - 视觉微调：`FlowPath.java`、`FlowReplica.java`、`FlowRenderer.java`、`StormView.java`
-  - 增量测试与开发态展示（不进正式 jar）：`FlowFlightTests.java`、`RingFlowLifecycleTests.java`、`src/flexShowcase/java/io/github/resetsai/witherstorm/flex/RingShowcase.java`、`tools/recipes/ring-v3-phase-d.txt`
-  - 护栏与验收文档：`tools/check_ring_visual_guardrails.py`、`docs/ring-visual-*.md`
+  - 增量测试与开发态展示（不进正式 jar）：`FlowFlightTests.java`、`RingFlowLifecycleTests.java`、`src/flexShowcase/java/io/github/resetsai/witherstorm/flex/RingShowcase.java`、`tools/recipes/ring-v3-*.txt`
+  - 护栏、CI 与验收文档：`tools/check_ring_visual_guardrails.py`、`.github/workflows/ring-visual-v3-ci.yml`、`docs/ring-visual-*.md`
 - **5 项硬交付**：
-  1. **双尺度四路光影实拍图集**：固定远景（`1:1`）+ 中近景（`1:32`），完整凋零风暴 + 五层星环同框实拍原版正午 / 原版暴风阴雨 / 原版深夜（稳态 vs 战局品红）/ Iris + Sodium + MakeUp Ultra Fast 9.6b 黄昏（含地面方解石参照坪 `StormShadow` 移动体素日食投影），外加 `main` 基线同机位 Before/After 对照。
-  2. **动态视频录制与审片调优闭环**：按固定游戏刻抓取连续序列帧并编码 MP4 视频，重点审视五层开普勒差分转速、25°–40° 暗窗掠过节奏、翻滚惯性渐变与五层引力滞后；结合图片与视频对照 `docs/ring-visual-baseline-v3.md` 积极迭代调参重拍至最佳效果。
-  3. **真实玩法链路端到端实拍**：执行真实 `/flex storm pull` 拔地入环并截屏验证。
+  1. **双尺度四路光影实拍图集（活体风暴 `/flex storm idle` + `/flex storm pull`，禁用静态 `bind`）**：固定远景（`1:1 EXACT`）+ 中近景（`1:32`），完整动态凋零风暴 + 五层星环同框实拍原版正午 / 原版暴风阴雨 / 原版深夜（稳态 vs 战局品红）/ Iris + Sodium + MakeUp Ultra Fast 9.6b 黄昏（含地面方解石参照坪 `StormShadow` 移动体素日食投影），外加 `main` 基线同机位 Before/After 对照。
+  2. **动态视频录制与审片调优闭环**：按固定游戏刻抓取连续序列帧并编码 MP4 视频，重点审视五层开普勒差分转速、25°–40° 暗窗掠过节奏、翻滚惯性渐变、五层引力滞后与活体触手穿环尾流；结合图片与视频对照 [`docs/ring-visual-baseline-v3.md`](ring-visual-baseline-v3.md) 积极迭代调参重拍至最佳效果。
+  3. **真实玩法链路端到端实拍**：执行真实 `/flex storm pull` 拔地入环（三道斜向牵引光束）并截屏验证。
   4. **8192 满载同条件 CPU/GC/带宽对照**：与 `main` 基线同条件量化对比。
   5. **最终门禁**：`python3 -B tools/check_ring_visual_guardrails.py --phase D` + `./gradlew -Pflex verifySableRelease build` + 360+ GameTests + 全部 Python 单测全绿，并实时同步至云端 `feat/ring-visual-v3`。
 
-### Post-Merge 收口（上游合入 `main` 后，非阻塞）
-- **动作**：将 `feat/ring-visual-v3` 零冲突对齐至包含 `hygiene → m65a → part2` 的最新 `main`，验证基线编译与全套测试全绿；未来有 RTX 4070 真机时按需补测真机 GPU 绝对帧率与 exact 本体同框。
+### Post-Merge 收口（Phase D 结束且上游合入 `main` 后，本分支收尾阶段）
+- **动作**：将 `feat/ring-visual-v3` 零冲突 rebase/merge 对齐至包含上游 `hygiene → m65a → part2` 的最新 `main`，复跑构建、护栏与全套 GameTests 全绿，发起 PR 合入 `main`（并按 `ROADMAP.md` 交接规则勾选/更新 M6.3 相关证据）；未来有 RTX 4070 Laptop 8GB 真机时按需补测绝对 GPU 帧率与 `EXACT` 本体同框，无需返工业务代码。
