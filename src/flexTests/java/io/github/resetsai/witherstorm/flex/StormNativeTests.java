@@ -1488,6 +1488,12 @@ public final class StormNativeTests {
             world.setBlock(c1,north,18);
             var be1=(net.minecraft.world.level.block.entity.ChestBlockEntity)world.getBlockEntity(c1);
             be1.setItem(0,new ItemStack(Items.COBBLESTONE,5));
+            // Pre-merge check must accept placing rightHalf next to an existing matching SINGLE chest,
+            // and reject placing mismatched facing or an unpaired half into empty space.
+            h.assertTrue(StormStorage.canPlace(world,c2,rightHalf)
+                    && !StormStorage.canPlace(world,c2,southRight)
+                    && !StormStorage.isolated(world,c2,rightHalf),
+                    "Unexpected pre-merge canPlace() decision for double chest");
             world.setBlock(c1,leftHalf,18);
             world.setBlock(c2,rightHalf,18);
             h.assertTrue(StormStorage.isolated(world,c1,leftHalf) && StormStorage.isolated(world,c2,rightHalf),

@@ -71,4 +71,19 @@ final class StormStorage {
                 || !mate.relative(ChestBlock.getConnectedDirection(other)).equals(pos)) return false;
         return !ChestBlock.isChestBlockedAt(world,pos) && !ChestBlock.isChestBlockedAt(world,mate);
     }
+
+    // Pre-write check before setBlock upgrades an adjacent SINGLE chest into LEFT/RIGHT.
+    static boolean canPlace(ServerLevel world,BlockPos pos,BlockState state) {
+        if (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE)==ChestType.SINGLE)
+            return isolated(world,pos,state);
+        if (!accepts(state) || world.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null) return false;
+        var mate=pos.relative(ChestBlock.getConnectedDirection(state));
+        var col=world.getChunkSource().getChunkNow(mate.getX()>>4,mate.getZ()>>4);
+        if (col==null) return false;
+        var other=col.getBlockState(mate);
+        return other.is(Blocks.CHEST) && other.getFluidState().isEmpty()
+                && other.getValue(ChestBlock.TYPE)==ChestType.SINGLE
+                && other.getValue(ChestBlock.FACING)==state.getValue(ChestBlock.FACING)
+                && !ChestBlock.isChestBlockedAt(world,pos) && !ChestBlock.isChestBlockedAt(world,mate);
+    }
 }

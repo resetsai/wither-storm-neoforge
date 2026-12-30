@@ -258,7 +258,11 @@ final class StormNativeAction {
     }
 
     private boolean availableAt(BlockPos target,BlockState st,AABB box) {
-        if (!StormStorage.isolated(body,target,st)) return false;
+        return availableAt(target,st,box,false);
+    }
+
+    private boolean availableAt(BlockPos target,BlockState st,AABB box,boolean preMerge) {
+        if (!(preMerge ? StormStorage.canPlace(body,target,st) : StormStorage.isolated(body,target,st))) return false;
         var path=box.inflate(1);
         if (!world.hasChunksAt(BlockPos.containing(path.minX,path.minY,path.minZ),
                 BlockPos.containing(path.maxX,path.maxY,path.maxZ))
@@ -273,7 +277,7 @@ final class StormNativeAction {
     }
 
     private boolean available() {
-        return availableAt(at,placedState,footprint);
+        return availableAt(at,placedState,footprint,true);
     }
 
     private boolean unchangedAll(Map<BlockPos,BlockState> expected) {
@@ -354,6 +358,16 @@ final class StormNativeAction {
             body.captureBlockSnapshots=true;
             try {
                 require(body.setBlock(at,state,Block.UPDATE_ALL),"真实原格写入被拒绝");
+                if (state.is(Blocks.CHEST) && state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE) {
+                    var mate=StormStorage.partner(at,state);
+                    if (mate!=null) {
+                        var mateOld=body.getBlockState(mate);
+                        var mateNew=mateOld.is(Blocks.CHEST)
+                                ? mateOld.setValue(ChestBlock.TYPE,state.getValue(ChestBlock.TYPE).getOpposite()) : null;
+                        if (chestPairUpgrade(mateOld,mateNew))
+                            require(body.setBlock(mate,mateNew,Block.UPDATE_ALL),"双箱伴生格写入被拒绝");
+                    }
+                }
                 state.getBlock().setPlacedBy(body,at,state,p,stack);
             } finally {
                 body.captureBlockSnapshots=false;
