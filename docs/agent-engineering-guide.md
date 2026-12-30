@@ -100,6 +100,15 @@
 - 本机无全局 Git 身份时，沿用前序提交作者信息提交（`git -c user.name=... -c user.email=... commit`）。
 - 禁止修改 `models/`（除非专门进行建筑交付更新并重跑完整接面审计）。
 
+### 3.4 云端声明式构建与无 `workflow` 权限 MCP 协作机制
+- [`.github/workflows/build.yml`](../.github/workflows/build.yml) 作为薄壳入口，所有可调测试策略下沉至普通文件 [`tools/ci_config.json`](../tools/ci_config.json) 与执行器 [`tools/ci_run.py`](../tools/ci_run.py)（含单元测试 [`tools/test_ci_run.py`](../tools/test_ci_run.py)）。
+- 后续仅具备普通 `repo` 写权限、无 `workflow` 权限的纯 GitHub MCP 会话，可在各自功能分支上直接修改 `tools/ci_config.json` 与 `tools/recipes/*.txt`（无需修改 `.github/workflows/`）：
+  - `extra_python_checks`：追加位于 `tools/` 下的 `.py` 校验命令（零 shell 拼接，禁止目录穿越与绝对路径）。
+  - `gametests`：控制是否运行基础（`-PsableLab`）与柔性（`-Pflex -PsableLab`）GameTest 及 PR 评论摘要匹配正则。
+  - `cloud_client`：填写 `tools/recipes/*.txt` 剧本路径与可选 `detail`（`OVERVIEW`/`STANDARD`/`FINE`/`EXACT`）及 `post_check` 后置校验脚本，在 GitHub Actions 上通过 `Xvfb` + Mesa `llvmpipe` 软件光栅自动执行无头客户端走查并上传日志/截图 Artifact。
+- 云端每次在同仓库 PR 上跑完 `gametests`、`cloud-client` 或 `build` 失败时，会自动把遥测摘要与失败尾部回写到 PR 评论，纯 MCP 会话可直接用 `pull_request_read(method="get_check_runs")` 与 `pull_request_read(method="get_comments")` 验收。
+- **诚实边界**：云端 `Xvfb` + Mesa `llvmpipe` 结果仅作功能、交互与日志契约验收，必须单列设备边界，绝不冒充 RTX 4070 硬件渲染帧率或光影实机验收。
+
 ---
 
 ## 4. 当前基线速览（`main` 合入 `hygiene` + `M6.5a` + `M6.5b part2`）
