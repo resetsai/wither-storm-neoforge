@@ -374,4 +374,63 @@ public final class FlowFlightTests {
         LogUtils.getLogger().info("RING_V3_PHASE_A layers=5 leading={} lagCheck=ok darkWindows=ok tumble=ok",leadingCount);
         h.succeed();
     }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void visualMetadataAndAlbedo(GameTestHelper h) {
+        try (var wire = new Wire(h)) {
+            // 1. Verify zero-byte overhead when visual==0 and exact 2-byte overhead when visual!=0
+            var plain = new FlowPath.Unit(new UUID(101,202),NOW-100,new Vec3(10.5,80.5,-10.5),CENTER);
+            short grassVis = FlowPath.packVisual(FlowPath.PHASE_ORBIT,FlowPath.PALETTE_GRASS,0);
+            short ejectVis = FlowPath.packVisual(FlowPath.PHASE_DEBRIS_EJECT,FlowPath.PALETTE_STORM,0);
+            short shredVis = FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,FlowPath.PALETTE_STONE,0);
+            var withVis = new FlowPath.Unit(plain.id(),plain.born(),plain.source(),plain.origin(),null,grassVis);
+            wire.copy(new FlowPacket(ID,1,NOW,-1,1,CENTER,R,List.of(plain),List.of()));
+            int plainBytes = wire.bytes;
+            var decodedVis = wire.copy(new FlowPacket(ID,2,NOW,-1,2,CENTER,R,List.of(withVis),List.of()));
+            int visBytes = wire.bytes;
+            h.assertTrue(visBytes==plainBytes+2 && decodedVis.added().getFirst().visual()==grassVis,
+                    "Expected exact 2-byte visual overhead: "+plainBytes+" -> "+visBytes);
+
+            // 2. Verify malformed visual bits rejected by FlowPacket.CODEC
+            wire.b.clear();
+            FlowPacket.CODEC.encode(wire.b,decodedVis);
+            int badPos = wire.b.writerIndex()-2;
+            wire.b.setShort(badPos,(short)0x8000); // invalid reserved high bit
+            boolean rejected = false;
+            try { FlowPacket.CODEC.decode(wire.b); }
+            catch (DecoderException expected) { rejected = true; }
+            h.assertTrue(rejected,"Malformed visual metadata not rejected");
+
+            // 3. Verify Three-Stage Albedo Corruption & strict magenta exclusivity
+            var ejectUnit = new FlowPath.Unit(new UUID(301,402),NOW-500,plain.source(),CENTER,null,ejectVis);
+            var repairUnit = new FlowPath.Unit(new UUID(302,403),NOW-500,plain.source(),CENTER,null,
+                    FlowPath.packVisual(FlowPath.PHASE_REPAIR_DIRECT,FlowPath.PALETTE_STORM,0));
+            var shredUnit = new FlowPath.Unit(new UUID(303,404),NOW-500,plain.source(),CENTER,null,shredVis);
+            h.assertTrue(FlowPath.isCombatMagenta(ejectUnit) && FlowPath.isCombatMagenta(repairUnit)
+                    && FlowPath.albedoRgb(ejectUnit,R,NOW,0)==FlowPath.MAGENTA_COMBAT_RGB,"Combat magenta missing");
+            h.assertTrue(!FlowPath.isCombatMagenta(withVis) && !FlowPath.isCombatMagenta(shredUnit),
+                    "Magenta leaked to non-combat unit");
+            h.assertTrue(FlowPath.visualScale(shredUnit)==FlowPath.OVERCAP_SCALE
+                    && FlowPath.albedoRgb(shredUnit,R,NOW,0)==FlowPath.OVERCAP_MATTE_RGB,"Overcap shred style mismatch");
+            // Grass top vs side during ascent (corruption == 0)
+            var risingGrass = new FlowPath.Unit(plain.id(),NOW-5,plain.source(),CENTER,null,grassVis);
+            h.assertTrue(FlowPath.corruption(risingGrass,R,NOW)==0
+                    && FlowPath.albedoRgb(risingGrass,R,NOW,3)==FlowPath.GRASS_TOP_RGB
+                    && FlowPath.albedoRgb(risingGrass,R,NOW,0)==0xFFFFFF,"Natural ascent albedo corrupted early");
+
+            // 4. Verify outer rings L4-L5 preserve 35%-50% natural terrain speckle
+            int outerTotal = 0, outerNatural = 0;
+            for (int i=0;i<400;i++) {
+                var u = unit(i);
+                if (FlowPath.layer(u.id())>=3) {
+                    outerTotal++;
+                    if (FlowPath.isNaturalSpeckle(u.id())) outerNatural++;
+                }
+            }
+            double ratio = outerNatural/(double)Math.max(1,outerTotal);
+            h.assertTrue(ratio>=0.35 && ratio<=0.50,"Outer natural speckle ratio out of 35-50% band: "+ratio);
+            LogUtils.getLogger().info("RING_V3_PHASE_B visOverhead=2 outerSpeckle={} magentaExclusive=ok shredScale=0.3",ratio);
+        }
+        h.succeed();
+    }
 }

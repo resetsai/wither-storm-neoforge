@@ -28,7 +28,7 @@ import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Discrete voxel cubes for each server-approved unit, using world lighting, StormDepth, and StormShadow. */
+/** Discrete voxel cubes with Three-Stage Albedo Corruption, world lighting, StormDepth, and StormShadow. */
 @EventBusSubscriber(modid="witherstorm",value=Dist.CLIENT)
 public final class FlowRenderer {
     private static final int[][] SIDES = {{0,4,6,2},{1,3,7,5},{0,1,5,4},{2,6,7,3},{0,2,3,1},{4,5,7,6}};
@@ -40,6 +40,21 @@ public final class FlowRenderer {
             ResourceLocation.fromNamespaceAndPath("witherstorm","block/storm_block_2"),
             ResourceLocation.fromNamespaceAndPath("witherstorm","block/storm_block_3")
     };
+    private static final ResourceLocation[] TERRAIN_SIDE = {
+            STORM[0],
+            ResourceLocation.withDefaultNamespace("block/grass_block_side"),
+            ResourceLocation.withDefaultNamespace("block/dirt"),
+            ResourceLocation.withDefaultNamespace("block/stone"),
+            ResourceLocation.withDefaultNamespace("block/cobblestone"),
+            ResourceLocation.withDefaultNamespace("block/andesite"),
+            ResourceLocation.withDefaultNamespace("block/deepslate"),
+            ResourceLocation.withDefaultNamespace("block/oak_log"),
+            ResourceLocation.withDefaultNamespace("block/sand"),
+            ResourceLocation.withDefaultNamespace("block/gravel"),
+            ResourceLocation.withDefaultNamespace("block/obsidian")
+    };
+    private static final ResourceLocation GRASS_TOP = ResourceLocation.withDefaultNamespace("block/grass_block_top");
+    private static final ResourceLocation OAK_LOG_TOP = ResourceLocation.withDefaultNamespace("block/oak_log_top");
 
     private static final Draw REUSABLE = new Draw();
 
@@ -71,7 +86,9 @@ public final class FlowRenderer {
     private static final class Draw implements FlowReplica.Sink {
         private final RenderType flow = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
         private final RenderType paid = RenderType.entityCutoutNoCullZOffset(TextureAtlas.LOCATION_BLOCKS);
-        private final TextureAtlasSprite[] icons = new TextureAtlasSprite[STORM.length];
+        private final TextureAtlasSprite[] stormIcons = new TextureAtlasSprite[STORM.length];
+        private final TextureAtlasSprite[] terrainIcons = new TextureAtlasSprite[TERRAIN_SIDE.length];
+        private TextureAtlasSprite grassTopIcon, oakLogTopIcon;
         private final Vector3f[] corner = new Vector3f[8];
         private final Vector3f localCorner = new Vector3f();
         private final Vector3f rotNormal = new Vector3f();
@@ -103,23 +120,26 @@ public final class FlowRenderer {
             eye = event.getCamera().getPosition();
             shadowPass = shadow;
             var atlas = mc.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
-            for (int i=0;i<icons.length;i++) icons[i] = atlas.apply(STORM[i]);
+            for (int i=0;i<stormIcons.length;i++) stormIcons[i] = atlas.apply(STORM[i]);
+            for (int i=0;i<terrainIcons.length;i++) terrainIcons[i] = atlas.apply(TERRAIN_SIDE[i]);
+            grassTopIcon = atlas.apply(GRASS_TOP);
+            oakLogTopIcon = atlas.apply(OAK_LOG_TOP);
         }
 
-        @Override public void cube(UUID id,Vec3 center) { draw(id,center,0,0,flow); }
+        @Override public void cube(UUID id,Vec3 center) { draw(null,id,center,0,0,FlowPath.DEFAULT_RADIUS,flow); }
 
         @Override public void cube(FlowPath.Unit unit,Vec3 center,double tick,double radius,Vec3 ringCenter) {
             double tumble = shadowPass ? 0 : FlowPath.tumble(unit,ringCenter,radius,tick);
-            draw(unit.id(),center,tumble,tick,flow);
+            draw(unit,unit.id(),center,tumble,tick,radius,flow);
         }
 
         // A paid block can remain in vanilla's compiled chunk for a few frames.
         // Use the stock depth bias while exactly coplanar. No extra geometry,
         // prediction of future debits, or change to the cube or picking centre.
-        @Override public void handoff(UUID id,Vec3 center) { draw(id,center,0,0,paid); }
+        @Override public void handoff(UUID id,Vec3 center) { draw(null,id,center,0,0,FlowPath.DEFAULT_RADIUS,paid); }
 
         @Override public void handoff(FlowPath.Unit unit,Vec3 center,double tick,double radius,Vec3 ringCenter) {
-            draw(unit.id(),center,0,0,paid);
+            draw(unit,unit.id(),center,0,tick,radius,paid);
         }
 
         void finish() {
@@ -132,20 +152,44 @@ public final class FlowRenderer {
             buffers = null;
         }
 
-        private void draw(UUID id,Vec3 center,double tumble,double tick,RenderType type) {
+        private TextureAtlasSprite iconFor(FlowPath.Unit unit,UUID id,int palette,int side) {
+            if (palette==FlowPath.PALETTE_STORM) return stormIcons[Math.floorMod(id.hashCode(),stormIcons.length)];
+            if (palette==FlowPath.PALETTE_GRASS) {
+                if (side==3) return grassTopIcon;
+                if (side==2) return terrainIcons[FlowPath.PALETTE_DIRT];
+                return terrainIcons[FlowPath.PALETTE_GRASS];
+            }
+            if (palette==FlowPath.PALETTE_OAK_LOG && (side==2 || side==3)) return oakLogTopIcon;
+            return terrainIcons[palette];
+        }
+
+        private int colorFor(FlowPath.Unit unit,double radius,double tick,int side) {
+            int rgb = unit==null || shadowPass ? 0xFFFFFF : FlowPath.albedoRgb(unit,radius,tick,side);
+            int shade = SHADE[side];
+            int r = (((rgb>>>16)&255)*shade)/255;
+            int g = (((rgb>>>8)&255)*shade)/255;
+            int b = ((rgb&255)*shade)/255;
+            return 0xff000000|(r<<16)|(g<<8)|b;
+        }
+
+        private void draw(FlowPath.Unit unit,UUID id,Vec3 center,double tumble,double tick,double radius,RenderType type) {
             if (!shadowPass && frustum!=null && !frustum.isVisible(AABB.ofSize(center,1.2,1.2,1.2))) return;
             if (layer!=type) {
                 if (layer!=null) buffers.endBatch(layer);
                 layer = type;
                 out = buffers.getBuffer(layer);
             }
-            var icon = icons[Math.floorMod(id.hashCode(),icons.length)];
+            float half = unit==null ? 0.5f : 0.5f*FlowPath.visualScale(unit);
+            int palette = unit==null ? FlowPath.PALETTE_STORM : FlowPath.effectivePalette(unit);
             double dx = center.x-eye.x, dy = center.y-eye.y, dz = center.z-eye.z;
             double distSq = dx*dx+dy*dy+dz*dz;
             float x = (float)dx, y = (float)dy, z = (float)dz;
             int light = shadowPass || level==null
                     ? LightTexture.FULL_BRIGHT
                     : LevelRenderer.getLightColor(level,lightPos.set(Mth.floor(center.x),Mth.floor(center.y),Mth.floor(center.z)));
+            if (!shadowPass && unit!=null && FlowPath.isCombatMagenta(unit)) {
+                light = LightTexture.pack(Math.max(12,LightTexture.block(light)),LightTexture.sky(light));
+            }
 
             boolean rotate = tumble>1e-3 && distSq<LOD_TUMBLE_SQ;
             if (rotate) {
@@ -156,7 +200,7 @@ public final class FlowRenderer {
                 float phase = (float)(tick*tumble);
                 tumbleRot.rotationXYZ(phase*rateX,phase*rateY,phase*rateZ);
                 for (int i=0;i<8;i++) {
-                    localCorner.set((i&1)==0 ? -.5f:.5f,(i&2)==0 ? -.5f:.5f,(i&4)==0 ? -.5f:.5f);
+                    localCorner.set((i&1)==0 ? -half:half,(i&2)==0 ? -half:half,(i&4)==0 ? -half:half);
                     tumbleRot.transform(localCorner);
                     matrix.transformPosition(x+localCorner.x,y+localCorner.y,z+localCorner.z,corner[i]);
                     if (!shadowPass) StormDepth.project(projection,corner[i]);
@@ -165,33 +209,33 @@ public final class FlowRenderer {
                     float[] n = NORMALS[side];
                     rotNormal.set(n[0],n[1],n[2]);
                     tumbleRot.transform(rotNormal);
-                    if (rotNormal.x*x+rotNormal.y*y+rotNormal.z*z<0.6f) {
-                        face(icon,side,rotNormal.x,rotNormal.y,rotNormal.z,light);
+                    if (rotNormal.x*x+rotNormal.y*y+rotNormal.z*z<half+0.1f) {
+                        face(iconFor(unit,id,palette,side),side,rotNormal.x,rotNormal.y,rotNormal.z,
+                                colorFor(unit,radius,tick,side),light);
                     }
                 }
             } else {
                 for (int i=0;i<8;i++) {
-                    matrix.transformPosition(x+((i&1)==0 ? -.5f:.5f),
-                            y+((i&2)==0 ? -.5f:.5f),z+((i&4)==0 ? -.5f:.5f),corner[i]);
+                    matrix.transformPosition(x+((i&1)==0 ? -half:half),
+                            y+((i&2)==0 ? -half:half),z+((i&4)==0 ? -half:half),corner[i]);
                     if (!shadowPass) StormDepth.project(projection,corner[i]);
                 }
-                if (shadowPass || Math.abs(x)>.5f) {
-                    if (shadowPass || x>0) face(icon,0,-1,0,0,light);
-                    if (shadowPass || x<0) face(icon,1,1,0,0,light);
+                if (shadowPass || Math.abs(x)>half) {
+                    if (shadowPass || x>0) face(iconFor(unit,id,palette,0),0,-1,0,0,colorFor(unit,radius,tick,0),light);
+                    if (shadowPass || x<0) face(iconFor(unit,id,palette,1),1,1,0,0,colorFor(unit,radius,tick,1),light);
                 }
-                if (shadowPass || Math.abs(y)>.5f) {
-                    if (shadowPass || y>0) face(icon,2,0,-1,0,light);
-                    if (shadowPass || y<0) face(icon,3,0,1,0,light);
+                if (shadowPass || Math.abs(y)>half) {
+                    if (shadowPass || y>0) face(iconFor(unit,id,palette,2),2,0,-1,0,colorFor(unit,radius,tick,2),light);
+                    if (shadowPass || y<0) face(iconFor(unit,id,palette,3),3,0,1,0,colorFor(unit,radius,tick,3),light);
                 }
-                if (shadowPass || Math.abs(z)>.5f) {
-                    if (shadowPass || z>0) face(icon,4,0,0,-1,light);
-                    if (shadowPass || z<0) face(icon,5,0,0,1,light);
+                if (shadowPass || Math.abs(z)>half) {
+                    if (shadowPass || z>0) face(iconFor(unit,id,palette,4),4,0,0,-1,colorFor(unit,radius,tick,4),light);
+                    if (shadowPass || z<0) face(iconFor(unit,id,palette,5),5,0,0,1,colorFor(unit,radius,tick,5),light);
                 }
             }
         }
 
-        private void face(TextureAtlasSprite icon,int side,float nx,float ny,float nz,int light) {
-            int color = 0xff000000|SHADE[side]*0x010101;
+        private void face(TextureAtlasSprite icon,int side,float nx,float ny,float nz,int color,int light) {
             int[] verts = SIDES[side];
             for (int k=0;k<4;k++) {
                 int i = verts[k];

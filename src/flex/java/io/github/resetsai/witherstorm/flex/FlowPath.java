@@ -13,6 +13,36 @@ final class FlowPath {
     private static final int BREAKUP = 24;
     private static final double TAU = 2*Math.PI;
 
+    // 2-byte lightweight visual metadata bitfield (zero block-entity/inventory/NBT payload):
+    // bits 0..2: phase (0..5), bits 3..6: material palette (0..10), bits 7..10: corruption bias (0..15), bits 11..15: 0.
+    static final int PHASE_ORBIT = 0;
+    static final int PHASE_DEBRIS_EJECT = 1;
+    static final int PHASE_REPAIR_DIRECT = 2;
+    static final int PHASE_REPAIR_RECALL = 3;
+    static final int PHASE_OVERCAP_SHRED = 4;
+    static final int PHASE_LINED_DEFLECT = 5;
+    static final int PHASE_MAX = 5;
+
+    static final int PALETTE_STORM = 0;
+    static final int PALETTE_GRASS = 1;
+    static final int PALETTE_DIRT = 2;
+    static final int PALETTE_STONE = 3;
+    static final int PALETTE_COBBLESTONE = 4;
+    static final int PALETTE_ANDESITE = 5;
+    static final int PALETTE_DEEPSLATE = 6;
+    static final int PALETTE_OAK_LOG = 7;
+    static final int PALETTE_SAND = 8;
+    static final int PALETTE_GRAVEL = 9;
+    static final int PALETTE_OBSIDIAN = 10;
+    static final int PALETTE_COUNT = 11;
+
+    static final int OBSIDIAN_PURPLE_RGB = 0x160E26; // RGB(22, 14, 38)
+    static final int MAGENTA_COMBAT_RGB = 0xEB3AE0;  // RGB(235, 58, 224)
+    static final int OVERCAP_MATTE_RGB = 0x34303C;   // RGB(52, 48, 60)
+    static final int DEFLECT_SPARK_RGB = 0xE8D8FF;   // Cool-white + magenta tint
+    static final int GRASS_TOP_RGB = 0x7CBD6B;       // Natural vanilla grass top
+    static final float OVERCAP_SCALE = 0.3f;
+
     // Immutable Art Baseline v3 (Pillar 1 & 5): 5 stepped layers, 19.6 deg tilt,
     // 3-5 tidal arcs with 25-40 deg dark windows, +/-1.5 deg precession, Keplerian omega, 2-12t lag.
     private static final double[] LAYER_RADIUS = {1.02, 1.09, 1.17, 1.25, 1.33};
@@ -23,8 +53,30 @@ final class FlowPath {
     private static final double[] LINEAR_SPEED = {0.42, 0.375, 0.33, 0.285, 0.24};
     private static final double[] LAYER_PHASE_OFFSET = {0.0, 0.82, 1.67, 2.41, 3.19};
     private static final int[] LAG_TICKS = {2, 4, 6, 9, 12};
+    private static final double[] LAYER_CORRUPTION_FLOOR = {0.82, 0.68, 0.45, 0.20, 0.10};
     private static final double TILT_SIN = StrictMath.sin(Math.toRadians(19.6));
     private static final double HEAD_FRACTION = 0.24;
+
+    static short packVisual(int phase,int palette,int corruptionBias) {
+        if (phase<0 || phase>PHASE_MAX || palette<0 || palette>=PALETTE_COUNT
+                || corruptionBias<0 || corruptionBias>15)
+            throw new IllegalArgumentException("Invalid visual metadata");
+        return (short)((phase&7)|((palette&15)<<3)|((corruptionBias&15)<<7));
+    }
+
+    static boolean validVisual(short visual) {
+        int v = Short.toUnsignedInt(visual);
+        if ((v>>>11)!=0) return false;
+        int phase = v&7;
+        int palette = (v>>>3)&15;
+        return phase<=PHASE_MAX && palette<PALETTE_COUNT;
+    }
+
+    static int visualPhase(short visual) { return visual&7; }
+
+    static int visualPalette(short visual) { return (visual>>>3)&15; }
+
+    static int visualCorruptionBias(short visual) { return (visual>>>7)&15; }
 
     /** One additional byte only for material from a surface order. Delay
      * counts the other planned debits, never grants or reserves their blocks. */
@@ -53,12 +105,14 @@ final class FlowPath {
     }
 
     // The launch center fixes the source bearing even if the body later passes over the old source.
-    record Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel) {
-        Unit(UUID id,long born,Vec3 source,Vec3 origin) { this(id,born,source,origin,null); }
-        Unit(UUID id,long born,Vec3 source) { this(id,born,source,null); }
+    record Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel,short visual) {
+        Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel) { this(id,born,source,origin,peel,(short)0); }
+        Unit(UUID id,long born,Vec3 source,Vec3 origin) { this(id,born,source,origin,null,(short)0); }
+        Unit(UUID id,long born,Vec3 source) { this(id,born,source,null,null,(short)0); }
         int separation() { return peel==null?LIFT:LIFT+BREAKUP+peel.delay; }
         Unit {
             if (id==null || born<0 || !valid(source) || origin!=null && !valid(origin)
+                    || !validVisual(visual)
                     || peel!=null && (origin==null || source.x!=Math.floor(source.x)+.5
                     || source.y!=Math.floor(source.y)+.5 || source.z!=Math.floor(source.z)+.5))
                 throw new IllegalArgumentException("Invalid flow source");
@@ -98,6 +152,81 @@ final class FlowPath {
     static double layerOmega(double radius,int band) { return LINEAR_SPEED[band]/layerRadius(radius,band); }
 
     static boolean isLeadingChunk(UUID id) { return unitArcFraction(seed(id))<HEAD_FRACTION; }
+
+    /** Outer-ring L4-L5 steady-state natural terrain speckle selector (~44%, inside 35%-50% baseline). */
+    static boolean isNaturalSpeckle(UUID id) {
+        int band = layer(id);
+        if (band<3) return false;
+        int bucket = Math.floorMod((int)(seed(id)>>>48),100);
+        return bucket<44;
+    }
+
+    /** Effective terrain/storm palette for rendering (outer-ring speckle assigns natural terrain when unset). */
+    static int effectivePalette(Unit unit) {
+        int p = visualPalette(unit.visual);
+        if (p!=PALETTE_STORM) return p;
+        int phase = visualPhase(unit.visual);
+        if (phase!=PHASE_ORBIT || !isNaturalSpeckle(unit.id)) return PALETTE_STORM;
+        int pick = Math.floorMod((int)(seed(unit.id)>>>36),6);
+        return switch (pick) {
+            case 0 -> PALETTE_GRASS;
+            case 1 -> PALETTE_DIRT;
+            case 2 -> PALETTE_STONE;
+            case 3 -> PALETTE_ANDESITE;
+            case 4 -> PALETTE_DEEPSLATE;
+            default -> PALETTE_OAK_LOG;
+        };
+    }
+
+    /** Visual cube scale: 0.3x for OVERCAP_SHRED, 1.0x for all other active units. */
+    static float visualScale(Unit unit) {
+        return visualPhase(unit.visual)==PHASE_OVERCAP_SHRED ? OVERCAP_SCALE : 1.0f;
+    }
+
+    /** True iff this unit is authorized to display combat-exclusive vibrant magenta/bright-purple. */
+    static boolean isCombatMagenta(Unit unit) {
+        int phase = visualPhase(unit.visual);
+        return phase==PHASE_DEBRIS_EJECT || phase==PHASE_REPAIR_DIRECT || phase==PHASE_REPAIR_RECALL;
+    }
+
+    /** Three-Stage Albedo Corruption factor in [0, 1] for ORBIT_NATURAL units. */
+    static double corruption(Unit unit,double radius,double tick) {
+        int phase = visualPhase(unit.visual);
+        if (phase!=PHASE_ORBIT) return 0;
+        double age = tick-unit.born;
+        int band = layer(unit.id);
+        int enter = travel(unit,layerRadius(radius,band));
+        if (age<=enter) return 0;
+        double omega = layerOmega(radius,band);
+        double orbits = ((age-enter)*omega)/TAU;
+        double bias = visualCorruptionBias(unit.visual)/15.0;
+        double raw = Math.clamp(LAYER_CORRUPTION_FLOOR[band]+0.18*Math.min(2.5,orbits)+0.35*bias,0.0,1.0);
+        if (band>=3 && isNaturalSpeckle(unit.id)) return Math.min(raw,0.28);
+        return raw;
+    }
+
+    /** Resolve vertex RGB tint (0xRRGGBB) obeying Pillar 2 Three-Stage Albedo Corruption. */
+    static int albedoRgb(Unit unit,double radius,double tick,int side) {
+        int phase = visualPhase(unit.visual);
+        if (phase==PHASE_OVERCAP_SHRED) return OVERCAP_MATTE_RGB;
+        if (phase==PHASE_LINED_DEFLECT) return DEFLECT_SPARK_RGB;
+        if (isCombatMagenta(unit)) return MAGENTA_COMBAT_RGB;
+
+        int pal = effectivePalette(unit);
+        int baseRgb = (pal==PALETTE_GRASS && side==3) ? GRASS_TOP_RGB : 0xFFFFFF;
+        double c = corruption(unit,radius,tick);
+        if (c<=1e-4) return baseRgb;
+        return lerpRgb(baseRgb,OBSIDIAN_PURPLE_RGB,c);
+    }
+
+    private static int lerpRgb(int a,int b,double t) {
+        int ar=(a>>>16)&255, ag=(a>>>8)&255, ab=a&255;
+        int br=(b>>>16)&255, bg=(b>>>8)&255, bb=b&255;
+        int r=(int)Math.round(ar+(br-ar)*t);
+        int g=(int)Math.round(ag+(bg-ag)*t);
+        int bl=(int)Math.round(ab+(bb-ab)*t);
+        return (r<<16)|(g<<8)|bl;
+    }
 
     private static double unitArcFraction(long bits) { return ((bits>>>16)&1023)/1023.0; }
 
