@@ -10,7 +10,9 @@
       "GAME TESTS COMPLETE",
       "PASS ",
       "M65B1_",
-      "STORM_LEASE_MOVE"
+      "STORM_LEASE_MOVE",
+      "LogTestReporter",
+      "required tests failed"
     ]
   },
   "cloud_client": {

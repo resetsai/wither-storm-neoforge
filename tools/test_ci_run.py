@@ -181,6 +181,23 @@ class CiRunTests(unittest.TestCase):
             self.assertIn("--- FAILURE TAIL ---", md)
             self.assertIn("ERROR boom line", md)
 
+            gt_log = Path(tmp) / "flex-gt.log"
+            gt_log.write_text(
+                "boot\n[Server thread/ERROR] [minecraft/LogTestReporter]: foo failed at 1, 2, 3! boom\n"
+                + "\n".join(f"pad {i}" for i in range(60)) + "\n",
+                encoding="utf-8",
+            )
+            gt_md = ci_run.build_summary(
+                kind="gametest",
+                status="failure",
+                run_url="https://example.invalid/run/2",
+                sha="1234567890",
+                run_number="100",
+                patterns=["All .* required tests passed"],
+                log_paths=[gt_log],
+            )
+            self.assertIn("foo failed at 1, 2, 3! boom", gt_md)
+
 
 if __name__ == "__main__":
     unittest.main()

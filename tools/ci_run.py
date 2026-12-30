@@ -402,7 +402,10 @@ def build_summary(
     max_matches: int = 60,
     failure_tail: int = 50,
 ) -> str:
-    combined_re = re.compile("|".join(f"(?:{p})" for p in patterns)) if patterns else None
+    eff_patterns = list(patterns)
+    if status != "success":
+        eff_patterns.extend(["LogTestReporter", "required tests failed", "failed at ", "AssertionError", "CI_CONFIG_ERROR"])
+    combined_re = re.compile("|".join(f"(?:{p})" for p in eff_patterns)) if eff_patterns else None
     matched: list[str] = []
     tail_lines: list[str] = []
 
