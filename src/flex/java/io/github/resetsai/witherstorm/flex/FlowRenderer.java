@@ -1,11 +1,16 @@
 package io.github.resetsai.witherstorm.flex;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -28,7 +33,7 @@ import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Discrete voxel cubes with Three-Stage Albedo Corruption, world lighting, StormDepth, and StormShadow. */
+/** Discrete voxel cubes with Three-Stage Albedo Corruption, world lighting, smooth atmospheric perspective, StormDepth, and StormShadow. */
 @EventBusSubscriber(modid="witherstorm",value=Dist.CLIENT)
 public final class FlowRenderer {
     private static final int[][] SIDES = {{0,4,6,2},{1,3,7,5},{0,1,5,4},{2,6,7,3},{0,2,3,1},{4,5,7,6}};
@@ -57,6 +62,23 @@ public final class FlowRenderer {
     private static final ResourceLocation OAK_LOG_TOP = ResourceLocation.withDefaultNamespace("block/oak_log_top");
     private static final ResourceLocation COMBAT_BRIGHT = ResourceLocation.withDefaultNamespace("block/white_concrete");
 
+    // Main world pass uses POSITION_TEX_COLOR so far-side and 1:1 kilometre-scale rings are never
+    // hard-clipped by vanilla's 12-chunk linear entity fog; live world fog color is blended smoothly instead.
+    private static final RenderType FLOW_WORLD = RenderType.create(
+            "witherstorm_ring_flow_world",
+            DefaultVertexFormat.POSITION_TEX_COLOR,
+            VertexFormat.Mode.QUADS,
+            65536,
+            false,
+            false,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionTexColorShader))
+                    .setTextureState(new RenderStateShard.TextureStateShard(TextureAtlas.LOCATION_BLOCKS,false,true))
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(RenderStateShard.COLOR_DEPTH_WRITE)
+                    .createCompositeState(false));
+
     private static final Draw REUSABLE = new Draw();
 
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { FlowReplica.clear(); }
@@ -70,8 +92,9 @@ public final class FlowRenderer {
         var mc = Minecraft.getInstance();
         var view = FlowReplica.view(mc.level);
         if (view==null) return;
-        REUSABLE.begin(event,mc,false);
-        view.draw(mc.level.getGameTime(),event.getPartialTick().getGameTimeDeltaPartialTick(false),REUSABLE);
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        REUSABLE.begin(event,mc,false,partial);
+        view.draw(mc.level.getGameTime(),partial,REUSABLE);
         REUSABLE.finish();
     }
 
@@ -79,13 +102,14 @@ public final class FlowRenderer {
     static void renderShadow(RenderLevelStageEvent event,Minecraft mc) {
         var view = FlowReplica.view(mc.level);
         if (view==null) return;
-        REUSABLE.begin(event,mc,true);
-        view.draw(mc.level.getGameTime(),event.getPartialTick().getGameTimeDeltaPartialTick(false),REUSABLE);
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        REUSABLE.begin(event,mc,true,partial);
+        view.draw(mc.level.getGameTime(),partial,REUSABLE);
         REUSABLE.finish();
     }
 
     private static final class Draw implements FlowReplica.Sink {
-        private final RenderType flow = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
+        private final RenderType shadowType = RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
         private final RenderType paid = RenderType.entityCutoutNoCullZOffset(TextureAtlas.LOCATION_BLOCKS);
         private final TextureAtlasSprite[] stormIcons = new TextureAtlasSprite[STORM.length];
         private final TextureAtlasSprite[] terrainIcons = new TextureAtlasSprite[TERRAIN_SIDE.length];
@@ -107,12 +131,15 @@ public final class FlowRenderer {
         private Frustum frustum;
         private Vec3 eye;
         private boolean shadowPass;
+        private float skyBrightness;
+        private float rainLevel;
+        private float fogR, fogG, fogB;
 
         Draw() {
             for (int i=0;i<8;i++) corner[i] = new Vector3f();
         }
 
-        void begin(RenderLevelStageEvent event,Minecraft mc,boolean shadow) {
+        void begin(RenderLevelStageEvent event,Minecraft mc,boolean shadow,float partialTick) {
             buffers = mc.renderBuffers().bufferSource();
             level = mc.level;
             layer = null;
@@ -123,6 +150,19 @@ public final class FlowRenderer {
             frustum = event.getFrustum();
             eye = event.getCamera().getPosition();
             shadowPass = shadow;
+            if (level!=null) {
+                rainLevel = Mth.clamp(level.getRainLevel(partialTick),0.0f,1.0f);
+                float sky = Mth.clamp(1.0f-level.getSkyDarken()/12.2f,0.16f,1.0f);
+                skyBrightness = sky*(1.0f-0.16f*rainLevel);
+            } else {
+                rainLevel = 0.0f;
+                skyBrightness = 1.0f;
+            }
+            float[] fog = RenderSystem.getShaderFogColor();
+            fogR = fog!=null && fog.length>=3 ? fog[0] : 0.6f;
+            fogG = fog!=null && fog.length>=3 ? fog[1] : 0.7f;
+            fogB = fog!=null && fog.length>=3 ? fog[2] : 0.85f;
+
             var atlas = mc.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
             for (int i=0;i<stormIcons.length;i++) stormIcons[i] = atlas.apply(STORM[i]);
             for (int i=0;i<terrainIcons.length;i++) terrainIcons[i] = atlas.apply(TERRAIN_SIDE[i]);
@@ -131,16 +171,15 @@ public final class FlowRenderer {
             combatBrightIcon = atlas.apply(COMBAT_BRIGHT);
         }
 
-        @Override public void cube(UUID id,Vec3 center) { draw(null,id,center,0,0,FlowPath.DEFAULT_RADIUS,flow); }
+        @Override public void cube(UUID id,Vec3 center) {
+            draw(null,id,center,0,0,FlowPath.DEFAULT_RADIUS,shadowPass ? shadowType : FLOW_WORLD);
+        }
 
         @Override public void cube(FlowPath.Unit unit,Vec3 center,double tick,double radius,Vec3 ringCenter) {
             double tumble = shadowPass ? 0 : FlowPath.tumble(unit,ringCenter,radius,tick);
-            draw(unit,unit.id(),center,tumble,tick,radius,flow);
+            draw(unit,unit.id(),center,tumble,tick,radius,shadowPass ? shadowType : FLOW_WORLD);
         }
 
-        // A paid block can remain in vanilla's compiled chunk for a few frames.
-        // Use the stock depth bias while exactly coplanar. No extra geometry,
-        // prediction of future debits, or change to the cube or picking centre.
         @Override public void handoff(UUID id,Vec3 center) { draw(null,id,center,0,0,FlowPath.DEFAULT_RADIUS,paid); }
 
         @Override public void handoff(FlowPath.Unit unit,Vec3 center,double tick,double radius,Vec3 ringCenter) {
@@ -182,12 +221,20 @@ public final class FlowRenderer {
             return terrainIcons[palette];
         }
 
-        private int colorFor(FlowPath.Unit unit,double radius,double tick,int side) {
+        private int colorFor(FlowPath.Unit unit,double radius,double tick,int side,float lightScale,float haze) {
             int rgb = unit==null || shadowPass ? 0xFFFFFF : FlowPath.albedoRgb(unit,radius,tick,side);
             int shade = SHADE[side];
-            int r = (((rgb>>>16)&255)*shade)/255;
-            int g = (((rgb>>>8)&255)*shade)/255;
-            int b = ((rgb&255)*shade)/255;
+            float rf = ((((rgb>>>16)&255)*shade)/255.0f)*lightScale;
+            float gf = ((((rgb>>>8)&255)*shade)/255.0f)*lightScale;
+            float bf = (((rgb&255)*shade)/255.0f)*lightScale;
+            if (!shadowPass && haze>1e-3f) {
+                rf = rf+(fogR*255.0f-rf)*haze;
+                gf = gf+(fogG*255.0f-gf)*haze;
+                bf = bf+(fogB*255.0f-bf)*haze;
+            }
+            int r = Mth.clamp(Math.round(rf),0,255);
+            int g = Mth.clamp(Math.round(gf),0,255);
+            int b = Mth.clamp(Math.round(bf),0,255);
             return 0xff000000|(r<<16)|(g<<8)|b;
         }
 
@@ -200,18 +247,44 @@ public final class FlowRenderer {
                 layer = type;
                 out = buffers.getBuffer(layer);
             }
+            boolean worldPass = (type==FLOW_WORLD);
+            double dist = Math.sqrt(distSq);
             float half = unit==null ? 0.5f : 0.5f*FlowPath.visualScale(unit);
-            if (!shadowPass && distSq>260.0*260.0) {
+            if (!shadowPass && dist>240.0) {
                 // Kilometre-scale discrete voxel-cluster LOD so 1:1 full-scale far views remain legible.
-                half *= (float)Math.min(18.0,Math.sqrt(distSq)/180.0);
+                half *= (float)Math.min(28.0,dist/160.0);
             }
             int palette = unit==null ? FlowPath.PALETTE_STORM : FlowPath.effectivePalette(unit);
             float x = (float)dx, y = (float)dy, z = (float)dz;
-            int light = shadowPass || level==null
-                    ? LightTexture.FULL_BRIGHT
-                    : LevelRenderer.getLightColor(level,lightPos.set(Mth.floor(center.x),Mth.floor(center.y),Mth.floor(center.z)));
-            if (!shadowPass && unit!=null && FlowPath.isCombatMagenta(unit)) {
-                light = LightTexture.pack(15,LightTexture.sky(light));
+            int light = LightTexture.FULL_BRIGHT;
+            float lightScale = 1.0f;
+            float haze = 0.0f;
+
+            if (!shadowPass) {
+                boolean combatGlow = unit!=null && (FlowPath.isCombatMagenta(unit)
+                        || FlowPath.visualPhase(unit.visual())==FlowPath.PHASE_LINED_DEFLECT);
+                if (!worldPass) {
+                    light = level==null
+                            ? LightTexture.FULL_BRIGHT
+                            : LevelRenderer.getLightColor(level,lightPos.set(Mth.floor(center.x),Mth.floor(center.y),Mth.floor(center.z)));
+                    if (combatGlow) light = LightTexture.pack(15,LightTexture.sky(light));
+                } else {
+                    if (combatGlow) {
+                        lightScale = 1.0f;
+                    } else if (level!=null && dist<220.0 && level.isLoaded(lightPos.set(Mth.floor(center.x),Mth.floor(center.y),Mth.floor(center.z)))) {
+                        int packed = LevelRenderer.getLightColor(level,lightPos);
+                        float skyL = (LightTexture.sky(packed)/15.0f)*skyBrightness;
+                        float blkL = LightTexture.block(packed)/15.0f;
+                        lightScale = Mth.clamp(Math.max(skyL,blkL),0.14f,1.0f);
+                    } else {
+                        lightScale = skyBrightness;
+                    }
+                    if (dist>110.0) {
+                        double hazeScale = Math.max(420.0,radius*3.8);
+                        float cap = combatGlow ? 0.14f : (0.32f+0.14f*rainLevel);
+                        haze = (float)(cap*(1.0-Math.exp(-(dist-110.0)/hazeScale)));
+                    }
+                }
             }
 
             boolean rotate = tumble>1e-3 && distSq<LOD_TUMBLE_SQ;
@@ -233,8 +306,8 @@ public final class FlowRenderer {
                     rotNormal.set(n[0],n[1],n[2]);
                     tumbleRot.transform(rotNormal);
                     if (rotNormal.x*x+rotNormal.y*y+rotNormal.z*z<half+0.1f) {
-                        face(iconFor(unit,id,palette,side),side,rotNormal.x,rotNormal.y,rotNormal.z,
-                                colorFor(unit,radius,tick,side),light);
+                        face(worldPass,iconFor(unit,id,palette,side),side,rotNormal.x,rotNormal.y,rotNormal.z,
+                                colorFor(unit,radius,tick,side,lightScale,haze),light);
                     }
                 }
             } else {
@@ -244,28 +317,32 @@ public final class FlowRenderer {
                     if (!shadowPass) projectCorner(corner[i]);
                 }
                 if (shadowPass || Math.abs(x)>half) {
-                    if (shadowPass || x>0) face(iconFor(unit,id,palette,0),0,-1,0,0,colorFor(unit,radius,tick,0),light);
-                    if (shadowPass || x<0) face(iconFor(unit,id,palette,1),1,1,0,0,colorFor(unit,radius,tick,1),light);
+                    if (shadowPass || x>0) face(worldPass,iconFor(unit,id,palette,0),0,-1,0,0,colorFor(unit,radius,tick,0,lightScale,haze),light);
+                    if (shadowPass || x<0) face(worldPass,iconFor(unit,id,palette,1),1,1,0,0,colorFor(unit,radius,tick,1,lightScale,haze),light);
                 }
                 if (shadowPass || Math.abs(y)>half) {
-                    if (shadowPass || y>0) face(iconFor(unit,id,palette,2),2,0,-1,0,colorFor(unit,radius,tick,2),light);
-                    if (shadowPass || y<0) face(iconFor(unit,id,palette,3),3,0,1,0,colorFor(unit,radius,tick,3),light);
+                    if (shadowPass || y>0) face(worldPass,iconFor(unit,id,palette,2),2,0,-1,0,colorFor(unit,radius,tick,2,lightScale,haze),light);
+                    if (shadowPass || y<0) face(worldPass,iconFor(unit,id,palette,3),3,0,1,0,colorFor(unit,radius,tick,3,lightScale,haze),light);
                 }
                 if (shadowPass || Math.abs(z)>half) {
-                    if (shadowPass || z>0) face(iconFor(unit,id,palette,4),4,0,0,-1,colorFor(unit,radius,tick,4),light);
-                    if (shadowPass || z<0) face(iconFor(unit,id,palette,5),5,0,0,1,colorFor(unit,radius,tick,5),light);
+                    if (shadowPass || z>0) face(worldPass,iconFor(unit,id,palette,4),4,0,0,-1,colorFor(unit,radius,tick,4,lightScale,haze),light);
+                    if (shadowPass || z<0) face(worldPass,iconFor(unit,id,palette,5),5,0,0,1,colorFor(unit,radius,tick,5,lightScale,haze),light);
                 }
             }
         }
 
-        private void face(TextureAtlasSprite icon,int side,float nx,float ny,float nz,int color,int light) {
+        private void face(boolean worldPass,TextureAtlasSprite icon,int side,float nx,float ny,float nz,int color,int light) {
             int[] verts = SIDES[side];
             for (int k=0;k<4;k++) {
                 int i = verts[k];
                 var p = corner[i];
                 float u = (i&(side<2 ? 4:1))==0 ? icon.getU0():icon.getU1();
                 float v = (i&(side==2 || side==3 ? 4:2))==0 ? icon.getV1():icon.getV0();
-                out.addVertex(p.x,p.y,p.z,color,u,v,OverlayTexture.NO_OVERLAY,light,nx,ny,nz);
+                if (worldPass) {
+                    out.addVertex(p.x,p.y,p.z).setUv(u,v).setColor(color);
+                } else {
+                    out.addVertex(p.x,p.y,p.z,color,u,v,OverlayTexture.NO_OVERLAY,light,nx,ny,nz);
+                }
             }
         }
     }

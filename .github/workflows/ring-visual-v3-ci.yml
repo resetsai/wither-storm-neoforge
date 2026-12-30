@@ -142,7 +142,8 @@ jobs:
           mkdir -p run/flex-showcase out/fullscale
           cp tools/recipes/ring-v3-fullscale.txt run/flex-showcase/director.txt
           LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450 \
-            xvfb-run -a -s "-screen 0 1280x720x24" \
+            JAVA_TOOL_OPTIONS="-Dwitherstorm.detail=EXACT" \
+          xvfb-run -a -s "-screen 0 1280x720x24" \
             ./gradlew -Pflex -Pshowcase runClient --no-daemon
           cp -f run/flex-showcase/screenshots/RingFull_*.png out/fullscale/
           ffmpeg -y -framerate 10 -i run/flex-showcase/screenshots/RingFullVid_%03d.png \

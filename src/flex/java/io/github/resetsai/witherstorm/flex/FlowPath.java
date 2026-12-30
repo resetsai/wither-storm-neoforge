@@ -46,16 +46,18 @@ final class FlowPath {
     // Immutable Art Baseline v3 (Pillar 1 & 5): 5 stepped layers, 19.6 deg tilt,
     // 3-5 tidal arcs with 25-40 deg dark windows, +/-1.5 deg precession, Keplerian omega, 2-12t lag.
     private static final double[] LAYER_RADIUS = {1.02, 1.09, 1.17, 1.25, 1.33};
-    private static final double[] LAYER_STEP_Y = {2.2, 3.0, 3.8, 4.6, 5.4};
+    private static final double[] LAYER_STEP_Y = {6.0, 6.8, 7.6, 8.4, 9.2};
     private static final int[] LAYER_ARCS = {3, 4, 5, 4, 3};
-    private static final double[] DARK_WINDOW_DEG = {36.0, 32.0, 28.0, 34.0, 38.0};
+    private static final double[] DARK_WINDOW_DEG = {40.0, 36.0, 32.0, 38.0, 40.0};
     private static final double[] PRECESSION_DEG = {-1.5, 1.1, -0.9, 1.4, -1.2};
     private static final double[] LINEAR_SPEED = {0.42, 0.375, 0.33, 0.285, 0.24};
     private static final double[] LAYER_PHASE_OFFSET = {0.0, 0.82, 1.67, 2.41, 3.19};
     private static final int[] LAG_TICKS = {2, 4, 6, 9, 12};
     private static final double[] LAYER_CORRUPTION_FLOOR = {0.82, 0.68, 0.42, 0.14, 0.05};
     private static final double TILT_SIN = StrictMath.sin(Math.toRadians(19.6));
-    private static final double HEAD_FRACTION = 0.24;
+    private static final double TILT_X = 0.65;
+    private static final double TILT_Z = -0.76;
+    private static final double HEAD_FRACTION = 0.36;
 
     static short packVisual(int phase,int palette,int corruptionBias) {
         if (phase<0 || phase>PHASE_MAX || palette<0 || palette>=PALETTE_COUNT
@@ -134,7 +136,7 @@ final class FlowPath {
     static boolean valid(double radius) { return radius>=12 && radius<=4096; }
 
     /** Widen the original lanes for a full-scale volume, never the material being carried. */
-    static double thickness(double radius) { return Math.max(1,radius/128); }
+    static double thickness(double radius) { return Math.max(1.5,radius/35.0); }
 
     static long seed(UUID id) {
         long x = id.getMostSignificantBits() ^ Long.rotateLeft(id.getLeastSignificantBits(),29);
@@ -302,37 +304,38 @@ final class FlowPath {
         double localArcOffset;
         double radialOffset;
         double localY;
+        double thick = thickness(radius);
+        double chunkSpacing = Math.min(1.05*Math.sqrt(thick), 14.0);
         if (head) {
-            // Phase-locked 2x2 (L1/L2/L4/L5) or 3x2 (L3) leading terrain chunk.
+            // Cohesive phase-locked 3x2x2 (L3) or 2x2x2 (L1/L2/L4/L5) leading terrain slab.
             int cols = band==2 ? 3 : 2;
-            int slot = Math.floorMod((int)(bits>>>26),cols*2);
+            int slot = Math.floorMod((int)(bits>>>26),cols*4);
             int col = slot%cols;
-            int row = slot/cols;
-            localArcOffset = (col*1.05)/lane;
-            radialOffset = (row-0.5)*1.05;
-            localY = (((bits>>>30)&1)==0 ? -0.45 : 0.45);
+            int row = (slot/cols)%2;
+            int tier = slot/(cols*2);
+            localArcOffset = (col*chunkSpacing)/lane;
+            radialOffset = (row-0.5)*chunkSpacing;
+            localY = (tier==0 ? -0.32 : 0.32);
         } else {
-            // Sheared debris tail trailing strictly inside [0, arcSpan] so dark windows stay clean.
+            // Sheared debris tail concentrated behind the leading slab, preserving clean 32-40 deg dark windows.
             double tailU = (u-HEAD_FRACTION)/(1.0-HEAD_FRACTION);
-            double tailStart = (band==2 ? 3.4 : 2.3)/lane;
+            double tailDense = tailU*tailU*0.72+tailU*0.28;
+            double tailStart = ((band==2 ? 3.2 : 2.2)*chunkSpacing)/lane;
             double available = Math.max(0.02,arcSpan-tailStart);
-            double ripple = Math.min(0.03*available,1.5/lane)*StrictMath.sin(0.015*tick+noise(bits,12)*TAU);
-            localArcOffset = Math.clamp(tailStart+tailU*available+ripple,tailStart,arcSpan);
-            radialOffset = (0.75+1.15*tailU)*noise(bits,22);
-            localY = (0.45+0.65*tailU)*noise(bits,32);
+            double ripple = Math.min(0.025*available,1.4/lane)*StrictMath.sin(0.015*tick+noise(bits,12)*TAU);
+            localArcOffset = Math.clamp(tailStart+tailDense*available+ripple,tailStart,arcSpan);
+            radialOffset = (0.65+1.10*tailU)*noise(bits,22);
+            localY = (0.30+0.42*tailU)*noise(bits,32);
         }
 
         double angle = arcHeadAngle-localArcOffset;
         double c = StrictMath.cos(angle), s = StrictMath.sin(angle);
         double r = lane+radialOffset;
 
-        // 19.6 deg celestial tilt + +/-1.5 deg inter-layer precession + stepped elevation.
-        // At default radius (50) tiltScale == 1.0 (pure geometric 19.6 deg plane).
-        // At full scale (129..4096) tiltScale keeps height inside FlowBroadcast's 26*thickness(r) envelope.
-        double thick = thickness(radius);
+        // True unsquashed 19.6 deg diagonal celestial tilt (lateral + forward slash) + +/-1.5 deg precession.
         double precSin = StrictMath.sin(Math.toRadians(PRECESSION_DEG[band]));
-        double tiltScale = Math.min(1.0,(19.2*thick)/Math.max(1e-6,(lane+2.0)*(TILT_SIN+0.03)));
-        double tiltY = (-s*TILT_SIN+c*precSin)*r*tiltScale;
+        double tiltScale = Math.min(1.0,(15.6*thick)/Math.max(1e-6,(lane+2.0)*(TILT_SIN+0.03)));
+        double tiltY = ((TILT_X*c+TILT_Z*s)*TILT_SIN+(TILT_Z*c-TILT_X*s)*precSin)*r*tiltScale;
         double height = tiltY+(LAYER_STEP_Y[band]+localY)*thick;
 
         var ring = center.add(c*r,height,s*r);
