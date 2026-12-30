@@ -221,6 +221,6 @@ python3 -B tools/bind_storm.py
 ./gradlew -Pflex runClient
 ```
 
-使用独立测试世界。按[开发指南](docs/flex.md)复现，再读[专用服限制](docs/flex-server.md)与[备份说明](docs/flex-backup.md)。提交证据时注明源码版本、模型比例、客户端或服务端、图形档位及实测边界。联调进度见[草稿 PR #5](https://github.com/resetsai/wither-storm-neoforge/pull/5)。
+使用独立测试世界。按[开发指南](docs/flex.md)复现，再读[专用服限制](docs/flex-server.md)与[备份说明](docs/flex-backup.md)。云端自动构建采用[薄壳工作流](.github/workflows/build.yml) + [声明式配置](tools/ci_config.json) + [执行器](tools/ci_run.py)，详见[贡献指南](CONTRIBUTING.md#云端-ci-仓库文件结构)。提交证据时注明源码版本、模型比例、客户端或服务端、图形档位及实测边界。联调进度见[草稿 PR #5](https://github.com/resetsai/wither-storm-neoforge/pull/5)。
 
 基于 NeoForge 官方 MDK，模板授权见 [TEMPLATE_LICENSE.txt](TEMPLATE_LICENSE.txt)。Sable 单独安装，发布前请核对 [PolyForm Shield 1.0.0](https://github.com/ryanhcode/sable/blob/main/LICENSE.md) 条款。
