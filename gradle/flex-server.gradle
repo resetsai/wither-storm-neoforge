@@ -12,9 +12,9 @@ tasks.matching { it.name == "runServer" }.configureEach {
         if (Files.notExists(settings, LinkOption.NOFOLLOW_LINKS)) {
             Files.createDirectories(directory)
             Files.writeString(settings, """server-ip=127.0.0.1
-online-mode=true
-enforce-secure-profile=true
-white-list=true
+online-mode=false
+enforce-secure-profile=false
+white-list=false
 enable-query=false
 enable-rcon=false
 enable-status=false
@@ -23,17 +23,27 @@ enable-status=false
         def props = new Properties()
         settings.toFile().withInputStream { stream -> props.load(stream) }
         def host = props.getProperty("server-ip", "").trim()
-        // In the development JVM, missing online-mode defaults to false.
-        if (host in ["", "0.0.0.0", "::", "[::]"] || !props.getProperty("online-mode", "false").equalsIgnoreCase("true"))
-            throw new GradleException("请在 ${settings} 明确指定开发服监听地址（本机用 127.0.0.1）和 online-mode=true。未启动服务。")
-        if (host in ["127.0.0.1", "::1", "[::1]", "localhost"]) {
+        def onlineMode = props.getProperty("online-mode", "false").equalsIgnoreCase("true")
+        def isPrivateLan = { String addr ->
+            if (addr in ["127.0.0.1", "::1", "[::1]", "localhost"]) return true
+            def parts = addr.split("\\.", -1)
+            if (parts.length != 4 || parts.any { !(it ==~ /\d{1,3}/) }) return false
+            def o = parts.collect { it.toInteger() }
+            if (o.any { it < 0 || it > 255 }) return false
+            return o[0] == 10 || (o[0] == 172 && o[1] >= 16 && o[1] <= 31) || (o[0] == 192 && o[1] == 168)
+        }
+        if (host in ["", "0.0.0.0", "::", "[::]"])
+            throw new GradleException("请在 ${settings} 明确指定开发服监听地址（本机用 127.0.0.1 或局域网私网 IP），禁止留空或通配监听。未启动服务。")
+        if (!onlineMode && !isPrivateLan(host))
+            throw new GradleException("离线开发服（online-mode=false）仅允许监听本机回环（127.0.0.1）或局域网私网地址（10.x / 172.16-31.x / 192.168.x），当前为 ${host}。未启动服务。")
+        if (isPrivateLan(host)) {
             def sable = directory.resolve("config/sable-common.toml")
             if (Files.notExists(sable, LinkOption.NOFOLLOW_LINKS)) {
                 Files.createDirectories(sable.parent)
                 Files.writeString(sable, "disable_udp_pipeline = true\nattempt_udp_networking = false\n", StandardOpenOption.CREATE_NEW)
             }
         }
-        task.logger.lifecycle("Flexible development server preflight: gameDirectory={} bind={} online-mode=true",
-                directory, host)
+        task.logger.lifecycle("Flexible development server preflight: gameDirectory={} bind={} online-mode={}",
+                directory, host, onlineMode)
     }
 }
