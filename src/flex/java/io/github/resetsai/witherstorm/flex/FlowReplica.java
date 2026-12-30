@@ -48,7 +48,7 @@ final class FlowReplica {
             RingDisk.clear();
             RingWave.clear();
         } else {
-            RingDisk.followTick(packet.center(),packet.tick());
+            RingDisk.adopt(packet.lag().toArray(Vec3[]::new));
             RingWave.adopt(packet.pulse());
         }
         active.accept(packet,world.getGameTime());
@@ -137,7 +137,7 @@ final class FlowReplica {
         if (!visible(now) || !FlowPath.valid(from) || !FlowPath.valid(to)) return null;
         FlowPath.Hit best = null;
         for (var track : tracks.values()) if (track.shown!=null)
-            best = FlowPath.nearer(best,track.unit.id(),track.shown,from,to);
+            best = FlowPath.nearer(best,track.unit.id(),track.shown,RingDisk.drawScale(track.unit.look()),from,to);
         return best;
     }
 }

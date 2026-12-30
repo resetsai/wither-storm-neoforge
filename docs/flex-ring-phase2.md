@@ -8,7 +8,7 @@
 
 `ATTRACTED` 落地还原原始方块，`DEBRIS` 落地变为风暴方块。落点不可立块时转为掉落物。原版 `FallingBlockEntity.tick` 直接 `level.setBlock`，不会发 `BlockEvent.EntityPlaceEvent`。带 `witherstorm_ring_fall` 的下坠体在 tick 结束时记录实际落格或掉落；账本只按这份记录结算，并在该格启动 80 刻防再吸。实体消失但没有记录结果时，不按附近旧方块推断，也不再生成第二个下坠体。落地后 80 刻内，`StormWork.canDebit` 与牵引候选会拒绝立刻再吸。
 
-`FlowPath` 在入轨后改走 `RingDisk`：五层同心阶梯、约 15° 独立倾角、慢进动、逐层滞后和内快外慢。`ATTRACTED` 落在第 4–5 层，`DEBRIS` 落在第 1–2 层。渲染继续用视锥剔除和朝向相机的面，并按吸引、残骸、修补、退场四态着色。调度选中后先进入 `REPAIRING` 并保持可见，下一帧再经 `WoundFront` 落格；失败则退回 `ORBIT`。
+`FlowPath` 在入轨后改走 `RingDisk`：五层同心阶梯、约 15° 独立倾角、慢进动、逐层滞后和内快外慢。`ATTRACTED` 偏第 4–5 层，`DEBRIS` 偏第 1–2 层，中间第 3 层也接收两类真实来源。渲染继续用视锥剔除和朝向相机的面，并按吸引、残骸、修补、退场四态着色。调度选中后先进入 `REPAIRING` 并保持可见，下一帧再经 `WoundFront` 落格；失败则退回 `ORBIT`。
 
 ## 夹具与未验证项
 

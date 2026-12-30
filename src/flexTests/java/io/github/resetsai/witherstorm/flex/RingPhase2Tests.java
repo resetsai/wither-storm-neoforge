@@ -363,8 +363,8 @@ public final class RingPhase2Tests {
         var attracted=RingDisk.look(RingDisk.LOOK_ATTRACTED,RingDisk.PHASE_ORBIT);
         for (int i=0;i<16;i++) {
             var id=new UUID(81173L*i+1,17401L*i+3);
-            h.assertTrue(RingDisk.layer(id,debris)<=1 && RingDisk.layer(id,attracted)>=3
-                            && RingDisk.layer(id,(byte)0)>=3,
+            h.assertTrue(RingDisk.layer(id,debris)<=2 && RingDisk.layer(id,attracted)>=2
+                            && RingDisk.layer(id,(byte)0)>=2,
                     "Sources did not prefer inner debris and outer attracted layers");
         }
         LogUtils.getLogger().info("FLEX_RING2 debrisInner=1 attractedOuter=1 samples=16");

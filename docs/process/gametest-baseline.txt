@@ -1,7 +1,7 @@
 # Required GameTest inventory for ./gradlew -Pflex -PsableLab runGameTestServer
 # Source roots: src/flexTests, src/blockTests, src/sableLab
 # Update this file in the same commit that adds, removes or renames a test.
-count=475
+count=479
 test=ArmatureTests.armCarapace
 test=BeaconTests.beaconInterlocks
 test=BeaconTests.followItem
@@ -195,6 +195,10 @@ test=ReserveTests.swallowAbort
 test=ReweighTests.stationaryRider
 test=ReweighTests.editingDuringBend
 test=RiderDriftTests.waveRider
+test=RingFixTests.ringMiddleLayerHasSources
+test=RingFixTests.ringLagSurvivesRemoteDecode
+test=RingFixTests.ringEvictHitMatchesScale
+test=RingFixTests.ringFogKeepsNearRingVisible
 test=RingLifecycleTests.ringAttractedEntry
 test=RingLifecycleTests.ringDebrisEntry
 test=RingLifecycleTests.ringFiveStateConservation

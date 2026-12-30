@@ -96,7 +96,7 @@ final class FlowPath {
     static Sample sample(Unit unit,Vec3 center,double radius,double tick) {
         if (!valid(center) || !valid(radius) || !Double.isFinite(tick))
             throw new IllegalArgumentException("Invalid flow geometry");
-        return new Sample(unit.id,position(unit,center,radius,tick),1);
+        return new Sample(unit.id,position(unit,center,radius,tick),RingDisk.drawScale(unit.look()));
     }
 
     static Vec3 position(Unit unit,Vec3 center,double radius,double tick) {
@@ -125,20 +125,26 @@ final class FlowPath {
         if (!valid(center) || !valid(radius) || !Double.isFinite(tick) || !valid(from) || !valid(to)) return null;
         Hit best = null;
         for (var unit : units) if (unit.born<=tick)
-            best = nearer(best,unit.id,position(unit,center,radius,tick),from,to);
+            best = nearer(best,unit.id,position(unit,center,radius,tick),RingDisk.drawScale(unit.look()),from,to);
         return best;
     }
 
     static Hit nearer(Hit best,UUID id,Vec3 point,Vec3 from,Vec3 to) {
-        if (point.x<Math.min(from.x,to.x)-.5 || point.x>Math.max(from.x,to.x)+.5
-                || point.y<Math.min(from.y,to.y)-.5 || point.y>Math.max(from.y,to.y)+.5
-                || point.z<Math.min(from.z,to.z)-.5 || point.z>Math.max(from.z,to.z)+.5) return best;
-        var box = AABB.ofSize(point,1,1,1);
+        return nearer(best,id,point,1,from,to);
+    }
+
+    static Hit nearer(Hit best,UUID id,Vec3 point,double size,Vec3 from,Vec3 to) {
+        if (!Double.isFinite(size) || size<=0) return best;
+        double half=size*.5;
+        if (point.x<Math.min(from.x,to.x)-half || point.x>Math.max(from.x,to.x)+half
+                || point.y<Math.min(from.y,to.y)-half || point.y>Math.max(from.y,to.y)+half
+                || point.z<Math.min(from.z,to.z)-half || point.z>Math.max(from.z,to.z)+half) return best;
+        var box = AABB.ofSize(point,size,size,size);
         var hit = box.contains(from) ? from : box.clip(from,to).orElse(null);
         if (hit==null) return best;
         double distance = from.distanceTo(hit);
         if (best!=null && (distance>best.distance || distance==best.distance && id.compareTo(best.id)>=0)) return best;
-        return new Hit(id,hit,distance,point,1);
+        return new Hit(id,hit,distance,point,size);
     }
 
     private FlowPath() {}

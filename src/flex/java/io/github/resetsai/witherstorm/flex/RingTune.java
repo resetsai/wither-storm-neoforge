@@ -15,6 +15,7 @@ final class RingTune {
     static final double WAVE_AMP_MIN=0.05, WAVE_AMP_MAX=0.45;
     static final double WAKE_AMP_MIN=0.04, WAKE_AMP_MAX=0.20;
     static final double PARTICLE_MIN=48, PARTICLE_MAX=256;
+    static final double SEE_MIN=64, SEE_MAX=4096;
 
     private static int nMax=256;
     private static int coolTicks=240;
@@ -25,6 +26,7 @@ final class RingTune {
     private static double waveAmp=0.28;
     private static double wakeAmp=0.18;
     private static double particleDistance=96;
+    private static double seeDistance=128;
     private static float shatterScale=0.55f;
     private static final double[] RADIAL={1.00,1.09,1.18,1.27,1.36};
     private static final double[] QUOTA={0.12,0.16,0.20,0.24,0.28};
@@ -39,6 +41,12 @@ final class RingTune {
     static double wakeAmp() { return wakeAmp; }
     static double particleDistance() { return particleDistance; }
     static float shatterScale() { return shatterScale; }
+    static double seeDistance() { return seeDistance; }
+    static boolean seeDistance(double value) {
+        if (!Double.isFinite(value) || value<SEE_MIN || value>SEE_MAX) return false;
+        seeDistance=value;
+        return true;
+    }
     static double radial(int layer) { return RADIAL[layer]; }
     static double quota(int layer) { return QUOTA[layer]; }
 
@@ -195,6 +203,7 @@ final class RingTune {
         waveAmp=0.28;
         wakeAmp=0.18;
         particleDistance=96;
+        seeDistance=128;
         shatterScale=0.55f;
         double[] radial={1.00,1.09,1.18,1.27,1.36};
         double[] quota={0.12,0.16,0.20,0.24,0.28};

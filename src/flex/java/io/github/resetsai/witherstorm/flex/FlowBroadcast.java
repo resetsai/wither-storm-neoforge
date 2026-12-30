@@ -96,7 +96,7 @@ final class FlowBroadcast {
         for (var player : audience) {
             if (!online(player)) continue;
             boolean known = watchers.containsKey(player);
-            double distance = RingTune.particleDistance()+(known ? 16 : 0);
+            double distance = Math.max(RingTune.particleDistance(),RingTune.seeDistance())+(known ? 16 : 0);
             if (bounds.distanceToSqr(player.position())>distance*distance) continue;
             if (!known || full) {
                 if (initial==null) initial = new FlowPacket(id,version,tick,-1,revision,center,radius,

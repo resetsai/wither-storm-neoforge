@@ -2,7 +2,9 @@ package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.UUID;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -45,9 +47,24 @@ public final class FlowRenderer {
         var mc = Minecraft.getInstance();
         var view = FlowReplica.view(mc.level);
         if (view==null) return;
-        var draw = new Draw(event,mc);
-        view.draw(mc.level.getGameTime(),event.getPartialTick().getGameTimeDeltaPartialTick(false),draw);
-        draw.finish();
+        float fogStart=RenderSystem.getShaderFogStart(), fogEnd=RenderSystem.getShaderFogEnd();
+        var fogShape=RenderSystem.getShaderFogShape();
+        RenderSystem.backupProjectionMatrix();
+        try {
+            // Keep world fog and user render distance. Only these cubes ignore the current fog
+            // and may draw out to the tunable see-distance.
+            FogRenderer.setupNoFog();
+            var extended=RingSight.extendFar(event.getProjectionMatrix(),(float)RingTune.seeDistance()+8);
+            if (extended!=null) RenderSystem.setProjectionMatrix(extended,com.mojang.blaze3d.vertex.VertexSorting.DISTANCE_TO_ORIGIN);
+            var draw = new Draw(event,mc);
+            view.draw(mc.level.getGameTime(),event.getPartialTick().getGameTimeDeltaPartialTick(false),draw);
+            draw.finish();
+        } finally {
+            RenderSystem.setShaderFogStart(fogStart);
+            RenderSystem.setShaderFogEnd(fogEnd);
+            RenderSystem.setShaderFogShape(fogShape);
+            RenderSystem.restoreProjectionMatrix();
+        }
     }
 
     private static final class Draw implements FlowReplica.Sink {
@@ -59,6 +76,7 @@ public final class FlowRenderer {
         final Matrix4f matrix;
         final Frustum frustum;
         final Vec3 eye;
+        final Vec3 look;
         final TextureAtlasSprite[] icons = new TextureAtlasSprite[STORM.length];
         final Vector3f[] corner = new Vector3f[8];
         final int light = LightTexture.pack(4,15);
@@ -68,6 +86,8 @@ public final class FlowRenderer {
             matrix = event.getPoseStack().last().pose();
             frustum = event.getFrustum();
             eye = event.getCamera().getPosition();
+            var facing=event.getCamera().getLookVector();
+            look = new Vec3(facing.x,facing.y,facing.z);
             var atlas = mc.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
             for (int i=0;i<icons.length;i++) icons[i] = atlas.apply(STORM[i]);
             for (int i=0;i<8;i++) corner[i] = new Vector3f();
@@ -87,7 +107,11 @@ public final class FlowRenderer {
         void finish() { if (layer!=null) buffers.endBatch(layer); }
 
         private void draw(UUID id,Vec3 center,RenderType type,float scale,int tint) {
-            if (!frustum.isVisible(AABB.ofSize(center,scale,scale,scale))) return;
+            double distance=center.distanceTo(eye);
+            if (!RingSight.visible(distance,0,RingTune.seeDistance())) return;
+            if (!frustum.isVisible(AABB.ofSize(center,scale,scale,scale))
+                    && !RingSight.inFront(eye,look,center))
+                return;
             if (layer!=type) {
                 finish();
                 layer=type;

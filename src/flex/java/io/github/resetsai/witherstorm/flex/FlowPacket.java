@@ -90,6 +90,23 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
         }
         for (var id : removed) b.writeUUID(id);
         pulse.write(b);
+        if (lagActive(lag)) {
+            b.writeByte(0xA6);
+            for (var offset : lag) b.writeVec3(offset);
+        }
+    }
+
+    private static boolean lagActive(List<Vec3> lag) {
+        for (var offset : lag) if (offset.lengthSqr()>0) return true;
+        return false;
+    }
+
+    private static List<Vec3> readLag(RegistryFriendlyByteBuf b) {
+        if (!b.isReadable()) return List.of(Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO);
+        if (b.readUnsignedByte()!=0xA6) throw new DecoderException("Invalid ring lag");
+        var lag=new ArrayList<Vec3>(RingDisk.LAYERS);
+        for (int i=0;i<RingDisk.LAYERS;i++) lag.add(b.readVec3());
+        return lag;
     }
 
     // Preserve exact block centers at arbitrary build heights, including Y beyond packed BlockPos.
@@ -134,9 +151,11 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
                 added.add(unit.withLook(look));
             }
             for (int i=0;i<m;i++) removed.add(b.readUUID());
-            var pulse=RingWave.Pulse.read(b);
+            var pulse=!b.isReadable() || b.getUnsignedByte(b.readerIndex())!=0xA5
+                    ? RingWave.Pulse.NONE : RingWave.Pulse.read(b);
+            var lag=readLag(b);
             if (b.isReadable()) throw new DecoderException("Trailing flow bytes");
-            return new FlowPacket(structure,serial,tick,base,revision,center,radius,added,removed,RingDisk.lagList(),pulse);
+            return new FlowPacket(structure,serial,tick,base,revision,center,radius,added,removed,lag,pulse);
         } catch (IllegalArgumentException | IndexOutOfBoundsException error) {
             throw new DecoderException("Invalid material flow",error);
         }

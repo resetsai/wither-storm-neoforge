@@ -34,11 +34,15 @@ final class RingDisk {
         int hash=Math.floorMod(id.hashCode(),1024);
         double u=hash/1024.0;
         if (origin(look)==LOOK_DEBRIS) {
-            double inner=RingTune.quota(0), outer=RingTune.quota(1);
-            return u < inner/(inner+outer) ? 0 : 1;
+            double inner=RingTune.quota(0), mid=RingTune.quota(1), spill=RingTune.quota(2)*.45;
+            double sum=inner+mid+spill;
+            if (u<inner/sum) return 0;
+            return u<(inner+mid)/sum ? 1 : 2;
         }
-        double inner=RingTune.quota(3), outer=RingTune.quota(4);
-        return u < inner/(inner+outer) ? 3 : 4;
+        double outer=RingTune.quota(4), mid=RingTune.quota(3), spill=RingTune.quota(2)*.45;
+        double sum=outer+mid+spill;
+        if (u<outer/sum) return 4;
+        return u<(outer+mid)/sum ? 3 : 2;
     }
 
     static double radius(double scale,int layer) {

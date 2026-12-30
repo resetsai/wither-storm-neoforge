@@ -282,7 +282,7 @@ public final class RingPhase3Tests {
         int after=0;
         for (int i=0;i<64;i++) {
             int layer=RingDisk.layer(new UUID(81173L*i+1,17401L*i+3),debris);
-            h.assertTrue(layer<=1,"Quota moved debris off the inner tiers");
+            h.assertTrue(layer<=2,"Quota moved debris off the inner and middle tiers");
             if (layer==0) after++;
         }
         RingTune.reset();
@@ -294,7 +294,7 @@ public final class RingPhase3Tests {
     public static void ringTuneParticleDistanceChangesRange(GameTestHelper h) {
         reset();
         var observer=PlayerFixture.make(h.getLevel(),"RingParticle");
-        observer.setPos(CENTER.add(180,0,0));
+        observer.setPos(CENTER.add(208,0,0));
         var unit=unit(12,(byte)0);
         int[] sent={0};
         var feed=new FlowBroadcast((player,packet) -> sent[0]++);
