@@ -36,7 +36,7 @@ import static io.github.resetsai.witherstorm.flex.TransitAnchor.Kind.*;
 
 @GameTestHolder("witherstorm")
 @PrefixGameTestTemplate(false)
-@EventBusSubscriber(modid="witherstorm",bus=EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid="witherstorm")
 public final class TransitWireTests {
     private static final UUID ID = UUID.fromString("88201ce2-7f6d-462f-bb3e-f68f785d863b");
     private static final UUID BATCH = UUID.fromString("6d10d272-70e0-4993-b347-71cb4eac117d");

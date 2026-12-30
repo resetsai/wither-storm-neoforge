@@ -138,4 +138,32 @@ public final class StormEyeStorageTests {
         check(h,r,fixture(bore,32),UNVERIFIED,"unknown latch");
         h.succeed();
     }
+
+    @GameTest(template="joint")
+    public static void respawnedClientGetsFreshEyeMask(GameTestHelper h) throws IOException {
+        var level=h.getLevel();
+        var r=StormEyeLayout.REGIONS[HEAD];
+        var file=temporaryFile(r);
+        var dir=file.getParent();
+        var storage=new DimensionDataStorage(dir.toFile(),level.getServer().getFixerUpper(),level.registryAccess());
+        var ledger=StormEyeLedger.open(storage,dir,r);
+        var profile=new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"EyeRespawn");
+        var old=new net.neoforged.neoforge.common.util.FakePlayer(level,profile);
+        var replacement=new net.neoforged.neoforge.common.util.FakePlayer(level,profile);
+        replacement.setId(old.getId());
+        h.assertTrue(old!=replacement && old.equals(replacement),"Expected equal but distinct players");
+        var stormId=java.util.UUID.randomUUID();
+        var legacy=new java.util.WeakHashMap<net.minecraft.server.level.ServerPlayer,Long>();
+        legacy.put(old,3L);
+        h.assertTrue(legacy.containsKey(replacement),"Control WeakHashMap should collide on reused network ID");
+        ledger.markSynced(old,stormId,3L);
+        h.assertTrue(ledger.synced(old,stormId,3L),"Expected original player to stay marked synced");
+        h.assertTrue(!ledger.synced(old,stormId,4L),"Epoch mismatch must resync");
+        h.assertTrue(!ledger.synced(old,java.util.UUID.randomUUID(),3L),"Storm ID mismatch must resync");
+        h.assertTrue(!ledger.synced(replacement,stormId,3L),"Eye sync stamp leaked across respawn");
+        ledger.markSynced(replacement,stormId,3L);
+        h.assertTrue(ledger.synced(replacement,stormId,3L) && ledger.synced(old,stormId,3L),
+                "Both distinct player instances should track independent stamps");
+        h.succeed();
+    }
 }

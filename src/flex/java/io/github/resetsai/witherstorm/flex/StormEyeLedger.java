@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.util.BitSet;
 import java.util.Map;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -33,7 +32,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * An old save with no summary first learns of damage when the real column loads. */
 final class StormEyeLedger extends SavedData {
     private record Stamp(UUID id,long epoch,long revision) {}
-    private final Map<ServerPlayer,Stamp> clients=new WeakHashMap<>();
+    private final Map<ServerPlayer,Stamp> clients=StormSupport.actorMap();
     private BitSet lost=new BitSet();
     private final BitSet dirty=new BitSet();
     private StormEyeMask state=CLEAR;
@@ -239,6 +238,15 @@ final class StormEyeLedger extends SavedData {
         return ledger==null?CLEAR:ledger.mask();
     }
 
+    boolean synced(ServerPlayer player,UUID id,long epoch) {
+        var last=clients.get(player);
+        return last!=null && last.revision==revision && last.epoch==epoch && last.id.equals(id);
+    }
+
+    void markSynced(ServerPlayer player,UUID id,long epoch) {
+        clients.put(player,new Stamp(id,epoch,revision));
+    }
+
     static void publish(ServerPlayer player,StormPacket stage,boolean initial) {
         if (stage.mode()==StormPacket.Mode.STOP) return;
         for (var r:REGIONS) {
@@ -253,12 +261,10 @@ final class StormEyeLedger extends SavedData {
             // Withhold only this channel. The client does not draw a shaft before
             // its first matching-epoch mask and will still accept a later retry.
             if (mask==UNVERIFIED) continue;
-            var last=ledger.clients.get(player);
-            if (!initial && stage.serverTime()%200!=0 && last!=null && last.revision==ledger.revision
-                    && last.epoch==stage.epoch() && last.id.equals(stage.id())) continue;
+            if (!initial && stage.serverTime()%200!=0 && ledger.synced(player,stage.id(),stage.epoch())) continue;
             PacketDistributor.sendToPlayer(player,new StormEyePacket(stage.id(),stage.epoch(),stage.serverTime(),
                     ledger.revision,r.head(),mask.latches(),mask.words()));
-            ledger.clients.put(player,new Stamp(stage.id(),stage.epoch(),ledger.revision));
+            ledger.markSynced(player,stage.id(),stage.epoch());
         }
     }
 }

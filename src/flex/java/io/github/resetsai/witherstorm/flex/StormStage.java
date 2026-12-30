@@ -458,7 +458,7 @@ final class StormStage extends SavedData {
                     && world.getWorldBorder().isWithinBounds(pos),"原点区块未载入或坐标越界，原点 Y 要在 −2032 到 2031");
             if (stage==null) {
                 var old=world.getServer().getWorldPath(LevelResource.ROOT).resolve("data/"+FILE+".dat");
-                require(Files.notExists(old),"整模档案未正确读取，已保留原档");
+                require(Files.notExists(old,java.nio.file.LinkOption.NOFOLLOW_LINKS),"整模档案未正确读取，已保留原档");
                 stage=new StormStage();
                 storage.set(FILE,stage);
             }
