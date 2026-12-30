@@ -14,6 +14,9 @@ tasks.matching { it.name == "runServer" }.configureEach {
             Files.createDirectories(directory)
             Files.writeString(eula, "eula=true\n", StandardOpenOption.CREATE_NEW)
         }
+        def eulaProps = new Properties()
+        eula.toFile().withInputStream { stream -> eulaProps.load(stream) }
+        def eulaAccepted = eulaProps.getProperty("eula", "false").equalsIgnoreCase("true")
         def settings = directory.resolve("server.properties")
         if (Files.notExists(settings, LinkOption.NOFOLLOW_LINKS)) {
             Files.createDirectories(directory)
@@ -49,7 +52,7 @@ enable-status=false
                 Files.writeString(sable, "disable_udp_pipeline = true\nattempt_udp_networking = false\n", StandardOpenOption.CREATE_NEW)
             }
         }
-        task.logger.lifecycle("Flexible development server preflight: gameDirectory={} bind={} online-mode={} eula=true",
-                directory, host, onlineMode)
+        task.logger.lifecycle("Flexible development server preflight: gameDirectory={} bind={} online-mode={} eula={}",
+                directory, host, onlineMode, eulaAccepted)
     }
 }
