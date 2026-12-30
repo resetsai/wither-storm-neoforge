@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "extra_python_checks": [],
+  "gametests": {
+    "enabled": true,
+    "run_base": true,
+    "run_flex": true,
+    "summary_patterns": [
+      "All .* required tests passed",
+      "GAME TESTS COMPLETE",
+      "PASS ",
+      "M65B1_",
+      "STORM_LEASE_MOVE",
+      "LogTestReporter",
+      "required tests failed"
+    ]
+  },
+  "cloud_client": {
+    "recipe": "",
+    "detail": "",
+    "resolution": "1280x720x24",
+    "post_check": [],
+    "summary_patterns": [
+      "STORM_",
+      "M65B1_",
+      "FLEX_",
+      "DIRECTOR",
+      "SHOWCASE"
+    ]
+  }
+}

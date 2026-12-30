@@ -19,7 +19,7 @@ Minecraft Java 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 的创造模式纯方块
 | 身体损伤、环流与工坊修补 | [战损](docs/flex-storm-scars.md)、[整模账本](docs/flex-stage-supply.md) | [拦截](docs/flex-stage-hand.md)、[组织修补](docs/flex-tissue-repair.md) |
 | 原稿、表皮、动作、渲染 | [原稿](models/storm-v1/README.md)、[绑定](docs/flex-storm-volume.md) | [动作](docs/flex-storm-score.md)、[逐格](docs/flex-exact-renderer.md)、[光影约定](docs/decisions/0010-pack-lighting.md) |
 | 管理、眼、口、臂、攻击 | [授权](docs/storm-management.md)、[能力](docs/storm-abilities.md) | [巡视](docs/flex-patrol.md)、[眼损](docs/flex-eye.md)、[咬合](docs/flex-bite.md)、[弹头](docs/flex-shot-face.md) |
-| 构建、实机、存档 | [贡献](CONTRIBUTING.md)、[CI](.github/workflows/build.yml) | [柔性试验](docs/flex.md)、[备份](docs/flex-backup.md)、[专用服](docs/flex-server.md) |
+| 构建、实机、存档 | [贡献](CONTRIBUTING.md)、[CI](.github/workflows/build.yml)、[CI 配置](tools/ci_config.json)、[CI 执行器](tools/ci_run.py) | [柔性试验](docs/flex.md)、[备份](docs/flex-backup.md)、[专用服](docs/flex-server.md)、[工程指南](docs/agent-engineering-guide.md#34-云端声明式构建与无-workflow-权限-mcp-协作机制) |
 
 ## 绝对红线
 
@@ -60,5 +60,5 @@ git status --short
 ```
 
 - 全部退出 0，差异检查无输出，绑定打印 `SVOL_BIND_OK` 且末尾为 `13 3`，单测 `OK`，构建 `BUILD SUCCESSFUL`，两个 GameTest 各自出现 `All N required tests passed`。核对用例未被筛掉，记录各自 N。专项、历史日志与全量分开。
-- 再核对 [CI 的完整脚本参数](.github/workflows/build.yml)，按改动跑对应场景及反例。检查已有记录只能证明旧记录可解析。涉及画面需留同机位实机对照，涉及状态需验拒绝、重开和守恒。
+- 再核对 [CI 执行器](tools/ci_run.py)、[声明式配置](tools/ci_config.json)与 [CI 工作流](.github/workflows/build.yml)的完整脚本参数，按改动跑对应场景及反例。检查已有记录只能证明旧记录可解析。涉及画面需留同机位实机对照，涉及状态需验拒绝、重开和守恒。
 - 交接写明任务号、提交、场次、未通过项、回退和下一步。可玩范围变更更新 README，达到整项验收才勾路线图。改变产品约束另写编号 ADR。`[待新会话核实]` 不作通过依据。

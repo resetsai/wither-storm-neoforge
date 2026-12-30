@@ -38,4 +38,14 @@ cp -i docs/grid-probe-director.txt run/grid-probe/director.txt
 
 [柔性构建](docs/flex.md)的实机证据要区分 1∶1、缩比预览和工程臂。注明版本、是否启用全身逐格、光影包、游戏刻速、录像帧率和授权范围。开火、改地形和恢复命令仅在明确可改动的测试区域验证。
 
-[GitHub Actions](.github/workflows/build.yml) 在推送和 PR 时执行几何试算、常规构建及柔性构建。在 Actions 页面手动运行工作流可额外启动专用 GameTest。客户端和多人路线需要另附证据。尚未跑过的场景请明确标为未验证。日志摘录应去掉个人路径、服务器地址、令牌等无关信息。
+[GitHub Actions](.github/workflows/build.yml) 在 `main` 推送和所有 PR 时自动执行离线校验、常规/柔性构建与专用 GameTest，并由 [`tools/ci_config.json`](tools/ci_config.json) 与 [`tools/ci_run.py`](tools/ci_run.py) 驱动可调测试项、按需无头客户端走查（`Xvfb` + Mesa `llvmpipe`）及原地 PR 摘要回写。客户端和多人路线需要另附证据。尚未跑过的场景请明确标为未验证。日志摘录应去掉个人路径、服务器地址、令牌等无关信息。
+
+### 云端 CI 仓库文件结构
+
+| 路径 | 职责 | 修改权限 |
+| --- | --- | --- |
+| `.github/workflows/build.yml` | 薄壳触发与安全边界（`push(main)` / `pull_request` / `workflow_dispatch`，最小权限 `contents: read`、`persist-credentials: false`、零 shell 表达式插值、并发去重） | 需 `workflow` scope（常规开发无需改动） |
+| `tools/ci_config.json` | 声明式测试配置（追加离线脚本、GameTest 开关与抓词、无头客户端剧本/细节级别/后置校验） | 普通 `repo` 写权限（纯 GitHub MCP 可直接改） |
+| `tools/ci_run.py` | 纯标准库执行器与校验器（参数校验、离线门禁、`LEAK_COUNT=0`、失败中段堆栈与编译错误抽取、60k 截断保护、原地 Sticky PR 摘要回写） | 普通 `repo` 写权限 |
+| `tools/test_ci_run.py` | `tools/ci_run.py` 正负例单元测试（随 `tools/test_*.py` 自动运行） | 普通 `repo` 写权限 |
+| `tools/recipes/*.txt` | 无头客户端 `ShowcaseDirector` 剧本源文件 | 普通 `repo` 写权限 |
