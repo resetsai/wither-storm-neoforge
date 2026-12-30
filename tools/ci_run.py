@@ -458,6 +458,46 @@ def publish_pr_comment(repo: str, pr_number: str, kind: str, body_file: Path) ->
     return "created"
 
 
+FAILURE_TRIGGER_RE = re.compile(
+    r"(?:LogTestReporter|required tests failed|failed at |CI_CONFIG_ERROR|"
+    r"\.java:\d+: error:|Caused by:|\b[A-Za-z0-9_$]+(?:Exception|Error)\b:)"
+)
+STACK_CONT_RE = re.compile(r"^(?:\s+at |\s+\.\.\. \d+ more|Caused by:|\s+\^|\s*symbol:|\s*location:)")
+
+
+def extract_failure_blocks(
+    lines: list[str],
+    *,
+    max_lines: int = 120,
+    context_after: int = 8,
+) -> list[str]:
+    selected: list[str] = []
+    seen_idx: set[int] = set()
+    i = 0
+    n = len(lines)
+    while i < n and len(selected) < max_lines:
+        if FAILURE_TRIGGER_RE.search(lines[i]):
+            start = max(0, i - 1)
+            end = min(n, i + 1 + context_after)
+            j = i + 1
+            while j < n and (j < end or STACK_CONT_RE.match(lines[j])):
+                if STACK_CONT_RE.match(lines[j]):
+                    end = max(end, j + 2)
+                j += 1
+                if j - start >= 35:
+                    break
+            for k in range(start, min(n, j)):
+                if k not in seen_idx:
+                    seen_idx.add(k)
+                    selected.append(lines[k])
+                    if len(selected) >= max_lines:
+                        break
+            i = max(i + 1, j)
+        else:
+            i += 1
+    return selected
+
+
 def build_summary(
     *,
     kind: str,
@@ -471,12 +511,14 @@ def build_summary(
     detail: str = "",
     max_matches: int = 60,
     failure_tail: int = 50,
+    max_chars: int = 60000,
 ) -> str:
     eff_patterns = list(patterns)
     if status != "success":
         eff_patterns.extend(["LogTestReporter", "required tests failed", "failed at ", "AssertionError", "CI_CONFIG_ERROR"])
     combined_re = re.compile("|".join(f"(?:{p})" for p in eff_patterns)) if eff_patterns else None
     matched: list[str] = []
+    failure_blocks: list[str] = []
     tail_lines: list[str] = []
 
     for path in log_paths:
@@ -489,9 +531,13 @@ def build_summary(
             for line in lines:
                 if combined_re.search(line):
                     matched.append(line)
+        if status != "success" and lines:
+            failure_blocks.extend(extract_failure_blocks(lines, max_lines=120))
 
     if len(matched) > max_matches:
         matched = matched[-max_matches:]
+    if len(failure_blocks) > 120:
+        failure_blocks = failure_blocks[:120]
 
     short_sha = sha[:7] if sha else "unknown"
     if kind == "client":
@@ -513,12 +559,19 @@ def build_summary(
         out.extend(matched)
     elif status == "success":
         out.append("(未匹配到摘要关键字)")
+    if status != "success" and failure_blocks:
+        out.append("--- FAILURE DIAGNOSTICS ---")
+        out.extend(failure_blocks)
     if status != "success" and tail_lines:
-        if matched:
+        if matched or failure_blocks:
             out.append("--- FAILURE TAIL ---")
         out.extend(tail_lines)
     out.append("```")
-    return "\n".join(out) + "\n"
+    rendered = "\n".join(out) + "\n"
+    if len(rendered) > max_chars:
+        suffix = "\n... (日志摘要已按 GitHub 评论长度上限截断)\n```\n"
+        rendered = rendered[: max(0, max_chars - len(suffix))].rstrip("\n") + suffix
+    return rendered
 
 
 def main(argv: list[str] | None = None) -> int:

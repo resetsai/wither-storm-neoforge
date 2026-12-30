@@ -227,5 +227,50 @@ class CiRunTests(unittest.TestCase):
         self.assertIsNone(ci_run.find_sticky_comment_id(comments, "client"))
 
 
+    def test_mid_log_stack_trace_and_comment_length_cap(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "mid-crash.log"
+            lines = [
+                "boot line",
+                "java.lang.IllegalStateException: arm lease broken",
+                "\tat io.github.resetsai.witherstorm.flex.StormLease.tick(StormLease.java:42)",
+                "Caused by: java.lang.NullPointerException: missing rig",
+                "\tat io.github.resetsai.witherstorm.flex.StormRig.pose(StormRig.java:99)",
+                "/repo/src/flex/java/Foo.java:18: error: cannot find symbol",
+                "  symbol:   variable missingVar",
+                "  location: class Foo",
+            ] + [f"trailing shutdown line {i}" for i in range(180)]
+            log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            md = ci_run.build_summary(
+                kind="gametest",
+                status="failure",
+                run_url="https://example.invalid/run/4",
+                sha="deadbeef1234",
+                run_number="102",
+                patterns=["All .* required tests passed"],
+                log_paths=[log],
+            )
+            self.assertIn("--- FAILURE DIAGNOSTICS ---", md)
+            self.assertIn("IllegalStateException: arm lease broken", md)
+            self.assertIn("StormLease.java:42", md)
+            self.assertIn("Caused by: java.lang.NullPointerException: missing rig", md)
+            self.assertIn("cannot find symbol", md)
+            self.assertIn("trailing shutdown line 179", md)
+
+            capped = ci_run.build_summary(
+                kind="build",
+                status="failure",
+                run_url="https://example.invalid/run/5",
+                sha="deadbeef1234",
+                run_number="103",
+                patterns=["trailing"],
+                log_paths=[log],
+                max_chars=600,
+            )
+            self.assertLessEqual(len(capped), 600)
+            self.assertTrue(capped.endswith("```\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

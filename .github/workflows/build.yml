@@ -287,12 +287,13 @@ jobs:
           set -o pipefail
           mkdir -p run/flex-showcase out/cloud-client
           cp "$CLIENT_RECIPE" run/flex-showcase/director.txt
+          DETAIL_ARGS=()
           if [ -n "$CLIENT_DETAIL" ]; then
-            export JAVA_TOOL_OPTIONS="-Dwitherstorm.detail=$CLIENT_DETAIL ${JAVA_TOOL_OPTIONS:-}"
+            DETAIL_ARGS=(-Pdetail="$CLIENT_DETAIL")
           fi
           LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450 \
             xvfb-run -a -s "-screen 0 $CLIENT_RESOLUTION" \
-            ./gradlew -Pflex -Pshowcase -PnoMouseGrab=true runClient --no-daemon --no-configuration-cache \
+            ./gradlew -Pflex -Pshowcase -PnoMouseGrab=true "${DETAIL_ARGS[@]}" runClient --no-daemon --no-configuration-cache \
             2>&1 | tee "$RUNNER_TEMP/cloud-client.log"
           cp -f run/flex-showcase/screenshots/*.png out/cloud-client/ 2>/dev/null || true
           python3 -B tools/ci_run.py post-client --log "$RUNNER_TEMP/cloud-client.log" --shots out/cloud-client 2>&1 | tee -a "$RUNNER_TEMP/cloud-client.log"
