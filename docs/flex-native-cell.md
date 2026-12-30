@@ -71,10 +71,28 @@
 7. **B5（`84c6e4b`）**：将 `StormNativeAction.place()` 升级为 **`1..8` 格原子放置与逆序回滚事务**（捕获 `setBlock` + `setPlacedBy` 快照，全格校验越界/空气/碰撞/BE/`StormChart.positive`/事件，任一格拒绝则逆序原子回滚至 `AIR`），解除 `DoorBlock` 与 `DoublePlantBlock` 黑名单，为门、双高植物与多格模组台提供统一底座。
 8. **B6（`756bd48`）**：放开非黑名单 `EntityBlock`（含 `RenderShape.ENTITYBLOCK_ANIMATED` 与 `BaseEntityBlock` 默认 `RenderShape.INVISIBLE`，如潜影盒、钟、饰纹陶罐、潮涌核心、告示牌、旗帜及同类模组 BER/GeckoLib 方块；非 `EntityBlock` 的 `RenderShape.INVISIBLE` 如结构空位仍拒绝），在 `StormFixtureView` 增加基于局部 8 角点仿射基向量的客户端 `BlockEntityRenderer` 代理（无服务端 NBT、退化或翻转基返回 `null`，纯数学 `affineBasis` 位于服务端安全的 `StormChart`）；同时解除 `StormFloor.material` 对 `overhang` 的一刀切拒绝，在确认超格碰撞范围不越出窗口且不跨不同运动组的前提下，于 `StormChart` 中对 `overhang` 目标格同步绑定角点权重并参与 `positive` 校验，使讲台（`18/16`）、栅栏与石墙（`24/16`）等超格碰撞箱参与真实物理阻挡。
 9. **B7（`de119bd`）**：将 `StormWorkset.CAP` 从 `4` 扩展至 `16`（保持单刻至多 1 新快照、`TTL=40` 空闲释放与 `COOLDOWN_CAP=256` 不变），补齐 `multiPlayerScatteredWindowsAndColdZoneGate`（验证 0 人基线、冷区未加载不强制载入也不按空气放行、5 处远隔窗口同时驻留、以及空闲 `TTL` 释放零区块引用残留）。
-10. **B8**：对齐原版潜行/交互分流语义——`StormNativePress` 新增 `USE=-2` 与 `resolveHand(...)`，`StormNativeAction` 新增 `shouldTryUse(...)` 并让 `open()` 返回消费标志。非潜行手持工具或方块右键已附着容器/门/拉杆/模组台时优先打开或切换（未消费如普通石头则回落到 `place()`）；潜行右键已附着方块优先放置（如漏斗贴箱）；右键原始本体格（`state < 256`）时不劫持吃食物、拉弓等非方块物品。
+10. **B8（`5f2512c`）**：对齐原版潜行/交互分流语义——`StormNativePress` 新增 `USE=-2` 与 `resolveHand(...)`，`StormNativeAction` 新增 `shouldTryUse(...)` 并让 `open()` 返回消费标志。非潜行手持工具或方块右键已附着容器/门/拉杆/模组台时优先打开或切换（未消费如普通石头则回落到 `place()`）；潜行右键已附着方块优先放置（如漏斗贴箱）；右键原始本体格（`state < 256`）时不劫持吃食物、拉弓等非方块物品。
+11. **审计重构（`c95f9a1`）**：将 `StormNativeMenu` 改为 `getChunkNow(...)` 非加载校验并抽出 `activeSession(sp)`；`destroy()` / `open()` 补齐邻格失效；`visibleBlock` 调整为先验 `authorized(point)` 再读 `chunk`；客户端 `StormNativeInput` 复用 `StormNativeAction.breakable(Level, ...)`；消除 `StormFloor.material` 二次 `cornerMask` 分配、`StormFixtureView.bake` 重复 `cellSkins` 及 6 段容器菜单日志样板。
+
+### RTX 4070 1∶1 客户端实机验收（`-PnoMouseGrab=true`）
+
+全部使用隔离演示目录 `run/flex-showcase`、RTX 4070、`-Pflex -Pshowcase -PnoMouseGrab=true`（不抢占鼠标与焦点）运行：
+
+1. **阶段 1：单箱保存 + 卸载 + 冷重开**（临时档 `Showcase-9acfdfba-6603-45b8-8ef6-52e40fe041e9`）：
+   - 保存轮（`m65b-live-chest-save.log`）：`STORM_STORE_VETO` 取消保持空气 → `t=1280` `STORM_NATIVE_PLACE cells=1` → 顶盖石块阻挡拒绝（`不能打开原格容器`）→ 撤石打开 `menu=OptionalInt[1]` → 存入 `17` 圆石 → 卸载 `loaded=false` → 干净退出保存。
+   - 冷重开（`m65b-live-chest-reopen.log`）：`t=3033` 读回 `stored=17` → `t=3070` 再次打开 `menu=OptionalInt[1]` → 取出 `0/17` → 干净退出保存。
+   - `python tools/check_storm_chest.py`：**通过**（`single → 17 → unload → cold reopen → 0, player 17, cursor 0`，退出码 `0`）。
+2. **阶段 2a：B4 + B8 工作台跨维菜单**（临时档 `Showcase-6f88abf8-4090-4d8e-abfc-0206b96204bc`）：
+   - `t=1262` `STORM_NATIVE_PLACE pos=-949, -333, 245 cells=1 state=minecraft:crafting_table`，`STORM_FIXTURES cells=1 faces=5`。
+   - **手持钻石镐**右键打开：`t=1322` `STORM_NATIVE_USE result=CONSUME menu=true`，跨维保持有效直至 `t=2032` 租约到期释放（`STORM_LEASE cols=0 users=0 tickets=[]`），菜单随之自动安全关闭。
+3. **阶段 2b：B6 + B5 + B8 + B3 全功能交互**（临时档 `Showcase-684f5c8f-63c1-41bb-a7c5-97925f8d745e`）：
+   - **潜影盒（动态 BER 代理 + 破坏）**：`t=1261` 放置（`STORM_FIXTURES cells=1 faces=0`，无 `Skipping unsupported local BER` 警告），截图 `LiveShulker.png` 确认材质/朝向/光照正确 → `t=1375` `STORM_NATIVE_BREAK` 干净破坏。
+   - **橡木栅栏（`24/16` 超格碰撞 + 破坏）**：`t=1440` 放置（`STORM_FIXTURES cells=1 faces=5`），截图 `LiveFence.png` 确认轮廓正常 → `t=1555` `STORM_NATIVE_BREAK` 干净破坏。
+   - **双格橡木门（原子放置 + 持镐开关 + 邻格同步）**：`t=1620` `STORM_NATIVE_PLACE cells=2`（`STORM_FIXTURES cells=2 faces=9`）→ `t=1700` 手持钻石镐命中上半格 `STORM_NATIVE_USE pos=-949, -332, 245 result=CONSUME menu=false`，同秒 `STORM_FIXTURES cells=2 faces=9` 同步重绘。门扇开启后原稿黑石露出，`t=1730` `attack` 命中并破坏 `(-949,-334,245)` `blackstone`。
+   - 失败轮如实记录：首轮因 PowerShell 写出 UTF-8 BOM 导致 `\uFEFForigin` 未识别；次轮门放置在正中视角后掠过 `3/16` 薄门板命中黑石（均已修正脚本顺序与编码并复测通过）。
 
 ### 已知边界
 
 - 双箱（沿用 `StormPatchTests` `paired=deny` 契约）、床/重生锚、流体/含水态、重力落沙（含铁砧）、陷阱箱与活塞运动块仍按黑名单保守拒绝。
 - 动态方块实体客户端代理目前仅实例化无 NBT 的默认状态渲染替身，未同步容器开盖动画或任意模组自定义渲染 NBT。
-- `ENTITYBLOCK_ANIMATED` / 左键破坏 / 多格放置 / `overhang` / `CAP=16` 多人远隔窗口的 1∶1 客户端实机连续录像、以及独立专用服双客户端联机仍待单独验收。
+- 独立专用服双客户端真人联机验收（M6.5b 第 2、4 条联机实测）仍待单独完成。
