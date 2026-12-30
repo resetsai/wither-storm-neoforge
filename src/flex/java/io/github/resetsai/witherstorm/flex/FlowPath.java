@@ -39,14 +39,17 @@ final class FlowPath {
     }
 
     // The launch center fixes the source bearing even if the body later passes over the old source.
-    record Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel) {
-        Unit(UUID id,long born,Vec3 source,Vec3 origin) { this(id,born,source,origin,null); }
+    record Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel,byte look) {
+        Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel) { this(id,born,source,origin,peel,(byte)0); }
+        Unit(UUID id,long born,Vec3 source,Vec3 origin) { this(id,born,source,origin,null,(byte)0); }
         Unit(UUID id,long born,Vec3 source) { this(id,born,source,null); }
+        Unit withLook(byte next) { return new Unit(id,born,source,origin,peel,next); }
         int separation() { return peel==null?LIFT:LIFT+BREAKUP+peel.delay; }
         Unit {
             if (id==null || born<0 || !valid(source) || origin!=null && !valid(origin)
                     || peel!=null && (origin==null || source.x!=Math.floor(source.x)+.5
-                    || source.y!=Math.floor(source.y)+.5 || source.z!=Math.floor(source.z)+.5))
+                    || source.y!=Math.floor(source.y)+.5 || source.z!=Math.floor(source.z)+.5)
+                    || (look&0xf0)!=0)
                 throw new IllegalArgumentException("Invalid flow source");
         }
     }
@@ -108,29 +111,14 @@ final class FlowPath {
         double lane = radius*(1+.12*band);
         int enter = travel(unit,lane);
         double t = Math.min(1,(age-free)/(enter-free));
-        double bearing = unit.origin==null ? Math.PI*noise(bits,2)
-                : StrictMath.atan2(unit.source.z-unit.origin.z,unit.source.x-unit.origin.x);
-        double omega = (.345-.024*band+.035*noise(bits,12))/lane;
-        // Smooth endpoint tangent at the handoff. The lobes vary density without allocating copies.
-        double phase = bearing+.22+.19*noise(bits,2)+omega*(age-enter)*t*t;
-        double lobe = phase*3+band*1.61;
-        double angle = phase+.206*StrictMath.sin(lobe);
-        double c = StrictMath.cos(angle), s = StrictMath.sin(angle);
-        double r = lane+(1.15+.52*StrictMath.sin(lobe))*noise(bits,22)
-                +1.23*StrictMath.sin(2*angle+band*.73)+.62*StrictMath.cos(4*angle);
-        // Wide radial bands separated vertically at close range. Raise/lower the front (-Z)
-        // lanes out of the body's vertical range instead of hiding material as the camera moves.
-        double front = ease(Math.max(0,Math.min(1,(-s-.63)/.29)));
-        double height = 6+2.35*band+1.6*noise(bits,32)+1.55*StrictMath.sin(2*angle+band*1.1);
-        height += front*(17+1.65*band+noise(bits,32)-height);
-        if ((bits&(1L<<42))!=0) height = -height;
-        var ring = center.add(c*r,height*thickness(radius),s*r);
+        var ring = RingDisk.position(unit,center,radius,tick);
         if (age>=enter) return ring;
         // One local rising curl during entry, zero offset and zero derivative at both ends.
         double envelope = 16*t*t*(1-t)*(1-t);
         double spin = TAU*(.86*t+.5*noise(bits,43));
         double wind = envelope*(2.45+.7*noise(bits,53));
         var departure=unit.peel==null?unit.source.add(0,2,0):unit.source.add(unit.peel.offset(bits,free));
+        // Five-tier disk is the only orbit. Ingress still rises from the source; no bottom funnel.
         return departure.lerp(ring,ease(t))
                 .add(wind*StrictMath.cos(spin),1.2*envelope,wind*StrictMath.sin(spin));
     }

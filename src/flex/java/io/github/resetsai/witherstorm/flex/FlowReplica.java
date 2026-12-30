@@ -17,11 +17,15 @@ final class FlowReplica {
 
     @FunctionalInterface interface Sink {
         void cube(UUID id,Vec3 center);
+        default void cube(UUID id,Vec3 center,byte look,long age) { cube(id,center); }
         default void handoff(UUID id,Vec3 center) { cube(id,center); }
     }
 
-    private record Anchor(long serial,long tick,Vec3 center,double radius) {
-        Vec3 position(FlowPath.Unit unit) { return FlowPath.position(unit,center,radius,tick); }
+    private record Anchor(long serial,long tick,Vec3 center,double radius,java.util.List<Vec3> lag) {
+        Vec3 position(FlowPath.Unit unit) {
+            RingDisk.adopt(lag.toArray(Vec3[]::new));
+            return FlowPath.position(unit,center,radius,tick);
+        }
     }
 
     private static final class Track {
@@ -84,7 +88,7 @@ final class FlowReplica {
             }
         }
         prior = continuous ? latest : null;
-        latest = new Anchor(serial,p.tick(),p.center(),p.radius());
+        latest = new Anchor(serial,p.tick(),p.center(),p.radius(),p.lag());
         structure = p.structure();
         revision = p.revision();
         received = now;
@@ -115,7 +119,7 @@ final class FlowReplica {
             track.shown = track.from==track.to ? track.to : track.from.lerp(track.to,fraction);
             if (track.unit.peel()!=null && track.unit.source().equals(track.shown))
                 sink.handoff(track.unit.id(),track.shown);
-            else sink.cube(track.unit.id(),track.shown);
+            else sink.cube(track.unit.id(),track.shown,track.unit.look(),Math.max(0,latest.tick-track.unit.born()));
         }
         return tracks.size();
     }

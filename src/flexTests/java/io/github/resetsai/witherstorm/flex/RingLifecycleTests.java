@@ -19,15 +19,15 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class RingLifecycleTests {
     private static final BlockPos SITE = new BlockPos(19,1,1);
 
-    private abstract static class Test extends StageSupplyTestsAccess {
+    private abstract static class Test extends Fixture {
         Test(GameTestHelper helper,int i) { super(helper,i); }
     }
 
     /** Reuses the stage supply fixture helpers without widening StageSupplyTests. */
-    private abstract static class StageSupplyTestsAccess extends StormIntakeTests.Test {
+    abstract static class Fixture extends StormIntakeTests.Test {
         Vec3 point;
         UUID stage=rig.id();
-        StageSupplyTestsAccess(GameTestHelper helper,int i) { super(helper,i); }
+        Fixture(GameTestHelper helper,int i) { super(helper,i); }
 
         @Override boolean sample() {
             if (source==null) {

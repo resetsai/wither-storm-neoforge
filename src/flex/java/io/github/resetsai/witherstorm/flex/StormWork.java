@@ -106,6 +106,7 @@ final class StormWork {
      * Only the arm providing an actual touch may overlap at debit time. */
     private boolean canDebit(ServerLevel world,int group,BlockPos pos) {
         return accepted!=null && tick==world.getGameTime()
+                && !supply.guarded(pos)
                 && clearCell(world,pos,TendrilCut.group(group)?group:-1);
     }
 
@@ -186,6 +187,7 @@ final class StormWork {
             }
             boolean attended=world.players().stream().anyMatch(player -> !player.isSpectator());
             supply.tick(world,anchor,radius(),new RingControl(attended,beam.armed(),bodySink(world)));
+            supply.watch(world);
             receive(world,beam.update(world,accepted,state,cut,window));
             for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
                 var contact=contacts[g];

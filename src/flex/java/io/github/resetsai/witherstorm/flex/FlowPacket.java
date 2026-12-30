@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** A public motion anchor and changes to the set of real units. No block identity or inventory payload. */
 record FlowPacket(UUID structure,long serial,long tick,long base,long revision,Vec3 center,double radius,
-                  List<FlowPath.Unit> added,List<UUID> removed) implements CustomPacketPayload {
+                  List<FlowPath.Unit> added,List<UUID> removed,List<Vec3> lag) implements CustomPacketPayload {
     static final int LIMIT = 8192;
     static final Type<FlowPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("witherstorm","material_flow"));
     static final StreamCodec<RegistryFriendlyByteBuf,FlowPacket> CODEC = StreamCodec.ofMember(
@@ -32,6 +32,8 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
         }
         added = List.copyOf(added);
         removed = List.copyOf(removed);
+        lag = lag==null ? RingDisk.lagList() : List.copyOf(lag);
+        if (lag.size()!=RingDisk.LAYERS) throw new DecoderException("Invalid ring lag");
         if (!added.isEmpty() || !removed.isEmpty()) {
             var ids = new HashSet<UUID>();
             for (var unit : added) if (unit.born()>tick || !ids.add(unit.id()))
@@ -40,8 +42,13 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
         }
     }
 
+    FlowPacket(UUID structure,long serial,long tick,long base,long revision,Vec3 center,double radius,
+               List<FlowPath.Unit> added,List<UUID> removed) {
+        this(structure,serial,tick,base,revision,center,radius,added,removed,RingDisk.lagList());
+    }
+
     static FlowPacket hide(UUID structure,long serial,long tick) {
-        return new FlowPacket(structure,serial,tick,-1,0,null,0,List.of(),List.of());
+        return new FlowPacket(structure,serial,tick,-1,0,null,0,List.of(),List.of(),RingDisk.lagList());
     }
 
     @Override public Type<FlowPacket> type() { return TYPE; }
@@ -56,6 +63,7 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
         b.writeVarLong(revision);
         b.writeVec3(center);
         b.writeDouble(radius);
+        for (var offset : lag) b.writeVec3(offset);
         b.writeVarInt(added.size());
         b.writeVarInt(removed.size());
         for (var unit : added) {
@@ -72,6 +80,7 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             } else b.writeVec3(p);
             if (origin==4) b.writeVec3(unit.origin());
             if (unit.peel()!=null) b.writeByte(unit.peel().packed());
+            b.writeByte(unit.look());
         }
         for (var id : removed) b.writeUUID(id);
     }
@@ -97,8 +106,11 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             long base = b.readVarLong()-1, revision = b.readVarLong();
             var center = b.readVec3();
             double radius = b.readDouble();
+            var lag = new Vec3[RingDisk.LAYERS];
+            for (int i=0;i<lag.length;i++) lag[i]=b.readVec3();
+            var offsets = List.of(lag[0],lag[1],lag[2],lag[3],lag[4]);
             int n = b.readVarInt(), m = b.readVarInt();
-            if (n<0 || n>LIMIT || m<0 || m>LIMIT || b.readableBytes()<21*n+16*m)
+            if (n<0 || n>LIMIT || m<0 || m>LIMIT || b.readableBytes()<22*n+16*m)
                 throw new DecoderException("Invalid flow count");
             var added = new ArrayList<FlowPath.Unit>(n);
             var removed = new ArrayList<UUID>(m);
@@ -112,10 +124,11 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
                 var source = (flags&1)==0 ? b.readVec3() : new Vec3(readOffset(b,center.x),
                         readOffset(b,center.y),readOffset(b,center.z));
                 var origin = flags>=4 ? b.readVec3() : flags>=2 ? center : null;
-                added.add(new FlowPath.Unit(id,tick-age,source,origin,peel?FlowPath.Peel.unpack(b.readByte()):null));
+                var unit = new FlowPath.Unit(id,tick-age,source,origin,peel?FlowPath.Peel.unpack(b.readByte()):null);
+                added.add(unit.withLook(b.readByte()));
             }
             for (int i=0;i<m;i++) removed.add(b.readUUID());
-            return new FlowPacket(structure,serial,tick,base,revision,center,radius,added,removed);
+            return new FlowPacket(structure,serial,tick,base,revision,center,radius,added,removed,offsets);
         } catch (IllegalArgumentException | IndexOutOfBoundsException error) {
             throw new DecoderException("Invalid material flow",error);
         }

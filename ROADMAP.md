@@ -9,7 +9,7 @@
 | 轨道 | 当前状态 | 已知限制 |
 | --- | --- | --- |
 | M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/storm-abilities.md)、[名单与委托](docs/storm-management.md)、[持续巡视](docs/flex-patrol.md)、[中头出膛与取消](docs/flex-discharge.md)、[原格夹咬](docs/flex-bite.md)、[三眼受损与复明](docs/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
-| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/flex-storm-scars.md)、[环流与仓储](docs/flex-stage-supply.md)、[创造模式拦截](docs/flex-stage-hand.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集 |
+| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/flex-storm-scars.md)、[环流与仓储](docs/flex-stage-supply.md)、[环流第二期](docs/flex-ring-phase2.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、击落、入仓、落格和采集。空手抓取已停用 |
 | M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/flex-exact-renderer.md)、[运动牙面](docs/flex-storm-ride.md)、[第 2 臂](docs/flex-storm-nearby.md) | [图形 #4](https://github.com/resetsai/wither-storm-neoforge/issues/4) 继续优化剔除与包内光影。[主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行 |
 | M5 兼容与发布 | [工程臂综合验收](docs/flex.md#m2-综合验收)、[双客户端开箱](docs/flex-pair-results.txt)、[独立服重开](docs/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
 

@@ -1,6 +1,6 @@
 # 环流第一期：核心流转与账本闭环
 
-本文记录[环流设计](design/ring-mechanics-and-art.md)第七节第一期的实现边界。它不是全尺寸客户端验收，也不是第二期击落或五层环盘。
+本文记录[环流设计](design/ring-mechanics-and-art.md)第七节第一期的实现边界。第二期击落与五层环盘见[环流第二期](flex-ring-phase2.md)。
 
 ## 当前结论
 
@@ -14,7 +14,7 @@
 
 ## 夹具与未验证项
 
-`RingLifecycleTests` 使用夹具槽位 590–606，模板 `joint`。超限只标记超额份额；非白名单残骸可入仓；环满时残骸改入仓库；修补确认失败必须回滚，不得双持有。工坊伤口夹具复用既有 `WoundFront` 落格：挖开或铺玻璃后先等下一帧投影刷新，再判定 `READY`/`GLASS` 并修补。这不代表 `witherstorm:body_v1` 已可在 `GameTestServer` 加载。原体维真实残骸入环依赖运行中的整模姿态；`GameTestServer` 不能加载该维度。原体落格仍属任务 07。玩家击落、爆炸震落、五层环盘和天体动态未做。
+`RingLifecycleTests` 使用夹具槽位 590–606，模板 `joint`。超限只标记超额份额；非白名单残骸可入仓；环满时残骸改入仓库；修补确认失败必须回滚，不得双持有。工坊伤口夹具复用既有 `WoundFront` 落格：挖开或铺玻璃后先等下一帧投影刷新，再判定 `READY`/`GLASS` 并修补。这不代表 `witherstorm:body_v1` 已可在 `GameTestServer` 加载。原体维真实残骸入环依赖运行中的整模姿态；`GameTestServer` 不能加载该维度。原体落格仍属任务 07。玩家击落、爆炸震落、五层环盘和天体动态见第二期。
 
 本地快速校验只跑离线护栏与构建。全量 GameTest 以当次 CI 的 `All N required tests passed` 为准。
 
