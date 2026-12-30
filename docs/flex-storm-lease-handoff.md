@@ -276,3 +276,44 @@ BUILD SUCCESSFUL in 22s
 ```sh
 python3 -B tools/check_storm_handoff.py --timing --stone --stopped --centres --negatives docs/flex-storm-two-steps.txt
 ```
+
+## 拥挤主世界下的前沿骑手隔离与冷却退避（RTX 4070 实机复测）
+
+沿用相同配方 [storm-bridge-rising.txt](../tools/recipes/storm-bridge-rising.txt)，在 Windows、Intel i9-14900HX、NVIDIA GeForce RTX 4070 Laptop GPU（GL 4.6.0 NVIDIA 621.47）、1280×720、JDK 21.0.13.1、NeoForge 21.1.269、`-Pflex -Pshowcase -PnoMouseGrab=true` 单人集成服下复测第二臂连续通行。`-PnoMouseGrab=true` 由仅 `-Pshowcase` 注入的开发态 `witherstorm.showcase.mixins.json`（`8124680`）提供，取消 `MouseHandler#grabMouse` 并在窗口创建前设置 `GLFW_FOCUSED=FALSE` / `GLFW_FOCUS_ON_SHOW=FALSE`，正式 JAR 已排除。
+
+### 修复前实机失败与根因
+
+在 `2be86c0` 基线上，即使以稳定 20.0 TPS 运行（客户端脚底最大墙钟间隔 69 ms，最长重复已知姿态 1 次 / 0 ms），`check_storm_handoff.py --timing --stone --stopped --centres --negatives` 仍以“存在位置校正”失败：客户端接地 42/88，`FLEX_CORRECT` 共 24 次，`STORM_FOOT_TRANSFER` 与 `STORM_LEASE_MOVE` 均为 0。
+
+逐刻诊断确认根因在 [StormWorkset.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormWorkset.java) 的调度队列与冷却表：
+
+- `StormFootprint`（`SIZE=512`）的粗包络覆盖了主世界地面 `Y=63`，约 50+ 个背景实体（猪、牛、羊、蜜蜂、溺尸、矿车箱、掉落物）持续进入单个 `Visitors(MAX_PROBES=4)`。
+- 冷却表上限仅 `4 * MAX_PROBES = 16`，背景实体互相驱逐，导致站在第二臂上行进的实体每轮被挤掉 13–14 刻：等到轮到探测时已经走到旧切片最外列（如 `dx=+6`），`StormJoin.Landing` 的 `inner(old)` 正确拒绝未证明邻域的交接，触发位置校正。
+- 对照诊断中，某次恰逢轮询命中 `t=2465`（`dx=+4`）时，第一道接缝即刻完成 `STORM_PATCH_OPEN -946` → `STORM_FOOT_TRANSFER` → `STORM_CROSS_CHECK verified=true`；但第二道接缝再次被背景实体挤掉 14 刻到 `t=2494`（`dx=+6`），仍触发校正。
+
+### 已排除的替代方案
+
+按交接规则记录两个实测或架构评估后放弃的方案：
+
+1. **细分变形组 `StormFootprint` 上限**：`owner >= 2` 设为 `64` 产生 5,750 个区域、单刻更新 3,819 µs；设为 `128` 仍产生 1,283 个区域、单刻更新 1,425 µs，且地面 `Y=63` 仍为 `groundNear=true`（下垂手臂/触手确有包络贴近地面）。已原样回退至 `SIZE=512`，避免无效的每刻开销。
+2. **新增 `e instanceof ServerPlayer` 专属冷启动队列**：虽能绕过单人冷启动饥饿，但引入了实体类型分支，且无玩家在旁的生物与掉落物冷启动仍会被 50+ 背景实体饿死，不利于后续 M6.5b（AI/掉落物/多玩家）扩展。最终版本已移除该队列。
+
+### 采纳的修复（`8f29ede`）
+
+不放宽 `inner()`、3 刻窗口、9 格中心距、10 格随动上限、每刻最多开 1 片或 `CAP=4`，也不做任何实体分类：
+
+- 将 `StormWorkset` 拆分为 `edge` 与 `pending` 两个各自受 `MAX_PROBES=4` 与循环 UUID 序约束的队列。`edge` 仅收已着地、站在活跃可拼接 `LIVE` 切片 `frontier`（`dx/dy/dz >= 4`）上且目标格未开的实体；切片内部（`!frontier`）或已开格直接返回，不占用探针也不进冷却。
+- 在 `note()` 的 `edge` 分支中，将 `present(jaw,at,16)`、`edgeCooldown` 与 `getLoadedChunksCount()` 检查前置到 `StormFloor.recentFoot` 之前，避免冷却期内的热路径几何查询；并允许 `StormFloor.recentFoot` 在 `actor.onGround()` 为真时安全接受 `visit == null`。
+- 将冷却表容量上限从 `16` 提升至 `COOLDOWN_CAP=256`，并对 `!near`、`ray_MISS`、`hit_reject` 施加 `MISS_COOLDOWN=20`（1 秒）退避，真实命中但 `not_ready` / `central` / `!frontier` 仍保持 4 刻短冷却。
+- 最小化开放 `StormFloor.history`、`StormSupport.active` / `source` 及 `StormWorkset` 内部字段/方法为 package-private；[StormJoinTests.java](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormJoinTests.java) 的回归测试 `frontierRiderNotStarvedByPendingMobs` 完全移除反射，覆盖：内部不入队、24 只空打背景牛在超过旧上限 16 后全部保留并收到 20 刻退避不再重入、16 只背景牛洪峰下前沿骑手仍进入独立 `edge` 队列、离空不入队、最外列 `(-944)` 仍被 `inner()` 拒绝、已开格不重入、独立 `edgeCooldown` 不污染 `cooldown` 且冷却期内提前跳过。
+
+### 通过结果与边界
+
+| 检查项 | 实测结果 |
+| --- | --- |
+| RTX 4070 无锁鼠标 `storm-bridge-rising.txt` | **`CHECK_EXIT=0`**：接地 **89/89**，`FLEX_CORRECT` **0**，仅打开 **3 个窗口**，双端核准交接 **2/2**（`-949 → -945` @ `t=2470`、`-945 → -941` @ `t=2489`，两次均有 `STORM_FOOT_TRANSFER`、`STORM_CROSS_CHECK verified=true` 与 `STORM_LEASE_MOVE`，截止刻仍为 `3534`），石面连续 **99×5**（黑石 `2480, (-943, -334, 240)` → 黑曜石 `2483, (-942, -334, 240)`，旧片东界外 **37/83**），松键后客户端 **25 次**接地、服务端 **22 个不同姿态**（`2495..2519`，抬升 `53.15577` 格），墙钟最大间隔 **115 ms**、最长重复已知姿态 **1 次 / 0 ms**，**38 项反例/负例全拒** |
+| `runGameTestServer` | **357/357 通过**（2.134 min，零崩溃） |
+| `-Pflex verifySableRelease build` 与 `verify_flex.py --jar --gametest` | **`VERIFY_EXIT=0`**（`0.4.0-alpha.1`，254 个生产类 + 嵌套类，正式包零 showcase 类/mixin 泄漏） |
+| `tools/bind_storm.py` 与 `git diff --check` | **`BIND_EXIT=0`**（`db8a4fdcaac5a79eaa72ffd497c8e7c229ea21724130cc35911f8cce43146555`）、**`DIFFCHECK_EXIT=0`** |
+
+以上证据仅覆盖 RTX 4070 单人集成服与 headless `GameTestServer`，未覆盖独立专用服、多人联机、容器/红石/AI 交互或 Sodium / Iris。
