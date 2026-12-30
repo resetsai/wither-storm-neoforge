@@ -70,7 +70,7 @@ public final class StormNativeTests {
 
     private static int findSlot(ChestMenu menu,Item item,boolean playerInventory) {
         for (var s:menu.slots) if ((s.index>=27)==playerInventory && s.getItem().is(item)) return s.index;
-        throw new AssertionError("Missing "+item+" playerInventory="+playerInventory);
+        throw new AssertionError("缺少目标物品 "+item+" playerInventory="+playerInventory);
     }
 
     private static int count(Container c,Item item) {
@@ -126,7 +126,7 @@ public final class StormNativeTests {
     @GameTest(template="joint",timeoutTicks=200)
     public static void dualPlayerCrossSliceContainer(GameTestHelper h) {
         var world=h.getLevel();
-        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("GT only");
+        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("仅限 GameTestServer 运行");
         var rig=StormAssets.load().join();
         var volume=rig.design().volume();
         var palette=StormGenerator.states(volume);
@@ -410,7 +410,7 @@ public final class StormNativeTests {
     @GameTest(template="joint",timeoutTicks=260)
     public static void hopperAndRedstoneMovingArm(GameTestHelper h) {
         var world=h.getLevel();
-        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("GT only");
+        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("仅限 GameTestServer 运行");
         var rig=StormAssets.load().join();
         var volume=rig.design().volume();
         var palette=StormGenerator.states(volume);
@@ -600,7 +600,7 @@ public final class StormNativeTests {
     @GameTest(template="joint",timeoutTicks=200)
     public static void blacklistAndFurnaceDispenserStorage(GameTestHelper h) {
         var world=h.getLevel();
-        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("GT only");
+        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("仅限 GameTestServer 运行");
         var rig=StormAssets.load().join();
         var volume=rig.design().volume();
         var palette=StormGenerator.states(volume);
@@ -1216,7 +1216,7 @@ public final class StormNativeTests {
     @GameTest(template="joint",timeoutTicks=300)
     public static void multiPlayerScatteredWindowsAndColdZoneGate(GameTestHelper h) {
         var world=h.getLevel();
-        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("GT only");
+        if (!(world.getServer() instanceof GameTestServer)) throw new IllegalStateException("仅限 GameTestServer 运行");
         var rig=StormAssets.load().join();
         var volume=rig.design().volume();
         var palette=StormGenerator.states(volume);
@@ -1509,6 +1509,98 @@ public final class StormNativeTests {
             h.assertTrue(StormStorage.isolated(world,c1,leftHalf),"Unblocked double chest still rejected");
             world.setBlock(c2,Blocks.AIR.defaultBlockState(),18);
             h.assertTrue(!StormStorage.isolated(world,c1,leftHalf),"Orphaned half accepted after partner removed");
+        } finally {
+            for (var p:new BlockPos[]{c1,c2}) {
+                var be=world.getBlockEntity(p);
+                if (be instanceof Container c) c.clearContent();
+                world.setBlock(p.above(),Blocks.AIR.defaultBlockState(),18);
+                world.setBlock(p,Blocks.AIR.defaultBlockState(),18);
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void doubleChestEarlyRollbackPreservesPartnerAndItems(GameTestHelper h) {
+        var world=h.getLevel();
+        var c1=SITE_A.above(4);
+        var c2=c1.east();
+        var north=Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING,Direction.NORTH);
+        var leftHalf=north.setValue(ChestBlock.TYPE,net.minecraft.world.level.block.state.properties.ChestType.LEFT);
+        var rightHalf=north.setValue(ChestBlock.TYPE,net.minecraft.world.level.block.state.properties.ChestType.RIGHT);
+        try {
+            h.assertTrue(world.isEmptyBlock(c1) && world.isEmptyBlock(c2)
+                    && world.isEmptyBlock(c1.above()) && world.isEmptyBlock(c2.above()),
+                    "双箱回滚测试场地被占用");
+            world.setBlock(c1,north,18);
+            var originalBe=(net.minecraft.world.level.block.entity.ChestBlockEntity)world.getBlockEntity(c1);
+            h.assertTrue(originalBe!=null,"原单箱方块实体未创建");
+            var stack=new ItemStack(Items.DIAMOND,13);
+            var customNbt=new net.minecraft.nbt.CompoundTag();
+            customNbt.putString("witherstorm_tag","partner_keep_v1");
+            customNbt.putInt("witherstorm_seq",42);
+            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    net.minecraft.world.item.component.CustomData.of(customNbt));
+            originalBe.setItem(0,stack);
+            var originalTag=originalBe.saveWithFullMetadata(world.registryAccess());
+
+            // 1. 漏洞 5b 强负例：写入主格 c2 并升级伴生格 c1 后，在 upgradedPartner/liveStates/createdBEs 尚未登记前提前失败。
+            var changes=new ArrayList<net.neoforged.neoforge.common.util.BlockSnapshot>(2);
+            var byPos=new java.util.LinkedHashMap<BlockPos,net.neoforged.neoforge.common.util.BlockSnapshot>();
+            var preExisting=new java.util.LinkedHashMap<BlockPos,net.minecraft.world.level.block.entity.BlockEntity>();
+            world.captureBlockSnapshots=true;
+            try {
+                world.setBlock(c2,rightHalf,Block.UPDATE_ALL);
+                preExisting.put(c1.immutable(),originalBe);
+                world.setBlock(c1,leftHalf,Block.UPDATE_ALL);
+            } finally {
+                world.captureBlockSnapshots=false;
+                changes.addAll(world.capturedBlockSnapshots);
+                world.capturedBlockSnapshots.clear();
+                for (var snap:changes) byPos.putIfAbsent(snap.getPos().immutable(),snap);
+            }
+            h.assertTrue(byPos.containsKey(c2) && byPos.containsKey(c1)
+                    && world.getBlockState(c1)==leftHalf && world.getBlockState(c2)==rightHalf,
+                    "双箱升级快照捕获不完整");
+            StormNativeAction.rollbackSnapshots(world,byPos,
+                    java.util.Map.of(),java.util.Map.of(),java.util.Map.of(),
+                    java.util.Map.of(),java.util.Map.of(),preExisting);
+            var afterBe=world.getBlockEntity(c1);
+            var keptStack=originalBe.getItem(0);
+            var keptData=keptStack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+            h.assertTrue(world.isEmptyBlock(c2) && world.getBlockState(c1)==north
+                    && afterBe==originalBe && !originalBe.isRemoved()
+                    && originalBe.countItem(Items.DIAMOND)==13
+                    && keptStack.is(Items.DIAMOND) && keptStack.getCount()==13
+                    && keptData!=null && "partner_keep_v1".equals(keptData.copyTag().getString("witherstorm_tag"))
+                    && keptData.copyTag().getInt("witherstorm_seq")==42
+                    && originalTag.equals(originalBe.saveWithFullMetadata(world.registryAccess())),
+                    "提前回滚破坏了伴生单箱状态、原方块实体或箱内物品与 NBT");
+
+            // 2. 漏洞 5a 强负例：仅写入 c2 后模拟 setPlacedBy 提前抛异常，确认内层 finally 已填充 byPos 并干净撤销 c2。
+            changes.clear();
+            byPos.clear();
+            boolean threw=false;
+            world.captureBlockSnapshots=true;
+            try {
+                world.setBlock(c2,rightHalf,Block.UPDATE_ALL);
+                throw new IllegalStateException("模拟伴生写入或 setPlacedBy 异常");
+            } catch (IllegalStateException expected) {
+                threw=true;
+            } finally {
+                world.captureBlockSnapshots=false;
+                changes.addAll(world.capturedBlockSnapshots);
+                world.capturedBlockSnapshots.clear();
+                for (var snap:changes) byPos.putIfAbsent(snap.getPos().immutable(),snap);
+            }
+            h.assertTrue(threw && byPos.containsKey(c2),"异常路径未在内层 finally 捕获已写入快照");
+            StormNativeAction.rollbackSnapshots(world,byPos,
+                    java.util.Map.of(),java.util.Map.of(),java.util.Map.of(),
+                    java.util.Map.of(),java.util.Map.of(),java.util.Map.of());
+            h.assertTrue(world.isEmptyBlock(c2) && world.getBlockState(c1)==north
+                    && world.getBlockEntity(c1)==originalBe && originalBe.countItem(Items.DIAMOND)==13
+                    && originalTag.equals(originalBe.saveWithFullMetadata(world.registryAccess())),
+                    "异常早退后未能干净撤销主格 c2 或波及了伴生单箱");
         } finally {
             for (var p:new BlockPos[]{c1,c2}) {
                 var be=world.getBlockEntity(p);
