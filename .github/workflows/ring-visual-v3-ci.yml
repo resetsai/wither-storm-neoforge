@@ -97,11 +97,11 @@ jobs:
 
       - name: Capture Mid-Scale Stills, Real Pull & 30-Frame Orbit Video
         run: |
-          mkdir -p out/midscale
+          mkdir -p run/flex-showcase out/midscale
+          cp tools/recipes/ring-v3-phase-d.txt run/flex-showcase/director.txt
           LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450 \
             xvfb-run -a -s "-screen 0 1280x720x24" \
-            ./gradlew -Pflex -Pshowcase runClient --no-daemon \
-            -Dflex.showcase.recipe="$(pwd)/tools/recipes/ring-v3-phase-d.txt"
+            ./gradlew -Pflex -Pshowcase runClient --no-daemon
           cp -f run/flex-showcase/screenshots/RingD_*.png out/midscale/
           ffmpeg -y -framerate 10 -i run/flex-showcase/screenshots/RingVid_%03d.png \
             -c:v libx264 -pix_fmt yuv420p -crf 20 out/midscale/ring_v3_phase_d_orbit.mp4
@@ -139,11 +139,11 @@ jobs:
 
       - name: Capture 1:1 Kilometre-Scale Stills & Orbit Video
         run: |
-          mkdir -p out/fullscale
+          mkdir -p run/flex-showcase out/fullscale
+          cp tools/recipes/ring-v3-fullscale.txt run/flex-showcase/director.txt
           LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450 \
             xvfb-run -a -s "-screen 0 1280x720x24" \
-            ./gradlew -Pflex -Pshowcase runClient --no-daemon \
-            -Dflex.showcase.recipe="$(pwd)/tools/recipes/ring-v3-fullscale.txt"
+            ./gradlew -Pflex -Pshowcase runClient --no-daemon
           cp -f run/flex-showcase/screenshots/RingFull_*.png out/fullscale/
           ffmpeg -y -framerate 10 -i run/flex-showcase/screenshots/RingFullVid_%03d.png \
             -c:v libx264 -pix_fmt yuv420p -crf 20 out/fullscale/ring_v3_fullscale_orbit.mp4
