@@ -11,11 +11,11 @@ wait 420
 /stormlocal start
 /stormm65b1 init
 /flex storm idle
-wait 40
+until 720
 /stormm65b1 approach
-wait 150
+until 765
 /flex storm window ready
-wait 20
+until 775
 /stormm65b1 landTentacle
 wait 15
 /stormm65b1 checkTentacle

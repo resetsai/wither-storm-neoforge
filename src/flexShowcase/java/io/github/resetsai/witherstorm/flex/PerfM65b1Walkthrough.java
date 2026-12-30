@@ -37,6 +37,7 @@ public final class PerfM65b1Walkthrough {
     private static volatile BlockState savedFloorState;
     private static volatile BlockPos ladderCell;
     private static volatile Direction ladderFacing;
+    private static volatile BlockPos hoverOrigin;
     private static volatile double preHoleY;
     private static volatile double maxDropY;
     private static volatile double preClimbY;
@@ -82,15 +83,13 @@ public final class PerfM65b1Walkthrough {
                 player.onUpdateAbilities();
             }
             var world = player.serverLevel();
-            var stage = world.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
-            if (stage != null) {
-                var data = stage.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess());
-                var work = StormStage.currentWork(world, data.getUUID("Id"), data.getLong("Epoch"));
-                if (work != null && data.getInt("Divisor") == 1) {
-                    BlockPos origin = BlockPos.of(data.getLong("Origin"));
-                    var frame = work.frame();
+            if ((world.getGameTime() & 3L) == 0L) {
+                var rig = StormAssets.load().getNow(null);
+                BlockPos origin = hoverOrigin;
+                if (rig != null && origin != null) {
+                    var frame = rig.frame(StormScore.sample(world.getGameTime(), StormScore.idle()));
                     Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
-                    var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
+                    var pos = frame.project(rig.bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
                     player.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
                 }
             }
@@ -110,6 +109,7 @@ public final class PerfM65b1Walkthrough {
         savedFloorState = null;
         ladderCell = null;
         ladderFacing = null;
+        hoverOrigin = null;
         activeWatch = null;
         trackedPlayer = null;
     }
@@ -196,6 +196,7 @@ public final class PerfM65b1Walkthrough {
         if (p == null) return 0;
         StormWork work = requireWork(src);
         BlockPos origin = stageOrigin(src);
+        hoverOrigin = origin;
         var frame = work.frame();
         Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
         var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
