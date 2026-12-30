@@ -34,7 +34,8 @@ public final class RingPhase3Tests {
     public static void ringTuneBounds(GameTestHelper h) {
         reset();
         h.assertTrue(RingTune.nMax()==256 && RingTune.coolTicks()==240 && RingTune.shrinkTicks()==8
-                && !RingTune.nMax(8) && !RingTune.waveAmp(2) && !RingTune.quota(new double[]{1,0,0,0,0})
+                && !RingTune.nMax(8) && !RingTune.waveAmp(2) && !RingTune.wakeAmp(0.35)
+                && !RingTune.quota(new double[]{1,0,0,0,0})
                 && RingTune.nMax(300) && RingTune.nMax()==300,"Tuning bounds failed");
         double sum=0;
         for (int i=0;i<RingDisk.LAYERS;i++) sum+=RingTune.quota(i);
@@ -121,8 +122,9 @@ public final class RingPhase3Tests {
         reset();
         var debris=unit(7,RingDisk.look(RingDisk.LOOK_DEBRIS,RingDisk.PHASE_ORBIT));
         var rest=RingDisk.position(debris,CENTER,R,500);
-        RingWave.sweep(rest,500);
-        var lifted=FlowPath.position(debris,CENTER,R,500);
+        for (int t=500;t<=503;t++) RingWave.sweep(RingDisk.position(debris,CENTER,R,t),t);
+        var lifted=FlowPath.position(debris,CENTER,R,503);
+        rest=RingDisk.position(debris,CENTER,R,503);
         h.assertTrue(lifted.distanceTo(rest)>0.04 && lifted.y>rest.y,"Nearby arm did not part the ring");
         reset();
         h.succeed();
@@ -132,12 +134,19 @@ public final class RingPhase3Tests {
     public static void ringWakeLeavesFarOrbit(GameTestHelper h) {
         reset();
         var near=unit(8,RingDisk.look(RingDisk.LOOK_DEBRIS,RingDisk.PHASE_ORBIT));
-        var far=unit(9,RingDisk.look(RingDisk.LOOK_ATTRACTED,RingDisk.PHASE_ORBIT));
-        var rest=RingDisk.position(near,CENTER,R,520);
-        var farRest=RingDisk.position(far,CENTER,R,520);
-        RingWave.sweep(rest,520);
-        h.assertTrue(FlowPath.position(near,CENTER,R,520).distanceTo(rest)>0.04
-                && FlowPath.position(far,CENTER,R,520).distanceTo(farRest)<1e-6,
+        FlowPath.Unit far=null;
+        for (int i=9;i<40 && far==null;i++) {
+            var candidate=unit(i,RingDisk.look(RingDisk.LOOK_ATTRACTED,RingDisk.PHASE_ORBIT));
+            if (RingDisk.position(candidate,CENTER,R,600).distanceTo(RingDisk.position(near,CENTER,R,600))>RingWave.reach(R)+1)
+                far=candidate;
+        }
+        h.assertTrue(far!=null,"No far orbit block outside wake reach");
+        for (int t=596;t<=600;t++) RingWave.sweep(RingDisk.position(near,CENTER,R,t),t);
+        var rest=RingDisk.position(near,CENTER,R,600);
+        var farRest=RingDisk.position(far,CENTER,R,600);
+        h.assertTrue(FlowPath.ingress(near,CENTER,R)<500 && FlowPath.ingress(far,CENTER,R)<500
+                && FlowPath.position(near,CENTER,R,600).distanceTo(rest)>0.04
+                && FlowPath.position(far,CENTER,R,600).distanceTo(farRest)<1e-6,
                 "Wake moved a far orbit block");
         reset();
         h.succeed();
@@ -220,5 +229,101 @@ public final class RingPhase3Tests {
                 return true;
             }
         }.run(420);
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void ringSeismicExpiresToIdleWire(GameTestHelper h) {
+        reset();
+        RingWave.seismic(CENTER,CENTER.add(20,0,0),700);
+        h.assertTrue(RingWave.snapshot().seismic(),"Pulse missing");
+        var idle=RingWave.snapshot(700+RingWave.span()+1);
+        h.assertTrue(!idle.active(),"Expired seismic stayed on the wire");
+        var id=new UUID(10,11);
+        var origin=new Vec3(8.5,121.5,8.5);
+        var unit=new FlowPath.Unit(id,15,new Vec3(10.5,121.5,23.5),origin);
+        var packet=new FlowPacket(UUID.fromString("6d10d272-70e0-4993-b347-71cb4eac117d"),1,25,-1,1,origin,50,
+                List.of(unit),List.of(),RingDisk.lagList(),idle);
+        var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),h.getLevel().registryAccess(),ConnectionType.NEOFORGE);
+        FlowPacket.CODEC.encode(buf,packet);
+        int expired=buf.readableBytes();
+        buf.clear();
+        FlowPacket.CODEC.encode(buf,new FlowPacket(packet.structure(),1,25,-1,1,origin,50,List.of(unit),List.of()));
+        h.assertTrue(expired==buf.readableBytes(),"Expired pulse still appended a trailer");
+        buf.release();
+        reset();
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void ringSweepRequiresNearbyBlock(GameTestHelper h) {
+        reset();
+        var debris=unit(11,RingDisk.look(RingDisk.LOOK_DEBRIS,RingDisk.PHASE_ORBIT));
+        var rest=RingDisk.position(debris,CENTER,R,800);
+        var far=CENTER.add(RingDisk.extentXZ(R),0,0);
+        h.assertTrue(far.distanceTo(rest)>RingWave.reach(R),"Far tip was inside wake reach");
+        RingWave.sweep(rest.distanceTo(far)<RingWave.reach(R) ? far : null,800);
+        h.assertTrue(!RingWave.snapshot().active()
+                && FlowPath.position(debris,CENTER,R,800).distanceTo(rest)<1e-6,
+                "Distant arm tip attached a wake");
+        RingWave.sweep(rest,800);
+        h.assertTrue(RingWave.snapshot().arm()!=null,"Nearby tip did not attach");
+        RingWave.sweep(null,801);
+        h.assertTrue(RingWave.snapshot().arm()==null,"Wake stayed after the arm left");
+        reset();
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void ringTuneQuotaChangesLayer(GameTestHelper h) {
+        reset();
+        var debris=RingDisk.look(RingDisk.LOOK_DEBRIS,RingDisk.PHASE_ORBIT);
+        int before=0;
+        for (int i=0;i<64;i++) if (RingDisk.layer(new UUID(81173L*i+1,17401L*i+3),debris)==0) before++;
+        h.assertTrue(RingTune.quota(new double[]{0.90,0.025,0.025,0.025,0.025}),"Quota write rejected");
+        int after=0;
+        for (int i=0;i<64;i++) {
+            int layer=RingDisk.layer(new UUID(81173L*i+1,17401L*i+3),debris);
+            h.assertTrue(layer<=1,"Quota moved debris off the inner tiers");
+            if (layer==0) after++;
+        }
+        RingTune.reset();
+        h.assertTrue(after>before && after>=48,"Quota did not change live tier assignment");
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void ringTuneParticleDistanceChangesRange(GameTestHelper h) {
+        reset();
+        var observer=PlayerFixture.make(h.getLevel(),"RingParticle");
+        observer.setPos(CENTER.add(180,0,0));
+        var unit=unit(12,(byte)0);
+        int[] sent={0};
+        var feed=new FlowBroadcast((player,packet) -> sent[0]++);
+        feed.publish(h.getLevel(),UUID.fromString("6d10d272-70e0-4993-b347-71cb4eac117d"),CENTER,R,900,List.of(unit),List.of(observer));
+        int far=sent[0];
+        h.assertTrue(RingTune.particleDistance(140),"Particle distance rejected");
+        feed.publish(h.getLevel(),UUID.fromString("6d10d272-70e0-4993-b347-71cb4eac117d"),CENTER,R,901,List.of(unit),List.of(observer));
+        RingTune.reset();
+        h.assertTrue(far==0 && sent[0]>far,"Particle distance did not change the detail cutoff");
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void ringWakeAmpKeepsFullScaleStep(GameTestHelper h) {
+        reset();
+        h.assertTrue(!RingTune.wakeAmp(0.35) && RingTune.wakeAmp(RingTune.WAKE_AMP_MAX),"Unsafe wake amplitude was accepted");
+        var debris=unit(13,RingDisk.look(RingDisk.LOOK_DEBRIS,RingDisk.PHASE_ORBIT));
+        double peak=0;
+        Vec3 prev=null;
+        for (int t=920;t<=940;t++) {
+            if (t>=924) RingWave.sweep(RingDisk.position(debris,CENTER,R,t),t);
+            var next=FlowPath.position(debris,CENTER,R,t);
+            if (prev!=null) peak=Math.max(peak,next.distanceTo(prev));
+            prev=next;
+        }
+        h.assertTrue(peak<1,"Max wake amplitude broke the step bound");
+        reset();
+        LogUtils.getLogger().info("FLEX_RING3 wakeAmpStep={}",peak);
+        h.succeed();
     }
 }

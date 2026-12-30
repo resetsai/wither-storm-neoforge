@@ -96,14 +96,14 @@ final class FlowBroadcast {
         for (var player : audience) {
             if (!online(player)) continue;
             boolean known = watchers.containsKey(player);
-            double distance = known ? 112 : 96;
+            double distance = RingTune.particleDistance()+(known ? 16 : 0);
             if (bounds.distanceToSqr(player.position())>distance*distance) continue;
             if (!known || full) {
                 if (initial==null) initial = new FlowPacket(id,version,tick,-1,revision,center,radius,
-                        roster.values().stream().map(m -> m.unit).toList(),List.of(),RingDisk.lagList(),RingWave.snapshot());
+                        roster.values().stream().map(m -> m.unit).toList(),List.of(),RingDisk.lagList(),RingWave.snapshot(tick));
                 send.accept(player,initial);
             } else {
-                if (delta==null) delta = new FlowPacket(id,version,tick,base,revision,center,radius,added,removed,RingDisk.lagList(),RingWave.snapshot());
+                if (delta==null) delta = new FlowPacket(id,version,tick,base,revision,center,radius,added,removed,RingDisk.lagList(),RingWave.snapshot(tick));
                 send.accept(player,delta);
             }
             watchers.put(player,version);

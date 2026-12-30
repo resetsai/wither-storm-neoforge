@@ -10,11 +10,12 @@ import net.minecraft.world.phys.Vec3;
 final class RingWave {
     static final int LIFE=48;
     static final int LAYER_DELAY=4;
+    static final int WAKE_RAMP=4;
     private static final double TAU=2*Math.PI;
     private static Pulse pulse=Pulse.NONE;
 
-    record Pulse(long start,int angle,boolean seismic,Vec3 arm,long wakeTick) {
-        static final Pulse NONE=new Pulse(Long.MIN_VALUE,0,false,null,Long.MIN_VALUE);
+    record Pulse(long start,int angle,boolean seismic,Vec3 arm,long wakeTick,long wakeBorn) {
+        static final Pulse NONE=new Pulse(Long.MIN_VALUE,0,false,null,Long.MIN_VALUE,Long.MIN_VALUE);
 
         Pulse {
             if (arm!=null && !FlowPath.valid(arm)) arm=null;
@@ -22,7 +23,11 @@ final class RingWave {
         }
 
         Pulse(long start,int angle,boolean seismic,Vec3 arm) {
-            this(start,angle,seismic,arm,arm==null?Long.MIN_VALUE:start);
+            this(start,angle,seismic,arm,arm==null?Long.MIN_VALUE:start,arm==null?Long.MIN_VALUE:start);
+        }
+
+        Pulse(long start,int angle,boolean seismic,Vec3 arm,long wakeTick) {
+            this(start,angle,seismic,arm,wakeTick,arm==null?Long.MIN_VALUE:wakeTick);
         }
 
         boolean active() { return seismic || arm!=null; }
@@ -35,6 +40,7 @@ final class RingWave {
             b.writeByte(angle);
             if (arm!=null) {
                 b.writeVarLong(Math.max(0,wakeTick));
+                b.writeVarLong(Math.max(0,wakeBorn));
                 b.writeVec3(arm);
             }
         }
@@ -46,14 +52,15 @@ final class RingWave {
             if (kind<1 || kind>3) throw new IllegalArgumentException("Invalid ring pulse kind");
             long start=b.readVarLong();
             int angle=b.readUnsignedByte();
-            long wake=start;
+            long wake=start, born=start;
             Vec3 arm=null;
             if ((kind&2)!=0) {
                 wake=b.readVarLong();
+                born=b.readVarLong();
                 arm=b.readVec3();
             }
-            if (start<0 || wake<0 || ((kind&1)==0 && arm==null)) throw new IllegalArgumentException("Invalid ring pulse body");
-            return new Pulse(start,angle,(kind&1)!=0,arm,wake);
+            if (start<0 || wake<0 || born<0 || ((kind&1)==0 && arm==null)) throw new IllegalArgumentException("Invalid ring pulse body");
+            return new Pulse(start,angle,(kind&1)!=0,arm,wake,born);
         }
     }
 
@@ -61,28 +68,45 @@ final class RingWave {
 
     static Pulse snapshot() { return pulse; }
 
+    static Pulse snapshot(long tick) {
+        expire(tick);
+        return pulse;
+    }
+
+    static int span() { return LIFE+(RingDisk.LAYERS-1)*LAYER_DELAY; }
+
+    static double reach(double scale) { return Math.max(3.5,scale*0.08); }
+
+    static void expire(long tick) {
+        if (pulse.seismic() && tick-pulse.start()>span())
+            pulse=new Pulse(pulse.start(),pulse.angle(),false,pulse.arm(),pulse.wakeTick(),pulse.wakeBorn());
+        if (pulse.arm()!=null && tick-pulse.wakeTick()>2)
+            pulse=new Pulse(pulse.start(),pulse.angle(),pulse.seismic(),null,Long.MIN_VALUE,Long.MIN_VALUE);
+    }
+
     static void adopt(Pulse next) { pulse=next==null ? Pulse.NONE : next; }
 
     static void seismic(Vec3 center,Vec3 at,long tick) {
         if (center==null || at==null || !FlowPath.valid(center) || !FlowPath.valid(at) || tick<0) return;
         var d=at.subtract(center);
         int angle=(int)Math.round((Math.atan2(d.z,d.x)+Math.PI)/TAU*255);
-        pulse=new Pulse(tick,angle,true,pulse.arm(),pulse.wakeTick());
+        pulse=new Pulse(tick,angle,true,pulse.arm(),pulse.wakeTick(),pulse.wakeBorn());
     }
 
     static void body(long tick,int x,int z) {
         if (tick<0) return;
         int angle=(int)Math.round((Math.atan2(z,x)+Math.PI)/TAU*255);
-        pulse=new Pulse(tick,angle,true,pulse.arm(),pulse.wakeTick());
+        pulse=new Pulse(tick,angle,true,pulse.arm(),pulse.wakeTick(),pulse.wakeBorn());
     }
 
     static void sweep(Vec3 arm,long tick) {
         if (tick<0) return;
         if (arm==null || !FlowPath.valid(arm)) {
-            pulse=new Pulse(pulse.start(),pulse.angle(),pulse.seismic(),null,Long.MIN_VALUE);
+            pulse=new Pulse(pulse.start(),pulse.angle(),pulse.seismic(),null,Long.MIN_VALUE,Long.MIN_VALUE);
             return;
         }
-        pulse=new Pulse(pulse.seismic()?pulse.start():tick,pulse.angle(),pulse.seismic(),arm,tick);
+        long born=pulse.arm()==null ? tick : pulse.wakeBorn();
+        pulse=new Pulse(pulse.seismic()?pulse.start():tick,pulse.angle(),pulse.seismic(),arm,tick,born);
     }
 
     static Vec3 offset(FlowPath.Unit unit,Vec3 center,double scale,double tick) {
@@ -90,7 +114,8 @@ final class RingWave {
         var rest=RingDisk.position(unit,center,scale,tick);
         var shift=Vec3.ZERO;
         if (pulse.seismic()) shift=shift.add(seismic(unit,center,rest,scale,tick));
-        if (pulse.arm()!=null && Math.abs(tick-pulse.wakeTick())<=2) shift=shift.add(wake(rest,pulse.arm(),scale));
+        if (pulse.arm()!=null && Math.abs(tick-pulse.wakeTick())<=2)
+            shift=shift.add(wake(rest,pulse.arm(),scale,tick));
         double cap=0.55;
         if (shift.lengthSqr()>cap*cap) shift=shift.normalize().scale(cap);
         return shift;
@@ -114,16 +139,18 @@ final class RingWave {
         return outward.add(0,amp,0);
     }
 
-    private static Vec3 wake(Vec3 rest,Vec3 arm,double scale) {
-        double reach=Math.max(3.5,scale*0.08);
+    private static Vec3 wake(Vec3 rest,Vec3 arm,double scale,double tick) {
+        double reach=reach(scale);
         double dist=rest.distanceTo(arm);
         if (dist>=reach) return Vec3.ZERO;
         double t=1-dist/reach;
         double smooth=t*t*(3-2*t);
+        double ramp=Math.clamp((tick-pulse.wakeBorn()+1)/(double)WAKE_RAMP,0,1);
+        double amp=RingTune.wakeAmp()*smooth*ramp;
         var away=rest.subtract(arm);
-        var lift=new Vec3(0,RingTune.wakeAmp()*smooth,0);
+        var lift=new Vec3(0,amp,0);
         if (away.horizontalDistance()>1e-4)
-            lift=lift.add(new Vec3(away.x,0,away.z).normalize().scale(RingTune.wakeAmp()*0.35*smooth));
+            lift=lift.add(new Vec3(away.x,0,away.z).normalize().scale(amp*0.35));
         return lift;
     }
 

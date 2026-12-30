@@ -29,9 +29,16 @@ final class RingDisk {
     static int phase(byte look) { return (look>>>2)&3; }
 
     static int layer(UUID id,byte look) {
-        int hash=Math.floorMod(id.hashCode(),2);
         // look==0 is ATTRACTED+ORBIT, not an unspecified source.
-        return origin(look)==LOOK_DEBRIS ? hash : 3+hash;
+        // Source still prefers inner debris and outer attracted tiers; quota splits each pair.
+        int hash=Math.floorMod(id.hashCode(),1024);
+        double u=hash/1024.0;
+        if (origin(look)==LOOK_DEBRIS) {
+            double inner=RingTune.quota(0), outer=RingTune.quota(1);
+            return u < inner/(inner+outer) ? 0 : 1;
+        }
+        double inner=RingTune.quota(3), outer=RingTune.quota(4);
+        return u < inner/(inner+outer) ? 3 : 4;
     }
 
     static double radius(double scale,int layer) {

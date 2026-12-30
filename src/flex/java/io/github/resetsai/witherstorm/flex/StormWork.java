@@ -141,8 +141,17 @@ final class StormWork {
                 // A group without tip material is not an outer-arm sweep.
             }
         }
-        double reach=RingDisk.extentXZ(radius())+RingTune.wakeAmp()*8;
-        RingWave.sweep(chosen!=null && best<=reach ? chosen : null,supply.time());
+        boolean near=false;
+        if (chosen!=null) {
+            double reach=RingWave.reach(radius());
+            for (var unit : supply.units()) {
+                if (RingDisk.position(unit,anchor,radius(),supply.time()).distanceTo(chosen)<reach) {
+                    near=true;
+                    break;
+                }
+            }
+        }
+        RingWave.sweep(near ? chosen : null,supply.time());
     }
 
     void reset() {

@@ -11,7 +11,7 @@ final class RingTune {
     static final double TILT_MIN=Math.toRadians(4), TILT_MAX=Math.toRadians(28);
     static final double PRECESS_MIN=2_000, PRECESS_MAX=48_000;
     static final double WAVE_AMP_MIN=0.05, WAVE_AMP_MAX=0.45;
-    static final double WAKE_AMP_MIN=0.04, WAKE_AMP_MAX=0.35;
+    static final double WAKE_AMP_MIN=0.04, WAKE_AMP_MAX=0.20;
     static final double PARTICLE_MIN=48, PARTICLE_MAX=256;
 
     private static int nMax=256;
