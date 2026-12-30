@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 /** One server-side owner for the stage. No entities, world tickets or material in a motion packet. */
 final class StageSupply {
     static final int N_MAX=256, SHRINK=8;
+    static int shrink() { return RingTune.shrinkTicks(); }
     private static final int CHECKPOINT=100, MAX_HANDS=1024, MAX_DISTANCE=8192;
     enum Origin { ATTRACTED, DEBRIS }
     enum Phase { ORBIT, EVICTING, REPAIRING }
@@ -65,7 +66,7 @@ final class StageSupply {
     private StageSupplyFile file;
     private boolean busy,failed;
     private long clock,placed,repaired,falling,lastTick=Long.MIN_VALUE;
-    private int nMax=N_MAX;
+    private int nMax=RingTune.nMax();
     private int flightCap=FlowPacket.LIMIT;
     private Vec3 center;
     private double radius;
@@ -455,7 +456,7 @@ final class StageSupply {
         var iterator=flights.values().iterator();
         while (iterator.hasNext()) {
             var flight=iterator.next();
-            if (flight.phase()!=Phase.EVICTING || clock-flight.evictAt()<SHRINK) continue;
+            if (flight.phase()!=Phase.EVICTING || clock-flight.evictAt()<shrink()) continue;
             failed=true;
             reserve.add(flight.cargo().state(),1);
             iterator.remove();
@@ -504,6 +505,7 @@ final class StageSupply {
             if (!FlowPath.valid(at) || !FlowPath.valid(velocity)) return false;
             flights.remove(id);
             motion=null;
+            RingWave.seismic(center,at,clock);
             falling++;
             var drop=new Drop(id,flight.cargo(),flight.origin(),at,velocity,null,clock);
             drops.put(id,drop);
@@ -523,6 +525,7 @@ final class StageSupply {
     int blast(ServerLevel level,Vec3 at,double reach,Vec3 impulse) {
         load(level);
         if (center==null || at==null || !FlowPath.valid(at) || reach<=0 || reach>32) return 0;
+        RingWave.seismic(center,at,clock);
         int knocked=0;
         for (var flight : List.copyOf(flights.values())) {
             var point=FlowPath.position(shown(flight),center,radius,clock);
@@ -653,7 +656,7 @@ final class StageSupply {
                 drops.remove(drop.id);
                 falling--;
                 placed++;
-                RingGuard.protect(stage,landed,world.getGameTime()+RingDisk.COOLDOWN);
+                RingGuard.protect(stage,landed,world.getGameTime()+RingDisk.cooldown());
                 RingFallWatch.forget(drop.id);
                 changed=true;
                 continue;

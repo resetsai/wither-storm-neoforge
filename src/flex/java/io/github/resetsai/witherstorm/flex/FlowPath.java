@@ -110,7 +110,7 @@ final class FlowPath {
         int enter = ingress(unit,center,radius);
         double t = Math.min(1,(age-free)/(enter-free));
         var ring = RingDisk.position(unit,center,radius,tick);
-        if (age>=enter) return ring;
+        if (age>=enter) return ring.add(RingWave.offset(unit,center,radius,tick));
         // One local rising curl during entry, zero offset and zero derivative at both ends.
         double envelope = 16*t*t*(1-t)*(1-t);
         double spin = TAU*(.86*t+.5*noise(bits,43));

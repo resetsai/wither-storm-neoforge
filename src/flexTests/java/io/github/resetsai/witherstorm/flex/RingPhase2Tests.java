@@ -186,9 +186,12 @@ public final class RingPhase2Tests {
         new Test(h,616) {
             StageSupply owner;
             UUID id;
+            BlockPos torch;
             int waited;
             @Override boolean step(VolumeAccess ctx,int t) {
                 if (t==0) {
+                    if (source!=null && world.getBlockState(source.below()).is(Blocks.TORCH))
+                        world.removeBlock(source.below(),false);
                     var row=cut();
                     id=row.id();
                     owner=reopen();
@@ -198,7 +201,8 @@ public final class RingPhase2Tests {
                             ? FlowPath.position(owner.units().getFirst(),point,50,owner.time())
                             : owner.fallingAt(id));
                     pad(land);
-                    world.setBlockAndUpdate(land.below(),Blocks.TORCH.defaultBlockState());
+                    torch=land.below();
+                    world.setBlockAndUpdate(torch,Blocks.TORCH.defaultBlockState());
                     h.assertTrue(owner.strike(world,id,new Vec3(0,-.4,0)),"Strike failed");
                     return false;
                 }
@@ -208,6 +212,12 @@ public final class RingPhase2Tests {
                 conserved(owner);
                 LogUtils.getLogger().info("FLEX_RING2 dropFallback=1 placed=1 falling=0");
                 return true;
+            }
+            @Override void cleanup() {
+                if (torch!=null) world.removeBlock(torch,false);
+                if (source!=null && world.getBlockState(source.below()).is(Blocks.TORCH))
+                    world.removeBlock(source.below(),false);
+                super.cleanup();
             }
         }.run(620);
     }

@@ -122,6 +122,38 @@ final class StormWork {
     }
 
     boolean busy() { return busy || pinching; }
+    /** Nearest thick arm tip to the ring disk drives a local wake. Missing pose clears the wake. */
+    private void sweepRing(ServerLevel world) {
+        if (accepted==null || anchor==null) {
+            RingWave.sweep(null,supply.time());
+            return;
+        }
+        var tip=nearestRingTip(true);
+        if (tip==null) tip=nearestRingTip(false);
+        RingWave.sweep(tip,supply.time());
+    }
+
+    /** Outer arms 2–3 win when they enter the wake radius. Distance is to orbiting blocks, never to the disk center. */
+    private Vec3 nearestRingTip(boolean outerOnly) {
+        Vec3 chosen=null;
+        double best=RingWave.reach(radius());
+        long tick=supply.time();
+        for (int g=0;g<contacts.length;g++) {
+            if (!TendrilCut.group(g)) continue;
+            if (outerOnly ? g!=2 && g!=3 : g==2 || g==3) continue;
+            try {
+                var tip=StormContact.tip(accepted,anchor,divisor,g);
+                for (var unit : supply.units()) {
+                    double d=RingDisk.position(unit,anchor,radius(),tick).distanceTo(tip);
+                    if (d<best) { best=d; chosen=tip; }
+                }
+            } catch (RuntimeException ignored) {
+                // A group without tip material is not an outer-arm sweep.
+            }
+        }
+        return chosen;
+    }
+
     void reset() {
         window.reset();
         beam.reset();
@@ -187,6 +219,7 @@ final class StormWork {
             }
             boolean attended=world.players().stream().anyMatch(player -> !player.isSpectator());
             supply.tick(world,anchor,radius(),new RingControl(attended,beam.armed(),bodySink(world)));
+            sweepRing(world);
             supply.watch(world);
             receive(world,beam.update(world,accepted,state,cut,window));
             for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {

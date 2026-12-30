@@ -10,6 +10,9 @@ final class RingDisk {
     static final double TILT=Math.toRadians(15);
     static final double PRECESS_PERIOD=12_000;
     static final int COOLDOWN=80;
+    static double tilt() { return RingTune.tilt(); }
+    static double precess() { return RingTune.precess(); }
+    static int cooldown() { return RingTune.cooldown(); }
     static final byte LOOK_ATTRACTED=0, LOOK_DEBRIS=1;
     static final byte PHASE_ORBIT=0, PHASE_EVICTING=1, PHASE_REPAIRING=2;
     private static final double TAU=2*Math.PI;
@@ -26,13 +29,20 @@ final class RingDisk {
     static int phase(byte look) { return (look>>>2)&3; }
 
     static int layer(UUID id,byte look) {
-        int hash=Math.floorMod(id.hashCode(),2);
         // look==0 is ATTRACTED+ORBIT, not an unspecified source.
-        return origin(look)==LOOK_DEBRIS ? hash : 3+hash;
+        // Source still prefers inner debris and outer attracted tiers; quota splits each pair.
+        int hash=Math.floorMod(id.hashCode(),1024);
+        double u=hash/1024.0;
+        if (origin(look)==LOOK_DEBRIS) {
+            double inner=RingTune.quota(0), outer=RingTune.quota(1);
+            return u < inner/(inner+outer) ? 0 : 1;
+        }
+        double inner=RingTune.quota(3), outer=RingTune.quota(4);
+        return u < inner/(inner+outer) ? 3 : 4;
     }
 
     static double radius(double scale,int layer) {
-        return scale*(1.00+0.09*layer);
+        return scale*RingTune.radial(layer);
     }
 
     static double band(double scale) { return Math.max(.35,scale*.012); }
@@ -51,7 +61,7 @@ final class RingDisk {
     }
 
     static double extentY(double scale) {
-        return height(scale,LAYERS-1)+radius(scale,LAYERS-1)*Math.sin(TILT)+8;
+        return height(scale,LAYERS-1)+radius(scale,LAYERS-1)*Math.sin(tilt())+8;
     }
 
     static void clear() {
@@ -122,10 +132,10 @@ final class RingDisk {
     }
 
     static Vec3 tilt(Vec3 local,double tick) {
-        double precess=TAU*(tick/PRECESS_PERIOD);
+        double precess=TAU*(tick/precess());
         double c=StrictMath.cos(precess), s=StrictMath.sin(precess);
         double x=local.x*c-local.z*s, z=local.x*s+local.z*c;
-        double ct=StrictMath.cos(TILT), st=StrictMath.sin(TILT);
+        double ct=StrictMath.cos(tilt()), st=StrictMath.sin(tilt());
         double y=local.y*ct-z*st;
         double z2=local.y*st+z*ct;
         return new Vec3(x*c+z2*s,y,-x*s+z2*c);
@@ -135,7 +145,7 @@ final class RingDisk {
         int origin=origin(look), phase=phase(look);
         if (phase==PHASE_REPAIRING) return 0xffc070ff;
         if (phase==PHASE_EVICTING) return 0xff2a2430;
-        double cool=Math.clamp(age/240.0,0,1);
+        double cool=Math.clamp(age/(double)RingTune.coolTicks(),0,1);
         if (origin==LOOK_DEBRIS) {
             int r=(int)Math.round(210-90*cool), g=(int)Math.round(70-40*cool), b=(int)Math.round(230-70*cool);
             return 0xff000000|r<<16|g<<8|b;
@@ -145,7 +155,7 @@ final class RingDisk {
     }
 
     static float drawScale(byte look) {
-        return phase(look)==PHASE_EVICTING ? .55f : 1f;
+        return phase(look)==PHASE_EVICTING ? RingTune.shatterScale() : 1f;
     }
 
     static boolean funnel(Vec3 center,Vec3 point) {
