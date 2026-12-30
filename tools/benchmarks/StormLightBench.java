@@ -13,6 +13,7 @@ import java.util.Locale;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 /** Offline check against the actual authoring chart. Optional second argument exports the GPU input. */
 public final class StormLightBench {
@@ -22,18 +23,22 @@ public final class StormLightBench {
         for (float far:new float[]{32,96,160,256,512,1024,4096}) {
             var m=new Matrix4f().perspective(1.05f,1.66f,.05f,far);
             float a=1+m.m22(),b=m.m32(),split=.50f*b/a;
-            float prevZ=-2f;
+            float prevExpected=-2f,prevZ=-2f;
             for (float w=.05f;w<18000;w*=1.001f) {
                 var v=StormDepth.project(m,new Vector3f(-w*.124f,w*.96f,-w));
                 float expected=w>split ? StormDepth.farNdc(a,b,split,w) : b/w-m.m22();
-                var got=m.transformProject(v);
-                require(got.z>=prevZ && got.z<1f,"Non-monotonic or clipped depth");
-                prevZ=got.z;
-                max=Math.max(max,Math.max(Math.abs(got.z-expected),Math.abs(got.x+m.m00()*.124f)));
+                var clip=new Vector4f(v,1f).mul(m);
+                float ndcZ=clip.z/clip.w;
+                float ndcX=clip.x/clip.w;
+                require(expected>=prevExpected && expected<1f,"远景对数深度公式出现非单调或远平面裁切");
+                require(ndcZ<1f && ndcZ>=prevZ-Math.ulp(prevZ),"远景透视除法深度发生裁切或超出 1 ULP 舍入上界");
+                prevExpected=expected;
+                prevZ=ndcZ;
+                max=Math.max(max,Math.max(Math.abs(ndcZ-expected),Math.abs(ndcX+m.m00()*.124f)));
                 n++;
             }
         }
-        require(max<1e-6,"Standard and custom depth paths diverged");
+        require(max<1e-6,"标准路径与自研远景深度路径偏差超出 1e-6 上限");
         System.out.printf(Locale.ROOT,"STORM_DEPTH n=%d maxNdcError=%.9f%n",n,max);
     }
 
