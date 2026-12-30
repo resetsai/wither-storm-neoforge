@@ -27,6 +27,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 | 梯道、机房与运货 | [44 格工程臂](docs/guides/flex.md)已跑通红石、漏斗和[双人同箱](docs/archive/logs/flex-pair-results.txt)。[机械动力实验](docs/archive/reports/flex-create-lab.md)另验跨弯传动和 60 槽仓库两端存取 17 颗钻石 | 这些是小型回归场景。3,000 格原稿上从触手通往躯干的路线还没打通 |
 | 生物使用方块 | [原稿维度里的村民](docs/archive/reports/flex-mobile-authority.md)能按原版 AI 认领工作站、收割、补种并保存库存 | 主世界访客即使踩稳，仍可能只读到空气。通用寻路、耕作和跨表面交易尚未打通 |
 | 截住飞行方块 | [服务端试验](docs/archive/reports/flex-stage-hand.md)验证创造玩家空手拦截、带走、放回。整模试过天然材料，工程臂另验箱内物品和损伤值保留 | 真实双端瞄准、多人争抢和整模自动修补还需联调 |
+| 环绕方块环（v3） | [环流视觉 v3](docs/ring-visual-v3-phase-d-report.md)已实现 5 层阶梯开普勒实体方块环、三段式地形同化、战局专属品红、[敲落取代抓取](docs/decisions/0012-ring-knockdown-replaces-grab.md)与 `8192` 单元满载守恒，并在 1∶1 `EXACT` 与 1∶32 活体风暴上通过 377/377 GameTest 与四光影实拍 | RTX 4070 MakeUp 9.6b 黄昏实机光影终审与全身战损自愈贯通待合入后继续 |
 
 ## 快速试玩
 
@@ -95,6 +96,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 - [连续网格](docs/decisions/0002-unified-volume.md)保留方块、容器和邻接。内腔、设备和外壁共享形变。Sable 用于旧版 Plot 与工程臂的力学试验，整模使用自研的姿态和局部接触。风暴不挂总血条实体，[局部损伤](docs/decisions/0009-local-damage.md)以原格实际改变为准。
 - [全身逐格渲染](docs/rendering/flex-exact-renderer.md)可用 JVM 参数 `-Dwitherstorm.detail=EXACT` 试验。原格数据包含 [44,712,048 个单位面](docs/rendering/flex-storm-exact.md)，含封闭内腔与玻璃边界。常规档仍会分级显示。云端软件光栅结果不能预测 RTX 4070 Laptop 的帧率。
 - [Sodium、Iris](docs/archive/reports/flex-shader-compat.md) 为可选组合。开启光影时实测过[地面、屋顶及穿孔投影](docs/rendering/flex-storm-shadow.md)。关闭光影包不改原版世界受光，始终保留玩家的天空、雾、天气和配置。
+- [环流视觉 v3](docs/ring-visual-baseline-v3.md)（[开发计划](docs/ring-visual-v3-plan.md) · [Phase D 验收报告](docs/ring-visual-v3-phase-d-report.md)）以纯真实方块构成 5 层阶梯环带，全程遵循原版光照与距离雾效，不引入丝带、线框或自发光覆盖。
 
 ## 下一步的验收目标
 

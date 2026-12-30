@@ -9,7 +9,7 @@
 | 轨道 | 当前状态 | 已知限制 |
 | --- | --- | --- |
 | M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/guides/storm-abilities.md)、[名单与委托](docs/guides/storm-management.md)、[持续巡视](docs/archive/reports/flex-patrol.md)、[中头出膛与取消](docs/archive/reports/flex-discharge.md)、[原格夹咬](docs/archive/reports/flex-bite.md)、[三眼受损与复明](docs/archive/reports/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
-| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/archive/reports/flex-storm-scars.md)、[环流与仓储](docs/archive/reports/flex-stage-supply.md)、[创造模式拦截](docs/archive/reports/flex-stage-hand.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集 |
+| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/archive/reports/flex-storm-scars.md)、[环流与仓储](docs/archive/reports/flex-stage-supply.md)、[创造模式拦截](docs/archive/reports/flex-stage-hand.md)、[环流视觉 v3](docs/ring-visual-v3-phase-d-report.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集；环流视觉 v3 已完成 Phase A–D 闭环，待合入主线并接入全身自愈实机联调 |
 | M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/rendering/flex-exact-renderer.md)（M6.5a RTX 4070 已闭合）、[运动牙面](docs/archive/reports/flex-storm-ride.md)、[第 2 臂](docs/archive/reports/flex-storm-nearby.md) | [主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行（M6.5a `#4` 默认画质保持 `STANDARD`，不对第三方光影包做专属适配） |
 | M5 兼容与发布 | [工程臂综合验收](docs/guides/flex.md#m2-综合验收)、[双客户端开箱](docs/archive/logs/flex-pair-results.txt)、[独立服重开](docs/archive/reports/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/archive/legacy/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
 
@@ -131,6 +131,18 @@ M3 的边界为[单格主动侧面附着](docs/archive/reports/flex-coat.md)和�
     2. 从外壁挖到内腔，摆放箱子、红石、漏斗与跨边界多方块机器。两人操作同一箱，变形中运货，停机重开保持物品总量和邻接。复测遮挡、超距、权限与原版持物限制。 第 2 臂已完成[放置原格木桶、开桶、存入 17 个圆石、卸载重载并原数取回](docs/archive/reports/flex-native-cell.md)的单人局部试验；后续已补齐[B1–B9 完整原格交互（含配对双箱 54 格共享菜单、局部变形双箱渲染、`1..8` 格原子放置与逆序回滚、通用方块实体跨维菜单代理、动态方块实体仿射 BER 代理、`overhang` 超格碰撞、原版潜行/交互分流及审计重构）](docs/archive/reports/flex-native-cell.md#全身连续性黑名单能力化与原格交互升级阶段-a--b--b1b9-与审计修复)（**372/372** GameTest），并在 RTX 4070（`-PnoMouseGrab=true`）通过[单箱冷重开 `check_storm_chest.py`、工作台/潜影盒/橡木栅栏/双格门、双箱合并 `double=true` 及双客户端 TCP 回环（`Dev` + `FlexGuest`）联机验收](docs/archive/reports/flex-native-cell.md#rtx-4070-11-客户端实机验收-pnomousegrabtrue)；同时已获服主批准在云机软件光栅（Mesa `llvmpipe`）下完成[独立离线局域网专用服（`-Pflex runServer`）双客户端联机、弯折共开取物与冷重开持久性闭环验收](docs/archive/reports/flex-native-cell.md#rtx-4070-11-客户端实机验收-pnomousegrabtrue)（`srv1=0 srv2=0 dev=0 guest=0`），**本小项（M6.5b 第 2 条）已完成**；因第 1、3、4 条仍待各自 1∶1 连续与多人测量证据，父项 M6.5b 仍诚实保留空框 `[ ]`。
     3. 玩家、原版实体和模组实体走通用接触。分别验收[主世界访客与原格居民](docs/archive/reports/flex-mobile-authority.md)的支撑、寻路、农田、工作站、库存和交易。能站稳不足以证明 AI 能读写方块。禁止按生物注册名补写种地等专用行为。 已补齐猪、村民、物品在运动第 2 臂上零实体分类随动、跨切片与挖空失撑的 GameTest；原格居民仍独立在 `body_v1` 内运行原生 AI。
     4. 对比无人、单人、多人远隔和高速跨区。记录主世界与原稿维度各自的活动区块、票据释放、每刻成本、纠正次数和网络开销。冷区状态未知时不得按空气放行操作。 已将 `StormWorkset.CAP` 从 `4` 扩展至 `16` 并补齐 0 人基线、冷区未加载拒绝、5 处远隔窗口并存及空闲 `TTL=40` 释放零区块残留的 GameTest 验收；仍待 1∶1 客户端与独立专用服多人实机测量。
+
+## 环流视觉 v3（M6.3 方块环美学与真实互动闭环）
+
+本节跟踪 `feat/ring-visual-v3` 分支对环绕凋零风暴躯干的实体方块环（Ring-Flow）所做的视觉重构、真实物理互动闭环与云端自动化验收。不可变美术标杆以[环流视觉 v3 基线](docs/ring-visual-baseline-v3.md)、[决策 010（原版光影与雾效）](docs/decisions/0010-pack-lighting.md)与[决策 012（敲落取代抓取）](docs/decisions/0012-ring-knockdown-replaces-grab.md)为准，完整开发计划与验收数据见[开发计划](docs/ring-visual-v3-plan.md)和[Phase D 验收报告](docs/ring-visual-v3-phase-d-report.md)。
+
+- [x] **Phase A · 五层阶梯几何与开普勒轨道动力学**　在 `FlowPath` / `FlowRenderer` 实现 5 层错落阶梯环（3–5 组潮汐弧段、25°–40° 前视暗窗）、19.6° 对角倾角与 ±1.5° 进动、差速开普勒旋转与分层引力滞后，以及前 60% 拔地段严格零翻滚的入环轨迹；在 1∶1 全身原格尺幅（`-Dwitherstorm.detail=EXACT`）收紧环径至 `radius=1820` 贴合上躯干，并按 `scaleBoost` 保持 1∶1 三维厚度与 1∶32 前视净空（`clearance=16.1915 >= 15.9`）。
+- [x] **Phase B · 三段式同化色阶、战局专属品红与 8192 守恒上限**　维持 `FlowPacket.LIMIT == 8192`（冷包 `219,620 B`，稳态增量 `60 B`）与 2 字节视觉元数据开销；外环 L4–L5 保留 `47.65%` 原生地形色斑，内环 L1–L2 过渡至可辨识的深黑曜紫（`0x24163D` / `0x7050A4`）；严格遵守原版天光与距离雾效（零 `setupNoFog()`、零矢量辅助线），高饱和品红（`RGB(235, 58, 224)`）仅限 `DEBRIS_EJECT`、`REPAIR_DIRECT`、`REPAIR_RECALL` 战局状态。
+- [x] **Phase C · 实体敲落、玻璃衬里防抖与超限碎屑守恒**　按[决策 012](docs/decisions/0012-ring-knockdown-replaces-grab.md)实现玩家敲落环中实块并继承切向速度（`80 tick` 保护防重吸，总量零差错）、喉口玻璃衬里 `0.5` 格悬停防抖与原生/非原生双桶分流，以及超限碎屑 `0.3×` 哑光缩放与 `20 tick` 安全退场。
+- [x] **Phase D · 活体风暴实拍、同机位对照与云端四路门禁**　将 1∶1 `EXACT` 与 1∶32 实拍脚本全部切换为活体 `/flex storm idle` + `/flex storm pull`（三头独立转动、13 条触手穿环摆动、三道斜向牵引光束、无底部龙卷风）；通过 GitHub Actions 四路并行验证（Run `#52837760675`）：**377/377** GameTest 全绿、`verifySableRelease build`、`LEAK_COUNT=0`、`SVOL_BIND_OK`、40/40 Python 单测、`8192` 满载 Server P50/P95 `2.094 / 2.650 ms`、Client P50/P95 `1.890 / 2.439 ms`，并归档 1∶1 `EXACT` / 1∶32 四光影实拍、轨道视频与 `main @ 6094089` 同机位 Before/After 对照。
+- [ ] **后续联动（合入 `main` 后接续 M6.3）**
+  - 在 RTX 4070 本地客户端补录 Iris + Sodium + MakeUp 9.6b 黄昏 `StormShadow` 实机光影终审（云端 Runner 为 Mesa 软件光栅）。
+  - 将环流视觉 v3 与 M6.3 全身真实爆坑/局部战损自愈、外臂穿环局部扰流及多人专用服同步压测贯通。
 
 ## 交接规则
 

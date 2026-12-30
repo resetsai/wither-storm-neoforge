@@ -45,6 +45,8 @@ PHASE_ALLOWLIST = {
         "tools/recipes/ring-v3-fullscale.txt",
         ".github/workflows/ring-visual-v3-ci.yml",
         "tools/check_ring_visual_guardrails.py",
+        "ROADMAP.md",
+        "README.md",
     },
 }
 
