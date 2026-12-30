@@ -98,9 +98,13 @@
 5. **阶段 4：真实双客户端 TCP 回环联机验收**（`Dev` + `FlexGuest` 经 `127.0.0.1:39144`，双端 `-PshowcaseGuest` 独立构建/运行目录与 `-PnoMouseGrab=true`，执行 `docs/flex-pair.txt`，日志 `m65b-pair-host-3.log` & `m65b-pair-guest-3.log`）：
    - 共开 `FlexMenus$2`（`storage=3`）→ 弯折 `-9°` 随动保持有效（`host z=164.5→165.25`、`guest z=162.8→163.28`）→ 访客取走 3 钻（`storage=0, guest=3`，总量守恒）→ 断开重连重开 → 替换箱子双方自动关菜单 → 远距/跨维末地仅失效访客 → `/flex sleep` 双方自动关菜单并释放票据，双端退出码均为 `0`。
    - 失败轮如实记录：首轮误用 `-Pguest` 导致共用 `run/flex-showcase` 触发 Rapier DLL 文件锁；次轮因 Gradle `:compileJava FROM-CACHE` 缺少 `EntityMovement.class`，加 `--rerun-tasks --no-build-cache` 预编译后一次通过。
+6. **阶段 5：云机独立离线局域网专用服（`-Pflex runServer`）双客户端联机与冷重开验收**（经服主批准在云机 Temurin 21.0.13.1 + Xvfb + Mesa `llvmpipe` GL 4.5 软件光栅下执行，独立专用服监听 `127.0.0.1:39144`，`online-mode=false`，`eula=true`）：
+   - **预检与自动 `eula=true`**：先验证本地已有 `eula=false` 时自动改写为 `eula=true`、缺失 `server.properties` 自动创建离线回环默认配置且关闭 Sable 额外 UDP，正常停服退出码 `0`。
+   - **首轮联机（`flex-m65b2-lan`）**：`FLEX_INSTALL id=a688a52f-2c90-4244-9758-922dab06a5c3` → 漏斗向工坊箱 `(20,111,4)` 输送 3 钻 → `Dev` 与 `FlexGuest` 经 TCP `127.0.0.1:39144` 同时打开同一原格箱（`FLEX_OPEN v=226` / `v=227`，`local=8, 1, 4`，`slots=27`）→ `/flex bend -9` 弯折中双方随动并保持 `ChestMenu` 有效（`Dev z=164.50→165.25`、`FlexGuest z=162.80→163.28`）→ `FlexGuest` 取走 3 钻（箱内归 `[]`、访客 `diamonds=3`，总量守恒）→ 存入 17 圆石 → 双方断开 → `save-all flush` + `stop`（`FLEX_RELEASE pose=593 ticketsRemoved=2 handles=0`，退出码 `0`）。
+   - **冷重开持久性**：同世界冷重启 `-Pflex runServer`，自动唤醒同一 UUID 与姿态版本（`FLEX_WAKE id=a688a52f-2c90-4244-9758-922dab06a5c3 pose=593 tickets=2`）→ 双方重连（`FLEX_LANDING_END waited=1`）→ 复核箱内仍为 17 圆石、`FlexGuest` 仍持 3 钻 → 双方再次同时打开同一 `ChestMenu`（`FLEX_OPEN v=771` / `v=772`）→ 干净退出并停服（`FLEX_RELEASE pose=856 ticketsRemoved=2 handles=0`，四进程退出码均为 `0`）。
 
 ### 已知边界
 
 - 床/重生锚、流体/含水态、重力落沙（含铁砧）、陷阱箱与活塞运动块仍按黑名单保守拒绝；孤立半箱或错配双箱亦严格拒绝。
 - 动态方块实体客户端代理目前仅实例化无 NBT 的默认状态渲染替身，未同步容器开盖动画或任意模组自定义渲染 NBT。
-- 独立 `runServer` 经服主授权已于 [gradle/flex-server.gradle](../gradle/flex-server.gradle) 切换为离线局域网开发模式（`online-mode=false`，仅限本机回环或 RFC1918 私有局域网 IPv4 监听，且在本地 `gameDirectory` 中 `eula.txt` 缺失或非 `eula=true` 时自动写入 `eula=true`，不提交仓库）；尚未在本机完成独立离线专用服双客户端实机联机复测。
+- 独立 `runServer` 已在云机软件光栅（Mesa `llvmpipe`）下完成离线局域网双客户端联机与冷重开验收（M6.5b 第 2 条闭环）；硬件 GPU 渲染表现仍以 RTX 4070 实机记录为准，且软件光栅结果不替代后续真机发行包或正版联机边界。
