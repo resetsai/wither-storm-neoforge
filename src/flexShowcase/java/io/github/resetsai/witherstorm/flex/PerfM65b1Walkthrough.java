@@ -156,6 +156,13 @@ public final class PerfM65b1Walkthrough {
         var frame = work.frame();
         Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
         var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
+        if (p.onGround() && p.getDeltaMovement().y <= 0) {
+            var v = p.getDeltaMovement();
+            p.setDeltaMovement(v.x, 0.1, v.z);
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
+        }
+        p.setOnGround(false);
+        p.getAbilities().mayfly = true;
         p.getAbilities().flying = true;
         p.onUpdateAbilities();
         p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
@@ -277,6 +284,8 @@ public final class PerfM65b1Walkthrough {
         Direction[] horiz = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
         BlockPos found = null;
         Direction facing = null;
+        BlockPos fallback = null;
+        Direction fallbackFacing = null;
         for (int y = area.y0() + 1; y <= area.y1() - 2 && found == null; y++) {
             for (int z = area.z0() + 1; z <= area.z1() - 1 && found == null; z++) {
                 for (int x = area.x0() + 1; x <= area.x1() - 1 && found == null; x++) {
@@ -285,13 +294,23 @@ public final class PerfM65b1Walkthrough {
                     for (Direction d : horiz) {
                         BlockPos wall = pos.relative(d.getOpposite());
                         if (!body.getBlockState(wall).isAir() && body.getBlockState(wall).isSolidRender(body, wall)) {
-                            found = pos;
-                            facing = d;
-                            break;
+                            if (fallback == null) {
+                                fallback = pos;
+                                fallbackFacing = d;
+                            }
+                            if (!body.getBlockState(pos.below()).isAir() && body.getBlockState(pos.above()).isAir()) {
+                                found = pos;
+                                facing = d;
+                                break;
+                            }
                         }
                     }
                 }
             }
+        }
+        if (found == null) {
+            found = fallback;
+            facing = fallbackFacing;
         }
         if (found == null || facing == null) {
             throw new IllegalStateException("1:1 触手根窗口内未找到可挂梯子的真实墙面");
@@ -403,6 +422,13 @@ public final class PerfM65b1Walkthrough {
     private static int moveAway(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
+        if (p.onGround() && p.getDeltaMovement().y <= 0) {
+            var v = p.getDeltaMovement();
+            p.setDeltaMovement(v.x, 0.1, v.z);
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
+        }
+        p.setOnGround(false);
+        p.getAbilities().mayfly = true;
         p.getAbilities().flying = true;
         p.onUpdateAbilities();
         p.connection.teleport(1000.0, 260.0, 160.0, 0f, 10f);

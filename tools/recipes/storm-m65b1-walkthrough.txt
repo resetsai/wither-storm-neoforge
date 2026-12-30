@@ -1,10 +1,11 @@
-origin 1000 480 160
+origin 1000 720 160
 hud off
 fov 73
 /time set 3000
 /forceload add 1000 160
+cam -115 -590 250 -115 -601 237
 wait 60
-/flex storm show 1000 480 160 1
+/flex storm show 1000 720 160 1
 /flex storm bind
 wait 420
 /stormlocal start
@@ -27,7 +28,7 @@ wait 20
 /stormm65b1 checkRefill
 shot m65b1-02-refill
 /stormm65b1 mountLadder
-wait 8
+wait 4
 jump on
 wait 20
 jump off
