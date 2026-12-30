@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -67,6 +68,15 @@ public final class PerfM65b1Walkthrough {
         root.then(Commands.literal("moveAway").executes(ctx -> moveAway(ctx.getSource())));
         root.then(Commands.literal("checkRelease").executes(ctx -> checkRelease(ctx.getSource())));
         event.getDispatcher().register(root);
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        if (!"LADDER".equals(activeWatch)) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        if (FlexBodies.ladder(mc.player)) sawLadder = true;
+        if (mc.player.onClimbable()) sawClimbable = true;
     }
 
     @SubscribeEvent
@@ -159,6 +169,11 @@ public final class PerfM65b1Walkthrough {
                 .lerp(futureCorner(sample, origin, cell, 7, leadTicks), 0.5);
     }
 
+    private static boolean isSupported(ServerPlayer p, StormSupport s) {
+        if (StormFloor.supported(p, 0, 0, 0.15)) return true;
+        return s != null && p.onGround() && StormFloor.recentFoot(p, s, null) != null;
+    }
+
     private static boolean clientMatchesServer(StormSupport serverSample) {
         if (serverSample == null || serverSample.cells().site == null) return false;
         Minecraft mc = Minecraft.getInstance();
@@ -241,7 +256,7 @@ public final class PerfM65b1Walkthrough {
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
         if (p == null || body == null) return 0;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = StormFloor.supported(p, 0, 0, 0.15);
+        boolean supported = isSupported(p, s);
         boolean clientMatch = clientMatchesServer(s);
         int group = s == null ? -1 : s.group(ARM_ANCHOR);
         String mode = s == null ? "NONE" : s.mode().name();
@@ -312,7 +327,7 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = StormFloor.supported(p, 0, 0, 0.15);
+        boolean supported = isSupported(p, s);
         boolean clientMatch = clientMatchesServer(s);
         String mode = s == null ? "NONE" : s.mode().name();
         LogUtils.getLogger().info(
@@ -437,7 +452,7 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = StormFloor.supported(p, 0, 0, 0.15);
+        boolean supported = isSupported(p, s);
         boolean clientMatch = clientMatchesServer(s);
         int group = s == null ? -1 : s.group(TORSO_SITE);
         String mode = s == null ? "NONE" : s.mode().name();
@@ -464,7 +479,8 @@ public final class PerfM65b1Walkthrough {
     private static int checkJumpOff(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
-        boolean supported = StormFloor.supported(p, 0, 0, 0.15);
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        boolean supported = isSupported(p, s);
         boolean ladder = FlexBodies.ladder(p);
         boolean climbable = p.onClimbable();
         LogUtils.getLogger().info(
