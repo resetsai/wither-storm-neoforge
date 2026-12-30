@@ -33,6 +33,16 @@ PHASE_ALLOWLIST = {
         "src/flex/java/io/github/resetsai/witherstorm/flex/StageHand.java",
         "src/flexTests/java/io/github/resetsai/witherstorm/flex/RingFlowLifecycleTests.java",
     },
+    "D": {
+        "src/flex/java/io/github/resetsai/witherstorm/flex/FlowPath.java",
+        "src/flex/java/io/github/resetsai/witherstorm/flex/FlowReplica.java",
+        "src/flex/java/io/github/resetsai/witherstorm/flex/FlowRenderer.java",
+        "src/flex/java/io/github/resetsai/witherstorm/flex/StormView.java",
+        "src/flexTests/java/io/github/resetsai/witherstorm/flex/FlowFlightTests.java",
+        "src/flexTests/java/io/github/resetsai/witherstorm/flex/RingFlowLifecycleTests.java",
+        "src/flexShowcase/java/io/github/resetsai/witherstorm/flex/RingShowcase.java",
+        "tools/recipes/ring-v3-phase-d.txt",
+    },
 }
 
 FORBIDDEN_FILES = {

@@ -1,0 +1,119 @@
+# Phase D dual-scale four-lighting & motion video capture recipe for feat/ring-visual-v3
+origin 80 165 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6000
+/weather clear
+/forceload add 49 129 111 191
+
+# 1:32 Mid/Near scale with calcite ground pad for shadow/eclipse visibility
+/fill 50 122 130 110 122 190 minecraft:calcite
+/flex storm show 80 165 160 32
+/flex storm bind
+lens 0 -22 168 0 -6 0
+fov 58
+wait 60
+
+# 1) Mid Noon Steady (no combat magenta, outer L4-L5 natural terrain speckle)
+/ringv3 seed 1600 steady 80 165 160 93.75
+wait 20
+shot RingD_MidNoon_Steady
+
+# 2) Mid Storm/Rain (natural fog & desaturation, zero hardcoded warm gold)
+/weather thunder
+wait 24
+shot RingD_MidStorm_Steady
+
+# 3) Mid Midnight Steady vs Combat (real low light vs exclusive combat magenta)
+/weather clear
+/time set 18000
+wait 24
+shot RingD_MidNight_Steady
+/ringv3 seed 1600 combat 80 165 160 93.75
+wait 20
+shot RingD_MidNight_Combat
+
+# 4) Mid Sunset & Overcap (0.3x matte dark-gray shred comparison)
+/time set 12500
+/ringv3 seed 1600 steady 80 165 160 93.75
+wait 24
+shot RingD_MidSunset_Steady
+/time set 6000
+/ringv3 seed 1600 overcap 80 165 160 93.75
+wait 20
+shot RingD_MidNoon_Overcap
+
+# 5) 24-frame smooth orbit video sequence (1:32 mid-scale, steady + combat highlight)
+/ringv3 seed 1600 combat 80 165 160 93.75
+wait 10
+shot RingVid_001
+wait 4
+shot RingVid_002
+wait 4
+shot RingVid_003
+wait 4
+shot RingVid_004
+wait 4
+shot RingVid_005
+wait 4
+shot RingVid_006
+wait 4
+shot RingVid_007
+wait 4
+shot RingVid_008
+wait 4
+shot RingVid_009
+wait 4
+shot RingVid_010
+wait 4
+shot RingVid_011
+wait 4
+shot RingVid_012
+wait 4
+shot RingVid_013
+wait 4
+shot RingVid_014
+wait 4
+shot RingVid_015
+wait 4
+shot RingVid_016
+wait 4
+shot RingVid_017
+wait 4
+shot RingVid_018
+wait 4
+shot RingVid_019
+wait 4
+shot RingVid_020
+wait 4
+shot RingVid_021
+wait 4
+shot RingVid_022
+wait 4
+shot RingVid_023
+wait 4
+shot RingVid_024
+
+# 6) 1:1 Full-Scale Far Storm + 5-Layer Ring (Noon Steady & Combat)
+/ringv3 clear
+origin 80 1600 160
+/time set 6000
+/weather clear
+/flex storm show 80 1600 160 1
+/flex storm bind
+lens 150 -510 3800 0 -220 400
+fov 52
+wait 90
+/ringv3 seed 2400 steady 80 1600 160 1200
+wait 25
+shot RingD_FarNoon_Steady
+/ringv3 seed 2400 combat 80 1600 160 1200
+wait 20
+shot RingD_FarNoon_Combat
+
+/ringv3 clear
+/flex storm stop
+/forceload remove 49 129 111 191
+wait 15
+quit
