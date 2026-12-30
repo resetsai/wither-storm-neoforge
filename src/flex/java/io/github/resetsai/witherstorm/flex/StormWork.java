@@ -128,30 +128,29 @@ final class StormWork {
             RingWave.sweep(null,supply.time());
             return;
         }
+        RingWave.sweep(nearestRingTip(true),supply.time());
+        if (RingWave.snapshot().arm()==null) RingWave.sweep(nearestRingTip(false),supply.time());
+    }
+
+    /** Outer arms 2–3 win when they enter the wake radius. Distance is to orbiting blocks, never to the disk center. */
+    private Vec3 nearestRingTip(boolean outerOnly) {
         Vec3 chosen=null;
-        double best=Double.POSITIVE_INFINITY;
-        var disk=anchor.add(0,RingDisk.height(radius(),2),0);
+        double best=RingWave.reach(radius());
+        long tick=supply.time();
         for (int g=0;g<contacts.length;g++) {
             if (!TendrilCut.group(g)) continue;
+            if (outerOnly ? g!=2 && g!=3 : g==2 || g==3) continue;
             try {
                 var tip=StormContact.tip(accepted,anchor,divisor,g);
-                double d=tip.distanceTo(disk);
-                if (d<best) { best=d; chosen=tip; }
+                for (var unit : supply.units()) {
+                    double d=RingDisk.position(unit,anchor,radius(),tick).distanceTo(tip);
+                    if (d<best) { best=d; chosen=tip; }
+                }
             } catch (RuntimeException ignored) {
                 // A group without tip material is not an outer-arm sweep.
             }
         }
-        boolean near=false;
-        if (chosen!=null) {
-            double reach=RingWave.reach(radius());
-            for (var unit : supply.units()) {
-                if (RingDisk.position(unit,anchor,radius(),supply.time()).distanceTo(chosen)<reach) {
-                    near=true;
-                    break;
-                }
-            }
-        }
-        RingWave.sweep(near ? chosen : null,supply.time());
+        return chosen;
     }
 
     void reset() {

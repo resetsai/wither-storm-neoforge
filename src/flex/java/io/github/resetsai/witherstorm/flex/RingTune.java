@@ -1,5 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
+import net.minecraft.world.phys.Vec3;
+
 /**
  * Live art-tuning knobs for the five-tier ring. Defaults match the Phase 2 disk.
  * Out-of-range writes are rejected so a capture session cannot break step or packet bounds.
@@ -66,13 +68,17 @@ final class RingTune {
 
     static boolean tilt(double value) {
         if (!Double.isFinite(value) || value<TILT_MIN || value>TILT_MAX) return false;
+        double old=tilt;
         tilt=value;
+        if (!fullScaleSafe()) { tilt=old; return false; }
         return true;
     }
 
     static boolean precess(double value) {
         if (!Double.isFinite(value) || value<PRECESS_MIN || value>PRECESS_MAX) return false;
+        double old=precess;
         precess=value;
+        if (!fullScaleSafe()) { precess=old; return false; }
         return true;
     }
 
@@ -84,7 +90,9 @@ final class RingTune {
 
     static boolean wakeAmp(double value) {
         if (!Double.isFinite(value) || value<WAKE_AMP_MIN || value>WAKE_AMP_MAX) return false;
+        double old=wakeAmp;
         wakeAmp=value;
+        if (!fullScaleSafe()) { wakeAmp=old; return false; }
         return true;
     }
 
@@ -104,8 +112,50 @@ final class RingTune {
         if (layer<0 || layer>=RADIAL.length || !Double.isFinite(value) || value<0.8 || value>1.8) return false;
         if (layer>0 && value<=RADIAL[layer-1]+0.04) return false;
         if (layer+1<RADIAL.length && value>=RADIAL[layer+1]-0.04) return false;
+        double old=RADIAL[layer];
         RADIAL[layer]=value;
+        if (!fullScaleSafe()) { RADIAL[layer]=old; return false; }
         return true;
+    }
+
+    /** Peak R=4096 step, plus one wake-ramp tick, must stay strictly below 1. */
+    static boolean fullScaleSafe() {
+        double wakeStep=wakeAmp*Math.sqrt(1+0.35*0.35)/RingWave.WAKE_RAMP;
+        return fullScalePeak()+wakeStep<1;
+    }
+
+    static double fullScalePeak() {
+        var center=new Vec3(72,1650,120);
+        double scale=4096;
+        double peak=0;
+        int ticks=(int)Math.ceil(precess);
+        for (int i=0;i<16;i++) {
+            var id=new java.util.UUID(81173L*i+1,17401L*i+3);
+            for (int origin=0;origin<2;origin++) {
+                var unit=new FlowPath.Unit(id,0,new Vec3(0.5,0.5,0.5),center)
+                        .withLook(RingDisk.look(origin,RingDisk.PHASE_ORBIT));
+                var prev=RingDisk.position(unit,center,scale,0);
+                for (int t=1;t<=ticks;t++) {
+                    var now=RingDisk.position(unit,center,scale,t);
+                    peak=Math.max(peak,now.distanceTo(prev));
+                    prev=now;
+                }
+            }
+        }
+        if (!RingWave.snapshot().active()) {
+            for (int k=0;k<8;k++) {
+                var unit=new FlowPath.Unit(new java.util.UUID(81173L*k+1,17401L*k+3),0,
+                        new Vec3(471.5,-38.5,3000.5+k),center);
+                int enter=FlowPath.ingress(unit,center,scale);
+                var prev=unit.source();
+                for (int t=1;t<=enter+70;t++) {
+                    var now=FlowPath.position(unit,center,scale,t);
+                    peak=Math.max(peak,now.distanceTo(prev));
+                    prev=now;
+                }
+            }
+        }
+        return peak;
     }
 
     static boolean quota(double[] weights) {

@@ -261,10 +261,9 @@ public final class RingPhase3Tests {
         var rest=RingDisk.position(debris,CENTER,R,800);
         var far=CENTER.add(RingDisk.extentXZ(R),0,0);
         h.assertTrue(far.distanceTo(rest)>RingWave.reach(R),"Far tip was inside wake reach");
-        RingWave.sweep(rest.distanceTo(far)<RingWave.reach(R) ? far : null,800);
-        h.assertTrue(!RingWave.snapshot().active()
-                && FlowPath.position(debris,CENTER,R,800).distanceTo(rest)<1e-6,
-                "Distant arm tip attached a wake");
+        RingWave.sweep(far,800);
+        h.assertTrue(FlowPath.position(debris,CENTER,R,800).distanceTo(rest)<1e-6,
+                "Distant arm tip moved the orbit block");
         RingWave.sweep(rest,800);
         h.assertTrue(RingWave.snapshot().arm()!=null,"Nearby tip did not attach");
         RingWave.sweep(null,801);
@@ -311,19 +310,44 @@ public final class RingPhase3Tests {
     @GameTest(batch="flowFlight",template="joint")
     public static void ringWakeAmpKeepsFullScaleStep(GameTestHelper h) {
         reset();
+        h.assertTrue(RingTune.fullScaleSafe() && RingTune.tilt(Math.toRadians(15)),"Default tune broke the R=4096 step");
+        h.assertTrue(!RingTune.tilt(Math.toRadians(28)) && Math.abs(RingTune.tilt()-Math.toRadians(15))<1e-12,
+                "tilt 28 was accepted");
+        h.assertTrue(!RingTune.precess(2000) && RingTune.precess()==12_000,"precess 2000 was accepted");
+        h.assertTrue(!RingTune.radial(4,1.8) && RingTune.radial(4)==1.36,"radial 1.8 was accepted");
         h.assertTrue(!RingTune.wakeAmp(0.35) && RingTune.wakeAmp(RingTune.WAKE_AMP_MAX),"Unsafe wake amplitude was accepted");
-        var debris=unit(13,RingDisk.look(RingDisk.LOOK_DEBRIS,RingDisk.PHASE_ORBIT));
+        h.assertTrue(RingTune.fullScaleSafe(),"Accepted max wake broke the R=4096 step");
+        var center=new Vec3(72,1650,120);
+        double scale=4096;
         double peak=0;
-        Vec3 prev=null;
-        for (int t=920;t<=940;t++) {
-            if (t>=924) RingWave.sweep(RingDisk.position(debris,CENTER,R,t),t);
-            var next=FlowPath.position(debris,CENTER,R,t);
-            if (prev!=null) peak=Math.max(peak,next.distanceTo(prev));
-            prev=next;
+        for (int k=0;k<8;k++) {
+            var unit=new FlowPath.Unit(new UUID(81173L*k+1,17401L*k+3),0,new Vec3(471.5,-38.5,3000.5+k),center)
+                    .withLook(RingDisk.look(k%2,RingDisk.PHASE_ORBIT));
+            int enter=FlowPath.ingress(unit,center,scale);
+            var prev=unit.source();
+            for (int t=1;t<=enter+70;t++) {
+                if (t>=enter) RingWave.sweep(RingDisk.position(unit,center,scale,t),t);
+                var next=FlowPath.position(unit,center,scale,t);
+                peak=Math.max(peak,next.distanceTo(prev));
+                prev=next;
+            }
         }
-        h.assertTrue(peak<1,"Max wake amplitude broke the step bound");
+        int ticks=(int)Math.ceil(RingTune.precess());
+        for (int i=0;i<8;i++) {
+            var unit=new FlowPath.Unit(new UUID(81173L*i+1,17401L*i+3),0,center.add(8,0,0),center)
+                    .withLook(RingDisk.look(RingDisk.LOOK_ATTRACTED,RingDisk.PHASE_ORBIT));
+            int enter=FlowPath.ingress(unit,center,scale);
+            var prev=FlowPath.position(unit,center,scale,enter);
+            for (int t=enter+1;t<=enter+ticks;t++) {
+                RingWave.sweep(RingDisk.position(unit,center,scale,t),t);
+                var next=FlowPath.position(unit,center,scale,t);
+                peak=Math.max(peak,next.distanceTo(prev));
+                prev=next;
+            }
+        }
+        h.assertTrue(peak<1,"R=4096 step reached "+peak);
         reset();
-        LogUtils.getLogger().info("FLEX_RING3 wakeAmpStep={}",peak);
+        LogUtils.getLogger().info("FLEX_RING3 wakeAmpStep={} scale=4096",peak);
         h.succeed();
     }
 }
