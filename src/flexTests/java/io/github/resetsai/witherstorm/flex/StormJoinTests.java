@@ -317,13 +317,17 @@ public final class StormJoinTests {
                 && !moved.valid(2470,2471,initial,clock,frame,p.position().add(0,32,0),2),
                 "Visit outlived its authorised duration, pose or live range");
         // Actual 1:1 attachment in the authored SVOL, member in group 2,
-        // neighbouring parent in group 0. The sites touch but ownership splits.
+        // neighbouring parent in group 0. Continuous arm-root junctions now stay
+        // physically joined and paired; only split side-jaw hinges are rejected.
         var member=new BlockPos(-438,-181,122);
         var parent=member.above();
         var arm=new StormSupport(id,2468,2388,origin,next.frame(),read(edits,member));
         var shell=new StormSupport(id,2468,2468,origin,next.frame(),read(edits,parent));
-        h.assertTrue(arm.group(member)==2 && arm.group(parent)==0 && !StormJoin.paired(arm,shell)
-                && StormFloor.material(arm)==null,"Accepted an actual cross-owner seam at the arm root");
+        var rootMat=StormFloor.material(arm);
+        var rootChart=rootMat==null?null:new StormChart(arm,rootMat);
+        h.assertTrue(arm.group(member)==2 && arm.group(parent)==0 && StormJoin.paired(arm,shell)
+                && rootMat!=null && rootChart.positive(rootMat,rootChart),
+                "Rejected a continuous cross-owner seam at the arm root");
         // Re-entering on the same tick cannot consume a previous receipt.
         h.assertTrue(ticket.next(clock,frame,p.position(),2,columns,2468,receipt)==ticket,
                 "Replayed previous session after re-entry on the same tick");

@@ -672,4 +672,101 @@ public final class StormNativeTests {
         }
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void bodyWideJointContinuity(GameTestHelper h) {
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var volume=edits.volume();
+        var id=UUID.randomUUID();
+        var origin=new BlockPos(1000,480,160);
+
+        // 1. Positive control: real 1:1 arm-root-to-torso joint (group 2 <-> group 0)
+        // must pair across LIVE slices, stay non-null in StormFloor.material, and remain
+        // positive (unfolded) across consecutive motion frames.
+        var member=new BlockPos(-438,-181,122);
+        var parent=member.above();
+        var boundsM=StormSupport.area(member);
+        var boundsP=StormSupport.area(parent);
+        var baseM=edits.window(StormPatch.halo(boundsM));
+        var baseP=edits.window(StormPatch.halo(boundsP));
+        var cellsM=StormFixtures.read(baseM,new long[0],member);
+        var cellsP=StormFixtures.read(baseP,new long[0],parent);
+        h.assertTrue(cellsM!=null && cellsP!=null,"Missing arm-root windows");
+
+        StormChart prev=null;
+        for (int t=2468;t<=2472;t++) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            var arm=new StormSupport(id,t,2388,origin,frame,cellsM,0,StormPacket.Mode.LIVE);
+            var torso=new StormSupport(id,t,2468,origin,frame,cellsP,0,StormPacket.Mode.LIVE);
+            h.assertTrue(arm.group(member)==2 && torso.group(parent)==0 && StormJoin.paired(arm,torso),
+                    "Arm-root joint failed to pair at t="+t);
+            var mat=StormFloor.material(arm);
+            h.assertTrue(mat!=null,"Arm-root material rejected at t="+t);
+            var chart=new StormChart(arm,mat);
+            if (prev!=null) h.assertTrue(prev.positive(mat,chart),"Arm-root fold at t="+t);
+            prev=chart;
+        }
+
+        // Verify placing a stone block touching both group 2 and group 0 resolves to parent owner 0.
+        BlockPos[] seamSite={null},seamAir={null};
+        volume.forGroup(2,(x0,y0,z0,x1,y1,z1,state,group)->{
+            if (seamAir[0]!=null) return;
+            for (int z=z0;z<z1 && seamAir[0]==null;z++)
+                for (int y=y0;y<y1 && seamAir[0]==null;y++)
+                    for (int x=x0;x<x1 && seamAir[0]==null;x++) {
+                        for (var d:Direction.values()) {
+                            int ax=x+d.getStepX(),ay=y+d.getStepY(),az=z+d.getStepZ();
+                            if (volume.stateAt(ax,ay,az)!=0) continue;
+                            boolean g0=false;
+                            for (var d2:Direction.values())
+                                if (volume.groupAt(ax+d2.getStepX(),ay+d2.getStepY(),az+d2.getStepZ())==0) {
+                                    g0=true;
+                                    break;
+                                }
+                            if (g0) {
+                                seamSite[0]=new BlockPos(x,y,z);
+                                seamAir[0]=new BlockPos(ax,ay,az);
+                                break;
+                            }
+                        }
+                    }
+        });
+        h.assertTrue(seamAir[0]!=null,"No authored air cell touching both group 2 and group 0");
+        var seamBounds=StormSupport.area(seamSite[0]);
+        var seamBase=edits.window(StormPatch.halo(seamBounds));
+        var seamFixtures=StormFixtures.read(seamBase,
+                new long[]{StormFixtures.encode(seamAir[0],Blocks.STONE.defaultBlockState(),seamBounds)},seamSite[0]);
+        h.assertTrue(seamFixtures!=null && seamFixtures.group(seamAir[0])==0,
+                "Seam attachment failed to bind to shared parent group 0 at "+seamAir[0]);
+        var seamSup=new StormSupport(id,2468,2388,origin,rig.frame(StormScore.sample(2468,StormScore.idle())),
+                seamFixtures,0,StormPacket.Mode.LIVE);
+        var seamMat=StormFloor.material(seamSup);
+        h.assertTrue(seamMat!=null && new StormChart(seamSup,seamMat).positive(seamMat,new StormChart(seamSup,seamMat)),
+                "Seam attachment distorted arm-root chart at "+seamAir[0]);
+
+        // 2. Strong negative control: find a real hinged side-jaw contact (group 11 sharing a corner with 10)
+        // and verify StormFloor.material rejects it so hinged mouths are never welded shut.
+        BlockPos[] jawSite={null};
+        volume.forGroup(11,(x0,y0,z0,x1,y1,z1,state,group)->{
+            if (jawSite[0]!=null) return;
+            for (int z=z0;z<z1 && jawSite[0]==null;z++)
+                for (int y=y0;y<y1 && jawSite[0]==null;y++)
+                    for (int x=x0;x<x1;x++)
+                        for (int dz=-1;dz<=1 && jawSite[0]==null;dz++)
+                            for (int dy=-1;dy<=1 && jawSite[0]==null;dy++)
+                                for (int dx=-1;dx<=1;dx++)
+                                    if (volume.groupAt(x+dx,y+dy,z+dz)==10) {
+                                        jawSite[0]=new BlockPos(x,y,z);
+                                        break;
+                                    }
+        });
+        h.assertTrue(jawSite[0]!=null,"No hinged side-jaw contact (10<->11) found in SVOL");
+        var jawBounds=StormSupport.area(jawSite[0]);
+        var jawCells=StormFixtures.read(edits.window(StormPatch.halo(jawBounds)),new long[0],jawSite[0]);
+        var jawSup=new StormSupport(id,2468,2468,origin,rig.rest(),jawCells,0,StormPacket.Mode.BIND);
+        h.assertTrue(!StormFloor.joinedWindow(jawSup) && StormFloor.material(jawSup)==null,
+                "Hinged side-jaw seam (10<->11) was welded shut at "+jawSite[0]);
+        h.succeed();
+    }
 }

@@ -33,15 +33,15 @@ final class StormJoin {
         int x0=Math.max(left.x0(),right.x0()),y0=Math.max(left.y0(),right.y0()),z0=Math.max(left.z0(),right.z0());
         int x1=Math.min(left.x1(),right.x1())-1,y1=Math.min(left.y1(),right.y1())-1,z1=Math.min(left.z1(),right.z1())-1;
         if (x0>x1 || y0>y1 || z0>z1) return false;
-        int owner=-1;
+        boolean solid=false;
         for (var p:BlockPos.betweenClosed(x0,y0,z0,x1,y1,z1)) {
             if (a.realState(p)!=b.realState(p)) return false;
             if (a.state(p)==0) continue;
             int group=a.group(p);
-            if (group<0 || group!=b.group(p) || owner>=0 && owner!=group) return false;
-            owner=group;
+            if (group<0 || group!=b.group(p)) return false;
+            solid=true;
         }
-        return owner>=0;
+        return solid;
     }
 
     static boolean paired(StormSupport a,StormSupport b) {

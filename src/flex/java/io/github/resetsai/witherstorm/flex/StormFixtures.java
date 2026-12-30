@@ -130,7 +130,7 @@ final class StormFixtures implements BlockGetter {
             if (!seen.add(start)) continue;
             component.clear();
             component.add(start);
-            int owner=-1;
+            int owner=-1, seenMask=0;
             for (int i=0;i<component.size();i++) for (var d:DIRECTIONS) {
                 var p=component.get(i).relative(d);
                 if (additions.containsKey(p)) {
@@ -141,8 +141,9 @@ final class StormFixtures implements BlockGetter {
                 if (!h.contains(x,y,z)) return null;
                 int next=base.groupAt(x,y,z);
                 if (next>=0) {
-                    if (owner>=0 && next!=owner) return null;
-                    owner=next;
+                    if (!StormRig.joinedMask(seenMask,next)) return null;
+                    seenMask|=1<<next;
+                    owner=owner<0?next:StormRig.common(owner,next);
                 }
             }
             if (owner<0) return null;

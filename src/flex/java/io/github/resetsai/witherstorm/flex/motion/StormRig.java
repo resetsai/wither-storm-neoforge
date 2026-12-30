@@ -116,6 +116,15 @@ public final class StormRig {
         return family(a)==family(b) ? family(a) : 0;
     }
 
+    /** Only the two hinged side-jaw seams (10&lt;-&gt;11, 14&lt;-&gt;15) split vertex ownership;
+     * all tentacle-root, neck and torso junctions share a single continuous skin. */
+    public static boolean joinedMask(int mask,int group) {
+        if (group<0) return false;
+        if (group==10 && (mask&(1<<11))!=0 || group==11 && (mask&(1<<10))!=0) return false;
+        if (group==14 && (mask&(1<<15))!=0 || group==15 && (mask&(1<<14))!=0) return false;
+        return true;
+    }
+
     public Skin corner(int x,int y,int z) {
         int g=-1;
         var volume=design.volume();
