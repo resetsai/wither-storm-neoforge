@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.BlastFurnaceMenu;
 import net.minecraft.world.inventory.ChestMenu;
@@ -33,12 +35,14 @@ import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.entity.SmokerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 /** Main-world reach and mutation authority are rechecked on the actual native cell.
  * A menu holds the actual BE instance only. No global range overrides, stored inventories or shell drops. */
@@ -66,13 +70,13 @@ final class StormNativeAction {
         body=source.body;
         stack=p.getMainHandItem();
         count=stack.getCount();
-        at=request.hand()==0?request.cell():request.cell().relative(request.face());
+        at=request.hand()<=0?request.cell():request.cell().relative(request.face());
         require(s.includes(at),"越过已验证的原稿边界");
         snapshot=source.chunks.clone();
         chunk=body.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
         require(chunk!=null,"真实材料未驻留");
-        placedState=request.hand()==0?null:resolvePlacement();
-        var candidate=request.hand()==0?s:extended();
+        placedState=request.hand()<=0?null:resolvePlacement();
+        var candidate=request.hand()<=0?s:extended();
         center=mid(candidate,at);
         var bounds=new AABB(center,center);
         for(int i=0;i<8;i++) bounds=bounds.minmax(new AABB(candidate.corner(at,i),candidate.corner(at,i)));
@@ -120,14 +124,16 @@ final class StormNativeAction {
         var world=player.serverLevel();
         if (!world.getServer().isSameThread() || player.isPassenger() || player.isSpectator()
                 || player.containerMenu!=player.inventoryMenu || !player.isCreative() || !player.hasPermissions(2)
-                || request.hand()<0 || StormNativePress.held(player.getMainHandItem())!=request.hand()) return;
+                || request.hand()<StormNativePress.BREAK
+                || request.hand()>=0 && StormNativePress.held(player.getMainHandItem())!=request.hand()) return;
         var s=StormSupport.at(player);
         if (!request.matches(s)) return;
         var source=StormSupport.nativeSource(world,s);
         if (source==null) return;
         try {
             var action=new StormNativeAction(player,request,s,source);
-            if (request.hand()==0) action.open();
+            if (request.hand()==StormNativePress.BREAK) action.destroy();
+            else if (request.hand()==0) action.open();
             else action.place();
         } catch (IllegalArgumentException | IllegalStateException denied) {
             LogUtils.getLogger().debug("STORM_NATIVE_DENY cell={} reason={}",request.cell(),denied.getMessage());
@@ -155,7 +161,7 @@ final class StormNativeAction {
 
     private boolean valid(boolean placed) {
         if (!authorized(center) || p.getMainHandItem()!=stack || stack.getCount()!=count
-                || StormNativePress.held(stack)!=request.hand() || p.containerMenu!=p.inventoryMenu
+                || request.hand()>=0 && StormNativePress.held(stack)!=request.hand() || p.containerMenu!=p.inventoryMenu
                 || StormSupport.nativeSource(world,s)!=source || !placed && StormSupport.at(p)!=s)
             return false;
         var hit=StormNativeAim.pick(p,s);
@@ -193,6 +199,35 @@ final class StormNativeAction {
             if (c==null || c.getBlockState(pos)!=(pos.equals(at)?requested:s.realState(pos))) return false;
         }
         return true;
+    }
+
+    static boolean breakable(ServerLevel body,BlockPos at,BlockState state,ServerPlayer player,ItemStack tool) {
+        return !state.isAir() && state.getFluidState().isEmpty() && state.getDestroySpeed(body,at)>=0
+                && (tool.isEmpty() || tool.getItem().canAttackBlock(state,body,at,player));
+    }
+
+    private void destroy() {
+        var state=s.realState(at);
+        require(breakable(body,at,state,p,stack) && valid(false)
+                && allows(VolumeActionEvent.Operation.BREAK,center) && valid(false)
+                && chunk.getBlockState(at)==state,"无法验证原格破坏权限");
+        if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(body,at,state,p)).isCanceled()
+                || !valid(false) || chunk.getBlockState(at)!=state)
+            throw new IllegalStateException("原格破坏被取消或目标已改变");
+        var nearby=new AABB(at).inflate(2);
+        var existing=body.getEntities((Entity)null,nearby,e->e instanceof ItemEntity || e instanceof ExperienceOrb);
+        var block=state.getBlock();
+        var removed=block.playerWillDestroy(body,at,state,p);
+        require(removed.onDestroyedByPlayer(body,at,p,false,body.getFluidState(at)),"真实原格破坏被拒绝");
+        block.destroy(body,at,removed);
+        for (var drop:body.getEntities((Entity)null,nearby,e->e instanceof ItemEntity || e instanceof ExperienceOrb)) {
+            if (existing.contains(drop)) continue;
+            drop.changeDimension(new DimensionTransition(world,center,drop.getDeltaMovement().scale(.5),
+                    drop.getYRot(),drop.getXRot(),DimensionTransition.DO_NOTHING));
+        }
+        require(chunk.getBlockState(at).isAir(),"真实原格未清空");
+        StormSupport.invalidate(body,at);
+        LogUtils.getLogger().info("STORM_NATIVE_BREAK t={} pos={} state={}",s.tick(),at.toShortString(),state);
     }
 
     private void place() {

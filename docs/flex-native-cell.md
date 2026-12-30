@@ -57,3 +57,18 @@
 - `python3 tools/check_storm_scars.py` 在旧版失败于 `arm reach has coarse parents`。改后同时核对原有牙面 108 孔与臂面 6 孔。三档均精确撤 108 面、补 154 面，顶点、朝向、材料、AO 与骨架绑定逐项核对。远坐标双精度偏差峰值约 2.52×10⁻⁹ 格。
 - 紧贴服务端姿态和材料流的显示只保留图样，在同一世界、原点、场次、代际和模式下取当前发送周期内的同一份材料。物理与交互仍使用原来的严检和时钟，不引用显示图样，也不因慢帧扩大权限。
 - 同一轮新世界复测，回填六格后第 2780 刻再次在 (−949,−333,245) 放入单箱。STANDARD 实际看到带搭扣的闭合模型，`STORM_FIXTURES cells=1 faces=18`。2844 刻空手右键打开，2856 刻从服务端查到菜单。该次没有向箱内存入物品，属于独立画面与点击对照，不能和前两次拼成同一档。EXACT 慢帧画面仍需单独复查。
+
+## 全身连续性、黑名单能力化与原格左键破坏（阶段 A / B / B1–B3）
+
+在独立分支 `feat/m65b-part2-native-interaction` 上，按接手延续性、架构一致性与后续开发性三原则完成五项底座升级：
+
+1. **阶段 A（`f0417f1`）**：`StormNativePress.previous` 从 `WeakHashMap` 改为 `StormSupport.actorMap()`，消除玩家重生复用网络 ID 的门控撞号；`StormNativeAction` 切到 `StormSupport.at(player)` 与玩家下发流对齐，抽出 `matchesTarget(...)` 支持双人共开同一真实木桶/单箱及跨已对齐重叠切片维持菜单。
+2. **阶段 B（`0fcee24`）**：移除 `StormJoin.paired`、`StormWorkset.aligned`、`StormFloor.recentFoot`、`StormSupport.nextFromSole`/`confirmedStep` 对 `LIVE` 非空 `parts` 的一刀切限制，改为严格校验重叠区两端 `realState` 与 `group` 一致；补齐 `LIVE` 模式下 `HOPPER -> HOPPER -> CHEST` 与 `LEVER -> REPEATER -> REDSTONE_LAMP` 运货及通断同步验证。
+3. **B1（`003dbe1`）**：由 10 物品白名单改为**安全黑名单 + 变形局部系 `LocalPlacement` + 单格容器/红石实体能力化**（拦截命令/结构/拼图、屏障/光源、传送门/末地门框、刷怪笼、床/重生锚、落沙、双高植物/门、活塞运动块及改组件物品；放开其余默认组件原版与模组 `BlockItem`、单格容器/熔炉/高炉/烟熏炉/发射器/投掷器及无库存 `COMPARATOR`）。
+4. **B2（`3811c17`）**：新增 `StormRig.joinedMask(mask, group)`，解除单运动组一刀切限制，打通触手根 ↔ 躯干、颈部等连续接缝（实测 `(-438, -181, 122)` `group 2 ↔ 0` 在 `t=2468..2472` 连续 `paired`、`material != null` 且 `StormChart.positive`，跨接缝附着物归属共享父组 `0`），**仅**对两条铰链侧颌缝（`10↔11`、`14↔15`）保留拆分保护，杜绝焊接张口。
+5. **B3**：补齐主世界左键破坏 `StormNativePress.BREAK` / `StormNativeAction.destroy()`（遵守决策 009 `canAttackBlock`、`VolumeActionEvent.BREAK`、`BlockEvent.BreakEvent`，并将 `body_v1` 掉落物迁回主世界），并新增 `nativeBreakRulesAndAuthoredHole` 与 `generalContactMovingArmMobs`（猪、村民、物品在运动第 2 臂上零实体分类随动、跨切片与挖空反例）。
+
+### 已知边界
+
+- 双箱、门/双高植物、床/重生锚、流体/含水态、重力落沙及碰撞箱超 `0..1` 格的 `overhang`（栅栏/石墙等）仍按黑名单保守拒绝。
+- 多人分散在全身各部位的 `CAP=4` 扩展、左键破坏的 1∶1 客户端实机连续录像、以及独立专用服双客户端联机仍待单独验收。

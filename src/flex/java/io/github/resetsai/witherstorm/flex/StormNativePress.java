@@ -20,6 +20,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 @EventBusSubscriber(modid="witherstorm")
 public record StormNativePress(UUID id,long epoch,long tick,long revision,BlockPos site,BlockPos cell,
                                Direction face,int hand,long sequence) implements CustomPacketPayload {
+    static final int BREAK = -1;
     private static final Type<StormNativePress> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(
             "witherstorm","native_press"));
     private static final StreamCodec<RegistryFriendlyByteBuf,StormNativePress> CODEC=

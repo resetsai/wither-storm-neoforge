@@ -258,7 +258,7 @@ public final class StormFloor {
         return h;
     }
 
-    private static boolean physical(Entity e) {
+    static boolean physical(Entity e) {
         return !e.noPhysics && !e.isSpectator() && !e.isPassenger() && e.isAlive();
     }
 

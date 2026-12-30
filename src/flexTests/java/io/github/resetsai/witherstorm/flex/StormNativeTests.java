@@ -43,6 +43,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -767,6 +768,124 @@ public final class StormNativeTests {
         var jawSup=new StormSupport(id,2468,2468,origin,rig.rest(),jawCells,0,StormPacket.Mode.BIND);
         h.assertTrue(!StormFloor.joinedWindow(jawSup) && StormFloor.material(jawSup)==null,
                 "Hinged side-jaw seam (10<->11) was welded shut at "+jawSite[0]);
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void nativeBreakRulesAndAuthoredHole(GameTestHelper h) {
+        var world=h.getLevel();
+        var player=PlayerFixture.make(world,"BreakB3");
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        var pos=SITE_A;
+        // Positive: authored solid blocks and attached containers with empty hand or pickaxe.
+        h.assertTrue(StormNativeAction.breakable(world,pos,Blocks.PRISMARINE.defaultBlockState(),player,ItemStack.EMPTY)
+                && StormNativeAction.breakable(world,pos,Blocks.CHEST.defaultBlockState(),player,new ItemStack(Items.DIAMOND_PICKAXE))
+                && StormNativeAction.breakable(world,pos,Blocks.STONE.defaultBlockState(),player,new ItemStack(Items.DIAMOND_PICKAXE)),
+                "Valid native break target rejected");
+        // Negative controls: air, bedrock (negative hardness), fluid, and creative sword (Decision 009).
+        h.assertTrue(!StormNativeAction.breakable(world,pos,Blocks.AIR.defaultBlockState(),player,ItemStack.EMPTY)
+                && !StormNativeAction.breakable(world,pos,Blocks.BEDROCK.defaultBlockState(),player,new ItemStack(Items.DIAMOND_PICKAXE))
+                && !StormNativeAction.breakable(world,pos,Blocks.WATER.defaultBlockState(),player,ItemStack.EMPTY)
+                && !StormNativeAction.breakable(world,pos,Blocks.STONE.defaultBlockState(),player,new ItemStack(Items.DIAMOND_SWORD)),
+                "Forbidden native break target accepted");
+        // Digging a single authored cell removes only that cell while preserving neighbouring arm cells.
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var site=new BlockPos(-949,-334,240);
+        h.assertTrue(edits.volume().stateAt(site.getX(),site.getY(),site.getZ())>0,"Expected solid arm cell");
+        h.assertTrue(edits.dig(site.getX(),site.getY(),site.getZ()).changed(),"Dig failed");
+        var bounds=StormSupport.area(site);
+        var holed=StormFixtures.read(edits.window(StormPatch.halo(bounds)),new long[0],site);
+        var sup=new StormSupport(UUID.randomUUID(),2468,1,new BlockPos(1000,480,160),rig.rest(),holed,0,StormPacket.Mode.BIND);
+        h.assertTrue(sup.state(site)==0 && sup.realState(site).isAir(),"Dug cell still solid");
+        boolean neighborSolid=false;
+        for (var d:Direction.values()) if (sup.includes(site.relative(d)) && sup.state(site.relative(d))>0) neighborSolid=true;
+        h.assertTrue(neighborSolid,"Neighbouring arm cell disappeared after single dig");
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void generalContactMovingArmMobs(GameTestHelper h) {
+        var world=h.getLevel();
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var siteA=new BlockPos(-949,-334,240);
+        var siteB=siteA.east(4);
+        var cellsA=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(siteA))),new long[0],siteA);
+        var cellsB=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(siteB))),new long[0],siteB);
+        var id=UUID.randomUUID();
+        var body=new Vec3(44.74972478111155,172.56494006029834,366.5286843015709);
+        var shift=h.absolutePos(new BlockPos(8,7,10)).subtract(BlockPos.containing(body));
+        var origin=new BlockPos(1000,480,160).offset(shift);
+        var at=body.add(Vec3.atLowerCornerOf(shift));
+
+        var history=new StormFloor.History(world);
+        ContactGrid<StormChart> firstGrid=null,endGrid=null;
+        StormSupport sup2474A=null,sup2474B=null;
+        for (int t=2472;t<=2474;t++) {
+            var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
+            var a=new StormSupport(id,t,2390,origin,frame,cellsA,0,StormPacket.Mode.LIVE);
+            history.accept(a);
+            if (t==2472) firstGrid=history.grid;
+            if (t==2474) {
+                sup2474A=a;
+                sup2474B=new StormSupport(id,t,2390,origin,frame,cellsB,0,StormPacket.Mode.LIVE);
+                endGrid=history.grid;
+            }
+        }
+        h.assertTrue(firstGrid!=null && endGrid!=null && StormJoin.paired(sup2474A,sup2474B),
+                "Missing LIVE arm trajectory or seam pair");
+
+        var pig=EntityType.PIG.create(world);
+        var villager=EntityType.VILLAGER.create(world);
+        var item=EntityType.ITEM.create(world);
+        item.setItem(new ItemStack(Items.COBBLESTONE,1));
+        var startMotion=new SurfaceMotion(firstGrid);
+        var endMotion=new SurfaceMotion(endGrid);
+        BlockPos pigFoot=null;
+        AABB pigMoved=null;
+
+        for (var entity:new net.minecraft.world.entity.Entity[]{pig,villager,item}) {
+            var uuid=entity.getUUID();
+            var seat=startMotion.support(entity.getDimensions(entity.getPose()).makeBoundingBox(at.add(0,.5,0)),1.0,.01);
+            h.assertTrue(seat!=null,"Could not seat entity on 2nd arm: "+entity.getType());
+            entity.setPos(at.x,seat.point().y,at.z);
+            entity.setOnGround(true);
+            var startBox=entity.getBoundingBox();
+            h.assertTrue(StormFloor.physical(entity),"Entity rejected by general physical gate: "+entity.getType());
+            var carry=history.travel(entity,firstGrid,startBox,endGrid);
+            h.assertTrue(carry!=null && carry.lengthSqr()>1e-4,
+                    "No moving-arm carry for "+entity.getType()+" start="+startBox+" seat="+seat.cell());
+            var movedBox=startBox.move(carry);
+            h.assertTrue(endMotion.support(movedBox,.01,.01)!=null && !endMotion.intersects(movedBox.deflate(1e-5)),
+                    "Lost support or penetrated arm for "+entity.getType());
+            // Seam landing across overlapping LIVE slices without changing UUID or level.
+            var landing=new StormJoin.Landing();
+            h.assertTrue(landing.test(sup2474A,endGrid,sup2474B,movedBox)
+                    && entity.getUUID().equals(uuid) && entity.level()==world,
+                    "Cross-slice seam landing failed for "+entity.getType());
+            // Negative controls: airborne and noPhysics.
+            h.assertTrue(endMotion.support(movedBox.move(0,2,0),.01,.01)==null,
+                    "Airborne entity falsely grounded: "+entity.getType());
+            entity.noPhysics=true;
+            h.assertTrue(!StormFloor.physical(entity),"noPhysics entity accepted by general physical gate");
+            entity.noPhysics=false;
+            if (entity==pig) {
+                var endSeat=endMotion.support(movedBox,.01,.01);
+                pigFoot=endSeat.cell();
+                pigMoved=movedBox;
+            }
+        }
+        // Negative control: digging the supporting cell immediately removes support.
+        h.assertTrue(pigFoot!=null && pigMoved!=null,"Missing pig end support witness");
+        edits.dig(pigFoot.getX(),pigFoot.getY(),pigFoot.getZ());
+        var dugCells=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(siteA))),new long[0],siteA);
+        var dugSup=new StormSupport(id,2474,2391,origin,sup2474A.frame(),dugCells,0,StormPacket.Mode.LIVE);
+        var dugMat=StormFloor.material(dugSup);
+        var dugMotion=new SurfaceMotion(new ContactGrid<>(dugMat,new StormChart(dugSup,dugMat)));
+        var dugFoot=dugMotion.support(pigMoved,.01,.01);
+        h.assertTrue(dugFoot==null || !dugFoot.cell().equals(pigFoot),
+                "Dug supporting cell still supported entity");
         h.succeed();
     }
 }

@@ -17,17 +17,22 @@ public final class StormNativeInput {
     public static void click(InputEvent.InteractionKeyMappingTriggered event) {
         var mc=Minecraft.getInstance();
         var p=mc.player;
-        if (!event.isUseItem() || event.getHand()!=InteractionHand.MAIN_HAND || p==null
+        if ((!event.isUseItem() && !event.isAttack()) || event.getHand()!=InteractionHand.MAIN_HAND || p==null
                 || !p.isCreative() || p.isSpectator() || mc.screen!=null || mc.level==null
                 || mc.getCameraEntity()!=p || p.isPassenger()) return;
-        int value=StormNativePress.held(p.getMainHandItem());
-        if (value<0) return;
+        int value=event.isAttack()?StormNativePress.BREAK:StormNativePress.held(p.getMainHandItem());
+        if (!event.isAttack() && value<0) return;
         var s=StormSupport.current(mc.level);
         if (s==null || s.cells().site==null) return;
         var hit=StormNativeAim.pick(p,s);
         if (hit==null) return;
-        if (value==0) {
-            var target=s.realState(hit.pos());
+        var target=s.realState(hit.pos());
+        if (event.isAttack()) {
+            var tool=p.getMainHandItem();
+            if (target.isAir() || !target.getFluidState().isEmpty()
+                    || target.getDestroySpeed(mc.level,hit.pos())<0
+                    || !tool.isEmpty() && !tool.getItem().canAttackBlock(target,mc.level,hit.pos(),p)) return;
+        } else if (value==0) {
             if (!StormStorage.accepts(target)
                     && (target.hasBlockEntity() && !StormStorage.redstoneEntity(target) || !StormFixtures.supported(target))) return;
         }
