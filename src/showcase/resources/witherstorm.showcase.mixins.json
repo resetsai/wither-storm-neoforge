@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.resetsai.witherstorm.showcase.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["NoGrabMixin", "WindowNoFocusMixin"],
+  "injectors": {"defaultRequire": 1}
+}
