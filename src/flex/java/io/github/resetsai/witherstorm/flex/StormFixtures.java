@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.EndGatewayBlock;
 import net.minecraft.world.level.block.EndPortalBlock;
 import net.minecraft.world.level.block.EndPortalFrameBlock;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.LightBlock;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.MovingPistonBlock;
 import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.FluidState;
 
@@ -75,14 +77,17 @@ final class StormFixtures implements BlockGetter {
     }
 
     static boolean allowedBlock(Block block) {
-        return !blacklisted(block) && supported(block.defaultBlockState());
+        var state=block.defaultBlockState();
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED))
+            state=state.setValue(BlockStateProperties.WATERLOGGED,false);
+        return !blacklisted(block) && supported(state);
     }
 
     static boolean supported(BlockState state) {
         return !state.isAir() && !blacklisted(state.getBlock())
                 && (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE)==ChestType.SINGLE)
                 && state.getFluidState().isEmpty()
-                && (state.getRenderShape()==RenderShape.MODEL || state.is(Blocks.CHEST))
+                && (state.getRenderShape()==RenderShape.MODEL || state.getBlock() instanceof EntityBlock)
                 && Block.stateById(Block.getId(state))==state;
     }
 

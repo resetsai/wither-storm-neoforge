@@ -1083,4 +1083,119 @@ public final class StormNativeTests {
         }
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void animatedBlockEntitiesAndOverhangCollision(GameTestHelper h) {
+        // 1. Animated BE gate & blacklist.
+        for (var ok:new Item[]{Items.SHULKER_BOX,Items.BELL,Items.DECORATED_POT,
+                Items.CONDUIT,Items.OAK_SIGN,Items.WHITE_BANNER}) {
+            var state=((net.minecraft.world.item.BlockItem)ok).getBlock().defaultBlockState();
+            if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED))
+                state=state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED,false);
+            h.assertTrue(StormNativePress.held(new ItemStack(ok))>0 && StormFixtures.supported(state),
+                    "Animated BE rejected: "+ok);
+        }
+        h.assertTrue(!StormFixtures.supported(Blocks.CONDUIT.defaultBlockState()),
+                "Waterlogged default conduit state was accepted");
+        var renamed=new ItemStack(Items.SHULKER_BOX);
+        renamed.set(DataComponents.CUSTOM_NAME,Component.literal("Patched"));
+        h.assertTrue(StormNativePress.held(renamed)==-1,"Patched shulker box accepted");
+        for (var bad:new Item[]{Items.TRAPPED_CHEST,Items.WHITE_BED,Items.BARRIER,Items.STRUCTURE_VOID})
+            h.assertTrue(StormNativePress.held(new ItemStack(bad))==-1,"Blacklisted item accepted: "+bad);
+
+        // 2. Deformed 2nd-arm affineBasis math.
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var volume=edits.volume();
+        var siteA=new BlockPos(-949,-334,240);
+        var siteB=siteA.east(4);
+        var boundsA=StormSupport.area(siteA);
+        var boundsB=StormSupport.area(siteB);
+        var baseA=edits.window(StormPatch.halo(boundsA));
+        var baseB=edits.window(StormPatch.halo(boundsB));
+        var cellsA=StormFixtures.read(baseA,new long[0],siteA);
+        var cellsB=StormFixtures.read(baseB,new long[0],siteB);
+        var id=UUID.randomUUID();
+        var origin=new BlockPos(1000,480,160);
+        var frame=rig.frame(StormScore.sample(2470,StormScore.idle()));
+        var supA=new StormSupport(id,2470,2400,origin,frame,cellsA,0,StormPacket.Mode.LIVE);
+        var supB=new StormSupport(id,2470,2400,origin,frame,cellsB,0,StormPacket.Mode.LIVE);
+
+        BlockPos anchor=null;
+        for (int z=237;z<=244 && anchor==null;z++)
+            for (int x=-950;x<=-944 && anchor==null;x++)
+                for (int y=-332;y>=-336;y--)
+                    if (volume.stateAt(x,y,z)>0 && volume.groupAt(x,y,z)==2
+                            && volume.stateAt(x,y+1,z)==0 && volume.stateAt(x,y+2,z)==0
+                            && volume.stateAt(x+1,y+1,z)==0
+                            && boundsA.contains(x,y+1,z) && boundsB.contains(x,y+1,z)
+                            && boundsA.contains(x,y+2,z) && boundsB.contains(x,y+2,z)
+                            && boundsA.contains(x+1,y+1,z) && boundsB.contains(x+1,y+1,z)) {
+                        anchor=new BlockPos(x,y+1,z);
+                        break;
+                    }
+        h.assertTrue(anchor!=null,"No shared anchor on 2nd arm");
+
+        var vertices=new org.joml.Vector3d[8];
+        for (int i=0;i<8;i++) {
+            var c=supA.corner(anchor.below(),i);
+            vertices[i]=new org.joml.Vector3d(c.x,c.y,c.z);
+        }
+        var affine=StormChart.affineBasis(vertices);
+        h.assertTrue(affine!=null && affine.determinant()>1e-6f,"Invalid affineBasis for deformed 2nd arm");
+        for (int[] sample:new int[][]{{0,0,0,0},{1,0,0,1},{0,1,0,2},{0,0,1,4}}) {
+            var p=affine.transformPosition(new org.joml.Vector3f(sample[0],sample[1],sample[2]));
+            var v=vertices[sample[3]];
+            double dist=Math.sqrt((p.x-v.x)*(p.x-v.x)+(p.y-v.y)*(p.y-v.y)+(p.z-v.z)*(p.z-v.z));
+            h.assertTrue(dist<1e-4,"affineBasis corner drift="+dist+" idx="+sample[3]);
+        }
+        var inverted=vertices.clone();
+        var tmp=inverted[1]; inverted[1]=inverted[2]; inverted[2]=tmp;
+        h.assertTrue(StormChart.affineBasis(inverted)==null,"Inverted affineBasis was accepted");
+
+        // 3. Animated BEs paired across LIVE slices.
+        var animParts=java.util.Map.of(
+                anchor,Blocks.SHULKER_BOX.defaultBlockState(),
+                anchor.east(),Blocks.BELL.defaultBlockState());
+        var animA=StormNativeAction.extendAll(supA,animParts);
+        var animB=StormNativeAction.extendAll(supB,animParts);
+        var animMat=StormFloor.material(animA);
+        h.assertTrue(animMat!=null && StormJoin.paired(animA,animB)
+                && new StormChart(animA,animMat).positive(animMat,new StormChart(animA,animMat)),
+                "Animated BEs failed LIVE slice pairing or positivity");
+
+        // 4. Overhang blocks (Lectern 18/16, Fence 24/16, Wall 24/16) physically active.
+        for (var block:new Block[]{Blocks.LECTERN,Blocks.OAK_FENCE,Blocks.COBBLESTONE_WALL}) {
+            var overSup=StormNativeAction.extendAll(supA,java.util.Map.of(anchor,block.defaultBlockState()));
+            var overMat=StormFloor.material(overSup);
+            h.assertTrue(overMat!=null,"Overhang material rejected for "+block);
+            var overChart=new StormChart(overSup,overMat);
+            h.assertTrue(overChart.positive(overMat,overChart),"Overhang chart inverted for "+block);
+            if (block==Blocks.OAK_FENCE) {
+                var motion=new SurfaceMotion(new ContactGrid<>(overMat,overChart));
+                var low=overChart.project(anchor.getX()+0.5,anchor.getY()+1.1,anchor.getZ()+0.5);
+                var high=overChart.project(anchor.getX()+0.5,anchor.getY()+1.4,anchor.getZ()+0.5);
+                var probe=new AABB(Math.min(low.x,high.x)-0.1,Math.min(low.y,high.y)-0.05,Math.min(low.z,high.z)-0.1,
+                        Math.max(low.x,high.x)+0.1,Math.max(low.y,high.y)+0.05,Math.max(low.z,high.z)+0.1);
+                h.assertTrue(motion.intersects(probe),"Fence overhang (y=1.1..1.4) did not block collision probe");
+            }
+        }
+
+        // 5. Negative control: overhang extending past the top slice boundary must be rejected.
+        var topSite=anchor.below(StormSupport.R);
+        var topBounds=StormSupport.area(topSite);
+        var topCells=StormFixtures.read(edits.window(StormPatch.halo(topBounds)),new long[0],topSite);
+        h.assertTrue(topCells!=null,"Missing top-boundary test window");
+        var topSup=new StormSupport(id,2470,2400,origin,frame,topCells,0,StormPacket.Mode.LIVE);
+        h.assertTrue(anchor.getY()==topSup.max().getY(),"Anchor not on top slice boundary");
+        boolean rejectedBoundary=false;
+        try {
+            var bad=StormNativeAction.extendAll(topSup,java.util.Map.of(anchor,Blocks.OAK_FENCE.defaultBlockState()));
+            rejectedBoundary=StormFloor.material(bad)==null;
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            rejectedBoundary=true;
+        }
+        h.assertTrue(rejectedBoundary,"Top-boundary overhang was not rejected");
+        h.succeed();
+    }
 }
