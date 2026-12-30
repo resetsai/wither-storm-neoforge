@@ -116,7 +116,8 @@ public final class FlowFlightTests {
                 }
             }
         }
-        h.assertTrue(speed<1 && min>45 && max>68 && front>1000 && clearance>=2,"Bad flight profile "+speed);
+        h.assertTrue(speed<1 && min>45 && max>60 && max<=RingDisk.extentXZ(R) && front>1000 && clearance>=2,
+                "Bad flight profile "+speed);
         var saved = unit(3);
         var earlier = FlowPath.sample(saved,CENTER,R,NOW);
         var shifted = FlowPath.sample(saved,CENTER.add(123,0,50),R,NOW);

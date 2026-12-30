@@ -29,6 +29,9 @@ public final class RingFallWatch {
         var state=entity.getBlockState();
         boolean placed=state!=null && !state.isAir() && entity.level().getBlockState(pos).is(state.getBlock());
         DONE.put(id,new Outcome(pos.immutable(),placed));
+        var stage=RingGuard.stageOf(entity);
+        if (stage!=null && entity.level() instanceof net.minecraft.server.level.ServerLevel world)
+            StageSupply.recordFall(world,stage,id,pos);
     }
 
     private RingFallWatch() {}

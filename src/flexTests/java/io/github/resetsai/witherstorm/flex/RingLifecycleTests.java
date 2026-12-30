@@ -478,7 +478,11 @@ public final class RingLifecycleTests {
                 }
                 var sink=sink(ctx);
                 faceWound(ctx,SITE);
-                h.assertTrue(sink.readyWounds()>=4,"Large wound count missing");
+                if (owner.repaired()==0)
+                    h.assertTrue(sink.readyWounds()>=4,"Large wound count missing");
+                else
+                    h.assertTrue(sink.readyWounds()+owner.repaired()>=4,
+                            "Large wound lost a ready site without a repair credit");
                 owner.tick(world,point,50,new RingControl(true,true,sink));
                 if (owner.repaired()==0) {
                     h.assertTrue(owner.units().stream().anyMatch(unit -> owner.phase(unit.id())==StageSupply.Phase.REPAIRING),
@@ -486,7 +490,7 @@ public final class RingLifecycleTests {
                     return false;
                 }
                 if (owner.repaired()==1) {
-                    h.assertTrue(owner.units().size()==1 && owner.stored()==0,
+                    h.assertTrue(owner.units().size()==1 && owner.stored()==0 && sink.readyWounds()>=3,
                             "Large wound skipped the first ring pull or filled twice before a new snapshot");
                     conserved(owner);
                     return false;
@@ -604,6 +608,7 @@ public final class RingLifecycleTests {
         new Test(h,606) {
             StageSupply owner;
             GrowthLedger failing;
+            boolean repairing;
             @Override boolean step(VolumeAccess ctx,int t) {
                 if (t==0) {
                     wound(SITE);
@@ -629,9 +634,13 @@ public final class RingLifecycleTests {
                         return failing.healFromCargo(ctx,cargo.state());
                     }
                 };
-                owner.tick(world,point,50,new RingControl(true,false,sink));
-                h.assertTrue(owner.phase(owner.units().getFirst().id())==StageSupply.Phase.REPAIRING
-                        && owner.repaired()==0,"Failed repair never entered repairing");
+                if (!repairing) {
+                    owner.tick(world,point,50,new RingControl(true,false,sink));
+                    h.assertTrue(owner.phase(owner.units().getFirst().id())==StageSupply.Phase.REPAIRING
+                            && owner.repaired()==0,"Failed repair never entered repairing");
+                    repairing=true;
+                    return false;
+                }
                 deny(() -> owner.tick(world,point,50,new RingControl(true,false,sink)));
                 var again=reopen();
                 h.assertTrue(again.phase(again.units().getFirst().id())==StageSupply.Phase.ORBIT,

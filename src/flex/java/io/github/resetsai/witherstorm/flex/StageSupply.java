@@ -53,6 +53,7 @@ final class StageSupply {
         }
     }
 
+    private static final List<StageSupply> LOADED=new ArrayList<>();
     private final UUID stage;
     private final StageSupplyIds ids;
     private final LinkedHashMap<UUID,Flight> flights=new LinkedHashMap<>();
@@ -86,7 +87,31 @@ final class StageSupply {
         var tag=file.open();
         if (tag!=null) read(tag);
         failed=false;
+        if (!LOADED.contains(this)) LOADED.add(this);
         for (var drop : List.copyOf(drops.values())) recoverFall(drop);
+    }
+
+    /** Persist the mixin-observed place or drop before the next supply tick. */
+    static void recordFall(ServerLevel world,UUID stage,UUID fall,BlockPos pos) {
+        if (world==null || stage==null || fall==null || pos==null) return;
+        boolean found=false;
+        for (var supply : List.copyOf(LOADED)) {
+            if (supply.world==world && stage.equals(supply.stage) && supply.noteOutcome(fall,pos)) found=true;
+        }
+        if (found) return;
+        var supply=new StageSupply(stage);
+        supply.load(world);
+        supply.noteOutcome(fall,pos);
+    }
+
+    private boolean noteOutcome(UUID fall,BlockPos pos) {
+        var drop=drops.get(fall);
+        if (drop==null || failed) return false;
+        if (drop.outcome==null) {
+            drops.put(fall,drop.withOutcome(pos));
+            persist();
+        }
+        return true;
     }
 
     long time() { return clock; }
@@ -550,6 +575,7 @@ final class StageSupply {
             drops.put(drop.id,drop.withEntity(existing.getUUID()).at(existing.position(),existing.getDeltaMovement()));
             return;
         }
+        if (drop.outcome!=null) return;
         var cell=BlockPos.containing(drop.pos);
         if (!world.hasChunkAt(cell) || !world.isPositionEntityTicking(cell)) return;
         // A saved entity UUID means this fall already spawned. Do not create a second body.
@@ -618,12 +644,16 @@ final class StageSupply {
                 drops.put(drop.id,current.withEntity(entity.getUUID()).at(entity.position(),entity.getDeltaMovement()));
                 continue;
             }
-            var outcome=RingFallWatch.outcome(drop.id);
-            if (outcome!=null) {
+            var landed=current.outcome;
+            if (landed==null) {
+                var observed=RingFallWatch.outcome(drop.id);
+                if (observed!=null) landed=observed.pos();
+            }
+            if (landed!=null) {
                 drops.remove(drop.id);
                 falling--;
                 placed++;
-                RingGuard.protect(stage,outcome.pos(),world.getGameTime()+RingDisk.COOLDOWN);
+                RingGuard.protect(stage,landed,world.getGameTime()+RingDisk.COOLDOWN);
                 RingFallWatch.forget(drop.id);
                 changed=true;
                 continue;
@@ -641,9 +671,13 @@ final class StageSupply {
         return drop.origin==Origin.DEBRIS?ShellBlocks.STORM.get().defaultBlockState():drop.cargo.state();
     }
 
-    private record Drop(UUID id,BlockCargo cargo,Origin origin,Vec3 pos,Vec3 velocity,UUID entity,long born) {
-        Drop at(Vec3 next,Vec3 speed) { return new Drop(id,cargo,origin,next,speed,entity,born); }
-        Drop withEntity(UUID next) { return new Drop(id,cargo,origin,pos,velocity,next,born); }
+    private record Drop(UUID id,BlockCargo cargo,Origin origin,Vec3 pos,Vec3 velocity,UUID entity,long born,BlockPos outcome) {
+        Drop(UUID id,BlockCargo cargo,Origin origin,Vec3 pos,Vec3 velocity,UUID entity,long born) {
+            this(id,cargo,origin,pos,velocity,entity,born,null);
+        }
+        Drop at(Vec3 next,Vec3 speed) { return new Drop(id,cargo,origin,next,speed,entity,born,outcome); }
+        Drop withEntity(UUID next) { return new Drop(id,cargo,origin,pos,velocity,next,born,outcome); }
+        Drop withOutcome(BlockPos next) { return new Drop(id,cargo,origin,pos,velocity,entity,born,next.immutable()); }
 
         CompoundTag save() {
             var row=new CompoundTag();
@@ -658,6 +692,11 @@ final class StageSupply {
             row.putDouble("VZ",velocity.z);
             if (entity!=null) row.putUUID("Entity",entity);
             row.putLong("Born",born);
+            if (outcome!=null) {
+                row.putInt("OutcomeX",outcome.getX());
+                row.putInt("OutcomeY",outcome.getY());
+                row.putInt("OutcomeZ",outcome.getZ());
+            }
             return row;
         }
 
@@ -668,8 +707,10 @@ final class StageSupply {
             var pos=new Vec3(row.getDouble("X"),row.getDouble("Y"),row.getDouble("Z"));
             var velocity=new Vec3(row.getDouble("VX"),row.getDouble("VY"),row.getDouble("VZ"));
             require(FlowPath.valid(pos) && FlowPath.valid(velocity),"下坠位置或速度无效");
+            BlockPos outcome=row.contains("OutcomeX")
+                    ? new BlockPos(row.getInt("OutcomeX"),row.getInt("OutcomeY"),row.getInt("OutcomeZ")) : null;
             return new Drop(row.getUUID("Id"),cargo,origin,pos,velocity,
-                    row.hasUUID("Entity")?row.getUUID("Entity"):null,row.getLong("Born"));
+                    row.hasUUID("Entity")?row.getUUID("Entity"):null,row.getLong("Born"),outcome);
         }
     }
 
