@@ -54,6 +54,7 @@ Interactive block assembly mechanics test for Minecraft 1.21.1. Use ${demoComman
 #config="${mod_id}.mixins.json"
 ${jointLabMixin}
 ${flexMixin}
+${showcaseMixin}
 # The [[accessTransformers]] block allows you to declare where your AT file is.
 # If this block is omitted, a fallback attempt will be made to load an AT from META-INF/accesstransformer.cfg
 #[[accessTransformers]]

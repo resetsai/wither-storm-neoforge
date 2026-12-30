@@ -68,11 +68,15 @@ tasks.named('wrapper', Wrapper).configure {
 version = legacy ? '0.2.0' : flex ? '0.4.0-alpha.1' : mod_version
 group = mod_group_id
 
-if (showcase) sourceSets.main.java.srcDir("src/showcase/java")
+if (showcase) {
+    sourceSets.main.java.srcDir("src/showcase/java")
+    sourceSets.main.resources.srcDir("src/showcase/resources")
+}
 
 // Exclude even after switching profiles in an existing incremental build.
 tasks.named("jar") {
     exclude("io/github/resetsai/witherstorm/showcase/**")
+    exclude("witherstorm.showcase.mixins.json")
     exclude("io/github/resetsai/witherstorm/height/**")
     exclude("io/github/resetsai/witherstorm/flex/ColumnView*.class",
             "io/github/resetsai/witherstorm/flex/ColumnLink*.class",
@@ -139,6 +143,8 @@ neoForge {
                 }
                 def reopen = project.providers.gradleProperty("showcaseReopen")
                 if (reopen.isPresent()) systemProperty 'witherstorm.reopen', reopen.get()
+                def noGrab = project.providers.gradleProperty("noMouseGrab")
+                if (noGrab.isPresent()) systemProperty 'witherstorm.noMouseGrab', noGrab.get()
                 if (legacy) systemProperty 'witherstorm.legacy', 'true'
                 programArguments.addAll "--width", "1280", "--height", "720"
             }
@@ -244,6 +250,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             demoCommand            : flex ? '/flex build' : '/blockrig build',
             flexMixin              : flex ? '[[mixins]]\nconfig="witherstorm.flex.mixins.json"' : '',
             jointLabMixin          : lab && !legacy ? '[[mixins]]\nconfig="witherstorm.joint-lab.mixins.json"' : '',
+            showcaseMixin          : showcase ? '[[mixins]]\nconfig="witherstorm.showcase.mixins.json"' : '',
     ]
     inputs.properties replaceProperties
     expand replaceProperties

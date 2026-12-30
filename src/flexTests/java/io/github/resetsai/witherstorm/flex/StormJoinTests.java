@@ -1300,4 +1300,132 @@ public final class StormJoinTests {
         LogUtils.getLogger().info("PATCH_EDGE release=2495 carry={}",release);
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void frontierRiderNotStarvedByPendingMobs(GameTestHelper h) {
+        // Real RTX 4070 20-TPS failure: 50+ coarse-footprint Overworld mobs saturated
+        // Visitors(MAX_PROBES=4) and evicted cooldown(16), starving a rider past dx=4.
+        var world=h.getLevel();
+        var rig=StormAssets.load().join();
+        var volume=rig.design().volume();
+        var oldSite=new BlockPos(-950,-334,241);
+        var innerSite=new BlockPos(-947,-334,240);
+        var footSite=new BlockPos(-946,-334,240);
+        var outerSite=new BlockPos(-944,-334,240);
+        long t=world.getGameTime();
+        var id=UUID.randomUUID();
+        var fInner=rig.frame(StormScore.sample(2462,StormScore.idle()));
+        var frame=rig.frame(StormScore.sample(2465,StormScore.idle()));
+        var origin=new BlockPos(1000,480,160);
+        var stage=new StormPacket(id,t,origin,1,StormPacket.Mode.LIVE,0,StormScore.idle(),StormScore.idle());
+        var oldCells=read(new StormEdits(volume),oldSite);
+        var innerSample=new StormSupport(id,t-1,t-1,origin,fInner,oldCells,0,StormPacket.Mode.LIVE);
+        var oldSample=new StormSupport(id,t,t,origin,frame,oldCells,0,StormPacket.Mode.LIVE);
+        var innerPos=new Vec3(38.662242190479034,163.64086597124788,356.20592441118913);
+        var footPos=new Vec3(40.2789466232509,165.9269103708821,359.25587103540795);
+        // Use exact player-sized FakePlayer at recorded RTX 4070 timestamps (t=2462 inner, t=2465 frontier).
+        var rider=FakePlayerFactory.get(world,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"EdgeRider"));
+        rider.setPos(innerPos);
+        h.assertTrue(innerSite.equals(new SurfaceMotion(grid(innerSample)).support(rider.getBoundingBox(),1e-5,1e-5).cell())
+                && !new SurfaceMotion(grid(innerSample)).intersects(rider.getBoundingBox().deflate(1e-5)),
+                "Inner recorded position mismatch");
+        rider.setPos(footPos);
+        h.assertTrue(footSite.equals(new SurfaceMotion(grid(oldSample)).support(rider.getBoundingBox(),1e-5,1e-5).cell())
+                && !new SurfaceMotion(grid(oldSample)).intersects(rider.getBoundingBox().deflate(1e-5)),
+                "Frontier recorded position mismatch");
+        var work=new StormWorkset(new StormSupport.Source(world,world,stage,frame,null));
+        var oldSrc=new StormSupport.Source(world,world,stage,frame,oldSite);
+        oldSrc.accepted=innerSample;
+        oldSrc.center=innerSample.center();
+        oldSrc.touched=t-1;
+        work.nearby.put(oldSite,oldSrc);
+        work.origin=origin;
+        work.pose=frame;
+        work.joinable=true;
+        var prevActive=StormSupport.active;
+        var prevSource=StormSupport.source;
+        try {
+            StormSupport.active=work;
+            StormSupport.source=work.get(null);
+            // Seed StormFloor history directly (FakePlayer is not ownsMotion on server).
+            rider.setPos(innerPos);
+            var hist=StormFloor.history(rider,rider.getBoundingBox());
+            hist.accept(innerSample);
+            rider.setOnGround(true);
+            h.assertTrue(innerSite.equals(StormFloor.recentFoot(rider,innerSample,null)),
+                    "Fixture failed to witness inner foot at "+innerSite);
+            // Negative control 1: interior foot (<=3 from site) does not consume either queue or cooldown.
+            work.note(rider);
+            h.assertTrue(work.queued()==0 && work.edge.size()==0 && !work.edgeCooldown.containsKey(rider.getUUID()),
+                    "Interior foot consumed probe queue or cooldown");
+            // Flood and drain 24 missing background mobs (> old cap of 16) to verify COOLDOWN_CAP & MISS_COOLDOWN.
+            var crowd=new java.util.ArrayList<net.minecraft.world.entity.Entity>();
+            for (int i=0;i<24;i++) {
+                var mob=net.minecraft.world.entity.EntityType.COW.create(world);
+                mob.setPos(footPos.add(0,30,0));
+                crowd.add(mob);
+            }
+            for (int pass=0;pass<6;pass++) {
+                for (var mob:crowd) work.note(mob);
+                h.assertTrue(work.pending.size()<=4,"Pending queue exceeded MAX_PROBES");
+                work.drain(work.pending,work.cooldown,stage,frame,t);
+            }
+            h.assertTrue(work.cooldown.size()==24,"Cooldown table evicted background mobs below COOLDOWN_CAP");
+            for (var mob:crowd) {
+                h.assertTrue(work.cooldown.getOrDefault(mob.getUUID(),Long.MIN_VALUE)==t+StormWorkset.MISS_COOLDOWN,
+                        "Missing background mob did not receive MISS_COOLDOWN backoff");
+                work.note(mob);
+            }
+            h.assertTrue(work.pending.size()==0,"Backed-off background mobs re-entered pending queue");
+            // Re-fill pending directly with a fresh batch to verify frontier rider isolation even during a flood.
+            for (int i=0;i<16;i++) {
+                var mob=net.minecraft.world.entity.EntityType.COW.create(world);
+                mob.setPos(footPos.add(0,30,0));
+                work.note(mob);
+            }
+            h.assertTrue(work.pending.size()==4 && work.edge.size()==0,"Pending flood did not saturate MAX_PROBES");
+            // Advance active sample to t=2465 and seed history at footPos.
+            oldSrc.accepted=oldSample;
+            oldSrc.center=oldSample.center();
+            oldSrc.touched=t;
+            hist.accept(oldSample);
+            // Negative control 2: airborne rider on frontier does not enter edge queue.
+            rider.setPos(footPos);
+            rider.setOnGround(false);
+            work.note(rider);
+            h.assertTrue(work.edge.size()==0 && work.queued()==4,"Airborne rider entered edge queue");
+            // Positive control: grounded rider on frontier (dx=+4) enters isolated edge queue despite crowd.
+            rider.setOnGround(true);
+            h.assertTrue(footSite.equals(StormFloor.recentFoot(rider,oldSample,null)),
+                    "Fixture failed to witness frontier foot at "+footSite);
+            work.note(rider);
+            h.assertTrue(work.edge.size()==1 && work.queued()==5,"Frontier rider was dropped by crowded pending queue");
+            // Negative control 3: outer column (-944 vs -950) remains rejected by inner().
+            var realNew=new StormSupport(id,t,t,origin,frame,read(new StormEdits(volume),outerSite),0,StormPacket.Mode.LIVE);
+            var outerTop=oldSample.corner(outerSite,2).lerp(oldSample.corner(outerSite,7),.5);
+            var outerBox=rider.getDimensions(rider.getPose()).makeBoundingBox(outerTop);
+            h.assertTrue(StormWorkset.frontier(oldSample,outerSite)
+                    && !new StormJoin.Landing().test(oldSample,grid(oldSample),realNew,outerBox),
+                    "Outer column unexpectedly bypassed inner() check");
+            // Negative control 4: already-opened frontier cell does not re-queue.
+            var opened=new StormSupport.Source(world,world,stage,frame,footSite);
+            work.nearby.put(footSite,opened);
+            work.edge.finish(null);
+            work.note(rider);
+            h.assertTrue(work.edge.size()==0,"Already-opened frontier cell re-queued");
+            // Negative control 5: drain uses edgeCooldown separately from pending cooldown, and cooled rider is skipped early.
+            work.nearby.remove(footSite);
+            work.note(rider);
+            h.assertTrue(work.edge.size()==1,"Edge rider failed to queue after removing slice");
+            work.drain(work.edge,work.edgeCooldown,stage,frame,t);
+            h.assertTrue(work.edgeCooldown.containsKey(rider.getUUID()) && !work.cooldown.containsKey(rider.getUUID()),
+                    "Edge drain polluted pending cooldown");
+            work.note(rider);
+            h.assertTrue(work.edge.size()==0,"Cooled frontier rider re-entered edge queue");
+        } finally {
+            StormSupport.active=prevActive;
+            StormSupport.source=prevSource;
+        }
+        h.succeed();
+    }
 }

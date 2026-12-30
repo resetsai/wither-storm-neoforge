@@ -227,7 +227,7 @@ public final class StormFloor {
         return foot.follow(now,e,e.level().getGameTime(),e.getBoundingBox())!=null ? now : null;
     }
 
-    private static History history(Entity e,AABB bounds) {
+    static History history(Entity e,AABB bounds) {
         var level=e.level();
         if (level.dimension()!=Level.OVERWORLD) return null;
         var sample=StormSupport.at(e);
@@ -571,7 +571,7 @@ public final class StormFloor {
     static BlockPos recentFoot(Entity actor,StormSupport observed,StormWorkset.Visit visit) {
         var patches=CURRENT.get();
         if (patches==null || patches.level.get()!=actor.level() || !physical(actor)
-                || !actor.onGround() && !visit.unchanged(actor,observed))
+                || !actor.onGround() && (visit==null || !visit.unchanged(actor,observed)))
             return null;
         return recentFoot(actor.getBoundingBox(),observed,patches.histories.get(observed.cells().grid));
     }

@@ -24,18 +24,21 @@ import org.joml.Vector3d;
 final class StormWorkset {
     static final int CAP=4,TTL=40;
     private static final int MAX_PROBES=4;
+    static final int COOLDOWN_CAP=256,MISS_COOLDOWN=20;
     private final StormSupport.Source jaw;
-    private final LinkedHashMap<BlockPos,StormSupport.Source> nearby=new LinkedHashMap<>();
+    final LinkedHashMap<BlockPos,StormSupport.Source> nearby=new LinkedHashMap<>();
     private final Map<ServerPlayer,StormSupport.Source> previous=StormSupport.actorMap();
-    private final LinkedHashMap<UUID,Long> cooldown=new LinkedHashMap<>();
-    private final Visitors pending=new Visitors();
+    final LinkedHashMap<UUID,Long> cooldown=new LinkedHashMap<>();
+    final LinkedHashMap<UUID,Long> edgeCooldown=new LinkedHashMap<>();
+    final Visitors pending=new Visitors();
+    final Visitors edge=new Visitors();
     private StormFootprint footprint;
-    private BlockPos origin;
-    private StormFrame pose;
+    BlockPos origin;
+    StormFrame pose;
     private boolean shared;
     private StormPacket.Mode sharedMode;
     private long sharedEpoch;
-    private boolean joinable;
+    boolean joinable;
     private final java.util.IdentityHashMap<StormFixtures,Integer> owners=new java.util.IdentityHashMap<>();
 
     /** The server can clear onGround without moving the box in the same
@@ -83,7 +86,7 @@ final class StormWorkset {
 
     StormWorkset(StormSupport.Source fixed) { jaw=fixed; }
 
-    int queued() { return pending.size(); }
+    int queued() { return edge.size()+pending.size(); }
 
     StormSupport.Source get(BlockPos site) { return site==null?jaw:nearby.get(site); }
 
@@ -206,7 +209,22 @@ final class StormWorkset {
             local.touched=time;
             if (local.accepted.mode()==StormPacket.Mode.BIND || local.site==null) {
                 if (interior(local,at)) return;
-            } else if (!joinable || !e.onGround()) return;
+            } else {
+                if (!joinable || !e.onGround()) return;
+                // Keep active frontier riders isolated from coarse-footprint background mobs
+                // so a crowded world cannot starve an imminent seam transfer past inner().
+                if (present(local,at,8)) {
+                    if (present(jaw,at,16) || edgeCooldown.getOrDefault(e.getUUID(),Long.MIN_VALUE)>time
+                            || jaw.body.getChunkSource().getLoadedChunksCount()==0) return;
+                    var foot=StormFloor.recentFoot(e,local.accepted,null);
+                    if (foot!=null) {
+                        if (!frontier(local.accepted,foot) || nearby.containsKey(foot)) return;
+                        if (pose!=null && !near(at)) return;
+                        edge.submit(e,local.accepted);
+                        return;
+                    }
+                }
+            }
         }
         if (present(jaw,at,16) || cooldown.getOrDefault(e.getUUID(),Long.MIN_VALUE)>time) return;
         if (jaw.body.getChunkSource().getLoadedChunksCount()==0) return;
@@ -250,15 +268,22 @@ final class StormWorkset {
             s.update(stage,frame);
             if (s.accepted==null) { s.invalidate(); it.remove(); }
         }
+        if (drain(edge,edgeCooldown,stage,frame,now)) pending.finish(null);
+        else drain(pending,cooldown,stage,frame,now);
+    }
+
+    boolean drain(Visitors queue,LinkedHashMap<UUID,Long> throttles,StormPacket stage,
+                  StormFrame frame,long now) {
         UUID last=null;
-        while (pending.size()!=0) {
-            var visit=pending.take();
+        boolean stopped=false;
+        while (queue.size()!=0) {
+            var visit=queue.take();
             var candidate=visit.ref.get();
             if (candidate!=null) last=candidate.getUUID();
             if (candidate==null || candidate.level()!=jaw.world || !candidate.isAlive()
                     || candidate.noPhysics || candidate.isSpectator() || candidate.isPassenger()) continue;
-            cooldown.put(last,now+4);
-            if (cooldown.size()>4*MAX_PROBES) cooldown.pollFirstEntry();
+            throttles.put(last,now+4);
+            if (throttles.size()>COOLDOWN_CAP) throttles.pollFirstEntry();
             var point=candidate.position();
             var active=nearest(point);
             boolean central=interior(active,point);
@@ -268,7 +293,10 @@ final class StormWorkset {
             }
             if (nearby.size()>=CAP) continue;
             var local=point.subtract(Vec3.atLowerCornerOf(stage.origin()));
-            if (!near(point)) continue;
+            if (!near(point)) {
+                throttles.put(last,now+MISS_COOLDOWN);
+                continue;
+            }
             // The current pose can already have risen through a delayed packet's
             // foot position. Prefer an exact support witnessed on a recent pose
             // of this same chart. No earlier pose grants motion or a new contact.
@@ -282,10 +310,16 @@ final class StormWorkset {
                 if (central) continue;
                 var result=StormSpatial.ray(frame,new Vector3d(local.x,local.y+.8,local.z),
                         new Vector3d(local.x,local.y-8,local.z));
-                if (result.status()!=StormSpatial.Status.HIT) continue;
+                if (result.status()!=StormSpatial.Status.HIT) {
+                    throttles.put(last,now+MISS_COOLDOWN);
+                    continue;
+                }
                 var hit=result.hit();
                 // Do not materialise a new obstacle around somebody already below a late surface.
-                if (hit.inside() || hit.normal().y()<=0 || hit.point().y()>local.y+1e-5) continue;
+                if (hit.inside() || hit.normal().y()<=0 || hit.point().y()>local.y+1e-5) {
+                    throttles.put(last,now+MISS_COOLDOWN);
+                    continue;
+                }
                 site=new BlockPos(hit.x(),hit.y(),hit.z());
             }
             var box=StormPatch.halo(StormSupport.area(site));
@@ -296,10 +330,10 @@ final class StormWorkset {
             if (!StormSupport.Source.ready(jaw.body,box)) continue;
             var fresh=new StormSupport.Source(jaw.world,jaw.body,stage,frame,site);
             fresh.update(stage,frame);
-            if (fresh.accepted==null) break;
+            if (fresh.accepted==null) { stopped=true; break; }
             if (sharedCandidate) {
-                if (nearby.values().stream().anyMatch(s->overlap(s.halo,box) && !aligned(s,fresh))) break;
-                if (joinable && !StormJoin.paired(active.accepted,fresh.accepted)) break;
+                if (nearby.values().stream().anyMatch(s->overlap(s.halo,box) && !aligned(s,fresh))) { stopped=true; break; }
+                if (joinable && !StormJoin.paired(active.accepted,fresh.accepted)) { stopped=true; break; }
                 shared=true;
                 sharedMode=stage.mode();
                 sharedEpoch=stage.epoch();
@@ -309,9 +343,11 @@ final class StormWorkset {
             LogUtils.getLogger().info("STORM_PATCH_OPEN t={} group={} site={} loaded={} active={} witness={} queuedFoot={} central={}",
                     now,fresh.accepted.group(site),site.toShortString(),fresh.chunks.length,nearby.size(),
                     hint!=null,hint!=null && !candidate.onGround(),central);
+            stopped=true;
             break; // At most one new material snapshot per accepted tick.
         }
-        pending.finish(last);
+        queue.finish(last);
+        return stopped;
     }
 
     void publish(ServerPlayer player,StormPacket stage,boolean initial) {
