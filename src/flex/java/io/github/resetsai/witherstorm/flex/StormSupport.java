@@ -49,8 +49,8 @@ record StormSupport(UUID id,long tick,long revision,BlockPos origin,StormFrame f
         return site==null?GRID:new Bounds(site.getX()-R,site.getY()-R,site.getZ()-R,
                 site.getX()+R+1,site.getY()+R+1,site.getZ()+R+1);
     }
-    private static StormWorkset active;
-    private static Source source;
+    static StormWorkset active;
+    static Source source;
     private static Level replica;
     private static StormSupport mirror;
     private static StormJoin.Pending transfer;
