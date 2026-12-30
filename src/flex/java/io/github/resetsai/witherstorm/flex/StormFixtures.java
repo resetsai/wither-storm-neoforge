@@ -85,7 +85,6 @@ final class StormFixtures implements BlockGetter {
 
     static boolean supported(BlockState state) {
         return !state.isAir() && !blacklisted(state.getBlock())
-                && (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE)==ChestType.SINGLE)
                 && state.getFluidState().isEmpty()
                 && (state.getRenderShape()==RenderShape.MODEL || state.getBlock() instanceof EntityBlock)
                 && Block.stateById(Block.getId(state))==state;
@@ -154,6 +153,18 @@ final class StormFixtures implements BlockGetter {
             }
             if (owner<0) return null;
             for (var p:component) result.put(p,new Part(additions.get(p),owner));
+        }
+        for (var entry:result.entrySet()) {
+            var st=entry.getValue().state;
+            if (!st.is(Blocks.CHEST)) continue;
+            var type=st.getValue(ChestBlock.TYPE);
+            if (type==ChestType.SINGLE) continue;
+            var matePos=entry.getKey().relative(ChestBlock.getConnectedDirection(st));
+            var mate=result.get(matePos);
+            if (mate==null || !mate.state.is(Blocks.CHEST)
+                    || mate.state.getValue(ChestBlock.TYPE)!=type.getOpposite()
+                    || mate.state.getValue(ChestBlock.FACING)!=st.getValue(ChestBlock.FACING)
+                    || mate.owner!=entry.getValue().owner) return null;
         }
         return new StormFixtures(base,result);
     }

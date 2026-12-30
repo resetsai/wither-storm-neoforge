@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -67,11 +68,22 @@ final class StormFixtureView {
 
     // The active resource pack owns both model and sprite. The current native
     // support stream carries no opener count, so bake only the closed pose.
-    private static void chest(Minecraft mc,Direction facing,int light,List<Face> out,int remaining) {
-        var model=mc.getEntityModels().bakeLayer(ModelLayers.CHEST);
+    private static void chest(Minecraft mc,BlockState state,int light,List<Face> out,int remaining) {
+        var type=state.getValue(ChestBlock.TYPE);
+        var layer=switch (type) {
+            case LEFT -> ModelLayers.DOUBLE_CHEST_LEFT;
+            case RIGHT -> ModelLayers.DOUBLE_CHEST_RIGHT;
+            case SINGLE -> ModelLayers.CHEST;
+        };
+        var material=switch (type) {
+            case LEFT -> Sheets.CHEST_LOCATION_LEFT;
+            case RIGHT -> Sheets.CHEST_LOCATION_RIGHT;
+            case SINGLE -> Sheets.CHEST_LOCATION;
+        };
+        var model=mc.getEntityModels().bakeLayer(layer);
         var pose=new PoseStack();
         pose.translate(.5,.5,.5);
-        pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        pose.mulPose(Axis.YP.rotationDegrees(-state.getValue(ChestBlock.FACING).toYRot()));
         pose.translate(-.5,-.5,-.5);
         var sink=new VertexConsumer() {
             private final Vertex[] quad=new Vertex[4];
@@ -95,7 +107,7 @@ final class StormFixtureView {
             @Override public VertexConsumer setUv2(int u,int v) { return this; }
             @Override public VertexConsumer setNormal(float nx,float ny,float nz) { return this; }
         };
-        model.render(pose,Sheets.CHEST_LOCATION.sprite().wrap(sink),light,OverlayTexture.NO_OVERLAY);
+        model.render(pose,material.sprite().wrap(sink),light,OverlayTexture.NO_OVERLAY);
         if (sink.n!=0 || out.isEmpty()) throw new IllegalArgumentException("Invalid chest model");
     }
 
@@ -128,7 +140,7 @@ final class StormFixtureView {
             var model=mc.getBlockRenderer().getBlockModel(state);
             var faces=new ArrayList<Face>();
             if (box) {
-                chest(mc,state.getValue(ChestBlock.FACING),light,faces,MAX_FACES-count);
+                chest(mc,state,light,faces,MAX_FACES-count);
                 count+=faces.size();
             } else for (int j=0;j<=6;j++) {
                 var dir=j==6?null:DIRECTIONS[j];

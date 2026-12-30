@@ -11,8 +11,10 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
@@ -35,15 +37,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.entity.SmokerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
@@ -122,23 +127,42 @@ final class StormNativeAction {
         return bounds;
     }
 
+    private static boolean chestPairUpgrade(BlockState before,BlockState after) {
+        return before!=null && after!=null && before.is(Blocks.CHEST) && after.is(Blocks.CHEST)
+                && before.getValue(ChestBlock.TYPE)==ChestType.SINGLE
+                && after.getValue(ChestBlock.TYPE)!=ChestType.SINGLE
+                && before.getValue(ChestBlock.FACING)==after.getValue(ChestBlock.FACING)
+                && after.getFluidState().isEmpty();
+    }
+
     static StormSupport extendAll(StormSupport baseSupport,Map<BlockPos,BlockState> additions) {
         require(additions!=null && !additions.isEmpty() && additions.size()<=MAX_MULTI_CELLS,"放置格数量超限");
         var old=baseSupport.cells();
-        require(old.parts.size()+additions.size()<=StormFixtures.LIMIT,"原格附着物数量超限");
+        int mergedSize=old.parts.size();
         for (var e:additions.entrySet()) {
             var pos=e.getKey();
             var st=e.getValue();
-            require(baseSupport.includes(pos) && baseSupport.state(pos)==0 && baseSupport.realState(pos).is(Blocks.AIR)
-                    && old.base.volume().stateAt(pos.getX(),pos.getY(),pos.getZ())==0
-                    && StormFixtures.supported(st),"只允许在原稿外侧的空格中放置");
+            var existing=old.parts.get(pos);
+            if (existing!=null) {
+                require(baseSupport.includes(pos) && chestPairUpgrade(existing.state(),st)
+                        && StormFixtures.supported(st),"只允许升级现有单箱为配对双箱");
+            } else {
+                mergedSize++;
+                require(baseSupport.includes(pos) && baseSupport.state(pos)==0 && baseSupport.realState(pos).is(Blocks.AIR)
+                        && old.base.volume().stateAt(pos.getX(),pos.getY(),pos.getZ())==0
+                        && StormFixtures.supported(st),"只允许在原稿外侧的空格中放置");
+            }
         }
-        long[] entries=new long[old.parts.size()+additions.size()];
+        require(mergedSize<=StormFixtures.LIMIT,"原格附着物数量超限");
+        long[] entries=new long[mergedSize];
         int i=0;
-        for (var e:old.parts.entrySet()) entries[i++]=StormFixtures.encode(e.getKey(),e.getValue().state(),old.grid);
+        for (var e:old.parts.entrySet()) {
+            if (additions.containsKey(e.getKey())) continue;
+            entries[i++]=StormFixtures.encode(e.getKey(),e.getValue().state(),old.grid);
+        }
         for (var e:additions.entrySet()) entries[i++]=StormFixtures.encode(e.getKey(),e.getValue(),old.grid);
         var expanded=StormFixtures.read(old.base,entries,old.site);
-        require(expanded!=null,"放置格的运动分组不明确");
+        require(expanded!=null,"放置格的运动分组不明确或双箱未配对");
         var next=new StormSupport(baseSupport.id(),baseSupport.tick(),baseSupport.revision(),
                 baseSupport.origin(),baseSupport.frame(),expanded,baseSupport.epoch(),baseSupport.mode());
         var cells=StormFloor.material(next);
@@ -149,6 +173,15 @@ final class StormNativeAction {
     }
 
     private StormSupport extended() {
+        if (placedState.is(Blocks.CHEST) && placedState.getValue(ChestBlock.TYPE)!=ChestType.SINGLE) {
+            var mate=StormStorage.partner(at,placedState);
+            require(mate!=null && s.includes(mate),"双箱伴生格越界");
+            var mateOld=s.realState(mate);
+            var mateNew=mateOld.is(Blocks.CHEST)
+                    ? mateOld.setValue(ChestBlock.TYPE,placedState.getValue(ChestBlock.TYPE).getOpposite()) : null;
+            require(chestPairUpgrade(mateOld,mateNew),"双箱伴生格状态无效");
+            return extendAll(s,Map.of(at,placedState,mate,mateNew));
+        }
         return extendAll(s,Map.of(at,placedState));
     }
 
@@ -315,6 +348,7 @@ final class StormNativeAction {
         var chunksByPos=new LinkedHashMap<BlockPos,LevelChunk>();
         var createdBEs=new LinkedHashMap<BlockPos,BlockEntity>();
         var emptyTags=new LinkedHashMap<BlockPos,CompoundTag>();
+        var upgradedPartner=new LinkedHashMap<BlockPos,BlockState>();
         boolean accepted=false;
         try {
             body.captureBlockSnapshots=true;
@@ -335,20 +369,28 @@ final class StormNativeAction {
                 var c=body.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
                 require(c!=null,"伴生格未驻留");
                 var live=c.getBlockState(pos);
-                require(snap.getState().is(Blocks.AIR) && StormFixtures.supported(live)
-                        && live.canSurvive(body,pos),"伴生格状态不受支持或无法存活");
                 var created=c.getBlockEntities().get(pos);
-                if (StormStorage.accepts(live)) {
-                    require(created instanceof BaseContainerBlockEntity b && StormStorage.matches(live,b)
-                            && (!(b instanceof RandomizableContainerBlockEntity r) || r.getLootTable()==null)
-                            && b.isEmpty(),"原格存储块未就绪");
-                    emptyTags.put(pos,created.saveWithFullMetadata(body.registryAccess()));
-                } else if (live.hasBlockEntity()) {
-                    require(created!=null && !created.isRemoved() && created.getLevel()==body
-                            && created.getBlockPos().equals(pos) && created.getBlockState()==live
-                            && (!(created instanceof Container box) || box.isEmpty()),"原格方块实体未就绪");
-                    emptyTags.put(pos,created.saveWithFullMetadata(body.registryAccess()));
-                } else require(created==null,"未知方块实体");
+                if (!pos.equals(at) && chestPairUpgrade(snap.getState(),live)) {
+                    require(StormFixtures.supported(live) && live.canSurvive(body,pos),"双箱伴生格状态不受支持");
+                    require(created instanceof ChestBlockEntity b && StormStorage.matches(live,b)
+                            && (!(b instanceof RandomizableContainerBlockEntity r) || r.getLootTable()==null),
+                            "双箱伴生存储块未就绪");
+                    upgradedPartner.put(pos,snap.getState());
+                } else {
+                    require(snap.getState().is(Blocks.AIR) && StormFixtures.supported(live)
+                            && live.canSurvive(body,pos),"伴生格状态不受支持或无法存活");
+                    if (StormStorage.accepts(live)) {
+                        require(created instanceof BaseContainerBlockEntity b && StormStorage.matches(live,b)
+                                && (!(b instanceof RandomizableContainerBlockEntity r) || r.getLootTable()==null)
+                                && b.isEmpty(),"原格存储块未就绪");
+                        emptyTags.put(pos,created.saveWithFullMetadata(body.registryAccess()));
+                    } else if (live.hasBlockEntity()) {
+                        require(created!=null && !created.isRemoved() && created.getLevel()==body
+                                && created.getBlockPos().equals(pos) && created.getBlockState()==live
+                                && (!(created instanceof Container box) || box.isEmpty()),"原格方块实体未就绪");
+                        emptyTags.put(pos,created.saveWithFullMetadata(body.registryAccess()));
+                    } else require(created==null,"未知方块实体");
+                }
                 liveStates.put(pos,live);
                 chunksByPos.put(pos,c);
                 createdBEs.put(pos,created);
@@ -359,7 +401,7 @@ final class StormNativeAction {
             for (var pos:byPos.keySet()) if (!pos.equals(at)) {
                 var pt=mid(multiSup,pos);
                 require(authorizedAt(pos,chunksByPos.get(pos),pt)
-                        && availableAt(pos,liveStates.get(pos),boxes.get(pos))
+                        && (upgradedPartner.containsKey(pos) || availableAt(pos,liveStates.get(pos),boxes.get(pos)))
                         && allowsAt(VolumeActionEvent.Operation.PLACE,pos,pt),
                         "伴生格权限、碰撞或空间校验未通过");
             }
@@ -372,11 +414,16 @@ final class StormNativeAction {
             for (var pos:byPos.keySet()) {
                 var be=createdBEs.get(pos);
                 var c=chunksByPos.get(pos);
-                require(availableAt(pos,liveStates.get(pos),boxes.get(pos))
-                        && be==c.getBlockEntities().get(pos)
-                        && (be==null || !be.isRemoved()
-                        && emptyTags.get(pos).equals(be.saveWithFullMetadata(body.registryAccess()))),
-                        "回调改变了目标内容物或空间");
+                if (upgradedPartner.containsKey(pos)) {
+                    require(be==c.getBlockEntities().get(pos) && be!=null && !be.isRemoved(),
+                            "回调改变了双箱伴生实体");
+                } else {
+                    require(availableAt(pos,liveStates.get(pos),boxes.get(pos))
+                            && be==c.getBlockEntities().get(pos)
+                            && (be==null || !be.isRemoved()
+                            && emptyTags.get(pos).equals(be.saveWithFullMetadata(body.registryAccess()))),
+                            "回调改变了目标内容物或空间");
+                }
             }
             accepted=true;
         } finally {
@@ -391,8 +438,14 @@ final class StormNativeAction {
                         if (c==null) continue;
                         var live=liveStates.get(pos);
                         var be=createdBEs.get(pos);
-                        var empty=emptyTags.get(pos);
                         if (live!=null && c.getBlockState(pos)!=live) continue;
+                        if (upgradedPartner.containsKey(pos)) {
+                            if (be!=null && c.getBlockEntities().get(pos)!=be) continue;
+                            body.setBlock(pos,upgradedPartner.get(pos),
+                                    Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
+                            continue;
+                        }
+                        var empty=emptyTags.get(pos);
                         if (be!=null && (c.getBlockEntities().get(pos)!=be || empty==null
                                 || !empty.equals(be.saveWithFullMetadata(body.registryAccess())))) continue;
                         body.setBlock(pos,Blocks.AIR.defaultBlockState(),
@@ -484,6 +537,20 @@ final class StormNativeAction {
         return hit!=null && hit.pos().equals(at);
     }
 
+    private boolean visiblePair(Player viewer,ChestBlockEntity first,BlockPos mate,
+                                LevelChunk mateChunk,ChestBlockEntity second) {
+        if (!visible(viewer,first)) return false;
+        var current=StormSupport.at(p);
+        if (current==null || !current.includes(mate)) return false;
+        var matePoint=mid(current,mate);
+        return authorizedAt(mate,mateChunk,matePoint)
+                && allowsAt(VolumeActionEvent.Operation.KEEP_OPEN,mate,matePoint)
+                && authorizedAt(mate,mateChunk,matePoint)
+                && bound(body,mateChunk,mate,second)
+                && second.canOpen(p)
+                && StormSupport.at(p)==current;
+    }
+
     private boolean stillValidStorage(Player viewer,BaseContainerBlockEntity box) {
         boolean allowed=visible(viewer,box);
         if (!allowed) LogUtils.getLogger().debug("STORM_NATIVE_CLOSE t={} box={} frame={}",
@@ -550,6 +617,37 @@ final class StormNativeAction {
         require(bound(box) && box.canOpen(p) && allows(VolumeActionEvent.Operation.USE,center)
                 && allows(VolumeActionEvent.Operation.OPEN,center)
                 && valid(false) && visible(p,box),"不能打开原格容器");
+        if (box instanceof ChestBlockEntity first && state.is(Blocks.CHEST)
+                && state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE) {
+            var mate=StormStorage.partner(at,state);
+            require(mate!=null && s.includes(mate),"双箱伴生格越界");
+            var mateChunk=body.getChunkSource().getChunkNow(mate.getX()>>4,mate.getZ()>>4);
+            require(mateChunk!=null,"双箱伴生格未驻留");
+            var mateRaw=mateChunk.getBlockEntities().get(mate);
+            require(mateRaw instanceof ChestBlockEntity,"双箱伴生存储实体无效");
+            var second=(ChestBlockEntity)mateRaw;
+            require(second!=first && bound(body,mateChunk,mate,second) && second.canOpen(p),"双箱伴生存储实体无效");
+            var mateCenter=mid(s,mate);
+            require(allowsAt(VolumeActionEvent.Operation.USE,mate,mateCenter)
+                    && allowsAt(VolumeActionEvent.Operation.OPEN,mate,mateCenter)
+                    && visiblePair(p,first,mate,mateChunk,second),"无权打开双箱伴生格");
+            var combined=ChestBlock.getContainer((ChestBlock)Blocks.CHEST,state,body,at,false);
+            require(combined instanceof CompoundContainer,"双箱容器合并失败");
+            var pair=(CompoundContainer)combined;
+            require(pair.contains(first) && pair.contains(second),"双箱容器合并失败");
+            var title=first.hasCustomName()?first.getDisplayName()
+                    :second.hasCustomName()?second.getDisplayName():Component.translatable("container.chestDouble");
+            var result=p.openMenu(new SimpleMenuProvider((id,inventory,user)->
+                    !valid(false) || !visiblePair(user,first,mate,mateChunk,second) ? null
+                    : new ChestMenu(MenuType.GENERIC_9x6,id,inventory,pair,6) {
+                        @Override public boolean stillValid(Player viewer) {
+                            return visiblePair(viewer,first,mate,mateChunk,second);
+                        }
+                    },title));
+            LogUtils.getLogger().info("STORM_NATIVE_OPEN t={} pos={} menu={} double=true",
+                    s.tick(),at.toShortString(),result);
+            return true;
+        }
         var result=p.openMenu(new SimpleMenuProvider((id,inventory,user)->
                 !valid(false) || !visible(user,box) ? null : storageMenu(id,inventory,box),
                 box.getDisplayName()));

@@ -73,6 +73,7 @@
 9. **B7（`de119bd`）**：将 `StormWorkset.CAP` 从 `4` 扩展至 `16`（保持单刻至多 1 新快照、`TTL=40` 空闲释放与 `COOLDOWN_CAP=256` 不变），补齐 `multiPlayerScatteredWindowsAndColdZoneGate`（验证 0 人基线、冷区未加载不强制载入也不按空气放行、5 处远隔窗口同时驻留、以及空闲 `TTL` 释放零区块引用残留）。
 10. **B8（`5f2512c`）**：对齐原版潜行/交互分流语义——`StormNativePress` 新增 `USE=-2` 与 `resolveHand(...)`，`StormNativeAction` 新增 `shouldTryUse(...)` 并让 `open()` 返回消费标志。非潜行手持工具或方块右键已附着容器/门/拉杆/模组台时优先打开或切换（未消费如普通石头则回落到 `place()`）；潜行右键已附着方块优先放置（如漏斗贴箱）；右键原始本体格（`state < 256`）时不劫持吃食物、拉弓等非方块物品。
 11. **审计重构（`c95f9a1`）**：将 `StormNativeMenu` 改为 `getChunkNow(...)` 非加载校验并抽出 `activeSession(sp)`；`destroy()` / `open()` 补齐邻格失效；`visibleBlock` 调整为先验 `authorized(point)` 再读 `chunk`；客户端 `StormNativeInput` 复用 `StormNativeAction.breakable(Level, ...)`；消除 `StormFloor.material` 二次 `cornerMask` 分配、`StormFixtureView.bake` 重复 `cellSkins` 及 6 段容器菜单日志样板。
+12. **B9（配对双箱完整支持）**：经用户确认以方案 A 替代原 `paired=deny` 契约——`StormFixtures` 与 `StormStorage` 放开完整配对的 `LEFT`↔`RIGHT`（同朝向、同运动组、无含水、双方顶盖均无阻挡），仍严格拒绝孤立半箱与错配；`StormNativeAction` 支持原位 `SINGLE -> LEFT/RIGHT` 伴生升级与失败回滚，并以 `CompoundContainer` 打开 `GENERIC_9x6` 54 格共享菜单（每刻重验双侧 `bound` 与权限）；`StormFixtureView` 接入 `DOUBLE_CHEST_LEFT/RIGHT` 与对应图集，两半各自绑定自身 8 角点变形权重。
 
 ### RTX 4070 1∶1 客户端实机验收（`-PnoMouseGrab=true`）
 
@@ -93,6 +94,6 @@
 
 ### 已知边界
 
-- 双箱（沿用 `StormPatchTests` `paired=deny` 契约）、床/重生锚、流体/含水态、重力落沙（含铁砧）、陷阱箱与活塞运动块仍按黑名单保守拒绝。
+- 床/重生锚、流体/含水态、重力落沙（含铁砧）、陷阱箱与活塞运动块仍按黑名单保守拒绝；孤立半箱或错配双箱亦严格拒绝。
 - 动态方块实体客户端代理目前仅实例化无 NBT 的默认状态渲染替身，未同步容器开盖动画或任意模组自定义渲染 NBT。
 - 独立专用服双客户端真人联机验收（M6.5b 第 2、4 条联机实测）仍待单独完成。

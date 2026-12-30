@@ -285,9 +285,10 @@ public final class StormNativeTests {
             var adj=Stream.of(head.east(),head.west(),head.north(),head.south())
                     .filter(world::isEmptyBlock).findFirst().orElseThrow();
             edits.add(adj);
-            world.setBlock(adj,Blocks.CHEST.defaultBlockState(),18);
-            h.assertTrue(!StormNativeAction.matchesTarget(chestA,chestB,srcB,world,chunk,head,chest,false),
-                    "Adjacent chest accepted");
+            var unpaired=Blocks.CHEST.defaultBlockState()
+                    .setValue(ChestBlock.TYPE,net.minecraft.world.level.block.state.properties.ChestType.LEFT);
+            world.setBlock(adj,unpaired,18);
+            h.assertTrue(!StormStorage.isolated(world,adj,unpaired),"Unpaired double-chest half accepted");
             world.setBlock(adj,Blocks.AIR.defaultBlockState(),18);
 
             // Negative control: stale/replaced BlockEntity instance
@@ -1410,6 +1411,105 @@ public final class StormNativeTests {
         } finally {
             world.setBlock(arena.above(),Blocks.AIR.defaultBlockState(),18);
             world.setBlock(arena,Blocks.AIR.defaultBlockState(),18);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=200)
+    public static void pairedDoubleChestLifecycleAndSafety(GameTestHelper h) {
+        var world=h.getLevel();
+        var rig=StormAssets.load().join();
+        var edits=new StormEdits(rig.design().volume());
+        var volume=edits.volume();
+        var siteA=new BlockPos(-949,-334,240);
+        var siteB=siteA.east(4);
+        var boundsA=StormSupport.area(siteA);
+        var boundsB=StormSupport.area(siteB);
+        var baseA=edits.window(StormPatch.halo(boundsA));
+        var baseB=edits.window(StormPatch.halo(boundsB));
+        var cellsA=StormFixtures.read(baseA,new long[0],siteA);
+        var cellsB=StormFixtures.read(baseB,new long[0],siteB);
+        var id=UUID.randomUUID();
+        var origin=new BlockPos(1000,480,160);
+        var frame=rig.frame(StormScore.sample(2470,StormScore.idle()));
+        var supA=new StormSupport(id,2470,2400,origin,frame,cellsA,0,StormPacket.Mode.LIVE);
+        var supB=new StormSupport(id,2470,2400,origin,frame,cellsB,0,StormPacket.Mode.LIVE);
+
+        BlockPos anchor=null;
+        for (int z=237;z<=244 && anchor==null;z++)
+            for (int x=-950;x<=-944 && anchor==null;x++)
+                for (int y=-332;y>=-336;y--)
+                    if (volume.stateAt(x,y,z)>0 && volume.groupAt(x,y,z)==2
+                            && volume.stateAt(x,y+1,z)==0 && volume.stateAt(x+1,y+1,z)==0
+                            && boundsA.contains(x,y+1,z) && boundsB.contains(x,y+1,z)
+                            && boundsA.contains(x+1,y+1,z) && boundsB.contains(x+1,y+1,z)) {
+                        anchor=new BlockPos(x,y+1,z);
+                        break;
+                    }
+        h.assertTrue(anchor!=null,"No shared double-chest anchor on 2nd arm");
+        var north=Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING,Direction.NORTH);
+        // For FACING=NORTH, LEFT connects clockwise (EAST) and RIGHT connects counter-clockwise (WEST).
+        var rightHalf=north.setValue(ChestBlock.TYPE,net.minecraft.world.level.block.state.properties.ChestType.RIGHT);
+        var leftHalf=north.setValue(ChestBlock.TYPE,net.minecraft.world.level.block.state.properties.ChestType.LEFT);
+
+        // 1. Positive: paired LEFT+RIGHT across LIVE slices, plus in-place SINGLE -> double upgrade.
+        var pair=java.util.Map.of(anchor,leftHalf,anchor.east(),rightHalf);
+        var pairA=StormNativeAction.extendAll(supA,pair);
+        var pairB=StormNativeAction.extendAll(supB,pair);
+        var mat=StormFloor.material(pairA);
+        h.assertTrue(mat!=null && StormJoin.paired(pairA,pairB)
+                && new StormChart(pairA,mat).positive(mat,new StormChart(pairA,mat)),
+                "Paired double chest failed LIVE pairing or positivity");
+        var singleA=StormNativeAction.extendAll(supA,java.util.Map.of(anchor,north));
+        var upgradedA=StormNativeAction.extendAll(singleA,pair);
+        h.assertTrue(upgradedA.realState(anchor)==leftHalf && upgradedA.realState(anchor.east())==rightHalf,
+                "In-place SINGLE -> double chest upgrade failed");
+
+        // 2. Negative controls: orphaned half, mismatched facing, LEFT+LEFT.
+        var southRight=Blocks.CHEST.defaultBlockState()
+                .setValue(ChestBlock.FACING,Direction.SOUTH)
+                .setValue(ChestBlock.TYPE,net.minecraft.world.level.block.state.properties.ChestType.RIGHT);
+        for (var bad:java.util.List.of(
+                java.util.Map.of(anchor,leftHalf),
+                java.util.Map.of(anchor,leftHalf,anchor.east(),southRight),
+                java.util.Map.of(anchor,leftHalf,anchor.east(),leftHalf))) {
+            boolean denied=false;
+            try { StormNativeAction.extendAll(supA,bad); }
+            catch (IllegalArgumentException | IllegalStateException e) { denied=true; }
+            h.assertTrue(denied,"Unsafe double-chest configuration accepted: "+bad);
+        }
+
+        // 3. Real GameTestServer 54-slot CompoundContainer + dual-lid block + orphan deny.
+        var c1=SITE_A.above(4);
+        var c2=c1.east();
+        try {
+            h.assertTrue(world.isEmptyBlock(c1) && world.isEmptyBlock(c2)
+                    && world.isEmptyBlock(c1.above()) && world.isEmptyBlock(c2.above()),"Double-chest arena occupied");
+            world.setBlock(c1,north,18);
+            var be1=(net.minecraft.world.level.block.entity.ChestBlockEntity)world.getBlockEntity(c1);
+            be1.setItem(0,new ItemStack(Items.COBBLESTONE,5));
+            world.setBlock(c1,leftHalf,18);
+            world.setBlock(c2,rightHalf,18);
+            h.assertTrue(StormStorage.isolated(world,c1,leftHalf) && StormStorage.isolated(world,c2,rightHalf),
+                    "Valid paired double chest rejected by isolated()");
+            var combined=ChestBlock.getContainer((ChestBlock)Blocks.CHEST,leftHalf,world,c1,false);
+            h.assertTrue(combined instanceof net.minecraft.world.CompoundContainer
+                    && combined.getContainerSize()==54 && combined.countItem(Items.COBBLESTONE)==5,
+                    "Double chest did not yield 54-slot CompoundContainer with preserved items");
+            world.setBlock(c2.above(),Blocks.STONE.defaultBlockState(),18);
+            h.assertTrue(!StormStorage.isolated(world,c1,leftHalf) && !StormStorage.isolated(world,c2,rightHalf),
+                    "Blocked partner lid still allowed double chest");
+            world.setBlock(c2.above(),Blocks.AIR.defaultBlockState(),18);
+            h.assertTrue(StormStorage.isolated(world,c1,leftHalf),"Unblocked double chest still rejected");
+            world.setBlock(c2,Blocks.AIR.defaultBlockState(),18);
+            h.assertTrue(!StormStorage.isolated(world,c1,leftHalf),"Orphaned half accepted after partner removed");
+        } finally {
+            for (var p:new BlockPos[]{c1,c2}) {
+                var be=world.getBlockEntity(p);
+                if (be instanceof Container c) c.clearContent();
+                world.setBlock(p.above(),Blocks.AIR.defaultBlockState(),18);
+                world.setBlock(p,Blocks.AIR.defaultBlockState(),18);
+            }
         }
         h.succeed();
     }

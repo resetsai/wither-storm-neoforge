@@ -26,8 +26,12 @@ final class StormStorage {
         return state.is(Blocks.BARREL) || state.is(Blocks.HOPPER)
                 || state.is(Blocks.DISPENSER) || state.is(Blocks.DROPPER)
                 || state.is(Blocks.FURNACE) || state.is(Blocks.BLAST_FURNACE) || state.is(Blocks.SMOKER)
-                || state.is(Blocks.CHEST)
-                    && state.getValue(ChestBlock.TYPE)==ChestType.SINGLE && state.getFluidState().isEmpty();
+                || state.is(Blocks.CHEST) && state.getFluidState().isEmpty();
+    }
+
+    static BlockPos partner(BlockPos pos,BlockState state) {
+        return state.is(Blocks.CHEST) && state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE
+                ? pos.relative(ChestBlock.getConnectedDirection(state)) : null;
     }
 
     static boolean matches(BlockState state,BlockEntity box) {
@@ -50,16 +54,21 @@ final class StormStorage {
         return matches(state,box) || redstoneEntity(state) && box!=null && box.getClass()==ComparatorBlockEntity.class;
     }
 
-    // No implicit joining, even if a neighbour currently points away. Vanilla
-    // chest obstruction includes cats as well as solid blocks above the lid.
+    // Paired double chests require both halves loaded, matching facing and opposite type.
+    // Vanilla chest obstruction includes cats as well as solid blocks above either lid.
     static boolean isolated(ServerLevel world,BlockPos pos,BlockState state) {
         if (!state.is(Blocks.CHEST)) return true;
         if (!accepts(state) || world.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null) return false;
-        for (var dir:Direction.Plane.HORIZONTAL) {
-            var next=pos.relative(dir);
-            var col=world.getChunkSource().getChunkNow(next.getX()>>4,next.getZ()>>4);
-            if (col==null || col.getBlockState(next).getBlock() instanceof ChestBlock) return false;
-        }
-        return !ChestBlock.isChestBlockedAt(world,pos);
+        var type=state.getValue(ChestBlock.TYPE);
+        if (type==ChestType.SINGLE) return !ChestBlock.isChestBlockedAt(world,pos);
+        var mate=pos.relative(ChestBlock.getConnectedDirection(state));
+        var col=world.getChunkSource().getChunkNow(mate.getX()>>4,mate.getZ()>>4);
+        if (col==null) return false;
+        var other=col.getBlockState(mate);
+        if (!other.is(Blocks.CHEST) || !other.getFluidState().isEmpty()
+                || other.getValue(ChestBlock.TYPE)!=type.getOpposite()
+                || other.getValue(ChestBlock.FACING)!=state.getValue(ChestBlock.FACING)
+                || !mate.relative(ChestBlock.getConnectedDirection(other)).equals(pos)) return false;
+        return !ChestBlock.isChestBlockedAt(world,pos) && !ChestBlock.isChestBlockedAt(world,mate);
     }
 }
