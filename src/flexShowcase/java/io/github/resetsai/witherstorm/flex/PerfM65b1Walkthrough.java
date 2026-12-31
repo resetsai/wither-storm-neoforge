@@ -154,15 +154,6 @@ public final class PerfM65b1Walkthrough {
     }
 
     private static double measureHoleDrop(ServerPlayer player) {
-        BlockPos hole = savedHoleCell;
-        BlockPos origin = hoverOrigin;
-        if (hole != null && origin != null) {
-            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
-            if (s != null) {
-                double relY = player.getY() - projectCellTop(s, origin, savedHoleGroup, hole).y;
-                return preHoleRelY - relY;
-            }
-        }
         return preHoleY - player.getY();
     }
 
@@ -356,20 +347,28 @@ public final class PerfM65b1Walkthrough {
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
         BlockPos target = savedHoleCell != null ? savedHoleCell : ARM_ANCHOR;
         if (p == null || body == null || savedFloorState == null) return 0;
+        StormSupport before = StormSupport.at(src.getLevel(), p.position());
+        BlockPos origin = stageOrigin(src);
+        hoverOrigin = origin;
         body.setBlock(target, savedFloorState, 3);
         StormSupport.invalidate(body, target);
-        StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        if (s != null) {
-            BlockPos origin = stageOrigin(src);
-            hoverOrigin = origin;
-            Vec3 top = projectCellTop(s, origin, savedHoleGroup, target).add(0, 0.70, 0);
-            p.getAbilities().flying = false;
-            p.onUpdateAbilities();
-            p.setDeltaMovement(Vec3.ZERO);
-            p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
+        Vec3 top;
+        if (before != null) {
+            top = projectCellPoint(before, origin, savedHoleGroup, target, 1.0).add(0, 0.70, 0);
+        } else {
+            var frame = requireWork(src).frame();
+            double x = target.getX() + 0.5;
+            double y = target.getY() + 1.0;
+            double z = target.getZ() + 0.5;
+            var v = frame.project(frame.rig().bind(savedHoleGroup, x, y, z), new Vector3d(x, y, z));
+            top = new Vec3(v.x + origin.getX(), v.y + origin.getY() + 0.70, v.z + origin.getZ());
         }
-        LogUtils.getLogger().info("M65B1_REFILL_SET t={} cell={} state={}",
-                src.getLevel().getGameTime(), target.toShortString(), savedFloorState);
+        p.getAbilities().flying = false;
+        p.onUpdateAbilities();
+        p.setDeltaMovement(Vec3.ZERO);
+        p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
+        LogUtils.getLogger().info("M65B1_REFILL_SET t={} cell={} state={} pos={}",
+                src.getLevel().getGameTime(), target.toShortString(), savedFloorState, top);
         return 1;
     }
 
