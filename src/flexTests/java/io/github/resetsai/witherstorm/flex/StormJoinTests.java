@@ -1432,4 +1432,200 @@ public final class StormJoinTests {
         }
         h.succeed();
     }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void armRootLadderHoleRefillAndJumpOff(GameTestHelper h) {
+        // 核验 1:1 触手根-躯干连贯区（whip_1 group 4 <-> torso group 0）的梯子攀爬、运动中脚下开孔与补回、以及跳离回主世界空气。
+        var world=h.getLevel();
+        var rig=StormAssets.load().join();
+        var volume=rig.design().volume();
+        var edits=new StormEdits(volume);
+        var site=new BlockPos(-115,-601,237);
+        var area=StormSupport.area(site);
+        // 1) 在真实 1:1 触手根窗内找一个水平紧贴实心格的空气格挂载梯子，并以 site 作为上方留空的实心承托格。
+        BlockPos ladderCell=null;
+        net.minecraft.core.Direction ladderFacing=null;
+        var horiz=new net.minecraft.core.Direction[]{
+                net.minecraft.core.Direction.NORTH,net.minecraft.core.Direction.SOUTH,
+                net.minecraft.core.Direction.EAST,net.minecraft.core.Direction.WEST};
+        for (int y=area.y0()+1;y<=area.y1()-2 && ladderCell==null;y++) {
+            for (int z=area.z0()+1;z<=area.z1()-1 && ladderCell==null;z++) {
+                for (int x=area.x0()+1;x<=area.x1()-1 && ladderCell==null;x++) {
+                    if (volume.stateAt(x,y,z)!=0) continue;
+                    for (var d:horiz) {
+                        int wx=x-d.getStepX(),wz=z-d.getStepZ();
+                        if (volume.stateAt(wx,y,wz)>0 && volume.groupAt(wx,y,wz)>=0) {
+                            ladderCell=new BlockPos(x,y,z);
+                            ladderFacing=d;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        var floorCell=site;
+        h.assertTrue(ladderCell!=null && ladderFacing!=null
+                        && volume.stateAt(floorCell.getX(),floorCell.getY(),floorCell.getZ())>0
+                        && volume.stateAt(floorCell.getX(),floorCell.getY()+1,floorCell.getZ())==0
+                        && volume.stateAt(floorCell.getX(),floorCell.getY()+2,floorCell.getZ())==0
+                        && volume.stateAt(floorCell.getX(),floorCell.getY()+3,floorCell.getZ())==0,
+                "1:1 触手根窗内缺少可供梯子挂载或站立开孔测试的真实体素格");
+        var ladderState=net.minecraft.world.level.block.Blocks.LADDER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LadderBlock.FACING,ladderFacing);
+        var encoded=new long[]{StormFixtures.encode(ladderCell,ladderState,area)};
+        var withLadder=StormFixtures.read(edits.window(StormPatch.halo(area)),encoded,site);
+        h.assertTrue(withLadder!=null && withLadder.parts.containsKey(ladderCell),
+                "1:1 触手根窗拒绝了合法挂载的梯子方块");
+        var id=UUID.randomUUID();
+        long t=world.getGameTime();
+        var origin=new BlockPos(1000,480,160);
+        var frame0=rig.frame(StormScore.sample(2468,StormScore.idle()));
+        var stage=new StormPacket(id,t,origin,1,StormPacket.Mode.LIVE,0,StormScore.idle(),StormScore.idle());
+        var ladderSample=new StormSupport(id,t,t,origin,frame0,withLadder,0,StormPacket.Mode.LIVE);
+        var plainSample=new StormSupport(id,t+1,t+1,origin,frame0,read(edits,site),0,StormPacket.Mode.LIVE);
+        var player=FakePlayerFactory.get(world,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"ArmRootClimber"));
+        // 计算梯子格中心与承托格顶面世界坐标。
+        var ladderCenter=ladderSample.corner(ladderCell,0).lerp(ladderSample.corner(ladderCell,7),.5);
+        var floorTop=plainSample.corner(floorCell,2).lerp(plainSample.corner(floorCell,7),.5);
+        var work=new StormWorkset(new StormSupport.Source(world,world,stage,frame0,null));
+        var src=new StormSupport.Source(world,world,stage,frame0,site);
+        src.accepted=ladderSample;
+        src.center=ladderSample.center();
+        src.touched=t;
+        work.nearby.put(site,src);
+        work.origin=origin;
+        work.pose=frame0;
+        work.joinable=true;
+        var prevActive=StormSupport.active;
+        var prevSource=StormSupport.source;
+        try {
+            StormSupport.active=work;
+            StormSupport.source=work.get(null);
+            // 正向：1:1 风暴挂载梯子必须同时通过 StormFloor.ladder 与 FlexBodies.ladder。
+            player.setPos(ladderCenter);
+            var hist=StormFloor.history(player,player.getBoundingBox());
+            h.assertTrue(hist!=null,"未能获取 1:1 触手根窗的 StormFloor 历史");
+            hist.accept(ladderSample);
+            h.assertTrue(StormFloor.ladder(player) && FlexBodies.ladder(player),
+                    "1:1 风暴梯子未被 StormFloor.ladder / FlexBodies.ladder 识别");
+            var climb=new SurfaceMotion(hist.grid).collide(player.getBoundingBox(),new Vec3(0,.2,0),.2,false);
+            h.assertTrue(climb.y>.05,"1:1 风暴梯子向上攀爬被阻挡: "+climb);
+            // 反向 1：离开梯子位置不再触发梯子判定。
+            player.setPos(ladderCenter.add(0,4,0));
+            h.assertTrue(!StormFloor.ladder(player) && !FlexBodies.ladder(player),
+                    "离开梯子位置后仍误报处于梯子上");
+            // 反向 2：移除梯子切片后同位置不再触发梯子判定。
+            src.accepted=plainSample;
+            hist.accept(plainSample);
+            player.setPos(ladderCenter);
+            h.assertTrue(!StormFloor.ladder(player) && !FlexBodies.ladder(player),
+                    "拆除梯子后的切片仍残留梯子攀爬判定");
+            // 2) 运动中脚下开孔与补回：实心承托 -> dig 开孔坠落 -> place 补回重新挡路。
+            var startBox=player.getDimensions(player.getPose()).makeBoundingBox(floorTop.add(0,.5,0));
+            var solidGrid=grid(plainSample);
+            var settle=new SurfaceMotion(solidGrid).collide(startBox,new Vec3(0,-1.0,0),1.0,false);
+            var floorBox=startBox.move(settle);
+            var solidSupport=new SurfaceMotion(solidGrid).support(floorBox,1e-5,1e-5);
+            var solidDown=new SurfaceMotion(solidGrid).collide(floorBox,new Vec3(0,-.5,0),.5,false);
+            h.assertTrue(solidSupport!=null && solidSupport.cell().equals(floorCell) && Math.abs(solidDown.y)<.05,
+                    "开孔前实心体素格未能承托并挡住下落: support="+solidSupport+" down="+solidDown);
+            int origState=volume.stateAt(floorCell.getX(),floorCell.getY(),floorCell.getZ());
+            int origGroup=volume.groupAt(floorCell.getX(),floorCell.getY(),floorCell.getZ());
+            var frame1=rig.frame(StormScore.sample(2469,StormScore.idle()));
+            var movingSolid=new StormSupport(id,t+2,t+2,origin,frame1,read(edits,site),0,StormPacket.Mode.LIVE);
+            var holeTop=movingSolid.corner(floorCell,2).lerp(movingSolid.corner(floorCell,7),.5);
+            h.assertTrue(edits.dig(floorCell.getX(),floorCell.getY(),floorCell.getZ()).changed(),
+                    "脚下开孔未能修改体素格");
+            var holeSample=new StormSupport(id,t+2,t+2,origin,frame1,read(edits,site),0,StormPacket.Mode.LIVE);
+            var holeStart=player.getDimensions(player.getPose()).makeBoundingBox(holeTop.add(0,.5,0));
+            var holeGrid=grid(holeSample);
+            var holeSupport=new SurfaceMotion(holeGrid).support(holeStart.move(settle),1e-5,1e-5);
+            var holeFall=new SurfaceMotion(holeGrid).collide(holeStart,new Vec3(0,-1.5,0),1.5,false);
+            h.assertTrue((holeSupport==null || !holeSupport.cell().equals(floorCell)) && holeFall.y<settle.y-.35,
+                    "脚下开孔后仍残留旧承托或未能下落: settle="+settle.y+" fall="+holeFall.y);
+            h.assertTrue(edits.place(floorCell.getX(),floorCell.getY(),floorCell.getZ(),origState,origGroup).changed(),
+                    "补回脚下体素格失败");
+            var frame2=rig.frame(StormScore.sample(2470,StormScore.idle()));
+            var refilledSample=new StormSupport(id,t+3,t+3,origin,frame2,read(edits,site),0,StormPacket.Mode.LIVE);
+            var refillTop=refilledSample.corner(floorCell,2).lerp(refilledSample.corner(floorCell,7),.5);
+            var refillStart=player.getDimensions(player.getPose()).makeBoundingBox(refillTop.add(0,.5,0));
+            var refillGrid=grid(refilledSample);
+            var refillSettle=new SurfaceMotion(refillGrid).collide(refillStart,new Vec3(0,-1.0,0),1.0,false);
+            var refillBox=refillStart.move(refillSettle);
+            var refillSupport=new SurfaceMotion(refillGrid).support(refillBox,1e-5,1e-5);
+            var refillDown=new SurfaceMotion(refillGrid).collide(refillBox,new Vec3(0,-.5,0),.5,false);
+            h.assertTrue(refillSupport!=null && refillSupport.cell().equals(floorCell) && Math.abs(refillDown.y)<.05,
+                    "补回体素格后未能重新承托挡路: support="+refillSupport+" down="+refillDown);
+            // 3) 跳离回主世界空气：越出风暴接触盒后不再承托也不再判定梯子。
+            player.setPos(refillTop.add(0,64,0));
+            h.assertTrue(!StormFloor.supported(player,0,0,.5) && !FlexBodies.ladder(player),
+                    "跳离至主世界空气后仍错误保留风暴承托或梯子状态");
+            LogUtils.getLogger().info("M65B1_ARMROOT_LADDER ladder={} floor={} climbY={} holeFallY={} refillY={}",
+                    ladderCell.toShortString(),floorCell.toShortString(),climb.y,holeFall.y,refillDown.y);
+        } finally {
+            StormSupport.active=prevActive;
+            StormSupport.source=prevSource;
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="joint",timeoutTicks=300)
+    public static void armRootLeaseHandoffAndHingeReject(GameTestHelper h) {
+        // 核验跨臂根观察票据（whip_1 group 4 -> torso group 0）在同列集合、距离阈值与原始 1200 刻时限内可顺延，
+        // 同时拒绝分裂侧颌铰链（10<->11、14<->15）、缺列扩张、超距与超时。
+        var rig=StormAssets.load().join();
+        var volume=rig.design().volume();
+        var edits=new StormEdits(volume);
+        var armAnchor=new BlockPos(-115,-601,237);
+        var torsoSite=new BlockPos(-114,-605,236);
+        var columns=StormLandingLease.columns(armAnchor);
+        h.assertTrue(volume.groupAt(armAnchor.getX(),armAnchor.getY(),armAnchor.getZ())==4
+                        && volume.groupAt(torsoSite.getX(),torsoSite.getY(),torsoSite.getZ())==0
+                        && volume.stateAt(armAnchor.getX(),armAnchor.getY()+1,armAnchor.getZ())==0
+                        && volume.stateAt(torsoSite.getX(),torsoSite.getY()+1,torsoSite.getZ())==0
+                        && columns.containsAll(StormLandingLease.columns(torsoSite)),
+                "1:1 触手根-躯干真实格对不满足跨组顺延前置条件");
+        var id=UUID.randomUUID();
+        var idle=StormScore.idle();
+        var origin=new BlockPos(1000,480,160);
+        var frame2468=rig.frame(StormScore.sample(2468,idle));
+        var frame2469=rig.frame(StormScore.sample(2469,idle));
+        var oldSupport=new StormSupport(id,2468,2400,origin,frame2468,read(edits,armAnchor),0,StormPacket.Mode.LIVE);
+        var nextSupport=new StormSupport(id,2468,2468,origin,frame2468,read(edits,torsoSite),0,StormPacket.Mode.LIVE);
+        h.assertTrue(StormJoin.paired(oldSupport,nextSupport),
+                "触手根连续跨组接缝 (4 -> 0) 未能通过 StormJoin.paired 核验");
+        var current=new StormPacket(id,2469,origin,1,StormPacket.Mode.LIVE,0,idle,idle);
+        // 将玩家放在更靠近 torsoSite（<=6 格内）且距 armAnchor 更远（to < from <= 24）的真实世界位置。
+        var torsoWorld=nextSupport.corner(torsoSite,0).lerp(nextSupport.corner(torsoSite,7),.5);
+        var playerPos=torsoWorld.add(0,1.0,0);
+        var proof=new StormFloor.Arrival(new StormFloor.Endpoint(oldSupport,nextSupport,AABB.ofSize(playerPos,.6,1.8,.6)),
+                nextSupport,playerPos);
+        var watch=new StormLandingLease.Watch(armAnchor,4,0);
+        var compatWatch=new StormLandingLease.Watch(armAnchor,0);
+        var moved=watch.next(current,frame2469,playerPos,4,columns,2334,proof);
+        var compatMoved=compatWatch.next(current,frame2469,playerPos,4,columns,2334,proof);
+        h.assertTrue(moved.anchor().equals(torsoSite) && moved.owner(4)==0
+                && compatMoved.anchor().equals(torsoSite) && compatMoved.owner(4)==0,
+                "跨触手根观察票据未能顺延至躯干目标格并记录新属主组 0");
+        h.assertTrue(moved.valid(2469,2469+1200,armAnchor,current,frame2469,playerPos,4),
+                "顺延后的躯干观察票据在有效期内未能通过 valid 校验");
+        // 强负向 1：分裂侧颌铰链（10<->11、14<->15）必须保持硬拒绝。
+        h.assertTrue(!io.github.resetsai.witherstorm.flex.motion.StormRig.joinedMask(1<<10,11)
+                && !io.github.resetsai.witherstorm.flex.motion.StormRig.joinedMask(1<<11,10)
+                && !io.github.resetsai.witherstorm.flex.motion.StormRig.joinedMask(1<<14,15)
+                && !io.github.resetsai.witherstorm.flex.motion.StormRig.joinedMask(1<<15,14),
+                "分裂侧颌铰链 (10<->11, 14<->15) 被错误放开");
+        // 强负向 2：缺列扩张、超距 (>6 / >24)、过时截断 (now >= end) 全部必须拒绝。
+        h.assertTrue(watch.next(current,frame2469,playerPos,4,java.util.Set.of(),2334,proof)==watch,
+                "缺列时仍放行了观察票据顺延");
+        h.assertTrue(watch.next(current,frame2469,playerPos.add(0,8,0),4,columns,2334,proof)==watch,
+                "距离新锚点超过 6 格时仍放行了观察票据顺延");
+        h.assertTrue(!moved.valid(2469+1200,2469+1200,armAnchor,current,frame2469,playerPos,4),
+                "超过原始 1200 刻时限后观察票据仍然有效");
+        h.assertTrue(!moved.valid(2469,2469+1200,armAnchor,current,frame2469,playerPos.add(0,30,0),4),
+                "距离顺延锚点超过 24 格后观察票据仍然有效");
+        LogUtils.getLogger().info("M65B1_ARMROOT_LEASE from={} to={} cols={} owner={}",
+                armAnchor.toShortString(),torsoSite.toShortString(),columns.size(),moved.owner(4));
+        h.succeed();
+    }
 }

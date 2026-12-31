@@ -64,7 +64,7 @@
      rm -rf run/gametest-flex
      ./gradlew -Pflex -PsableLab runGameTestServer --no-daemon --no-configuration-cache > gt.log 2>&1
      ```
-   - 必须看到 `All <N> required tests passed :)`（以第 4 节及 CI 实时基线为准，当前 `main` 基线 `372/372`）。
+   - 必须看到 `All <N> required tests passed :)`（以第 4 节及 CI 实时基线为准，当前 `main` 基线 `374/374`）。
 2. **发布包构建**：
    ```sh
    ./gradlew -Pflex verifySableRelease build --no-daemon --no-configuration-cache
@@ -120,7 +120,7 @@
 ## 4. 当前基线速览（`main` 合入 `hygiene` + `M6.5a` + `M6.5b part2`）
 
 - **版本基线**：Minecraft `1.21.1` / NeoForge `21.1.269` / Sable `2.0.7` / JDK `21`。
-- **GameTest / 离线 / 发布门禁**：基础 `12/12` + 柔性 `372/372` GameTest 全量通过；`tools/test_*.py` 全量通过（以 CI 摘要为准，含卫生与架构适应度单测）；`verifySableRelease` 通过；`LEAK_COUNT=0`。
+- **GameTest / 离线 / 发布门禁**：基础 `12/12` + 柔性 `374/374` GameTest 全量通过；`tools/test_*.py` 全量通过（以 CI 摘要为准，含卫生与架构适应度单测）；`verifySableRelease` 通过；`LEAK_COUNT=0`。
 - **云端 CI 基线**（`a9d0c64`、`e592946`）：`main` 推送与全部 PR 自动触发薄壳工作流 + 声明式配置 + 原地 Sticky PR 摘要回传。
 - **已完成并验证的核心能力（B1–B9 + 审计修复 + M6.5b 第 2 条闭环）**：
   - `f0417f1`（阶段 A）：`StormSupport.actorMap()` 防重生撞号，双人共开与跨已对齐切片维持容器菜单。
@@ -138,11 +138,12 @@
   - `ddc0982` + `baac4d1`（B9）：配对双箱完整支持（54 格共享菜单、`DOUBLE_CHEST_LEFT/RIGHT` 局部变形渲染、`canPlace()` 合并前校验与伴生升级），并通过 RTX 4070 双箱合并与双客户端 TCP 回环联机验收。
   - `0abd427` + `2e21922`（云机独立离线专用服验收）：经仓库主人批准在云机软件光栅（Mesa `llvmpipe`）下完成 `-Pflex runServer` 离线局域网双客户端联机、弯折共开取物与冷重开持久性闭环（**M6.5b 第 2 条已完成**；父项 `M6.5b` 因第 1/3/4 条仍待实机测量保持 `[ ]`）。
   - 合并前审计修复：根治 `StormNativeAction.place()` 双重事务回滚漏洞（内层 `finally` 立即填充 `byPos`，绝不对原有非 `AIR` 伴生单箱写 `AIR`）并补齐第 372 项强负例 GameTest；`open()` 对齐 `destroy()` 的 6 邻格快照失效；收口非加载区块读取并清理 `StormStorage` 死代码。
+  - M6.5b 第 1 条代码闭环：补齐 1∶1 本体梯子攀爬（`StormFloor.ladder` + `FlexBodies.ladder`）、跨臂根连续接缝观察票据顺延（`StormLandingLease.Watch` 携带属主组并经 `StormRig.joinedMask` 核验，保持原列集合、`24/6` 格距离、`1200` 刻时限与侧颌铰链硬拒绝），并新增 `armRootLadderHoleRefillAndJumpOff` 与 `armRootLeaseHandoffAndHingeReject` 两项零反射 GameTest（`374/374`）。
 - **相对 `ba06b9e` 基线的两处已批准契约边界（勿误判为回归）**：
   1. `StormPatchTests` 已由 `paired=deny` 正式演进为 `unpaired=deny`（允许严格配对双箱，仍拒绝孤立半箱与错配）。
   2. `StormJoinTests` 已按 `StormRig.joinedMask` 正式放开臂根/颈部/躯干连续接缝（如 `group 2 ↔ 0`），仅保留两条铰链侧颌缝（`10↔11`、`14↔15`）隔离。
 - **当前明确后续项**：
-  1. M6.5b 第 1、3、4 条的 1∶1 连续路线、原格居民 AI 与多人远隔/高速跨区实机测量（父项 `M6.5b` 保持 `[ ]`）。
+  1. M6.5b 第 1 条的 1∶1 无悬停连续走查云端重跑及跨列/多人共享/高延迟实机测量，以及第 3、4 条的原格居民 AI 与多人远隔/高速跨区实机测量（第 2 条已完成，第 1 条已完成生产梯子/跨臂根顺延与 374/374 GameTest；父项 `M6.5b` 保持 `[ ]`）。
   2. 动态方块实体客户端轻量化渲染 NBT / 开盖状态同步。
 
 ---

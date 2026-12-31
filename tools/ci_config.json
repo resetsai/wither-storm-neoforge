@@ -32,8 +32,9 @@
     "resolution": "1280x720x24",
     "post_check": [],
     "summary_patterns": [
-      "STORM_",
       "M65B1_",
+      "PASS M65B1_",
+      "STORM_",
       "FLEX_",
       "DIRECTOR",
       "SHOWCASE"
