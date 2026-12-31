@@ -4,7 +4,6 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
-import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.motion.StormSpatial;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import io.github.resetsai.witherstorm.flex.skin.StormPatch;
@@ -74,7 +73,7 @@ final class StormLandingLease {
         stage=current.id();
         body=original;
         visits.put(id,new Visit(p,site,hit.group(),columns,now+DURATION,
-                new Watch(site,hit.group(),current.mode()==StormPacket.Mode.LIVE?current.epoch():-1)));
+                new Watch(site,current.mode()==StormPacket.Mode.LIVE?current.epoch():-1)));
         refresh(now,true);
         return "已申请原格 "+site.toShortString()+" 的 "+columns.size()+" 列，最长 1200 刻，请保持飞行等待 ready";
     }
@@ -153,18 +152,14 @@ final class StormLandingLease {
 
     /** Only an observation ticket follows a verified seam. Keep the original
      * request, set of columns and absolute deadline for the entire session. */
-    record Watch(BlockPos anchor,int group,long epoch) {
-        Watch(BlockPos anchor,long epoch) { this(anchor,-1,epoch); }
-
-        int owner(int fallback) { return group>=0 ? group : fallback; }
-
-        boolean valid(long now,long end,BlockPos requested,StormPacket current,StormFrame frame,Vec3 position,int fallback) {
+    record Watch(BlockPos anchor,long epoch) {
+        boolean valid(long now,long end,BlockPos requested,StormPacket current,StormFrame frame,Vec3 position,int group) {
             return now<end && (anchor.equals(requested)
                     || current.mode()==StormPacket.Mode.LIVE && current.epoch()==epoch)
-                    && distanceSq(position,anchor,owner(fallback),current,frame)<=24*24;
+                    && distanceSq(position,anchor,group,current,frame)<=24*24;
         }
 
-        Watch next(StormPacket current,StormFrame frame,Vec3 position,int fallback,Set<ChunkPos> footprint,
+        Watch next(StormPacket current,StormFrame frame,Vec3 position,int group,Set<ChunkPos> footprint,
                    long requested,StormFloor.Arrival proof) {
             if (proof==null || epoch<0 || current.mode()!=StormPacket.Mode.LIVE || current.epoch()!=epoch
                     || current.divisor()!=1 || current.liveUpdates() || current.pressure()!=null
@@ -172,23 +167,20 @@ final class StormLandingLease {
             var old=proof.crossing().old();
             var next=proof.sent();
             var site=next.cells().site;
-            int currentGroup=owner(fallback);
             if (site==null || site.equals(anchor) || next.tick()+1!=current.serverTime()
                     || old.tick()<=requested || next.mode()!=StormPacket.Mode.LIVE || next.epoch()!=epoch
                     || !next.id().equals(current.id()) || !next.origin().equals(current.origin())
                     || next.frame().rig()!=frame.rig() || !proof.crossing().arrival().sameStream(next)
                     || !StormJoin.paired(old,proof.crossing().arrival())
-                    || old.group(anchor)!=currentGroup || old.state(anchor)<=0
-                    || next.group(anchor)!=currentGroup || next.state(anchor)<=0) return this;
-            int nextGroup=next.group(site);
-            if (nextGroup<0 || old.group(site)!=nextGroup || next.state(site)<=0 || next.state(site.above())!=0
-                    || nextGroup!=currentGroup && !StormRig.joinedMask(1<<currentGroup,nextGroup)
+                    || old.group(anchor)!=group || old.state(anchor)<=0 || old.group(site)!=group
+                    || next.group(anchor)!=group || next.state(anchor)<=0
+                    || next.group(site)!=group || next.state(site)<=0 || next.state(site.above())!=0
                     || !footprint.containsAll(columns(site))) return this;
             // The endpoint proves the handoff, never the range. Measure both
             // centres on the live frame, before the prior request expires.
-            double from=distanceSq(position,anchor,currentGroup,current,frame);
-            double to=distanceSq(position,site,nextGroup,current,frame);
-            return from<=24*24 && to<=6*6 && to<from ? new Watch(site,nextGroup,epoch) : this;
+            double from=distanceSq(position,anchor,group,current,frame);
+            double to=distanceSq(position,site,group,current,frame);
+            return from<=24*24 && to<=6*6 && to<from ? new Watch(site,epoch) : this;
         }
     }
 
@@ -206,8 +198,8 @@ final class StormLandingLease {
         LogUtils.getLogger().info("STORM_LEASE_MOVE t={} actor={} joint={} checked={} from={} to={} old={} new={} cols={} end={}",
                 current.serverTime(),v.who.getId(),handoff.crossing().arrival().tick(),handoff.sent().tick(),
                 v.watch.anchor.toShortString(),next.anchor.toShortString(),
-                Math.sqrt(distanceSq(v.who.position(),v.watch.anchor,v.watch.owner(v.group),current,frame)),
-                Math.sqrt(distanceSq(v.who.position(),next.anchor,next.owner(v.group),current,frame)),v.footprint.size(),v.end);
+                Math.sqrt(distanceSq(v.who.position(),v.watch.anchor,v.group,current,frame)),
+                Math.sqrt(distanceSq(v.who.position(),next.anchor,v.group,current,frame)),v.footprint.size(),v.end);
         return new Visit(v.who,v.site,v.group,v.footprint,v.end,next);
     }
 

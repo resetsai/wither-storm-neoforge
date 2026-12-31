@@ -297,13 +297,6 @@ public final class StormFloor {
         return h==null ? vanilla : FlexBodies.collide(e,vanilla,h.grid);
     }
 
-    static boolean ladder(Entity e) {
-        if (!physical(e)) return false;
-        var h=history(e,e.getBoundingBox());
-        return h!=null && h.grid!=null && h.grid.bounds.contains(e.position())
-                && new SurfaceMotion(h.grid).ladder(e.position());
-    }
-
     static boolean supported(Entity e,double x,double z,double distance) {
         if (!physical(e)) return false;
         var h=history(e,e.getBoundingBox().move(x,0,z).expandTowards(0,-distance,0));
