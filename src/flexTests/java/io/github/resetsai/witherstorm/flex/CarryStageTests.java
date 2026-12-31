@@ -249,7 +249,7 @@ public final class CarryStageTests {
                 h.assertTrue(supply.units().size()==1 && supply.carrying(player.getUUID())==null,
                         "Stage flight consumed by retired CarryNet grab");
                 // Drain-only compatibility: an already-held pre-ADR-012 parcel can still be placed by its owner.
-                h.assertTrue(supply.intercept(player,token,(a,b)->true),"Legacy drain fixture setup failed");
+                h.assertTrue(supply.intercept(player,token,hit->true),"Legacy drain fixture setup failed");
                 disconnected=true;
                 var restarted=new StageSupply(id);
                 var next=new CarryNet();
