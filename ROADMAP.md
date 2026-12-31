@@ -9,6 +9,7 @@
 | 轨道 | 当前状态 | 已知限制 |
 | --- | --- | --- |
 | M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/guides/storm-abilities.md)、[名单与委托](docs/guides/storm-management.md)、[持续巡视](docs/archive/reports/flex-patrol.md)、[中头出膛与取消](docs/archive/reports/flex-discharge.md)、[原格夹咬](docs/archive/reports/flex-bite.md)、[三眼受损与复明](docs/archive/reports/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
+| M6.4a 本体动作、光束与质感（V1a–V4） | [本体视觉与动作演进计划（V1a–V4）](docs/rendering/storm-motion-visual-plan.md) 已完成 `#53`/`#54`/`#55`/`#56`/`#58`/`#61` 合并并通过云端 `EXACT` 6 机位（5 主机位 + 1 灰烬近景机位）17 帧实拍与全量 GameTests（Run `53019892861` 采自字节等价 `18dce17`；Run `53021113551` 跑于等价合入前提交 `952fb62`，Run `53024535754` 跑于 PR #52 `7032178`） | 100% 遵守[决策 007](docs/decisions/0007-authored-model.md)与[决策 010](docs/decisions/0010-pack-lighting.md)，完全不触碰环流（R0–R4）与方解石平台；本地 RTX 4070 L3 四路光影帧率终审与 `exactVerify=true` 21/21 回读延后待 GPU 可用时补测 |
 | M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/archive/reports/flex-storm-scars.md)、[环流与仓储](docs/archive/reports/flex-stage-supply.md)、[创造模式拦截](docs/archive/reports/flex-stage-hand.md)、[环流视觉 v3](docs/archive/reports/ring-visual-v3-phase-d-report.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集；环流视觉 v3（#40）已完成 Phase A–D 并合入主线，实机玩法联调按文末 R0–R4 路线图分阶段推进 |
 | M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/rendering/flex-exact-renderer.md)（M6.5a RTX 4070 已闭合）、[运动牙面](docs/archive/reports/flex-storm-ride.md)、[第 2 臂](docs/archive/reports/flex-storm-nearby.md) | [主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行（M6.5a `#4` 默认画质保持 `STANDARD`，不对第三方光影包做专属适配） |
 | M5 兼容与发布 | [工程臂综合验收](docs/guides/flex.md#m2-综合验收)、[双客户端开箱](docs/archive/logs/flex-pair-results.txt)、[独立服重开](docs/archive/reports/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/archive/legacy/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
@@ -163,6 +164,27 @@ M3 的边界为[单格主动侧面附着](docs/archive/reports/flex-coat.md)和�
   - **范围**：在 `FlowPath` 接入 13 条活动触手穿环时的局部斥力/扰流偏移；在独立专用服 + 双客户端环境下完成 `flow3` 同步带宽、远近切换、高延迟击落防重放及 8,192 满载压测。
   - **涉及模块**：`FlowPath`、`FlowBroadcast`、`StormWork`、专用服压测脚本。
   - **验收门禁**：触手穿环无硬穿模；双客户端与专用服长时运行零丢块、零错包，服务端/客户端 P95 满足 M5.2 预算。
+
+## 本体动作、光束与材质质感演进路线图（V1a–V4，弹性阶段制）
+
+本节正式集成 M6.4a 本体视觉与动作优化路线，聚焦四大《故事模式》视觉支柱（体素触手重量感与鞭浪、牵引光束戏剧节奏、黑曜石暗黑层次与洋红眼色、以及可选的本体周边灰烬微粒）。完整视觉标杆、6 机位（5 主机位 + 1 灰烬近景机位）同机位回归剧本、Gemini 4 Neon 单写主控 + 并行只读子代理协作规范与动态调整触发器见[本体视觉与动作演进计划](docs/rendering/storm-motion-visual-plan.md)。全程遵守[决策 007](docs/decisions/0007-authored-model.md)（`models/storm-v1` 原稿 100% 锁定）、[决策 008](docs/decisions/0008-motion-and-reach.md)与[决策 010](docs/decisions/0010-pack-lighting.md)（**绝不接管天空、雾、天气或用户配置**），不推翻双站 `nlerp` 蒙皮公式与 GPU 3-Pass 剔除架构，**完全不触碰环流（R0–R4）与方解石平台**。各阶段按“前置探针 → 最小切口 → 双轨门禁 → 实拍复盘动态调整”单 PR 推进，合入前统一对接最新 `main`：
+
+- [x] **V1a · 中颌蒙皮台阶修复**（已合入 `#53` / `2055d90`；云端机位 4 `EXACT` 实拍验证无台阶）
+  - **范围**：在 `CentralJaw.java:45-57`（`y < LOW` 分支位于 L79+）加入 4 格三次 smoothstep 过渡，消除 `y=-152, z=-126` 处硬跳变；不动 `storm-v1-jaw.json`，与触手运动学零耦合。
+  - **验收门禁**：`StormHeadTests`、`tools/check_storm_heads.py`、`tools/check_storm_spatial.py` 全绿，机位 4 近颌 `EXACT` 实拍平滑无台阶。
+- [x] **V1b · 腹部 6 触手解冻与触手避让/平行传输校准**（已合入 `#54` / `9d646d1` + `#61` / `19234f6`；`check_storm_arms --strict --lanes` `folded=0 narrow=0 witnesses=0`，MHI `13.58%`，触发器 1B 不触发）
+  - **范围**：压低 `ArmRoam.java` 静态方位覆盖、提升 `StormScore.java` `G4–G9` 增益、缩短 `StormFrame.java:68` 根部过渡除数至 `.07`；`#61` 移除 `StormFrame.java:119` 残留 `previous.slerp(rotation, .50)` 恢复 `group >= 4` 未约束平行传输参考，并收紧 `ArmLanes.java:19` `case 5` 避让平面消除 `SWEEP/24@88` 5/6 号触手重叠（`ArmPath.java` 与 `StormBody.java` 零改动）。
+  - **验收门禁**：`tools/check_storm_arms.py --strict --lanes` 零撕裂/零自交、`StormHeadTests` 与离线门禁全绿，机位 2 & 3 活体 `EXACT` 实拍与 MHI 热力图确认自然摆动且无尖锐 V 型折痕。
+- [x] **V2 · 牵引光束与 `BITE` 生命周期对齐《故事模式》**（已合入 `#55` / `2774762`；云端机位 1/4/5 实拍验证 `Pull_Lock` 爆发与 `IDLE`/`BITE`/`HURT` 零穿帮，触发器 2A 不触发）
+  - **范围**：在客户端 `StormLightView.java:238-246` 实施门控，使待机/蓄力/`BITE`/`HURT` 不显示光锥、仅 `PULL`/`SWEEP` 锁束期全功率爆发；因 `StormDraft.java:224` 直接调用 `StormLightShape.sample(..., true)`，门控完全收口于客户端，不动服务端权威与网络协议。
+  - **验收门禁**：`StormAimTests` / `StormBarrierTests` 零回归，机位 1、4、5 实拍覆盖 `IDLE` / `PULL` 蓄力与锁束 / `BITE` 峰值（`t=65..74`）/ `HURT` 且咬合与受击期零光束穿帮。
+- [x] **V3 · 暗黑黑曜石材质光影与洋红眼色双路径统一**（已合入 `#56` / `9a37a9b` + `#61` / `19234f6`；云端昼夜三时段实拍验证暗紫边缘光可读且无青绿偏色，触发器 3A 不触发）
+  - **范围**：同步校准 `storm_body.fsh`（原生 `pass=0`，含 `#61` L41 近景图集主光统一）、`StormBodyCompat.java`（`pass=1` 768 项烘焙顶点色查表，无视角输入故仅 `pass=0` 含暗紫 `rim` 边缘光）、`StormExactRenderer.java` 与 `storm_unpack.glsl`，压低偏灰紫底色并将眼充能统一为纯正洋红/紫光。
+  - **验收门禁**：机位 1、4、5 云端 `EXACT` 实拍无死黑无青绿眼色且白牙紫缝清晰；`exactVerify=true` 21/21 回读与硬件帧率验收列为下方 L3 补测项。
+- [x] **V4 · 本体周边灰烬/暗紫微粒点缀（可选轻量 PR）**（已合入 `#58` / `c71db58` + `#61` / `19234f6`；云端全尺寸 `EXACT` 实拍验证灰烬微尘可见且 ADR 010 零侵入）
+  - **范围**：新增客户端粒子发射器 `StormAshView.java`（按 `max(288, 2800/divisor)` 适配全尺寸风暴），**100% 遵守[决策 010](docs/decisions/0010-pack-lighting.md)，零天空/零雾/零天气干预**。
+  - **验收门禁**：云端 `EXACT` 6 机位（5 主机位 + 1 灰烬近景机位）17 帧（Run `53019892861`，采自字节等价 `18dce17`）与全量 `Dedicated GameTests`（Run `53021113551` 跑于字节等价 `952fb62`；Run `53022423984` / `53024535754` 跑于 PR #52，Base 12/12 + Flex 388/388）已闭环通过。
+- [ ] **L3 硬件补测（延后）**：本地 RTX 4070 四路光影帧率终审（原生 / Sodium / Iris 关包 / Iris + MakeUp 9.6b）与 `exactVerify=true` 21/21 实机回读，待本地 GPU 恢复后按 M6.5a 同口径补测闭合。
 
 ## 交接规则
 

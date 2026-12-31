@@ -87,6 +87,7 @@
 | [`docs/flex-flow-study.md`](rendering/flex-flow-study.md) | 方块环视觉原型对照（仅作构图研究，非实材实现） |
 | [`docs/rendering/ring-visual-baseline-v3.md`](rendering/ring-visual-baseline-v3.md) | 方块环流视觉升华 v3 不可变美术基线（5 层阶梯环、8 态守恒与色彩语法） |
 | [`docs/rendering/ring-visual-v3-plan.md`](rendering/ring-visual-v3-plan.md) | 方块环流视觉 v3 分阶段执行规范、白名单与云端验收契约 |
+| [`docs/rendering/storm-motion-visual-plan.md`](rendering/storm-motion-visual-plan.md) | 本体动作、光束与材质质感弹性演进计划（V1a–V4）与 Gemini 4 Neon 多代理协作规范 |
 
 ## 5. 历史快照、早期对照与实验证据（Tier 4）
 

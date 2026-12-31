@@ -28,6 +28,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 | 生物使用方块 | [原稿维度里的村民](docs/archive/reports/flex-mobile-authority.md)能按原版 AI 认领工作站、收割、补种并保存库存 | 主世界访客即使踩稳，仍可能只读到空气。通用寻路、耕作和跨表面交易尚未打通 |
 | 截住飞行方块 | [服务端试验](docs/archive/reports/flex-stage-hand.md)验证创造玩家空手拦截、带走、放回。整模试过天然材料，工程臂另验箱内物品和损伤值保留 | 真实双端瞄准、多人争抢和整模自动修补还需联调 |
 | 环绕方块环（v3） | [环流视觉 v3](docs/archive/reports/ring-visual-v3-phase-d-report.md)已实现 5 层阶梯开普勒实体方块环、三段式地形同化、战局专属品红、[敲落取代抓取](docs/decisions/0012-ring-knockdown-replaces-grab.md)与 `8192` 单元满载守恒，并在 1∶1 `EXACT` 与 1∶32 活体风暴上通过 377/377 GameTest 与四光影实拍 | RTX 4070 MakeUp 9.6b 黄昏实机光影终审与全身战损自愈贯通待合入后继续 |
+| 本体动作与质感（M6.4a） | [本体视觉与动作演进计划（V1a–V4）](docs/rendering/storm-motion-visual-plan.md)已完成中颌平滑、腹部触手解冻与 5/6 避让校准、牵引光束生命周期、暗黑黑曜石与洋红眼双路径统一及客户端灰烬微尘（`#53`/`#54`/`#55`/`#56`/`#58`/`#61`），并通过云端 `EXACT` 6 机位 17 帧实拍与全量 GameTests | 本地 RTX 4070 四路光影帧率终审与 `exactVerify=true` 21/21 实机回读待 GPU 可用后补测 |
 
 ## 快速试玩
 
