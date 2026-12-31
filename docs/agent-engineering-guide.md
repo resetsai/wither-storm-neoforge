@@ -1,6 +1,6 @@
 # 本机与云端 Agent 工程风格与三原则高质量开发指南
 
-本文档补充 [AGENTS.md](../AGENTS.md) 与 [CONTRIBUTING.md](../CONTRIBUTING.md)，沉淀本仓库在 Codex 与后续 Agent 协作中形成的**工程风格、代码规范、验证门禁与实战避坑清单**。无论在本机（Windows / PowerShell 5.1 / RTX 4070）还是云端（Linux / CI），接手前均应先读本文档与 [ROADMAP.md](../ROADMAP.md)。
+本文档补充 [AGENTS.md](../AGENTS.md) 与 [CONTRIBUTING.md](../CONTRIBUTING.md)，沉淀本仓库在 Codex 与后续 Agent 协作中形成的**工程风格、代码规范、验证门禁与实战避坑清单**。无论在本机（Windows / PowerShell 5.1 / RTX 4070）还是云端（Linux / CI），接手前均应先读 [文档权威索引](INDEX.md)、本文档与 [ROADMAP.md](../ROADMAP.md)。
 
 > 本文档不覆盖既有架构决策（`docs/decisions/`）。若与旧说明冲突，以最新决策记录和实际通过测试的代码为准。
 
@@ -64,7 +64,7 @@
      rm -rf run/gametest-flex
      ./gradlew -Pflex -PsableLab runGameTestServer --no-daemon --no-configuration-cache > gt.log 2>&1
      ```
-   - 必须看到 `All <N> required tests passed :)`（当前基线 `370/370`）。
+   - 必须看到 `All <N> required tests passed :)`（以第 4 节及 CI 实时基线为准，当前 `main` 基线 `372/372`）。
 2. **发布包构建**：
    ```sh
    ./gradlew -Pflex verifySableRelease build --no-daemon --no-configuration-cache
@@ -96,7 +96,7 @@
 
 ### 3.3 Git 纪律与环境隔离
 - 并行会话各自使用独立 `git worktree`，**严禁触碰其他活跃会话的工作目录**。
-- 提交前检查 `git status -s` 只包含本次预期文件；未获用户明确指令不得合并 `main`、强制推送或推送未确认分支。
+- 提交前检查 `git status -s` 只包含本次预期文件；**严禁未经用户明确逐次批准自动合并 PR**（所有 PR 全绿后必须保持 Open 待人工审阅）、强制推送或直接推送 `main`。
 - 本机无全局 Git 身份时，沿用前序提交作者信息提交（`git -c user.name=... -c user.email=... commit`）。
 - 禁止修改 `models/`（除非专门进行建筑交付更新并重跑完整接面审计）。
 
@@ -110,6 +110,10 @@
 - **失败诊断与评论保护**：失败时 `tools/ci_run.py` 自动全量扫描日志中段 Java 异常堆栈（`Exception`/`Error:`/`Caused by:`/`at io.github.resetsai.`、`LogTestReporter`）与 `compileJava` 报错块输出至 `--- FAILURE DIAGNOSTICS ---`，并强制 60,000 字符上限截断（避免触及 GitHub PR 评论 65,536 字符 HTTP 422 限制）。
 - **仓库结构变更记录**：自 `a9d0c64` + `e592946` 起新增 `tools/ci_config.json`、`tools/ci_run.py`、`tools/test_ci_run.py`，`.github/workflows/build.yml` 收敛为薄壳入口（不再承载具体 Python 参数列表）。
 - **诚实边界**：云端 `Xvfb` + Mesa `llvmpipe` 结果仅作功能、交互与日志契约验收，必须单列设备边界，绝不冒充 RTX 4070 硬件渲染帧率或光影实机验收。
+
+### 3.5 仓库规范卫生与常驻视觉基线（SSOT 机械门禁）
+- **文档权威与机械巡检**：[`docs/INDEX.md`](INDEX.md) 为全库唯一文档权威索引。每次提交前及云端 `ci_run.py offline` 自动运行 `python3 -B tools/check_repo_hygiene.py`，机械拦截必需治理文件缺失、失效相对链接、死分支名（如 `feat/flexible-volume`）、幽灵工作流路径引用、ADR 编号断层或未登记，以及工程指南内相互矛盾的基线数字；仓库内定稿文档为最高优先级，不得对外部网盘草稿形成强制规范依赖。
+- **M6.5a 全身原格渲染常驻基线**：所有后续视觉、渲染与展示开发均以 **M6.5a 全身原格渲染・逐格表面（`-Dwitherstorm.detail=EXACT`）** 为权威几何与视觉标准（`OVERVIEW` / `STANDARD` / `FINE` 仅作过渡降级），离线不变量由 `python3 -B tools/check_storm_exact.py` 与 `python3 -B tools/check_storm_stream.py` 校验。
 
 ---
 

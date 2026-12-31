@@ -1,3 +1,5 @@
+> **历史归档快照（`ba06b9e`）**：本文件保留为 `ba06b9e` 时期历史交接记录（Tier 4 历史证据），`M6.5a` 全身原格与 `M6.5b` 第 2 条等后续里程碑已在 `main` 闭环。新会话请从 [`AGENTS.md`](../AGENTS.md)、[**文档权威索引**](INDEX.md)、[`docs/agent-engineering-guide.md`](agent-engineering-guide.md)、[`ROADMAP.md`](../ROADMAP.md) 与开放 GitHub Issues 获取当前主线任务。
+
 # 从 ba06b9e 接力
 
 **首先复验第二臂松键上升（H01，#7）。** 基线 `ba06b9e17b5780c673945f62cb4ce14939eb1cbd`。只引用该提交及以前的证据。任务表是未来计划。路径缩写见 [架构](architecture.md#基线实现与不变量)，取舍见 [决策](DECISIONS.md)。
