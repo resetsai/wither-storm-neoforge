@@ -101,7 +101,7 @@ M3 的边界为[单格主动侧面附着](docs/archive/reports/flex-coat.md)和�
   - [单头实轴](docs/archive/reports/flex-storm-aim.md)、[真实触点](docs/archive/reports/flex-storm-contact.md)和[物料收据](docs/archive/reports/flex-stage-supply.md)分别验收。排练不授予拆取权限。
   - [ ] **烈焰凋灵之首**　有明确目标就主动开火，优先挡路的掩体、远处威胁和刚逃脱牵引的目标。弹体尺寸适配巨口，按持颌净空出膛，扫掠取首碰。一发能掀掉普通房屋、在山体留下明显缺口。三颗头使用[相同的方弹和原版普通弹体口部](docs/archive/reports/flex-shot-face.md)，已核对开关光影、真实墙面遮挡和远景。已有[实机试射](docs/archive/reports/flex-discharge.md)和[木屋、圆石屋、石壁九发对照](docs/archive/reports/flex-shot-flight.md)。[限次活体试验](docs/archive/reports/flex-patrol.md#全尺寸单发验收)已跑通真实首碰、移靶失手、同路径遮挡与飞行中转交。还需验收持续作战、掩体选择与地形和活体同时受作用的安全边界。
   - [ ] **眼部牵引光束**　三头长期独立搜寻、停驻和收光，允许三束齐开。按材质、连接和支撑掀起连片地形，升空后逐渐崩解。外圈可挣脱，中心强于创造飞行，保持原版使用物品和搭建。眼缘缺损局部减弱，眼芯贯穿或损失过大才熄灭，补好后复明。
-    - [单层拆取](docs/archive/reports/flex-lift.md)已在 1∶1 低空原稿上验收。对角接触不扩散，插入遮挡、接上木桶或配对玩家站上支撑时不再取下一格。17 格实收材料独立对账。接下来核对整片脱离、分散、拦截和重启后来源。
+    - [单层拆取](docs/archive/reports/flex-lift.md)已在 1∶1 低空原稿上验收。对角接触不扩散，插入遮挡、接上木桶或配对玩家站上支撑时不再取下一格。17 格实收材料独立对账。接下来按[M6.2→R2 深度调研与分阶段规划](docs/guides/m62-r2-beam-lift-and-ring-feed-plan.md)分 `M6.2-A`（整片脱离、弹性续拆、升空崩解与宠物保护）和 `M6.2-B`（三眼多束并发、跨束格位占用表与重启来源对账）推进。
     - [局部受力](docs/archive/reports/flex-draft.md)已复核飞行输入、实体遮挡、换绑和掉落方块。[三眼损伤](docs/archive/reports/flex-eye.md)已分别复核中眼轴向及侧眼斜向贯穿、修复、重登和独立停牵。接下来核对多束重叠和任意伤口。
   - [ ] **巨颌咬合**　按啮合位置、硬度与连接咬断建筑和飞行大块。受阻时摇头撕扯、重咬或松口。以真实齿面接触判定。保留口腔和内腔，咬中不转移活物。
     - [试柱夹咬](docs/archive/reports/flex-bite.md)用原稿 117 组位置和高度区分支撑、擦碰及落空。三头实咬各取一格原木，中头前排石柱第二口取一格。缺牙或中途换绑取消，离线重开不续咬。下阶段处理多格竞争、断面载荷和运动目标。
@@ -147,11 +147,11 @@ M3 的边界为[单格主动侧面附着](docs/archive/reports/flex-coat.md)和�
 - [ ] **R0 · RTX 4070 真机光影终审**（前置：无，可随时执行）
   - **范围**：在本地 RTX 4070 补录原生、Sodium、Iris 关包及 Iris + MakeUp 9.6b 开包下的 1∶1 `EXACT` 环体与 `StormShadow` 黄昏阴影实机对照（补齐云端 Mesa `llvmpipe` 软件光栅盲区）。
   - **验收门禁**：开包/关包无阴影断层、近雾融合（`fogEnd < 96.0f`）无穿帮、帧率相对 M6.5a 基线无回退；归档报告与同机位截图。
-- [ ] **R1 · 玩家敲落闭环与防复吸接线**（前置：无，原语已在 `main`，**下一项优先启动**）
+- [x] **R1 · 玩家敲落闭环与防复吸接线**（已通过 [PR #51](https://github.com/resetsai/wither-storm-neoforge/pull/51) `74233f3` 合入 `main`，两轮红队审计清零，Cloud CI [Run #52987220506](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52987220506) Base `12/12` + Flex `383/383` 全绿）
   - **范围**：接入玩家近战、弹射物与 TNT 爆炸命中事件至 `StageSupply.knockdown` / `knockdownExplosion`（经 `FlowReplica.hit` 与服务端复算校验）；在 `StormBeam` / 牵引吸附入口接入 `StageSupply.isEntityProtectedFromSuction`（校验 `witherstorm_knockdown_protect_until` NBT）；按[决策 012](docs/decisions/0012-ring-knockdown-replaces-grab.md)退役 `CarryNet` / `CarryOverlay` 旧徒手抓取通道（[决策 006](docs/decisions/0006-interception.md)保留为不可变历史记录，不修改原文件）。
   - **涉及模块**：`FlexEvents`、`FlexInput`、`StormWork`、`StormBeam`、`StageHand`、`CarryNet`、`CarryOverlay`、`CarryRack`、`StageSupply`。
   - **验收门禁**：1∶1 实机射箭/近战/TNT 击落环块，掉落物继承切向速度、60–100 刻内不被复吸、冷区块与事件拦截均保持总量 `delta=0`。
-- [ ] **R2 · 真实地形供料与环容动态驱动**（前置：**M6.2 眼部牵引光束整片拆取**）
+- [ ] **R2 · 真实地形供料与环容动态驱动**（前置：**M6.2 眼部牵引光束整片拆取**，**当前优先推进**，详参[M6.2→R2 深度调研与分阶段规划](docs/guides/m62-r2-beam-lift-and-ring-feed-plan.md)，拆为 `R2-A` 增量广播/8192 碎屑缓冲/动态环容驱动与 `R2-B` 零 seed 真实地形持续喂料验收）
   - **范围**：打通 `StormLift` 整片掀地与 `TendrilCut` 持续向 `StormWork` 持有的 `StageSupply`（经 `StageSupply.receive` / `recover`）供料；按风暴阶段与体量动态调用 `StageSupply.setRingCapacity`；实流触发满载 `PHASE_OVERCAP_SHRED` 退场与 `StormReserve` 原生/碎屑双桶入仓。
   - **涉及模块**：`StormLift`、`TendrilCut`、`StormWork`、`StageSupply`、`StormReserve`。
   - **验收门禁**：脱离 `/ringv3 seed`，纯靠授权牵引拆取自然形成 1∶1 环流并归档实流实拍；拆取 → 入环 → 超限入仓全链路对账零差错。
