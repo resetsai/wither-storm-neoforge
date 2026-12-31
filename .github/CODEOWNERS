@@ -1,12 +1,21 @@
 # 仓库代码与资产所有权声明（CODEOWNERS）
-# 任何涉及核心原稿、架构决策、CI 安全边界与发布门禁的 PR 均须仓库维护者人工审阅批准。
+# 任何涉及核心原稿、构建链、架构决策、CI 安全边界与发布门禁的 PR 均须仓库维护者人工审阅批准。
+# 生效前提：在 GitHub 仓库 Settings -> Rules / Branch protection 中勾选 "Require review from Code Owners"。
 
-*                           @resetsai
-/models/storm-v1/data/      @resetsai
-/docs/decisions/            @resetsai
-/docs/INDEX.md              @resetsai
-/.github/workflows/         @resetsai
-/tools/ci_config.json       @resetsai
-/tools/ci_run.py            @resetsai
-/tools/check_repo_hygiene.py @resetsai
-/tools/check_arch_fitness.py @resetsai
+*                              @resetsai
+/models/storm-v1/data/         @resetsai
+/docs/decisions/               @resetsai
+/docs/INDEX.md                 @resetsai
+/docs/industrial-standards.md  @resetsai
+/.github/workflows/            @resetsai
+/build.gradle                  @resetsai
+/settings.gradle               @resetsai
+/gradle.properties             @resetsai
+/gradle/                       @resetsai
+/gradlew                       @resetsai
+/tools/ci_config.json          @resetsai
+/tools/ci_*.py                 @resetsai
+/tools/check_*.py              @resetsai
+/tools/test_check_*.py         @resetsai
+/tools/verify_flex.py          @resetsai
+/tools/bind_storm.py           @resetsai

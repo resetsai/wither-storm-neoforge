@@ -20,7 +20,7 @@ Minecraft Java 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 的创造模式纯方块
 | 身体损伤、环流与工坊修补 | [战损](docs/flex-storm-scars.md)、[整模账本](docs/flex-stage-supply.md) | [拦截](docs/flex-stage-hand.md)、[组织修补](docs/flex-tissue-repair.md) |
 | 原稿、M6.5a 逐格渲染、光影与动作 | [原稿](models/storm-v1/README.md)、[全身原格](docs/flex-storm-exact.md)、[逐格渲染](docs/flex-exact-renderer.md) | [近场图集](docs/flex-exact-atlas.md)、[投影](docs/flex-storm-shadow.md)、[光影约定](docs/decisions/0010-pack-lighting.md) |
 | 管理、眼、口、臂、攻击 | [授权](docs/storm-management.md)、[能力](docs/storm-abilities.md) | [巡视](docs/flex-patrol.md)、[眼损](docs/flex-eye.md)、[咬合](docs/flex-bite.md)、[弹头](docs/flex-shot-face.md) |
-| 构建、云端 CI、实机与存档 | [贡献](CONTRIBUTING.md)、[CI 工作流](.github/workflows/build.yml)、[CI 配置](tools/ci_config.json)、[CI 执行器](tools/ci_run.py) | [文档卫生门禁](tools/check_repo_hygiene.py)、[柔性试验](docs/flex.md)、[备份](docs/flex-backup.md)、[专用服](docs/flex-server.md) |
+| 构建、云端 CI、风险分级与实机 | [贡献](CONTRIBUTING.md)、[工业化标准](docs/industrial-standards.md)、[CI 配置](tools/ci_config.json)、[CI 执行器](tools/ci_run.py) | [文档卫生门禁](tools/check_repo_hygiene.py)、[架构门禁](tools/check_arch_fitness.py)、[PR 风险分级](tools/check_pr_risk.py)、[柔性试验](docs/flex.md) |
 
 ## 绝对红线
 
@@ -33,11 +33,11 @@ Minecraft Java 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 的创造模式纯方块
 7. **MUST** 一份实材只有一个所有者，远景亦然。收据先持久化再确认，歧义就停账。普通掉落物不补身体。只修已登记、受损、可连根的组织，尊重普通玻璃逐面衬里、预留、设备与原生空气。
 8. **MUST** 区分同化外观与原 ID、状态和允许的 NBT。仅同化后区分精准取回和普通采集，后者不得另掉内容物。未验的任意容器不能放行。
 9. **MUST / NEVER（M6.5a 全身原格与光影红线）** 后续视觉与渲染开发一律以 **M6.5a 全身原格渲染・逐格表面（`-Dwitherstorm.detail=EXACT`）** 为权威标准（`OVERVIEW`/`STANDARD`/`FINE` 仅作过渡降级）。**NEVER** 改天空、雾、天气、用户配置或原版世界光照掩饰效果；光影包单验投影、受光、遮挡、重载和回退；云端软件光栅（`Xvfb + Mesa llvmpipe`）、缩比或夹具结果必须单列边界，绝不冒充 RTX 4070 实机帧率验收。
-10. **NEVER（Git、安全与 PR 审阅红线）** 强推、清理他人现场、提交私有存档、凭据、缓存、第三方 JAR 或整份私人日志；只在一次性测试世界用自动脚本；**严禁未经用户明确逐次批准自动合并 PR 或直接推送 `main`**，所有 PR 全绿后必须保持 Open 待人工审阅。
+10. **NEVER / MUST（Git、安全与无状态分级合并红线）** 严禁强推、直推 `main`、清理他人现场或提交私有存档/凭据/缓存/第三方 JAR；任何新 AI 会话接手后均须通过 `python3 -B tools/check_pr_risk.py --base origin/main` 机械判定 PR 风险等级，并严格按 [`docs/industrial-standards.md#5-无状态-ai-会话接手与风险分级合并契约session-agnostic-zhcr`](docs/industrial-standards.md#5-无状态-ai-会话接手与风险分级合并契约session-agnostic-zhcr) 执行（Tier A 须 L1 CI 全绿 + L2 独立对抗审查零 P0/P1；Tier B 须额外完成 `--audit-packet` 跨模型红队终审；未经当轮用户或仓库策略放行禁止擅自合并）。
 
 ## 提交前验收
 
-JDK 21，Python 3.12，仓库 Wrapper。默认构建为 0.3.0 双 Plot，柔性开发必须带 `-Pflex`。每次提交前按下列顺序验收。用户明确限制为只读或文档/治理轻检时服从当轮范围，必跑空白检查、文档卫生门禁与相关单测，并明确说明哪些重型项交由云端 CI 或未重跑。
+JDK 21，Python 3.10+（CI 使用 3.12），仓库 Wrapper。默认构建为 0.3.0 双 Plot，柔性开发必须带 `-Pflex`。每次提交前按下列顺序验收。用户明确限制为只读或文档/治理轻检时服从当轮范围，必跑空白检查、文档卫生门禁与相关单测，并明确说明哪些重型项交由云端 CI 或未重跑。
 
 ```bash
 set -eo pipefail
@@ -45,6 +45,7 @@ git diff --check
 git diff --cached --check
 python3 -B tools/ci_run.py validate
 python3 -B tools/check_repo_hygiene.py
+python3 -B tools/check_arch_fitness.py
 python3 -B tools/bind_storm.py
 python3 -B tools/check_flex_grid.py
 python3 -B tools/check_flexible_room.py
@@ -62,6 +63,6 @@ python3 -B tools/verify_flex.py --gametest "$log"
 git status --short
 ```
 
-- 全部退出 0，差异检查无输出，`ci_run.py validate` 输出 `CI_CONFIG_OK`，`check_repo_hygiene.py` 输出 `REPO_HYGIENE_OK`，绑定打印 `SVOL_BIND_OK` 且末尾为 `13 3`，单测 `OK`，构建 `BUILD SUCCESSFUL`，两个 GameTest 各自出现 `All N required tests passed`。核对用例未被筛掉，记录各自 N。专项、历史日志与全量分开。
+- 全部退出 0，差异检查无输出，`ci_run.py validate` 输出 `CI_CONFIG_OK`，`check_repo_hygiene.py` 输出 `REPO_HYGIENE_OK`，`check_arch_fitness.py` 输出 `ARCH_FITNESS_OK`，绑定打印 `SVOL_BIND_OK` 且末尾为 `13 3`，单测 `OK`，构建 `BUILD SUCCESSFUL`，两个 GameTest 各自出现 `All N required tests passed`。核对用例未被筛掉，记录各自 N。专项、历史日志与全量分开。
 - 再核对 [CI 执行器](tools/ci_run.py)、[声明式配置](tools/ci_config.json)与 [CI 工作流](.github/workflows/build.yml)的完整脚本参数，按改动跑对应场景及反例。检查已有记录只能证明旧记录可解析。涉及画面需留同机位实机对照，涉及状态需验拒绝、重开和守恒。
 - 交接写明任务号、提交、场次、未通过项、回退和下一步。可玩范围变更更新 README，达到整项验收才勾路线图。改变产品约束另写编号 ADR 并在 [文档权威索引](docs/INDEX.md) 登记。`[待新会话核实]` 不作通过依据。

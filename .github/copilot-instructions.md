@@ -7,3 +7,4 @@
 按[决策 011](../docs/decisions/0011-storm-protection.md)，任何攻击都不得锁定或伤害风暴自身和当前配对玩家。连带爆破、牵引、载具和换绑要分别复核。宠物也不能被主动锁定。不得阻止其他来源的正常伤害或采掘。
 
 PR 须从 `main` 切短命分支、关联路线图编号、遵循[贡献指南](../CONTRIBUTING.md)与[声明式 CI 配置](../tools/ci_config.json)，提交前通过 `tools/check_repo_hygiene.py` 与离线门禁，且 CI 全绿后保持 Open 等待维护者人工审阅合并（禁止自动合并）。区分 0.3.0 试验台、离线几何、云端软件光栅（`llvmpipe`）、服务器实验和 RTX 4070 真实玩家验收。
+- **无状态会话与风险分级合并**：任何新会话均须按 [`docs/industrial-standards.md`](../docs/industrial-standards.md) §5 运行 `python3 -B tools/check_pr_risk.py --base origin/main`（Tier A 须 L1 CI 全绿 + L2 独立对抗审查；Tier B 须额外完成 `--audit-packet` 跨模型红队终审）。

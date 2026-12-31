@@ -2,11 +2,11 @@
 
 校验范围：
 1. Tier 0/1/2 必需治理文件完整性；
-2. 治理文档与 ADR 中的相对 Markdown 链接零断链；
+2. 治理文档与 ADR 中的相对 Markdown 链接（含行内链接与引用式链接）零断链；
 3. 活跃治理文档禁止残留死分支名（如 feat/flexible-volume）；
 4. 活跃治理文档引用的 .github/workflows/*.yml|yaml 必须真实存在（零幽灵工作流）；
 5. docs/decisions/ 编号连续性（从 0001 起无断号、无重号、含一级标题）且全量登记于 docs/INDEX.md；
-6. docs/agent-engineering-guide.md 内部 GameTest 基线数字自洽（防旧数字残留）。
+6. docs/agent-engineering-guide.md 内部柔性 GameTest 基线数字自洽（防旧数字残留）。
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +36,7 @@ REQUIRED_GOVERNANCE_FILES = (
     "tools/ci_config.json",
     "tools/ci_run.py",
     "tools/check_arch_fitness.py",
+    "tools/check_pr_risk.py",
     "docs/industrial-standards.md",
     "CHANGELOG.md",
     ".github/CODEOWNERS",
@@ -61,23 +63,51 @@ LINK_CHECK_DOCS = ACTIVE_GOVERNANCE_DOCS + (
 
 DEAD_BRANCH_NAMES = ("feat/flexible-volume",)
 
-FENCED_BLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
+FENCE_OPEN_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
-MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+# Supports balanced single-level parentheses in URLs/paths, e.g. docs/foo_(bar).md
+MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^()\s]+(?:\([^()]*\)[^()\s]*)*)(?:\s+\"[^\"]*\")?\)")
+REF_LINK_DEF_RE = re.compile(r"^\s*\[[^\]]+\]:\s*<?([^>\s]+)>?", re.MULTILINE)
 WORKFLOW_PATH_RE = re.compile(r"\.github/workflows/[A-Za-z0-9._-]+\.ya?ml")
 ADR_NAME_RE = re.compile(r"^(\d{4})-[a-z0-9][a-z0-9-]*\.md$")
-GUIDE_GT_BASELINE_RE = re.compile(r"基线\s*`?(\d+)/\1`?")
+GUIDE_GT_RATIO_RE = re.compile(r"(?<!\d)(\d+)/\1(?!\d)")
+GUIDE_HISTORY_HINTS = ("旧基线", "历史", "升级前", "此前", "曾为")
 
 
 def _strip_code(text: str) -> str:
-    text = FENCED_BLOCK_RE.sub("", text)
-    return INLINE_CODE_RE.sub("", text)
+    """Strip fenced code blocks (backticks or tildes of length >= 3) and inline code spans."""
+    kept: list[str] = []
+    in_fence_char: str | None = None
+    in_fence_len = 0
+
+    for line in text.splitlines(keepends=True):
+        m = FENCE_OPEN_RE.match(line)
+        if m:
+            marker = m.group(1)
+            if in_fence_char is None:
+                in_fence_char = marker[0]
+                in_fence_len = len(marker)
+                continue
+            if marker[0] == in_fence_char and len(marker) >= in_fence_len and line.strip() == marker:
+                in_fence_char = None
+                in_fence_len = 0
+                continue
+        if in_fence_char is None:
+            kept.append(line)
+
+    return INLINE_CODE_RE.sub("", "".join(kept))
 
 
 def _check_required_files(root: Path, errors: list[str]) -> None:
     for rel in REQUIRED_GOVERNANCE_FILES:
         if not (root / rel).is_file():
             errors.append(f"缺少必需治理文件: {rel}")
+
+
+def _extract_targets(cleaned: str) -> list[str]:
+    targets = [m.group(1).strip() for m in MD_LINK_RE.finditer(cleaned)]
+    targets.extend(m.group(1).strip() for m in REF_LINK_DEF_RE.finditer(cleaned))
+    return targets
 
 
 def _check_links(root: Path, errors: list[str]) -> int:
@@ -94,12 +124,10 @@ def _check_links(root: Path, errors: list[str]) -> int:
     for doc in targets:
         rel_doc = doc.relative_to(root).as_posix()
         cleaned = _strip_code(doc.read_text(encoding="utf-8"))
-        for m in MD_LINK_RE.finditer(cleaned):
-            raw_target = m.group(1).strip()
+        for raw_target in _extract_targets(cleaned):
             if not raw_target or raw_target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
-            # Strip optional markdown link title: path "title"
-            path_part = raw_target.split()[0].split("#", 1)[0]
+            path_part = unquote(raw_target.split()[0].split("#", 1)[0])
             if not path_part:
                 continue
             checked += 1
@@ -120,7 +148,6 @@ def _check_dead_branches_and_ghost_workflows(root: Path, errors: list[str]) -> N
         if not p.is_file():
             continue
         text = p.read_text(encoding="utf-8")
-        # Dead branch check ignores explicit rule mentions describing the ban itself
         for lineno, line in enumerate(text.splitlines(), 1):
             for dead in DEAD_BRANCH_NAMES:
                 if dead in line and "死分支" not in line and "禁止" not in line:
@@ -156,7 +183,8 @@ def _check_adrs(root: Path, errors: list[str]) -> int:
         else:
             seen_nums[num] = adr.name
 
-        first_line = adr.read_text(encoding="utf-8").splitlines()[0] if adr.stat().st_size > 0 else ""
+        lines = adr.read_text(encoding="utf-8").splitlines()
+        first_line = lines[0] if lines else ""
         if not first_line.startswith("# "):
             errors.append(f"ADR 首行缺少一级标题 `# `: docs/decisions/{adr.name}")
 
@@ -177,13 +205,14 @@ def _check_guide_consistency(root: Path, errors: list[str]) -> None:
     if not guide.is_file():
         return
     text = guide.read_text(encoding="utf-8")
-    # Extract GameTest baseline numbers (e.g. 372/372) mentioned alongside "基线"
+    # Extract flex GameTest N/N counts (>= 100) across the guide (e.g. "基线 372/372" and "柔性 374/374 GameTest")
     found: set[str] = set()
     for line in text.splitlines():
+        if any(hint in line for hint in GUIDE_HISTORY_HINTS):
+            continue
         if "GameTest" in line or "required tests passed" in line:
-            for m in GUIDE_GT_BASELINE_RE.finditer(line):
+            for m in GUIDE_GT_RATIO_RE.finditer(line):
                 val = int(m.group(1))
-                # Ignore small base-suite counts like 12/12; check flex GameTest counts (>= 100)
                 if val >= 100:
                     found.add(f"{val}/{val}")
     if len(found) > 1:

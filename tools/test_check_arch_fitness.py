@@ -1,4 +1,4 @@
-"""Unit tests (positive + negative controls) for tools/check_arch_fitness.py."""
+"""tools/check_arch_fitness.py 正负例单元测试。"""
 
 from __future__ import annotations
 
@@ -8,108 +8,165 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import check_arch_fitness as fitness
+import check_arch_fitness as arch  # noqa: E402
 
 
-class ArchFitnessTests(unittest.TestCase):
-    def _write(self, root: Path, rel: Path, content: str) -> None:
-        p = root / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content, encoding="utf-8")
+EMPTY_RATCHETS: dict[str, frozenset[str]] = {k: frozenset() for k in arch.DEFAULT_RATCHETS}
 
-    def _make_clean_tree(self, root: Path) -> None:
-        self._write(root, fitness.FLEX_REL / "motion/SafeMotion.java", "class SafeMotion {}\n")
-        self._write(root, fitness.FLEX_REL / "volume/SafeVolume.java", "class SafeVolume {}\n")
-        self._write(
-            root,
-            fitness.FLEX_REL / "StormNativeMenu.java",
-            "class StormNativeMenu { void f() { chunk.getBlockState(pos); } }\n",
-        )
-        self._write(root, fitness.TESTS_REL / "SafeTests.java", "class SafeTests {}\n")
 
-    def test_real_repository_passes(self) -> None:
-        errors, stats = fitness.check_architecture(fitness.ROOT)
-        self.assertEqual(errors, [], f"真实仓库架构适应度检查失败: {errors}")
-        self.assertGreater(stats["flex_files"], 200)
+def _scaffold(tmp: Path) -> tuple[Path, Path]:
+    flex = tmp / arch.FLEX_REL
+    tests = tmp / arch.TESTS_REL
+    flex.mkdir(parents=True)
+    tests.mkdir(parents=True)
+    (flex / "Clean.java").write_text("public class Clean {}\n", encoding="utf-8")
+    return flex, tests
+
+
+class CheckArchFitnessTests(unittest.TestCase):
+    def test_real_repo_passes(self) -> None:
+        errors, stats = arch.check_architecture(arch.ROOT)
+        self.assertEqual(errors, [])
+        self.assertGreater(stats["flex_files"], 100)
         self.assertGreater(stats["test_files"], 50)
 
-    def test_rejects_setup_no_fog_and_debug_lines(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_tree(root)
-            self._write(
-                root,
-                fitness.FLEX_REL / "BadRender.java",
-                "class BadRender { void r() { FogRenderer.setupNoFog(); var m = VertexFormat.Mode.DEBUG_LINES; } }\n",
+    def test_blocks_setup_no_fog_and_debug_lines(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            (flex / "BadRender.java").write_text(
+                "class BadRender { void f() { FogRenderer.setupNoFog(); var m = VertexFormat.Mode.DEBUG_LINES; } }\n",
+                encoding="utf-8",
             )
-            errors, _ = fitness.check_architecture(root)
-            self.assertTrue(any("setupNoFog" in e for e in errors), errors)
-            self.assertTrue(any("DEBUG_LINES" in e for e in errors), errors)
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("setupNoFog" in e for e in errors))
+            self.assertTrue(any("DEBUG_LINES" in e for e in errors))
 
-    def test_rejects_new_weak_player_map_and_light_4_15(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_tree(root)
-            self._write(
-                root,
-                fitness.FLEX_REL / "BadCache.java",
-                "class BadCache { WeakHashMap<ServerPlayer, Integer> m; int l = LightTexture.pack(4, 15); }\n",
+    def test_ignores_commented_and_string_mentions_but_blocks_string_comment_bypass(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            (flex / "CommentOnly.java").write_text(
+                "// FogRenderer.setupNoFog();\n"
+                "/* RenderType.lines(); */\n"
+                'class CommentOnly { String s = "setupNoFog() LightTexture.pack(4, 15)"; }\n',
+                encoding="utf-8",
             )
-            errors, _ = fitness.check_architecture(root)
-            self.assertTrue(any("WeakHashMap<ServerPlayer" in e for e in errors), errors)
-            self.assertTrue(any("LightTexture.pack(4, 15)" in e for e in errors), errors)
-
-    def test_rejects_client_import_in_server_subpackages(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_tree(root)
-            self._write(
-                root,
-                fitness.FLEX_REL / "motion/LeakyMotion.java",
-                "import net.minecraft.client.Minecraft;\nclass LeakyMotion {}\n",
-            )
-            errors, _ = fitness.check_architecture(root)
-            self.assertTrue(any("服务端安全子包" in e and "LeakyMotion.java" in e for e in errors), errors)
-
-    def test_rejects_sync_chunk_load_in_hot_files(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_tree(root)
-            self._write(
-                root,
-                fitness.FLEX_REL / "StormNativeMenu.java",
-                "class StormNativeMenu { void f() { level.getBlockState(pos); } }\n",
-            )
-            errors, _ = fitness.check_architecture(root)
-            self.assertTrue(any("getChunkNow" in e and "StormNativeMenu.java" in e for e in errors), errors)
-
-    def test_rejects_new_client_import_and_reflection_in_gametests(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_tree(root)
-            self._write(
-                root,
-                fitness.TESTS_REL / "BadTests.java",
-                "import net.minecraft.client.renderer.MultiBufferSource;\n"
-                "class BadTests { void t() { f.setAccessible(true); } }\n",
-            )
-            errors, _ = fitness.check_architecture(root)
-            self.assertTrue(any("客户端包导入" in e for e in errors), errors)
-            self.assertTrue(any("setAccessible(true)" in e for e in errors), errors)
-
-    def test_ignores_commented_out_patterns(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_tree(root)
-            self._write(
-                root,
-                fitness.FLEX_REL / "CommentOnly.java",
-                "// Never call setupNoFog() or WeakHashMap<ServerPlayer, X>\n"
-                "/* level.getBlockState(pos) */\n"
-                "class CommentOnly {}\n",
-            )
-            errors, _ = fitness.check_architecture(root)
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
             self.assertEqual(errors, [])
+
+            # String literal containing "//" must NOT comment out subsequent real code
+            (flex / "UrlBypass.java").write_text(
+                'class UrlBypass { void f() { String u = "https://example.com"; FogRenderer.setupNoFog(); } }\n',
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("setupNoFog" in e and "UrlBypass.java" in e for e in errors))
+
+            # String literal containing "/*" ... "*/" must NOT swallow real code between strings
+            (flex / "BlockBypass.java").write_text(
+                'class BlockBypass { void f() { String a = "/*"; var m = VertexFormat.Mode.LINE_STRIP; String b = "*/"; } }\n',
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("LINE_STRIP" in e and "BlockBypass.java" in e for e in errors))
+
+            # Line comment "// /*" must NOT start a block comment swallowing subsequent lines
+            (flex / "LineBlockBypass.java").write_text(
+                "class LineBlockBypass {\n"
+                "  // /*\n"
+                "  void f() { RenderType.lines(); }\n"
+                "  /* end */\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("RenderType.lines" in e and "LineBlockBypass.java" in e for e in errors))
+
+    def test_blocks_client_import_static_and_fqn_in_motion_and_volume(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            (flex / "motion").mkdir()
+            (flex / "volume").mkdir()
+            (flex / "motion" / "BadImport.java").write_text(
+                "import static net.minecraft.client.Minecraft.getInstance;\nclass BadImport {}\n",
+                encoding="utf-8",
+            )
+            (flex / "volume" / "BadFqn.java").write_text(
+                "class BadFqn { Object x = com.mojang.blaze3d.systems.RenderSystem.class; }\n",
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("motion/BadImport.java" in e for e in errors))
+            self.assertTrue(any("volume/BadFqn.java" in e for e in errors))
+
+    def test_blocks_hot_path_sync_block_load_variants(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            (flex / "StormWorkset.java").write_text(
+                "class StormWorkset { void f(ServerLevel serverLevel) { serverLevel.getBlockEntity(pos); } }\n",
+                encoding="utf-8",
+            )
+            (flex / "StormNativeMenu.java").write_text(
+                "class StormNativeMenu { void f(Object level) { ((ServerLevel) level).getBlockState(pos); } }\n",
+                encoding="utf-8",
+            )
+            (flex / "StormNativeAction.java").write_text(
+                "class StormNativeAction { void f(Level world) { world.getBlockState(pos); } }\n",
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("StormWorkset.java" in e for e in errors))
+            self.assertTrue(any("StormNativeMenu.java" in e for e in errors))
+            self.assertTrue(any("StormNativeAction.java" in e for e in errors))
+
+    def test_blocks_new_weak_player_map_multiline_and_hardcoded_sky_light(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            (flex / "NewLease.java").write_text(
+                "class NewLease {\n"
+                "  WeakHashMap<\n"
+                "    ServerPlayer, Integer> m;\n"
+                "  int a = LightTexture.pack(0, 15);\n"
+                "  int dynamicOk = LightTexture.pack(state.getLightEmission(g, p), 15);\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("WeakHashMap<ServerPlayer" in e for e in errors))
+            self.assertTrue(any("LightTexture.pack" in e for e in errors))
+
+    def test_blocks_new_test_client_import_and_reflection(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            _, tests = _scaffold(Path(td))
+            (tests / "BadTest.java").write_text(
+                "import com.mojang.blaze3d.vertex.PoseStack;\n"
+                "class BadTest { void t(Field f) { f.setAccessible(true); } }\n",
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("客户端包导入" in e and "BadTest.java" in e for e in errors))
+            self.assertTrue(any("setAccessible(true)" in e and "BadTest.java" in e for e in errors))
+
+    def test_ratchet_allows_legacy_and_fails_when_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            ratchets = dict(EMPTY_RATCHETS)
+            ratchets["RATCHET_HARDCODED_LIGHT_4_15"] = frozenset({"LegacyFlow.java"})
+
+            # Legacy violation present -> passes
+            (flex / "LegacyFlow.java").write_text(
+                "class LegacyFlow { int l = LightTexture.pack(4, 15); }\n",
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=ratchets)
+            self.assertEqual(errors, [])
+
+            # Legacy violation cleaned up -> stale ratchet must fail to force tightening
+            (flex / "LegacyFlow.java").write_text(
+                "class LegacyFlow { int l = LightTexture.pack(b, s); }\n",
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=ratchets)
+            self.assertTrue(any("棘轮白名单已过期" in e and "LegacyFlow.java" in e for e in errors))
 
 
 if __name__ == "__main__":

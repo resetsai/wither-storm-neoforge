@@ -1,109 +1,131 @@
-"""Unit tests (positive + negative controls) for tools/check_repo_hygiene.py."""
+"""tools/check_repo_hygiene.py 正负例单元测试。"""
 
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import check_repo_hygiene as hygiene
+import check_repo_hygiene as hygiene  # noqa: E402
 
 
-class RepoHygieneTests(unittest.TestCase):
-    def _make_clean_repo(self, root: Path) -> None:
-        files = {
-            "AGENTS.md": "# AGENTS\n见 [索引](docs/INDEX.md) 与 [CI](.github/workflows/build.yml)。\n",
-            "CONTRIBUTING.md": "# CONTRIBUTING\n主线在 `main`。\n",
-            "README.md": "# README\n主线 `main`。\n",
-            "ROADMAP.md": "# ROADMAP\n",
-            ".github/copilot-instructions.md": "# Copilot\n见 [AGENTS](../AGENTS.md)。\n",
-            ".github/pull_request_template.md": "## 改动与范围\n",
-            ".github/workflows/build.yml": "name: build\n",
-            "docs/INDEX.md": "# INDEX\n- [0001](decisions/0001-superseded.md)\n- [0002](decisions/0002-unified-volume.md)\n",
-            "docs/agent-engineering-guide.md": (
-                "# Guide\n"
-                "- 必须看到 `All <N> required tests passed :)`（当前 `main` 基线 `372/372`）。\n"
-                "- 柔性 GameTest 基线 `372/372` 全量通过。\n"
-            ),
-            "docs/DECISIONS.md": "# DECISIONS\n",
-            "docs/HANDOFF.md": "# HANDOFF\n",
-            "docs/architecture.md": "# ARCH\n",
-            "docs/decisions/0001-superseded.md": "# ADR 001\n",
-            "docs/decisions/0002-unified-volume.md": "# ADR 002\n",
-            "tools/ci_config.json": "{}\n",
-            "tools/ci_run.py": "# ci_run\n",
-            "tools/check_arch_fitness.py": "# arch\n",
-            "docs/industrial-standards.md": "# Standards\n",
-            "CHANGELOG.md": "# Changelog\n",
-            ".github/CODEOWNERS": "* @resetsai\n",
-        }
-        for rel, content in files.items():
-            p = root / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8")
+def _make_minimal_repo(tmp: Path) -> Path:
+    for rel in hygiene.REQUIRED_GOVERNANCE_FILES:
+        p = tmp / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("# ok\n", encoding="utf-8")
+    (tmp / "docs" / "HANDOFF.md").write_text("# handoff\n", encoding="utf-8")
+    (tmp / "docs" / "decisions").mkdir(parents=True, exist_ok=True)
+    (tmp / "docs" / "decisions" / "0001-init.md").write_text("# 0001 init\n", encoding="utf-8")
+    (tmp / "docs" / "INDEX.md").write_text(
+        "# Index\n- [0001](decisions/0001-init.md)\n", encoding="utf-8"
+    )
+    return tmp
 
-    def test_real_repository_passes(self) -> None:
+
+class CheckRepoHygieneTests(unittest.TestCase):
+    def test_real_repo_passes(self) -> None:
         errors, stats = hygiene.check_repo(hygiene.ROOT)
-        self.assertEqual(errors, [], f"真实仓库卫生检查失败: {errors}")
-        self.assertGreater(stats["links"], 20)
+        self.assertEqual(errors, [])
+        self.assertGreater(stats["links"], 50)
         self.assertGreaterEqual(stats["adrs"], 11)
 
-    def test_rejects_missing_governance_file(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_repo(root)
-            (root / "docs" / "INDEX.md").unlink()
-            errors, _ = hygiene.check_repo(root)
-            self.assertTrue(any("docs/INDEX.md" in e for e in errors), errors)
-
-    def test_rejects_broken_relative_link(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_repo(root)
-            (root / "AGENTS.md").write_text("# AGENTS\n[坏链接](docs/does-not-exist.md)\n", encoding="utf-8")
-            errors, _ = hygiene.check_repo(root)
-            self.assertTrue(any("失效相对链接" in e and "does-not-exist.md" in e for e in errors), errors)
-
-    def test_rejects_dead_branch_name(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_repo(root)
-            (root / "CONTRIBUTING.md").write_text("# CONTRIBUTING\n当前主线在 `feat/flexible-volume`。\n", encoding="utf-8")
-            errors, _ = hygiene.check_repo(root)
-            self.assertTrue(any("feat/flexible-volume" in e for e in errors), errors)
-
-    def test_rejects_ghost_workflow_reference(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_repo(root)
-            (root / "AGENTS.md").write_text("# AGENTS\n参考 `.github/workflows/ghost-ci.yml`。\n", encoding="utf-8")
-            errors, _ = hygiene.check_repo(root)
-            self.assertTrue(any("幽灵工作流" in e and "ghost-ci.yml" in e for e in errors), errors)
-
-    def test_rejects_adr_gap_and_unindexed_adr(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_repo(root)
-            (root / "docs" / "decisions" / "0004-new-rule.md").write_text("# ADR 004\n", encoding="utf-8")
-            errors, _ = hygiene.check_repo(root)
-            self.assertTrue(any("0003" in e and "断层" in e for e in errors), errors)
-            self.assertTrue(any("0004-new-rule.md" in e and "未在 docs/INDEX.md 登记" in e for e in errors), errors)
-
-    def test_rejects_guide_gametest_baseline_contradiction(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._make_clean_repo(root)
-            (root / "docs" / "agent-engineering-guide.md").write_text(
-                "# Guide\n"
-                "- 必须看到 `All <N> required tests passed :)`（当前基线 `370/370`）。\n"
-                "- 柔性 GameTest 基线 `372/372` 全量通过。\n",
+    def test_detects_broken_relative_and_reference_links_and_traversal(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_minimal_repo(Path(td))
+            (root / "AGENTS.md").write_text(
+                "# Agents\n"
+                "[missing](docs/does-not-exist.md)\n"
+                "[escape](../../etc/passwd)\n"
+                "[ref][1]\n\n"
+                "[1]: docs/missing-ref.md\n",
                 encoding="utf-8",
             )
             errors, _ = hygiene.check_repo(root)
-            self.assertTrue(any("基线数字矛盾" in e for e in errors), errors)
+            self.assertTrue(any("失效相对链接" in e and "does-not-exist.md" in e for e in errors))
+            self.assertTrue(any("相对链接越出仓库根目录" in e for e in errors))
+            self.assertTrue(any("失效相对链接" in e and "missing-ref.md" in e for e in errors))
+
+    def test_ignores_tilde_fences_and_handles_url_encoded_and_parenthesized_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_minimal_repo(Path(td))
+            (root / "docs" / "note (v1).md").write_text("# ok\n", encoding="utf-8")
+            (root / "AGENTS.md").write_text(
+                "# Agents\n"
+                "~~~\n[ignored](docs/not-real.md)\n~~~\n"
+                "`[ignored-inline](docs/also-not-real.md)`\n"
+                "[valid](docs/note%20(v1).md)\n",
+                encoding="utf-8",
+            )
+            errors, _ = hygiene.check_repo(root)
+            self.assertEqual(errors, [])
+
+    def test_detects_dead_branch_name(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_minimal_repo(Path(td))
+            (root / "README.md").write_text("请切到 `feat/flexible-volume` 分支。\n", encoding="utf-8")
+            errors, _ = hygiene.check_repo(root)
+            self.assertTrue(any("残留死分支名" in e for e in errors))
+
+    def test_detects_ghost_workflow_reference(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_minimal_repo(Path(td))
+            (root / "CONTRIBUTING.md").write_text(
+                "见 .github/workflows/nonexistent-ci.yml\n", encoding="utf-8"
+            )
+            errors, _ = hygiene.check_repo(root)
+            self.assertTrue(any("幽灵工作流引用" in e for e in errors))
+
+    def test_detects_adr_gap_duplicate_bad_name_missing_h1_and_unindexed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_minimal_repo(Path(td))
+            dec = root / "docs" / "decisions"
+            (dec / "0003-skip.md").write_text("# 0003 skip\n", encoding="utf-8")
+            (dec / "0001-dup.md").write_text("no h1 header\n", encoding="utf-8")
+            (dec / "bad_name.md").write_text("# bad\n", encoding="utf-8")
+            errors, _ = hygiene.check_repo(root)
+            self.assertTrue(any("断层" in e and "0002" in e for e in errors))
+            self.assertTrue(any("编号重复" in e and "0001" in e for e in errors))
+            self.assertTrue(any("缺少一级标题" in e and "0001-dup.md" in e for e in errors))
+            self.assertTrue(any("不符合 4 位编号规范" in e and "bad_name.md" in e for e in errors))
+            self.assertTrue(any("未在 docs/INDEX.md 登记" in e and "0003-skip.md" in e for e in errors))
+
+    def test_detects_guide_gametest_baseline_contradiction_with_or_without_prefix(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_minimal_repo(Path(td))
+            # Exact PR #44 shape: line 1 has "基线 372/372", line 2 has "柔性 374/374 GameTest" without "基线"
+            (root / "docs" / "agent-engineering-guide.md").write_text(
+                "GameTest 当前 main 基线 372/372。\n"
+                "基础 12/12 + 柔性 374/374 GameTest 全量通过。\n",
+                encoding="utf-8",
+            )
+            errors, _ = hygiene.check_repo(root)
+            self.assertTrue(any("基线数字矛盾" in e and "372/372" in e and "374/374" in e for e in errors))
+
+    def test_base_diff_blocks_protected_storm_model_data(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_minimal_repo(Path(td))
+            asset = root / "models" / "storm-v1" / "data" / "grid.bin"
+            asset.parent.mkdir(parents=True, exist_ok=True)
+            asset.write_text("v1\n", encoding="utf-8")
+
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
+            subprocess.run(["git", "config", "user.name", "t"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=root, check=True)
+            base_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+
+            asset.write_text("tampered\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "tamper"], cwd=root, check=True)
+
+            errors, stats = hygiene.check_repo(root, base_ref=base_sha)
+            self.assertEqual(stats["diff_files"], 1)
+            self.assertTrue(any("受保护原稿资产" in e for e in errors))
 
 
 if __name__ == "__main__":

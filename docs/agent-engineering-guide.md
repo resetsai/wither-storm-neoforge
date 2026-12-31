@@ -112,7 +112,7 @@
 - **诚实边界**：云端 `Xvfb` + Mesa `llvmpipe` 结果仅作功能、交互与日志契约验收，必须单列设备边界，绝不冒充 RTX 4070 硬件渲染帧率或光影实机验收。
 
 ### 3.5 仓库规范卫生与常驻视觉基线（SSOT 机械门禁）
-- **文档权威与机械巡检**：[`docs/INDEX.md`](INDEX.md) 为全库唯一文档权威索引。每次提交前及云端 `ci_run.py offline` 自动运行 `python3 -B tools/check_repo_hygiene.py`，机械拦截必需治理文件缺失、失效相对链接、死分支名（如 `feat/flexible-volume`）、幽灵工作流路径引用、ADR 编号断层或未登记，以及工程指南内相互矛盾的基线数字；仓库内定稿文档为最高优先级，不得对外部网盘草稿形成强制规范依赖。
+- **文档权威与机械巡检**：[`docs/INDEX.md`](INDEX.md) 为全库唯一文档权威索引。每次提交前及云端 `ci_run.py offline` 自动运行 `python3 -B tools/check_repo_hygiene.py` 与 `python3 -B tools/check_arch_fitness.py`，机械拦截必需治理文件缺失、失效相对链接、死分支名（如 `feat/flexible-volume`）、幽灵工作流路径引用、ADR 编号断层或未登记，以及工程指南内相互矛盾的基线数字；仓库内定稿文档为最高优先级，不得对外部网盘草稿形成强制规范依赖。
 - **M6.5a 全身原格渲染常驻基线**：所有后续视觉、渲染与展示开发均以 **M6.5a 全身原格渲染・逐格表面（`-Dwitherstorm.detail=EXACT`）** 为权威几何与视觉标准（`OVERVIEW` / `STANDARD` / `FINE` 仅作过渡降级），离线不变量由 `python3 -B tools/check_storm_exact.py` 与 `python3 -B tools/check_storm_stream.py` 校验。
 
 ---
@@ -120,7 +120,7 @@
 ## 4. 当前基线速览（`main` 合入 `hygiene` + `M6.5a` + `M6.5b part2`）
 
 - **版本基线**：Minecraft `1.21.1` / NeoForge `21.1.269` / Sable `2.0.7` / JDK `21`。
-- **GameTest / 离线 / 发布门禁**：基础 `12/12` + 柔性 `372/372` GameTest 全量通过；`tools/test_*.py` 共 `48/48` 通过；`verifySableRelease` 通过；`LEAK_COUNT=0`。
+- **GameTest / 离线 / 发布门禁**：基础 `12/12` + 柔性 `372/372` GameTest 全量通过；`tools/test_*.py` 全量通过（以 CI 摘要为准，含卫生与架构适应度单测）；`verifySableRelease` 通过；`LEAK_COUNT=0`。
 - **云端 CI 基线**（`a9d0c64`、`e592946`）：`main` 推送与全部 PR 自动触发薄壳工作流 + 声明式配置 + 原地 Sticky PR 摘要回传。
 - **已完成并验证的核心能力（B1–B9 + 审计修复 + M6.5b 第 2 条闭环）**：
   - `f0417f1`（阶段 A）：`StormSupport.actorMap()` 防重生撞号，双人共开与跨已对齐切片维持容器菜单。

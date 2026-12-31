@@ -9,7 +9,7 @@
 1. **现行主线通过 CI 的代码、GameTest 与离线门禁脚本**（事实基线：`src/`、`tools/ci_run.py`、`tools/bind_storm.py`、`tools/check_*.py`）。
 2. **`docs/decisions/` 中最新 `Accepted` ADR**（不可变架构决策；若新决策取代旧决策，必须以新编号 ADR 显式声明取代范围，不得静默篡改旧 ADR）。
 3. **活跃工程治理与 CI 契约**（[`AGENTS.md`](../AGENTS.md)、[`docs/agent-engineering-guide.md`](agent-engineering-guide.md)、[`CONTRIBUTING.md`](../CONTRIBUTING.md)、[`tools/ci_config.json`](../tools/ci_config.json)、[`.github/workflows/build.yml`](../.github/workflows/build.yml)）。
-4. **仓库内活跃领域规范（Tier 3）**（本索引第 3 节登记的架构、美术、渲染与玩法规范；仓库内定稿文档为最高优先级，**禁止**对外部网盘/草稿形成强制规范依赖）。
+4. **仓库内活跃领域规范（Tier 3）**（本索引第 4 节登记的架构、美术、渲染与玩法规范；仓库内定稿文档为最高优先级，**禁止**对外部网盘/草稿形成强制规范依赖）。
 5. **历史快照与一次性实验证据（Tier 4）**（`ba06b9e` 冻结快照与 `docs/flex-*.md` / `docs/*.txt` 日志，**仅作历史证据与回归对照，不作为当前任务起点或最新基线**）。
 
 ## 2. 分层治理入口（Tier 0 & Tier 1）
@@ -28,6 +28,7 @@
 | Tier 1 | [`tools/ci_run.py`](../tools/ci_run.py) | 薄壳 CI 执行器与离线门禁编排（含 `check_repo_hygiene.py`） | 活跃维护 |
 | Tier 1 | [`tools/check_repo_hygiene.py`](../tools/check_repo_hygiene.py) | 仓库文档卫生、相对链接、死分支、幽灵工作流与 ADR 完整性机械门禁 | 活跃维护 |
 | Tier 1 | [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) | 架构适应度静态门禁（零例外红线 + 历史遗留棘轮白名单） | 活跃维护 |
+| Tier 1 | [`tools/check_pr_risk.py`](../tools/check_pr_risk.py) | 无状态 PR 风险分级（Tier A/B）与跨模型红队单轮审计包生成器 | 活跃维护 |
 | Tier 1 | [`docs/industrial-standards.md`](industrial-standards.md) | 架构门禁、协议/存档兼容契约、三层发布矩阵与 `main` 分支保护规范 | 活跃维护 |
 | Tier 1 | [`CHANGELOG.md`](../CHANGELOG.md) | 里程碑级语义化变更日志与版本台账 | 活跃维护 |
 | Tier 1 | [`.github/CODEOWNERS`](../.github/CODEOWNERS) | 核心资产、ADR、CI 与门禁脚本的代码所有权声明 | 活跃维护 |
@@ -93,5 +94,5 @@
 ## 6. 仓库协作与门禁红线速览
 
 1. **分支模型**：`main` 为唯一稳定主线；所有功能、修复与文档治理均从 `main` 切短命分支并以 PR 提交，**绝不直接推送 `main`**。
-2. **PR 审阅红线**：云端 CI 全绿后 PR 必须保持 **Open** 状态等待仓库维护者审阅合并，**严禁未经明确批准自动合并 PR**。
-3. **机械门禁**：提交前必跑 `python3 -B tools/check_repo_hygiene.py`、`python3 -B tools/check_arch_fitness.py` 与 `python3 -B tools/ci_run.py validate`，确保零断链、零死分支引用、零幽灵工作流引用、ADR 编号完整且无新增架构违规。
+2. **无状态风险分级合并契约**：任何 AI 会话接手均须运行 `python3 -B tools/check_pr_risk.py --base origin/main`，严格按 [`docs/industrial-standards.md`](industrial-standards.md) §5 的 Tier A / Tier B 门禁与授权规则执行，绝不依赖单一聊天会话记忆。
+3. **机械门禁**：提交前必跑 `python3 -B tools/check_repo_hygiene.py`、`python3 -B tools/check_arch_fitness.py` 与 `python3 -B tools/ci_run.py validate`，确保零断链、零死分支引用、零幽灵工作流引用与 ADR 编号完整。
