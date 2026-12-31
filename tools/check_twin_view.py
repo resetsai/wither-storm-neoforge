@@ -41,7 +41,7 @@ check(split and math.dist(curl[4],split[4]) < .1, "单独反转右臂未通过")
 dark = next((s for s in states if s[-1]=="false/true/true/true"), None)
 check(dark and any(s[0]>dark[0] and s[-1]=="true/true/true/true" for s in states), "左侧红石灯状态不符")
 
-names = re.findall(r"^shot (twin-view-\S+)$", Path(__file__).with_name("twin.director").read_text(), re.M)
+names = re.findall(r"^shot (twin-view-\S+)$", (Path(__file__).resolve().parent / "recipes" / "twin-view.txt").read_text(), re.M)
 check(names, "没有预期截图")
 for name in names:
     check((shots/(name+".png")).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "缺少 PNG "+name)

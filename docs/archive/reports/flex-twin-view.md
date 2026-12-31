@@ -11,7 +11,7 @@
 ## 范围和运行条件
 
 - 需显式启用 `-Pflex -PsableLab -Pshowcase -PheightProbe` 和 JVM 参数 `-Dwitherstorm.twinProbe=true`。只允许全新、未向局域网公开、只有宿主一人的 Showcase 开发世界。已有正式结构或设置了 `witherstorm.reopen` 时无法启动。集成服退出、宿主离开或开放局域网会关闭试件。
-- 在独立工作区运行。图形脚本 `tools/twin-view/twin-local.sh` 使用本机 JDK 21、已有离线 Gradle 缓存和 Xvfb。环境变量为 `JAVA_HOME`、`GRADLE_USER_HOME`、`XVFB` 及指向有效 ModDev 资产索引属性文件的 `ASSETS_FILE`。脚本要求显示号 :90 和 `run/flex-height` 路径都未使用。默认 1280 × 720，音频输出关闭。其输入为 `tools/twin-view/twin.director`，截图落在 `run/flex-height/screenshots`。不同机器帧率和新世界生成时间会影响同一脚本时刻的过渡姿态。
+- 在独立工作区运行。图形脚本 `scripts/twin-local.sh（已退役，由 tools/ci_run.py 取代）` 使用本机 JDK 21、已有离线 Gradle 缓存和 Xvfb。环境变量为 `JAVA_HOME`、`GRADLE_USER_HOME`、`XVFB` 及指向有效 ModDev 资产索引属性文件的 `ASSETS_FILE`。脚本要求显示号 :90 和 `run/flex-height` 路径都未使用。默认 1280 × 720，音频输出关闭。其输入为 `tools/recipes/twin-view.txt`，截图落在 `run/flex-height/screenshots`。不同机器帧率和新世界生成时间会影响同一脚本时刻的过渡姿态。
 - 真实方块在 `witherstorm:workshop` 的独立地址 (256,144,256) 上安装，局部材料范围为 (−36,−2,0)…(47,8,5)。主世界显示锚点为 (80,180.5,160)。仅在材料区为空时安装。机房沿用原有漏斗、箱子、梯子及红石线。两臂接入同一块连续地板，左侧操纵一盏灯、右侧操纵两盏灯。所有灯的亮灭都取自实际红石灯状态。没有从容器读取、传递或复制任何物品。
 - `/twinview off` 移除显示，注销约束和临时物理体，撤除本试件添加的障碍并归还新申请的强加载票。逻辑工坊中的方块保留在一次性开发存档中。再次拍摄应创建新工作区和新世界。请勿在真实生存存档中运行。
 
@@ -43,8 +43,8 @@
 可将启动日志保存为 `twin-view.log`，再用标准库脚本复核试件运行及截图清单。
 
 ```sh
-bash tools/twin-view/twin-local.sh > twin-view.log 2>&1
-python3 tools/twin-view/twin-check.py twin-view.log run/flex-height/screenshots
+bash scripts/twin-local.sh（已退役，由 tools/ci_run.py 取代） > twin-view.log 2>&1
+python3 tools/check_twin_view.py twin-view.log run/flex-height/screenshots
 ```
 
 脚本核对至少两次受阻记录中两端的位置是否完全相同、撤障后是否复机、单改右端时左端是否保持稳定、四盏灯的开关顺序、物理句柄和加载票清理记录，以及全部 25 张原始 PNG 是否存在。它比较的是日志中的采样点。整段停止期间每一刻，集成服另在提交处检查上一帧与当前帧是否为同一个对象。物理解算和异步生成区块会带来少量数值和时序差异。
