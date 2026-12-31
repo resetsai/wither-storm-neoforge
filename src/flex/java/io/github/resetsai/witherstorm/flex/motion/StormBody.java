@@ -50,11 +50,11 @@ record StormBody(double dx,double dy,double dz,double yaw,double pitch,double ro
         double east=wave(clock,863,2*Math.PI*.647);
         var track=StormRhythm.sample(clock-17,cue);
         double x=26*wave(clock,317,0)+8*wave(clock,151,1.9)+2*track.glance();
-        double y=39*breath+12*drift+1.8*track.nod();
+        double y=44*breath+13.5*drift+2.0*track.nod();
         double z=19*wave(clock,227,1.2)+6*wave(clock,139,.3)+1.6*(west+east);
-        double a=1.38*wave(clock,317,.56)+.48*wave(clock,163,2.2)+.19*track.glance()+.04*(east-west);
-        double b=1.07*Math.sin(phase-1.10)+.37*wave(clock,229,1.5)+.09*track.nod();
-        double r=-1.42*wave(clock,317,-.4)+.38*wave(clock,191,1.2)+.055*(east-west)-.081*track.glance();
+        double a=1.58*wave(clock,317,.56)+.54*wave(clock,163,2.2)+.21*track.glance()+.045*(east-west);
+        double b=1.16*Math.sin(phase-1.10)+.40*wave(clock,229,1.5)+.10*track.nod();
+        double r=-1.52*wave(clock,317,-.4)+.41*wave(clock,191,1.2)+.06*(east-west)-.088*track.glance();
         // A watch shifts the weight under the neck some time after the
         // eyes turn. The back pressure changes sign at an exchange.
         var watch=StormAttention.at(clock-28);
