@@ -470,7 +470,14 @@ public final class PerfM65b1Walkthrough {
         }
         BlockPos origin = stageOrigin(src);
         stageOriginPos = origin;
-        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.05, 0);
+        var rig = s.frame().rig();
+        var nextFrame = rig.frame(StormScore.sample(src.getLevel().getGameTime() + 1, StormScore.idle()));
+        Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
+        var bind = rig.bind(4, at.x, at.y, at.z);
+        var pNow = s.frame().project(bind, new Vector3d(at.x, at.y, at.z));
+        var pNext = nextFrame.project(bind, new Vector3d(at.x, at.y, at.z));
+        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR)
+                .add(pNext.x - pNow.x, (pNext.y - pNow.y) + 0.25, pNext.z - pNow.z);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
