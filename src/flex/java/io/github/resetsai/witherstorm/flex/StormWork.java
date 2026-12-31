@@ -145,6 +145,7 @@ final class StormWork {
      * Only the arm providing an actual touch may overlap at debit time. */
     private boolean canDebit(ServerLevel world,int group,BlockPos pos) {
         return accepted!=null && tick==world.getGameTime()
+                && !beam.claimedByOther(pos,group,tick)
                 && clearCell(world,pos,TendrilCut.group(group)?group:-1);
     }
 
@@ -156,7 +157,8 @@ final class StormWork {
             var at=anchor.add(target.x()/divisor,target.y()/divisor,target.z()/divisor);
             if (!clearCell(world,BlockPos.containing(at),g)) release(g);
         }
-        if (beam.armed() && !permitted(world,beam.target())) beam.reset();
+        for (int h=0;h<StormBeam.HEADS;h++)
+            if (beam.armed(h) && !permitted(world,beam.target(h))) beam.reset(h);
     }
 
     boolean busy() { return busy || pinching; }
@@ -292,7 +294,7 @@ final class StormWork {
                   java.util.function.BooleanSupplier opposed) {
         var world=owner.serverLevel();
         int group=10+head*2;
-        if (busy() || attempted==tick || !present(world,owner) || !opposed.getAsBoolean() || !outsideMouth(world,base,height)
+        if (busy() || attempted==tick || beam.claimedByOther(base,group,tick) || !present(world,owner) || !opposed.getAsBoolean() || !outsideMouth(world,base,height)
                 || clamp.head()!=head || clamp.before()!=clamp.after() || clamp.after()!=stop.gape()
                 || stop.kind()!=StormBite.Kind.PINCH || stop.touch()==null) return false;
         var p=stop.touch();

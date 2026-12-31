@@ -576,9 +576,9 @@ final class StormStage extends SavedData {
         var world=player.serverLevel();
         var w=work();
         require(volley==null && patrol==null,"请等上次试射结束或停止巡视");
-        require(!w.beam.armed() && draft==null,"上一次光束尚未结算");
-        boolean corner=command.equals("corner");
         boolean pull=command.equals("draft");
+        require(!(pull || head<0 ? w.beam.armed() : w.beam.armed(head)) && draft==null,"上一次光束尚未结算");
+        boolean corner=command.equals("corner");
         var frame=w.frame();
         require(w.permitted(world,pos),"光束目标与本体或配对玩家重合，或无法确认安全");
         var target=StormPacket.target(pos,origin,divisor);
