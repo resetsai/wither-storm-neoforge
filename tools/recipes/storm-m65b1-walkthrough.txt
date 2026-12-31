@@ -13,9 +13,9 @@ wait 420
 /flex storm idle
 until 980
 /stormm65b1 approach
-until 1110
+until 1140
 /flex storm window ready
-until 1118
+until 1148
 /stormm65b1 landTentacle
 wait 15
 /stormm65b1 checkTentacle
