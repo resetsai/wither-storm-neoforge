@@ -134,6 +134,7 @@ public final class FlowRenderer {
         private float skyBrightness;
         private float rainLevel;
         private float fogR, fogG, fogB;
+        private float fogStart, fogEnd;
 
         Draw() {
             for (int i=0;i<8;i++) corner[i] = new Vector3f();
@@ -162,6 +163,8 @@ public final class FlowRenderer {
             fogR = fog!=null && fog.length>=3 ? fog[0] : 0.6f;
             fogG = fog!=null && fog.length>=3 ? fog[1] : 0.7f;
             fogB = fog!=null && fog.length>=3 ? fog[2] : 0.85f;
+            fogStart = RenderSystem.getShaderFogStart();
+            fogEnd = RenderSystem.getShaderFogEnd();
 
             var atlas = mc.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
             for (int i=0;i<stormIcons.length;i++) stormIcons[i] = atlas.apply(STORM[i]);
@@ -176,7 +179,7 @@ public final class FlowRenderer {
         }
 
         @Override public void cube(FlowPath.Unit unit,Vec3 center,double tick,double radius,Vec3 ringCenter) {
-            double tumble = shadowPass ? 0 : FlowPath.tumble(unit,ringCenter,radius,tick);
+            double tumble = FlowPath.tumble(unit,ringCenter,radius,tick);
             draw(unit,unit.id(),center,tumble,tick,radius,shadowPass ? shadowType : FLOW_WORLD);
         }
 
@@ -284,6 +287,10 @@ public final class FlowRenderer {
                         float cap = combatGlow ? 0.14f : (0.32f+0.14f*rainLevel);
                         haze = (float)(cap*(1.0-Math.exp(-(dist-110.0)/hazeScale)));
                     }
+                    if (fogEnd>fogStart && fogEnd<96.0f) {
+                        float closeFog = Mth.clamp((float)((dist-fogStart)/(fogEnd-fogStart)),0.0f,1.0f);
+                        haze = Math.max(haze,closeFog);
+                    }
                 }
             }
 
@@ -305,7 +312,7 @@ public final class FlowRenderer {
                     float[] n = NORMALS[side];
                     rotNormal.set(n[0],n[1],n[2]);
                     tumbleRot.transform(rotNormal);
-                    if (rotNormal.x*x+rotNormal.y*y+rotNormal.z*z<half+0.1f) {
+                    if (shadowPass || rotNormal.x*x+rotNormal.y*y+rotNormal.z*z<half+0.1f) {
                         face(worldPass,iconFor(unit,id,palette,side),side,rotNormal.x,rotNormal.y,rotNormal.z,
                                 colorFor(unit,radius,tick,side,lightScale,haze),light);
                     }

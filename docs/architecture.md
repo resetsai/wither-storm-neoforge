@@ -38,7 +38,7 @@
 - `F/StormStage::StormStage.update` 检查夹咬、巡视和目标授权，调用 `F/StormWork::StormWork.tick`。后者要求同一场景、服务端当前刻，重复刻直接返回，跳刻会 reset。BIND 取静止姿态，夹咬取压力样本，普通路径由 `F/motion/ArmDirector::ArmDirector.update` 求已接受帧。随后更新窗口、再查目标。禁止存盘时停拆、停光束取料、撤广播。
 - 可存盘时先尝试补交待付收据，推进在途材料，再接收光束与触手本刻的新收据，最后发布材料。返回场景层复核牵引视线，交给 `F/StormSupport::StormSupport.accept`，完成夹咬结算、施加牵引、发布场景，再推进已授权弹体或巡视扫描。改变次序须检查同刻撤权和双扣。
 - 场景发布 `F/StormStage::StormStage.near` 的退出距离为 `min(8192,6600/divisor+320)`，加入阈值另减 `clamp(600/divisor,16,192)`。此处比较距离平方。它不授予区块票、材料广播、碰撞或编辑权限。
-- `F/FlexEvents::ModEvents.registerPayloads` 分别注册 `jaw1` 场景、`flow2` 材料、`flex10` 工程帧等。原格右键由 `F/StormNativePress::StormNativePress.register` 单独注册 `storm_native1`。改字段须同时查两端编解码、冷加入、旧包、断流与重登。
+- `F/FlexEvents::ModEvents.registerPayloads` 分别注册 `jaw1` 场景、`flow3` 材料、`flex10` 工程帧等。原格右键由 `F/StormNativePress::StormNativePress.register` 单独注册 `storm_native1`。改字段须同时查两端编解码、冷加入、旧包、断流与重登。
 
 ### 3. 原格更改、缺口与眼部
 

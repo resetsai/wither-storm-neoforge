@@ -200,10 +200,11 @@ final class FlowPath {
         int band = layer(unit.id);
         int enter = travel(unit,layerRadius(radius,band));
         if (age<=enter) return 0;
+        double settle = ease(Math.clamp((age-enter)/40.0,0.0,1.0));
         double omega = layerOmega(radius,band);
         double orbits = ((age-enter)*omega)/TAU;
         double bias = visualCorruptionBias(unit.visual)/15.0;
-        double raw = Math.clamp(LAYER_CORRUPTION_FLOOR[band]+0.18*Math.min(2.5,orbits)+0.35*bias,0.0,1.0);
+        double raw = Math.clamp(LAYER_CORRUPTION_FLOOR[band]*settle+0.18*Math.min(2.5,orbits)+0.35*bias*settle,0.0,1.0);
         if (band>=3 && isNaturalSpeckle(unit.id)) return Math.min(raw,0.28);
         return raw;
     }
@@ -316,10 +317,14 @@ final class FlowPath {
             int col = slot%cols;
             int row = (slot/cols)%2;
             int tier = slot/(cols*2);
-            localArcOffset = (col*chunkSpacing)/lane;
-            radialOffset = (row-0.5)*chunkSpacing;
+            long spread = bits*0x9e3779b97f4a7c15L;
+            double jitterArc = (0.36*chunkSpacing*noise(spread,10))/lane;
+            double jitterRad = 0.40*chunkSpacing*noise(spread,24);
+            double jitterY = (0.12+0.14*scaleBoost)*noise(spread,38);
+            localArcOffset = Math.max(0.0,(col*chunkSpacing)/lane+jitterArc);
+            radialOffset = (row-0.5)*chunkSpacing+jitterRad;
             double headHalfY = 0.32+0.23*scaleBoost;
-            localY = (tier==0 ? -headHalfY : headHalfY);
+            localY = (tier==0 ? -headHalfY : headHalfY)+jitterY;
         } else {
             // Sheared debris tail concentrated behind the leading slab, preserving clean 35-40 deg dark windows.
             double tailU = (u-HEAD_FRACTION)/(1.0-HEAD_FRACTION);
@@ -360,7 +365,7 @@ final class FlowPath {
     static Hit pick(Iterable<Unit> units,Vec3 center,double radius,double tick,Vec3 from,Vec3 to) {
         if (!valid(center) || !valid(radius) || !Double.isFinite(tick) || !valid(from) || !valid(to)) return null;
         Hit best = null;
-        for (var unit : units) if (unit.born<=tick)
+        for (var unit : units) if (unit.born<=tick && visualPhase(unit.visual)!=PHASE_OVERCAP_SHRED)
             best = nearer(best,unit.id,position(unit,center,radius,tick),from,to);
         return best;
     }

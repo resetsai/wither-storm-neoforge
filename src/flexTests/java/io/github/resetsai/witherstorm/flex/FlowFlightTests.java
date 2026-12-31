@@ -340,6 +340,17 @@ public final class FlowFlightTests {
             h.assertTrue(maxGapDeg>=24.0,"Layer "+b+" missing 25-40 deg dark window: maxGap="+maxGapDeg);
         }
         h.assertTrue(leadingCount>=20,"Missing phase-locked leading chunks");
+        // Verify leading-chunk units occupy distinct 3D centers (no 172-slot stacking at 8192 scale).
+        var leadCenters = new java.util.HashSet<Vec3>();
+        int leadChecked = 0;
+        for (int i=0;i<1024;i++) {
+            var u = unit(i);
+            if (!FlowPath.isLeadingChunk(u.id())) continue;
+            leadChecked++;
+            leadCenters.add(FlowPath.position(u,CENTER,R,sampleTick));
+        }
+        h.assertTrue(leadChecked>=200 && leadCenters.size()==leadChecked,
+                "Leading-chunk centers stacked: "+leadCenters.size()+"/"+leadChecked);
 
         // 2. Verify 5-layer differential inertia lag in FlowReplica (L1=2t, L3=6t, L5=12t)
         FlowPath.Unit[] byLayer = new FlowPath.Unit[FlowPath.LAYERS];
@@ -412,11 +423,20 @@ public final class FlowFlightTests {
                     "Magenta leaked to non-combat unit");
             h.assertTrue(FlowPath.visualScale(shredUnit)==FlowPath.OVERCAP_SCALE
                     && FlowPath.albedoRgb(shredUnit,R,NOW,0)==FlowPath.OVERCAP_MATTE_RGB,"Overcap shred style mismatch");
-            // Grass top vs side during ascent (corruption == 0)
+            // OVERCAP_SHRED units must not be hit by full-block ray pick on server or client.
+            var shredPos = FlowPath.position(shredUnit,CENTER,R,NOW);
+            h.assertTrue(FlowPath.pick(List.of(shredUnit),CENTER,R,NOW,shredPos.add(0,0,-2),shredPos.add(0,0,2))==null,
+                    "OVERCAP_SHRED unit remained pickable");
+            // Grass top vs side during ascent (corruption == 0) and smooth 40-tick ramp after orbit entry.
             var risingGrass = new FlowPath.Unit(plain.id(),NOW-5,plain.source(),CENTER,null,grassVis);
             h.assertTrue(FlowPath.corruption(risingGrass,R,NOW)==0
                     && FlowPath.albedoRgb(risingGrass,R,NOW,3)==FlowPath.GRASS_TOP_RGB
                     && FlowPath.albedoRgb(risingGrass,R,NOW,0)==0xFFFFFF,"Natural ascent albedo corrupted early");
+            int grassEnter = FlowPath.ingress(risingGrass,CENTER,R);
+            double cEarly = FlowPath.corruption(risingGrass,R,risingGrass.born()+grassEnter+1.0);
+            double cSettled = FlowPath.corruption(risingGrass,R,risingGrass.born()+grassEnter+40.0);
+            h.assertTrue(cEarly>0 && cEarly<0.10 && cSettled>cEarly,
+                    "Corruption discontinuity at orbit entry: early="+cEarly+" settled="+cSettled);
 
             // 4. Verify outer rings L4-L5 preserve 35%-50% natural terrain speckle
             int outerTotal = 0, outerNatural = 0;

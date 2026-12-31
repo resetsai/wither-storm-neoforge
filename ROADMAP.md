@@ -138,11 +138,11 @@ M3 的边界为[单格主动侧面附着](docs/archive/reports/flex-coat.md)和�
 
 - [x] **Phase A · 五层阶梯几何与开普勒轨道动力学**　在 `FlowPath` / `FlowRenderer` 实现 5 层错落阶梯环（3–5 组潮汐弧段、25°–40° 前视暗窗）、19.6° 对角倾角与 ±1.5° 进动、差速开普勒旋转与分层引力滞后，以及前 60% 拔地段严格零翻滚的入环轨迹；在 1∶1 全身原格尺幅（`-Dwitherstorm.detail=EXACT`）收紧环径至 `radius=1820` 贴合上躯干，并按 `scaleBoost` 保持 1∶1 三维厚度与 1∶32 前视净空（`clearance=16.1915 >= 15.9`）。
 - [x] **Phase B · 三段式同化色阶、战局专属品红与 8192 守恒上限**　维持 `FlowPacket.LIMIT == 8192`（冷包 `219,620 B`，稳态增量 `60 B`）与 2 字节视觉元数据开销；外环 L4–L5 保留 `47.65%` 原生地形色斑，内环 L1–L2 过渡至可辨识的深黑曜紫（`0x24163D` / `0x7050A4`）；严格遵守原版天光与距离雾效（零 `setupNoFog()`、零矢量辅助线），高饱和品红（`RGB(235, 58, 224)`）仅限 `DEBRIS_EJECT`、`REPAIR_DIRECT`、`REPAIR_RECALL` 战局状态。
-- [x] **Phase C · 实体敲落、玻璃衬里防抖与超限碎屑守恒**　按[决策 012](docs/decisions/0012-ring-knockdown-replaces-grab.md)实现玩家敲落环中实块并继承切向速度（`80 tick` 保护防重吸，总量零差错）、喉口玻璃衬里 `0.5` 格悬停防抖与原生/非原生双桶分流，以及超限碎屑 `0.3×` 哑光缩放与 `20 tick` 安全退场。
-- [x] **Phase D · 活体风暴实拍、同机位对照与云端四路门禁**　将 1∶1 `EXACT` 与 1∶32 实拍脚本全部切换为活体 `/flex storm idle` + `/flex storm pull`（三头独立转动、13 条触手穿环摆动、三道斜向牵引光束、无底部龙卷风）；通过 GitHub Actions 四路并行验证（Run `#52837760675`）：**377/377** GameTest 全绿、`verifySableRelease build`、`LEAK_COUNT=0`、`SVOL_BIND_OK`、40/40 Python 单测、`8192` 满载 Server P50/P95 `2.094 / 2.650 ms`、Client P50/P95 `1.890 / 2.439 ms`，并归档 1∶1 `EXACT` / 1∶32 四光影实拍、轨道视频与 `main @ 6094089` 同机位 Before/After 对照。
+- [x] **Phase C · 实体敲落、玻璃衬里防抖与超限碎屑守恒原语**　按[决策 012](docs/decisions/0012-ring-knockdown-replaces-grab.md)在 `StageSupply` / `StormReserve` / `WoundFront` / `TissueRepair` 实现环中实块敲落（继承切向速度、冷区块与事件取消零丢块、`gameTime` 60–100 tick 防重吸、总量零差错）、喉口玻璃衬里 `0.5` 格悬停防抖与原生/碎屑双桶分流、以及超限碎屑 `0.3×` 哑光缩放与 `20 tick` 安全退场原语（游戏侧近战/弹射物/TNT 命中事件接管、`CarryNet` 徒手抓取退役与全身修复调度留待下方 M6.3 联调）。
+- [x] **Phase D · 活体风暴实拍、同机位对照与云端自动化门禁**　将 1∶1 `EXACT` 与 1∶32 实拍脚本全部切换为活体 `/flex storm idle` + `/flex storm pull`（三头独立转动、13 条触手穿环摆动、三道斜向牵引光束表演、无底部龙卷风；`/ringv3 seed` 验收四光影与 1∶1 环流视觉，真实 `TendrilCut -> StageSupply` 授信入账由 Dedicated GameTest 验收）；归档 1∶1 `EXACT` / 1∶32 四光影实拍、轨道视频与 `main @ 6094089` 同机位 Before/After 对照，协议升至 `flow3`。
 - [ ] **后续联动（合入 `main` 后接续 M6.3）**
   - 在 RTX 4070 本地客户端补录 Iris + Sodium + MakeUp 9.6b 黄昏 `StormShadow` 实机光影终审（云端 Runner 为 Mesa 软件光栅）。
-  - 将环流视觉 v3 与 M6.3 全身真实爆坑/局部战损自愈、外臂穿环局部扰流及多人专用服同步压测贯通。
+  - 接入玩家近战/弹射物/TNT 命中路由至 `StageSupply.knockdown` / `knockdownExplosion`、退役 `CarryNet` 徒手抓取，并与 M6.3 全身真实爆坑/局部战损自愈（调用 `TissueRepair.routeThroat` / `verifyRepairArrival`）、授权拆格实流实拍、外臂穿环局部扰流及多人专用服同步压测贯通。
 
 ## 交接规则
 

@@ -16,6 +16,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -32,13 +33,14 @@ final class StageSupply {
     static final int OVERCAP_SHRED_TICKS=20;
     static final int KNOCKDOWN_PROTECT_MIN_TICKS=60;
     static final int KNOCKDOWN_PROTECT_MAX_TICKS=100;
+    static final String KNOCKDOWN_PROTECT_TAG="witherstorm_knockdown_protect_until";
     private static final int CHECKPOINT=100, MAX_HANDS=1024, MAX_DISTANCE=8192;
 
     record KnockdownResult(UUID id,Vec3 position,Vec3 tangentialVelocity,BlockState state,
                            boolean isStormBlock,long protectUntilTick,boolean entitySpawned) {}
 
-    private record Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,long shredStart) {
-        Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo) { this(unit,source,cargo,-1L); }
+    private record Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,long shredStart,boolean debris) {
+        Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo) { this(unit,source,cargo,-1L,false); }
 
         CompoundTag save() {
             var row=new CompoundTag();
@@ -52,6 +54,7 @@ final class StageSupply {
             if (unit.peel()!=null) row.putByte("Peel",unit.peel().packed());
             if (unit.visual()!=0) row.putShort("Visual",unit.visual());
             if (shredStart>=0) row.putLong("ShredStart",shredStart);
+            if (debris) row.putBoolean("Debris",true);
             return row;
         }
     }
@@ -120,7 +123,10 @@ final class StageSupply {
     int credited() { return ids.size(); }
     CarryRack.Parcel carrying(UUID player) { return failed ? null : hands.get(player); }
     boolean isProtectedFromSuction(BlockPos pos) {
-        return knockdownProtection.getOrDefault(pos,Long.MIN_VALUE)>clock;
+        return world!=null && knockdownProtection.getOrDefault(pos,Long.MIN_VALUE)>world.getGameTime();
+    }
+    static boolean isEntityProtectedFromSuction(Entity entity,long gameTime) {
+        return entity!=null && entity.getPersistentData().getLong(KNOCKDOWN_PROTECT_TAG)>gameTime;
     }
     String status() {
         return failed ? "整模物料暂停核账" : "实收 "+credited()+" 格 · 环流 "+flights.size()
@@ -179,12 +185,17 @@ final class StageSupply {
             var start=new Vec3(row.getDouble("X"),row.getDouble("Y"),row.getDouble("Z"));
             short visual=row.contains("Visual",Tag.TAG_SHORT) ? row.getShort("Visual") : 0;
             long shredStart=row.contains("ShredStart",Tag.TAG_LONG) ? row.getLong("ShredStart") : -1L;
+            boolean debris=row.getBoolean("Debris");
+            require(FlowPath.validVisual(visual),"环流视觉元数据无效");
+            boolean isShred=FlowPath.visualPhase(visual)==FlowPath.PHASE_OVERCAP_SHRED;
+            require(isShred==(shredStart>=0),"环流超限销毁标记不匹配");
             var unit=new FlowPath.Unit(id,row.getLong("Born"),Vec3.atCenterOf(p),start,
                     row.contains("Peel")?FlowPath.Peel.unpack(row.getByte("Peel")):null,visual);
             var cargo=BlockCargo.read(row.getCompound("Cargo"));
-            require(ids.contains(id) && !hands.contains(id) && unit.born()<=clock && near(unit.source(),start)
-                    && StormLift.material(cargo.state())
-                    && flights.putIfAbsent(id,new Flight(unit,p,cargo,shredStart))==null,"环流材料无来源、重复或越界");
+            require(ids.contains(id) && !hands.contains(id) && unit.born()<=clock
+                    && (!isShred || (unit.born()<=shredStart && shredStart<=clock))
+                    && near(unit.source(),start) && StormLift.material(cargo.state())
+                    && flights.putIfAbsent(id,new Flight(unit,p,cargo,shredStart,debris))==null,"环流材料无来源、重复或越界");
         }
         require(save().equals(tag),"整模物料记录损坏或不完整");
     }
@@ -238,13 +249,14 @@ final class StageSupply {
                 return cut.ack(world,held.id());
             }
             var source=Vec3.atCenterOf(held.source());
-            if (!near(source,point) || flights.size()>=FlowPacket.LIMIT || ids.full()
-                    || !TendrilTrace.loaded(world,held.source())) return false;
+            if (!near(source,point) || ids.full() || !TendrilTrace.loaded(world,held.source())) return false;
+            if (flights.size()>=FlowPacket.LIMIT) {
+                if (ringCapacity>0 && !hasShredding() && evictOldestOrbit()) persist();
+                return false;
+            }
             var checked=cut.pending(world);
             require(checked!=null && same(held,checked),"触手交付收据已变化");
-            short visual=ringCapacity>0
-                    ? FlowPath.packVisual(FlowPath.PHASE_ORBIT,paletteFor(held.cargo().state()),0)
-                    : 0;
+            short visual=FlowPath.packVisual(FlowPath.PHASE_ORBIT,paletteFor(held.cargo().state()),0);
             var unit=new FlowPath.Unit(held.id(),clock,source,point,held.peel(),visual);
             failed=true;
             ids.add(file,held.id());
@@ -264,16 +276,37 @@ final class StageSupply {
         int bias=FlowPath.visualCorruptionBias(f.unit.visual());
         short nextVis=FlowPath.packVisual(newPhase,palette,bias);
         long shred=newPhase==FlowPath.PHASE_OVERCAP_SHRED ? clock : -1L;
+        boolean debris=f.debris || newPhase==FlowPath.PHASE_DEBRIS_EJECT;
         var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),nextVis);
-        flights.put(id,new Flight(updated,f.source,f.cargo,shred));
+        flights.put(id,new Flight(updated,f.source,f.cargo,shred,debris));
         motion=null;
         if (world!=null) persist();
         return true;
     }
 
     private static boolean isDebrisBucket(Flight f) {
-        return f.cargo.state().is(ShellBlocks.STORM.get())
+        return f.debris || f.cargo.state().is(ShellBlocks.STORM.get())
                 || FlowPath.visualPhase(f.unit.visual())==FlowPath.PHASE_DEBRIS_EJECT;
+    }
+
+    private boolean hasShredding() {
+        for (var f : flights.values()) if (f.shredStart>=0) return true;
+        return false;
+    }
+
+    private boolean evictOldestOrbit() {
+        for (var entry : flights.entrySet()) {
+            var f=entry.getValue();
+            if (f.shredStart>=0 || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
+            int palette=FlowPath.visualPalette(f.unit.visual());
+            int bias=FlowPath.visualCorruptionBias(f.unit.visual());
+            short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
+            var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),shredVis);
+            flights.put(entry.getKey(),new Flight(updated,f.source,f.cargo,clock,f.debris));
+            motion=null;
+            return true;
+        }
+        return false;
     }
 
     /** Call once per accepted server frame. Neither wall time nor unloaded time earns a delivery. */
@@ -283,12 +316,9 @@ final class StageSupply {
         long now=level.getGameTime();
         if (lastTick==now) return;
         lastTick=now;
-        if (flights.isEmpty()) {
-            if (!knockdownProtection.isEmpty()) knockdownProtection.values().removeIf(until -> until<=clock);
-            return;
-        }
+        if (!knockdownProtection.isEmpty()) knockdownProtection.values().removeIf(until -> until<=now);
+        if (flights.isEmpty()) return;
         clock=Math.incrementExact(clock);
-        if (!knockdownProtection.isEmpty()) knockdownProtection.values().removeIf(until -> until<=clock);
         boolean changed=false;
         if (ringCapacity==0) {
             var iterator=flights.values().iterator();
@@ -317,27 +347,7 @@ final class StageSupply {
             // 2. Evict oldest non-shredding ORBIT units when active count exceeds ringCapacity (N_max).
             int activeNonShred=0;
             for (var f : flights.values()) if (f.shredStart<0) activeNonShred++;
-            while (activeNonShred>ringCapacity) {
-                UUID victim=null;
-                UUID fallback=null;
-                for (var entry : flights.entrySet()) {
-                    var f=entry.getValue();
-                    if (f.shredStart>=0) continue;
-                    if (fallback==null) fallback=entry.getKey();
-                    if (FlowPath.visualPhase(f.unit.visual())==FlowPath.PHASE_ORBIT) {
-                        victim=entry.getKey();
-                        break;
-                    }
-                }
-                UUID chosen=victim!=null ? victim : fallback;
-                if (chosen==null) break;
-                var f=flights.get(chosen);
-                int palette=FlowPath.visualPalette(f.unit.visual());
-                int bias=FlowPath.visualCorruptionBias(f.unit.visual());
-                short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
-                var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),shredVis);
-                flights.put(chosen,new Flight(updated,f.source,f.cargo,clock));
-                motion=null;
+            while (activeNonShred>ringCapacity && evictOldestOrbit()) {
                 changed=true;
                 activeNonShred--;
             }
@@ -363,29 +373,39 @@ final class StageSupply {
             var state=f.cargo.state();
             boolean stormBlock=state.is(ShellBlocks.STORM.get());
             var dropPos=BlockPos.containing(pos);
-            long protectUntil=clock+protectTicks;
+            if (!level.isPositionEntityTicking(dropPos)) return null;
+            long protectUntil=level.getGameTime()+protectTicks;
+
+            Entity spawnedEntity;
+            boolean spawned;
+            if (level.getBlockState(dropPos).isAir()) {
+                var falling=FallingBlockEntity.fall(level,dropPos,state);
+                falling.setPos(pos.x,pos.y,pos.z);
+                falling.setDeltaMovement(vel);
+                falling.dropItem=true;
+                falling.getPersistentData().putLong(KNOCKDOWN_PROTECT_TAG,protectUntil);
+                spawnedEntity=falling;
+                spawned=!falling.isRemoved() && level.getEntity(falling.getId())==falling;
+            } else {
+                var item=new ItemEntity(level,pos.x,pos.y,pos.z,new ItemStack(state.getBlock()));
+                item.setDeltaMovement(vel);
+                item.getPersistentData().putLong(KNOCKDOWN_PROTECT_TAG,protectUntil);
+                spawnedEntity=item;
+                spawned=level.addFreshEntity(item) && !item.isRemoved();
+            }
+            if (!spawned) return null;
 
             flights.remove(id);
             placed++;
             motion=null;
             knockdownProtection.put(dropPos,protectUntil);
-            persist();
-
-            boolean spawned=false;
-            if (level.isPositionEntityTicking(dropPos)) {
-                if (level.getBlockState(dropPos).isAir()) {
-                    var falling=FallingBlockEntity.fall(level,dropPos,state);
-                    falling.setPos(pos.x,pos.y,pos.z);
-                    falling.setDeltaMovement(vel);
-                    falling.dropItem=true;
-                    spawned=true;
-                } else {
-                    var item=new ItemEntity(level,pos.x,pos.y,pos.z,new ItemStack(state.getBlock()));
-                    item.setDeltaMovement(vel);
-                    spawned=level.addFreshEntity(item);
-                }
+            try {
+                persist();
+            } catch (RuntimeException ex) {
+                spawnedEntity.discard();
+                throw ex;
             }
-            return new KnockdownResult(id,pos,vel,state,stormBlock,protectUntil,spawned);
+            return new KnockdownResult(id,pos,vel,state,stormBlock,protectUntil,true);
         } finally { busy=false; }
     }
 

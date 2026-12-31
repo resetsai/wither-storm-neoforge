@@ -160,7 +160,7 @@ final class FlowReplica {
     FlowPath.Hit hit(Vec3 from,Vec3 to,long now) {
         if (!visible(now) || !FlowPath.valid(from) || !FlowPath.valid(to)) return null;
         FlowPath.Hit best = null;
-        for (var track : tracks.values()) if (track.shown!=null)
+        for (var track : tracks.values()) if (track.shown!=null && FlowPath.visualPhase(track.unit.visual())!=FlowPath.PHASE_OVERCAP_SHRED)
             best = FlowPath.nearer(best,track.unit.id(),track.shown,from,to);
         return best;
     }
