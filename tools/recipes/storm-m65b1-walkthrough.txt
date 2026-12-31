@@ -11,7 +11,7 @@ wait 420
 /stormlocal start
 /stormm65b1 init
 /flex storm idle
-until 810
+until 720
 /stormm65b1 approach
 until 860
 /flex storm window ready
