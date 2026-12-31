@@ -184,6 +184,21 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
         if (player == null) return;
         BlockPos origin = stageOriginPos;
+        if ("APPROACH".equals(watch)) {
+            if (origin != null && player.getAbilities().flying) {
+                StormWork work = findWork(player.serverLevel());
+                if (work != null) {
+                    var frame = work.frame();
+                    Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
+                    var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
+                    player.setDeltaMovement(Vec3.ZERO);
+                    player.connection.teleport(
+                            origin.getX() + pos.x(), origin.getY() + pos.y() + 2.5, origin.getZ() + pos.z(),
+                            180f, 50f);
+                }
+            }
+            return;
+        }
         if ("HOLE".equals(watch)) {
             double drop = measureHoleDrop(player, origin);
             if (drop > maxDropY) maxDropY = drop;
@@ -348,6 +363,14 @@ public final class PerfM65b1Walkthrough {
         return Double.NaN;
     }
 
+    private static StormWork findWork(ServerLevel world) {
+        var stage = world.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
+        if (stage == null) return null;
+        var data = stage.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess());
+        if (data.getInt("Divisor") != 1) return null;
+        return StormStage.currentWork(world, data.getUUID("Id"), data.getLong("Epoch"));
+    }
+
     private static StormWork requireWork(CommandSourceStack src) {
         ServerLevel world = src.getLevel();
         var stage = world.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
@@ -415,6 +438,8 @@ public final class PerfM65b1Walkthrough {
         p.getAbilities().flying = true;
         p.onUpdateAbilities();
         p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 2.5, origin.getZ() + pos.z(), 180f, 50f);
+        trackedPlayer = p.getUUID();
+        activeWatch = "APPROACH";
         src.getServer().getCommands().performPrefixedCommand(src, "flex storm window touch");
         LogUtils.getLogger().info("M65B1_APPROACH t={} anchor={} pos={}",
                 src.getLevel().getGameTime(), ARM_ANCHOR.toShortString().replace(" ", ""), p.position());
@@ -425,6 +450,7 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
         stopSteering();
+        activeWatch = null;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         if (s == null || !s.includes(ARM_ANCHOR) || s.state(ARM_ANCHOR) <= 0) {
             throw new IllegalStateException("触手根目标窗口尚未就绪: sample=" + s);
@@ -595,12 +621,12 @@ public final class PerfM65b1Walkthrough {
                 && supportStreak >= MIN_SUPPORT_STREAK;
         boolean clientMatch = clientMatchStreak >= Math.min(3, MIN_SUPPORT_STREAK);
         LogUtils.getLogger().info(
-                "M65B1_REFILL t={} uuid={} mode={} supported={} ground={} vertErr={} horizErr={} supportStreak={} clientMatch={} invCobble={} invLadder={}",
+                "M65B1_REFILL t={} uuid={} mode={} supported={} ground={} vertErr={} horizErr={} supportStreak={} clientMatch={} invCobble={} invLadder={} site={}",
                 src.getLevel().getGameTime(), p.getUUID(), lastMode, sustained, lastOnGround,
                 String.format(java.util.Locale.ROOT, "%.4f", lastVertErr),
                 String.format(java.util.Locale.ROOT, "%.4f", lastHorizErr),
                 supportStreak, clientMatch,
-                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), lastSite);
         return 1;
     }
 
@@ -761,12 +787,12 @@ public final class PerfM65b1Walkthrough {
                 && supportStreak >= MIN_SUPPORT_STREAK;
         boolean clientMatch = clientMatchStreak >= Math.min(3, MIN_SUPPORT_STREAK);
         LogUtils.getLogger().info(
-                "M65B1_TORSO t={} uuid={} mode={} group={} supported={} ground={} vertErr={} horizErr={} supportStreak={} clientMatch={} invCobble={} invLadder={}",
+                "M65B1_TORSO t={} uuid={} mode={} group={} supported={} ground={} vertErr={} horizErr={} supportStreak={} clientMatch={} invCobble={} invLadder={} site={}",
                 src.getLevel().getGameTime(), p.getUUID(), lastMode, lastGroup, sustained, lastOnGround,
                 String.format(java.util.Locale.ROOT, "%.4f", lastVertErr),
                 String.format(java.util.Locale.ROOT, "%.4f", lastHorizErr),
                 supportStreak, clientMatch,
-                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), lastSite);
         return 1;
     }
 
