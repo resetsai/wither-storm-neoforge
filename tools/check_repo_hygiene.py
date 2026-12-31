@@ -1,7 +1,7 @@
 """仓库规范与文档卫生机械门禁（纯 Python 标准库）。
 
 校验范围：
-1. Tier 0/1/2 必需治理文件完整性；
+1. Tier 0/1/2 必需治理文件完整性（含 docs/REPO_MAP.md 与 tools/gen_repo_map.py）；
 2. 治理文档与 ADR 中的相对 Markdown 链接（含行内链接与引用式链接）零断链；
 3. 活跃治理文档禁止残留死分支名（如 feat/flexible-volume）；
 4. 活跃治理文档引用的 .github/workflows/*.yml|yaml 必须真实存在（零幽灵工作流）；
@@ -30,6 +30,7 @@ REQUIRED_GOVERNANCE_FILES = (
     ".github/pull_request_template.md",
     ".github/workflows/build.yml",
     "docs/INDEX.md",
+    "docs/REPO_MAP.md",
     "docs/agent-engineering-guide.md",
     "docs/DECISIONS.md",
     "docs/architecture.md",
@@ -37,6 +38,7 @@ REQUIRED_GOVERNANCE_FILES = (
     "tools/ci_run.py",
     "tools/check_arch_fitness.py",
     "tools/check_pr_risk.py",
+    "tools/gen_repo_map.py",
     "docs/industrial-standards.md",
     "CHANGELOG.md",
     ".github/CODEOWNERS",
@@ -49,6 +51,7 @@ ACTIVE_GOVERNANCE_DOCS = (
     ".github/copilot-instructions.md",
     ".github/pull_request_template.md",
     "docs/INDEX.md",
+    "docs/REPO_MAP.md",
     "docs/agent-engineering-guide.md",
     "docs/industrial-standards.md",
     "CHANGELOG.md",

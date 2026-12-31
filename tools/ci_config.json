@@ -6,6 +6,10 @@
     ],
     [
       "tools/check_arch_fitness.py"
+    ],
+    [
+      "tools/gen_repo_map.py",
+      "--check"
     ]
   ],
   "gametests": {

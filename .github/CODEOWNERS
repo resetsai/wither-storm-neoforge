@@ -6,6 +6,7 @@
 /models/storm-v1/data/         @resetsai
 /docs/decisions/               @resetsai
 /docs/INDEX.md                 @resetsai
+/docs/REPO_MAP.md              @resetsai
 /docs/industrial-standards.md  @resetsai
 /.github/workflows/            @resetsai
 /build.gradle                  @resetsai
@@ -17,5 +18,7 @@
 /tools/ci_*.py                 @resetsai
 /tools/check_*.py              @resetsai
 /tools/test_check_*.py         @resetsai
+/tools/gen_repo_map.py         @resetsai
+/tools/test_gen_repo_map.py    @resetsai
 /tools/verify_flex.py          @resetsai
 /tools/bind_storm.py           @resetsai

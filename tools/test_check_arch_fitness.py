@@ -168,6 +168,83 @@ class CheckArchFitnessTests(unittest.TestCase):
             errors, _ = arch.check_architecture(Path(td), ratchets=ratchets)
             self.assertTrue(any("棘轮白名单已过期" in e and "LegacyFlow.java" in e for e in errors))
 
+    def test_blocks_generic_antipattern_filenames(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            for bad in (
+                "StormManager.java",
+                "BlockHelper.java",
+                "MathUtil.java",
+                "GridUtils.java",
+                "ChunkService.java",
+                "FlowImpl.java",
+            ):
+                (flex / bad).write_text("class X {}\n", encoding="utf-8")
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            for bad in (
+                "StormManager.java",
+                "BlockHelper.java",
+                "MathUtil.java",
+                "GridUtils.java",
+                "ChunkService.java",
+                "FlowImpl.java",
+            ):
+                self.assertTrue(any("泛化废话命名后缀" in e and bad in e for e in errors), bad)
+
+    def test_blocks_non_static_wildcard_and_duplicate_imports_but_allows_static_wildcard(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            (flex / "GoodStatic.java").write_text(
+                "import static java.lang.Math.*;\n"
+                "// import java.util.*;\n"
+                "// import java.util.List;\n"
+                "import java.util.List;\n"
+                "class GoodStatic {}\n",
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertEqual(errors, [])
+
+            (flex / "BadImports.java").write_text(
+                "import java.io.File; import java.util.*; import java.io.File;\n"
+                "class BadImports {}\n",
+                encoding="utf-8",
+            )
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("通配符导入" in e and "BadImports.java" in e for e in errors))
+            self.assertTrue(any("重复 import" in e and "java.io.File" in e for e in errors))
+
+    def test_blocks_crlf_and_leading_tabs(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            (flex / "WinCrlf.java").write_bytes(b"class WinCrlf {\r\n    int x;\r\n}\r\n")
+            (flex / "TabIndent.java").write_text("class TabIndent {\n\tint x;\n}\n", encoding="utf-8")
+            errors, _ = arch.check_architecture(Path(td), ratchets=EMPTY_RATCHETS)
+            self.assertTrue(any("CRLF" in e and "WinCrlf.java" in e for e in errors))
+            self.assertTrue(any("制表符缩进" in e and "TabIndent.java" in e for e in errors))
+
+    def test_large_file_600_ratchet_blocks_new_and_shrinks_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            flex, _ = _scaffold(Path(td))
+            ratchets = dict(EMPTY_RATCHETS)
+            ratchets["RATCHET_LARGE_FILES_600"] = frozenset({"LegacyBig.java"})
+
+            # Exactly 600 lines is allowed; 601 lines is blocked
+            (flex / "AtLimit.java").write_text("class AtLimit {\n" + "// line\n" * 598 + "}\n", encoding="utf-8")
+            (flex / "LegacyBig.java").write_text("class LegacyBig {\n" + "// line\n" * 640 + "}\n", encoding="utf-8")
+            errors, _ = arch.check_architecture(Path(td), ratchets=ratchets)
+            self.assertEqual(errors, [])
+
+            (flex / "TooBig.java").write_text("class TooBig {\n" + "// line\n" * 599 + "}\n", encoding="utf-8")
+            errors, _ = arch.check_architecture(Path(td), ratchets=ratchets)
+            self.assertTrue(any("超过 600 行" in e and "TooBig.java" in e for e in errors))
+
+            # Clean up TooBig and shrink LegacyBig <= 600 -> stale ratchet must fail
+            (flex / "TooBig.java").unlink()
+            (flex / "LegacyBig.java").write_text("class LegacyBig {\n" + "// line\n" * 100 + "}\n", encoding="utf-8")
+            errors, _ = arch.check_architecture(Path(td), ratchets=ratchets)
+            self.assertTrue(any("RATCHET_LARGE_FILES_600" in e and "LegacyBig.java" in e for e in errors))
+
 
 if __name__ == "__main__":
     unittest.main()
