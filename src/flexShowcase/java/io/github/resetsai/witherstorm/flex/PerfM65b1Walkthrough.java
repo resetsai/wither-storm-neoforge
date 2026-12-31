@@ -186,7 +186,7 @@ public final class PerfM65b1Walkthrough {
         if (player == null) return;
         BlockPos origin = stageOriginPos;
         if ("APPROACH".equals(watch)) {
-            if (origin != null && player.getAbilities().flying) {
+            if (origin != null && player.getAbilities().flying && (player.serverLevel().getGameTime() & 3L) == 0L) {
                 StormWork work = findWork(player.serverLevel());
                 if (work != null) {
                     var frame = work.frame();
@@ -458,7 +458,7 @@ public final class PerfM65b1Walkthrough {
         }
         BlockPos origin = stageOrigin(src);
         stageOriginPos = origin;
-        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.005, 0);
+        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.05, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -532,7 +532,7 @@ public final class PerfM65b1Walkthrough {
         activeWatch = null;
         double drop = measureHoleDrop(p, stageOrigin(src));
         if (drop > maxDropY) maxDropY = drop;
-        StormSupport s = StormSupport.at(playerOrNull(p), p.position());
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
         String mode = s == null ? "NONE" : s.mode().name();
         boolean dropped = maxDropY > 0.35;
         LogUtils.getLogger().info(
@@ -541,10 +541,6 @@ public final class PerfM65b1Walkthrough {
                 String.format(java.util.Locale.ROOT, "%.4f", maxDropY),
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
         return 1;
-    }
-
-    private static ServerLevel playerOrNull(ServerPlayer p) {
-        return p.serverLevel();
     }
 
     /** Dynamically picks a solid horizontal neighbor of savedHoleCell with 2 air blocks above and steps onto it. */
