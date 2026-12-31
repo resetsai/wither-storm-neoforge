@@ -35,9 +35,9 @@ shot m65b1-02-refill
 until 1814
 /flex storm window ready
 until 1821
-/stormm65b1 mountLadder
 jump on
-wait 12
+/stormm65b1 mountLadder
+wait 18
 jump off
 wait 2
 /stormm65b1 checkLadder

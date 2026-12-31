@@ -532,7 +532,11 @@ public final class PerfM65b1Walkthrough {
                                     fallback = pos;
                                     fallbackFacing = d;
                                 }
-                                if (body.getBlockState(pos.above(2)).isAir()) {
+                                BlockPos front = pos.relative(d);
+                                if (body.getBlockState(pos.above(2)).isAir()
+                                        && body.getBlockState(front).isAir()
+                                        && body.getBlockState(front.above()).isAir()
+                                        && body.getBlockState(front.above(2)).isAir()) {
                                     found = pos;
                                     facing = d;
                                     break;
@@ -570,7 +574,14 @@ public final class PerfM65b1Walkthrough {
         BlockPos origin = stageOrigin(src);
         hoverOrigin = origin;
         StormSupport active = refreshed != null ? refreshed : s;
-        Vec3 center = projectCellPoint(active, origin, ladderWallGroup, found, 0.25);
+        var frame = active.frame();
+        var rig = frame.rig();
+        int g = ladderWallGroup >= 0 ? ladderWallGroup : 4;
+        double lx = found.getX() + 0.5 + facing.getStepX() * 0.22;
+        double ly = found.getY() + 0.25;
+        double lz = found.getZ() + 0.5 + facing.getStepZ() * 0.22;
+        var lv = frame.project(rig.bind(g, lx, ly, lz), new Vector3d(lx, ly, lz));
+        Vec3 center = new Vec3(lv.x + origin.getX(), lv.y + origin.getY(), lv.z + origin.getZ());
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
