@@ -48,7 +48,7 @@ BASE_OFFLINE_COMMANDS: list[list[str]] = [
     [
         "tools/check_m65b1_walkthrough.py",
         "--negatives",
-        "docs/flex-m65b1-walkthrough-results.txt",
+        "docs/archive/logs/flex-m65b1-walkthrough-results.txt",
     ],
     [
         "tools/check_storm_escape.py",
