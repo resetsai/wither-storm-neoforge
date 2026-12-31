@@ -49,6 +49,8 @@ public final class PerfM65b1Walkthrough {
     private static volatile double maxClimbY;
     private static volatile boolean sawLadder;
     private static volatile boolean sawClimbable;
+    private static volatile boolean ladderTouched;
+    private static volatile String ladderMode = "NONE";
     private static volatile String activeWatch;
     private static volatile UUID trackedPlayer;
     private static volatile boolean sawTentacleSupported;
@@ -70,6 +72,7 @@ public final class PerfM65b1Walkthrough {
         var root = Commands.literal("stormm65b1").requires(PerfFloorLanding::allowed);
         root.then(Commands.literal("init").executes(ctx -> init(ctx.getSource())));
         root.then(Commands.literal("approach").executes(ctx -> approach(ctx.getSource())));
+        root.then(Commands.literal("hover").executes(ctx -> hover(ctx.getSource())));
         root.then(Commands.literal("landTentacle").executes(ctx -> landTentacle(ctx.getSource())));
         root.then(Commands.literal("checkTentacle").executes(ctx -> checkTentacle(ctx.getSource())));
         root.then(Commands.literal("digHole").executes(ctx -> digHole(ctx.getSource())));
@@ -142,10 +145,25 @@ public final class PerfM65b1Walkthrough {
                 if (clientMatchesServer(s)) sawRefillClientMatch = true;
             }
         } else if ("LADDER".equals(watch)) {
-            if (FlexBodies.ladder(player)) sawLadder = true;
-            if (player.onClimbable()) sawClimbable = true;
-            double climb = measureLadderClimb(player);
-            if (climb > maxClimbY) maxClimbY = climb;
+            boolean onLad = FlexBodies.ladder(player);
+            boolean climbable = player.onClimbable();
+            if (onLad) sawLadder = true;
+            if (climbable) sawClimbable = true;
+            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
+            if (s != null && "LIVE".equals(s.mode().name())) ladderMode = "LIVE";
+            if (!ladderTouched && (onLad || climbable || sawLadder || sawClimbable)) {
+                ladderTouched = true;
+                preClimbY = player.getY();
+                BlockPos lad = ladderCell;
+                BlockPos origin = hoverOrigin;
+                if (lad != null && origin != null && s != null) {
+                    preClimbRelY = player.getY() - projectCellCenter(s, origin, ladderWallGroup, lad).y;
+                }
+            }
+            if (ladderTouched) {
+                double climb = measureLadderClimb(player);
+                if (climb > maxClimbY) maxClimbY = climb;
+            }
         } else if ("TORSO".equals(watch)) {
             StormSupport s = StormSupport.at(player.serverLevel(), player.position());
             if (s != null && "LIVE".equals(s.mode().name()) && isSupported(player, s)) {
@@ -168,6 +186,8 @@ public final class PerfM65b1Walkthrough {
         hoverOrigin = null;
         activeWatch = null;
         trackedPlayer = null;
+        ladderTouched = false;
+        ladderMode = "NONE";
         sawTentacleSupported = false;
         sawTentacleClientMatch = false;
         tentacleMode = "NONE";
@@ -301,6 +321,26 @@ public final class PerfM65b1Walkthrough {
         activeWatch = "HOVER";
         LogUtils.getLogger().info("M65B1_APPROACH t={} anchor={} pos={}",
                 src.getLevel().getGameTime(), ARM_ANCHOR.toShortString(), p.position());
+        return 1;
+    }
+
+    private static int hover(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        StormWork work = requireWork(src);
+        BlockPos origin = stageOrigin(src);
+        hoverOrigin = origin;
+        var frame = work.frame();
+        Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
+        var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
+        p.setOnGround(false);
+        p.getAbilities().mayfly = true;
+        p.getAbilities().flying = true;
+        p.onUpdateAbilities();
+        p.setDeltaMovement(Vec3.ZERO);
+        p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
+        activeWatch = "HOVER";
+        LogUtils.getLogger().info("M65B1_HOVER t={} pos={}", src.getLevel().getGameTime(), p.position());
         return 1;
     }
 
@@ -529,12 +569,14 @@ public final class PerfM65b1Walkthrough {
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
-        p.connection.teleport(center.x, center.y - 0.45, center.z, 180f, 0f);
-        preClimbY = center.y - 0.45;
-        preClimbRelY = -0.45;
+        p.connection.teleport(center.x, center.y + 9.5, center.z, 180f, 0f);
+        preClimbY = center.y + 9.5;
+        preClimbRelY = 9.5;
         maxClimbY = 0.0;
         sawLadder = false;
         sawClimbable = false;
+        ladderTouched = false;
+        ladderMode = "NONE";
         activeWatch = "LADDER";
         LogUtils.getLogger().info("M65B1_MOUNT_LADDER t={} cell={} group={} facing={} pos={}",
                 src.getLevel().getGameTime(), found.toShortString(), ladderWallGroup, facing, center);
@@ -547,10 +589,12 @@ public final class PerfM65b1Walkthrough {
         activeWatch = null;
         if (FlexBodies.ladder(p)) sawLadder = true;
         if (p.onClimbable()) sawClimbable = true;
-        double climb = measureLadderClimb(p);
-        if (climb > maxClimbY) maxClimbY = climb;
+        if (ladderTouched) {
+            double climb = measureLadderClimb(p);
+            if (climb > maxClimbY) maxClimbY = climb;
+        }
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        String mode = s == null ? "NONE" : s.mode().name();
+        String mode = !"NONE".equals(ladderMode) ? ladderMode : (s == null ? "NONE" : s.mode().name());
         LogUtils.getLogger().info(
                 "M65B1_LADDER uuid={} mode={} ladder={} onClimbable={} climbY={} invCobble={} invLadder={}",
                 p.getUUID(), mode, sawLadder, sawClimbable,
