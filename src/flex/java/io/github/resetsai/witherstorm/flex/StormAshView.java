@@ -21,8 +21,8 @@ import org.joml.Vector3f;
 @EventBusSubscriber(modid = "witherstorm", value = Dist.CLIENT)
 public final class StormAshView {
     private static final int MAX_PER_TICK = 4;
-    private static final double MAX_DISTANCE = 192.0;
-    private static final double MAX_DISTANCE_SQ = MAX_DISTANCE * MAX_DISTANCE;
+    private static final double MAX_DISTANCE = 288.0;
+    private static final double FULL_SCALE_DISTANCE = 2800.0;
     private static final DustParticleOptions CHAR_DUST =
             new DustParticleOptions(new Vector3f(0.20f, 0.16f, 0.24f), 1.35f);
     private static final DustParticleOptions EMBER_DUST =
@@ -76,7 +76,8 @@ public final class StormAshView {
         double dx = viewer.getX() - ox;
         double dy = viewer.getY() - oy;
         double dz = viewer.getZ() - oz;
-        if (dx * dx + dy * dy + dz * dz > MAX_DISTANCE_SQ) return;
+        double maxDist = Math.max(MAX_DISTANCE, FULL_SCALE_DISTANCE / Math.max(1, state.divisor()));
+        if (dx * dx + dy * dy + dz * dz > maxDist * maxDist) return;
 
         int budget = status == ParticleStatus.ALL ? MAX_PER_TICK : MAX_PER_TICK / 2;
         RandomSource rng = world.getRandom();

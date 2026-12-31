@@ -351,7 +351,7 @@ public final class StormArmAudit {
                         continue;
                     }
                     double mid=(path.s(p.k)+path.s(p.k+1))*.5;
-                    double w=ArmPath.smooth((mid-path.s(path.root()))/.15);
+                    double w=ArmPath.smooth((mid-path.s(path.root()))/(p.g>=4 && p.g<=9 ? .07 : .15));
                     double expected=path.segment(p.k+1)*(1+w*(pose.bend(p.g,mid).stretch()-1));
                     maxLengthError=Math.max(maxLengthError,Math.abs(d-expected));
                     double dot=Math.abs(f.orientation(p.g,p.k).dot(f.orientation(p.g,p.k+1)));
