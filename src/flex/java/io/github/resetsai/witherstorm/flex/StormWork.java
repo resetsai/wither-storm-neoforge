@@ -225,10 +225,10 @@ final class StormWork {
             }
             supply.tick(world,anchor,radius());
             receive(world,beam.update(world,accepted,state,cut,window));
-            var abortedPeels=beam.drainAbortedPeels();
+            var abortedPeels=beam.pendingAbortedPeels();
             if (!abortedPeels.isEmpty()) {
                 try {
-                    supply.releasePeel(abortedPeels);
+                    if (supply.releasePeel(abortedPeels)) beam.clearAbortedPeels();
                 } catch (StageSupplyFile.PreCommitException ex) {
                     LogUtils.getLogger().warn("Aborted peel release rolled back before commit: {}",ex.getMessage());
                 } catch (IllegalStateException ex) {

@@ -324,8 +324,8 @@ final class StageSupply {
     }
 
     /** Shorten remaining Peel hold on aborted lifts so already-debited blocks detach smoothly without hanging. */
-    void releasePeel(List<UUID> abortedIds) {
-        if (failed || busy || abortedIds.isEmpty()) return;
+    boolean releasePeel(List<UUID> abortedIds) {
+        if (failed || busy || abortedIds.isEmpty() || (world!=null && world.noSave)) return false;
         busy=true;
         try {
             var prior=new java.util.HashMap<UUID,Flight>();
@@ -342,7 +342,7 @@ final class StageSupply {
             }
             if (!prior.isEmpty()) {
                 motion=null;
-                if (world!=null && !world.noSave) {
+                if (world!=null) {
                     try {
                         persist();
                     } catch (StageSupplyFile.PreCommitException ex) {
@@ -353,6 +353,7 @@ final class StageSupply {
                     }
                 }
             }
+            return true;
         } finally { busy=false; }
     }
 

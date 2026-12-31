@@ -38,16 +38,18 @@ final class StormBeam {
         light=null;
     }
 
-    List<UUID> drainAbortedPeels() {
-        if (abortedPeels.isEmpty()) return List.of();
-        var drained=List.copyOf(abortedPeels);
+    List<UUID> pendingAbortedPeels() {
+        return abortedPeels.isEmpty()?List.of():List.copyOf(abortedPeels);
+    }
+
+    void clearAbortedPeels() {
         abortedPeels.clear();
-        return drained;
     }
 
     private void recordAbortedPeel(Order shot) {
         if (shot!=null && shot.lift!=null && shot.lift.paid()>0 && !shot.lift.done()) {
             abortedPeels.addAll(shot.lift.debitedIds());
+            if (abortedPeels.size()>256) abortedPeels.subList(0,abortedPeels.size()-256).clear();
         }
     }
 

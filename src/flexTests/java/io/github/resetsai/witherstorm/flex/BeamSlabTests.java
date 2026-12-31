@@ -231,7 +231,18 @@ public final class BeamSlabTests {
                             h.assertTrue(blocked.isEmpty(), "Debited cell after grace window expired");
                             h.assertTrue(!t.world.isEmptyBlock(lift.next()), "Remaining cell damaged after abort");
 
-                            supply.releasePeel(lift.debitedIds());
+                            // Red-team P2: world.noSave == true must refuse mutation so memory never forks from disk.
+                            t.world.noSave = true;
+                            try {
+                                h.assertTrue(!supply.releasePeel(lift.debitedIds()),
+                                        "releasePeel must refuse mutation while world.noSave is true");
+                                h.assertTrue(supply.units().stream().anyMatch(u -> u.peel() != null && u.peel().delay() == 2),
+                                        "releasePeel mutated memory peel delay while world.noSave was true");
+                            } finally {
+                                t.world.noSave = false;
+                            }
+                            h.assertTrue(supply.releasePeel(lift.debitedIds()),
+                                    "releasePeel must commit once world.noSave is false");
                             var reloaded = new StageSupply(t.stage);
                             reloaded.load(t.world);
                             for (var u : reloaded.units()) {
