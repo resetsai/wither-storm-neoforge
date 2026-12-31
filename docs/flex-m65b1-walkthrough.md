@@ -43,3 +43,12 @@
 PASS M65B1_WALKTHROUGH uuid=380df991-f603-344c-a090-369bad2a924a chunks=0->576->0 dropY=2.6946 climbY=8.0095 group=4->0 invCobble=5 invLadder=8->7
 PASS M65B1_NEGATIVES rejected=11
 ```
+
+## 云端无头客户端实拍截图（Xvfb + Mesa llvmpipe）
+
+以下 4 张实拍截图来自 [Run 52913997440](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52913997440)（`1280×720`，软件光栅行为代理，不代表 RTX 4070 实机画质与帧率）：
+
+1. 踏上运动触手承托：![踏上运动触手](media/m65b1/m65b1-01-tentacle.jpg)
+2. 运动中脚下开孔后补回重新承托：![补回重新承托](media/m65b1/m65b1-02-refill.jpg)
+3. 臂根挂梯上爬并跨接缝进入躯干：![挂梯进入躯干](media/m65b1/m65b1-03-ladder-torso.jpg)
+4. 跳回主世界空气并远离释放零区块：![跳离释放零区块](media/m65b1/m65b1-04-released.jpg)
