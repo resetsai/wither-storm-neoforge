@@ -69,6 +69,7 @@ public final class PerfM65b1Walkthrough {
     private static volatile int watchTargetGroup = 4;
     private static volatile int supportStreak;
     private static volatile int clientMatchStreak;
+    private static volatile int watchTicks;
     private static volatile boolean lastOnGround;
     private static volatile boolean lastSupported;
     private static volatile double lastVertErr = 999.0;
@@ -245,6 +246,7 @@ public final class PerfM65b1Walkthrough {
         watchTargetGroup = group;
         supportStreak = 0;
         clientMatchStreak = 0;
+        watchTicks = 0;
         lastOnGround = false;
         lastSupported = false;
         lastVertErr = 999.0;
@@ -292,6 +294,18 @@ public final class PerfM65b1Walkthrough {
             clientMatchStreak++;
         } else {
             clientMatchStreak = 0;
+        }
+        watchTicks++;
+        if ("TENTACLE".equals(activeWatch) && watchTicks <= 8) {
+            LogUtils.getLogger().info(
+                    "M65B1_TRACE tick={} t={} py={} topY={} ground={} sup={} fly={} vErr={} hErr={} streak={}",
+                    watchTicks, player.serverLevel().getGameTime(),
+                    String.format(java.util.Locale.ROOT, "%.3f", player.getY()),
+                    String.format(java.util.Locale.ROOT, "%.3f", top.y),
+                    onGround, supported, player.getAbilities().flying,
+                    String.format(java.util.Locale.ROOT, "%.3f", vertErr),
+                    String.format(java.util.Locale.ROOT, "%.3f", horizErr),
+                    supportStreak);
         }
     }
 
