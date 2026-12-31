@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import java.io.IOException;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -234,10 +235,15 @@ public final class StormLightView {
             RenderSystem.disableCull();
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
-            // The common survey layer is not an acquisition volume. Derive it from
-            // the accepted eye pose without creating entities or requesting chunks.
+            // Align client tractor beam cones with MCSM lifecycle: idle/search/bite/hurt/discharge
+            // keep eye glow on the body mesh only; cones ignite on active PULL/SWEEP lock or server beam.
+            var pose=view.action();
+            var cue=state.current(pose.clock());
+            boolean beamBeat=!cue.discharge()
+                    && (cue.beat()==StormScore.Beat.PULL || cue.beat()==StormScore.Beat.SWEEP);
             for (int i=0;i<3;i++) {
                 boolean surge=beam!=null && beam.head()==i;
+                if (!surge && !(beamBeat && cue.lead()==i && pose.head(i).power()>0)) continue;
                 boolean paid=surge && beam.contact();
                 double reach=StormLightShape.REACH/state.divisor();
                 double segment=surge ? beam.length():reach;
