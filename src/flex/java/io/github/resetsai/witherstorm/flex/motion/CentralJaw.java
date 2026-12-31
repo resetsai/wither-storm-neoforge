@@ -15,6 +15,7 @@ final class CentralJaw {
     static final int ROOT=-176;
     static final double Y=-88, Z=-142, DEGREES=34.88;
     private static final int LOW=-152, HIGH=-56, FRONT=-107, WIDTH=FRONT-ROOT+1;
+    private static final int BLEND=4;
     private static final int MAX=65535;
     private final char[] weight=new char[(HIGH-LOW+1)*WIDTH];
 
@@ -41,12 +42,19 @@ final class CentralJaw {
         double[] a=new double[4],b=new double[4];
         for (int y=LOW;y<=HIGH;y++) {
             int i=basis(a,(y-LOW)/(double)cage.heightStep);
+            double mix=1;
+            if (y<LOW+BLEND) {
+                double t=(y-LOW)/(double)BLEND;
+                mix=t*t*(3-2*t);
+            }
             for (int z=ROOT+1;z<FRONT;z++) {
                 int j=basis(b,(z-ROOT)/(double)cage.depthStep);
                 double w=0;
                 for (int r=0;r<4;r++) for (int k=0;k<4;k++)
                     w+=cage.controls[i+r][j+k]*a[r]*b[k];
-                weight[index(y,z)]=(char)Math.round(MAX*(y==LOW ? fan(y,z) : Math.clamp(w*.0001,0,1)));
+                double spline=Math.clamp(w*.0001,0,1);
+                double value=mix<1 ? fan(y,z)*(1-mix)+spline*mix : spline;
+                weight[index(y,z)]=(char)Math.round(MAX*value);
             }
             weight[index(y,FRONT)]=MAX;
         }
