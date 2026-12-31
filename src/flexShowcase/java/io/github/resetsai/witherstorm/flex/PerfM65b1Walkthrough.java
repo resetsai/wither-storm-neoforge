@@ -177,29 +177,34 @@ public final class PerfM65b1Walkthrough {
         clearKeys = true;
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onApproachTick(ServerTickEvent.Post event) {
+        if (!"APPROACH".equals(activeWatch)) return;
+        UUID id = trackedPlayer;
+        BlockPos origin = stageOriginPos;
+        if (id == null || origin == null) return;
+        ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
+        if (player == null || !player.getAbilities().flying) return;
+        var rig = StormAssets.load().getNow(null);
+        if (rig == null) return;
+        var world = player.serverLevel();
+        var frame = rig.frame(StormScore.sample(world.getGameTime(), StormScore.idle()));
+        Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
+        var pos = frame.project(rig.bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
+        player.setDeltaMovement(Vec3.ZERO);
+        player.connection.teleport(
+                origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(),
+                180f, 50f);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onTick(ServerTickEvent.Post event) {
         String watch = activeWatch;
         UUID id = trackedPlayer;
-        if (watch == null || id == null) return;
+        if (watch == null || id == null || "APPROACH".equals(watch)) return;
         ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
         if (player == null) return;
         BlockPos origin = stageOriginPos;
-        if ("APPROACH".equals(watch)) {
-            if (origin != null && player.getAbilities().flying && (player.serverLevel().getGameTime() & 3L) == 0L) {
-                StormWork work = findWork(player.serverLevel());
-                if (work != null) {
-                    var frame = work.frame();
-                    Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
-                    var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
-                    player.setDeltaMovement(Vec3.ZERO);
-                    player.connection.teleport(
-                            origin.getX() + pos.x(), origin.getY() + pos.y() + 2.5, origin.getZ() + pos.z(),
-                            180f, 50f);
-                }
-            }
-            return;
-        }
         if ("HOLE".equals(watch)) {
             double drop = measureHoleDrop(player, origin);
             if (drop > maxDropY) maxDropY = drop;
@@ -364,14 +369,6 @@ public final class PerfM65b1Walkthrough {
         return Double.NaN;
     }
 
-    private static StormWork findWork(ServerLevel world) {
-        var stage = world.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
-        if (stage == null) return null;
-        var data = stage.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess());
-        if (data.getInt("Divisor") != 1) return null;
-        return StormStage.currentWork(world, data.getUUID("Id"), data.getLong("Epoch"));
-    }
-
     private static StormWork requireWork(CommandSourceStack src) {
         ServerLevel world = src.getLevel();
         var stage = world.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
@@ -438,7 +435,7 @@ public final class PerfM65b1Walkthrough {
         p.getAbilities().mayfly = true;
         p.getAbilities().flying = true;
         p.onUpdateAbilities();
-        p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 2.5, origin.getZ() + pos.z(), 180f, 50f);
+        p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
         trackedPlayer = p.getUUID();
         activeWatch = "APPROACH";
         src.getServer().getCommands().performPrefixedCommand(src, "flex storm window touch");
