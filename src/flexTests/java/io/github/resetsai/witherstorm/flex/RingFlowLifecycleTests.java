@@ -391,13 +391,13 @@ public final class RingFlowLifecycleTests {
                 player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.DIAMOND_SWORD));
                 var meleeUnit=owner.units().stream().filter(u -> u.id().equals(rMelee.id())).findFirst().orElseThrow();
                 var meleePos=FlowPath.position(meleeUnit,center,50,owner.time());
-                PlayerFixture.look(player,meleePos.add(0,0,-2.5),meleePos);
+                PlayerFixture.look(player,meleePos.add(0,0,2.5),meleePos);
                 var meleeRes=owner.tryMeleeKnockdown(player,rMelee.id(),80,(a,b) -> true);
                 h.assertTrue(meleeRes!=null && meleeRes.entitySpawned() && owner.placed()==1,
                         "Survival sword melee knockdown failed");
                 var shredUnit=owner.units().stream().filter(u -> u.id().equals(rShred.id())).findFirst().orElseThrow();
                 var shredPos=FlowPath.position(shredUnit,center,50,owner.time());
-                PlayerFixture.look(player,shredPos.add(0,0,-2.5),shredPos);
+                PlayerFixture.look(player,shredPos.add(0,0,2.5),shredPos);
                 h.assertTrue(owner.tryMeleeKnockdown(player,rShred.id(),80,(a,b) -> true)==null,
                         "OVERCAP_SHRED unit must not be knocked down");
 
@@ -468,13 +468,13 @@ public final class RingFlowLifecycleTests {
                             "StormDraft.candidate accepted protected knocked-down FallingBlockEntity");
 
                     // Verify expiry cleanly restores StormDraft eligibility using no-gravity ItemEntities.
-                    protectedItem=new ItemEntity(world,point.x,point.y+1.5,point.z,new ItemStack(Items.STONE));
+                    protectedItem=new ItemEntity(world,point.x,point.y+2.5,point.z+2.5,new ItemStack(Items.STONE));
                     protectedItem.setNoGravity(true);
                     protectedItem.setNoPickUpDelay();
                     protectedItem.getPersistentData().putLong(StageSupply.KNOCKDOWN_PROTECT_TAG,now+20);
                     world.addFreshEntity(protectedItem);
 
-                    normalItem=new ItemEntity(world,point.x+1.0,point.y+1.5,point.z,new ItemStack(Items.STONE));
+                    normalItem=new ItemEntity(world,point.x+2.0,point.y+2.5,point.z+2.5,new ItemStack(Items.GRANITE));
                     normalItem.setNoGravity(true);
                     normalItem.setNoPickUpDelay();
                     world.addFreshEntity(normalItem);
