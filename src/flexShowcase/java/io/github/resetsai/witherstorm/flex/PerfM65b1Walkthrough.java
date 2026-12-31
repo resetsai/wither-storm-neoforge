@@ -188,6 +188,7 @@ public final class PerfM65b1Walkthrough {
         var rig = StormAssets.load().getNow(null);
         if (rig == null) return;
         var world = player.serverLevel();
+        if ((world.getGameTime() & 1L) != 0L) return;
         var frame = rig.frame(StormScore.sample(world.getGameTime(), StormScore.idle()));
         Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
         var pos = frame.project(rig.bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
@@ -455,11 +456,19 @@ public final class PerfM65b1Walkthrough {
         }
         BlockPos origin = stageOrigin(src);
         stageOriginPos = origin;
+        var rig = s.frame().rig();
+        var nextFrame = rig.frame(StormScore.sample(src.getLevel().getGameTime() + 1, StormScore.idle()));
+        Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
+        var bind = rig.bind(4, at.x, at.y, at.z);
+        var pNow = s.frame().project(bind, new Vector3d(at.x, at.y, at.z));
+        var pNext = nextFrame.project(bind, new Vector3d(at.x, at.y, at.z));
+        Vec3 vel = new Vec3(pNext.x - pNow.x, Math.min(pNext.y - pNow.y - 0.08, -0.08), pNext.z - pNow.z);
         Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.05, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
-        p.setDeltaMovement(Vec3.ZERO);
         p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
+        p.setDeltaMovement(vel);
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
         resetSupportWatch("TENTACLE", ARM_ANCHOR, 4);
         LogUtils.getLogger().info("M65B1_LAND_TENTACLE t={} site={} pos={}",
                 src.getLevel().getGameTime(), s.cells().site.toShortString().replace(" ", ""), top);
