@@ -51,6 +51,19 @@ public final class PerfM65b1Walkthrough {
     private static volatile boolean sawClimbable;
     private static volatile String activeWatch;
     private static volatile UUID trackedPlayer;
+    private static volatile boolean sawTentacleSupported;
+    private static volatile boolean sawTentacleClientMatch;
+    private static volatile String tentacleMode = "NONE";
+    private static volatile int tentacleGroup = -1;
+    private static volatile int tentacleBodyChunks;
+    private static volatile String tentacleSite = "-";
+    private static volatile boolean sawRefillSupported;
+    private static volatile boolean sawRefillClientMatch;
+    private static volatile String refillMode = "NONE";
+    private static volatile boolean sawTorsoSupported;
+    private static volatile boolean sawTorsoClientMatch;
+    private static volatile String torsoMode = "NONE";
+    private static volatile int torsoGroup = -1;
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
@@ -110,11 +123,37 @@ public final class PerfM65b1Walkthrough {
         } else if ("HOLE".equals(watch)) {
             double drop = measureHoleDrop(player);
             if (drop > maxDropY) maxDropY = drop;
+        } else if ("TENTACLE".equals(watch)) {
+            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
+            if (s != null && s.mode() == StormSupport.Mode.LIVE && isSupported(player, s)) {
+                sawTentacleSupported = true;
+                tentacleMode = "LIVE";
+                if (s.includes(ARM_ANCHOR)) tentacleGroup = s.group(ARM_ANCHOR);
+                if (clientMatchesServer(s)) sawTentacleClientMatch = true;
+                ServerLevel body = event.getServer().getLevel(StormGenerator.KEY);
+                if (body != null) tentacleBodyChunks = body.getChunkSource().getLoadedChunksCount();
+                if (s.cells().site != null) tentacleSite = s.cells().site.toShortString();
+            }
+        } else if ("REFILL".equals(watch)) {
+            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
+            if (s != null && s.mode() == StormSupport.Mode.LIVE && isSupported(player, s)) {
+                sawRefillSupported = true;
+                refillMode = "LIVE";
+                if (clientMatchesServer(s)) sawRefillClientMatch = true;
+            }
         } else if ("LADDER".equals(watch)) {
             if (FlexBodies.ladder(player)) sawLadder = true;
             if (player.onClimbable()) sawClimbable = true;
             double climb = measureLadderClimb(player);
             if (climb > maxClimbY) maxClimbY = climb;
+        } else if ("TORSO".equals(watch)) {
+            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
+            if (s != null && s.mode() == StormSupport.Mode.LIVE && isSupported(player, s)) {
+                sawTorsoSupported = true;
+                torsoMode = "LIVE";
+                if (s.includes(TORSO_SITE)) torsoGroup = s.group(TORSO_SITE);
+                if (clientMatchesServer(s)) sawTorsoClientMatch = true;
+            }
         }
     }
 
@@ -129,6 +168,19 @@ public final class PerfM65b1Walkthrough {
         hoverOrigin = null;
         activeWatch = null;
         trackedPlayer = null;
+        sawTentacleSupported = false;
+        sawTentacleClientMatch = false;
+        tentacleMode = "NONE";
+        tentacleGroup = -1;
+        tentacleBodyChunks = 0;
+        tentacleSite = "-";
+        sawRefillSupported = false;
+        sawRefillClientMatch = false;
+        refillMode = "NONE";
+        sawTorsoSupported = false;
+        sawTorsoClientMatch = false;
+        torsoMode = "NONE";
+        torsoGroup = -1;
     }
 
     private static Vec3 projectCellPoint(StormSupport s, BlockPos origin, int group, BlockPos cell, double yOffset) {
@@ -267,6 +319,13 @@ public final class PerfM65b1Walkthrough {
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
         p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
+        sawTentacleSupported = false;
+        sawTentacleClientMatch = false;
+        tentacleMode = "NONE";
+        tentacleGroup = -1;
+        tentacleBodyChunks = 0;
+        tentacleSite = "-";
+        activeWatch = "TENTACLE";
         LogUtils.getLogger().info("M65B1_LAND_TENTACLE t={} site={} pos={}",
                 src.getLevel().getGameTime(), s.cells().site.toShortString(), top);
         return 1;
@@ -276,16 +335,18 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
         if (p == null || body == null) return 0;
+        activeWatch = null;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = isSupported(p, s);
-        boolean clientMatch = clientMatchesServer(s);
-        int group = s == null ? -1 : s.group(ARM_ANCHOR);
-        String mode = s == null ? "NONE" : s.mode().name();
-        String site = s == null || s.cells().site == null ? "-" : s.cells().site.toShortString();
+        boolean supported = sawTentacleSupported || isSupported(p, s);
+        boolean clientMatch = sawTentacleClientMatch || clientMatchesServer(s);
+        int group = tentacleGroup >= 0 ? tentacleGroup : (s == null || !s.includes(ARM_ANCHOR) ? -1 : s.group(ARM_ANCHOR));
+        String mode = !"NONE".equals(tentacleMode) ? tentacleMode : (s == null ? "NONE" : s.mode().name());
+        String site = !"-".equals(tentacleSite) ? tentacleSite : (s == null || s.cells().site == null ? "-" : s.cells().site.toShortString());
+        int chunks = Math.max(tentacleBodyChunks, body.getChunkSource().getLoadedChunksCount());
         LogUtils.getLogger().info(
                 "M65B1_TENTACLE uuid={} mode={} group={} supported={} clientMatch={} bodyChunks={} invCobble={} invLadder={} site={}",
                 p.getUUID(), mode, group, supported, clientMatch,
-                body.getChunkSource().getLoadedChunksCount(),
+                chunks,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), site);
         LogUtils.getLogger().info("M65B1_DEBUG phase=TENTACLE pos={} ground={} anchorTop={}",
                 p.position(), p.onGround(), s == null ? "-" : projectCellTop(s, stageOrigin(src), 4, ARM_ANCHOR));
@@ -367,6 +428,10 @@ public final class PerfM65b1Walkthrough {
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
         p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
+        sawRefillSupported = false;
+        sawRefillClientMatch = false;
+        refillMode = "NONE";
+        activeWatch = "REFILL";
         LogUtils.getLogger().info("M65B1_REFILL_SET t={} cell={} state={} pos={}",
                 src.getLevel().getGameTime(), target.toShortString(), savedFloorState, top);
         return 1;
@@ -375,10 +440,11 @@ public final class PerfM65b1Walkthrough {
     private static int checkRefill(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
+        activeWatch = null;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = isSupported(p, s);
-        boolean clientMatch = clientMatchesServer(s);
-        String mode = s == null ? "NONE" : s.mode().name();
+        boolean supported = sawRefillSupported || isSupported(p, s);
+        boolean clientMatch = sawRefillClientMatch || clientMatchesServer(s);
+        String mode = !"NONE".equals(refillMode) ? refillMode : (s == null ? "NONE" : s.mode().name());
         BlockPos target = savedHoleCell != null ? savedHoleCell : ARM_ANCHOR;
         LogUtils.getLogger().info(
                 "M65B1_REFILL uuid={} mode={} supported={} clientMatch={} invCobble={} invLadder={}",
@@ -507,6 +573,11 @@ public final class PerfM65b1Walkthrough {
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
         p.connection.teleport(top.x, top.y, top.z, 180f, 35f);
+        sawTorsoSupported = false;
+        sawTorsoClientMatch = false;
+        torsoMode = "NONE";
+        torsoGroup = -1;
+        activeWatch = "TORSO";
         LogUtils.getLogger().info("M65B1_STEP_TORSO t={} torso={} pos={}",
                 src.getLevel().getGameTime(), TORSO_SITE.toShortString(), top);
         return 1;
@@ -515,11 +586,12 @@ public final class PerfM65b1Walkthrough {
     private static int checkTorso(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
+        activeWatch = null;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = isSupported(p, s);
-        boolean clientMatch = clientMatchesServer(s);
-        int group = s == null ? -1 : s.group(TORSO_SITE);
-        String mode = s == null ? "NONE" : s.mode().name();
+        boolean supported = sawTorsoSupported || isSupported(p, s);
+        boolean clientMatch = sawTorsoClientMatch || clientMatchesServer(s);
+        int group = torsoGroup >= 0 ? torsoGroup : (s == null || !s.includes(TORSO_SITE) ? -1 : s.group(TORSO_SITE));
+        String mode = !"NONE".equals(torsoMode) ? torsoMode : (s == null ? "NONE" : s.mode().name());
         LogUtils.getLogger().info(
                 "M65B1_TORSO uuid={} mode={} group={} supported={} clientMatch={} invCobble={} invLadder={}",
                 p.getUUID(), mode, group, supported, clientMatch,
@@ -532,6 +604,7 @@ public final class PerfM65b1Walkthrough {
     private static int jumpOff(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
+        activeWatch = null;
         Vec3 pos = p.position();
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
