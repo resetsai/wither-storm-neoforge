@@ -131,19 +131,20 @@ public final class PerfM65b1Walkthrough {
     public static void onClientPreTick(ClientTickEvent.Pre event) {
         if (!pendingClientDrop) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) return;
+        if (mc.player == null || mc.level == null || mc.player.getAbilities().flying) return;
         BlockPos origin = stageOriginPos;
         if (origin == null) return;
         StormSupport cs = StormSupport.at(mc.level, mc.player.position());
         if (cs == null || !cs.includes(ARM_ANCHOR) || cs.state(ARM_ANCHOR) <= 0) return;
         pendingClientDrop = false;
         Vec3 top = projectCellTop(cs, origin, 4, ARM_ANCHOR).add(0, 0.05, 0);
-        mc.player.getAbilities().flying = false;
         mc.player.setDeltaMovement(Vec3.ZERO);
         mc.player.setPos(top.x, top.y, top.z);
         mc.player.xo = top.x;
         mc.player.yo = top.y;
         mc.player.zo = top.z;
+        LogUtils.getLogger().info("M65B1_CLIENT_DROP t={} cTick={} top={}",
+                mc.level.getGameTime(), cs.tick(), top);
     }
 
     @SubscribeEvent

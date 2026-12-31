@@ -17,7 +17,7 @@ until 1072
 /flex storm window ready
 until 1078
 /stormm65b1 landTentacle
-wait 15
+wait 22
 /stormm65b1 checkTentacle
 shot m65b1-01-tentacle
 /stormm65b1 digHole
