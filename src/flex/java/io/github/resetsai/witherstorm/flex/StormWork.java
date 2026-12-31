@@ -63,6 +63,26 @@ final class StormWork {
                         model(Vec3.atLowerCornerOf(pos).add(1,1,1))).clear());
     }
 
+    boolean hasFlights() {
+        return !supply.units().isEmpty();
+    }
+
+    StageSupply.KnockdownResult knockdownMelee(ServerPlayer player,UUID unitId,int protectTicks) {
+        if (busy || accepted==null || player.serverLevel().noSave) return null;
+        return supply.tryMeleeKnockdown(player,unitId,protectTicks,
+                (a,b)->window.ray(accepted,model(a),model(b)).clear());
+    }
+
+    List<StageSupply.KnockdownResult> knockdownExplosion(ServerLevel world,Vec3 blastCenter,double blastRadius,int protectTicks) {
+        if (busy || world.noSave || !hasFlights()) return List.of();
+        return supply.knockdownExplosion(world,blastCenter,blastRadius,protectTicks);
+    }
+
+    int sweepProjectiles(ServerLevel world,int protectTicks) {
+        if (busy || world.noSave || !hasFlights()) return 0;
+        return supply.sweepProjectiles(world,protectTicks);
+    }
+
     boolean current(long time) { return !busy() && time==tick && accepted!=null && anchor!=null; }
 
     boolean clearBody(ServerLevel world,BlockPos target,int reach) {

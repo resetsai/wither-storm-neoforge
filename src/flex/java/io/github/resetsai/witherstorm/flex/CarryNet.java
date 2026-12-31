@@ -77,7 +77,6 @@ public final class CarryNet {
     }
 
     private boolean busy,failed;
-    private final Map<ServerPlayer,Long> flow=new IdentityHashMap<>();
     private final Map<ServerPlayer,View> previous=new IdentityHashMap<>();
     private final Map<ServerPlayer,Long> sequence=new IdentityHashMap<>();
     private final Map<ServerPlayer,Long> last=new IdentityHashMap<>();
@@ -129,7 +128,6 @@ public final class CarryNet {
 
     private void clear() {
         previous.clear();
-        flow.clear();
         last.clear();
         sequence.clear();
     }
@@ -142,8 +140,6 @@ public final class CarryNet {
         previous.keySet().removeIf(p->gone(p,world));
         last.keySet().removeIf(p->gone(p,world));
         sequence.keySet().removeIf(p->gone(p,world));
-        flow.keySet().removeIf(p->gone(p,world));
-        boolean online=stage!=null && stage.live() && !stage.supply().units().isEmpty();
         for (var player:world.players()) {
             var held=stage==null?null:stage.supply().carrying(player.getUUID());
             UUID owner=held!=null?stage.id():rig==null?null:rig.id();
@@ -163,10 +159,7 @@ public final class CarryNet {
                 else previous.put(player,view);
                 PacketDistributor.sendToPlayer(player,view);
             }
-            if (online && held==null && player.isCreative() && tick-flow.getOrDefault(player,-100L)>=3) {
-                PacketDistributor.sendToPlayer(player,new View(stage.id(),tick,Mode.FLOW,null,null,null));
-                flow.put(player,tick);
-            }
+            // ADR 012: Ring-flow empty-hand grab (Mode.FLOW) is retired in favor of physical knockdown.
         }
     }
 
@@ -218,16 +211,11 @@ public final class CarryNet {
                                 hit.getLocation(),new AABB(p).deflate(1.e-6))));
             }
             if (held!=null || cargo!=null) return false;
+            // ADR 012: New empty-hand ring-flow grabs via CarryNet are retired (legacy drain placement above remains).
+            if (model) return false;
             var legacy=rig!=null && rig.active()?route.intake().target():null;
             double distance=legacy==null?Double.POSITIVE_INFINITY:legacy.distance(player,grid);
-            var flight=stage!=null && stage.live()?stage.supply().pick(player):null;
             var eye=player.getEyePosition();
-            if (nearer(flight,distance)) {
-                if (!model || !flight.id().equals(request.token)) return false;
-                return stage.supply().intercept(player,request.token,now->now.equals(flight)
-                        && (grid==null || grid.pick(eye,now.point())==null)
-                        && stage.visible().test(eye,now.point()));
-            }
             if (!volume || !Double.isFinite(distance) || !legacy.id().equals(request.token)) return false;
             var point=eye.add(player.getViewVector(1).normalize().scale(Math.sqrt(distance)));
             return (stage==null || stage.visible().test(eye,point)) && route.intake().intercept(ctx,request.token);

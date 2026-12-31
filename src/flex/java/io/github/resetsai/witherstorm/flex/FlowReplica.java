@@ -64,6 +64,11 @@ final class FlowReplica {
         return current==null ? null : current.hit(from,to,world.getGameTime());
     }
 
+    static UUID stageId(Level world) {
+        var current = view(world);
+        return current==null ? null : current.structure;
+    }
+
     boolean accept(FlowPacket p,long now) {
         if (p.serial()<=serial) return false;
         serial = p.serial();

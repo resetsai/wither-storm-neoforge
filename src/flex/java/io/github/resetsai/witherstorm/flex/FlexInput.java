@@ -53,6 +53,15 @@ public final class FlexInput {
             if (mining!=null) cancel(mc,view);
             return;
         }
+        if (event.isAttack() && tryRingMeleeKnockdown(mc,view)) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            if (mc.gameMode != null) mc.gameMode.stopDestroyBlock();
+            if (mining != null && view != null) cancel(mc, view);
+            waitForRelease = true;
+            mc.player.swing(InteractionHand.MAIN_HAND);
+            return;
+        }
         if (view == null) return;
         var vehicle = CartAim.client(mc.player, view, mc.getTimer().getGameTimeDeltaPartialTick(false));
         if (vehicle != null) {
@@ -87,6 +96,26 @@ public final class FlexInput {
             send(view,hit,ActionPacket.Kind.USE,hand);
             mc.player.swing(hand);
         }
+    }
+
+    private static boolean tryRingMeleeKnockdown(Minecraft mc,Replica view) {
+        var stageId = FlowReplica.stageId(mc.level);
+        if (stageId == null) return false;
+        var eye = mc.player.getEyePosition();
+        double reach = Math.min(32.0, Math.max(mc.player.blockInteractionRange(), mc.player.entityInteractionRange()));
+        var end = eye.add(mc.player.getViewVector(1.0F).scale(reach));
+        var ringHit = FlowReplica.pick(mc.level, eye, end);
+        if (ringHit == null) return false;
+        if (view != null) {
+            var rigHit = Aim.pick(mc.player, view.grid);
+            if (rigHit != null && rigHit.world().distanceToSqr(eye) <= ringHit.distance() * ringHit.distance()) return false;
+            if (view.grid.pick(eye, ringHit.point()) != null) return false;
+        }
+        var line = new net.minecraft.world.phys.AABB(eye, ringHit.point());
+        if (!mc.level.hasChunksAt(BlockPos.containing(line.getMinPosition()), BlockPos.containing(line.getMaxPosition()))
+                || !Aim.clear(mc.player, eye, ringHit.point(), true)) return false;
+        PacketDistributor.sendToServer(new RingKnockdownPacket(stageId, ++sequence, ringHit.id()));
+        return true;
     }
 
     /** Always show the consequence while a disguised inventory is under the crosshair. */

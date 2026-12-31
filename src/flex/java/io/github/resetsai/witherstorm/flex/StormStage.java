@@ -191,9 +191,39 @@ final class StormStage extends SavedData {
         return policy.status();
     }
 
+    private static final java.util.Map<ServerPlayer,Long> RING_KD_SEQ=StormSupport.actorMap();
+    private static final java.util.Map<ServerPlayer,Long> RING_KD_TICK=StormSupport.actorMap();
+
     static StageHand hand(ServerLevel world) {
         var stage=world.getDataStorage().get(FACTORY,FILE);
         return stage==null?null:stage.work().hand(stage.mode!=StormPacket.Mode.STOP);
+    }
+
+    static void knockdownMelee(ServerPlayer player,RingKnockdownPacket packet) {
+        var world=player.serverLevel();
+        if (world!=world.getServer().overworld() || world.noSave) return;
+        long tick=world.getGameTime();
+        if (packet.sequence()<=RING_KD_SEQ.getOrDefault(player,0L)
+                || tick-RING_KD_TICK.getOrDefault(player,-100L)<3) return;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        if (stage==null || stage.mode==StormPacket.Mode.STOP || !stage.id.equals(packet.stageId())) return;
+        RING_KD_SEQ.put(player,packet.sequence());
+        RING_KD_TICK.put(player,tick);
+        stage.work().knockdownMelee(player,packet.unitId(),StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
+    }
+
+    static void knockdownExplosion(ServerLevel world,Vec3 blastCenter,double blastRadius) {
+        if (world!=world.getServer().overworld() || world.noSave) return;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        if (stage==null || stage.mode==StormPacket.Mode.STOP || stage.work==null || !stage.work.hasFlights()) return;
+        stage.work.knockdownExplosion(world,blastCenter,blastRadius,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
+    }
+
+    static void sweepProjectiles(ServerLevel world) {
+        if (world!=world.getServer().overworld() || world.noSave) return;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        if (stage==null || stage.mode==StormPacket.Mode.STOP || stage.work==null || !stage.work.hasFlights()) return;
+        stage.work.sweepProjectiles(world,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
     }
 
     private void reset(ServerLevel world) {

@@ -113,14 +113,12 @@ public final class CarryStageTests {
             PlayerFixture.look(player,p.add(0,0,-3),p);
         }
 
-        private void held(boolean model) {
+        private void heldLegacy() {
             var a=owner.carrying(player.getUUID());
             var b=ledger.carrying(player.getUUID());
-            h.assertTrue(model ? a!=null && b==null && cube.equals(a.id()):a==null && b!=null && chest.equals(b.id())
-                    && b.cargo().save().equals(inventory),"Crossed or duplicated cargo");
-            var parcel=model?a:b;
-            view(new CarryNet.View(model?stage:rig.id(),world.getGameTime(),CarryNet.Mode.HAND,parcel.id(),
-                    parcel.cargo().state(),null),47);
+            h.assertTrue(a==null && b!=null && chest.equals(b.id()) && b.cargo().save().equals(inventory),
+                    "Crossed or duplicated cargo");
+            view(new CarryNet.View(rig.id(),world.getGameTime(),CarryNet.Mode.HAND,b.id(),b.cargo().state(),null),47);
         }
 
         private BlockPos target(boolean model) { return model?source.west(4):source.west(4).south(3); }
@@ -141,71 +139,58 @@ public final class CarryStageTests {
             }
             if (t==0) {
                 line(modelFirst);
+                // ADR-012: new empty-hand ring-flow grabs via CarryNet are retired even when in front.
+                h.assertTrue(!dispatch(intent(true,null)),"Retired ring-flow CarryNet grab accepted");
                 player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.STICK));
-                h.assertTrue(!dispatch(intent(modelFirst,null)),"Nonempty hand");
+                h.assertTrue(!dispatch(intent(false,null)),"Nonempty hand");
                 player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
-                var fresh=intent(modelFirst,null);
+                var fresh=intent(false,null);
                 h.assertTrue(!dispatch(new CarryNet.Intent(fresh.rig(),fresh.tick()-6,fresh.token(),
                         fresh.sequence(),null,null)),"Stale catch");
-                h.assertTrue(!dispatch(intent(!modelFirst,null)),"Took the more distant material");
             }
             if (t==3) {
                 line(modelFirst);
-                visible=false;
-                h.assertTrue(!dispatch(intent(modelFirst,null)),"Caught through the model");
-                visible=true;
+                h.assertTrue(!dispatch(intent(true,null)),"Ring-flow CarryNet grab accepted on tick 3");
+                h.assertTrue(owner.units().size()==1 && owner.carrying(player.getUUID())==null,
+                        "Ring-flow flight altered by retired CarryNet grab");
             }
             if (t==6) {
                 line(modelFirst);
-                var claim=intent(modelFirst,null);
-                h.assertTrue(dispatch(claim) && !dispatch(claim),"Missing or replayed first claim");
-                held(modelFirst);
+                // Legacy FlexRig interception must still succeed even when a ring-flow unit is in front.
+                var claim=intent(false,null);
+                h.assertTrue(dispatch(claim) && !dispatch(claim),"Missing or replayed legacy FlexRig claim");
+                heldLegacy();
             }
             if (t==9) {
-                single(!modelFirst);
-                h.assertTrue(!dispatch(intent(!modelFirst,null)),"Second simultaneous hand");
-                held(modelFirst);
+                single(true);
+                h.assertTrue(!dispatch(intent(true,null)),"Second simultaneous hand via ring-flow");
+                heldLegacy();
             }
             if (t==12) {
                 clear=false;
-                h.assertTrue(!dispatch(intent(modelFirst,aim(modelFirst))),"Placed inside staged model");
+                h.assertTrue(!dispatch(intent(false,aim(false))),"Placed inside staged model");
                 clear=true;
-                held(modelFirst);
+                heldLegacy();
             }
             if (t==15) {
-                if (modelFirst) {
-                    owner=new StageSupply(stage);
-                    running=false;
-                }
-                h.assertTrue(dispatch(intent(modelFirst,aim(modelFirst))),"First placement");
-                running=true;
-            }
-            if (t==18) {
-                single(!modelFirst);
-                h.assertTrue(dispatch(intent(!modelFirst,null)),"Failed second catch after release");
-                held(!modelFirst);
-            }
-            if (t==21) {
-                boolean next=!modelFirst;
-                var base=aim(next);
-                var right=intent(next,base);
+                var base=aim(false);
+                var right=intent(false,base);
                 h.assertTrue(!dispatch(new CarryNet.Intent(right.rig(),right.tick(),right.token(),
                         right.sequence(),base,Direction.DOWN)),"Forged face accepted");
-                held(next);
+                heldLegacy();
             }
-            if (t==24) {
-                var place=intent(!modelFirst,aim(!modelFirst));
-                h.assertTrue(dispatch(place) && !dispatch(place),"Missing or replayed second placement");
+            if (t==18) {
+                var place=intent(false,aim(false));
+                h.assertTrue(dispatch(place) && !dispatch(place),"Missing or replayed legacy placement");
             }
-            if (t==27) {
+            if (t==21) {
                 var again=new StageSupply(stage);
                 again.load(world);
-                h.assertTrue(again.credited()==1 && again.placed()==1 && again.units().isEmpty()
+                h.assertTrue(again.credited()==1 && again.placed()==0 && again.units().size()==1
                         && again.carrying(player.getUUID())==null && ledger.carrying(player.getUUID())==null
-                        && world.getBlockState(target(true)).is(Blocks.GRANITE)
                         && BlockCargo.read(inventory).matches(world,target(false))
-                        && displays().isEmpty() && !dispatch(intent(modelFirst,aim(modelFirst))),"Loss or duplicate");
-                LogUtils.getLogger().info("CARRY_STAGE front={} placed=2 chestNBT=exact dual=denied farther=denied replay=denied",
+                        && displays().isEmpty() && !dispatch(intent(false,aim(false))),"Loss or duplicate");
+                LogUtils.getLogger().info("CARRY_STAGE front={} ringGrab=retired legacyPlaced=1 chestNBT=exact replay=denied",
                         modelFirst?"stage":"legacy");
                 return true;
             }
@@ -259,7 +244,12 @@ public final class CarryStageTests {
                 PlayerFixture.look(player,point.add(0,0,-4),point);
                 var live=new StageHand(id,supply,net,true,(a,b)->true,p->true);
                 var request=new CarryNet.Intent(id,world.getGameTime(),token,2,null,null);
-                h.assertTrue(net.act(player,request,null,live),"Stage-only claim failed");
+                // ADR-012: new empty-hand ring-flow CarryNet grab must be rejected.
+                h.assertTrue(!net.act(player,request,null,live),"Retired stage CarryNet grab accepted");
+                h.assertTrue(supply.units().size()==1 && supply.carrying(player.getUUID())==null,
+                        "Stage flight consumed by retired CarryNet grab");
+                // Drain-only compatibility: an already-held pre-ADR-012 parcel can still be placed by its owner.
+                h.assertTrue(supply.intercept(player,token,(a,b)->true),"Legacy drain fixture setup failed");
                 disconnected=true;
                 var restarted=new StageSupply(id);
                 var next=new CarryNet();
@@ -274,8 +264,8 @@ public final class CarryStageTests {
                 same.setGameMode(GameType.CREATIVE);
                 PlayerFixture.look(same,point.add(0,0,-4),point);
                 h.assertTrue(next.act(same,place,null,stopped) && restarted.placed()==1
-                        && world.getBlockState(source.north()).is(Blocks.GRANITE),"Stopped owner delivery");
-                LogUtils.getLogger().info("CARRY_STAGE noFlexRig=true admin=false claimant=owner rejoin=placed stopped=ok");
+                        && world.getBlockState(source.north()).is(Blocks.GRANITE),"Stopped owner legacy drain delivery");
+                LogUtils.getLogger().info("CARRY_STAGE noFlexRig=true ringGrab=retired legacyDrain=placed stopped=ok");
                 return true;
             }
 

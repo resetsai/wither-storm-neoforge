@@ -49,7 +49,6 @@ final class CarryRack {
             var eye=player.getEyePosition();
             require(stage.supply().carrying(player.getUUID())==null && Double.isFinite(d)
                     && target.id().equals(id)
-                    && (!stage.live() || !CarryNet.nearer(stage.supply().pick(player),d))
                     && stage.visible().test(eye,eye.add(player.getViewVector(1).normalize().scale(Math.sqrt(d)))),
                     "飞行材料的归属或遮挡已改变");
         }

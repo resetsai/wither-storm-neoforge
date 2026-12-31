@@ -174,9 +174,10 @@ final class StormDraft implements StormPatrol.Order {
         return current.add(push);
     }
 
-    private static boolean candidate(ServerLevel world,UUID stage,Entity e) {
+    static boolean candidate(ServerLevel world,UUID stage,Entity e) {
         if (!e.isAlive() || e.isRemoved() || e.noPhysics || e.isSpectator() || e.level()!=world
-                || e.isPassenger() || e.isVehicle() || StormStage.protectedByBond(world,stage,e)) return false;
+                || e.isPassenger() || e.isVehicle() || StormStage.protectedByBond(world,stage,e)
+                || StageSupply.isEntityProtectedFromSuction(e,world.getGameTime())) return false;
         // Narrow effect grant. Never steer ordnance, arbitrary mod transports,
         // or a never-pickable material owned by a different collection order.
         return e instanceof LivingEntity || e instanceof FallingBlockEntity

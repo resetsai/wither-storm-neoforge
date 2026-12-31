@@ -38,7 +38,7 @@
 - `F/StormStage::StormStage.update` 检查夹咬、巡视和目标授权，调用 `F/StormWork::StormWork.tick`。后者要求同一场景、服务端当前刻，重复刻直接返回，跳刻会 reset。BIND 取静止姿态，夹咬取压力样本，普通路径由 `F/motion/ArmDirector::ArmDirector.update` 求已接受帧。随后更新窗口、再查目标。禁止存盘时停拆、停光束取料、撤广播。
 - 可存盘时先尝试补交待付收据，推进在途材料，再接收光束与触手本刻的新收据，最后发布材料。返回场景层复核牵引视线，交给 `F/StormSupport::StormSupport.accept`，完成夹咬结算、施加牵引、发布场景，再推进已授权弹体或巡视扫描。改变次序须检查同刻撤权和双扣。
 - 场景发布 `F/StormStage::StormStage.near` 的退出距离为 `min(8192,6600/divisor+320)`，加入阈值另减 `clamp(600/divisor,16,192)`。此处比较距离平方。它不授予区块票、材料广播、碰撞或编辑权限。
-- `F/FlexEvents::ModEvents.registerPayloads` 分别注册 `jaw1` 场景、`flow3` 材料、`flex10` 工程帧等。原格右键由 `F/StormNativePress::StormNativePress.register` 单独注册 `storm_native1`。改字段须同时查两端编解码、冷加入、旧包、断流与重登。
+- `F/FlexEvents::ModEvents.registerPayloads` 分别注册 `jaw1` 场景、`flow3` 材料、`ring_kd1` 环流近战击落、`flex10` 工程帧等。原格右键由 `F/StormNativePress::StormNativePress.register` 单独注册 `storm_native1`。改字段须同时查两端编解码、冷加入、旧包、断流与重登。
 
 ### 3. 原格更改、缺口与眼部
 
@@ -80,7 +80,7 @@
 - `F/StageSupply::StageSupply.balance` 约束 **已收唯一 ID 数 = 在途数 + 托管手持数 + 仓内数 + 已确认放回数**，且 `reserve.packed()==0`。Format=1。hands ≤1024，flights ≤8192，首次来源距离 ≤8192。ID 页见 `F/StageSupplyIds::StageSupplyIds.PAGE` =4096、PAGES=1024。不能凭工坊支持 NBT 就放宽整模的材料域。
 - `F/StageSupply::StageSupply.tick` 同一服务端刻去重，无在途则不推进 clock。每 100 有效刻或发生入仓变更时保存。`F/FlowPath::FlowPath.position` 用种子低两位选 4 条轨道，半径为 `r × (1+0.12×band)`，`F/StormWork::StormWork.radius` 给出 `r=3000/divisor`。有效半径 12–4096。年龄达到 `ingress + 400` 才按状态入仓。不能按墙钟、停机时间或出生后固定 400 刻结算。
 - `F/FlowBroadcast::FlowBroadcast.publish` 以运动包围盒为准，加入/保留距离 96/112，基线间隔 100。`F/FlowPacket::FlowPacket.LIMIT` 为 8192。包传运动增量，不传物品内容。`F/FlowReplica::FlowReplica.accept` 验序号及基线，TIMEOUT=12，`draw` 与 `hit` 共用显示点。最终以服务器 `StageSupply.pick` 重算为准。
-- `F/CarryRack::CarryRack.available` 要求主世界在线创造、可建造、空主手、未在使用物品且无外部菜单。`StageSupply.intercept` 二次重验同一最近命中才转入托管。放回由 `StageSupply.place` 与 `F/CargoPlacement::CargoPlacement.place` 处理，不确定的放置意图保留锁定。整档一起备份场景、实际区块、`data/witherstorm_tendril/` 和 `data/witherstorm_stage_supply/<UUID>/`，详见 [存档协议](archive/reports/flex-stage-supply.md)。
+- 按 ADR-012，`F/CarryNet` 与 `F/CarryOverlay` 已退役环流（`StageSupply`）的新空手抓取（仅保留工程臂 `FlexRig` 拦截与旧存档已托管手牌的 `StageSupply.place` 排空放回）。环流方块改由玩家近战（`F/FlexInput` → `F/RingKnockdownPacket` → `StageSupply.tryMeleeKnockdown`）、服务端投射物扫掠（`StageSupply.sweepProjectiles`）与爆炸冲击波（`ExplosionEvent.Detonate` → `StageSupply.knockdownExplosion`）击落为真实实体，并附带 `witherstorm_knockdown_protect_until` 防牵引重吸标签（由 `F/StormDraft::StormDraft.candidate` 拦截）。整档一起备份场景、实际区块、`data/witherstorm_tendril/` 和 `data/witherstorm_stage_supply/<UUID>/`，详见 [存档协议](archive/reports/flex-stage-supply.md)。
 
 #### 工程臂
 
