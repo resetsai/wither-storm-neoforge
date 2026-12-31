@@ -458,7 +458,7 @@ public final class PerfM65b1Walkthrough {
         }
         BlockPos origin = stageOrigin(src);
         stageOriginPos = origin;
-        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.005, 0);
+        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.35, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
