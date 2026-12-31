@@ -49,7 +49,6 @@ public final class FlexBodies {
     }
 
     public static boolean ladder(Entity entity) {
-        if (StormFloor.ladder(entity)) return true;
         if (!(entity instanceof Player)) return false;
         var grid = view(entity);
         return grid != null && grid.bounds.contains(entity.position()) && new SurfaceMotion(grid).ladder(entity.position());

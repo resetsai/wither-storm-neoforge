@@ -45,7 +45,7 @@ class CiRunTests(unittest.TestCase):
         self.assertTrue(cfg["gametests"]["enabled"])
         self.assertTrue(cfg["gametests"]["run_base"])
         self.assertTrue(cfg["gametests"]["run_flex"])
-        self.assertIsInstance(cfg["cloud_client"]["recipe"], str)
+        self.assertEqual(cfg["cloud_client"]["recipe"], "")
         cfg_default = ci_run.load_config(
             ci_run.DEFAULT_CONFIG,
             root=ci_run.ROOT,
