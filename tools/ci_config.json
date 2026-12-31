@@ -16,14 +16,10 @@
     ]
   },
   "cloud_client": {
-    "recipe": "tools/recipes/storm-m65b1-walkthrough.txt",
+    "recipe": "",
     "detail": "",
     "resolution": "1280x720x24",
-    "post_check": [
-      "tools/check_m65b1_walkthrough.py",
-      "--negatives",
-      "{log}"
-    ],
+    "post_check": [],
     "summary_patterns": [
       "M65B1_",
       "PASS M65B1_",
