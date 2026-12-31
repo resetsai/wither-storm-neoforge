@@ -41,9 +41,9 @@
 - **标签与发版命名规范**：硬件实机签收基线采用语义里程碑标签（如 `m65a-rtx4070-verified`）；对外可下载发行版采用 SemVer 预发布/正式标签（如 `v0.4.0-alpha.1`），所有 Tag 必须指向经 L3 验收的 `main` 提交 SHA。
 - **里程碑父 Issue 闭环规范**：子项合入后在父 Issue（如 `#7`）评论记录真实提交 SHA 与验收范围并勾选子条目，仅在全部子项均满足 L1–L3 验收条件后才关闭父 Issue 与勾选 [`ROADMAP.md`](../ROADMAP.md)。
 
-## 4. `main` 分支保护推荐配置（需仓库管理员在 GitHub UI 一次性启用）
+## 4. `main` 分支保护配置（已通过 `protect-main` 规则集启用）
 
-由于 GitHub Rulesets / Branch Protection 属于仓库管理设置（当前 `main` 默认未开启保护），需仓库所有者在 `Settings → Rules → Rulesets` 对 `main` 开启以下规则（已针对单人维护者 + AI 协作仓库避坑校准）：
+仓库已在 `Settings → Rules → Rulesets` 为 `main` 启用 `protect-main` 规则集，并开启以下保护项（已针对单人维护者 + AI 协作仓库避坑校准）：
 
 1. **Require a pull request before merging**：禁止任何账号或脚本直接向 `main` 推送；**单人仓库将 `Required approvals` 设为 `0`**（GitHub 禁止仓库所有者批准自己提交的 PR，设 `1` 会锁死合并流程），由下方必过状态检查握住硬否决权。
 2. **Require status checks to pass before merging**：强制勾选 `build` 与 `Dedicated GameTests`，并开启 *Require branches to be up to date before merging*。
