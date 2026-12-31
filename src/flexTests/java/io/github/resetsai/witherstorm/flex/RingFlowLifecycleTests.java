@@ -372,14 +372,17 @@ public final class RingFlowLifecycleTests {
                 owner.setRingCapacity(StageSupply.DEFAULT_N_MAX);
                 var center=point.add(20,0,0);
                 var rMelee=cutBlock(source,Blocks.STONE.defaultBlockState());
+                h.assertTrue(owner.receive(world,rMelee,center,50),"Receive melee");
                 var rShred=cutBlock(source.east(1),Blocks.GRANITE.defaultBlockState());
+                h.assertTrue(owner.receive(world,rShred,center,50),"Receive shred");
                 var rArrow=cutBlock(source.east(2),Blocks.DEEPSLATE.defaultBlockState());
+                h.assertTrue(owner.receive(world,rArrow,center,50),"Receive arrow");
                 var rTrident=cutBlock(source.east(3),Blocks.COBBLESTONE.defaultBlockState());
+                h.assertTrue(owner.receive(world,rTrident,center,50),"Receive trident");
                 var rBlast1=cutBlock(source.east(4),Blocks.DIORITE.defaultBlockState());
+                h.assertTrue(owner.receive(world,rBlast1,center,50),"Receive blast1");
                 var rBlast2=cutBlock(source.east(5),Blocks.ANDESITE.defaultBlockState());
-                for (var r:List.of(rMelee,rShred,rArrow,rTrident,rBlast1,rBlast2)) {
-                    h.assertTrue(owner.receive(world,r,center,50),"Receive "+r.id());
-                }
+                h.assertTrue(owner.receive(world,rBlast2,center,50),"Receive blast2");
                 h.assertTrue(owner.transitionPhase(rShred.id(),FlowPath.PHASE_OVERCAP_SHRED),"Mark shred");
                 owner.tick(world,center,50);
 
