@@ -21,8 +21,11 @@ final class StormLift {
     private final ArrayDeque<BlockPos> queue=new ArrayDeque<>();
     private final HashMap<BlockPos,Direction> faces=new HashMap<>();
     private final UUID stage;
+    private final UUID batchId=UUID.randomUUID();
+    private final Direction turn;
     private final long bond;
     private long paidAt=Long.MIN_VALUE;
+    private boolean aborted;
     final Direction face;
     final int size,budget,resistance;
 
@@ -33,11 +36,7 @@ final class StormLift {
     }
 
     private static int weight(BlockState state) {
-        if (state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.COARSE_DIRT)
-                || state.is(Blocks.ROOTED_DIRT) || state.is(Blocks.CLAY)) return 2;
-        if (state.is(Blocks.OAK_LOG)) return 4;
-        if (state.is(Blocks.DEEPSLATE)) return 7;
-        return 6;
+        return BeamSlab.weight(state);
     }
 
     private BlockState read(ServerLevel world,BlockPos p) {
@@ -72,8 +71,9 @@ final class StormLift {
         var world=player.serverLevel();
         stage=id;
         this.face=face;
+        this.turn=turn;
         bond=StormStage.bondVersion(world,id);
-        require(radius>=1 && radius<=3 && bond>=0,"仅允许本场 1～3 格的表面授权");
+        require(radius>=1 && radius<=BeamSlab.MAX_RADIUS && bond>=0,"仅允许本场 1～3 格的表面授权");
         require(material(read(world,center)) && read(world,center.relative(face)).isAir(),"中心没有朝向眼部的暴露面");
         require(turn==null || turn.getAxis()!=face.getAxis() && read(world,center.relative(turn)).isAir(),
                 "瞄点必须位于朝眼的凸棱上");
@@ -109,15 +109,15 @@ final class StormLift {
         }
         require(turn==null || faces.containsValue(turn),"第二面没有朝眼相连的格子");
         size=queue.size();
-        require(size<=1+2*radius*(radius+1),"取料超过单层折面范围");
+        require(size<=BeamSlab.maxCells(radius),"取料超过单层折面范围");
         int cost=0;
         for (var p:queue) for (var side:SIDES) {
             var q=p.relative(side);
             if (!faces.containsKey(q) && !samples.get(q).isAir())
-                cost+=side==faces.get(p).getOpposite()?8:3;
+                cost+=side==faces.get(p).getOpposite()?BeamSlab.BACK_LINK_COST:BeamSlab.SIDE_LINK_COST;
         }
-        budget=9*size;
-        resistance=cost+load;
+        budget=BeamSlab.budgetFor(size);
+        resistance=BeamSlab.layerResistance(0,cost,load);
         require(resistance<budget,"受力不足，质量与连接 "+resistance+" 达到试验阈值 "+budget);
     }
 
@@ -130,7 +130,15 @@ final class StormLift {
         // Aim just inside the exposed side, never through the nearer sheet.
         return nextFace()==face ? p : p.relative(nextFace(),.4975);
     }
-    FlowPath.Peel peel() { return new FlowPath.Peel(nextFace(),queue.size()-1); }
+    FlowPath.Peel peel() { return new FlowPath.Peel(nextFace(),BeamSlab.clampDelay(queue.size()-1)); }
+    BeamSlab.Batch batch() {
+        return new BeamSlab.Batch(batchId,size,paid(),resistance,budget,face,turn,aborted);
+    }
+    void abort() { aborted=true; }
+    boolean aborted() { return aborted; }
+    FlowPath.Peel clampAbortedPeel(FlowPath.Peel original) {
+        return BeamSlab.clampPeel(original,paid(),size,true);
+    }
     void acknowledge(BlockPos source,long time) {
         paidAt=time;
         require(next().equals(source),"光束实材与原格不一致");
@@ -139,15 +147,15 @@ final class StormLift {
     }
 
     boolean safe(ServerLevel world,ServerPlayer owner) {
-        if (StormStage.bondVersion(world,stage)!=bond || done()) return false;
-        if (paidAt!=Long.MIN_VALUE && world.getGameTime()-paidAt>1) return false;
+        if (aborted || StormStage.bondVersion(world,stage)!=bond || done()) return false;
+        if (!BeamSlab.withinGraceWindow(paidAt,world.getGameTime())) return false;
         for (var sample:samples.entrySet()) {
             var p=sample.getKey();
             if (!TendrilTrace.loaded(world,p) || world.getBlockState(p)!=sample.getValue()
                     || world.getBlockEntity(p)!=null) return false;
         }
         for (var p:queue) if (owner.distanceToSqr(Vec3.atCenterOf(p))>128.*128
-                || StormStage.nearBond(world,stage,p)) return false;
+                || BeamSlab.nearBondOrPet(world,stage,p)) return false;
         return StormStage.permittedTarget(world,stage,next());
     }
 

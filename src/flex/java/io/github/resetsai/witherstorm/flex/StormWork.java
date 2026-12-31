@@ -112,7 +112,7 @@ final class StormWork {
     }
 
     private boolean clearCell(ServerLevel world,BlockPos pos,int arm) {
-        if (StormStage.nearBond(world,id,pos)
+        if (BeamSlab.nearBondOrPet(world,id,pos)
                 || supply.isProtectedFromSuction(pos)
                 || StormSupport.attachmentsIn(world,new net.minecraft.world.phys.AABB(pos))) return false;
         Vec3 at=Vec3.atLowerCornerOf(pos);
@@ -249,7 +249,7 @@ final class StormWork {
         if (StormSupport.attachmentsIn(world,region)) return false;
         for (int i=0;i<height;i++) {
             var cell=base.above(i);
-            if (StormStage.nearBond(world,id,cell) || supply.isProtectedFromSuction(cell)) return false;
+            if (BeamSlab.nearBondOrPet(world,id,cell) || supply.isProtectedFromSuction(cell)) return false;
         }
         var at=Vec3.atLowerCornerOf(base);
         double e=1.e-6;
