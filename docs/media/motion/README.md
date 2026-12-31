@@ -13,4 +13,4 @@
 
 ![静息全景乙](thirteenF.png)
 
-这次拍摄使用软件渲染，四个截帧处客户端自报为 15、15、9、12 FPS。截图没有显示遮蔽处的交叠情况，不能据此推断连续时刻都无穿插。独立检查 `python3 tools/check_storm_arms.py --quick --strict` 按原稿角点和截面抽检几何，`python3 tools/check_storm_roam.py --director` 检查主动目标的控制、换向与退出。[量尺对照](../../flex-storm-scale.md)另有固定原点、焦距及格数。
+这次拍摄使用软件渲染，四个截帧处客户端自报为 15、15、9、12 FPS。截图没有显示遮蔽处的交叠情况，不能据此推断连续时刻都无穿插。独立检查 `python3 tools/check_storm_arms.py --quick --strict` 按原稿角点和截面抽检几何，`python3 tools/check_storm_roam.py --director` 检查主动目标的控制、换向与退出。[量尺对照](../../archive/reports/flex-storm-scale.md)另有固定原点、焦距及格数。

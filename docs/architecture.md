@@ -4,7 +4,7 @@
 
 ## 基线实现与不变量
 
-范围锁定 `ba06b9e17b5780c673945f62cb4ce14939eb1cbd`。本节记录该提交的实现与边界。设计目的与反例见 [DECISIONS](DECISIONS.md)，验证顺序见 [HANDOFF](HANDOFF.md)。
+范围锁定 `ba06b9e17b5780c673945f62cb4ce14939eb1cbd`。本节记录该提交的实现与边界。设计目的与反例见 [DECISIONS](archive/snapshots/DECISIONS.md)，验证顺序见 [HANDOFF](archive/snapshots/HANDOFF.md)。
 
 下文及两份配套文档用 `相对路径::类名.成员` 导航。路径前缀均相对仓库根，省去的 `.java` 按原大小写补齐。
 
@@ -27,7 +27,7 @@
 
 1. `models/storm-v1/data/volume.json` 和 `blocks.svol.gz` 是建筑交付物，来源 `65c11af`。绑定在 `src/flex/resources/data/witherstorm/rig/storm-v1.json`，另有 `storm-v1-jaw.json`。核对入口 `tools/bind_storm.py`，默认只读。
 2. `F/StormAssets::StormAssets.load` 异步取得 `F/motion/StormDesign::StormDesign.bundled` 和 `F/motion/StormRig::StormRig`。体积读取走 `F/volume/StormVolume::StormVolume.load`、`F/volume/SvolIndex::SvolIndex.build`。解包大小为 `8 + 14 × boxCount`，盒使用左闭右开边界。
-3. [体积实测](flex-storm-volume-results.txt) 有 976,066 盒、4,293,537,655 个非空气格、26 种调色板状态、21 组、148 个路径点。总方块数超过有符号 32 位，计数和乘法用 `long`。13 臂为组 2–9、16–20，不能把 2–20 当连续臂号。头序 0、1、2 为西、中、东。
+3. [体积实测](archive/logs/flex-storm-volume-results.txt) 有 976,066 盒、4,293,537,655 个非空气格、26 种调色板状态、21 组、148 个路径点。总方块数超过有符号 32 位，计数和乘法用 `long`。13 臂为组 2–9、16–20，不能把 2–20 当连续臂号。头序 0、1、2 为西、中、东。
 4. `F/StormGenerator::StormGenerator.fillFromNoise` 仅生成请求到的缺列。生成器要求 `F/volume/StormColumn::StormColumn.LOW` 与 `HIGH` 对应 Y ∈ [−2032,2032)，共 4064 层、254 个 16 高截面。3,000 是原稿总高度。原格坐标零偏移，已生成列由原版保存，重载不能重新按蓝图铺满玩家挖开的空气。
 5. `F/motion/StormRig::StormRig.corner` 取得原稿角点的绑定，`F/motion/StormFrame::StormFrame.project` 先形变再应用躯体变换。主世界点按场景原点加投影坐标除以 `divisor`；反查先减原点再乘比例，随后在变形几何上求原格。没有一个逆刚体矩阵能完成全身反查。比例允许 1–128，`divisor=1` 才是 1∶1。
 
@@ -50,7 +50,7 @@
 | 查询结果 | `F/motion/StormSpatial::StormSpatial.query` 有 HIT、MISS、UNKNOWN。MAX_REGIONS=16,384，MAX_CELLS=512，盒单轴跨度上限 64。预算耗尽、非法几何或窗口不匹配不能视为射线畅通。明确的原格窗口写入见 `F/StormWindowEditor::StormWindowEditor.edit` |
 | 三眼 | `F/StormEyeLedger::StormEyeLedger.observe`、`F/StormEyeLayout::StormEyeLayout.resolve` 和 `restored` 各眼独立。任一核心光路完全失去原材即闩锁，须该路全部恢复。受损地址 n 满足 `2n ≥ area` 置面积锁，降至 `5n ≤ area` 才解。中眼 44×44，深度 9，阈值 968/387。侧眼按斜向真实光路计算。未核实掩码为暗，不能用中眼的世界 Z 列代替侧眼 |
 
-[爆炸对照](flex-explosion-test.md) 区分主世界地形和身体原格。主世界投影旁的普通 TNT 不会自动在另一维度写缺口。眼部复明已有实际补格对照，未交付自动补眼。
+[爆炸对照](archive/reports/flex-explosion-test.md) 区分主世界地形和身体原格。主世界投影旁的普通 TNT 不会自动在另一维度写缺口。眼部复明已有实际补格对照，未交付自动补眼。
 
 ### 4. 承托、移交与主世界交互
 
@@ -58,7 +58,7 @@
 2. **取材料片**。`F/StormSupport::StormSupport.area` 的 site 半径 R=6，即 13³；site 为空走下颌专用 GRID，半开范围 [−6,11)×[−594,−572)×[987,1004)。`F/StormWorkset::StormWorkset.update` 的近身 CAP=4、TTL=40、MAX_PROBES=4。它限制运行中近身材料片和探测，不划分机器区域。
 3. **同步**。`F/StormSupport::StormSupport.publish` 初次、材料 revision 不同或服务端刻为 40 的倍数时发完整材料。其余帧可复用。`F/StormSupportPacket::StormSupportPacket` 的 air、fixtures 同有或同无，上界分别为 2048、512。原格改动须让所有重叠片失效。客户端 `receive` 保留至多 12 个已供姿态。
 4. **随动**。`F/mixin/EntityMovement::EntityMovement.witherstorm$collide` 以原版 `Entity.collide` 返回值为输入。联查 `F/FlexBodies::FlexBodies.collide`、`F/StormFloor::StormFloor.before`、`after`、`carry` 与 `F/mixin/ServerMovement`。以真实足迹区分支撑带动与自身步行。缺包、换材料、换玩家对象、跳离均不能套用旧位移。
-5. **移交**。同片续帧和换原格片是两条证明链，材料移交成功也不自动转移观察中心。详见下表与 [最后的上升臂对照](flex-storm-lease-handoff.md)。
+5. **移交**。同片续帧和换原格片是两条证明链，材料移交成功也不自动转移观察中心。详见下表与 [最后的上升臂对照](archive/reports/flex-storm-lease-handoff.md)。
 
 | 符号 | 必查条件 |
 |---|---|
@@ -68,7 +68,7 @@
 | `F/StormLandingLease::Watch.next` | LIVE、1∶1、IDLE、无压力、无 liveUpdates，前一刻移交证明有效。新 site 所需列是原集合的子集。当前帧旧锚距离 ≤24、新锚 ≤6 且更近。只移观察中心，保留申请足迹与原截止刻 |
 | `F/StormNativePress::StormNativePress.matches`、`register` | id、epoch、revision、site 与命中格匹配。请求刻在 [片刻−3,片刻]，同连接序号从正数严格递增，接收间隔至少 3 刻。此处 3 刻不是所有数据包的通用宽限 |
 
-**原格右键**。`F/StormNativeInput::StormNativeInput.click` → `F/StormNativeAim::StormNativeAim.pick` → `F/StormNativePress` → `F/StormNativeAction::StormNativeAction.handle`。服务器独立重验授权、双世界边界和会话、原格来源、最近可见面、回调后现场。当前面向主世界创造管理员，空手打开或以无额外组件的石头、木桶、箱子尝试放置。`F/StormStorage::StormStorage.isolated` 拒绝自动连箱、邻列未知和开盖受阻。原生方块实体拥有 27 格库存，支撑包不携带容器 NBT。详见 [单桶和单箱](flex-native-cell.md)。
+**原格右键**。`F/StormNativeInput::StormNativeInput.click` → `F/StormNativeAim::StormNativeAim.pick` → `F/StormNativePress` → `F/StormNativeAction::StormNativeAction.handle`。服务器独立重验授权、双世界边界和会话、原格来源、最近可见面、回调后现场。当前面向主世界创造管理员，空手打开或以无额外组件的石头、木桶、箱子尝试放置。`F/StormStorage::StormStorage.isolated` 拒绝自动连箱、邻列未知和开盖受阻。原生方块实体拥有 27 格库存，支撑包不携带容器 NBT。详见 [单桶和单箱](archive/reports/flex-native-cell.md)。
 
 ### 5. 材料所有权
 
@@ -80,7 +80,7 @@
 - `F/StageSupply::StageSupply.balance` 约束 **已收唯一 ID 数 = 在途数 + 托管手持数 + 仓内数 + 已确认放回数**，且 `reserve.packed()==0`。Format=1。hands ≤1024，flights ≤8192，首次来源距离 ≤8192。ID 页见 `F/StageSupplyIds::StageSupplyIds.PAGE` =4096、PAGES=1024。不能凭工坊支持 NBT 就放宽整模的材料域。
 - `F/StageSupply::StageSupply.tick` 同一服务端刻去重，无在途则不推进 clock。每 100 有效刻或发生入仓变更时保存。`F/FlowPath::FlowPath.position` 用种子低两位选 4 条轨道，半径为 `r × (1+0.12×band)`，`F/StormWork::StormWork.radius` 给出 `r=3000/divisor`。有效半径 12–4096。年龄达到 `ingress + 400` 才按状态入仓。不能按墙钟、停机时间或出生后固定 400 刻结算。
 - `F/FlowBroadcast::FlowBroadcast.publish` 以运动包围盒为准，加入/保留距离 96/112，基线间隔 100。`F/FlowPacket::FlowPacket.LIMIT` 为 8192。包传运动增量，不传物品内容。`F/FlowReplica::FlowReplica.accept` 验序号及基线，TIMEOUT=12，`draw` 与 `hit` 共用显示点。最终以服务器 `StageSupply.pick` 重算为准。
-- `F/CarryRack::CarryRack.available` 要求主世界在线创造、可建造、空主手、未在使用物品且无外部菜单。`StageSupply.intercept` 二次重验同一最近命中才转入托管。放回由 `StageSupply.place` 与 `F/CargoPlacement::CargoPlacement.place` 处理，不确定的放置意图保留锁定。整档一起备份场景、实际区块、`data/witherstorm_tendril/` 和 `data/witherstorm_stage_supply/<UUID>/`，详见 [存档协议](flex-stage-supply.md)。
+- `F/CarryRack::CarryRack.available` 要求主世界在线创造、可建造、空主手、未在使用物品且无外部菜单。`StageSupply.intercept` 二次重验同一最近命中才转入托管。放回由 `StageSupply.place` 与 `F/CargoPlacement::CargoPlacement.place` 处理，不确定的放置意图保留锁定。整档一起备份场景、实际区块、`data/witherstorm_tendril/` 和 `data/witherstorm_stage_supply/<UUID>/`，详见 [存档协议](archive/reports/flex-stage-supply.md)。
 
 #### 工程臂
 
@@ -104,7 +104,7 @@
 ### 7. 客户端表皮和光影
 
 - `F/StormView::StormView.receive` 接受场景，`bake`/模型准备走资源与姿态绑定，`render` 按渲染阶段分流。默认 `-Dwitherstorm.detail=STANDARD`，实验逐格用 `EXACT`。显示精度不能改命中格、接触范围和服务器权限。
-- `F/skin/ExactPages::ExactPages.build` 按 SIZE=64 分页；`F/StormExactData` 按同组、LIMIT=32768 面组织批次，WORDS=7。`F/StormExactRenderer::StormExactRenderer.draw` 和 `F/StormScarView::StormScarView.render` 需同时处理删去原面与补露出面。静态 [44,712,048 个单位面](flex-storm-exact.md) 不能直接当每帧提交量。`F/StormExactPause::StormExactPause.LIFETIME` 为 30 秒，资源重载、不同来源与不同缺口须另验。
+- `F/skin/ExactPages::ExactPages.build` 按 SIZE=64 分页；`F/StormExactData` 按同组、LIMIT=32768 面组织批次，WORDS=7。`F/StormExactRenderer::StormExactRenderer.draw` 和 `F/StormScarView::StormScarView.render` 需同时处理删去原面与补露出面。静态 [44,712,048 个单位面](rendering/flex-storm-exact.md) 不能直接当每帧提交量。`F/StormExactPause::StormExactPause.LIFETIME` 为 30 秒，资源重载、不同来源与不同缺口须另验。
 - `F/StormPipeline::StormPipeline.shadowCasting`、`receiving`、`bulk` 分别探测影子、受光和批量接口。联查 `F/StormShadow::StormShadow.render`、`F/StormBodyCompat::StormBodyCompat.draw`。原版、Sodium、Iris 关包、Iris 开包分测，不能用加载到模组类替代有效包或正确影子证据。
 - `F/StormDepth::StormDepth.project` 处理远距深度；`F/StormMaterialPass::StormMaterialPass.draw`、`F/StormShotView::StormShotView.mouth`、`F/StormLightView::StormLightView.render` 与主体的遮挡要同机位复核。`F/FlowRenderer::FlowRenderer.render` 有自己独立的实体材质和视锥路径，主体可见不保证材料可见。
 
@@ -132,16 +132,16 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 
 将每个完整结构的真实方块放在一个连续、稳定的原版网格里。所有结构共用一个专用空白维度，各自占用互相隔离的区域。主世界里的移动、骨骼、表皮、碰撞和交互，全部从这份数据推导。**物理分段不切断方块邻接，弯曲不搬运方块。** 不注册身体实体，不让实体持有身体或机器库存。普通 0.3.0 仍保留原来的双 Plot 试验台。
 
-[实验及接口依据](architecture-probes.md) · [运行记录](architecture-results.txt) · [旧架构](block-rig.md)
+[实验及接口依据](archive/legacy/architecture-probes.md) · [运行记录](archive/logs/architecture-results.txt) · [旧架构](archive/legacy/block-rig.md)
 
 ### 当前整模和早期试验怎样对应
 
-上面描述的是统一地址的目标。当前的[原稿维度](flex-original-world.md)按需生成一个原稿，主世界只允许一座活动整模。早期工程臂的工坊存档与这份原稿相互独立。下文涉及 Sable 代理、控制段数和约束的试验以工程臂为准。3,000 格原稿由自研姿态、[空间查询](flex-storm-spatial.md)和[局部接触](flex-storm-ride.md)驱动，未把整个身体切成 Sable Plot。
+上面描述的是统一地址的目标。当前的[原稿维度](archive/reports/flex-original-world.md)按需生成一个原稿，主世界只允许一座活动整模。早期工程臂的工坊存档与这份原稿相互独立。下文涉及 Sable 代理、控制段数和约束的试验以工程臂为准。3,000 格原稿由自研姿态、[空间查询](archive/reports/flex-storm-spatial.md)和[局部接触](archive/reports/flex-storm-ride.md)驱动，未把整个身体切成 Sable Plot。
 
-1. **世界与玩家。** 玩家和主世界访客保留原维度、UUID 与库存。按已确认的姿态和原格检查附近真实表面。跨接触区不能强制换维或制造替身。原格维度的居民可以在当地运行原版 AI。将一个实体的行为呈现给另一侧、反查同一对象和使用方块仍需独立验收。见[村民及农田对照](flex-mobile-authority.md)。
-2. **图形与交互。** [逐格绘制](flex-exact-renderer.md)可用原稿和编辑记录生成整座结构的可见几何。主世界射线、站立、菜单和 AI 仍各自需要服务端核验。看见模型不意味着真实区块已激活。按需查询不能全局替换原版 `getBlockState`，也不能把缺失资料当成空气。
-3. **行为与归属。** [单座风暴的委托](storm-management.md)授予配置权。主动索敌、无损排练、[实际弹道](flex-discharge.md)、合法破坏与材料交付逐项判断。只有真实方块变更才产生[局部损伤](decisions/0009-local-damage.md)。按[决策 011](decisions/0011-storm-protection.md)，风暴不能锁定或伤害自己与当前配对玩家。正常承托保留。不要引入全身生命实体或逐模组攻击适配。
-4. **区块与更新。** 按[近身加载成本](flex-chunk-cost.md)区分脚下读窗口、真正加载的完整列、会运行的实体与方块、外围持有者。按原格而非主世界投影去重。已加载不代表可以修改。多人使用同一原格时，按最后一个有效使用者释放引用。
+1. **世界与玩家。** 玩家和主世界访客保留原维度、UUID 与库存。按已确认的姿态和原格检查附近真实表面。跨接触区不能强制换维或制造替身。原格维度的居民可以在当地运行原版 AI。将一个实体的行为呈现给另一侧、反查同一对象和使用方块仍需独立验收。见[村民及农田对照](archive/reports/flex-mobile-authority.md)。
+2. **图形与交互。** [逐格绘制](rendering/flex-exact-renderer.md)可用原稿和编辑记录生成整座结构的可见几何。主世界射线、站立、菜单和 AI 仍各自需要服务端核验。看见模型不意味着真实区块已激活。按需查询不能全局替换原版 `getBlockState`，也不能把缺失资料当成空气。
+3. **行为与归属。** [单座风暴的委托](guides/storm-management.md)授予配置权。主动索敌、无损排练、[实际弹道](archive/reports/flex-discharge.md)、合法破坏与材料交付逐项判断。只有真实方块变更才产生[局部损伤](decisions/0009-local-damage.md)。按[决策 011](decisions/0011-storm-protection.md)，风暴不能锁定或伤害自己与当前配对玩家。正常承托保留。不要引入全身生命实体或逐模组攻击适配。
+4. **区块与更新。** 按[近身加载成本](archive/reports/flex-chunk-cost.md)区分脚下读窗口、真正加载的完整列、会运行的实体与方块、外围持有者。按原格而非主世界投影去重。已加载不代表可以修改。多人使用同一原格时，按最后一个有效使用者释放引用。
 
 ### 1. 用一台贯穿全身的机器检验设计
 
@@ -166,7 +166,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 | 专用空白 ServerLevel 内的连续区域 | 可用真实区块、方块实体和计划刻。必须自行处理玩家与异维度世界上下文 | **主方案** |
 | 自建数组模拟方块世界 | 需要重写或模拟区块、邻居通知、能力、存档与第三方机器逻辑 | 数组只做索引和缓存 |
 
-专用维度的价值是隔离和可分配的连续空间。它不会自动解决异维度交互。选择一个共享维度可避免每个结构动态注册一个维度。早期实验键 `witherstorm:grid_probe` 仅作对照。[柔性原型](flex.md) 使用独立键 `witherstorm:workshop`。
+专用维度的价值是隔离和可分配的连续空间。它不会自动解决异维度交互。选择一个共享维度可避免每个结构动态注册一个维度。早期实验键 `witherstorm:grid_probe` 仅作对照。[柔性原型](guides/flex.md) 使用独立键 `witherstorm:workshop`。
 
 ### 3. 数据和坐标由谁负责
 
@@ -262,6 +262,6 @@ Sable 提供第一版骨骼的刚体、关节、速度和受力。每个物理�
 
 ### 8. 实施与验收
 
-进度和任务顺序统一记录在[长期路线图](../ROADMAP.md)。现有刚体试验只提供对照。新增的[全体积房间实验](architecture-probes.md#room)检查同一套映射是否覆盖内外空间、六格示意机器能否随动弯曲、挖洞和补墙是否改变双向命中。它没有模拟原版机器运行或真实玩家碰撞。
+进度和任务顺序统一记录在[长期路线图](../ROADMAP.md)。现有刚体试验只提供对照。新增的[全体积房间实验](archive/legacy/architecture-probes.md#room)检查同一套映射是否覆盖内外空间、六格示意机器能否随动弯曲、挖洞和补墙是否改变双向命中。它没有模拟原版机器运行或真实玩家碰撞。
 
 交付时必须把几何、原版机器、主世界交互和玩家支撑放到同一次运行中验证。受限版本仍可用于对照，但不得把整舱刚性旋转、跨段专用端口或只改表皮当成全体积实现。

@@ -12,7 +12,7 @@ from zipfile import BadZipFile, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = ROOT / "docs"
+DOCS = ROOT / "docs" / "archive" / "logs"
 ROUTE = DOCS / "flex-route-results.txt"
 REOPEN = DOCS / "flex-route-reopen-results.txt"
 PAIR = DOCS / "flex-pair-results.txt"

@@ -6,7 +6,7 @@ from check_flex_column_watch import verify as watch
 
 
 class ColumnTranscriptTest(unittest.TestCase):
-    source = (Path(__file__).resolve().parents[1] / "docs/flex-column-results.txt").read_text(encoding="utf-8")
+    source = (Path(__file__).resolve().parents[1] / "docs/archive/logs/flex-column-results.txt").read_text(encoding="utf-8")
 
     def test_evidence(self):
         self.assertIn("96036/96032", verify(self.source.splitlines()))
@@ -28,7 +28,7 @@ class ColumnTranscriptTest(unittest.TestCase):
                     verify(self.source.replace(old, new, 1).splitlines())
 
     def test_window_stream(self):
-        text = (Path(__file__).resolve().parents[1] / "docs/flex-column-stream-results.txt").read_text(
+        text = (Path(__file__).resolve().parents[1] / "docs/archive/logs/flex-column-stream-results.txt").read_text(
             encoding="utf-8")
         self.assertIn("96036/96032", verify(text.splitlines(), stream=True))
         for old, new in (("seq=2 base=1", "seq=2 base=0"),
@@ -44,7 +44,7 @@ class ColumnTranscriptTest(unittest.TestCase):
                     verify(text.replace(old, new, 1).splitlines(), stream=True)
 
     def test_source_watch(self):
-        docs = Path(__file__).resolve().parents[1] / "docs"
+        docs = Path(__file__).resolve().parents[1] / "docs" / "archive" / "logs"
         first = (docs/"flex-column-watch-results.txt").read_text(encoding="utf-8")
         second = (docs/"flex-column-stream-watch-results.txt").read_text(encoding="utf-8")
         self.assertIn("14 edits", watch(first.splitlines()))
