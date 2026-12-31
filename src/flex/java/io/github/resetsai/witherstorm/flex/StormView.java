@@ -84,6 +84,9 @@ public final class StormView {
     }
     private StormView() {}
 
+    static Level activeLevel() { return suspended ? null : level; }
+    static StormPacket activePacket() { return suspended ? null : packet; }
+
     static boolean nativeTiles(StormPacket state) {
         return !tileFailed && "EXACT".equals(System.getProperty("witherstorm.detail"))
                 && state.divisor()==1 && !Boolean.getBoolean("witherstorm.noExactTiles")
@@ -192,6 +195,7 @@ public final class StormView {
         StormShotView.clear();
         StormLightView.release();
         StormWindowView.clear();
+        StormAshView.clear();
         baking=null;
         suspended=transientGap;
         if (!transientGap) {
