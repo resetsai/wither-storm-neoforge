@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run only in a clean, disposable local copy. No download or saved world is needed.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 if [[ -e /tmp/.X11-unix/X90 || -e /tmp/.X90-lock ]]; then echo "Display :90 in use"; exit 2; fi
 if [[ -e run/flex-height ]]; then echo "Choose a fresh workspace for this demonstration"; exit 2; fi
 : "${GRADLE_USER_HOME:?Offline cache required}"
@@ -15,7 +15,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 unset WAYLAND_DISPLAY
 mkdir -p run/flex-height build/flex-lab-showcase-height/moddev
 cp "$ASSETS_FILE" build/flex-lab-showcase-height/moddev/minecraft_assets.properties
-cp scripts/twin.director run/flex-height/director.txt
+cp tools/twin-view/twin.director run/flex-height/director.txt
 cat >run/flex-height/options.txt <<'OPTIONS'
 version:3955
 renderDistance:7
