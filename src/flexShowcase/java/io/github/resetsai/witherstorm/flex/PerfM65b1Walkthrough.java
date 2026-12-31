@@ -1,7 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
-import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -36,8 +35,10 @@ public final class PerfM65b1Walkthrough {
     private static final BlockPos TORSO_SITE = new BlockPos(-114, -605, 236);
 
     private static volatile BlockPos savedHoleCell;
+    private static volatile int savedHoleGroup = 4;
     private static volatile BlockState savedFloorState;
     private static volatile BlockPos ladderCell;
+    private static volatile int ladderWallGroup = 4;
     private static volatile Direction ladderFacing;
     private static volatile BlockPos hoverOrigin;
     private static volatile double preHoleY;
@@ -120,12 +121,33 @@ public final class PerfM65b1Walkthrough {
     @SubscribeEvent
     public static void onStop(ServerStoppedEvent event) {
         savedHoleCell = null;
+        savedHoleGroup = 4;
         savedFloorState = null;
         ladderCell = null;
+        ladderWallGroup = 4;
         ladderFacing = null;
         hoverOrigin = null;
         activeWatch = null;
         trackedPlayer = null;
+    }
+
+    private static Vec3 projectCellPoint(StormSupport s, BlockPos origin, int group, BlockPos cell, double yOffset) {
+        var frame = s.frame();
+        var rig = frame.rig();
+        int g = group >= 0 ? group : 0;
+        double x = cell.getX() + 0.5;
+        double y = cell.getY() + yOffset;
+        double z = cell.getZ() + 0.5;
+        var v = frame.project(rig.bind(g, x, y, z), new Vector3d(x, y, z));
+        return new Vec3(v.x + origin.getX(), v.y + origin.getY(), v.z + origin.getZ());
+    }
+
+    private static Vec3 projectCellTop(StormSupport s, BlockPos origin, int group, BlockPos cell) {
+        return projectCellPoint(s, origin, group, cell, 1.0);
+    }
+
+    private static Vec3 projectCellCenter(StormSupport s, BlockPos origin, int group, BlockPos cell) {
+        return projectCellPoint(s, origin, group, cell, 0.5);
     }
 
     private static double measureHoleDrop(ServerPlayer player) {
@@ -133,8 +155,8 @@ public final class PerfM65b1Walkthrough {
         BlockPos origin = hoverOrigin;
         if (hole != null && origin != null) {
             StormSupport s = StormSupport.at(player.serverLevel(), player.position());
-            if (s != null && s.includes(hole)) {
-                double relY = player.getY() - futureTop(s, origin, hole, 0).y;
+            if (s != null) {
+                double relY = player.getY() - projectCellTop(s, origin, savedHoleGroup, hole).y;
                 return preHoleRelY - relY;
             }
         }
@@ -146,8 +168,8 @@ public final class PerfM65b1Walkthrough {
         BlockPos origin = hoverOrigin;
         if (lad != null && origin != null) {
             StormSupport s = StormSupport.at(player.serverLevel(), player.position());
-            if (s != null && s.includes(lad)) {
-                double relY = player.getY() - futureCenter(s, origin, lad, 0).y;
+            if (s != null) {
+                double relY = player.getY() - projectCellCenter(s, origin, ladderWallGroup, lad).y;
                 return relY - preClimbRelY;
             }
         }
@@ -171,32 +193,6 @@ public final class PerfM65b1Walkthrough {
         var stage = world.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
         var data = stage.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess());
         return BlockPos.of(data.getLong("Origin"));
-    }
-
-    private static Vec3 futureCorner(StormSupport sample, BlockPos origin, BlockPos cell, int bits, int leadTicks) {
-        if (leadTicks <= 0 || sample.frame().action() == null) {
-            return sample.corner(cell, bits);
-        }
-        int owner = sample.group(cell);
-        if (owner < 0) return sample.corner(cell, bits);
-        StormFrame future = sample.frame().rig().frame(
-                StormScore.sample(sample.frame().action().clock() + leadTicks, StormScore.idle()));
-        int x = cell.getX() + (bits & 1);
-        int y = cell.getY() + ((bits >> 1) & 1);
-        int z = cell.getZ() + (bits >> 2);
-        var skin = sample.cells().corner(future.rig(), owner, x, y, z);
-        var v = future.project(skin, new Vector3d(x, y, z));
-        return new Vec3(v.x + origin.getX(), v.y + origin.getY(), v.z + origin.getZ());
-    }
-
-    private static Vec3 futureTop(StormSupport sample, BlockPos origin, BlockPos cell, int leadTicks) {
-        return futureCorner(sample, origin, cell, 2, leadTicks)
-                .lerp(futureCorner(sample, origin, cell, 7, leadTicks), 0.5);
-    }
-
-    private static Vec3 futureCenter(StormSupport sample, BlockPos origin, BlockPos cell, int leadTicks) {
-        return futureCorner(sample, origin, cell, 0, leadTicks)
-                .lerp(futureCorner(sample, origin, cell, 7, leadTicks), 0.5);
     }
 
     private static boolean isSupported(ServerPlayer p, StormSupport s) {
@@ -272,7 +268,7 @@ public final class PerfM65b1Walkthrough {
         }
         BlockPos origin = stageOrigin(src);
         hoverOrigin = origin;
-        Vec3 top = futureTop(s, origin, ARM_ANCHOR, 0).add(0, 0.70, 0);
+        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.70, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -298,7 +294,7 @@ public final class PerfM65b1Walkthrough {
                 body.getChunkSource().getLoadedChunksCount(),
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), site);
         LogUtils.getLogger().info("M65B1_DEBUG phase=TENTACLE pos={} ground={} anchorTop={}",
-                p.position(), p.onGround(), s == null ? "-" : futureTop(s, stageOrigin(src), ARM_ANCHOR, 0));
+                p.position(), p.onGround(), s == null ? "-" : projectCellTop(s, stageOrigin(src), 4, ARM_ANCHOR));
         return 1;
     }
 
@@ -310,27 +306,29 @@ public final class PerfM65b1Walkthrough {
         BlockPos origin = stageOrigin(src);
         hoverOrigin = origin;
         BlockPos target = ARM_ANCHOR;
+        int group = 4;
         if (s != null) {
             BlockPos foot = StormFloor.recentFoot(p, s, null);
             if (foot != null && s.includes(foot) && s.state(foot) > 0 && !body.getBlockState(foot).isAir()) {
                 target = foot;
             }
+            int g = s.group(target);
+            if (g >= 0) group = g;
         }
         savedHoleCell = target;
+        savedHoleGroup = group;
         savedFloorState = body.getBlockState(target);
         if (savedFloorState.isAir()) {
             throw new IllegalStateException("脚下原格已为空，无法执行开孔测试");
         }
         preHoleY = p.getY();
-        preHoleRelY = (s != null && s.includes(target))
-                ? p.getY() - futureTop(s, origin, target, 0).y
-                : 0.0;
+        preHoleRelY = s != null ? p.getY() - projectCellTop(s, origin, group, target).y : 0.0;
         maxDropY = 0.0;
         activeWatch = "HOLE";
         body.setBlock(target, Blocks.AIR.defaultBlockState(), 3);
         StormSupport.invalidate(body, target);
-        LogUtils.getLogger().info("M65B1_DIG_HOLE t={} cell={} orig={}",
-                src.getLevel().getGameTime(), target.toShortString(), savedFloorState);
+        LogUtils.getLogger().info("M65B1_DIG_HOLE t={} cell={} group={} orig={}",
+                src.getLevel().getGameTime(), target.toShortString(), group, savedFloorState);
         return 1;
     }
 
@@ -358,10 +356,10 @@ public final class PerfM65b1Walkthrough {
         body.setBlock(target, savedFloorState, 3);
         StormSupport.invalidate(body, target);
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        if (s != null && s.includes(target)) {
+        if (s != null) {
             BlockPos origin = stageOrigin(src);
             hoverOrigin = origin;
-            Vec3 top = futureTop(s, origin, target, 0).add(0, 0.70, 0);
+            Vec3 top = projectCellTop(s, origin, savedHoleGroup, target).add(0, 0.70, 0);
             p.getAbilities().flying = false;
             p.onUpdateAbilities();
             p.setDeltaMovement(Vec3.ZERO);
@@ -379,13 +377,13 @@ public final class PerfM65b1Walkthrough {
         boolean supported = isSupported(p, s);
         boolean clientMatch = clientMatchesServer(s);
         String mode = s == null ? "NONE" : s.mode().name();
+        BlockPos target = savedHoleCell != null ? savedHoleCell : ARM_ANCHOR;
         LogUtils.getLogger().info(
                 "M65B1_REFILL uuid={} mode={} supported={} clientMatch={} invCobble={} invLadder={}",
                 p.getUUID(), mode, supported, clientMatch,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
         LogUtils.getLogger().info("M65B1_DEBUG phase=REFILL pos={} ground={} anchorTop={}",
-                p.position(), p.onGround(), s == null ? "-" : futureTop(s, stageOrigin(src),
-                        savedHoleCell != null ? savedHoleCell : ARM_ANCHOR, 0));
+                p.position(), p.onGround(), s == null ? "-" : projectCellTop(s, stageOrigin(src), savedHoleGroup, target));
         return 1;
     }
 
@@ -440,7 +438,10 @@ public final class PerfM65b1Walkthrough {
         if (found == null || facing == null) {
             throw new IllegalStateException("1:1 触手根窗口内未找到可挂梯子的真实墙面");
         }
+        BlockPos wall = found.relative(facing.getOpposite());
+        int wGroup = s.includes(wall) ? s.group(wall) : -1;
         ladderCell = found;
+        ladderWallGroup = wGroup >= 0 ? wGroup : 4;
         ladderFacing = facing;
         BlockState state = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, facing);
         body.setBlock(found, state, 3);
@@ -456,7 +457,7 @@ public final class PerfM65b1Walkthrough {
         StormSupport refreshed = StormSupport.at(src.getLevel(), p.position());
         BlockPos origin = stageOrigin(src);
         hoverOrigin = origin;
-        Vec3 center = futureCenter(refreshed != null ? refreshed : s, origin, found, 0);
+        Vec3 center = projectCellCenter(refreshed != null ? refreshed : s, origin, ladderWallGroup, found);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -467,8 +468,8 @@ public final class PerfM65b1Walkthrough {
         sawLadder = false;
         sawClimbable = false;
         activeWatch = "LADDER";
-        LogUtils.getLogger().info("M65B1_MOUNT_LADDER t={} cell={} facing={} pos={}",
-                src.getLevel().getGameTime(), found.toShortString(), facing, center);
+        LogUtils.getLogger().info("M65B1_MOUNT_LADDER t={} cell={} group={} facing={} pos={}",
+                src.getLevel().getGameTime(), found.toShortString(), ladderWallGroup, facing, center);
         return 1;
     }
 
@@ -499,7 +500,7 @@ public final class PerfM65b1Walkthrough {
         }
         BlockPos origin = stageOrigin(src);
         hoverOrigin = origin;
-        Vec3 top = futureTop(s, origin, TORSO_SITE, 0).add(0, 0.70, 0);
+        Vec3 top = projectCellTop(s, origin, 0, TORSO_SITE).add(0, 0.70, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -522,7 +523,7 @@ public final class PerfM65b1Walkthrough {
                 p.getUUID(), mode, group, supported, clientMatch,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
         LogUtils.getLogger().info("M65B1_DEBUG phase=TORSO pos={} ground={} torsoTop={}",
-                p.position(), p.onGround(), s == null ? "-" : futureTop(s, stageOrigin(src), TORSO_SITE, 0));
+                p.position(), p.onGround(), s == null ? "-" : projectCellTop(s, stageOrigin(src), 0, TORSO_SITE));
         return 1;
     }
 
