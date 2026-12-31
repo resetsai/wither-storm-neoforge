@@ -45,7 +45,7 @@ HOT_NO_SYNC_LOAD_FILES = frozenset(
 # Frozen legacy ratchets — never add new entries; remove once the legacy file is cleaned up.
 RATCHET_WEAK_PLAYER_MAP = frozenset({"EscapeRoute.java"})
 RATCHET_RENDER_LINES = frozenset({"FlexRenderer.java"})
-RATCHET_HARDCODED_LIGHT_4_15 = frozenset({"FlowRenderer.java"})
+RATCHET_HARDCODED_LIGHT_4_15 = frozenset()
 RATCHET_LARGE_FILES_600 = frozenset(
     {
         "StormStage.java",

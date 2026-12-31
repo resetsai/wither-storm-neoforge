@@ -25,9 +25,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 
 /**
- * Owned by one GrowthLedger. Normal terrain costs one long per state, not per block.
- * Only a bounded tail of exact, unmodified container payloads lives in the hot save.
- * Full pages are immutable, owner-scoped and written before their references exist.
+ * Owned by one GrowthLedger or StageSupply. Normal terrain and cooled storm debris are tracked
+ * in separate buckets (one long per state), while container payloads stay in bounded sealed pages.
  * No payload is exposed as an operational inventory or sent with a pose.
  */
 final class StormReserve {
@@ -47,20 +46,25 @@ final class StormReserve {
     }
 
     private final Reference2LongOpenHashMap<BlockState> bulk = new Reference2LongOpenHashMap<>();
+    private final Reference2LongOpenHashMap<BlockState> cooledDebris = new Reference2LongOpenHashMap<>();
     private final TreeMap<Long,Page> pages = new TreeMap<>();
     private final ArrayList<CompoundTag> tail = new ArrayList<>();
-    private long loose,packed;
+    private long loose,debrisLoose,packed;
     private int bytes;
     private UUID owner;
 
-    long size() { return loose+packed; }
+    long size() { return loose+debrisLoose+packed; }
+    long naturalCount() { return loose; }
+    long debrisCount() { return debrisLoose; }
     long packed() { return packed; }
     int sealed() { return pages.size(); }
     int variants() { return bulk.size(); }
     long count(BlockState state) { return bulk.getLong(state); }
+    long debrisCount(BlockState state) { return cooledDebris.getLong(state); }
     String status() {
-        return "已吞入 " + size() + " 格 · 普通材料 " + loose + " 格，" + variants()
+        var base = "已吞入 " + size() + " 格 · 普通材料 " + loose + " 格，" + variants()
                 + " 种状态 · 带数据 " + packed + " 格 · 封存 " + sealed() + " 页";
+        return debrisLoose==0 ? base : base + " · 冷却残骸 " + debrisLoose + " 格";
     }
 
     static Path directory(ServerLevel world,UUID id) {
@@ -78,6 +82,15 @@ final class StormReserve {
         room(amount);
         bulk.addTo(state,amount);
         loose+=amount;
+    }
+
+    /** Record cooled combat debris (storm tissue or detached blocks) into COOLED_DEBRIS (conserved in size()). */
+    void addDebris(BlockState state,long amount) {
+        require((state.is(ShellBlocks.STORM.get()) || BlockCargo.supports(state.getBlock()))
+                        && !state.hasBlockEntity() && state.getFluidState().isEmpty(), "该残骸方块需要完整数据或不支持吞入");
+        room(amount);
+        cooledDebris.addTo(state,amount);
+        debrisLoose+=amount;
     }
 
     void add(BlockCargo cargo,UUID rig,Path root) {
@@ -163,6 +176,16 @@ final class StormReserve {
             states.add(cell);
         }
         tag.put("Bulk",states);
+        if (debrisLoose>0) {
+            var debris=new ListTag();
+            for (var state:cooledDebris.keySet().stream().sorted(Comparator.comparing(BlockState::toString)).toList()) {
+                var cell=new CompoundTag();
+                cell.put("State",NbtUtils.writeBlockState(state));
+                cell.putLong("Count",debrisCount(state));
+                debris.add(cell);
+            }
+            tag.put("Debris",debris);
+        }
         if (packed>0) {
             tag.putUUID("Owner",owner);
             tag.putLong("Packed",packed);
@@ -185,6 +208,15 @@ final class StormReserve {
             var state=NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),cell.getCompound("State"));
             require(!fresh.bulk.containsKey(state),"物料状态键重复");
             fresh.add(state,cell.getLong("Count"));
+        }
+        if (tag.contains("Debris",Tag.TAG_LIST)) {
+            var debris=tag.getList("Debris",Tag.TAG_COMPOUND);
+            for (int i=0;i<debris.size();i++) {
+                var cell=debris.getCompound(i);
+                var state=NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),cell.getCompound("State"));
+                require(!fresh.cooledDebris.containsKey(state),"残骸物料状态键重复");
+                fresh.addDebris(state,cell.getLong("Count"));
+            }
         }
         if (tag.hasUUID("Owner")) {
             fresh.owner=tag.getUUID("Owner");

@@ -3,6 +3,7 @@ package io.github.resetsai.witherstorm.flex;
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import java.util.Comparator;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -12,11 +13,67 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
 
 /** One natural block, one exposed wound. The caller owns the ledger's reentry lock. */
 record TissueRepair(BlockPos local,BlockState state) {
+    enum Route { REPAIR_DIRECT, ORBIT_INJECTION, LINED_BLOCKED }
+
+    record Dispatch(Route route,BlockPos target,double standoff) {}
+
+    /**
+     * Throat split routing (~0.3s compression decision): checks natural-material whitelist,
+     * refreshes ADR 003 LINED_BLOCKED glass debounce state, and selects REPAIR_DIRECT,
+     * LINED_BLOCKED (0.5-block micro-voxel spark deflect), or ORBIT_INJECTION.
+     */
+    static Dispatch routeThroat(GrowthLedger ledger,FlexRig rig,BlockState candidate,
+            Vec3 unitPos,Set<BlockPos> linedBlockedWounds) {
+        if (candidate==null || !BeamExcavation.natural(candidate)) {
+            return new Dispatch(Route.ORBIT_INJECTION,null,0);
+        }
+        var wounds = ledger.tissue.wounds();
+        linedBlockedWounds.removeIf(p -> !wounds.contains(p) || !ledger.front(rig,p).linedBlocked());
+        BlockPos bestReady = null;
+        double bestReadyDist = Double.MAX_VALUE;
+        BlockPos newlyBlocked = null;
+        double bestBlockedDist = Double.MAX_VALUE;
+        for (var p : wounds) {
+            var front = ledger.front(rig,p);
+            double d = rig.projected().bounds(p).getCenter().distanceToSqr(unitPos);
+            if (front.linedBlocked()) {
+                if (linedBlockedWounds.add(p) && d<bestBlockedDist) {
+                    bestBlockedDist = d;
+                    newlyBlocked = p;
+                }
+                continue;
+            }
+            if (front.reason()==WoundFront.Reason.READY
+                    && (d<bestReadyDist || d==bestReadyDist && (bestReady==null || p.compareTo(bestReady)<0))) {
+                bestReadyDist = d;
+                bestReady = p;
+            }
+        }
+        if (bestReady!=null) return new Dispatch(Route.REPAIR_DIRECT,bestReady,0);
+        if (newlyBlocked!=null) {
+            return new Dispatch(Route.LINED_BLOCKED,newlyBlocked,WoundFront.GLASS_DEFLECT_STANDOFF);
+        }
+        return new Dispatch(Route.ORBIT_INJECTION,null,0);
+    }
+
+    /** Re-verify an in-flight repair unit on arrival; glass placed mid-flight triggers LINED_BLOCKED rebound. */
+    static Route verifyRepairArrival(GrowthLedger ledger,FlexRig rig,BlockPos target,
+            Set<BlockPos> linedBlockedWounds) {
+        var front = ledger.front(rig,target);
+        if (front.linedBlocked()) {
+            linedBlockedWounds.add(target);
+            return Route.LINED_BLOCKED;
+        }
+        linedBlockedWounds.remove(target);
+        return front.reason()==WoundFront.Reason.READY ? Route.REPAIR_DIRECT : Route.ORBIT_INJECTION;
+    }
+
     static TissueRepair install(GrowthLedger ledger,VolumeAccess ctx,ItemEntity item) {
         if (!(item.getItem().getItem() instanceof BlockItem block)) return null;
         var state = block.getBlock().defaultBlockState();

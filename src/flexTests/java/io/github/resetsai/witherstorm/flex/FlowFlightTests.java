@@ -138,7 +138,7 @@ public final class FlowFlightTests {
             var delta = new FlowPacket(ID,2,NOW+1,1,1,moved,R,List.of(),List.of());
             h.assertTrue(view.accept(wire.copy(full),0) && view.accept(wire.copy(delta),1),"No ray baseline");
             var before = FlowPath.sample(a,CENTER,R,NOW).center();
-            var after = FlowPath.sample(a,moved,R,NOW+1).center();
+            var after = FlowPath.sample(a,CENTER,R,NOW+1).center();
             for (double fraction : new double[]{0,.25,.5,.75,1}) {
                 h.assertTrue(view.draw(1,fraction,shown::put)==1,"Lost cube");
                 var center = shown.get(a.id());
@@ -299,5 +299,158 @@ public final class FlowFlightTests {
             feed.reset();
             h.assertTrue(!display.visible(NOW+65),"Leftover geometry");
         }
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void fiveLayerVisualBaseline(GameTestHelper h) {
+        int[] layerCounts = new int[FlowPath.LAYERS];
+        int leadingCount = 0;
+        var layerAngles = new ArrayList<ArrayList<Double>>(FlowPath.LAYERS);
+        for (int b=0;b<FlowPath.LAYERS;b++) layerAngles.add(new ArrayList<>());
+
+        // 1. Verify 5 layers, Keplerian omega gradient, leading chunks, dark windows, and tumbling inertia
+        for (int b=0;b<FlowPath.LAYERS-1;b++) {
+            h.assertTrue(FlowPath.layerRadius(R,b)<FlowPath.layerRadius(R,b+1),"Layer radii not stepped");
+            h.assertTrue(FlowPath.layerOmega(R,b)>FlowPath.layerOmega(R,b+1),"Omega not Keplerian");
+        }
+        var sampleTick = NOW+5000;
+        for (int i=0;i<240;i++) {
+            var u = unit(i);
+            int b = FlowPath.layer(u.id());
+            layerCounts[b]++;
+            if (FlowPath.isLeadingChunk(u.id())) leadingCount++;
+            var p = FlowPath.position(u,CENTER,R,sampleTick).subtract(CENTER);
+            layerAngles.get(b).add(StrictMath.atan2(p.z,p.x));
+            if (i<16) {
+                int enter = FlowPath.ingress(u,CENTER,R);
+                h.assertTrue(FlowPath.tumble(u,CENTER,R,u.born()+5)==0,"Tumble non-zero during TERRAIN_PRY");
+                h.assertTrue(FlowPath.tumble(u,CENTER,R,u.born()+10+0.5*(enter-10))==0,"Tumble non-zero in first 60% ascent");
+                h.assertTrue(FlowPath.tumble(u,CENTER,R,u.born()+enter+20)>0,"Tumble zero in orbit cruise");
+            }
+        }
+        for (int b=0;b<FlowPath.LAYERS;b++) {
+            h.assertTrue(layerCounts[b]>=20,"Layer "+b+" underpopulated: "+layerCounts[b]);
+            var angs = layerAngles.get(b);
+            angs.sort(Double::compareTo);
+            double maxGapDeg = 0;
+            for (int k=0;k<angs.size();k++) {
+                double next = k+1<angs.size() ? angs.get(k+1) : angs.get(0)+2*Math.PI;
+                maxGapDeg = Math.max(maxGapDeg,Math.toDegrees(next-angs.get(k)));
+            }
+            h.assertTrue(maxGapDeg>=24.0,"Layer "+b+" missing 25-40 deg dark window: maxGap="+maxGapDeg);
+        }
+        h.assertTrue(leadingCount>=20,"Missing phase-locked leading chunks");
+        // Verify leading-chunk units occupy distinct 3D centers (no 172-slot stacking at 8192 scale).
+        var leadCenters = new java.util.HashSet<Vec3>();
+        int leadChecked = 0;
+        for (int i=0;i<1024;i++) {
+            var u = unit(i);
+            if (!FlowPath.isLeadingChunk(u.id())) continue;
+            leadChecked++;
+            leadCenters.add(FlowPath.position(u,CENTER,R,sampleTick));
+        }
+        h.assertTrue(leadChecked>=200 && leadCenters.size()==leadChecked,
+                "Leading-chunk centers stacked: "+leadCenters.size()+"/"+leadChecked);
+
+        // 2. Verify 5-layer differential inertia lag in FlowReplica (L1=2t, L3=6t, L5=12t)
+        FlowPath.Unit[] byLayer = new FlowPath.Unit[FlowPath.LAYERS];
+        for (int i=0;i<200;i++) {
+            var u = unit(i);
+            int b = FlowPath.layer(u.id());
+            if (byLayer[b]==null) byLayer[b] = u;
+        }
+        var activeUnits = new ArrayList<FlowPath.Unit>();
+        for (var u : byLayer) {
+            h.assertTrue(u!=null,"Missing sample unit for layer");
+            activeUnits.add(u);
+        }
+        var replica = new FlowReplica();
+        long t0 = NOW+2000;
+        for (int step=0;step<=15;step++) {
+            var c = CENTER.add(step,0,0);
+            var pkt = step==0
+                    ? new FlowPacket(ID,1,t0,-1,1,c,R,activeUnits,List.of())
+                    : new FlowPacket(ID,step+1,t0+step,1,1,c,R,List.of(),List.of());
+            h.assertTrue(replica.accept(pkt,t0+step),"Replica rejected step "+step);
+        }
+        var shown = new HashMap<UUID,Vec3>();
+        h.assertTrue(replica.draw(t0+15,1.0,shown::put)==FlowPath.LAYERS,"Replica draw count mismatch");
+        for (int b=0;b<FlowPath.LAYERS;b++) {
+            var u = byLayer[b];
+            int lag = FlowPath.lagTicks(u.id());
+            var expectedCenter = CENTER.add(15-lag,0,0);
+            var expected = FlowPath.position(u,expectedCenter,R,t0+15);
+            h.assertTrue(shown.get(u.id()).distanceTo(expected)<1e-6,"Layer "+b+" lag mismatch");
+        }
+        LogUtils.getLogger().info("RING_V3_PHASE_A layers=5 leading={} lagCheck=ok darkWindows=ok tumble=ok",leadingCount);
+        h.succeed();
+    }
+
+    @GameTest(batch="flowFlight",template="joint")
+    public static void visualMetadataAndAlbedo(GameTestHelper h) {
+        try (var wire = new Wire(h)) {
+            // 1. Verify zero-byte overhead when visual==0 and exact 2-byte overhead when visual!=0
+            var plain = new FlowPath.Unit(new UUID(101,202),NOW-100,new Vec3(10.5,80.5,-10.5),CENTER);
+            short grassVis = FlowPath.packVisual(FlowPath.PHASE_ORBIT,FlowPath.PALETTE_GRASS,0);
+            short ejectVis = FlowPath.packVisual(FlowPath.PHASE_DEBRIS_EJECT,FlowPath.PALETTE_STORM,0);
+            short shredVis = FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,FlowPath.PALETTE_STONE,0);
+            var withVis = new FlowPath.Unit(plain.id(),plain.born(),plain.source(),plain.origin(),null,grassVis);
+            wire.copy(new FlowPacket(ID,1,NOW,-1,1,CENTER,R,List.of(plain),List.of()));
+            int plainBytes = wire.bytes;
+            var decodedVis = wire.copy(new FlowPacket(ID,2,NOW,-1,2,CENTER,R,List.of(withVis),List.of()));
+            int visBytes = wire.bytes;
+            h.assertTrue(visBytes==plainBytes+2 && decodedVis.added().getFirst().visual()==grassVis,
+                    "Expected exact 2-byte visual overhead: "+plainBytes+" -> "+visBytes);
+
+            // 2. Verify malformed visual bits rejected by FlowPacket.CODEC
+            wire.b.clear();
+            FlowPacket.CODEC.encode(wire.b,decodedVis);
+            int badPos = wire.b.writerIndex()-2;
+            wire.b.setShort(badPos,(short)0x8000); // invalid reserved high bit
+            boolean rejected = false;
+            try { FlowPacket.CODEC.decode(wire.b); }
+            catch (DecoderException expected) { rejected = true; }
+            h.assertTrue(rejected,"Malformed visual metadata not rejected");
+
+            // 3. Verify Three-Stage Albedo Corruption & strict magenta exclusivity
+            var ejectUnit = new FlowPath.Unit(new UUID(301,402),NOW-500,plain.source(),CENTER,null,ejectVis);
+            var repairUnit = new FlowPath.Unit(new UUID(302,403),NOW-500,plain.source(),CENTER,null,
+                    FlowPath.packVisual(FlowPath.PHASE_REPAIR_DIRECT,FlowPath.PALETTE_STORM,0));
+            var shredUnit = new FlowPath.Unit(new UUID(303,404),NOW-500,plain.source(),CENTER,null,shredVis);
+            h.assertTrue(FlowPath.isCombatMagenta(ejectUnit) && FlowPath.isCombatMagenta(repairUnit)
+                    && FlowPath.albedoRgb(ejectUnit,R,NOW,0)==FlowPath.MAGENTA_COMBAT_RGB,"Combat magenta missing");
+            h.assertTrue(!FlowPath.isCombatMagenta(withVis) && !FlowPath.isCombatMagenta(shredUnit),
+                    "Magenta leaked to non-combat unit");
+            h.assertTrue(FlowPath.visualScale(shredUnit)==FlowPath.OVERCAP_SCALE
+                    && FlowPath.albedoRgb(shredUnit,R,NOW,0)==FlowPath.OVERCAP_MATTE_RGB,"Overcap shred style mismatch");
+            // OVERCAP_SHRED units must not be hit by full-block ray pick on server or client.
+            var shredPos = FlowPath.position(shredUnit,CENTER,R,NOW);
+            h.assertTrue(FlowPath.pick(List.of(shredUnit),CENTER,R,NOW,shredPos.add(0,0,-2),shredPos.add(0,0,2))==null,
+                    "OVERCAP_SHRED unit remained pickable");
+            // Grass top vs side during ascent (corruption == 0) and smooth 40-tick ramp after orbit entry.
+            var risingGrass = new FlowPath.Unit(plain.id(),NOW-5,plain.source(),CENTER,null,grassVis);
+            h.assertTrue(FlowPath.corruption(risingGrass,R,NOW)==0
+                    && FlowPath.albedoRgb(risingGrass,R,NOW,3)==FlowPath.GRASS_TOP_RGB
+                    && FlowPath.albedoRgb(risingGrass,R,NOW,0)==0xFFFFFF,"Natural ascent albedo corrupted early");
+            int grassEnter = FlowPath.ingress(risingGrass,CENTER,R);
+            double cEarly = FlowPath.corruption(risingGrass,R,risingGrass.born()+grassEnter+1.0);
+            double cSettled = FlowPath.corruption(risingGrass,R,risingGrass.born()+grassEnter+40.0);
+            h.assertTrue(cEarly>0 && cEarly<0.10 && cSettled>cEarly,
+                    "Corruption discontinuity at orbit entry: early="+cEarly+" settled="+cSettled);
+
+            // 4. Verify outer rings L4-L5 preserve 35%-50% natural terrain speckle
+            int outerTotal = 0, outerNatural = 0;
+            for (int i=0;i<400;i++) {
+                var u = unit(i);
+                if (FlowPath.layer(u.id())>=3) {
+                    outerTotal++;
+                    if (FlowPath.isNaturalSpeckle(u.id())) outerNatural++;
+                }
+            }
+            double ratio = outerNatural/(double)Math.max(1,outerTotal);
+            h.assertTrue(ratio>=0.35 && ratio<=0.50,"Outer natural speckle ratio out of 35-50% band: "+ratio);
+            LogUtils.getLogger().info("RING_V3_PHASE_B visOverhead=2 outerSpeckle={} magentaExclusive=ok shredScale=0.3",ratio);
+        }
+        h.succeed();
     }
 }

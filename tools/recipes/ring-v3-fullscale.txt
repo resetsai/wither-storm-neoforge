@@ -1,0 +1,98 @@
+# Phase D True 1:1 Colossal Scale (3000-block LIVE Wither Storm, M6.5a EXACT voxel body + 4096-unit ring at radius=1820)
+origin 80 1650 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6000
+/weather clear
+/forceload add 49 129 111 191
+
+# 1:1 M6.5a EXACT full LIVE body (bbox X -2176..2159, Y -1500..1499 around origin 1650 -> bottom at y=150)
+/flex storm show 80 1650 160 1
+wait 15
+/flex storm idle
+# Hero 3/4 view ~6400 blocks away showing full 19.6 deg diagonal slash hugging 3000-block live body
+lens -2450 320 5900 0 220 0
+fov 38
+wait 280
+
+# 1) 1:1 Noon Steady (upper-torso y=2020, radius=1820 -> layers 1856..2420 hugging 1100-1400 upper torso)
+/ringv3 seed 4096 steady 80 2020 160 1820
+wait 24
+shot RingFull_Noon_Steady
+
+# 2) 1:1 Sunset Steady (natural sunset lighting + atmospheric perspective, zero hardcoded gold)
+/time set 12500
+wait 24
+shot RingFull_Sunset_Steady
+
+# 3) 1:1 Thunder/Rain Steady (natural overcast storm atmosphere)
+/time set 6000
+/weather thunder
+wait 24
+shot RingFull_Storm_Steady
+
+# 4) 1:1 Midnight Steady vs Combat (real dark night vs exclusive vibrant combat magenta)
+/weather clear
+/time set 18000
+wait 24
+shot RingFull_Night_Steady
+/ringv3 seed 4096 combat 80 2020 160 1820
+wait 24
+shot RingFull_Night_Combat
+
+# 5) 20-frame 1:1 kilometre-scale LIVE storm + ring orbit video (sunset combat)
+/time set 12500
+wait 10
+shot RingFullVid_001
+wait 3
+shot RingFullVid_002
+wait 3
+shot RingFullVid_003
+wait 3
+shot RingFullVid_004
+wait 3
+shot RingFullVid_005
+wait 3
+shot RingFullVid_006
+wait 3
+shot RingFullVid_007
+wait 3
+shot RingFullVid_008
+wait 3
+shot RingFullVid_009
+wait 3
+shot RingFullVid_010
+wait 3
+shot RingFullVid_011
+wait 3
+shot RingFullVid_012
+wait 3
+shot RingFullVid_013
+wait 3
+shot RingFullVid_014
+wait 3
+shot RingFullVid_015
+wait 3
+shot RingFullVid_016
+wait 3
+shot RingFullVid_017
+wait 3
+shot RingFullVid_018
+wait 3
+shot RingFullVid_019
+wait 3
+shot RingFullVid_020
+
+# 6) 1:1 Live Tractor Beam Showcase (/flex storm pull with 3 oblique purple beams, no bottom tornado)
+/time set 6000
+/weather clear
+/flex storm pull
+wait 50
+shot RingFull_RealPull
+
+/ringv3 clear
+/flex storm stop
+/forceload remove 49 129 111 191
+wait 15
+quit

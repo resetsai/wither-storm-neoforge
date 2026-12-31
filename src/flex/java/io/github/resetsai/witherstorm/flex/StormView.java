@@ -215,6 +215,7 @@ public final class StormView {
                 StormScarView.render(mc,event,packet,view);
                 StormWindowView.render(mc,event,packet,view);
                 StormFixtureView.cast(mc,event,packet,view);
+                FlowRenderer.renderShadow(event,mc);
             });
             return;
         }

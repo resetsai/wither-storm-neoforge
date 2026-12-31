@@ -13,7 +13,7 @@
   4. `src/flex` 严禁泛化废话命名后缀（`Manager` / `Helper` / `Util` / `Utils` / `Service` / `Impl`），迫使新增逻辑先检索 [`docs/REPO_MAP.md`](REPO_MAP.md) 并按领域名词建模。
   5. `src/flex` 严禁非 `static` 通配符导入（`import foo.*;`，保留合法的 `import static ...*;`）、单文件重复 `import`、CRLF（`\r\n`）换行与行首制表符（`\t`）缩进。
 - **历史遗留棘轮（Ratchet）治理与自动收缩**：
-  - 既有历史例外（`EscapeRoute.java` 的 `WeakHashMap<ServerPlayer>`、`FlexRenderer.java` 的 `RenderType.lines`、`FlowRenderer.java` 的硬编码天空满光 `LightTexture.pack(4, 15)`、5 个超 600 行历史大文件 `StormStage`/`StormFloor`/`StormNativeAction`/`StormSupport`/`StormExactRenderer`、`ViewProbe.java` 客户端导入、`LatticeCostTests` / `NativePatternTests` 反射）被冻结在只减不增的白名单中。
+  - 既有历史例外（`EscapeRoute.java` 的 `WeakHashMap<ServerPlayer>`、`FlexRenderer.java` 的 `RenderType.lines`、5 个超 600 行历史大文件 `StormStage`/`StormFloor`/`StormNativeAction`/`StormSupport`/`StormExactRenderer`、`ViewProbe.java` 客户端导入、`LatticeCostTests` / `NativePatternTests` 反射）被冻结在只减不增的白名单中。
   - 禁止向白名单新增条目；每清理一处遗留代码（或将大文件拆分降至 `<= 600` 行），须在同一 PR 中从白名单删除对应文件。若白名单条目已不再触发违规或文件已删除，门禁会自动报错强制收缩白名单，防止回归静默重新进入。
 - **防重复造轮子地图（[`docs/REPO_MAP.md`](REPO_MAP.md)）**：
   - 由 [`tools/gen_repo_map.py`](../tools/gen_repo_map.py) 自动维护 45 个核心可复用底层原语卡片与 `src/flex` 全量类清单；任意新增、重命名或删除 `src/flex` 源码文件后须执行 `python3 -B tools/gen_repo_map.py --write`，否则 CI `--check` 失败。

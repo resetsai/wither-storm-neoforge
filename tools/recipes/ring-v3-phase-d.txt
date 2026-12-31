@@ -1,0 +1,125 @@
+# Phase D 1:32 Mid/Near Scale: LIVE storm (/flex storm idle + pull), 4-lighting, 19.6 deg diagonal tilt, real-pull E2E & 30-frame video
+origin 80 165 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6000
+/weather clear
+/forceload add 49 129 111 191
+
+# 1:32 Mid-scale LIVE storm (13-arm root motion + 3-head independent attention, never static bind)
+/fill 50 122 130 110 122 190 minecraft:calcite
+/flex storm show 80 165 160 32
+wait 15
+/flex storm idle
+lens -78 14 145 0 10 0
+fov 50
+wait 240
+
+# 1) Mid Noon Steady (upper-torso y=181, radius=64, 2000 units, zero combat magenta, full back-ring visibility)
+/ringv3 seed 2000 steady 80 181 160 64
+wait 24
+shot RingD_MidNoon_Steady
+
+# 2) Mid Storm/Rain (natural storm fog & desaturation, zero hardcoded warm gold)
+/weather thunder
+wait 24
+shot RingD_MidStorm_Steady
+
+# 3) Mid Midnight Steady vs Combat (real dark night vs exclusive vibrant combat magenta)
+/weather clear
+/time set 18000
+wait 24
+shot RingD_MidNight_Steady
+/ringv3 seed 2000 combat 80 181 160 64
+wait 20
+shot RingD_MidNight_Combat
+
+# 4) Mid Sunset Steady & Noon Overcap (0.3x matte dark-gray shred)
+/time set 12500
+/ringv3 seed 2000 steady 80 181 160 64
+wait 24
+shot RingD_MidSunset_Steady
+/time set 6000
+/ringv3 seed 2000 overcap 80 181 160 64
+wait 20
+shot RingD_MidNoon_Overcap
+
+# 5) 30-frame smooth orbit video sequence (1:32 LIVE storm + sunset combat, 19.6 deg diagonal slash)
+/time set 12500
+/ringv3 seed 2000 combat 80 181 160 64
+wait 10
+shot RingVid_001
+wait 3
+shot RingVid_002
+wait 3
+shot RingVid_003
+wait 3
+shot RingVid_004
+wait 3
+shot RingVid_005
+wait 3
+shot RingVid_006
+wait 3
+shot RingVid_007
+wait 3
+shot RingVid_008
+wait 3
+shot RingVid_009
+wait 3
+shot RingVid_010
+wait 3
+shot RingVid_011
+wait 3
+shot RingVid_012
+wait 3
+shot RingVid_013
+wait 3
+shot RingVid_014
+wait 3
+shot RingVid_015
+wait 3
+shot RingVid_016
+wait 3
+shot RingVid_017
+wait 3
+shot RingVid_018
+wait 3
+shot RingVid_019
+wait 3
+shot RingVid_020
+wait 3
+shot RingVid_021
+wait 3
+shot RingVid_022
+wait 3
+shot RingVid_023
+wait 3
+shot RingVid_024
+wait 3
+shot RingVid_025
+wait 3
+shot RingVid_026
+wait 3
+shot RingVid_027
+wait 3
+shot RingVid_028
+wait 3
+shot RingVid_029
+wait 3
+shot RingVid_030
+
+# 6) Real gameplay /flex storm pull E2E capture (3 oblique purple tractor beams, no ringv3 seed)
+/ringv3 clear
+/time set 6000
+/weather clear
+lens 0 -14 82 0 -12 10
+fov 62
+/flex storm pull 1 25 -20
+wait 80
+shot RingD_RealPull
+
+/flex storm stop
+/forceload remove 49 129 111 191
+wait 15
+quit
