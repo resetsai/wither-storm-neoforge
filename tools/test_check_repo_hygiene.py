@@ -35,6 +35,10 @@ class RepoHygieneTests(unittest.TestCase):
             "docs/decisions/0002-unified-volume.md": "# ADR 002\n",
             "tools/ci_config.json": "{}\n",
             "tools/ci_run.py": "# ci_run\n",
+            "tools/check_arch_fitness.py": "# arch\n",
+            "docs/industrial-standards.md": "# Standards\n",
+            "CHANGELOG.md": "# Changelog\n",
+            ".github/CODEOWNERS": "* @resetsai\n",
         }
         for rel, content in files.items():
             p = root / rel

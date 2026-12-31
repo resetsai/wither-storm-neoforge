@@ -27,6 +27,10 @@
 | Tier 1 | [`tools/ci_config.json`](../tools/ci_config.json) | 声明式云端 CI 配置（离线脚本、GameTest 开关、无头客户端剧本） | 活跃维护 |
 | Tier 1 | [`tools/ci_run.py`](../tools/ci_run.py) | 薄壳 CI 执行器与离线门禁编排（含 `check_repo_hygiene.py`） | 活跃维护 |
 | Tier 1 | [`tools/check_repo_hygiene.py`](../tools/check_repo_hygiene.py) | 仓库文档卫生、相对链接、死分支、幽灵工作流与 ADR 完整性机械门禁 | 活跃维护 |
+| Tier 1 | [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) | 架构适应度静态门禁（零例外红线 + 历史遗留棘轮白名单） | 活跃维护 |
+| Tier 1 | [`docs/industrial-standards.md`](industrial-standards.md) | 架构门禁、协议/存档兼容契约、三层发布矩阵与 `main` 分支保护规范 | 活跃维护 |
+| Tier 1 | [`CHANGELOG.md`](../CHANGELOG.md) | 里程碑级语义化变更日志与版本台账 | 活跃维护 |
+| Tier 1 | [`.github/CODEOWNERS`](../.github/CODEOWNERS) | 核心资产、ADR、CI 与门禁脚本的代码所有权声明 | 活跃维护 |
 | Tier 1 | [`.github/workflows/build.yml`](../.github/workflows/build.yml) | GitHub Actions 薄壳工作流（`build` / `gametests` / `cloud-client`） | 稳定薄壳 |
 
 ## 3. 架构决策总表（Tier 2 · `docs/decisions/`）
@@ -90,4 +94,4 @@
 
 1. **分支模型**：`main` 为唯一稳定主线；所有功能、修复与文档治理均从 `main` 切短命分支并以 PR 提交，**绝不直接推送 `main`**。
 2. **PR 审阅红线**：云端 CI 全绿后 PR 必须保持 **Open** 状态等待仓库维护者审阅合并，**严禁未经明确批准自动合并 PR**。
-3. **机械门禁**：提交前必跑 `python3 -B tools/check_repo_hygiene.py` 与 `python3 -B tools/ci_run.py validate`，确保零断链、零死分支引用、零幽灵工作流引用与 ADR 编号完整。
+3. **机械门禁**：提交前必跑 `python3 -B tools/check_repo_hygiene.py`、`python3 -B tools/check_arch_fitness.py` 与 `python3 -B tools/ci_run.py validate`，确保零断链、零死分支引用、零幽灵工作流引用、ADR 编号完整且无新增架构违规。

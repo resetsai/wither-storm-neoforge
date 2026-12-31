@@ -34,6 +34,10 @@ REQUIRED_GOVERNANCE_FILES = (
     "docs/architecture.md",
     "tools/ci_config.json",
     "tools/ci_run.py",
+    "tools/check_arch_fitness.py",
+    "docs/industrial-standards.md",
+    "CHANGELOG.md",
+    ".github/CODEOWNERS",
 )
 
 ACTIVE_GOVERNANCE_DOCS = (
@@ -44,6 +48,8 @@ ACTIVE_GOVERNANCE_DOCS = (
     ".github/pull_request_template.md",
     "docs/INDEX.md",
     "docs/agent-engineering-guide.md",
+    "docs/industrial-standards.md",
+    "CHANGELOG.md",
 )
 
 LINK_CHECK_DOCS = ACTIVE_GOVERNANCE_DOCS + (

@@ -3,6 +3,9 @@
   "extra_python_checks": [
     [
       "tools/check_repo_hygiene.py"
+    ],
+    [
+      "tools/check_arch_fitness.py"
     ]
   ],
   "gametests": {
