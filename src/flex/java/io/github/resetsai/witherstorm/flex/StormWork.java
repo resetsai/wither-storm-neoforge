@@ -225,6 +225,8 @@ final class StormWork {
                 supply.recover(world,anchor,radius());
                 recover=false;
             }
+            supply.load(world);
+            RingCapacity.sync(supply,divisor,radius());
             supply.tick(world,anchor,radius());
             receive(world,beam.update(world,accepted,state,cut,window));
             var abortedPeels=beam.pendingAbortedPeels();

@@ -83,10 +83,11 @@ final class FlowReplica {
             return false;
         }
         boolean continuous = same && visible(now) && latest.tick+1==p.tick();
+        boolean sameTick = same && visible(now) && latest.tick==p.tick();
         if (p.base()<0) {
             var next = new LinkedHashMap<UUID,Track>();
             for (var unit : p.added()) {
-                var old = continuous ? tracks.get(unit.id()) : null;
+                var old = (continuous || sameTick) ? tracks.get(unit.id()) : null;
                 next.put(unit.id(),old!=null && old.unit.equals(unit) ? old : new Track(unit,serial));
             }
             tracks = next;
@@ -100,12 +101,14 @@ final class FlowReplica {
                 return false;
             }
         }
-        prior = continuous ? latest : null;
+        prior = continuous ? latest : sameTick ? prior : null;
         latest = new Anchor(serial,p.tick(),p.center(),p.radius());
         if (continuous) {
             historyHead = (historyHead+1)&(HISTORY-1);
             centerHistory[historyHead] = p.center();
             if (historyCount<HISTORY) historyCount++;
+        } else if (sameTick) {
+            centerHistory[historyHead] = p.center();
         } else {
             historyHead = 0;
             centerHistory[0] = p.center();

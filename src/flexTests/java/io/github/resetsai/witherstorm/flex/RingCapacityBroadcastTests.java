@@ -1,0 +1,343 @@
+package io.github.resetsai.witherstorm.flex;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.logging.LogUtils;
+import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.PacketSendListener;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.connection.ConnectionType;
+
+/** R2-A GameTests: FlowBroadcast two-packet delta replace, fallback thresholds, RingCapacity scaling, and shred headroom. */
+@GameTestHolder("witherstorm")
+@PrefixGameTestTemplate(false)
+public final class RingCapacityBroadcastTests {
+    private static final UUID STAGE_ID = UUID.fromString("9f4b8c1e-3a72-4c19-8e25-1b6d90a4c210");
+    private static final Vec3 CENTER = new Vec3(96.25, 132.75, -160.5);
+    private static final long NOW = 80_000L;
+    private static final double R = FlowPath.DEFAULT_RADIUS;
+
+    private static FlowPath.Unit unit(int i, int phase) {
+        double angle = 0.271 * i;
+        var source = new Vec3(Math.floor(CENTER.x + 50 * Math.cos(angle)) + 0.5, 78.5 + (i % 13),
+                Math.floor(CENTER.z + 50 * Math.sin(angle)) + 0.5);
+        short visual = FlowPath.packVisual(phase, FlowPath.PALETTE_STONE, 0);
+        return new FlowPath.Unit(new UUID(91237L * i + 7, 23119L * i + 11), NOW - 400 - (i % 200), source, CENTER, null, visual);
+    }
+
+    private static final class Wire implements AutoCloseable {
+        final RegistryFriendlyByteBuf buf;
+        final GameTestHelper h;
+        int lastBytes;
+
+        Wire(GameTestHelper h) {
+            this.h = h;
+            buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), h.getLevel().registryAccess(), ConnectionType.NEOFORGE);
+        }
+
+        @Override public void close() { buf.release(); }
+
+        FlowPacket roundTrip(FlowPacket packet) {
+            buf.clear();
+            FlowPacket.CODEC.encode(buf, packet);
+            lastBytes = buf.readableBytes();
+            var decoded = FlowPacket.CODEC.decode(buf);
+            h.assertTrue(decoded.equals(packet) && !buf.isReadable(), "FlowPacket wire round-trip mismatch");
+            return decoded;
+        }
+    }
+
+    @GameTest(batch = "r2aDelta", template = "joint")
+    public static void deltaPhaseTransitionAvoidsFullSnapshotStorm(GameTestHelper h) {
+        var world = h.getLevel();
+        var viewer = PlayerFixture.make(world, "R2ADelta");
+        viewer.setPos(CENTER);
+        var audience = List.of(viewer);
+        var sent = new ArrayList<FlowPacket>();
+        var wireBytes = new ArrayList<Integer>();
+        var replica = new FlowReplica();
+        var units = new ArrayList<FlowPath.Unit>(512);
+        for (int i = 0; i < 512; i++) units.add(unit(i, FlowPath.PHASE_ORBIT));
+
+        try (var wire = new Wire(h)) {
+            var feed = new FlowBroadcast((p, pkt) -> {
+                sent.add(wire.roundTrip(pkt));
+                wireBytes.add(wire.lastBytes);
+            });
+            feed.publish(world, STAGE_ID, CENTER, R, NOW, units, audience);
+            h.assertTrue(sent.size() == 1 && sent.getFirst().base() < 0 && sent.getFirst().added().size() == 512,
+                    "Expected initial full snapshot of 512 units");
+            int fullBytes = wireBytes.getFirst();
+            h.assertTrue(replica.accept(sent.getFirst(), NOW), "Replica rejected initial full snapshot");
+            var shownBefore = new HashMap<UUID, Vec3>();
+            h.assertTrue(replica.draw(NOW, 1.0, shownBefore::put) == 512, "Initial draw count mismatch");
+            sent.clear();
+            wireBytes.clear();
+
+            // Mutate 4 units to OVERCAP_SHRED, remove index 10, add index 512, and shift center slightly.
+            var nextUnits = new ArrayList<FlowPath.Unit>(units);
+            for (int i = 0; i < 4; i++) nextUnits.set(i, unit(i, FlowPath.PHASE_OVERCAP_SHRED));
+            UUID removedId = nextUnits.remove(10).id();
+            var addedUnit = unit(512, FlowPath.PHASE_ORBIT);
+            nextUnits.add(addedUnit);
+            var movedCenter = CENTER.add(0.12, 0.0, -0.08);
+
+            feed.publish(world, STAGE_ID, movedCenter, R, NOW + 1, nextUnits, audience);
+            h.assertTrue(sent.size() == 2, "Expected two-packet same-tick delta replace, got " + sent.size());
+            var drop = sent.get(0);
+            var upsert = sent.get(1);
+            h.assertTrue(drop.base() >= 0 && drop.added().isEmpty() && drop.removed().size() == 5
+                    && upsert.base() == drop.revision() && upsert.removed().isEmpty() && upsert.added().size() == 5
+                    && drop.tick() == NOW + 1 && upsert.tick() == NOW + 1 && upsert.serial() > drop.serial(),
+                    "Invalid two-packet delta structure");
+            int deltaBytes = wireBytes.get(0) + wireBytes.get(1);
+            h.assertTrue(deltaBytes * 10 < fullBytes,
+                    "Delta bytes (" + deltaBytes + ") should be << 10% of full snapshot (" + fullBytes + ")");
+
+            h.assertTrue(replica.accept(drop, NOW + 1) && replica.accept(upsert, NOW + 1),
+                    "Replica failed to apply two-packet same-tick delta");
+            var shownMid = new HashMap<UUID, Vec3>();
+            var phases = new HashMap<UUID, Integer>();
+            int drawn = replica.draw(NOW + 1, 0.5, new FlowReplica.Sink() {
+                @Override public void cube(UUID id, Vec3 pos) { shownMid.put(id, pos); }
+                @Override public void cube(FlowPath.Unit u, Vec3 pos, double tick, double radius, Vec3 rc) {
+                    shownMid.put(u.id(), pos);
+                    phases.put(u.id(), FlowPath.visualPhase(u.visual()));
+                }
+            });
+            h.assertTrue(drawn == 512 && !shownMid.containsKey(removedId) && shownMid.containsKey(addedUnit.id()),
+                    "Post-delta roster mismatch");
+            for (int i = 0; i < 4; i++) {
+                h.assertTrue(phases.get(unit(i, FlowPath.PHASE_OVERCAP_SHRED).id()) == FlowPath.PHASE_OVERCAP_SHRED,
+                        "Modified unit phase not updated");
+            }
+            // Verify OVERCAP_SHRED units are excluded from ray picking while unchanged ORBIT remains pickable.
+            for (int i = 0; i < 4; i++) {
+                var shredPos = shownMid.get(unit(i, FlowPath.PHASE_OVERCAP_SHRED).id());
+                var hit = replica.hit(shredPos.add(0, 0, -2), shredPos.add(0, 0, 2), NOW + 1);
+                h.assertTrue(hit == null || !hit.id().equals(unit(i, FlowPath.PHASE_OVERCAP_SHRED).id()),
+                        "OVERCAP_SHRED unit remained pickable after delta replace");
+            }
+            // Verify unchanged unit preserves prior-to-latest interpolation across same-tick two-packet replace.
+            // With historyCount == 2 and lag >= 2, laggedCenter(lag) resolves to CENTER for both endpoints.
+            var unchanged = unit(100, FlowPath.PHASE_ORBIT);
+            var expectedStart = FlowPath.position(unchanged, CENTER, R, NOW);
+            var expectedEnd = FlowPath.position(unchanged, CENTER, R, NOW + 1);
+            var expectedMid = expectedStart.lerp(expectedEnd, 0.5);
+            var unchangedPos = shownMid.get(unchanged.id());
+            h.assertTrue(unchangedPos.distanceTo(expectedMid) < 1e-6,
+                    "Unchanged unit lost interpolation across same-tick delta replace");
+            var orbitHit = replica.hit(unchangedPos.add(0, 0, -2), unchangedPos.add(0, 0, 2), NOW + 1);
+            h.assertTrue(orbitHit != null && orbitHit.id().equals(unchanged.id()),
+                    "Unchanged ORBIT unit not pickable after delta replace");
+            LogUtils.getLogger().info("R2A_DELTA_OK fullBytes={} deltaBytes={} packets=2 interp=preserved",
+                    fullBytes, deltaBytes);
+        }
+        h.succeed();
+    }
+
+    @GameTest(batch = "r2aFallback", template = "joint")
+    public static void deltaReplaceThresholdFallsBackToFullSnapshot(GameTestHelper h) {
+        var world = h.getLevel();
+        var viewer = PlayerFixture.make(world, "R2AFallback");
+        viewer.setPos(CENTER);
+        var audience = List.of(viewer);
+        var sent = new ArrayList<FlowPacket>();
+        var replica = new FlowReplica();
+
+        try (var wire = new Wire(h)) {
+            var feed = new FlowBroadcast((p, pkt) -> sent.add(wire.roundTrip(pkt)));
+            // Case A: Exceed DELTA_REPLACE_THRESHOLD (257 modified out of 600).
+            var large = new ArrayList<FlowPath.Unit>(600);
+            for (int i = 0; i < 600; i++) large.add(unit(i, FlowPath.PHASE_ORBIT));
+            feed.publish(world, STAGE_ID, CENTER, R, NOW, large, audience);
+            h.assertTrue(replica.accept(sent.removeFirst(), NOW), "Replica rejected initial 600 snapshot");
+
+            var mutatedLarge = new ArrayList<FlowPath.Unit>(large);
+            for (int i = 0; i <= FlowBroadcast.DELTA_REPLACE_THRESHOLD; i++) {
+                mutatedLarge.set(i, unit(i, FlowPath.PHASE_OVERCAP_SHRED));
+            }
+            feed.publish(world, STAGE_ID, CENTER, R, NOW + 1, mutatedLarge, audience);
+            h.assertTrue(sent.size() == 1 && sent.getFirst().base() < 0 && sent.getFirst().added().size() == 600,
+                    "Expected full snapshot fallback when modified > DELTA_REPLACE_THRESHOLD");
+            h.assertTrue(replica.accept(sent.removeFirst(), NOW + 1), "Replica rejected threshold fallback snapshot");
+
+            // Case B: Small roster where 2 * modified >= roster.size() (5 modified out of 10).
+            feed.reset();
+            h.assertTrue(sent.size() == 1 && sent.getFirst().center() == null
+                    && replica.accept(sent.removeFirst(), NOW + 1) && !replica.visible(NOW + 1),
+                    "Reset hide packet not delivered or rejected");
+            var small = new ArrayList<FlowPath.Unit>(10);
+            for (int i = 0; i < 10; i++) small.add(unit(i, FlowPath.PHASE_ORBIT));
+            feed.publish(world, STAGE_ID, CENTER, R, NOW + 2, small, audience);
+            h.assertTrue(replica.accept(sent.removeFirst(), NOW + 2), "Replica rejected initial 10 snapshot");
+
+            var mutatedSmall = new ArrayList<FlowPath.Unit>(small);
+            for (int i = 0; i < 5; i++) mutatedSmall.set(i, unit(i, FlowPath.PHASE_OVERCAP_SHRED));
+            feed.publish(world, STAGE_ID, CENTER, R, NOW + 3, mutatedSmall, audience);
+            h.assertTrue(sent.size() == 1 && sent.getFirst().base() < 0 && sent.getFirst().added().size() == 10,
+                    "Expected full snapshot fallback when 2*modified >= roster.size()");
+            h.assertTrue(replica.accept(sent.removeFirst(), NOW + 3), "Replica rejected ratio fallback snapshot");
+            LogUtils.getLogger().info("R2A_FALLBACK_OK threshold={} smallRatio=ok",
+                    FlowBroadcast.DELTA_REPLACE_THRESHOLD);
+        }
+        h.succeed();
+    }
+
+    @GameTest(batch = "r2aCapacity", template = "joint")
+    public static void dynamicRingCapacityScalingHeadroomAndIdempotentSync(GameTestHelper h) {
+        h.assertTrue(RingCapacity.SHRED_HEADROOM == 128
+                && RingCapacity.MAX_CAPACITY == FlowPacket.LIMIT - RingCapacity.SHRED_HEADROOM
+                && RingCapacity.MAX_CAPACITY == 8064, "Shred headroom constants mismatch");
+        h.assertTrue(RingCapacity.target(0, 50.0) == RingCapacity.MIN_CAPACITY
+                && RingCapacity.target(-1, 50.0) == RingCapacity.MIN_CAPACITY
+                && RingCapacity.target(1, Double.NaN) == RingCapacity.MIN_CAPACITY
+                && RingCapacity.target(1, 5000.0) == RingCapacity.MIN_CAPACITY, "Invalid input clamp failed");
+
+        int[] divisors = {128, 60, 16, 4, 1};
+        int prev = 0;
+        for (int d : divisors) {
+            int cap = RingCapacity.target(d, 3000.0 / d);
+            h.assertTrue(cap >= RingCapacity.MIN_CAPACITY && cap <= RingCapacity.MAX_CAPACITY && cap > prev,
+                    "Non-monotonic or out-of-bounds target for divisor " + d + ": " + cap);
+            prev = cap;
+        }
+        h.assertTrue(prev == RingCapacity.MAX_CAPACITY, "Full-scale divisor=1 did not reach MAX_CAPACITY");
+
+        var world = h.getLevel();
+        var stage = UUID.randomUUID();
+        var supply = new StageSupply(stage);
+        supply.load(world);
+        h.assertTrue(RingCapacity.sync(supply, 60, 50.0), "First sync should apply target");
+        int cap60 = supply.ringCapacity();
+        h.assertTrue(cap60 == RingCapacity.target(60, 50.0), "Synced cap60 mismatch");
+        h.assertTrue(!RingCapacity.sync(supply, 60, 50.0), "Identical sync should be no-op");
+
+        var reopened = new StageSupply(stage);
+        reopened.load(world);
+        h.assertTrue(reopened.ringCapacity() == cap60, "Synced ringCapacity did not persist");
+        h.assertTrue(RingCapacity.sync(reopened, 1, 3000.0) && reopened.ringCapacity() == RingCapacity.MAX_CAPACITY,
+                "Scale-up sync failed");
+        h.assertTrue(RingCapacity.sync(reopened, 128, 3000.0 / 128.0)
+                && reopened.ringCapacity() == RingCapacity.target(128, 3000.0 / 128.0), "Scale-down sync failed");
+        LogUtils.getLogger().info("R2A_CAPACITY_OK cap128={} cap60={} cap1={} headroom={}",
+                RingCapacity.target(128, 3000.0 / 128.0), cap60, RingCapacity.MAX_CAPACITY, RingCapacity.SHRED_HEADROOM);
+        h.succeed();
+    }
+
+    @GameTest(batch = "r2aHeadroom", template = "joint", timeoutTicks = 400)
+    public static void headroomAcceptsWhileShreddingAndConservesAcrossReload(GameTestHelper h) {
+        var world = h.getLevel();
+        var stage = UUID.randomUUID();
+        var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "R2AHeadroom"), false);
+        var player = new ServerPlayer(world.getServer(), world, cookie.gameProfile(), cookie.clientInformation()) {
+            @Override protected int getPermissionLevel() { return 2; }
+        };
+        new ServerGamePacketListenerImpl(world.getServer(), new Connection(PacketFlow.SERVERBOUND), player, cookie) {
+            @Override public void send(Packet<?> packet) {}
+            @Override public void send(Packet<?> packet, PacketSendListener listener) {}
+        };
+        player.setGameMode(GameType.CREATIVE);
+        var site = h.absolutePos(new BlockPos(2, 12, 2));
+        int cx = site.getX() >> 4, cz = site.getZ() >> 4;
+        int cxEnd = site.east(5).getX() >> 4;
+        world.setChunkForced(cx, cz, true);
+        if (cxEnd != cx) world.setChunkForced(cxEnd, cz, true);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) world.getChunk(cx + dx, cz + dz);
+        }
+        var center = Vec3.atCenterOf(site).add(24, 6, 0);
+        var state = new Object() {
+            StageSupply owner;
+            UUID debrisId;
+            int ticks;
+            boolean started, done;
+        };
+
+        h.onEachTick(() -> {
+            if (state.done) return;
+            if (!state.started) {
+                for (int i = 0; i < 6; i++) {
+                    if (!TendrilTrace.loaded(world, site.east(i))) return;
+                }
+                state.started = true;
+                state.owner = new StageSupply(stage);
+                state.owner.load(world);
+                state.owner.setRingCapacity(3);
+
+                BlockState[] blocks = {
+                        Blocks.GRASS_BLOCK.defaultBlockState(),
+                        Blocks.STONE.defaultBlockState(),
+                        Blocks.DIRT.defaultBlockState(),
+                        Blocks.DEEPSLATE.defaultBlockState(),
+                        Blocks.STONE.defaultBlockState(),
+                        Blocks.DIRT.defaultBlockState()
+                };
+                for (int i = 0; i < 6; i++) {
+                    var pos = site.east(i);
+                    var p = Vec3.atCenterOf(pos);
+                    PlayerFixture.look(player, p.add(0, 0, -4), p);
+                    for (int dz = 1; dz <= 4; dz++) world.removeBlock(pos.north(dz), false);
+                    world.setBlockAndUpdate(pos, blocks[i]);
+                    var cut = new TendrilCut(stage, (w, id) -> player);
+                    cut.start(player, 3, pos, pos);
+                    var paid = cut.tick(world, 3, List.of(new TendrilCut.Sweep(p.add(0, 0, -3), p)));
+                    cut.stop();
+                    h.assertTrue(paid.size() == 1 && world.isEmptyBlock(pos), "Cut failed at index " + i);
+                    var receipt = paid.getFirst();
+                    h.assertTrue(state.owner.receive(world, receipt, center, 50.0),
+                            "Receive blocked while shredding at index " + i);
+                    if (i == 1) {
+                        state.debrisId = receipt.id();
+                        h.assertTrue(state.owner.transitionPhase(state.debrisId, FlowPath.PHASE_DEBRIS_EJECT),
+                                "Failed to tag debris unit");
+                    }
+                }
+                // All 6 accepted: 3 active non-shredding + 3 proactively evicted into OVERCAP_SHRED headroom.
+                long shredCount = state.owner.units().stream()
+                        .filter(u -> FlowPath.visualPhase(u.visual()) == FlowPath.PHASE_OVERCAP_SHRED).count();
+                var debrisUnit = state.owner.units().stream()
+                        .filter(u -> u.id().equals(state.debrisId)).findFirst().orElseThrow();
+                h.assertTrue(state.owner.units().size() == 6 && state.owner.activeNonShredCount() == 3
+                        && shredCount == 3
+                        && FlowPath.visualPhase(debrisUnit.visual()) == FlowPath.PHASE_DEBRIS_EJECT,
+                        "Proactive shred headroom state mismatch: total=" + state.owner.units().size()
+                                + " active=" + state.owner.activeNonShredCount() + " shred=" + shredCount);
+                return;
+            }
+            state.owner.tick(world, center, 50.0);
+            state.ticks++;
+            if (state.ticks < 1 + StageSupply.OVERCAP_SHRED_TICKS) return;
+            var reopened = new StageSupply(stage);
+            reopened.load(world);
+            h.assertTrue(reopened.ringCapacity() == 3 && reopened.credited() == 6
+                    && reopened.units().size() == 3 && reopened.activeNonShredCount() == 3
+                    && reopened.stored() == 3 && reopened.storedNatural() == 3 && reopened.storedDebris() == 0,
+                    "Post-shred reload conservation mismatch: " + reopened.status());
+            for (int i = 0; i < 6; i++) world.removeBlock(site.east(i), false);
+            world.setChunkForced(cx, cz, false);
+            if (cxEnd != cx) world.setChunkForced(cxEnd, cz, false);
+            state.done = true;
+            LogUtils.getLogger().info("R2A_HEADROOM_OK cap=3 received=6 shred=3 storedNatural=3 delta=0");
+            h.succeed();
+        });
+    }
+}
