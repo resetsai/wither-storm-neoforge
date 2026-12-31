@@ -17,40 +17,31 @@ until 1110
 /flex storm window ready
 until 1118
 /stormm65b1 landTentacle
-wait 12
+wait 15
 /stormm65b1 checkTentacle
 shot m65b1-01-tentacle
 /stormm65b1 digHole
-wait 3
-/stormm65b1 checkHole
-/stormm65b1 hover
-until 1320
-/flex storm window ready
-until 1326
-/stormm65b1 refillHole
 wait 10
+/stormm65b1 checkHole
+/stormm65b1 stepAsideRefill
+wait 18
+/stormm65b1 refillHole
+wait 12
+/stormm65b1 stepBackRefill
+wait 20
 /stormm65b1 checkRefill
 shot m65b1-02-refill
-/stormm65b1 hover
-until 1814
-/flex storm window ready
-until 1821
-jump on
-/stormm65b1 mountLadder
-wait 18
-jump off
-wait 2
+/stormm65b1 placeLadder
+wait 10
+/stormm65b1 climbLadder
+wait 22
 /stormm65b1 checkLadder
-/stormm65b1 hover
-until 1965
-/flex storm window ready
-until 1975
-/stormm65b1 stepTorso
-wait 12
+/stormm65b1 walkToTorso
+wait 35
 /stormm65b1 checkTorso
 shot m65b1-03-ladder-torso
 /stormm65b1 jumpOff
-wait 10
+wait 30
 /stormm65b1 checkJumpOff
 /stormm65b1 moveAway
 wait 90

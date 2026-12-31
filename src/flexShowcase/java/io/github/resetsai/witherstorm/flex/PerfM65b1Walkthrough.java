@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -26,62 +27,83 @@ import org.joml.Vector3d;
 
 /**
  * Isolated showcase probe for M6.5b.1 1:1 continuous client walkthrough
- * (moving tentacle -> moving hole/refill -> arm-root ladder into torso -> jump off -> release).
- * Uses only production StormLandingLease, StormFloor, FlexBodies.ladder, and body_v1 block edits.
+ * (moving tentacle -> moving hole/refill -> >=3-block arm-root ladder -> walk across arm-root seam
+ * into torso triggering real STORM_LEASE_MOVE -> jump off -> release).
+ * Uses zero inter-phase hover/teleport stitching and strictly enforces sustained end-of-window
+ * grounding and body-local ladder displacement.
  */
 @EventBusSubscriber(modid = "witherstorm", value = net.neoforged.api.distmarker.Dist.CLIENT)
 public final class PerfM65b1Walkthrough {
     private static final BlockPos ARM_ANCHOR = new BlockPos(-115, -601, 237);
     private static final BlockPos TORSO_SITE = new BlockPos(-114, -605, 236);
+    private static final int LADDER_HEIGHT = 3;
+    private static final double MAX_VERT_ERR = 0.25;
+    private static final double MAX_HORIZ_ERR = 0.65;
+    private static final int MIN_SUPPORT_STREAK = 5;
 
     private static volatile BlockPos savedHoleCell;
     private static volatile int savedHoleGroup = 4;
     private static volatile BlockState savedFloorState;
-    private static volatile BlockPos ladderCell;
+    private static volatile BlockPos ladderBase;
     private static volatile int ladderWallGroup = 4;
     private static volatile Direction ladderFacing;
-    private static volatile BlockPos hoverOrigin;
-    private static volatile double preHoleY;
+    private static volatile int ladderCount;
+    private static volatile BlockPos stageOriginPos;
+
     private static volatile double preHoleRelY;
     private static volatile double maxDropY;
-    private static volatile double preClimbY;
-    private static volatile double preClimbRelY;
-    private static volatile double maxClimbY;
+
+    private static volatile boolean ladderActive;
     private static volatile boolean sawLadder;
     private static volatile boolean sawClimbable;
-    private static volatile boolean ladderTouched;
+    private static volatile double startLocalClimbY;
+    private static volatile double maxLocalClimbY;
+    private static volatile int climbTicks;
+    private static volatile int ladderStreak;
     private static volatile String ladderMode = "NONE";
+
     private static volatile String activeWatch;
     private static volatile UUID trackedPlayer;
-    private static volatile boolean sawTentacleSupported;
-    private static volatile boolean sawTentacleClientMatch;
-    private static volatile String tentacleMode = "NONE";
-    private static volatile int tentacleGroup = -1;
-    private static volatile int tentacleBodyChunks;
-    private static volatile String tentacleSite = "-";
-    private static volatile boolean sawRefillSupported;
-    private static volatile boolean sawRefillClientMatch;
-    private static volatile String refillMode = "NONE";
-    private static volatile boolean sawTorsoSupported;
-    private static volatile boolean sawTorsoClientMatch;
-    private static volatile String torsoMode = "NONE";
-    private static volatile int torsoGroup = -1;
+    private static volatile BlockPos watchTargetCell;
+    private static volatile int watchTargetGroup = 4;
+    private static volatile int supportStreak;
+    private static volatile int clientMatchStreak;
+    private static volatile boolean lastOnGround;
+    private static volatile boolean lastSupported;
+    private static volatile double lastVertErr = 999.0;
+    private static volatile double lastHorizErr = 999.0;
+    private static volatile String lastMode = "NONE";
+    private static volatile int lastGroup = -1;
+    private static volatile int lastBodyChunks;
+    private static volatile String lastSite = "-";
+
+    // Client-side real-input steering (never teleports or sets flying=true; mutated only via volatile flags).
+    private static volatile BlockPos steerCell;
+    private static volatile int steerGroup = 4;
+    private static volatile double steerYOffset = 1.0;
+    private static volatile boolean steerClimbJump;
+    private static volatile boolean steerAutoStepJump;
+    private static volatile boolean steerActive;
+    private static volatile boolean steerJumpOff;
+    private static volatile boolean clearKeys;
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("stormm65b1").requires(PerfFloorLanding::allowed);
         root.then(Commands.literal("init").executes(ctx -> init(ctx.getSource())));
         root.then(Commands.literal("approach").executes(ctx -> approach(ctx.getSource())));
-        root.then(Commands.literal("hover").executes(ctx -> hover(ctx.getSource())));
         root.then(Commands.literal("landTentacle").executes(ctx -> landTentacle(ctx.getSource())));
         root.then(Commands.literal("checkTentacle").executes(ctx -> checkTentacle(ctx.getSource())));
         root.then(Commands.literal("digHole").executes(ctx -> digHole(ctx.getSource())));
         root.then(Commands.literal("checkHole").executes(ctx -> checkHole(ctx.getSource())));
+        root.then(Commands.literal("stepAsideRefill").executes(ctx -> stepAsideRefill(ctx.getSource())));
         root.then(Commands.literal("refillHole").executes(ctx -> refillHole(ctx.getSource())));
+        root.then(Commands.literal("stepBackRefill").executes(ctx -> stepBackRefill(ctx.getSource())));
         root.then(Commands.literal("checkRefill").executes(ctx -> checkRefill(ctx.getSource())));
-        root.then(Commands.literal("mountLadder").executes(ctx -> mountLadder(ctx.getSource())));
+        root.then(Commands.literal("placeLadder").executes(ctx -> placeLadder(ctx.getSource())));
+        root.then(Commands.literal("climbLadder").executes(ctx -> climbLadder(ctx.getSource())));
         root.then(Commands.literal("checkLadder").executes(ctx -> checkLadder(ctx.getSource())));
-        root.then(Commands.literal("stepTorso").executes(ctx -> stepTorso(ctx.getSource())));
+        root.then(Commands.literal("walkToTorso").executes(ctx -> walkToTorso(ctx.getSource())));
         root.then(Commands.literal("checkTorso").executes(ctx -> checkTorso(ctx.getSource())));
         root.then(Commands.literal("jumpOff").executes(ctx -> jumpOff(ctx.getSource())));
         root.then(Commands.literal("checkJumpOff").executes(ctx -> checkJumpOff(ctx.getSource())));
@@ -92,11 +114,66 @@ public final class PerfM65b1Walkthrough {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        if (!"LADDER".equals(activeWatch)) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
-        if (FlexBodies.ladder(mc.player)) sawLadder = true;
-        if (mc.player.onClimbable()) sawClimbable = true;
+        if (mc.player == null || mc.level == null) return;
+        if (clearKeys) {
+            clearKeys = false;
+            mc.options.keyUp.setDown(false);
+            mc.options.keyJump.setDown(false);
+        }
+        if ("LADDER".equals(activeWatch)) {
+            if (FlexBodies.ladder(mc.player)) sawLadder = true;
+            if (mc.player.onClimbable()) sawClimbable = true;
+        }
+        if (steerJumpOff) {
+            mc.player.setYRot(0.0f);
+            mc.player.setXRot(15.0f);
+            mc.options.keyUp.setDown(true);
+            mc.options.keyJump.setDown(mc.player.onGround());
+            return;
+        }
+        if (!steerActive) return;
+        BlockPos target = steerCell;
+        BlockPos origin = stageOriginPos;
+        if (target == null || origin == null) return;
+        StormSupport cs = StormSupport.at(mc.level, mc.player.position());
+        if (cs == null) {
+            mc.options.keyUp.setDown(false);
+            mc.options.keyJump.setDown(false);
+            return;
+        }
+        Vec3 goal = projectCellPoint(cs, origin, steerGroup, target, steerYOffset);
+        double dx = goal.x - mc.player.getX();
+        double dz = goal.z - mc.player.getZ();
+        double horiz = Math.hypot(dx, dz);
+        if (horiz > 0.12) {
+            float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
+            mc.player.setYRot(yaw);
+            mc.options.keyUp.setDown(true);
+        } else {
+            mc.options.keyUp.setDown(false);
+        }
+        boolean wantJump;
+        if (steerClimbJump) {
+            wantJump = true;
+        } else if (steerAutoStepJump) {
+            wantJump = mc.player.onGround()
+                    && horiz > 0.25
+                    && (mc.player.getY() < goal.y - 0.10 || mc.player.horizontalCollision);
+        } else {
+            wantJump = false;
+        }
+        mc.options.keyJump.setDown(wantJump);
+    }
+
+    /** Thread-safe stop: clears volatile flags and schedules key release on the client thread. */
+    private static void stopSteering() {
+        steerActive = false;
+        steerJumpOff = false;
+        steerClimbJump = false;
+        steerAutoStepJump = false;
+        steerCell = null;
+        clearKeys = true;
     }
 
     @SubscribeEvent
@@ -106,44 +183,12 @@ public final class PerfM65b1Walkthrough {
         if (watch == null || id == null) return;
         ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
         if (player == null) return;
-        if ("HOVER".equals(watch)) {
-            if (!player.getAbilities().flying) {
-                player.getAbilities().mayfly = true;
-                player.getAbilities().flying = true;
-                player.onUpdateAbilities();
-            }
-            var world = player.serverLevel();
-            if ((world.getGameTime() & 3L) == 0L) {
-                var rig = StormAssets.load().getNow(null);
-                BlockPos origin = hoverOrigin;
-                if (rig != null && origin != null) {
-                    var frame = rig.frame(StormScore.sample(world.getGameTime(), StormScore.idle()));
-                    Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
-                    var pos = frame.project(rig.bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
-                    player.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
-                }
-            }
-        } else if ("HOLE".equals(watch)) {
-            double drop = measureHoleDrop(player);
+        BlockPos origin = stageOriginPos;
+        if ("HOLE".equals(watch)) {
+            double drop = measureHoleDrop(player, origin);
             if (drop > maxDropY) maxDropY = drop;
-        } else if ("TENTACLE".equals(watch)) {
-            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
-            if (s != null && "LIVE".equals(s.mode().name()) && isSupported(player, s)) {
-                sawTentacleSupported = true;
-                tentacleMode = "LIVE";
-                if (s.includes(ARM_ANCHOR)) tentacleGroup = s.group(ARM_ANCHOR);
-                if (clientMatchesServer(s)) sawTentacleClientMatch = true;
-                ServerLevel body = event.getServer().getLevel(StormGenerator.KEY);
-                if (body != null) tentacleBodyChunks = body.getChunkSource().getLoadedChunksCount();
-                if (s.cells().site != null) tentacleSite = s.cells().site.toShortString();
-            }
-        } else if ("REFILL".equals(watch)) {
-            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
-            if (s != null && "LIVE".equals(s.mode().name()) && isSupported(player, s)) {
-                sawRefillSupported = true;
-                refillMode = "LIVE";
-                if (clientMatchesServer(s)) sawRefillClientMatch = true;
-            }
+        } else if ("TENTACLE".equals(watch) || "REFILL".equals(watch) || "TORSO".equals(watch)) {
+            sampleSustainedSupport(player, event.getServer().getLevel(StormGenerator.KEY), origin);
         } else if ("LADDER".equals(watch)) {
             boolean onLad = FlexBodies.ladder(player);
             boolean climbable = player.onClimbable();
@@ -151,56 +196,104 @@ public final class PerfM65b1Walkthrough {
             if (climbable) sawClimbable = true;
             StormSupport s = StormSupport.at(player.serverLevel(), player.position());
             if (s != null && "LIVE".equals(s.mode().name())) ladderMode = "LIVE";
-            if (!ladderTouched && (onLad || climbable || sawLadder || sawClimbable)) {
-                ladderTouched = true;
-                preClimbY = player.getY();
-                BlockPos lad = ladderCell;
-                BlockPos origin = hoverOrigin;
-                if (lad != null && origin != null && s != null) {
-                    preClimbRelY = player.getY() - projectCellCenter(s, origin, ladderWallGroup, lad).y;
+            if (onLad && s != null && origin != null && ladderBase != null) {
+                double localY = sampleLadderLocalY(player, s, origin);
+                if (Double.isNaN(localY)) {
+                    ladderActive = false;
+                } else if (!ladderActive) {
+                    ladderActive = true;
+                    startLocalClimbY = localY;
+                    climbTicks = 0;
+                    ladderStreak = 1;
+                } else {
+                    climbTicks++;
+                    ladderStreak++;
+                    double climb = localY - startLocalClimbY;
+                    if (climb > maxLocalClimbY) maxLocalClimbY = climb;
                 }
+            } else if (ladderActive) {
+                // Stop accumulating once detached from the ladder; never count airborne drift.
+                ladderActive = false;
             }
-            if (ladderTouched) {
-                double climb = measureLadderClimb(player);
-                if (climb > maxClimbY) maxClimbY = climb;
-            }
-        } else if ("TORSO".equals(watch)) {
-            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
-            if (s != null && "LIVE".equals(s.mode().name()) && isSupported(player, s)) {
-                sawTorsoSupported = true;
-                torsoMode = "LIVE";
-                if (s.includes(TORSO_SITE)) torsoGroup = s.group(TORSO_SITE);
-                if (clientMatchesServer(s)) sawTorsoClientMatch = true;
-            }
+        }
+    }
+
+    private static void resetSupportWatch(String watch, BlockPos target, int group) {
+        watchTargetCell = target;
+        watchTargetGroup = group;
+        supportStreak = 0;
+        clientMatchStreak = 0;
+        lastOnGround = false;
+        lastSupported = false;
+        lastVertErr = 999.0;
+        lastHorizErr = 999.0;
+        lastMode = "NONE";
+        lastGroup = -1;
+        lastBodyChunks = 0;
+        lastSite = "-";
+        activeWatch = watch;
+    }
+
+    private static void sampleSustainedSupport(ServerPlayer player, ServerLevel body, BlockPos origin) {
+        StormSupport s = StormSupport.at(player.serverLevel(), player.position());
+        BlockPos target = watchTargetCell;
+        if (s == null || origin == null || target == null) {
+            supportStreak = 0;
+            clientMatchStreak = 0;
+            lastOnGround = player.onGround();
+            lastSupported = false;
+            lastVertErr = 999.0;
+            lastHorizErr = 999.0;
+            lastMode = "NONE";
+            return;
+        }
+        lastMode = s.mode().name();
+        if (s.includes(target)) lastGroup = s.group(target);
+        if (s.cells().site != null) lastSite = s.cells().site.toShortString().replace(" ", "");
+        if (body != null) lastBodyChunks = body.getChunkSource().getLoadedChunksCount();
+        Vec3 top = projectCellTop(s, origin, watchTargetGroup, target);
+        double vertErr = Math.abs(player.getY() - top.y);
+        double horizErr = Math.hypot(player.getX() - top.x, player.getZ() - top.z);
+        boolean onGround = player.onGround();
+        boolean supported = onGround && StormFloor.supported(player, 0, 0, 0.15);
+        boolean inBounds = "LIVE".equals(lastMode) && supported && vertErr <= MAX_VERT_ERR && horizErr <= MAX_HORIZ_ERR;
+        lastOnGround = onGround;
+        lastSupported = supported;
+        lastVertErr = vertErr;
+        lastHorizErr = horizErr;
+        if (inBounds) {
+            supportStreak++;
+        } else {
+            supportStreak = 0;
+        }
+        if (inBounds && clientMatchesServer(s)) {
+            clientMatchStreak++;
+        } else {
+            clientMatchStreak = 0;
         }
     }
 
     @SubscribeEvent
     public static void onStop(ServerStoppedEvent event) {
+        stopSteering();
         savedHoleCell = null;
         savedHoleGroup = 4;
         savedFloorState = null;
-        ladderCell = null;
+        ladderBase = null;
         ladderWallGroup = 4;
         ladderFacing = null;
-        hoverOrigin = null;
+        ladderCount = 0;
+        stageOriginPos = null;
         activeWatch = null;
         trackedPlayer = null;
-        ladderTouched = false;
+        ladderActive = false;
+        sawLadder = false;
+        sawClimbable = false;
+        climbTicks = 0;
+        ladderStreak = 0;
+        maxLocalClimbY = 0.0;
         ladderMode = "NONE";
-        sawTentacleSupported = false;
-        sawTentacleClientMatch = false;
-        tentacleMode = "NONE";
-        tentacleGroup = -1;
-        tentacleBodyChunks = 0;
-        tentacleSite = "-";
-        sawRefillSupported = false;
-        sawRefillClientMatch = false;
-        refillMode = "NONE";
-        sawTorsoSupported = false;
-        sawTorsoClientMatch = false;
-        torsoMode = "NONE";
-        torsoGroup = -1;
+        resetSupportWatch(null, null, 4);
     }
 
     private static Vec3 projectCellPoint(StormSupport s, BlockPos origin, int group, BlockPos cell, double yOffset) {
@@ -221,26 +314,38 @@ public final class PerfM65b1Walkthrough {
         return projectCellPoint(s, origin, group, cell, 1.0);
     }
 
-    private static Vec3 projectCellCenter(StormSupport s, BlockPos origin, int group, BlockPos cell) {
-        return projectCellPoint(s, origin, group, cell, 0.5);
-    }
-
-    private static double measureHoleDrop(ServerPlayer player) {
-        return preHoleY - player.getY();
-    }
-
-    private static double measureLadderClimb(ServerPlayer player) {
-        double worldClimb = player.getY() - preClimbY;
-        BlockPos lad = ladderCell;
-        BlockPos origin = hoverOrigin;
-        if (lad != null && origin != null) {
+    private static double measureHoleDrop(ServerPlayer player, BlockPos origin) {
+        BlockPos cell = savedHoleCell;
+        if (cell != null && origin != null) {
             StormSupport s = StormSupport.at(player.serverLevel(), player.position());
             if (s != null) {
-                double relY = player.getY() - projectCellCenter(s, origin, ladderWallGroup, lad).y;
-                return Math.max(worldClimb, relY - preClimbRelY);
+                double relY = player.getY() - projectCellPoint(s, origin, savedHoleGroup, cell, 1.0).y;
+                return preHoleRelY - relY;
             }
         }
-        return worldClimb;
+        return 0.0;
+    }
+
+    /**
+     * Strictly measures player's position along the ladder column's single consistent
+     * deformed body-local vertical basis while FlexBodies.ladder(player) is true.
+     * Never mixes world-space vertical motion or switches coordinate frames mid-streak.
+     */
+    private static double sampleLadderLocalY(ServerPlayer player, StormSupport s, BlockPos origin) {
+        BlockPos base = ladderBase;
+        if (base == null || ladderCount <= 0) return Double.NaN;
+        StormFloor.History h = StormFloor.history(player, player.getBoundingBox());
+        if (h != null && h.source != null && h.grid != null && h.grid.map != null) {
+            Vec3 samplePt = player.position().add(0, 1e-4, 0);
+            for (int k = 0; k < ladderCount; k++) {
+                BlockPos rung = base.above(k);
+                if (h.source.includes(rung) && h.source.state(rung) > 0) {
+                    Vec3 local = h.grid.map.inverseInCell(samplePt, rung);
+                    if (local != null) return local.y;
+                }
+            }
+        }
+        return Double.NaN;
     }
 
     private static StormWork requireWork(CommandSourceStack src) {
@@ -262,11 +367,6 @@ public final class PerfM65b1Walkthrough {
         return BlockPos.of(data.getLong("Origin"));
     }
 
-    private static boolean isSupported(ServerPlayer p, StormSupport s) {
-        if (StormFloor.supported(p, 0, 0, 0.15)) return true;
-        return s != null && p.onGround() && StormFloor.recentFoot(p, s, null) != null;
-    }
-
     private static boolean clientMatchesServer(StormSupport serverSample) {
         if (serverSample == null || serverSample.cells().site == null) return false;
         Minecraft mc = Minecraft.getInstance();
@@ -286,6 +386,7 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
         if (p == null || body == null) return 0;
+        stopSteering();
         p.getInventory().clearContent();
         p.getInventory().add(new ItemStack(Items.COBBLESTONE, 5));
         p.getInventory().add(new ItemStack(Items.LADDER, 8));
@@ -294,8 +395,9 @@ public final class PerfM65b1Walkthrough {
         int chunks = body.getChunkSource().getLoadedChunksCount();
         int forced = body.getForcedChunks().size();
         LogUtils.getLogger().info(
-                "M65B1_INIT uuid={} invCobble={} invLadder={} bodyChunks={} force={}",
-                p.getUUID(), countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), chunks, forced);
+                "M65B1_INIT t={} uuid={} invCobble={} invLadder={} bodyChunks={} force={}",
+                src.getLevel().getGameTime(), p.getUUID(),
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), chunks, forced);
         return 1;
     }
 
@@ -304,74 +406,39 @@ public final class PerfM65b1Walkthrough {
         if (p == null) return 0;
         StormWork work = requireWork(src);
         BlockPos origin = stageOrigin(src);
-        hoverOrigin = origin;
+        stageOriginPos = origin;
         var frame = work.frame();
         Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
         var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
-        if (p.onGround() && p.getDeltaMovement().y <= 0) {
-            var v = p.getDeltaMovement();
-            p.setDeltaMovement(v.x, 0.1, v.z);
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
-        }
         p.setOnGround(false);
         p.getAbilities().mayfly = true;
         p.getAbilities().flying = true;
         p.onUpdateAbilities();
-        p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
+        p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 2.5, origin.getZ() + pos.z(), 180f, 50f);
         src.getServer().getCommands().performPrefixedCommand(src, "flex storm window touch");
-        activeWatch = "HOVER";
         LogUtils.getLogger().info("M65B1_APPROACH t={} anchor={} pos={}",
-                src.getLevel().getGameTime(), ARM_ANCHOR.toShortString(), p.position());
-        return 1;
-    }
-
-    private static int hover(CommandSourceStack src) {
-        ServerPlayer p = src.getPlayer();
-        if (p == null) return 0;
-        StormWork work = requireWork(src);
-        BlockPos origin = stageOrigin(src);
-        hoverOrigin = origin;
-        var frame = work.frame();
-        Vec3 at = Vec3.atBottomCenterOf(ARM_ANCHOR).add(0, 1.0, 0);
-        var pos = frame.project(frame.rig().bind(4, at.x, at.y, at.z), new Vector3d(at.x, at.y, at.z));
-        p.setOnGround(false);
-        p.getAbilities().mayfly = true;
-        p.getAbilities().flying = true;
-        p.onUpdateAbilities();
-        p.setDeltaMovement(Vec3.ZERO);
-        p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
-        if (StormSupport.at(src.getLevel(), p.position()) == null) {
-            src.getServer().getCommands().performPrefixedCommand(src, "flex storm window touch");
-        }
-        activeWatch = "HOVER";
-        LogUtils.getLogger().info("M65B1_HOVER t={} pos={}", src.getLevel().getGameTime(), p.position());
+                src.getLevel().getGameTime(), ARM_ANCHOR.toShortString().replace(" ", ""), p.position());
         return 1;
     }
 
     private static int landTentacle(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
-        activeWatch = null;
+        stopSteering();
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         if (s == null || !s.includes(ARM_ANCHOR) || s.state(ARM_ANCHOR) <= 0) {
             throw new IllegalStateException("触手根目标窗口尚未就绪: sample=" + s);
         }
         BlockPos origin = stageOrigin(src);
-        hoverOrigin = origin;
-        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.05, 0);
+        stageOriginPos = origin;
+        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.005, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
         p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
-        sawTentacleSupported = false;
-        sawTentacleClientMatch = false;
-        tentacleMode = "NONE";
-        tentacleGroup = -1;
-        tentacleBodyChunks = 0;
-        tentacleSite = "-";
-        activeWatch = "TENTACLE";
+        resetSupportWatch("TENTACLE", ARM_ANCHOR, 4);
         LogUtils.getLogger().info("M65B1_LAND_TENTACLE t={} site={} pos={}",
-                src.getLevel().getGameTime(), s.cells().site.toShortString(), top);
+                src.getLevel().getGameTime(), s.cells().site.toShortString().replace(" ", ""), top);
         return 1;
     }
 
@@ -379,21 +446,22 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
         if (p == null || body == null) return 0;
+        sampleSustainedSupport(p, body, stageOrigin(src));
         activeWatch = null;
-        StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = sawTentacleSupported || isSupported(p, s);
-        boolean clientMatch = sawTentacleClientMatch || clientMatchesServer(s);
-        int group = tentacleGroup >= 0 ? tentacleGroup : (s == null || !s.includes(ARM_ANCHOR) ? -1 : s.group(ARM_ANCHOR));
-        String mode = !"NONE".equals(tentacleMode) ? tentacleMode : (s == null ? "NONE" : s.mode().name());
-        String site = !"-".equals(tentacleSite) ? tentacleSite : (s == null || s.cells().site == null ? "-" : s.cells().site.toShortString());
-        int chunks = Math.max(tentacleBodyChunks, body.getChunkSource().getLoadedChunksCount());
+        boolean sustained = "LIVE".equals(lastMode)
+                && lastOnGround
+                && lastSupported
+                && lastVertErr <= MAX_VERT_ERR
+                && lastHorizErr <= MAX_HORIZ_ERR
+                && supportStreak >= MIN_SUPPORT_STREAK;
+        boolean clientMatch = clientMatchStreak >= Math.min(3, MIN_SUPPORT_STREAK);
         LogUtils.getLogger().info(
-                "M65B1_TENTACLE uuid={} mode={} group={} supported={} clientMatch={} bodyChunks={} invCobble={} invLadder={} site={}",
-                p.getUUID(), mode, group, supported, clientMatch,
-                chunks,
-                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), site);
-        LogUtils.getLogger().info("M65B1_DEBUG phase=TENTACLE pos={} ground={} anchorTop={}",
-                p.position(), p.onGround(), s == null ? "-" : projectCellTop(s, stageOrigin(src), 4, ARM_ANCHOR));
+                "M65B1_TENTACLE t={} uuid={} mode={} group={} supported={} ground={} vertErr={} horizErr={} supportStreak={} clientMatch={} bodyChunks={} invCobble={} invLadder={} site={}",
+                src.getLevel().getGameTime(), p.getUUID(), lastMode, lastGroup, sustained, lastOnGround,
+                String.format(java.util.Locale.ROOT, "%.4f", lastVertErr),
+                String.format(java.util.Locale.ROOT, "%.4f", lastHorizErr),
+                supportStreak, clientMatch, lastBodyChunks,
+                countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER), lastSite);
         return 1;
     }
 
@@ -401,9 +469,10 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
         if (p == null || body == null) return 0;
+        stopSteering();
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         BlockPos origin = stageOrigin(src);
-        hoverOrigin = origin;
+        stageOriginPos = origin;
         BlockPos target = ARM_ANCHOR;
         int group = 4;
         if (s != null) {
@@ -420,14 +489,13 @@ public final class PerfM65b1Walkthrough {
         if (savedFloorState.isAir()) {
             throw new IllegalStateException("脚下原格已为空，无法执行开孔测试");
         }
-        preHoleY = p.getY();
-        preHoleRelY = s != null ? p.getY() - projectCellTop(s, origin, group, target).y : 0.0;
+        preHoleRelY = s != null ? p.getY() - projectCellPoint(s, origin, group, target, 1.0).y : 0.0;
         maxDropY = 0.0;
         activeWatch = "HOLE";
         body.setBlock(target, Blocks.AIR.defaultBlockState(), 3);
         StormSupport.invalidate(body, target);
         LogUtils.getLogger().info("M65B1_DIG_HOLE t={} cell={} group={} orig={}",
-                src.getLevel().getGameTime(), target.toShortString(), group, savedFloorState);
+                src.getLevel().getGameTime(), target.toShortString().replace(" ", ""), group, savedFloorState);
         return 1;
     }
 
@@ -435,234 +503,282 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
         activeWatch = null;
-        double drop = measureHoleDrop(p);
+        double drop = measureHoleDrop(p, stageOrigin(src));
         if (drop > maxDropY) maxDropY = drop;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         String mode = s == null ? "NONE" : s.mode().name();
         boolean dropped = maxDropY > 0.35;
         LogUtils.getLogger().info(
-                "M65B1_HOLE uuid={} mode={} dropped={} dropY={} invCobble={} invLadder={}",
-                p.getUUID(), mode, dropped, String.format(java.util.Locale.ROOT, "%.4f", maxDropY),
+                "M65B1_HOLE t={} uuid={} mode={} dropped={} dropY={} invCobble={} invLadder={}",
+                src.getLevel().getGameTime(), p.getUUID(), mode, dropped,
+                String.format(java.util.Locale.ROOT, "%.4f", maxDropY),
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
         return 1;
     }
 
+    /** Dynamically picks a solid horizontal neighbor of savedHoleCell with 2 air blocks above and steps onto it. */
+    private static int stepAsideRefill(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        if (p == null || body == null) return 0;
+        BlockPos hole = savedHoleCell != null ? savedHoleCell : ARM_ANCHOR;
+        Direction[] order = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
+        BlockPos aside = null;
+        for (Direction d : order) {
+            BlockPos cand = hole.relative(d);
+            if (!body.getBlockState(cand).isAir()
+                    && body.getBlockState(cand.above()).isAir()
+                    && body.getBlockState(cand.above(2)).isAir()) {
+                aside = cand;
+                break;
+            }
+        }
+        if (aside == null) {
+            throw new IllegalStateException("开孔格周围缺少可供跨步避让的实心邻格: hole=" + hole.toShortString());
+        }
+        stageOriginPos = stageOrigin(src);
+        steerCell = aside;
+        steerGroup = savedHoleGroup;
+        steerYOffset = 1.0;
+        steerClimbJump = false;
+        steerAutoStepJump = true;
+        steerActive = true;
+        LogUtils.getLogger().info("M65B1_STEP_ASIDE t={} target={}",
+                src.getLevel().getGameTime(), aside.toShortString().replace(" ", ""));
+        return 1;
+    }
+
+    /** Restores the dug cell in body_v1 without teleporting the player; recipe waits for slice rebuild before stepping back. */
     private static int refillHole(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
         BlockPos target = savedHoleCell != null ? savedHoleCell : ARM_ANCHOR;
         if (p == null || body == null || savedFloorState == null) return 0;
-        StormSupport before = StormSupport.at(src.getLevel(), p.position());
-        BlockPos origin = stageOrigin(src);
-        hoverOrigin = origin;
+        stopSteering();
         body.setBlock(target, savedFloorState, 3);
         StormSupport.invalidate(body, target);
-        Vec3 top;
-        if (before != null) {
-            top = projectCellPoint(before, origin, savedHoleGroup, target, 1.0).add(0, 0.05, 0);
-        } else {
-            var frame = requireWork(src).frame();
-            double x = target.getX() + 0.5;
-            double y = target.getY() + 1.0;
-            double z = target.getZ() + 0.5;
-            var v = frame.project(frame.rig().bind(savedHoleGroup, x, y, z), new Vector3d(x, y, z));
-            top = new Vec3(v.x + origin.getX(), v.y + origin.getY() + 0.05, v.z + origin.getZ());
-        }
-        p.getAbilities().flying = false;
-        p.onUpdateAbilities();
-        p.setDeltaMovement(Vec3.ZERO);
-        p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
-        sawRefillSupported = false;
-        sawRefillClientMatch = false;
-        refillMode = "NONE";
-        activeWatch = "REFILL";
         LogUtils.getLogger().info("M65B1_REFILL_SET t={} cell={} state={} pos={}",
-                src.getLevel().getGameTime(), target.toShortString(), savedFloorState, top);
+                src.getLevel().getGameTime(), target.toShortString().replace(" ", ""), savedFloorState, p.position());
+        return 1;
+    }
+
+    /** Walks back onto the refilled cell via real client steering and begins sustained support monitoring. */
+    private static int stepBackRefill(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return 0;
+        BlockPos target = savedHoleCell != null ? savedHoleCell : ARM_ANCHOR;
+        stageOriginPos = stageOrigin(src);
+        steerCell = target;
+        steerGroup = savedHoleGroup;
+        steerYOffset = 1.0;
+        steerClimbJump = false;
+        steerAutoStepJump = true;
+        steerActive = true;
+        resetSupportWatch("REFILL", target, savedHoleGroup);
+        LogUtils.getLogger().info("M65B1_STEP_BACK_REFILL t={} target={}",
+                src.getLevel().getGameTime(), target.toShortString().replace(" ", ""));
         return 1;
     }
 
     private static int checkRefill(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
-        if (p == null) return 0;
+        ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        if (p == null || body == null) return 0;
+        stopSteering();
+        sampleSustainedSupport(p, body, stageOrigin(src));
         activeWatch = null;
-        StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = sawRefillSupported || isSupported(p, s);
-        boolean clientMatch = sawRefillClientMatch || clientMatchesServer(s);
-        String mode = !"NONE".equals(refillMode) ? refillMode : (s == null ? "NONE" : s.mode().name());
-        BlockPos target = savedHoleCell != null ? savedHoleCell : ARM_ANCHOR;
+        boolean sustained = "LIVE".equals(lastMode)
+                && lastOnGround
+                && lastSupported
+                && lastVertErr <= MAX_VERT_ERR
+                && lastHorizErr <= MAX_HORIZ_ERR
+                && supportStreak >= MIN_SUPPORT_STREAK;
+        boolean clientMatch = clientMatchStreak >= Math.min(3, MIN_SUPPORT_STREAK);
         LogUtils.getLogger().info(
-                "M65B1_REFILL uuid={} mode={} supported={} clientMatch={} invCobble={} invLadder={}",
-                p.getUUID(), mode, supported, clientMatch,
+                "M65B1_REFILL t={} uuid={} mode={} supported={} ground={} vertErr={} horizErr={} supportStreak={} clientMatch={} invCobble={} invLadder={}",
+                src.getLevel().getGameTime(), p.getUUID(), lastMode, sustained, lastOnGround,
+                String.format(java.util.Locale.ROOT, "%.4f", lastVertErr),
+                String.format(java.util.Locale.ROOT, "%.4f", lastHorizErr),
+                supportStreak, clientMatch,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
-        LogUtils.getLogger().info("M65B1_DEBUG phase=REFILL pos={} ground={} anchorTop={}",
-                p.position(), p.onGround(), s == null ? "-" : projectCellTop(s, stageOrigin(src), savedHoleGroup, target));
         return 1;
     }
 
-    private static int mountLadder(CommandSourceStack src) {
+    /** Places >=3 contiguous vertical ladder blocks on the nearest real solid wall without teleporting the player. */
+    private static int placeLadder(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
         if (p == null || body == null) return 0;
+        stopSteering();
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         if (s == null || s.cells().site == null) {
             throw new IllegalStateException("挂载梯子时缺少活动切片");
         }
         var area = StormSupport.area(s.cells().site);
         Direction[] horiz = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
-        BlockPos found = null;
-        Direction facing = null;
-        BlockPos fallback = null;
-        Direction fallbackFacing = null;
-        BlockPos fallbackAny = null;
-        Direction fallbackAnyFacing = null;
-        for (int y = area.y0() + 1; y <= area.y1() - 3 && found == null; y++) {
-            for (int z = area.z0() + 1; z <= area.z1() - 1 && found == null; z++) {
-                for (int x = area.x0() + 1; x <= area.x1() - 1 && found == null; x++) {
+        BlockPos best = null;
+        Direction bestFacing = null;
+        int bestGroup = -1;
+        double bestDistSq = Double.MAX_VALUE;
+        for (int y = area.y0() + 1; y <= area.y1() - LADDER_HEIGHT; y++) {
+            for (int z = area.z0() + 1; z <= area.z1() - 1; z++) {
+                for (int x = area.x0() + 1; x <= area.x1() - 1; x++) {
                     BlockPos pos = new BlockPos(x, y, z);
-                    if (!body.getBlockState(pos).isAir()) continue;
+                    // Require solid floor directly under bottom rung so player can walk onto it continuously.
+                    if (body.getBlockState(pos.below()).isAir()) continue;
                     for (Direction d : horiz) {
-                        BlockPos wall = pos.relative(d.getOpposite());
-                        if (!body.getBlockState(wall).isAir() && body.getBlockState(wall).isSolidRender(body, wall)) {
-                            if (fallbackAny == null) {
-                                fallbackAny = pos;
-                                fallbackAnyFacing = d;
+                        boolean ok = true;
+                        int wGroup = -1;
+                        for (int k = 0; k < LADDER_HEIGHT; k++) {
+                            BlockPos rung = pos.above(k);
+                            BlockPos wall = rung.relative(d.getOpposite());
+                            BlockPos front = rung.relative(d);
+                            if (!body.getBlockState(rung).isAir()
+                                    || !body.getBlockState(front).isAir()
+                                    || body.getBlockState(wall).isAir()
+                                    || !body.getBlockState(wall).isSolidRender(body, wall)) {
+                                ok = false;
+                                break;
                             }
-                            if (body.getBlockState(pos.above()).isAir()) {
-                                if (fallback == null) {
-                                    fallback = pos;
-                                    fallbackFacing = d;
-                                }
-                                BlockPos front = pos.relative(d);
-                                if (body.getBlockState(pos.below()).isAir()
-                                        && body.getBlockState(pos.above(2)).isAir()
-                                        && body.getBlockState(front).isAir()
-                                        && body.getBlockState(front.above()).isAir()
-                                        && body.getBlockState(front.above(2)).isAir()) {
-                                    found = pos;
-                                    facing = d;
-                                    break;
-                                }
+                            int g = s.includes(wall) ? s.group(wall) : -1;
+                            if (g < 0 || (wGroup >= 0 && g != wGroup)) {
+                                ok = false;
+                                break;
+                            }
+                            wGroup = g;
+                        }
+                        if (ok) {
+                            double distSq = pos.distSqr(ARM_ANCHOR);
+                            if (distSq < bestDistSq) {
+                                bestDistSq = distSq;
+                                best = pos;
+                                bestFacing = d;
+                                bestGroup = wGroup;
                             }
                         }
                     }
                 }
             }
         }
-        if (found == null) {
-            found = fallback != null ? fallback : fallbackAny;
-            facing = fallback != null ? fallbackFacing : fallbackAnyFacing;
+        if (best == null || bestFacing == null || bestGroup < 0) {
+            throw new IllegalStateException("1:1 触手根窗口内未找到满足连续 " + LADDER_HEIGHT + " 格垂直挂载条件的真实墙面");
         }
-        if (found == null || facing == null) {
-            throw new IllegalStateException("1:1 触手根窗口内未找到可挂梯子的真实墙面");
+        ladderBase = best;
+        ladderWallGroup = bestGroup;
+        ladderFacing = bestFacing;
+        ladderCount = LADDER_HEIGHT;
+        BlockState state = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, bestFacing);
+        for (int k = 0; k < LADDER_HEIGHT; k++) {
+            body.setBlock(best.above(k), state, 3);
         }
-        BlockPos wall = found.relative(facing.getOpposite());
-        int wGroup = s.includes(wall) ? s.group(wall) : -1;
-        ladderCell = found;
-        ladderWallGroup = wGroup >= 0 ? wGroup : 4;
-        ladderFacing = facing;
-        BlockState state = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, facing);
-        body.setBlock(found, state, 3);
-        // Consume 1 ladder from player's inventory for honest material accounting.
-        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+        int remaining = LADDER_HEIGHT;
+        for (int i = 0; i < p.getInventory().getContainerSize() && remaining > 0; i++) {
             ItemStack st = p.getInventory().getItem(i);
             if (st.is(Items.LADDER) && !st.isEmpty()) {
-                st.shrink(1);
-                break;
+                int take = Math.min(remaining, st.getCount());
+                st.shrink(take);
+                remaining -= take;
             }
         }
-        StormSupport.invalidate(body, found);
-        StormSupport refreshed = StormSupport.at(src.getLevel(), p.position());
-        BlockPos origin = stageOrigin(src);
-        hoverOrigin = origin;
-        StormSupport active = refreshed != null ? refreshed : s;
-        Vec3 center = projectCellPoint(active, origin, ladderWallGroup, found, 0.50);
-        p.getAbilities().flying = false;
-        p.onUpdateAbilities();
-        p.setDeltaMovement(Vec3.ZERO);
-        p.connection.teleport(center.x, center.y, center.z, 180f, 0f);
-        preClimbY = center.y;
-        preClimbRelY = 0.0;
-        maxClimbY = 0.0;
+        StormSupport.invalidate(body, best);
+        LogUtils.getLogger().info("M65B1_PLACE_LADDER t={} base={} count={} group={} facing={}",
+                src.getLevel().getGameTime(), best.toShortString().replace(" ", ""), LADDER_HEIGHT, bestGroup, bestFacing);
+        return 1;
+    }
+
+    /** Walks into the bottom ladder rung and climbs via real client forward+jump input (zero teleport). */
+    private static int climbLadder(CommandSourceStack src) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null || ladderBase == null) return 0;
+        stageOriginPos = stageOrigin(src);
+        ladderActive = false;
         sawLadder = false;
         sawClimbable = false;
-        ladderTouched = false;
+        startLocalClimbY = 0.0;
+        maxLocalClimbY = 0.0;
+        climbTicks = 0;
+        ladderStreak = 0;
         ladderMode = "NONE";
         activeWatch = "LADDER";
-        LogUtils.getLogger().info("M65B1_MOUNT_LADDER t={} cell={} group={} facing={} pos={}",
-                src.getLevel().getGameTime(), found.toShortString(), ladderWallGroup, facing, center);
+        steerCell = ladderBase;
+        steerGroup = ladderWallGroup;
+        steerYOffset = 0.5;
+        steerClimbJump = true;
+        steerAutoStepJump = false;
+        steerActive = true;
+        LogUtils.getLogger().info("M65B1_CLIMB_START t={} base={} count={}",
+                src.getLevel().getGameTime(), ladderBase.toShortString().replace(" ", ""), ladderCount);
         return 1;
     }
 
     private static int checkLadder(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
+        stopSteering();
         activeWatch = null;
-        if (FlexBodies.ladder(p)) sawLadder = true;
-        if (p.onClimbable()) sawClimbable = true;
-        if (ladderTouched) {
-            double climb = measureLadderClimb(p);
-            if (climb > maxClimbY) maxClimbY = climb;
-        }
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         String mode = !"NONE".equals(ladderMode) ? ladderMode : (s == null ? "NONE" : s.mode().name());
         LogUtils.getLogger().info(
-                "M65B1_LADDER uuid={} mode={} ladder={} onClimbable={} climbY={} invCobble={} invLadder={}",
-                p.getUUID(), mode, sawLadder, sawClimbable,
-                String.format(java.util.Locale.ROOT, "%.4f", maxClimbY),
+                "M65B1_LADDER t={} uuid={} mode={} ladder={} onClimbable={} ladderCount={} climbTicks={} ladderStreak={} climbY={} invCobble={} invLadder={}",
+                src.getLevel().getGameTime(), p.getUUID(), mode, sawLadder, sawClimbable,
+                ladderCount, climbTicks, ladderStreak,
+                String.format(java.util.Locale.ROOT, "%.4f", maxLocalClimbY),
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
         return 1;
     }
 
-    private static int stepTorso(CommandSourceStack src) {
+    /** Walks across the arm-root seam onto TORSO_SITE via real client steering (zero hover, zero teleport). */
+    private static int walkToTorso(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
-        StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        if (s == null || !s.includes(TORSO_SITE) || s.state(TORSO_SITE) <= 0) {
-            throw new IllegalStateException("躯干目标格不在当前跨臂根窗口内: sample=" + s);
-        }
-        BlockPos origin = stageOrigin(src);
-        hoverOrigin = origin;
-        Vec3 top = projectCellTop(s, origin, 0, TORSO_SITE).add(0, 0.05, 0);
-        p.getAbilities().flying = false;
-        p.onUpdateAbilities();
-        p.setDeltaMovement(Vec3.ZERO);
-        p.connection.teleport(top.x, top.y, top.z, 180f, 35f);
-        sawTorsoSupported = false;
-        sawTorsoClientMatch = false;
-        torsoMode = "NONE";
-        torsoGroup = -1;
-        activeWatch = "TORSO";
-        LogUtils.getLogger().info("M65B1_STEP_TORSO t={} torso={} pos={}",
-                src.getLevel().getGameTime(), TORSO_SITE.toShortString(), top);
+        stageOriginPos = stageOrigin(src);
+        steerCell = TORSO_SITE;
+        steerGroup = 0;
+        steerYOffset = 1.0;
+        steerClimbJump = false;
+        steerAutoStepJump = true;
+        steerActive = true;
+        resetSupportWatch("TORSO", TORSO_SITE, 0);
+        LogUtils.getLogger().info("M65B1_WALK_TORSO t={} from={} torso={} pos={}",
+                src.getLevel().getGameTime(),
+                ladderBase == null ? "-" : ladderBase.toShortString().replace(" ", ""),
+                TORSO_SITE.toShortString().replace(" ", ""), p.position());
         return 1;
     }
 
     private static int checkTorso(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
-        if (p == null) return 0;
+        ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        if (p == null || body == null) return 0;
+        stopSteering();
+        sampleSustainedSupport(p, body, stageOrigin(src));
         activeWatch = null;
-        StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = sawTorsoSupported || isSupported(p, s);
-        boolean clientMatch = sawTorsoClientMatch || clientMatchesServer(s);
-        int group = torsoGroup >= 0 ? torsoGroup : (s == null || !s.includes(TORSO_SITE) ? -1 : s.group(TORSO_SITE));
-        String mode = !"NONE".equals(torsoMode) ? torsoMode : (s == null ? "NONE" : s.mode().name());
+        boolean sustained = "LIVE".equals(lastMode)
+                && lastOnGround
+                && lastSupported
+                && lastVertErr <= MAX_VERT_ERR
+                && lastHorizErr <= MAX_HORIZ_ERR
+                && supportStreak >= MIN_SUPPORT_STREAK;
+        boolean clientMatch = clientMatchStreak >= Math.min(3, MIN_SUPPORT_STREAK);
         LogUtils.getLogger().info(
-                "M65B1_TORSO uuid={} mode={} group={} supported={} clientMatch={} invCobble={} invLadder={}",
-                p.getUUID(), mode, group, supported, clientMatch,
+                "M65B1_TORSO t={} uuid={} mode={} group={} supported={} ground={} vertErr={} horizErr={} supportStreak={} clientMatch={} invCobble={} invLadder={}",
+                src.getLevel().getGameTime(), p.getUUID(), lastMode, lastGroup, sustained, lastOnGround,
+                String.format(java.util.Locale.ROOT, "%.4f", lastVertErr),
+                String.format(java.util.Locale.ROOT, "%.4f", lastHorizErr),
+                supportStreak, clientMatch,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
-        LogUtils.getLogger().info("M65B1_DEBUG phase=TORSO pos={} ground={} torsoTop={}",
-                p.position(), p.onGround(), s == null ? "-" : projectCellTop(s, stageOrigin(src), 0, TORSO_SITE));
         return 1;
     }
 
+    /** Walks/jumps off the torso edge into overworld air via real client input (no +32 teleport). */
     private static int jumpOff(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
+        stopSteering();
         activeWatch = null;
-        Vec3 pos = p.position();
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
-        p.connection.teleport(pos.x, pos.y + 32.0, pos.z + 32.0, 0f, 20f);
+        steerJumpOff = true;
         LogUtils.getLogger().info("M65B1_JUMPOFF_START t={} pos={}", src.getLevel().getGameTime(), p.position());
         return 1;
     }
@@ -670,13 +786,13 @@ public final class PerfM65b1Walkthrough {
     private static int checkJumpOff(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
-        StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        boolean supported = isSupported(p, s);
+        stopSteering();
+        boolean supported = p.onGround() && StormFloor.supported(p, 0, 0, 0.15);
         boolean ladder = FlexBodies.ladder(p);
         boolean climbable = p.onClimbable();
         LogUtils.getLogger().info(
-                "M65B1_JUMPOFF uuid={} supported={} ladder={} onClimbable={} invCobble={} invLadder={}",
-                p.getUUID(), supported, ladder, climbable,
+                "M65B1_JUMPOFF t={} uuid={} supported={} ladder={} onClimbable={} invCobble={} invLadder={}",
+                src.getLevel().getGameTime(), p.getUUID(), supported, ladder, climbable,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
         return 1;
     }
@@ -684,11 +800,7 @@ public final class PerfM65b1Walkthrough {
     private static int moveAway(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
-        if (p.onGround() && p.getDeltaMovement().y <= 0) {
-            var v = p.getDeltaMovement();
-            p.setDeltaMovement(v.x, 0.1, v.z);
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
-        }
+        stopSteering();
         p.setOnGround(false);
         p.getAbilities().mayfly = true;
         p.getAbilities().flying = true;
@@ -705,8 +817,8 @@ public final class PerfM65b1Walkthrough {
         int chunks = body.getChunkSource().getLoadedChunksCount();
         int forced = body.getForcedChunks().size();
         LogUtils.getLogger().info(
-                "M65B1_RELEASE uuid={} bodyChunks={} force={} invCobble={} invLadder={}",
-                p.getUUID(), chunks, forced,
+                "M65B1_RELEASE t={} uuid={} bodyChunks={} force={} invCobble={} invLadder={}",
+                src.getLevel().getGameTime(), p.getUUID(), chunks, forced,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
         return 1;
     }

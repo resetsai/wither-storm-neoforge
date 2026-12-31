@@ -34,9 +34,8 @@
     "summary_patterns": [
       "M65B1_",
       "PASS M65B1_",
-      "STORM_LOCAL",
-      "STORM_LEASE",
-      "STORM_WINDOW",
+      "STORM_",
+      "FLEX_",
       "DIRECTOR",
       "SHOWCASE"
     ]
