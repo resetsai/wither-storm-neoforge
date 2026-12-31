@@ -86,7 +86,7 @@ public final class RingFlowLifecycleTests {
 
     @GameTest(template="joint",timeoutTicks=600)
     public static void overcapDualBucketConservation(GameTestHelper h) {
-        new RingTest(h,470) {
+        new RingTest(h,570) {
             StageSupply owner;
             UUID id1,id2;
             Vec3 center;
@@ -141,7 +141,7 @@ public final class RingFlowLifecycleTests {
 
     @GameTest(template="joint",timeoutTicks=500)
     public static void knockdownVelocityAndProtection(GameTestHelper h) {
-        new RingTest(h,471) {
+        new RingTest(h,571) {
             StageSupply owner;
             Vec3 center;
             BlockPos dropPos;
@@ -194,7 +194,7 @@ public final class RingFlowLifecycleTests {
 
     @GameTest(template="joint",timeoutTicks=500)
     public static void knockdownColdChunkAndVetoedSpawnConserved(GameTestHelper h) {
-        new RingTest(h,472) {
+        new RingTest(h,572) {
             @Override boolean step(VolumeAccess ctx,int t) {
                 var owner=reopen();
                 owner.setRingCapacity(StageSupply.DEFAULT_N_MAX);
@@ -247,7 +247,7 @@ public final class RingFlowLifecycleTests {
 
     @GameTest(template="joint",timeoutTicks=500)
     public static void saveValidationAndDebrisBucket(GameTestHelper h) {
-        new RingTest(h,473) {
+        new RingTest(h,573) {
             StageSupply owner;
             UUID id1;
             Vec3 center;
@@ -310,7 +310,7 @@ public final class RingFlowLifecycleTests {
 
     @GameTest(template="joint",timeoutTicks=450)
     public static void glassDebounceAndThroatRouting(GameTestHelper h) {
-        new RigFixture(h,474,true) {
+        new RigFixture(h,574,true) {
             int frame;
             final HashSet<BlockPos> blockedSet=new HashSet<>();
             @Override boolean sample() {
