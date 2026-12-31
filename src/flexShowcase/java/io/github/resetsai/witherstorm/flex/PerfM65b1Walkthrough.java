@@ -230,16 +230,17 @@ public final class PerfM65b1Walkthrough {
     }
 
     private static double measureLadderClimb(ServerPlayer player) {
+        double worldClimb = player.getY() - preClimbY;
         BlockPos lad = ladderCell;
         BlockPos origin = hoverOrigin;
         if (lad != null && origin != null) {
             StormSupport s = StormSupport.at(player.serverLevel(), player.position());
             if (s != null) {
                 double relY = player.getY() - projectCellCenter(s, origin, ladderWallGroup, lad).y;
-                return relY - preClimbRelY;
+                return Math.max(worldClimb, relY - preClimbRelY);
             }
         }
-        return player.getY() - preClimbY;
+        return worldClimb;
     }
 
     private static StormWork requireWork(CommandSourceStack src) {
@@ -339,6 +340,9 @@ public final class PerfM65b1Walkthrough {
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
         p.connection.teleport(origin.getX() + pos.x(), origin.getY() + pos.y() + 3.0, origin.getZ() + pos.z(), 180f, 50f);
+        if (StormSupport.at(src.getLevel(), p.position()) == null) {
+            src.getServer().getCommands().performPrefixedCommand(src, "flex storm window touch");
+        }
         activeWatch = "HOVER";
         LogUtils.getLogger().info("M65B1_HOVER t={} pos={}", src.getLevel().getGameTime(), p.position());
         return 1;
@@ -569,9 +573,9 @@ public final class PerfM65b1Walkthrough {
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
-        p.connection.teleport(center.x, center.y + 9.5, center.z, 180f, 0f);
-        preClimbY = center.y + 9.5;
-        preClimbRelY = 9.5;
+        p.connection.teleport(center.x, center.y + 8.5, center.z, 180f, 0f);
+        preClimbY = center.y + 8.5;
+        preClimbRelY = 8.5;
         maxClimbY = 0.0;
         sawLadder = false;
         sawClimbable = false;

@@ -23,23 +23,30 @@ shot m65b1-01-tentacle
 /stormm65b1 digHole
 wait 3
 /stormm65b1 checkHole
+/stormm65b1 hover
+until 1320
+/flex storm window ready
+until 1326
 /stormm65b1 refillHole
-wait 8
+wait 10
 /stormm65b1 checkRefill
 shot m65b1-02-refill
 /stormm65b1 hover
-until 1226
+until 1460
+/flex storm window ready
+until 1468
 /stormm65b1 mountLadder
-wait 3
 jump on
-wait 14
+wait 12
 jump off
 wait 2
 /stormm65b1 checkLadder
 /stormm65b1 hover
-until 1326
+until 1554
+/flex storm window ready
+until 1562
 /stormm65b1 stepTorso
-wait 12
+wait 10
 /stormm65b1 checkTorso
 shot m65b1-03-ladder-torso
 /stormm65b1 jumpOff
