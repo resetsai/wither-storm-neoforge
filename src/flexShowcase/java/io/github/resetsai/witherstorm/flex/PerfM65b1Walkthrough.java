@@ -2,6 +2,8 @@ package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
@@ -16,6 +18,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -51,7 +54,16 @@ public final class PerfM65b1Walkthrough {
     private static volatile int ladderCount;
     private static volatile BlockPos stageOriginPos;
 
+    private record SupportPose(long tick, StormSupport sample, CellGrid material, SurfaceMotion surface) {
+        boolean matches(StormSupport s) {
+            return s.sameStream(sample);
+        }
+    }
+    private static final Deque<SupportPose> recentPoses = new ArrayDeque<>();
+    private static volatile boolean clientGroundedLive;
+
     private static volatile double preHoleRelY;
+    private static volatile double clientPreHoleRelY = Double.NaN;
     private static volatile double maxDropY;
 
     private static volatile boolean ladderActive;
@@ -122,6 +134,20 @@ public final class PerfM65b1Walkthrough {
             clearKeys = false;
             mc.options.keyUp.setDown(false);
             mc.options.keyJump.setDown(false);
+        }
+        StormSupport liveCs = StormSupport.at(mc.level, mc.player.position());
+        clientGroundedLive = liveCs != null
+                && "LIVE".equals(liveCs.mode().name())
+                && mc.player.onGround()
+                && StormFloor.supported(mc.player, 0, 0, 0.15);
+        if ("HOLE".equals(activeWatch) && liveCs != null && savedHoleCell != null && stageOriginPos != null) {
+            double cRelY = mc.player.getY() - projectCellPoint(liveCs, stageOriginPos, savedHoleGroup, savedHoleCell, 1.0).y;
+            if (Double.isNaN(clientPreHoleRelY)) {
+                clientPreHoleRelY = cRelY;
+            } else {
+                double cDrop = clientPreHoleRelY - cRelY;
+                if (cDrop > maxDropY) maxDropY = cDrop;
+            }
         }
         if ("LADDER".equals(activeWatch)) {
             if (FlexBodies.ladder(mc.player)) sawLadder = true;
@@ -255,13 +281,34 @@ public final class PerfM65b1Walkthrough {
         lastGroup = -1;
         lastBodyChunks = 0;
         lastSite = "-";
+        recentPoses.clear();
         activeWatch = watch;
+    }
+
+    private static void recordPose(StormSupport s) {
+        if (s == null || s.cells().site == null) {
+            recentPoses.clear();
+            return;
+        }
+        if (!recentPoses.isEmpty() && (!recentPoses.peekFirst().matches(s)
+                || s.tick() < recentPoses.peekFirst().tick()
+                || s.tick() > recentPoses.peekFirst().tick() + 1)) {
+            recentPoses.clear();
+        }
+        if (recentPoses.isEmpty() || recentPoses.peekFirst().tick() != s.tick()) {
+            CellGrid cells = recentPoses.isEmpty() ? StormFloor.material(s) : recentPoses.peekFirst().material();
+            if (cells == null) return;
+            SurfaceMotion surface = new SurfaceMotion(new ContactGrid<>(cells, new StormChart(s, cells)));
+            recentPoses.addFirst(new SupportPose(s.tick(), s, cells, surface));
+            while (recentPoses.size() > 4) recentPoses.removeLast();
+        }
     }
 
     private static void sampleSustainedSupport(ServerPlayer player, ServerLevel body, BlockPos origin) {
         StormSupport s = StormSupport.at(player.serverLevel(), player.position());
         BlockPos target = watchTargetCell;
         if (s == null || origin == null || target == null) {
+            recentPoses.clear();
             supportStreak = 0;
             clientMatchStreak = 0;
             lastOnGround = player.onGround();
@@ -271,15 +318,43 @@ public final class PerfM65b1Walkthrough {
             lastMode = "NONE";
             return;
         }
+        recordPose(s);
         lastMode = s.mode().name();
         if (s.includes(target)) lastGroup = s.group(target);
         if (s.cells().site != null) lastSite = s.cells().site.toShortString().replace(" ", "");
         if (body != null) lastBodyChunks = body.getChunkSource().getLoadedChunksCount();
-        Vec3 top = projectCellTop(s, origin, watchTargetGroup, target);
+
+        // Match player's last received movement packet against the exact [t-3, t] chart
+        // (same architectural pattern as PerfFloorLanding.contact; client owns LocalPlayer motion).
+        AABB box = player.getBoundingBox();
+        SupportPose matchedPose = null;
+        BlockPos matchedCell = null;
+        for (SupportPose pose : recentPoses) {
+            if (s.tick() - pose.tick() > 3 || s.tick() < pose.tick()) continue;
+            var hit = pose.surface().support(box, 0.15, 0.025);
+            if (hit != null && !pose.surface().intersects(box.deflate(1.0e-6))) {
+                matchedPose = pose;
+                matchedCell = hit.cell();
+                break;
+            }
+        }
+
+        StormSupport evalSample = matchedPose != null ? matchedPose.sample() : s;
+        BlockPos evalCell = target;
+        if (matchedCell != null && evalSample.includes(matchedCell)) {
+            int hitGroup = evalSample.group(matchedCell);
+            if ("TENTACLE".equals(activeWatch) && hitGroup == 4 && matchedCell.distManhattan(target) <= 3) {
+                evalCell = matchedCell;
+            } else if ("TORSO".equals(activeWatch) && hitGroup == 0 && matchedCell.distManhattan(target) <= 4) {
+                evalCell = matchedCell;
+            }
+            if (hitGroup >= 0) lastGroup = hitGroup;
+        }
+        Vec3 top = projectCellTop(evalSample, origin, watchTargetGroup, evalCell);
         double vertErr = Math.abs(player.getY() - top.y);
         double horizErr = Math.hypot(player.getX() - top.x, player.getZ() - top.z);
         boolean onGround = player.onGround();
-        boolean supported = onGround && StormFloor.supported(player, 0, 0, 0.15);
+        boolean supported = onGround && (matchedPose != null || StormFloor.supported(player, 0, 0, 0.15));
         boolean inBounds = "LIVE".equals(lastMode) && supported && vertErr <= MAX_VERT_ERR && horizErr <= MAX_HORIZ_ERR;
         lastOnGround = onGround;
         lastSupported = supported;
@@ -290,7 +365,7 @@ public final class PerfM65b1Walkthrough {
         } else {
             supportStreak = 0;
         }
-        if (inBounds && clientMatchesServer(s)) {
+        if (inBounds && clientMatchesServer(s) && clientGroundedLive) {
             clientMatchStreak++;
         } else {
             clientMatchStreak = 0;
@@ -298,11 +373,13 @@ public final class PerfM65b1Walkthrough {
         watchTicks++;
         if ("TENTACLE".equals(activeWatch) && watchTicks <= 8) {
             LogUtils.getLogger().info(
-                    "M65B1_TRACE tick={} t={} py={} topY={} ground={} sup={} fly={} vErr={} hErr={} streak={}",
+                    "M65B1_TRACE tick={} t={} lag={} cell={} py={} topY={} ground={} sup={} cGnd={} vErr={} hErr={} streak={}",
                     watchTicks, player.serverLevel().getGameTime(),
+                    matchedPose != null ? (s.tick() - matchedPose.tick()) : -1,
+                    evalCell.toShortString().replace(" ", ""),
                     String.format(java.util.Locale.ROOT, "%.3f", player.getY()),
                     String.format(java.util.Locale.ROOT, "%.3f", top.y),
-                    onGround, supported, player.getAbilities().flying,
+                    onGround, supported, clientGroundedLive,
                     String.format(java.util.Locale.ROOT, "%.3f", vertErr),
                     String.format(java.util.Locale.ROOT, "%.3f", horizErr),
                     supportStreak);
@@ -536,12 +613,14 @@ public final class PerfM65b1Walkthrough {
             throw new IllegalStateException("脚下原格已为空，无法执行开孔测试");
         }
         preHoleRelY = s != null ? p.getY() - projectCellPoint(s, origin, group, target, 1.0).y : 0.0;
+        clientPreHoleRelY = Double.NaN;
         maxDropY = 0.0;
         activeWatch = "HOLE";
+        BlockState belowState = body.getBlockState(target.below());
         body.setBlock(target, Blocks.AIR.defaultBlockState(), 3);
         StormSupport.invalidate(body, target);
-        LogUtils.getLogger().info("M65B1_DIG_HOLE t={} cell={} group={} orig={}",
-                src.getLevel().getGameTime(), target.toShortString().replace(" ", ""), group, savedFloorState);
+        LogUtils.getLogger().info("M65B1_DIG_HOLE t={} cell={} group={} orig={} below={}",
+                src.getLevel().getGameTime(), target.toShortString().replace(" ", ""), group, savedFloorState, belowState);
         return 1;
     }
 
@@ -570,13 +649,27 @@ public final class PerfM65b1Walkthrough {
         BlockPos hole = savedHoleCell != null ? savedHoleCell : ARM_ANCHOR;
         Direction[] order = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
         BlockPos aside = null;
+        boolean needsJump = false;
         for (Direction d : order) {
             BlockPos cand = hole.relative(d);
-            if (!body.getBlockState(cand).isAir()
-                    && body.getBlockState(cand.above()).isAir()
-                    && body.getBlockState(cand.above(2)).isAir()) {
-                aside = cand;
+            if (!body.getBlockState(cand.below()).isAir()
+                    && body.getBlockState(cand).isAir()
+                    && body.getBlockState(cand.above()).isAir()) {
+                aside = cand.below();
+                needsJump = false;
                 break;
+            }
+        }
+        if (aside == null) {
+            for (Direction d : order) {
+                BlockPos cand = hole.relative(d);
+                if (!body.getBlockState(cand).isAir()
+                        && body.getBlockState(cand.above()).isAir()
+                        && body.getBlockState(cand.above(2)).isAir()) {
+                    aside = cand;
+                    needsJump = true;
+                    break;
+                }
             }
         }
         if (aside == null) {
@@ -587,10 +680,10 @@ public final class PerfM65b1Walkthrough {
         steerGroup = savedHoleGroup;
         steerYOffset = 1.0;
         steerClimbJump = false;
-        steerAutoStepJump = true;
+        steerAutoStepJump = needsJump;
         steerActive = true;
-        LogUtils.getLogger().info("M65B1_STEP_ASIDE t={} target={}",
-                src.getLevel().getGameTime(), aside.toShortString().replace(" ", ""));
+        LogUtils.getLogger().info("M65B1_STEP_ASIDE t={} target={} jump={}",
+                src.getLevel().getGameTime(), aside.toShortString().replace(" ", ""), needsJump);
         return 1;
     }
 

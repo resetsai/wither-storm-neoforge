@@ -21,7 +21,7 @@ wait 15
 /stormm65b1 checkTentacle
 shot m65b1-01-tentacle
 /stormm65b1 digHole
-wait 5
+wait 14
 /stormm65b1 checkHole
 /stormm65b1 stepAsideRefill
 wait 18
