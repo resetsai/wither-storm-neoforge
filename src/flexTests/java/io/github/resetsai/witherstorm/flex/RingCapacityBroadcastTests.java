@@ -10,6 +10,8 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -339,5 +341,356 @@ public final class RingCapacityBroadcastTests {
             LogUtils.getLogger().info("R2A_HEADROOM_OK cap=3 received=6 shred=3 storedNatural=3 delta=0");
             h.succeed();
         });
+    }
+
+    private static ServerPlayer makeOp(net.minecraft.server.level.ServerLevel world, String name) {
+        var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false);
+        var player = new ServerPlayer(world.getServer(), world, cookie.gameProfile(), cookie.clientInformation()) {
+            @Override protected int getPermissionLevel() { return 2; }
+        };
+        new ServerGamePacketListenerImpl(world.getServer(), new Connection(PacketFlow.SERVERBOUND), player, cookie) {
+            @Override public void send(Packet<?> packet) {}
+            @Override public void send(Packet<?> packet, PacketSendListener listener) {}
+        };
+        player.setGameMode(GameType.CREATIVE);
+        return player;
+    }
+
+    /** Build and commit a save matching StageSupply.save() / Flight.save() byte-for-byte. */
+    private static List<UUID> seedFlights(net.minecraft.server.level.ServerLevel world, UUID stage, BlockPos source,
+            Vec3 origin, int ringCap, long clock, int count, int shredPrefix) {
+        var file = new StageSupplyFile(world, stage);
+        var ids = new StageSupplyIds(stage);
+        var initTag = new CompoundTag();
+        initTag.putInt("Format", 1);
+        initTag.putUUID("Stage", stage);
+        initTag.putLong("Clock", 0L);
+        initTag.putLong("Placed", 0L);
+        initTag.put("Spent", ids.save());
+        initTag.put("Reserve", new StormReserve().save());
+        initTag.put("Carried", new ListTag());
+        initTag.put("Flying", new ListTag());
+        file.commit(initTag);
+        var rows = new ListTag();
+        var created = new ArrayList<UUID>(count);
+        var cargoTag = BlockCargo.legacy(Blocks.STONE).save();
+        for (int i = 0; i < count; i++) {
+            var id = UUID.randomUUID();
+            created.add(id);
+            ids.add(file, id);
+            boolean isShred = i < shredPrefix;
+            short visual = FlowPath.packVisual(
+                    isShred ? FlowPath.PHASE_OVERCAP_SHRED : FlowPath.PHASE_ORBIT,
+                    FlowPath.PALETTE_STONE, 0);
+            var row = new CompoundTag();
+            row.putUUID("Id", id);
+            row.putLong("Born", 0L);
+            row.putLong("Source", source.asLong());
+            row.putDouble("X", origin.x);
+            row.putDouble("Y", origin.y);
+            row.putDouble("Z", origin.z);
+            row.put("Cargo", cargoTag.copy());
+            if (visual != 0) row.putShort("Visual", visual);
+            if (isShred) row.putLong("ShredStart", Math.max(0L, clock - 5L));
+            rows.add(row);
+        }
+        var tag = new CompoundTag();
+        tag.putInt("Format", 1);
+        tag.putUUID("Stage", stage);
+        tag.putLong("Clock", clock);
+        tag.putLong("Placed", 0L);
+        if (ringCap > 0) tag.putInt("RingCap", ringCap);
+        tag.put("Spent", ids.save());
+        tag.put("Reserve", new StormReserve().save());
+        tag.put("Carried", new ListTag());
+        tag.put("Flying", rows);
+        file.commit(tag);
+        return created;
+    }
+
+    private static void assertRejected(GameTestHelper h, Runnable action, String label) {
+        boolean rejected = false;
+        try {
+            action.run();
+        } catch (IllegalStateException | IllegalArgumentException expected) {
+            rejected = true;
+        }
+        h.assertTrue(rejected, "Expected rejection for: " + label);
+    }
+
+    @GameTest(batch = "r2aZeroCapDebris", template = "joint", timeoutTicks = 750)
+    public static void zeroCapacityDebrisRoutesToDebrisBucketAcrossReload(GameTestHelper h) {
+        var world = h.getLevel();
+        var stage = UUID.randomUUID();
+        var player = makeOp(world, "R2AZeroCapDebris");
+        var site = h.absolutePos(new BlockPos(2, 12, 2));
+        int cx = site.getX() >> 4, cz = site.getZ() >> 4;
+        world.setChunkForced(cx, cz, true);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) world.getChunk(cx + dx, cz + dz);
+        }
+        var center = Vec3.atCenterOf(site).add(12, 0, 0);
+        var state = new Object() {
+            StageSupply owner;
+            int enter;
+            int ticks;
+            boolean started, done;
+        };
+
+        h.onEachTick(() -> {
+            if (state.done) return;
+            if (!state.started) {
+                if (!TendrilTrace.loaded(world, site)) return;
+                state.started = true;
+                state.owner = new StageSupply(stage);
+                state.owner.load(world);
+                h.assertTrue(state.owner.ringCapacity() == 0, "Expected default ringCapacity == 0");
+
+                var p = Vec3.atCenterOf(site);
+                PlayerFixture.look(player, p.add(0, 0, -4), p);
+                for (int dz = 1; dz <= 4; dz++) world.removeBlock(site.north(dz), false);
+                world.setBlockAndUpdate(site, Blocks.STONE.defaultBlockState());
+                var cut = new TendrilCut(stage, (w, id) -> player);
+                cut.start(player, 3, site, site);
+                var paid = cut.tick(world, 3, List.of(new TendrilCut.Sweep(p.add(0, 0, -3), p)));
+                cut.stop();
+                h.assertTrue(paid.size() == 1 && world.isEmptyBlock(site), "Cut failed for debris unit");
+                var receipt = paid.getFirst();
+                h.assertTrue(state.owner.receive(world, receipt, center, 12.0), "Failed to receive debris unit");
+                h.assertTrue(state.owner.transitionPhase(receipt.id(), FlowPath.PHASE_DEBRIS_EJECT),
+                        "Failed to tag PHASE_DEBRIS_EJECT");
+                state.enter = FlowPath.ingress(state.owner.units().getFirst(), center, 12.0);
+                return;
+            }
+            state.owner.tick(world, center, 12.0);
+            state.ticks++;
+            if (state.ticks < state.enter + StageSupply.CIRCULATE) return;
+            var reopened = new StageSupply(stage);
+            reopened.load(world);
+            world.removeBlock(site, false);
+            world.setChunkForced(cx, cz, false);
+            state.done = true;
+            h.assertTrue(reopened.ringCapacity() == 0 && reopened.credited() == 1
+                    && reopened.units().isEmpty() && reopened.stored() == 1
+                    && reopened.storedDebris() == 1 && reopened.storedNatural() == 0,
+                    "Zero-cap DEBRIS_EJECT misrouted after reload: " + reopened.status());
+            LogUtils.getLogger().info("R2A_ZERO_CAP_DEBRIS_OK enter={} circulate={} storedDebris=1 storedNatural=0 delta=0",
+                    state.enter, StageSupply.CIRCULATE);
+            h.succeed();
+        });
+    }
+
+    @GameTest(batch = "r2aBackPressure", template = "joint", timeoutTicks = 300)
+    public static void fullLimitBackPressureDoesNotEvictSecondOrbitUnit(GameTestHelper h) {
+        var world = h.getLevel();
+        var stage = UUID.randomUUID();
+        var player = makeOp(world, "R2ABackPressure");
+        var site = h.absolutePos(new BlockPos(2, 12, 2));
+        int cx = site.getX() >> 4, cz = site.getZ() >> 4;
+        world.setChunkForced(cx, cz, true);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) world.getChunk(cx + dx, cz + dz);
+        }
+        var center = Vec3.atCenterOf(site).add(24, 6, 0);
+        var state = new Object() { boolean done; };
+
+        h.onEachTick(() -> {
+            if (state.done || !TendrilTrace.loaded(world, site)) return;
+            state.done = true;
+            try {
+                seedFlights(world, stage, site, center, RingCapacity.MAX_CAPACITY, 100L, FlowPacket.LIMIT, 1);
+                var owner = new StageSupply(stage);
+                owner.load(world);
+
+                long shredBefore = owner.units().stream()
+                        .filter(u -> FlowPath.visualPhase(u.visual()) == FlowPath.PHASE_OVERCAP_SHRED).count();
+                long orbitBefore = owner.units().stream()
+                        .filter(u -> FlowPath.visualPhase(u.visual()) == FlowPath.PHASE_ORBIT).count();
+                h.assertTrue(owner.units().size() == FlowPacket.LIMIT && shredBefore == 1
+                        && orbitBefore == FlowPacket.LIMIT - 1,
+                        "Unexpected seeded roster: size=" + owner.units().size() + " shred=" + shredBefore);
+
+                var p = Vec3.atCenterOf(site);
+                PlayerFixture.look(player, p.add(0, 0, -4), p);
+                for (int dz = 1; dz <= 4; dz++) world.removeBlock(site.north(dz), false);
+                world.setBlockAndUpdate(site, Blocks.STONE.defaultBlockState());
+                var cut = new TendrilCut(stage, (w, id) -> player);
+                cut.start(player, 3, site, site);
+                var paid = cut.tick(world, 3, List.of(new TendrilCut.Sweep(p.add(0, 0, -3), p)));
+                cut.stop();
+                h.assertTrue(paid.size() == 1 && world.isEmptyBlock(site), "Cut failed for back-pressure receipt");
+
+                boolean accepted = owner.receive(world, paid.getFirst(), center, 50.0);
+                h.assertTrue(!accepted, "receive() must reject when flights.size() >= FlowPacket.LIMIT");
+
+                long shredAfter = owner.units().stream()
+                        .filter(u -> FlowPath.visualPhase(u.visual()) == FlowPath.PHASE_OVERCAP_SHRED).count();
+                long orbitAfter = owner.units().stream()
+                        .filter(u -> FlowPath.visualPhase(u.visual()) == FlowPath.PHASE_ORBIT).count();
+                h.assertTrue(owner.units().size() == FlowPacket.LIMIT && shredAfter == 1
+                        && orbitAfter == FlowPacket.LIMIT - 1,
+                        "Back-pressure evicted a second ORBIT unit: shredAfter=" + shredAfter + " orbitAfter=" + orbitAfter);
+
+                new TendrilJournal(world, stage).ack(paid.getFirst().id());
+                LogUtils.getLogger().info("R2A_BACK_PRESSURE_OK limit={} shred=1 orbit={} accepted=false",
+                        FlowPacket.LIMIT, orbitAfter);
+            } finally {
+                world.removeBlock(site, false);
+                world.setChunkForced(cx, cz, false);
+            }
+            h.succeed();
+        });
+    }
+
+    @GameTest(batch = "r2aGuardsShrink", template = "joint", timeoutTicks = 400)
+    public static void capacityAndPhaseGuardsAndLinearBatchShrink(GameTestHelper h) {
+        var world = h.getLevel();
+        var stage = UUID.randomUUID();
+        var site = h.absolutePos(new BlockPos(2, 12, 2));
+        int cx = site.getX() >> 4, cz = site.getZ() >> 4;
+        world.setChunkForced(cx, cz, true);
+        var center = Vec3.atCenterOf(site).add(24, 6, 0);
+
+        var ids = seedFlights(world, stage, site, center, 20, 10L, 20, 0);
+        var firstId = ids.getFirst();
+        var owner = new StageSupply(stage);
+        owner.load(world);
+
+        // P2 #3 & #4: busy guards
+        owner.setBusy(true);
+        try {
+            assertRejected(h, () -> owner.setRingCapacity(10), "setRingCapacity while busy");
+            h.assertTrue(owner.ringCapacity() == 20, "setRingCapacity mutated state while busy");
+            h.assertTrue(!owner.transitionPhase(firstId, FlowPath.PHASE_DEBRIS_EJECT),
+                    "transitionPhase accepted while busy");
+            var u0 = owner.units().stream().filter(u -> u.id().equals(firstId)).findFirst().orElseThrow();
+            h.assertTrue(FlowPath.visualPhase(u0.visual()) == FlowPath.PHASE_ORBIT,
+                    "transitionPhase mutated phase while busy");
+        } finally {
+            owner.setBusy(false);
+        }
+
+        // P2 #3 & #4: world.noSave guards
+        boolean oldNoSave = world.noSave;
+        world.noSave = true;
+        try {
+            assertRejected(h, () -> owner.setRingCapacity(10), "setRingCapacity while noSave");
+            h.assertTrue(owner.ringCapacity() == 20, "setRingCapacity mutated state while noSave");
+            h.assertTrue(!owner.transitionPhase(firstId, FlowPath.PHASE_DEBRIS_EJECT),
+                    "transitionPhase accepted while noSave");
+            var u0 = owner.units().stream().filter(u -> u.id().equals(firstId)).findFirst().orElseThrow();
+            h.assertTrue(FlowPath.visualPhase(u0.visual()) == FlowPath.PHASE_ORBIT,
+                    "transitionPhase mutated phase while noSave");
+        } finally {
+            world.noSave = oldNoSave;
+        }
+
+        // P2 #2: linear batch shrink 20 -> 1 in a single tick
+        owner.setRingCapacity(1);
+        var state = new Object() { int ticks; boolean done; };
+        h.onEachTick(() -> {
+            if (state.done) return;
+            owner.tick(world, center, 50.0);
+            state.ticks++;
+            if (state.ticks == 1) {
+                long shred = owner.units().stream()
+                        .filter(u -> FlowPath.visualPhase(u.visual()) == FlowPath.PHASE_OVERCAP_SHRED).count();
+                h.assertTrue(owner.units().size() == 20 && owner.activeNonShredCount() == 1 && shred == 19,
+                        "Single-tick batch shrink did not evict all 19 excess units: active="
+                                + owner.activeNonShredCount() + " shred=" + shred);
+                return;
+            }
+            if (state.ticks < 1 + StageSupply.OVERCAP_SHRED_TICKS) return;
+            var reopened = new StageSupply(stage);
+            reopened.load(world);
+            world.setChunkForced(cx, cz, false);
+            state.done = true;
+            h.assertTrue(reopened.ringCapacity() == 1 && reopened.credited() == 20
+                    && reopened.units().size() == 1 && reopened.activeNonShredCount() == 1
+                    && reopened.stored() == 19 && reopened.storedNatural() == 19 && reopened.storedDebris() == 0,
+                    "Post-shrink reload conservation mismatch: " + reopened.status());
+            LogUtils.getLogger().info("R2A_GUARDS_SHRINK_OK busy=rejected noSave=rejected shrink=20->1 evicted=19 delta=0");
+            h.succeed();
+        });
+    }
+
+    @GameTest(batch = "r2aDeltaExact", template = "joint")
+    public static void deltaReplaceExactBoundary256Vs257(GameTestHelper h) {
+        var world = h.getLevel();
+        var viewer = PlayerFixture.make(world, "R2ADeltaExact");
+        viewer.setPos(CENTER);
+        var audience = List.of(viewer);
+        var sent = new ArrayList<FlowPacket>();
+        var replica = new FlowReplica();
+        int threshold = FlowBroadcast.DELTA_REPLACE_THRESHOLD;
+
+        try (var wire = new Wire(h)) {
+            var feed = new FlowBroadcast((p, pkt) -> sent.add(wire.roundTrip(pkt)));
+            var roster = new ArrayList<FlowPath.Unit>(600);
+            for (int i = 0; i < 600; i++) roster.add(unit(i, FlowPath.PHASE_ORBIT));
+            feed.publish(world, STAGE_ID, CENTER, R, NOW, roster, audience);
+            h.assertTrue(replica.accept(sent.removeFirst(), NOW), "Replica rejected initial 600 snapshot");
+
+            // Exact boundary: modified == 256 (and 2 * 256 = 512 < 600) MUST send 2-packet delta.
+            var atBoundary = new ArrayList<FlowPath.Unit>(roster);
+            for (int i = 0; i < threshold; i++) {
+                atBoundary.set(i, unit(i, FlowPath.PHASE_OVERCAP_SHRED));
+            }
+            feed.publish(world, STAGE_ID, CENTER, R, NOW + 1, atBoundary, audience);
+            h.assertTrue(sent.size() == 2,
+                    "Expected 2-packet DELTA at modified == " + threshold + ", got " + sent.size());
+            var drop = sent.get(0);
+            var upsert = sent.get(1);
+            h.assertTrue(drop.base() >= 0 && drop.removed().size() == threshold && drop.added().isEmpty()
+                    && upsert.base() == drop.revision() && upsert.added().size() == threshold && upsert.removed().isEmpty(),
+                    "Invalid 2-packet DELTA at exact threshold");
+            h.assertTrue(replica.accept(drop, NOW + 1) && replica.accept(upsert, NOW + 1),
+                    "Replica rejected 2-packet DELTA at exact threshold");
+            sent.clear();
+
+            // One over boundary: modified == 257 MUST fall back to a single full snapshot.
+            var overBoundary = new ArrayList<FlowPath.Unit>(atBoundary);
+            for (int i = threshold; i < threshold + threshold + 1; i++) {
+                overBoundary.set(i, unit(i, FlowPath.PHASE_OVERCAP_SHRED));
+            }
+            feed.publish(world, STAGE_ID, CENTER, R, NOW + 2, overBoundary, audience);
+            h.assertTrue(sent.size() == 1 && sent.getFirst().base() < 0 && sent.getFirst().added().size() == 600,
+                    "Expected full snapshot fallback at modified == " + (threshold + 1) + ", got " + sent.size());
+            h.assertTrue(replica.accept(sent.removeFirst(), NOW + 2),
+                    "Replica rejected full snapshot fallback at threshold + 1");
+            LogUtils.getLogger().info("R2A_DELTA_EXACT_OK threshold={} deltaPackets=2 overPackets=1", threshold);
+        }
+        h.succeed();
+    }
+
+    @GameTest(batch = "r2aRingCapNbt", template = "joint")
+    public static void ringCapNbtLoadValidationRejectsBounds(GameTestHelper h) {
+        var world = h.getLevel();
+        var stage = UUID.randomUUID();
+        var owner = new StageSupply(stage);
+        owner.load(world);
+        owner.setRingCapacity(4);
+
+        var file = new StageSupplyFile(world, stage);
+        var good = file.open();
+        h.assertTrue(good != null, "Missing persisted StageSupply save");
+
+        for (int badCap : new int[]{0, -1, FlowPacket.LIMIT + 1}) {
+            var bad = good.copy();
+            bad.putInt("RingCap", badCap);
+            file.commit(bad);
+            assertRejected(h, () -> {
+                var reopened = new StageSupply(stage);
+                reopened.load(world);
+            }, "RingCap=" + badCap);
+        }
+
+        // Restore valid save and confirm clean reload.
+        file.commit(good);
+        var restored = new StageSupply(stage);
+        restored.load(world);
+        h.assertTrue(restored.ringCapacity() == 4, "Valid RingCap did not reload after negative checks");
+        LogUtils.getLogger().info("R2A_RING_CAP_NBT_OK rejected=0,-1,{} restored=4", FlowPacket.LIMIT + 1);
+        h.succeed();
     }
 }
