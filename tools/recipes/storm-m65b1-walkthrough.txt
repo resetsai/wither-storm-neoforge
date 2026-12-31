@@ -11,11 +11,11 @@ wait 420
 /stormlocal start
 /stormm65b1 init
 /flex storm idle
-until 720
+until 810
 /stormm65b1 approach
-until 765
+until 860
 /flex storm window ready
-until 775
+until 875
 /stormm65b1 landTentacle
 wait 15
 /stormm65b1 checkTentacle
@@ -28,9 +28,9 @@ wait 15
 /stormm65b1 checkRefill
 shot m65b1-02-refill
 /stormm65b1 mountLadder
-wait 4
+wait 6
 jump on
-wait 16
+wait 18
 jump off
 wait 4
 /stormm65b1 checkLadder

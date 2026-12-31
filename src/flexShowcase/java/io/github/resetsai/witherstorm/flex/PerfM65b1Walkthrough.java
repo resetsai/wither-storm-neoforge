@@ -35,13 +35,16 @@ public final class PerfM65b1Walkthrough {
     private static final BlockPos ARM_ANCHOR = new BlockPos(-115, -601, 237);
     private static final BlockPos TORSO_SITE = new BlockPos(-114, -605, 236);
 
+    private static volatile BlockPos savedHoleCell;
     private static volatile BlockState savedFloorState;
     private static volatile BlockPos ladderCell;
     private static volatile Direction ladderFacing;
     private static volatile BlockPos hoverOrigin;
     private static volatile double preHoleY;
+    private static volatile double preHoleRelY;
     private static volatile double maxDropY;
     private static volatile double preClimbY;
+    private static volatile double preClimbRelY;
     private static volatile double maxClimbY;
     private static volatile boolean sawLadder;
     private static volatile boolean sawClimbable;
@@ -104,24 +107,51 @@ public final class PerfM65b1Walkthrough {
                 }
             }
         } else if ("HOLE".equals(watch)) {
-            double drop = preHoleY - player.getY();
+            double drop = measureHoleDrop(player);
             if (drop > maxDropY) maxDropY = drop;
         } else if ("LADDER".equals(watch)) {
             if (FlexBodies.ladder(player)) sawLadder = true;
             if (player.onClimbable()) sawClimbable = true;
-            double climb = player.getY() - preClimbY;
+            double climb = measureLadderClimb(player);
             if (climb > maxClimbY) maxClimbY = climb;
         }
     }
 
     @SubscribeEvent
     public static void onStop(ServerStoppedEvent event) {
+        savedHoleCell = null;
         savedFloorState = null;
         ladderCell = null;
         ladderFacing = null;
         hoverOrigin = null;
         activeWatch = null;
         trackedPlayer = null;
+    }
+
+    private static double measureHoleDrop(ServerPlayer player) {
+        BlockPos hole = savedHoleCell;
+        BlockPos origin = hoverOrigin;
+        if (hole != null && origin != null) {
+            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
+            if (s != null && s.includes(hole)) {
+                double relY = player.getY() - futureTop(s, origin, hole, 0).y;
+                return preHoleRelY - relY;
+            }
+        }
+        return preHoleY - player.getY();
+    }
+
+    private static double measureLadderClimb(ServerPlayer player) {
+        BlockPos lad = ladderCell;
+        BlockPos origin = hoverOrigin;
+        if (lad != null && origin != null) {
+            StormSupport s = StormSupport.at(player.serverLevel(), player.position());
+            if (s != null && s.includes(lad)) {
+                double relY = player.getY() - futureCenter(s, origin, lad, 0).y;
+                return relY - preClimbRelY;
+            }
+        }
+        return player.getY() - preClimbY;
     }
 
     private static StormWork requireWork(CommandSourceStack src) {
@@ -241,6 +271,7 @@ public final class PerfM65b1Walkthrough {
             throw new IllegalStateException("触手根目标窗口尚未就绪: sample=" + s);
         }
         BlockPos origin = stageOrigin(src);
+        hoverOrigin = origin;
         Vec3 top = futureTop(s, origin, ARM_ANCHOR, 0).add(0, 0.70, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
@@ -275,17 +306,31 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
         if (p == null || body == null) return 0;
-        savedFloorState = body.getBlockState(ARM_ANCHOR);
+        StormSupport s = StormSupport.at(src.getLevel(), p.position());
+        BlockPos origin = stageOrigin(src);
+        hoverOrigin = origin;
+        BlockPos target = ARM_ANCHOR;
+        if (s != null) {
+            BlockPos foot = StormFloor.recentFoot(p, s, null);
+            if (foot != null && s.includes(foot) && s.state(foot) > 0 && !body.getBlockState(foot).isAir()) {
+                target = foot;
+            }
+        }
+        savedHoleCell = target;
+        savedFloorState = body.getBlockState(target);
         if (savedFloorState.isAir()) {
             throw new IllegalStateException("脚下原格已为空，无法执行开孔测试");
         }
         preHoleY = p.getY();
+        preHoleRelY = (s != null && s.includes(target))
+                ? p.getY() - futureTop(s, origin, target, 0).y
+                : 0.0;
         maxDropY = 0.0;
         activeWatch = "HOLE";
-        body.setBlock(ARM_ANCHOR, Blocks.AIR.defaultBlockState(), 3);
-        StormSupport.invalidate(body, ARM_ANCHOR);
+        body.setBlock(target, Blocks.AIR.defaultBlockState(), 3);
+        StormSupport.invalidate(body, target);
         LogUtils.getLogger().info("M65B1_DIG_HOLE t={} cell={} orig={}",
-                src.getLevel().getGameTime(), ARM_ANCHOR.toShortString(), savedFloorState);
+                src.getLevel().getGameTime(), target.toShortString(), savedFloorState);
         return 1;
     }
 
@@ -293,6 +338,8 @@ public final class PerfM65b1Walkthrough {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
         activeWatch = null;
+        double drop = measureHoleDrop(p);
+        if (drop > maxDropY) maxDropY = drop;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         String mode = s == null ? "NONE" : s.mode().name();
         boolean dropped = maxDropY > 0.35;
@@ -306,20 +353,22 @@ public final class PerfM65b1Walkthrough {
     private static int refillHole(CommandSourceStack src) {
         ServerPlayer p = src.getPlayer();
         ServerLevel body = src.getServer().getLevel(StormGenerator.KEY);
+        BlockPos target = savedHoleCell != null ? savedHoleCell : ARM_ANCHOR;
         if (p == null || body == null || savedFloorState == null) return 0;
-        body.setBlock(ARM_ANCHOR, savedFloorState, 3);
-        StormSupport.invalidate(body, ARM_ANCHOR);
+        body.setBlock(target, savedFloorState, 3);
+        StormSupport.invalidate(body, target);
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
-        if (s != null && s.includes(ARM_ANCHOR)) {
+        if (s != null && s.includes(target)) {
             BlockPos origin = stageOrigin(src);
-            Vec3 top = futureTop(s, origin, ARM_ANCHOR, 0).add(0, 0.70, 0);
+            hoverOrigin = origin;
+            Vec3 top = futureTop(s, origin, target, 0).add(0, 0.70, 0);
             p.getAbilities().flying = false;
             p.onUpdateAbilities();
             p.setDeltaMovement(Vec3.ZERO);
             p.connection.teleport(top.x, top.y, top.z, 180f, 50f);
         }
         LogUtils.getLogger().info("M65B1_REFILL_SET t={} cell={} state={}",
-                src.getLevel().getGameTime(), ARM_ANCHOR.toShortString(), savedFloorState);
+                src.getLevel().getGameTime(), target.toShortString(), savedFloorState);
         return 1;
     }
 
@@ -335,7 +384,8 @@ public final class PerfM65b1Walkthrough {
                 p.getUUID(), mode, supported, clientMatch,
                 countItem(p, Items.COBBLESTONE), countItem(p, Items.LADDER));
         LogUtils.getLogger().info("M65B1_DEBUG phase=REFILL pos={} ground={} anchorTop={}",
-                p.position(), p.onGround(), s == null ? "-" : futureTop(s, stageOrigin(src), ARM_ANCHOR, 0));
+                p.position(), p.onGround(), s == null ? "-" : futureTop(s, stageOrigin(src),
+                        savedHoleCell != null ? savedHoleCell : ARM_ANCHOR, 0));
         return 1;
     }
 
@@ -353,7 +403,9 @@ public final class PerfM65b1Walkthrough {
         Direction facing = null;
         BlockPos fallback = null;
         Direction fallbackFacing = null;
-        for (int y = area.y0() + 1; y <= area.y1() - 2 && found == null; y++) {
+        BlockPos fallbackAny = null;
+        Direction fallbackAnyFacing = null;
+        for (int y = area.y0() + 1; y <= area.y1() - 3 && found == null; y++) {
             for (int z = area.z0() + 1; z <= area.z1() - 1 && found == null; z++) {
                 for (int x = area.x0() + 1; x <= area.x1() - 1 && found == null; x++) {
                     BlockPos pos = new BlockPos(x, y, z);
@@ -361,14 +413,20 @@ public final class PerfM65b1Walkthrough {
                     for (Direction d : horiz) {
                         BlockPos wall = pos.relative(d.getOpposite());
                         if (!body.getBlockState(wall).isAir() && body.getBlockState(wall).isSolidRender(body, wall)) {
-                            if (fallback == null) {
-                                fallback = pos;
-                                fallbackFacing = d;
+                            if (fallbackAny == null) {
+                                fallbackAny = pos;
+                                fallbackAnyFacing = d;
                             }
                             if (!body.getBlockState(pos.below()).isAir() && body.getBlockState(pos.above()).isAir()) {
-                                found = pos;
-                                facing = d;
-                                break;
+                                if (fallback == null) {
+                                    fallback = pos;
+                                    fallbackFacing = d;
+                                }
+                                if (body.getBlockState(pos.above(2)).isAir()) {
+                                    found = pos;
+                                    facing = d;
+                                    break;
+                                }
                             }
                         }
                     }
@@ -376,8 +434,8 @@ public final class PerfM65b1Walkthrough {
             }
         }
         if (found == null) {
-            found = fallback;
-            facing = fallbackFacing;
+            found = fallback != null ? fallback : fallbackAny;
+            facing = fallback != null ? fallbackFacing : fallbackAnyFacing;
         }
         if (found == null || facing == null) {
             throw new IllegalStateException("1:1 触手根窗口内未找到可挂梯子的真实墙面");
@@ -397,12 +455,14 @@ public final class PerfM65b1Walkthrough {
         StormSupport.invalidate(body, found);
         StormSupport refreshed = StormSupport.at(src.getLevel(), p.position());
         BlockPos origin = stageOrigin(src);
+        hoverOrigin = origin;
         Vec3 center = futureCenter(refreshed != null ? refreshed : s, origin, found, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
-        p.connection.teleport(center.x, center.y - 0.25, center.z, 180f, 0f);
-        preClimbY = center.y - 0.25;
+        p.connection.teleport(center.x, center.y - 0.45, center.z, 180f, 0f);
+        preClimbY = center.y - 0.45;
+        preClimbRelY = -0.45;
         maxClimbY = 0.0;
         sawLadder = false;
         sawClimbable = false;
@@ -418,7 +478,7 @@ public final class PerfM65b1Walkthrough {
         activeWatch = null;
         if (FlexBodies.ladder(p)) sawLadder = true;
         if (p.onClimbable()) sawClimbable = true;
-        double climb = p.getY() - preClimbY;
+        double climb = measureLadderClimb(p);
         if (climb > maxClimbY) maxClimbY = climb;
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         String mode = s == null ? "NONE" : s.mode().name();
@@ -438,6 +498,7 @@ public final class PerfM65b1Walkthrough {
             throw new IllegalStateException("躯干目标格不在当前跨臂根窗口内: sample=" + s);
         }
         BlockPos origin = stageOrigin(src);
+        hoverOrigin = origin;
         Vec3 top = futureTop(s, origin, TORSO_SITE, 0).add(0, 0.70, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
