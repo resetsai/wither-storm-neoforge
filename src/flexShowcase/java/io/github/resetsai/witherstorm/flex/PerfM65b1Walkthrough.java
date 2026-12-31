@@ -143,6 +143,9 @@ public final class PerfM65b1Walkthrough {
     }
 
     private static Vec3 projectCellTop(StormSupport s, BlockPos origin, int group, BlockPos cell) {
+        if (s.includes(cell) && s.state(cell) > 0) {
+            return s.corner(cell, 2).lerp(s.corner(cell, 7), 0.5);
+        }
         return projectCellPoint(s, origin, group, cell, 1.0);
     }
 
