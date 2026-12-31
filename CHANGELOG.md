@@ -7,7 +7,7 @@
 ### Governance & Industrialization
 - 建立全库唯一文档权威索引 [`docs/INDEX.md`](docs/INDEX.md)（五层 `Tier 0–4` SSOT 层级、5 级冲突裁决顺序、ADR `0001`–`0011` 总表）。
 - 新增 [`docs/decisions/0001-superseded.md`](docs/decisions/0001-superseded.md) 存根补齐 ADR 编号谱系。
-- 新增仓库文档卫生门禁 [`tools/check_repo_hygiene.py`](tools/check_repo_hygiene.py) 与架构适应度静态门禁 [`tools/check_arch_fitness.py`](tools/check_arch_fitness.py)（单遍词法扫描、自动收缩棘轮白名单与正负例单元测试），通过 [`tools/ci_config.json`](tools/ci_config.json) 自动接入云端 CI。
+- 新增仓库文档卫生门禁 [`tools/check_repo_hygiene.py`](tools/check_repo_hygiene.py)、架构适应度与反熵增静态门禁 [`tools/check_arch_fitness.py`](tools/check_arch_fitness.py)（单遍词法扫描、零债务风格与泛化命名禁令、600 行大文件自动收缩棘轮白名单与正负例单测），以及防重复造轮子原语地图 [`docs/REPO_MAP.md`](docs/REPO_MAP.md) 与生成器 [`tools/gen_repo_map.py`](tools/gen_repo_map.py)（`--check` 接入 [`tools/ci_config.json`](tools/ci_config.json) 自动防过期）。
 - 新增 [`docs/industrial-standards.md`](docs/industrial-standards.md)（协议版本契约、持久化 Golden Fixture 规范、三层验收发布矩阵、单人仓库 `main` 分支保护配置与无状态 AI 会话风险分级合并契约）、[`tools/check_pr_risk.py`](tools/check_pr_risk.py)（Tier A/B 机械判定与跨模型单轮审计包生成器）及 [`.github/CODEOWNERS`](.github/CODEOWNERS)。
 - 统一 `AGENTS.md`、`CONTRIBUTING.md`、`README.md`、`.github/copilot-instructions.md`、`docs/HANDOFF.md` 与 `docs/agent-engineering-guide.md`，清除死分支引用 `feat/flexible-volume` 与基线数字矛盾。
 

@@ -6,9 +6,9 @@
 
 当不同文档之间出现口径差异时，严格按以下顺序裁决（编号越小优先级越高）：
 
-1. **现行主线通过 CI 的代码、GameTest 与离线门禁脚本**（事实基线：`src/`、`tools/ci_run.py`、`tools/bind_storm.py`、`tools/check_*.py`）。
+1. **现行主线通过 CI 的代码、GameTest 与离线门禁脚本**（事实基线：`src/`、`tools/ci_run.py`、`tools/bind_storm.py`、`tools/check_*.py`、`tools/gen_repo_map.py`）。
 2. **`docs/decisions/` 中最新 `Accepted` ADR**（不可变架构决策；若新决策取代旧决策，必须以新编号 ADR 显式声明取代范围，不得静默篡改旧 ADR）。
-3. **活跃工程治理与 CI 契约**（[`AGENTS.md`](../AGENTS.md)、[`docs/agent-engineering-guide.md`](agent-engineering-guide.md)、[`CONTRIBUTING.md`](../CONTRIBUTING.md)、[`tools/ci_config.json`](../tools/ci_config.json)、[`.github/workflows/build.yml`](../.github/workflows/build.yml)）。
+3. **活跃工程治理与 CI 契约**（[`AGENTS.md`](../AGENTS.md)、[`docs/REPO_MAP.md`](REPO_MAP.md)、[`docs/agent-engineering-guide.md`](agent-engineering-guide.md)、[`CONTRIBUTING.md`](../CONTRIBUTING.md)、[`tools/ci_config.json`](../tools/ci_config.json)、[`.github/workflows/build.yml`](../.github/workflows/build.yml)）。
 4. **仓库内活跃领域规范（Tier 3）**（本索引第 4 节登记的架构、美术、渲染与玩法规范；仓库内定稿文档为最高优先级，**禁止**对外部网盘/草稿形成强制规范依赖）。
 5. **历史快照与一次性实验证据（Tier 4）**（`ba06b9e` 冻结快照与 `docs/flex-*.md` / `docs/*.txt` 日志，**仅作历史证据与回归对照，不作为当前任务起点或最新基线**）。
 
@@ -23,13 +23,15 @@
 | Tier 0 | [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) | GitHub Copilot / 平台侧仓库精简约定入口 | 活跃维护 |
 | Tier 0 | [`.github/pull_request_template.md`](../.github/pull_request_template.md) | 标准化 PR 验收模板（含 CI、渲染边界与审阅门禁） | 活跃维护 |
 | Tier 1 | [`docs/INDEX.md`](INDEX.md) | 本文件：全库文档权威层级、ADR 总表与分类索引 | 活跃维护 |
+| Tier 1 | [`docs/REPO_MAP.md`](REPO_MAP.md) | `src/flex` 核心可复用原语地图与完整类索引（自动生成，CI 强校验防过期） | 自动生成 |
 | Tier 1 | [`docs/agent-engineering-guide.md`](agent-engineering-guide.md) | 三原则开发规范、代码风格、实机/云端验证流水线与实战避坑表 | 活跃维护 |
 | Tier 1 | [`tools/ci_config.json`](../tools/ci_config.json) | 声明式云端 CI 配置（离线脚本、GameTest 开关、无头客户端剧本） | 活跃维护 |
 | Tier 1 | [`tools/ci_run.py`](../tools/ci_run.py) | 薄壳 CI 执行器与离线门禁编排（含 `check_repo_hygiene.py`） | 活跃维护 |
 | Tier 1 | [`tools/check_repo_hygiene.py`](../tools/check_repo_hygiene.py) | 仓库文档卫生、相对链接、死分支、幽灵工作流与 ADR 完整性机械门禁 | 活跃维护 |
-| Tier 1 | [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) | 架构适应度静态门禁（零例外红线 + 历史遗留棘轮白名单） | 活跃维护 |
+| Tier 1 | [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) | 架构适应度与反熵增静态门禁（零例外红线、风格纪律与自动收缩棘轮白名单） | 活跃维护 |
+| Tier 1 | [`tools/gen_repo_map.py`](../tools/gen_repo_map.py) | `docs/REPO_MAP.md` 静态扫描生成器与 CI 漂移检查门禁（`--write` / `--check`） | 活跃维护 |
 | Tier 1 | [`tools/check_pr_risk.py`](../tools/check_pr_risk.py) | 无状态 PR 风险分级（Tier A/B）与跨模型红队单轮审计包生成器 | 活跃维护 |
-| Tier 1 | [`docs/industrial-standards.md`](industrial-standards.md) | 架构门禁、协议/存档兼容契约、三层发布矩阵与 `main` 分支保护规范 | 活跃维护 |
+| Tier 1 | [`docs/industrial-standards.md`](industrial-standards.md) | 架构与反熵增门禁、协议/存档兼容契约、三层发布矩阵与 `main` 分支保护规范 | 活跃维护 |
 | Tier 1 | [`CHANGELOG.md`](../CHANGELOG.md) | 里程碑级语义化变更日志与版本台账 | 活跃维护 |
 | Tier 1 | [`.github/CODEOWNERS`](../.github/CODEOWNERS) | 核心资产、ADR、CI 与门禁脚本的代码所有权声明 | 活跃维护 |
 | Tier 1 | [`.github/workflows/build.yml`](../.github/workflows/build.yml) | GitHub Actions 薄壳工作流（`build` / `gametests` / `cloud-client`） | 稳定薄壳 |
@@ -94,5 +96,6 @@
 ## 6. 仓库协作与门禁红线速览
 
 1. **分支模型**：`main` 为唯一稳定主线；所有功能、修复与文档治理均从 `main` 切短命分支并以 PR 提交，**绝不直接推送 `main`**。
-2. **无状态风险分级合并契约**：任何 AI 会话接手均须运行 `python3 -B tools/check_pr_risk.py --base origin/main`，严格按 [`docs/industrial-standards.md`](industrial-standards.md) §5 的 Tier A / Tier B 门禁与授权规则执行，绝不依赖单一聊天会话记忆。
-3. **机械门禁**：提交前必跑 `python3 -B tools/check_repo_hygiene.py`、`python3 -B tools/check_arch_fitness.py` 与 `python3 -B tools/ci_run.py validate`，确保零断链、零死分支引用、零幽灵工作流引用与 ADR 编号完整。
+2. **防重复造轮子与风格一致**：新建类或辅助逻辑前先查 [`docs/REPO_MAP.md`](REPO_MAP.md)，改码严格匹配相邻文件风格，不做无故全文件重排。
+3. **无状态风险分级合并契约**：任何 AI 会话接手均须运行 `python3 -B tools/check_pr_risk.py --base origin/main`，严格按 [`docs/industrial-standards.md`](industrial-standards.md) §5 的 Tier A / Tier B 门禁与授权规则执行，绝不依赖单一聊天会话记忆。
+4. **机械门禁**：提交前必跑 `python3 -B tools/check_repo_hygiene.py`、`python3 -B tools/check_arch_fitness.py`、`python3 -B tools/gen_repo_map.py --check` 与 `python3 -B tools/ci_run.py validate`，确保零断链、零死分支引用、零幽灵工作流引用、原语地图同步与 ADR 编号完整。

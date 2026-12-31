@@ -1,18 +1,23 @@
 # 软件工业化工程标准与发布契约
 
-本文件定义 `resetsai/wither-storm-neoforge` 的**自动化架构门禁、协议与存档兼容契约、三层验收发布矩阵、GitHub 仓库保护规范，以及无状态 AI 会话接手与风险分级合并契约**，作为 [`docs/INDEX.md`](INDEX.md) Tier 1 活跃治理标准执行。
+本文件定义 `resetsai/wither-storm-neoforge` 的**自动化架构与反熵增门禁、核心原语地图、协议与存档兼容契约、三层验收发布矩阵、GitHub 仓库保护规范，以及无状态 AI 会话接手与风险分级合并契约**，作为 [`docs/INDEX.md`](INDEX.md) Tier 1 活跃治理标准执行。
 
-## 1. 架构适应度机械门禁（`tools/check_arch_fitness.py`）
+## 1. 架构适应度、反熵增门禁与原语地图（`check_arch_fitness.py` + `gen_repo_map.py`）
 
-所有涉及 `src/flex` 或 `src/flexTests` 的 PR 均须通过 `python3 -B tools/check_arch_fitness.py`（已接入 [`tools/ci_config.json`](../tools/ci_config.json) 自动运行，采用单遍词法扫描防止字符串与注释绕过）：
+所有涉及 `src/flex` 或 `src/flexTests` 的 PR 均须通过 `python3 -B tools/check_arch_fitness.py` 与 `python3 -B tools/gen_repo_map.py --check`（均已接入 [`tools/ci_config.json`](../tools/ci_config.json) 自动运行，纯 Python 标准库离线执行，避免引入高内存 Gradle 格式化插件破坏 `-Xmx1G` / `configuration-cache` 构建链）：
 
 - **零例外硬禁令**：
   1. `src/flex` 严禁调用 `setupNoFog(` 或使用 `DEBUG_LINES` / `LINE_STRIP`。
   2. 服务端安全子包 `src/flex/.../motion/` 与 `volume/` 严禁导入（含 `import static`）或全限定引用 `net.minecraft.client.*` / `com.mojang.blaze3d.*`。
   3. 服务端冷区热路径（`StormNativeMenu`、`StormNativeAction`、`StormWorkset`）严禁直接调用会触发同步强载的 `level` / `serverLevel` / `world` / 强转后的 `.getBlockState(` 或 `.getBlockEntity(`，一律走 `getChunkSource().getChunkNow(...)`。
+  4. `src/flex` 严禁泛化废话命名后缀（`Manager` / `Helper` / `Util` / `Utils` / `Service` / `Impl`），迫使新增逻辑先检索 [`docs/REPO_MAP.md`](REPO_MAP.md) 并按领域名词建模。
+  5. `src/flex` 严禁非 `static` 通配符导入（`import foo.*;`，保留合法的 `import static ...*;`）、单文件重复 `import`、CRLF（`\r\n`）换行与行首制表符（`\t`）缩进。
 - **历史遗留棘轮（Ratchet）治理与自动收缩**：
-  - 既有历史例外（`EscapeRoute.java` 的 `WeakHashMap<ServerPlayer>`、`FlexRenderer.java` 的 `RenderType.lines`、`FlowRenderer.java` 的硬编码天空满光 `LightTexture.pack(4, 15)`、`ViewProbe.java` 客户端导入、`LatticeCostTests` / `NativePatternTests` 反射）被冻结在只减不增的白名单中。
-  - 禁止向白名单新增条目；每清理一处遗留代码，须在同一 PR 中从白名单删除对应文件。若白名单条目已不再触发违规或文件已删除，门禁会自动报错强制收缩白名单，防止回归静默重新进入。
+  - 既有历史例外（`EscapeRoute.java` 的 `WeakHashMap<ServerPlayer>`、`FlexRenderer.java` 的 `RenderType.lines`、`FlowRenderer.java` 的硬编码天空满光 `LightTexture.pack(4, 15)`、5 个超 600 行历史大文件 `StormStage`/`StormFloor`/`StormNativeAction`/`StormSupport`/`StormExactRenderer`、`ViewProbe.java` 客户端导入、`LatticeCostTests` / `NativePatternTests` 反射）被冻结在只减不增的白名单中。
+  - 禁止向白名单新增条目；每清理一处遗留代码（或将大文件拆分降至 `<= 600` 行），须在同一 PR 中从白名单删除对应文件。若白名单条目已不再触发违规或文件已删除，门禁会自动报错强制收缩白名单，防止回归静默重新进入。
+- **防重复造轮子地图（[`docs/REPO_MAP.md`](REPO_MAP.md)）**：
+  - 由 [`tools/gen_repo_map.py`](../tools/gen_repo_map.py) 自动维护 45 个核心可复用底层原语卡片与 `src/flex` 全量类清单；任意新增、重命名或删除 `src/flex` 源码文件后须执行 `python3 -B tools/gen_repo_map.py --write`，否则 CI `--check` 失败。
+  - 改码时严格遵循相邻文件既有风格，**禁止无故全文件重排格式**，保持 diff 最小可审计。
 
 ## 2. 网络协议与持久化 Schema 兼容契约
 
@@ -29,7 +34,7 @@
 
 | 验收层级 | 触发时机 | 执行环境 | 必过门禁与产出 |
 |---|---|---|---|
-| **L1 · PR 级门禁**（分钟级） | 每次 `pull_request` / `push(main)` | GitHub Actions `ubuntu-latest` | `ci_run.py validate`、`check_repo_hygiene.py`、`check_arch_fitness.py`、`bind_storm.py`、全量 `tools/test_*.py`、常规与 `-Pflex` 构建、`LEAK_COUNT=0`、基础 + 柔性全量 GameTest |
+| **L1 · PR 级门禁**（分钟级） | 每次 `pull_request` / `push(main)` | GitHub Actions `ubuntu-latest` | `ci_run.py validate`、`check_repo_hygiene.py`、`check_arch_fitness.py`、`gen_repo_map.py --check`、`bind_storm.py`、全量 `tools/test_*.py`、常规与 `-Pflex` 构建、`LEAK_COUNT=0`、基础 + 柔性全量 GameTest |
 | **L2 · 里程碑级走查**（按需） | 重大交互/视觉里程碑合入前 | GitHub Actions `Xvfb + Mesa llvmpipe` | 通过 `tools/ci_config.json` `cloud_client` 执行无头导演剧本与后置校验脚本，归档日志与实拍截图（**仅验功能与契约，不代表 GPU 帧率**） |
 | **L3 · 硬件发版签收** | 正式里程碑 Tag / GitHub Release 前 | 本机 RTX 4070 Laptop 8GB（`-PnoMouseGrab=true`） | 原版 + Sodium + Iris/MakeUp 9.6b 固定机位帧率与阴影实测；按 Tag 打 GitHub Release，附带 JAR、SHA-256、Sable 依赖链接与 [`CHANGELOG.md`](../CHANGELOG.md) 摘要 |
 
@@ -50,7 +55,7 @@
 
 本仓库不依赖任何单一 AI 会话的历史记忆。任何新 AI 会话（无论何种模型或平台）接手仓库时，必须严格遵守以下**零口头传承（Zero-Tribal-Knowledge）**与**零人工审码（Zero-Human-Code-Review）**流程：
 
-1. **冷启动自举（Zero-Tribal-Knowledge）**：任何新会话首轮仅凭仓库内 [`AGENTS.md`](../AGENTS.md) → [`docs/INDEX.md`](INDEX.md) → 本文件、当前 Open PRs 与 Open Issues 即可恢复全部工程上下文；禁止假设历史聊天存在未落盘约定。
+1. **冷启动自举（Zero-Tribal-Knowledge）**：任何新会话首轮仅凭仓库内 [`AGENTS.md`](../AGENTS.md) → [`docs/INDEX.md`](INDEX.md) → [`docs/REPO_MAP.md`](REPO_MAP.md) → 本文件、当前 Open PRs 与 Open Issues 即可恢复全部工程上下文与可复用原语清单；禁止假设历史聊天存在未落盘约定。
 2. **机械风险分级（`tools/check_pr_risk.py`）**：合入任何 PR 前，必须运行 `python3 -B tools/check_pr_risk.py --base origin/main` 机械判定风险等级，禁止凭主观感觉分类：
    - **Tier A（低风险：文档、卫生/架构门禁、单元测试、CI 配置、非红区小修复）**：
      - 必过条件：**L1 云端 CI 全绿**（`build` + `Dedicated GameTests` + `LEAK_COUNT=0`） + **L2 隔离视角独立对抗审查零 P0/P1**。

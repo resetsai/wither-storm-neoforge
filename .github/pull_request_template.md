@@ -13,7 +13,8 @@
 ### 标准化门禁与风险分级核对
 
 - [ ] `git diff --check` 无输出，`python3 -B tools/ci_run.py validate` 通过
-- [ ] `python3 -B tools/check_repo_hygiene.py` 与 `python3 -B tools/check_arch_fitness.py` 通过（零断链、零死分支/幽灵工作流引用、ADR 索引完整、零新增架构红线违规）
+- [ ] `python3 -B tools/check_repo_hygiene.py`、`python3 -B tools/check_arch_fitness.py` 与 `python3 -B tools/gen_repo_map.py --check` 通过（零断链、零死分支/幽灵工作流引用、ADR 索引完整、原语地图同步、零新增架构与反熵增违规）
+- [ ] 已检索 `docs/REPO_MAP.md` 复用既有原语（无重复造轮子、无泛化 `Manager/Helper/Util(s)/Service/Impl` 命名、无无故全文件重排）
 - [ ] 已运行 `python3 -B tools/check_pr_risk.py --base origin/main` 判定风险等级（`Tier A` / `Tier B`）：
   - `Tier A`：已完成 L1 云端 CI 全绿 + L2 独立对抗审查零 P0/P1
   - `Tier B`（命中红区）：已生成 `--audit-packet` 完成 1 轮跨模型异构红队终审并清零全部真缺陷

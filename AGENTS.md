@@ -8,12 +8,14 @@ Minecraft Java 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 的创造模式纯方块
 ## 首轮只读，按任务展开
 
 1. 在 `resetsai/wither-storm-neoforge` 执行 `git status --short --branch`、`git rev-parse --short HEAD`、`git log -5 --oneline`、`git remote -v`。确认工作树、短命主题分支与远端，保护他人已有改动。
-2. 先读 [**文档权威索引**](docs/INDEX.md)、[**工程指南**](docs/agent-engineering-guide.md) 与 [**路线图**](ROADMAP.md)，并查看对应开放 GitHub Issue（如 `#7`）确认最新交接状态。旧说明或历史日志里的分支、PR、JAR 版本不能证明当前进度。
-3. 从 `main` 切出短命主题分支开展改动；每轮保留可复现的失败条件与强负例，只做可独立回退的改动。
+2. 先读 [**文档权威索引**](docs/INDEX.md)、[**核心原语地图**](docs/REPO_MAP.md)、[**工程指南**](docs/agent-engineering-guide.md) 与 [**路线图**](ROADMAP.md)，并查看对应开放 GitHub Issue（如 `#7`）确认最新交接状态。旧说明或历史日志里的分支、PR、JAR 版本不能证明当前进度。
+3. **防重复造轮子与风格一致**：新建类或抽取底层辅助前，**必须先检索 [`docs/REPO_MAP.md`](docs/REPO_MAP.md)** 复用既有原语（坐标投影、非强载区块访问、租约/身份、M6.5a 渲染、守恒账本与运动学）；新增/改名/删除 `src/flex` 类后须运行 `python3 -B tools/gen_repo_map.py --write` 同步索引。改码严格对齐相邻文件风格（LF、4 空格、无泛化 `Manager/Helper/Util(s)/Service/Impl` 后缀、无非 `static` 通配符导入），**禁止无故全文件重排格式**。
+4. 从 `main` 切出短命主题分支开展改动；每轮保留可复现的失败条件与强负例，只做可独立回退的改动。
 
 | 任务 | 首读 | 需要证据时再读 |
 |---|---|---|
 | 权威层级、ADR 总表与文档分类 | [文档权威索引](docs/INDEX.md)、[工程指南](docs/agent-engineering-guide.md) | [历史决策快照](docs/DECISIONS.md)、[原始 ADR](docs/decisions/) |
+| 底层原语复用、类分布与防重造轮子 | [核心原语地图](docs/REPO_MAP.md)、[架构与反熵增门禁](tools/check_arch_fitness.py) | [REPO_MAP 生成器](tools/gen_repo_map.py)、[工业化标准](docs/industrial-standards.md) |
 | 能力、范围、当前里程碑与交接 | [路线图](ROADMAP.md)、[试玩](README.md) | [创造模式](docs/creative-body.md)、[历史交接快照](docs/HANDOFF.md) |
 | 数据归属、调用链、常量与交叉检查 | [基线架构](docs/architecture.md#基线实现与不变量) | [长期设计](docs/architecture.md#长期设计与验收)、[实验](docs/architecture-probes.md) |
 | 触手、切片、原格操作与访客 AI | [工程指南 §4](docs/agent-engineering-guide.md#4-当前基线速览main-合入-hygiene--m65a--m65b-part2)、[最后失败场次](docs/flex-storm-lease-handoff.md) | [邻片](docs/flex-storm-nearby.md)、[容器](docs/flex-native-cell.md)、[居民与访客](docs/flex-mobile-authority.md) |
@@ -46,6 +48,7 @@ git diff --cached --check
 python3 -B tools/ci_run.py validate
 python3 -B tools/check_repo_hygiene.py
 python3 -B tools/check_arch_fitness.py
+python3 -B tools/gen_repo_map.py --check
 python3 -B tools/bind_storm.py
 python3 -B tools/check_flex_grid.py
 python3 -B tools/check_flexible_room.py
@@ -63,6 +66,6 @@ python3 -B tools/verify_flex.py --gametest "$log"
 git status --short
 ```
 
-- 全部退出 0，差异检查无输出，`ci_run.py validate` 输出 `CI_CONFIG_OK`，`check_repo_hygiene.py` 输出 `REPO_HYGIENE_OK`，`check_arch_fitness.py` 输出 `ARCH_FITNESS_OK`，绑定打印 `SVOL_BIND_OK` 且末尾为 `13 3`，单测 `OK`，构建 `BUILD SUCCESSFUL`，两个 GameTest 各自出现 `All N required tests passed`。核对用例未被筛掉，记录各自 N。专项、历史日志与全量分开。
+- 全部退出 0，差异检查无输出，`ci_run.py validate` 输出 `CI_CONFIG_OK`，`check_repo_hygiene.py` 输出 `REPO_HYGIENE_OK`，`check_arch_fitness.py` 输出 `ARCH_FITNESS_OK`，`gen_repo_map.py --check` 输出 `REPO_MAP_OK`，绑定打印 `SVOL_BIND_OK` 且末尾为 `13 3`，单测 `OK`，构建 `BUILD SUCCESSFUL`，两个 GameTest 各自出现 `All N required tests passed`。核对用例未被筛掉，记录各自 N。专项、历史日志与全量分开。
 - 再核对 [CI 执行器](tools/ci_run.py)、[声明式配置](tools/ci_config.json)与 [CI 工作流](.github/workflows/build.yml)的完整脚本参数，按改动跑对应场景及反例。检查已有记录只能证明旧记录可解析。涉及画面需留同机位实机对照，涉及状态需验拒绝、重开和守恒。
 - 交接写明任务号、提交、场次、未通过项、回退和下一步。可玩范围变更更新 README，达到整项验收才勾路线图。改变产品约束另写编号 ADR 并在 [文档权威索引](docs/INDEX.md) 登记。`[待新会话核实]` 不作通过依据。
