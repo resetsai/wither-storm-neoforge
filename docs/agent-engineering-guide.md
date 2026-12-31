@@ -96,7 +96,7 @@
 
 ### 3.3 Git 纪律与环境隔离
 - 并行会话各自使用独立 `git worktree`，**严禁触碰其他活跃会话的工作目录**。
-- 提交前检查 `git status -s` 只包含本次预期文件；**严禁未经用户明确逐次批准自动合并 PR**（所有 PR 全绿后必须保持 Open 待人工审阅）、强制推送或直接推送 `main`。
+- 提交前检查 `git status -s` 只包含本次预期文件；**严禁强制推送或直接推送 `main`**，PR 合并前须运行 `python3 -B tools/check_pr_risk.py --base origin/main`，严格按 [`docs/industrial-standards.md#5-无状态-ai-会话接手与风险分级合并契约session-agnostic-zhcr`](industrial-standards.md#5-无状态-ai-会话接手与风险分级合并契约session-agnostic-zhcr) 的 ZHCR Tier A/B 契约执行（Tier A 满足 L1 CI 全绿 + L2 独立对抗审查零 P0/P1 后可按授权自动 `Squash and merge`；Tier B 须完成跨模型红队终审与人工确认）。
 - 本机无全局 Git 身份时，沿用前序提交作者信息提交（`git -c user.name=... -c user.email=... commit`）。
 - 禁止修改 `models/`（除非专门进行建筑交付更新并重跑完整接面审计）。
 
