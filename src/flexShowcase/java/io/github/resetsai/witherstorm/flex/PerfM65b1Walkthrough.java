@@ -241,7 +241,7 @@ public final class PerfM65b1Walkthrough {
             throw new IllegalStateException("触手根目标窗口尚未就绪: sample=" + s);
         }
         BlockPos origin = stageOrigin(src);
-        Vec3 top = futureTop(s, origin, ARM_ANCHOR, 5).add(0, 2.5, 0);
+        Vec3 top = futureTop(s, origin, ARM_ANCHOR, 0).add(0, 0.70, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -312,7 +312,7 @@ public final class PerfM65b1Walkthrough {
         StormSupport s = StormSupport.at(src.getLevel(), p.position());
         if (s != null && s.includes(ARM_ANCHOR)) {
             BlockPos origin = stageOrigin(src);
-            Vec3 top = futureTop(s, origin, ARM_ANCHOR, 5).add(0, 2.5, 0);
+            Vec3 top = futureTop(s, origin, ARM_ANCHOR, 0).add(0, 0.70, 0);
             p.getAbilities().flying = false;
             p.onUpdateAbilities();
             p.setDeltaMovement(Vec3.ZERO);
@@ -397,7 +397,7 @@ public final class PerfM65b1Walkthrough {
         StormSupport.invalidate(body, found);
         StormSupport refreshed = StormSupport.at(src.getLevel(), p.position());
         BlockPos origin = stageOrigin(src);
-        Vec3 center = futureCenter(refreshed != null ? refreshed : s, origin, found, 5);
+        Vec3 center = futureCenter(refreshed != null ? refreshed : s, origin, found, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -438,7 +438,7 @@ public final class PerfM65b1Walkthrough {
             throw new IllegalStateException("躯干目标格不在当前跨臂根窗口内: sample=" + s);
         }
         BlockPos origin = stageOrigin(src);
-        Vec3 top = futureTop(s, origin, TORSO_SITE, 5).add(0, 2.5, 0);
+        Vec3 top = futureTop(s, origin, TORSO_SITE, 0).add(0, 0.70, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
