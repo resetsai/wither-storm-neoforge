@@ -155,16 +155,16 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
         boolean eye=state>=14 && state<=16;
         if (eye) {
             double pane=state==15?1:.52, a=.78+.22*ambient, k=.97+.16*pane;
-            r=a*(r*k+.04*pane); g=a*(g*k+.087*pane); b=a*(b*k+.078*pane);
+            r=a*(r*k+.085*pane); g=a*(g*k+.020*pane); b=a*(b*k+.095*pane);
         } else if (state==17) {
-            double a=(.71+.22*key+(axis==2 && sign>0?.07:0))*(.49+.51*ambient);
-            r=r*a+.024; g=g*a+.012; b=b*a+.042;
+            double a=(.76+.19*key+(axis==2 && sign>0?.05:0))*(.58+.42*ambient);
+            r=r*a+.022; g=g*a+.018; b=b*a+.028;
         } else {
             double k=paint.emission()>.4?1.17:paint.emission()*.7;
             double a=paint.emission()>.4?0:ambient;
-            r*=k+a*(.37+.51*sky+.68*key);
-            g*=k+a*(.40+.46*sky+.62*key);
-            b*=k+a*(.55+.58*sky+.65*key);
+            r*=k+a*(.28+.20*sky+.58*key);
+            g*=k+a*(.25+.17*sky+.52*key);
+            b*=k+a*(.36+.26*sky+.64*key);
         }
         return (channel(r*1.08)<<16)|(channel(g*1.08)<<8)|channel(b*1.08);
     }
@@ -294,9 +294,9 @@ final class StormBodyCompat implements SurfacePages.Writer, AutoCloseable {
                     int rgb=data[i+3];
                     if (hot<0 && page.glass!=null && page.glass.get(i>>4)) rgb=StormLightView.unlit(rgb);
                     else if (hot>0 && (zw>>>24)!=0) {
-                        rgb=(Math.min(255,(rgb>>>16)+hot*17/100)<<16)
-                                |(Math.min(255,(rgb>>>8&255)+hot*48/100)<<8)
-                                |Math.min(255,(rgb&255)+hot*28/100);
+                        rgb=(Math.min(255,(rgb>>>16)+hot*48/100)<<16)
+                                |(Math.min(255,(rgb>>>8&255)+hot*12/100)<<8)
+                                |Math.min(255,(rgb&255)+hot*46/100);
                     }
                     b.addVertex(point.x,point.y,point.z).setColor(0xff000000|rgb);
                 }
