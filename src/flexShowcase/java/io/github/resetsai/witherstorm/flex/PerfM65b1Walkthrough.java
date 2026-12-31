@@ -358,7 +358,7 @@ public final class PerfM65b1Walkthrough {
         }
         BlockPos origin = stageOrigin(src);
         hoverOrigin = origin;
-        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.70, 0);
+        Vec3 top = projectCellTop(s, origin, 4, ARM_ANCHOR).add(0, 0.05, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
@@ -459,14 +459,14 @@ public final class PerfM65b1Walkthrough {
         StormSupport.invalidate(body, target);
         Vec3 top;
         if (before != null) {
-            top = projectCellPoint(before, origin, savedHoleGroup, target, 1.0).add(0, 0.70, 0);
+            top = projectCellPoint(before, origin, savedHoleGroup, target, 1.0).add(0, 0.05, 0);
         } else {
             var frame = requireWork(src).frame();
             double x = target.getX() + 0.5;
             double y = target.getY() + 1.0;
             double z = target.getZ() + 0.5;
             var v = frame.project(frame.rig().bind(savedHoleGroup, x, y, z), new Vector3d(x, y, z));
-            top = new Vec3(v.x + origin.getX(), v.y + origin.getY() + 0.70, v.z + origin.getZ());
+            top = new Vec3(v.x + origin.getX(), v.y + origin.getY() + 0.05, v.z + origin.getZ());
         }
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
@@ -570,19 +570,13 @@ public final class PerfM65b1Walkthrough {
         BlockPos origin = stageOrigin(src);
         hoverOrigin = origin;
         StormSupport active = refreshed != null ? refreshed : s;
-        var rig = active.frame().rig();
-        var futureFrame = rig.frame(StormScore.sample(src.getLevel().getGameTime() + 6L, StormScore.idle()));
-        double lx = found.getX() + 0.5;
-        double ly = found.getY() + 0.5;
-        double lz = found.getZ() + 0.5;
-        var fv = futureFrame.project(rig.bind(ladderWallGroup, lx, ly, lz), new Vector3d(lx, ly, lz));
-        Vec3 center = new Vec3(fv.x + origin.getX(), fv.y + origin.getY(), fv.z + origin.getZ());
+        Vec3 center = projectCellPoint(active, origin, ladderWallGroup, found, 0.25);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
-        p.connection.teleport(center.x, center.y + 1.5, center.z, 180f, 0f);
-        preClimbY = center.y + 1.5;
-        preClimbRelY = 1.5;
+        p.connection.teleport(center.x, center.y, center.z, 180f, 0f);
+        preClimbY = center.y;
+        preClimbRelY = -0.25;
         maxClimbY = 0.0;
         sawLadder = false;
         sawClimbable = false;
@@ -623,7 +617,7 @@ public final class PerfM65b1Walkthrough {
         }
         BlockPos origin = stageOrigin(src);
         hoverOrigin = origin;
-        Vec3 top = projectCellTop(s, origin, 0, TORSO_SITE).add(0, 0.70, 0);
+        Vec3 top = projectCellTop(s, origin, 0, TORSO_SITE).add(0, 0.05, 0);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
