@@ -41,7 +41,7 @@
 **ADR 编号与不可变规则**：
 - 已采纳 ADR 文件保持历史不可变；如需调整产品或架构约束，新增下一顺序编号文件并写明被取代条款，同时在本表登记。
 - 当前 `main` 最大编号为 `0011`；下一可用主线编号为 **`0012`**（历史上曾出现于已回滚/废弃 PR 的临时编号不占主线号段）。
-- [`docs/DECISIONS.md`](DECISIONS.md) 保留为 `ba06b9e` 历史决策与踩坑反例汇编快照，不再作为新增 ADR 的唯一目录；新旧 ADR 统一以本表为准。
+- [`docs/DECISIONS.md`](archive/snapshots/DECISIONS.md) 保留为 `ba06b9e` 历史决策与踩坑反例汇编快照，不再作为新增 ADR 的唯一目录；新旧 ADR 统一以本表为准。
 
 | 编号 | 文件 | 主题 | 状态 |
 |---|---|---|---|
@@ -63,13 +63,13 @@
 | 文件 | 覆盖范围 | 说明 |
 |---|---|---|
 | [`docs/architecture.md`](architecture.md) | 整体架构与长期设计 | §1 为 `ba06b9e` 基线不变量，§2 为长期连续体积设计 |
-| [`docs/creative-body.md`](creative-body.md) | 创造模式自主本体定位 | 产品范围与优先级 |
-| [`docs/storm-abilities.md`](storm-abilities.md) | 完全体六类能力与四类实际攻击 | 口射方弹、牵引光、咬合、触手行为约定 |
-| [`docs/storm-management.md`](storm-management.md) | 受托管理玩家与攻击名单命令 | 授权边界与配置权/执行权分离 |
-| [`docs/storm-targeting.md`](storm-targeting.md) | 主动索敌与排他规则 | 与 ADR 0011 联动 |
-| [`docs/feature-plan.md`](feature-plan.md) | 原作特性到纯方块系统的落地方案 | 玩法映射参考 |
-| [`docs/story-storm.md`](story-storm.md) | 凋零风暴原作设定参考 | 纯设定参考，不直接覆盖 ADR |
-| [`docs/flex.md`](flex.md) | `-Pflex` 柔性构建与复现手册 | 开发构建与验证入口 |
+| [`docs/creative-body.md`](guides/creative-body.md) | 创造模式自主本体定位 | 产品范围与优先级 |
+| [`docs/storm-abilities.md`](guides/storm-abilities.md) | 完全体六类能力与四类实际攻击 | 口射方弹、牵引光、咬合、触手行为约定 |
+| [`docs/storm-management.md`](guides/storm-management.md) | 受托管理玩家与攻击名单命令 | 授权边界与配置权/执行权分离 |
+| [`docs/storm-targeting.md`](guides/storm-targeting.md) | 主动索敌与排他规则 | 与 ADR 0011 联动 |
+| [`docs/feature-plan.md`](guides/feature-plan.md) | 原作特性到纯方块系统的落地方案 | 玩法映射参考 |
+| [`docs/story-storm.md`](guides/story-storm.md) | 凋零风暴原作设定参考 | 纯设定参考，不直接覆盖 ADR |
+| [`docs/flex.md`](guides/flex.md) | `-Pflex` 柔性构建与复现手册 | 开发构建与验证入口 |
 
 ### 4.2 常驻渲染基线（M6.5a 全身原格）与美术/模型参考
 所有后续视觉与渲染开发均以 **M6.5a 全身原格渲染・逐格表面（`-Dwitherstorm.detail=EXACT`）** 为常驻几何与视觉基线（`OVERVIEW` / `STANDARD` / `FINE` 仅作过渡降级）；软件光栅（`Xvfb + Mesa llvmpipe`）仅作功能与日志契约验证，绝不冒充 RTX 4070 硬件帧率验收。
@@ -77,21 +77,21 @@
 | 文件 | 覆盖范围 |
 |---|---|
 | [`models/storm-v1/README.md`](../models/storm-v1/README.md) | 3,000 格不可变权威原稿资产与预览说明（由 `tools/bind_storm.py` 强校验） |
-| [`docs/flex-storm-exact.md`](flex-storm-exact.md) | M6.5a 全身原格页构建器与 44,712,048 暴露单位面不变量 |
-| [`docs/flex-exact-renderer.md`](flex-exact-renderer.md) | 逐格渲染管线、深度/子像素防闪烁与 RTX 4070 实机基准 |
-| [`docs/flex-exact-atlas.md`](flex-exact-atlas.md) | 1:1 近场逐格原版图集融合（`d <= 13` 纯图集，`13–30` 平滑过渡，`>= 30` 材质色） |
-| [`docs/flex-storm-light.md`](flex-storm-light.md) | 三眼牵引光束锥体分层、标准着色回退与地物遮挡 |
-| [`docs/flex-storm-shadow.md`](flex-storm-shadow.md) | `StormShadow` 运动体素阴影、Iris 深度状态与远场切片修正 |
-| [`docs/art-reference-1201.md`](art-reference-1201.md) | 视觉构图参考与自研实机验收四项标准（零第三方代码/资产） |
-| [`docs/flex-flow-study.md`](flex-flow-study.md) | 方块环视觉原型对照（仅作构图研究，非实材实现） |
+| [`docs/flex-storm-exact.md`](rendering/flex-storm-exact.md) | M6.5a 全身原格页构建器与 44,712,048 暴露单位面不变量 |
+| [`docs/flex-exact-renderer.md`](rendering/flex-exact-renderer.md) | 逐格渲染管线、深度/子像素防闪烁与 RTX 4070 实机基准 |
+| [`docs/flex-exact-atlas.md`](rendering/flex-exact-atlas.md) | 1:1 近场逐格原版图集融合（`d <= 13` 纯图集，`13–30` 平滑过渡，`>= 30` 材质色） |
+| [`docs/flex-storm-light.md`](rendering/flex-storm-light.md) | 三眼牵引光束锥体分层、标准着色回退与地物遮挡 |
+| [`docs/flex-storm-shadow.md`](rendering/flex-storm-shadow.md) | `StormShadow` 运动体素阴影、Iris 深度状态与远场切片修正 |
+| [`docs/art-reference-1201.md`](rendering/art-reference-1201.md) | 视觉构图参考与自研实机验收四项标准（零第三方代码/资产） |
+| [`docs/flex-flow-study.md`](rendering/flex-flow-study.md) | 方块环视觉原型对照（仅作构图研究，非实材实现） |
 
 ## 5. 历史快照、早期对照与实验证据（Tier 4）
 
-为保持与 [`tools/ci_run.py`](../tools/ci_run.py)、`tools/check_*.py`、`tools/test_*.py` 以及既有文档相对链接的 **100% 路径兼容**，以下历史档案与实验记录继续保留在 `docs/` 原路径，但明确归类为 **Tier 4 历史证据**（不可作为当前主线行为规范覆盖 Tier 0–3）：
+历史快照、早期原型与阶段性实验证据已统一归档至 [`docs/archive/`](archive/README.md)（受 [`tools/check_repo_hygiene.py`](../tools/check_repo_hygiene.py) 根目录白名单机械守护，禁止向 `docs/` 根目录回潮平铺文件），全部归类为 **Tier 4 历史证据**（不可作为当前主线行为规范覆盖 Tier 0–3）：
 
-- **冻结交接与决策快照**：[`docs/DECISIONS.md`](DECISIONS.md)（`ba06b9e` 基线决策与反例库）、[`docs/HANDOFF.md`](HANDOFF.md)（`ba06b9e` 时期交接快照；当前活跃交接请看 [`ROADMAP.md`](../ROADMAP.md)、[`docs/agent-engineering-guide.md`](agent-engineering-guide.md) 与开放 GitHub Issues）。
-- **早期原型对照（0.2.0 / 0.3.0）**：[`docs/legacy-0.2.md`](legacy-0.2.md)、[`docs/block-rig.md`](block-rig.md)、[`docs/sable-lab.md`](sable-lab.md)、[`docs/tendril.md`](tendril.md)、[`docs/architecture-probes.md`](architecture-probes.md)、[`docs/hollow-machine.md`](hollow-machine.md)、[`docs/joint-pattern.md`](joint-pattern.md)。
-- **阶段性验证报告与原始日志**：`docs/flex-*.md`（除第 4.2 节列出的渲染基线外）与 `docs/*.txt`（离线审计脚本直接消费的回归记录与反例样本）。
+- **冻结交接与决策快照**：[`docs/DECISIONS.md`](archive/snapshots/DECISIONS.md)（`ba06b9e` 基线决策与反例库）、[`docs/HANDOFF.md`](archive/snapshots/HANDOFF.md)（`ba06b9e` 时期交接快照；当前活跃交接请看 [`ROADMAP.md`](../ROADMAP.md)、[`docs/agent-engineering-guide.md`](agent-engineering-guide.md) 与开放 GitHub Issues）。
+- **早期原型对照（0.2.0 / 0.3.0）**：[`docs/legacy-0.2.md`](archive/legacy/legacy-0.2.md)、[`docs/block-rig.md`](archive/legacy/block-rig.md)、[`docs/sable-lab.md`](archive/legacy/sable-lab.md)、[`docs/tendril.md`](archive/legacy/tendril.md)、[`docs/architecture-probes.md`](archive/legacy/architecture-probes.md)、[`docs/hollow-machine.md`](archive/legacy/hollow-machine.md)、[`docs/joint-pattern.md`](archive/legacy/joint-pattern.md)。
+- **阶段性验证报告与原始日志**：[`docs/archive/reports/`](archive/README.md) 下的历史 `flex-*.md`与 [`docs/archive/logs/`](archive/README.md) 下的 `.txt`（离线审计脚本直接消费的回归记录与反例样本）。
 
 ## 6. 仓库协作与门禁红线速览
 

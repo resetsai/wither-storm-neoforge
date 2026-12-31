@@ -31,8 +31,9 @@ REQUIRED_GOVERNANCE_FILES = (
     ".github/workflows/build.yml",
     "docs/INDEX.md",
     "docs/REPO_MAP.md",
+    "docs/archive/README.md",
     "docs/agent-engineering-guide.md",
-    "docs/DECISIONS.md",
+    "docs/archive/snapshots/DECISIONS.md",
     "docs/architecture.md",
     "tools/ci_config.json",
     "tools/ci_run.py",
@@ -59,9 +60,29 @@ ACTIVE_GOVERNANCE_DOCS = (
 
 LINK_CHECK_DOCS = ACTIVE_GOVERNANCE_DOCS + (
     "ROADMAP.md",
-    "docs/DECISIONS.md",
-    "docs/HANDOFF.md",
+    "docs/archive/snapshots/DECISIONS.md",
+    "docs/archive/snapshots/HANDOFF.md",
     "docs/architecture.md",
+)
+
+DOCS_ROOT_ALLOWED_FILES = frozenset(
+    {
+        "INDEX.md",
+        "REPO_MAP.md",
+        "agent-engineering-guide.md",
+        "architecture.md",
+        "industrial-standards.md",
+    }
+)
+
+DOCS_ROOT_ALLOWED_DIRS = frozenset(
+    {
+        "decisions",
+        "guides",
+        "rendering",
+        "media",
+        "archive",
+    }
 )
 
 DEAD_BRANCH_NAMES = ("feat/flexible-volume",)
@@ -119,9 +140,13 @@ def _check_links(root: Path, errors: list[str]) -> int:
         p = root / rel
         if p.is_file():
             targets.append(p)
-    decisions_dir = root / "docs" / "decisions"
-    if decisions_dir.is_dir():
-        targets.extend(sorted(decisions_dir.glob("*.md")))
+    docs_dir = root / "docs"
+    if docs_dir.is_dir():
+        seen_paths = {p.resolve() for p in targets}
+        for md in sorted(docs_dir.rglob("*.md")):
+            if md.resolve() not in seen_paths:
+                targets.append(md)
+                seen_paths.add(md.resolve())
 
     checked = 0
     for doc in targets:
@@ -243,9 +268,23 @@ def _check_base_diff(root: Path, base_ref: str, errors: list[str]) -> int:
     return len(changed)
 
 
+def _check_docs_root_allowlist(root: Path, errors: list[str]) -> None:
+    docs_dir = root / "docs"
+    if not docs_dir.is_dir():
+        return
+    for entry in sorted(docs_dir.iterdir(), key=lambda p: p.name):
+        if entry.is_file() and entry.name not in DOCS_ROOT_ALLOWED_FILES:
+            errors.append(
+                f"docs/ 根目录禁止新增平铺文件（请归入 guides/、rendering/、archive/reports/ 或 archive/logs/）: docs/{entry.name}"
+            )
+        elif entry.is_dir() and entry.name not in DOCS_ROOT_ALLOWED_DIRS:
+            errors.append(f"docs/ 根目录存在未登记子目录: docs/{entry.name}/")
+
+
 def check_repo(root: Path, base_ref: str | None = None) -> tuple[list[str], dict[str, int]]:
     errors: list[str] = []
     _check_required_files(root, errors)
+    _check_docs_root_allowlist(root, errors)
     links_checked = _check_links(root, errors)
     _check_dead_branches_and_ghost_workflows(root, errors)
     adrs_checked = _check_adrs(root, errors)

@@ -6,7 +6,7 @@ import sys
 def load(path):
     from PIL import Image
 
-    # Coordinates are from the 1280x720, 44-degree camera in docs/flex-lod.txt.
+    # Coordinates are from the 1280x720, 44-degree camera in docs/archive/logs/flex-lod.txt.
     with Image.open(path) as frame:
         if frame.size != (1280, 720) or frame.format != "PNG":
             raise ValueError(f"{path}: expected a 1280x720 PNG capture")

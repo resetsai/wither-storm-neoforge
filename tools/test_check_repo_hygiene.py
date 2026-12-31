@@ -17,7 +17,8 @@ def _make_minimal_repo(tmp: Path) -> Path:
         p = tmp / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("# ok\n", encoding="utf-8")
-    (tmp / "docs" / "HANDOFF.md").write_text("# handoff\n", encoding="utf-8")
+    (tmp / "docs" / "archive" / "snapshots").mkdir(parents=True, exist_ok=True)
+    (tmp / "docs" / "archive" / "snapshots" / "HANDOFF.md").write_text("# handoff\n", encoding="utf-8")
     (tmp / "docs" / "decisions").mkdir(parents=True, exist_ok=True)
     (tmp / "docs" / "decisions" / "0001-init.md").write_text("# 0001 init\n", encoding="utf-8")
     (tmp / "docs" / "INDEX.md").write_text(
@@ -52,12 +53,13 @@ class CheckRepoHygieneTests(unittest.TestCase):
     def test_ignores_tilde_fences_and_handles_url_encoded_and_parenthesized_paths(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = _make_minimal_repo(Path(td))
-            (root / "docs" / "note (v1).md").write_text("# ok\n", encoding="utf-8")
+            (root / "docs" / "guides").mkdir(parents=True, exist_ok=True)
+            (root / "docs" / "guides" / "note (v1).md").write_text("# ok\n", encoding="utf-8")
             (root / "AGENTS.md").write_text(
                 "# Agents\n"
                 "~~~\n[ignored](docs/not-real.md)\n~~~\n"
                 "`[ignored-inline](docs/also-not-real.md)`\n"
-                "[valid](docs/note%20(v1).md)\n",
+                "[valid](docs/guides/note%20(v1).md)\n",
                 encoding="utf-8",
             )
             errors, _ = hygiene.check_repo(root)
@@ -127,6 +129,24 @@ class CheckRepoHygieneTests(unittest.TestCase):
             self.assertEqual(stats["diff_files"], 1)
             self.assertTrue(any("受保护原稿资产" in e for e in errors))
 
+
+
+    def test_blocks_unregistered_flat_files_in_docs_root(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_minimal_repo(Path(td))
+            (root / "docs" / "flex-random-dump.md").write_text("# stray\n", encoding="utf-8")
+            (root / "docs" / "random-log.txt").write_text("log\n", encoding="utf-8")
+            errors, _ = hygiene.check_repo(root)
+            self.assertTrue(any("docs/flex-random-dump.md" in e for e in errors))
+            self.assertTrue(any("docs/random-log.txt" in e for e in errors))
+
+            # Moving them into archive/ passes cleanly
+            (root / "docs" / "archive" / "reports").mkdir(parents=True, exist_ok=True)
+            (root / "docs" / "archive" / "logs").mkdir(parents=True, exist_ok=True)
+            (root / "docs" / "flex-random-dump.md").rename(root / "docs" / "archive" / "reports" / "flex-random-dump.md")
+            (root / "docs" / "random-log.txt").rename(root / "docs" / "archive" / "logs" / "random-log.txt")
+            errors, _ = hygiene.check_repo(root)
+            self.assertEqual(errors, [])
 
 if __name__ == "__main__":
     unittest.main()

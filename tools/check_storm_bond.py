@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the integrated-server trial in docs/flex-bond-replay.txt."""
+"""Verify the integrated-server trial in docs/archive/logs/flex-bond-replay.txt."""
 from pathlib import Path
 import argparse
 import re
