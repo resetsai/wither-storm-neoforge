@@ -1,6 +1,17 @@
 {
   "schema_version": 1,
-  "extra_python_checks": [],
+  "extra_python_checks": [
+    [
+      "tools/check_repo_hygiene.py"
+    ],
+    [
+      "tools/check_arch_fitness.py"
+    ],
+    [
+      "tools/gen_repo_map.py",
+      "--check"
+    ]
+  ],
   "gametests": {
     "enabled": true,
     "run_base": true,

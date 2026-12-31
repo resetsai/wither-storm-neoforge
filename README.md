@@ -2,7 +2,7 @@
 
 Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 
-[快速试玩](#快速试玩) · [指定管理玩家](#指定管理玩家) · [攻击与目标](docs/storm-abilities.md) · [长期路线图](ROADMAP.md) · [架构](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [开发交接](AGENTS.md)
+[快速试玩](#快速试玩) · [指定管理玩家](#指定管理玩家) · [攻击与目标](docs/storm-abilities.md) · [长期路线图](ROADMAP.md) · [文档索引](docs/INDEX.md) · [架构](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [开发交接](AGENTS.md)
 
 **从主世界走上一条正在摆动的触手，沿臂根进入躯干，在自己挖出的房间里开箱、铺红石、装机器。** 这是项目的长期目标。风暴以完全体出场，三颗头各自追踪目标，触手会合围和拆建筑，受损部位要靠吸来的真实方块修补。项目专注[创造模式的本体行为](docs/creative-body.md)。
 
@@ -10,7 +10,7 @@ Minecraft Java 1.21.1 · NeoForge 21.1.269 · Sable 2.0.7 · Java 21
 | --- | --- |
 | ![原稿正面，量尺标出 3000 格总高](docs/media/motion/scale-one.png) | ![巨颌张开后，弹头带着尾焰飞向左侧试验墙](docs/media/storm-discharge.jpg) |
 
-**开发分支 `feat/flexible-volume` · 柔性构建 `0.4.0-alpha.1`**　整模能显示和运动，局部已经可以真实交互。全身任意通行、建造和自主作战仍在开发。以下记录对应本分支的源码，早期同版本号的 JAR 可能缺少新指令。
+**主线 `main` · 柔性构建 `0.4.0-alpha.1`（`-Pflex`）**　整模能显示和运动，局部已经可以真实交互。全身任意通行、建造和自主作战仍在开发。以下记录对应本分支的源码，早期同版本号的 JAR 可能缺少新指令。
 
 ## 现在能做什么
 
