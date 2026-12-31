@@ -113,7 +113,6 @@ public final class StormFrame {
                     double limited=.167+.066*Math.tanh((peak-.167)/.066);
                     double t=4*Math.atan(limited*length/(4*width))/angle;
                     prev.slerp(rotation,t,rotation);
-                    if (rate>.42) previous.slerp(rotation,Math.min(.65,(rate-.42)/.20));
                 } else if (rate>.20) {
                     double t=(.20+.075*Math.tanh((rate-.20)/.075))/rate;
                     prev.slerp(rotation,t,rotation);
