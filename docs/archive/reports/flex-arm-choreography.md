@@ -1,6 +1,6 @@
 # M6 · 两条巨臂的宽幅运动
 
-[ArmChoreography](../src/flex/java/io/github/resetsai/witherstorm/flex/motion/ArmChoreography.java) 只处理 `arm_w` 和 `arm_e`。输入为原稿曲线的弧长分数、连续时钟和动作时序。每段把原有切向独立旋转一次，长度系数始终为 1。`StormFrame` 保留停靠端、所有折点和截面平行运输。模型坐标前方为 +Z。
+[ArmChoreography](../../../src/flex/java/io/github/resetsai/witherstorm/flex/motion/ArmChoreography.java) 只处理 `arm_w` 和 `arm_e`。输入为原稿曲线的弧长分数、连续时钟和动作时序。每段把原有切向独立旋转一次，长度系数始终为 1。`StormFrame` 保留停靠端、所有折点和截面平行运输。模型坐标前方为 +Z。
 
 西臂原本先向西再上扬，东臂先前探再沿 Z 回钩。两者各自改变近端与高处的转轴权重，让臂肘带动整段移动，钩部随后赶上。回摆时的侧倾随前后位置变化，给主躯上缘留出空间。底层节拍持续推进。大幅摆动有蓄势、滑行、短暂停顿和回摆，呼吸与末端回卷各用不同的周期。主动动作从根向尖传递，受击时冲击反向传递。
 
@@ -31,7 +31,7 @@
 
 ## 复验
 
-在仓库根执行，环境变量指向本地 JOML 1.10.5 和 Gson 2.10.1。数值对照可用同一 [ArmChoreographyBench](../tools/benchmarks/ArmChoreographyBench.java) 编译旧的 `StormScore` 并传入 `--baseline`，仅跳过新增的宽幅、等长和速度验收条件。
+在仓库根执行，环境变量指向本地 JOML 1.10.5 和 Gson 2.10.1。数值对照可用同一 [ArmChoreographyBench](../../../tools/benchmarks/ArmChoreographyBench.java) 编译旧的 `StormScore` 并传入 `--baseline`，仅跳过新增的宽幅、等长和速度验收条件。
 
 ```sh
 python3 tools/check_storm_score.py models/storm-v1/data/volume.json

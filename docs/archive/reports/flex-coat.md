@@ -20,7 +20,7 @@
 
 ## 安全条件
 
-- [CoatSite](../src/flex/java/io/github/resetsai/witherstorm/flex/CoatSite.java) 只接受已知的边界空位。每次核对目标及周围 3 × 3 的外层全部为空，并逐格验证内层 3 × 3 与初装外壳的材料排列一致。中心支撑必须仍在主承重分量。通道、原有窗口、动力核心、箱盖和设备行列不参与选点。
+- [CoatSite](../../../src/flex/java/io/github/resetsai/witherstorm/flex/CoatSite.java) 只接受已知的边界空位。每次核对目标及周围 3 × 3 的外层全部为空，并逐格验证内层 3 × 3 与初装外壳的材料排列一致。中心支撑必须仍在主承重分量。通道、原有窗口、动力核心、箱盖和设备行列不参与选点。
 - 这 18 格中任何一格被预留、经玩家投影操作修改、曾吸附过、有方块实体或未在运行，就拒绝。例如 `/flex reserve 27 1 0 27 1 0` 保护北侧第二个位置。不清除玩家预留。曾经附着过的位置即使挖空、保存并重开，也不会重新填补。旧存档及绕开交互入口的外部编辑可能缺少施工记录。
 - 工作区按直线推送规则检查活塞方向，覆盖活塞头和最多 12 个推送方块的行程。即使活塞未通电或中间有空隙，也不允许可能进入保护区域的推送。邻近的移动活塞部件、活塞头和跨格形状也会阻止操作。考虑到主世界可能出现黏液块带动的侧枝，在目标的主世界包围盒向外扩 13 格范围内发现活塞、活塞头、移动活塞或未加载区也会拒绝。这是保守限制，可能挡住实际互不影响的设备。
 - 来源沿用原版交互距离、视线、权限、邻域与可取消的 `BlockEvent.BreakEvent` 检查。目标沿用两个维度的权限、`VolumeActionEvent.Operation.ABSORB`、地形、活动结构和实体占用检查。扣料和安装前反复读取实时工作区，检查期间出现的改动不能靠旧快照绕过限制。检查只针对当前操作，不能阻止今后新建机械或第三方直接改写世界。
@@ -29,7 +29,7 @@
 
 两条命令共用[单格转移台账](flex-growth.md)。未决操作按原目标恢复，不能重选或改作末端材料。来源仍在且目标为空的 PREPARED 可取消。HELD 保留已扣除的一格，排除冲突后由原操作员靠近原来源，保持能看到原附着位，再执行 `/flex recover`。若后续预留或占用使目标不可用，HELD 阶段也可用 `/flex refund` 将该格[原位退还](flex-growth.md#原位退还)。INSTALLING 或 REFUNDING 结果不明确时暂停核账。请保留完整存档及日志。同步写盘、异常断电以及跨维度存档的局限与原命令相同。
 
-运行 `./gradlew -Pflex -PsableLab runGameTestServer`，检查 [GrowthTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/GrowthTests.java) 输出的 `FLEX_COAT_ARM` 和 `FLEX_COAT_ROOM`。专用测试服用末地夹具、受控服务端玩家和内存中的台账快照模拟重开。此测试验证真实方块转移与保护判据，实际客户端命令注册和强制断电重开需要另验。
+运行 `./gradlew -Pflex -PsableLab runGameTestServer`，检查 [GrowthTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/GrowthTests.java) 输出的 `FLEX_COAT_ARM` 和 `FLEX_COAT_ROOM`。专用测试服用末地夹具、受控服务端玩家和内存中的台账快照模拟重开。此测试验证真实方块转移与保护判据，实际客户端命令注册和强制断电重开需要另验。
 
 一次隔离实测中，四次真实花岗岩转移后按顺序测得以下结果。最末帧偏航约为 34.3°，数值随采样时机变化。短机房的对照另外检查了邻格预留、占用、支撑撤去、主世界遮挡和操作员权限。原版箱子仍是同一个方块实体。
 

@@ -30,7 +30,7 @@
 
 ## 挣脱记忆会改变攻击吗
 
-[实机脚本](flex-patrol-escape.txt)和[观测记录](flex-patrol-escape-results.txt)在测试档临时把名单切到 `all`，用两只猪排除怪物敌意差异。第一只在独立牵引区连续四刻受到牵引，横向移出边缘。随后用速度指令控制它靠近射界，停在 `86.08 190.08 1341.01`。没有传送。两只都停止 AI 后，保留它们原来的身份做了两次独立授权。
+[实机脚本](../logs/flex-patrol-escape.txt)和[观测记录](../logs/flex-patrol-escape-results.txt)在测试档临时把名单切到 `all`，用两只猪排除怪物敌意差异。第一只在独立牵引区连续四刻受到牵引，横向移出边缘。随后用速度指令控制它靠近射界，停在 `86.08 190.08 1341.01`。没有传送。两只都停止 AI 后，保留它们原来的身份做了两次独立授权。
 
 - 离开光束 112 刻后，第一只的基础分 0.1984 低于另一只的 0.2044。挣脱加分 0.072 使它被优先选中。中头选择单发，10 刻后命中。第一只从 10 点生命降至 8，另一只仍是 10。
 - 离开光束 278 刻后，第二次授权已看不到挣脱加分。中头选择第二只并准备牵引。锁定 16 刻后手动中止，尚未施力。生命值仍是 8 和 10。
@@ -52,7 +52,7 @@
 
 ### 持续横移和突然折返
 
-[脚本](flex-patrol-lead.txt)在两个新建测试档分别运行。[旧版记录](flex-patrol-lead-before-results.txt)和[转头版记录](flex-patrol-lead-results.txt)的脚本仅截图名不同。位置来自实体物理更新。为重复控制路线，每四刻用命令重新赋水平速度，撞击前没有传送、改位置或关闭尸壳的 AI。用 `/damage` 给同场牛造成 1 点伤害并记在尸壳名下，让中头在同一位置选择口射。控制者没有离开测试区。
+[脚本](../logs/flex-patrol-lead.txt)在两个新建测试档分别运行。[旧版记录](../logs/flex-patrol-lead-before-results.txt)和[转头版记录](../logs/flex-patrol-lead-results.txt)的脚本仅截图名不同。位置来自实体物理更新。为重复控制路线，每四刻用命令重新赋水平速度，撞击前没有传送、改位置或关闭尸壳的 AI。用 `/damage` 给同场牛造成 1 点伤害并记在尸壳名下，让中头在同一位置选择口射。控制者没有离开测试区。
 
 | 同一个起点 X=75.5 | 锁定后不再修正 | 联合巡视预判 |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ python3 -B tools/check_storm_lead.py --negatives docs/flex-patrol-lead-before-re
 
 同一名创造管理员在两个新开的集成服务器测试档里使用 1∶1 原稿，原点 `80 760 160`。名单保持 `monsters`。开始先把半径调到 40，指令拒绝。调到 20 后用 `/flex storm patrol engage 1 86 279 1341`。两只成年尸壳都关闭重力、保留 AI，没有给它们写入速度。下表用本轮授权时刻作零点。
 
-| 游戏刻 | [较早加入](flex-patrol-engage-early.txt) · [记录](flex-patrol-engage-early-results.txt) | [稍后加入](flex-patrol-engage.txt) · [记录](flex-patrol-engage-results.txt) |
+| 游戏刻 | [较早加入](../logs/flex-patrol-engage-early.txt) · [记录](../logs/flex-patrol-engage-early-results.txt) | [稍后加入](../logs/flex-patrol-engage.txt) · [记录](../logs/flex-patrol-engage-results.txt) |
 | --- | --- | --- |
 | 32 | 中头锁定上方尸壳，瞄点 `86 290 1341` | 同左 |
 | 104～119 | 上方受力 16 次。下方在第 109 刻结束后加入，跟着受力 10 次 | 只有上方受力 16 次 |
@@ -93,7 +93,7 @@ python3 -B tools/check_storm_lead.py --negatives docs/flex-patrol-lead-before-re
 
 最初想在第一轮牵引后直接观察口射，第二只提前进场也跟着被带走了。保留两组结果，因为一只旁观生物能被光场改变位置，下一次判断要用它的实际位置。只有在已有授权区内且名单合格的生物才会被主动锁定。
 
-![第一只尸壳在牵引光里](media/shot/engage-lift.jpg)
+![第一只尸壳在牵引光里](../../media/shot/engage-lift.jpg)
 
 ### 同一个瞄点，换成有攻击记录的目标
 
@@ -101,7 +101,7 @@ python3 -B tools/check_storm_lead.py --negatives docs/flex-patrol-lead-before-re
 
 | 第一次实拍的斜侧面 | 同一发稍后的正面 |
 | --- | --- |
-| ![口射](media/shot/engage-fire.jpg) | ![弹体背后的口腔和两行牙齿](media/shot/engage-face.jpg) |
+| ![口射](../../media/shot/engage-fire.jpg) | ![弹体背后的口腔和两行牙齿](../../media/shot/engage-face.jpg) |
 
 两个测试档还分别对下方新尸壳执行了两次飞行撤销。第一次用 `/flex storm release`，第二次改配对后立即撤回配对，均发生在出膛 3 刻后。四次弹体都在锁定后第 75 刻停止，没有首碰，目标仍为 20 点生命。
 
@@ -117,7 +117,7 @@ python3 -B tools/check_storm_engage.py --negatives docs/flex-patrol-engage-resul
 
 ## 两侧的独立瞄点
 
-[两侧脚本](flex-patrol-sides.txt)和[记录](flex-patrol-sides-results.txt)用另一座 1∶1 测试原稿，原点 `80 530 160`。先测西侧，撤掉对应的 170 个测试加载票后再到东侧，后者的 170 个票也在结束前撤掉。同一时刻只给一颗头一次许可。每侧各换一只新尸壳重测带攻击记录的情况。
+[两侧脚本](../logs/flex-patrol-sides.txt)和[记录](../logs/flex-patrol-sides-results.txt)用另一座 1∶1 测试原稿，原点 `80 530 160`。先测西侧，撤掉对应的 170 个测试加载票后再到东侧，后者的 170 个票也在结束前撤掉。同一时刻只给一颗头一次许可。每侧各换一只新尸壳重测带攻击记录的情况。
 
 | 头及观察中心 | 第一次与最后一次受力前的中心位移，依次为 X、Y、Z | 再测时的口射 |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ python3 -B tools/check_storm_engage.py --negatives docs/flex-patrol-engage-resul
 
 | 西侧 | 东侧 |
 | --- | --- |
-| ![西侧的方弹与上方玩家](media/shot/engage-west.jpg) | ![东侧的方弹](media/shot/engage-east.jpg) |
+| ![西侧的方弹与上方玩家](../../media/shot/engage-west.jpg) | ![东侧的方弹](../../media/shot/engage-east.jpg) |
 
 在前面的命令末尾追加 `--sides docs/flex-patrol-sides-results.txt`，还会核对两侧的头号、观察中心、实体身份、受力方向、飞行时间、生命值，以及 12 组错误输入。三颗头均已在各自射界内完成牵引和单发动作。多头同时行动、观察区域之间交接目标仍需另做试验。
 
@@ -144,9 +144,9 @@ python3 -B tools/check_storm_engage.py --negatives docs/flex-patrol-engage-resul
 
 ### 同一观察区的先后对照
 
-独立客户端分别运行[同一脚本](flex-patrol-order.txt)，只有截图名后缀不同。两组都用主世界原点 `80 530 160`、名单 monsters、半径 20 和头号 −1。沿用[侧头场次](#两侧的独立瞄点)的场地，分开测试，西、东各临时持有 170 个区块，离开前撤销。每边先观察静止尸壳，再换成刚对牛造成 1 点伤害的尸壳。每格数字从该次下令起算。
+独立客户端分别运行[同一脚本](../logs/flex-patrol-order.txt)，只有截图名后缀不同。两组都用主世界原点 `80 530 160`、名单 monsters、半径 20 和头号 −1。沿用[侧头场次](#两侧的独立瞄点)的场地，分开测试，西、东各临时持有 170 个区块，离开前撤销。每边先观察静止尸壳，再换成刚对牛造成 1 点伤害的尸壳。每格数字从该次下令起算。
 
-| 场次 | [原顺序](flex-patrol-order-before-results.txt)锁定 | [筛选后](flex-patrol-order-results.txt)锁定 | 观察到的结果 |
+| 场次 | [原顺序](../logs/flex-patrol-order-before-results.txt)锁定 | [筛选后](../logs/flex-patrol-order-results.txt)锁定 | 观察到的结果 |
 | --- | --- | --- | --- |
 | 西侧牵引 | 第 68 刻，第 3 次 | 第 32 刻，第 1 次 | 新版第 110 刻已拉近 Z 方向 3.56 格，抬升 2.03 格 |
 | 西侧口射 | 第 68 刻，第 3 次 | 第 32 刻，第 1 次 | 两组都从第 0 号头发射 |

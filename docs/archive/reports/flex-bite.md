@@ -23,7 +23,7 @@ python3 -B tools/check_storm_angles.py --bite
 python3 -B tools/check_storm_angles.py --dental
 ```
 
-第一项用 [StormBiteAudit](../tools/benchmarks/StormBiteAudit.java) 的九个位置和十三种高度，另用游戏的 `StormSpatial.box` 在全张、半程、止点前和止点复核，对成功案例还要试探越过止点 0.002 **开度**时是否确实压进对应下颌，并从原格重新投影核对见证点。这个试探与上述 0.002 **世界格**是两种不同的量。第二项独立核验白牙与所属颌骨刚转是否一致。
+第一项用 [StormBiteAudit](../../../tools/benchmarks/StormBiteAudit.java) 的九个位置和十三种高度，另用游戏的 `StormSpatial.box` 在全张、半程、止点前和止点复核，对成功案例还要试探越过止点 0.002 **开度**时是否确实压进对应下颌，并从原格重新投影核对见证点。这个试探与上述 0.002 **世界格**是两种不同的量。第二项独立核验白牙与所属颌骨刚转是否一致。
 
 | 固定样本 | 结果 |
 | --- | --- |
@@ -59,7 +59,7 @@ python3 -B tools/check_storm_angles.py --dental
 
 | 左头，24 格原木 | 中头，24 格原木排练 | 右头，30 格原木 |
 | --- | --- | --- |
-| ![左头上下牙与实柱](media/motion/clamp-LeftStop.jpg) | ![中头停在接触处](media/motion/clamp-Touch.jpg) | ![右头柱底受力](media/motion/clamp-RightStop.jpg) |
+| ![左头上下牙与实柱](../../media/motion/clamp-LeftStop.jpg) | ![中头停在接触处](../../media/motion/clamp-Touch.jpg) | ![右头柱底受力](../../media/motion/clamp-RightStop.jpg) |
 
 截图只展示位置。核账时还要看服务端的起止记录、票的申请和释放、试柱剩余方块、材料来源和实收收据。
 
@@ -83,15 +83,15 @@ python3 -B tools/check_storm_angles.py --dental
 | 1 | `-25 -501 1008`，24 | `-23 -503 1008` | 0.133174 | 0.156569 |
 | 2 | `304 -374 935`，30 | `306 -376 935` | 0.234724 | 0.304107 |
 
-[独立 GameTest](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormClampFieldTests.java) 在主世界搭柱，用 `StormSpatial.box` 单独复核第二根柱。原先三处的止点都已压进下颌。新止点均未穿入检验框（各面内缩 0.000001 格），再减少 0.002 开度已能分别检出与原稿组 11、13、15 相交。第二根先受力或两根同时受力时均不拆取。若两根都在同一开度被上下牙夹住，还能有一次不结算的试力。只有第一根先接触且满足原有全部核验时才保留原来的申请资格。
+[独立 GameTest](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormClampFieldTests.java) 在主世界搭柱，用 `StormSpatial.box` 单独复核第二根柱。原先三处的止点都已压进下颌。新止点均未穿入检验框（各面内缩 0.000001 格），再减少 0.002 开度已能分别检出与原稿组 11、13、15 相交。第二根先受力或两根同时受力时均不拆取。若两根都在同一开度被上下牙夹住，还能有一次不结算的试力。只有第一根先接触且满足原有全部核验时才保留原来的申请资格。
 
 只保留中头第二根柱底部的一格，改放石台阶。下半砖和上半砖分别停在 0.156569、0.150703。北向正放石楼梯和连到楼梯边的石墙均在 0.156569 止住。中头两颗牙之间的真实空隙能容下六格横梁。把梁向侧面延伸八格，就会碰到相邻牙面。右头另一根跨十二格的横梁在 0.304670 止住。
 
-[无损复拍脚本](flex-clamp-neighbours.txt)在下述专用空白档运行，只用 `clamp test`。主世界中头试柱底是 `55 219 1168`，旁边石柱底为 `57 217 1168`。拆掉这两根试柱后，在 Y=219、Z=1168 放 X=67…72 的横梁，保持指令对准 X=70，再把梁延长至 X=59。单柱反例是在合口 18 刻后放入石台阶，服务器在第 19 刻撤销，开度停在 0.222904 并松口。脚本搭建和撤除这三组试件，不能对保留建筑运行。
+[无损复拍脚本](../logs/flex-clamp-neighbours.txt)在下述专用空白档运行，只用 `clamp test`。主世界中头试柱底是 `55 219 1168`，旁边石柱底为 `57 217 1168`。拆掉这两根试柱后，在 Y=219、Z=1168 放 X=67…72 的横梁，保持指令对准 X=70，再把梁延长至 X=59。单柱反例是在合口 18 刻后放入石台阶，服务器在第 19 刻撤销，开度停在 0.222904 并松口。脚本搭建和撤除这三组试件，不能对保留建筑运行。
 
 | 指定原木柱，旁边的石柱先受力 | 齿间六格木梁 | 延长至十四格 |
 | --- | --- | --- |
-| ![石柱先抵住下牙，原木底下仍有空隙](media/motion/clamp-JawPairTop.jpg) | ![短梁留在两颗下牙之间，下颌合到止点](media/motion/clamp-JawShortTop.jpg) | ![同一镜头，延长的木梁托住左侧的牙面](media/motion/clamp-JawLongTop.jpg) |
+| ![石柱先抵住下牙，原木底下仍有空隙](../../media/motion/clamp-JawPairTop.jpg) | ![短梁留在两颗下牙之间，下颌合到止点](../../media/motion/clamp-JawShortTop.jpg) | ![同一镜头，延长的木梁托住左侧的牙面](../../media/motion/clamp-JawLongTop.jpg) |
 
 后两张使用相同的相机位置 `69 234 1184` 和 34° 视场角。短梁在齿隙中，两边可能平贴齿的侧壁，没有阻挡合口的正面。长梁伸到牙面上方。三张原图均在服务端完成 24 刻合口后暂停取景，仅等比缩放压缩。
 
@@ -110,7 +110,7 @@ python3 -B tools/check_storm_clamp_field.py neighbours.log
 
 - 按试柱的 X、Z 各向两边检查 12 格，Y 从柱底下 12 格到柱顶上 1 格，只读取已载入的主世界区块。单格按实际静态碰撞箱处理，保留楼梯凹角和齿间空气。相邻完整立方体按最多 6×6 的水平分片合并。这样斜向大梁不会因一次扫入过多远侧连接格而一律判不确定。
 - 每次试算最多 2,048 个非空气格、96 个相邻碰撞箱，邻接试算合计限 131,072 次候选、细分或步进。流体、设备、动态或无碰撞形状、活动结构、已登记附着物、配对者及其同乘者进入、区块缺失或超预算都会中止本次试验。不会强载主世界。
-- 申请读取期间、合口时、结算前及破坏事件回调后重新核验。相邻台阶换半、移除支点或新增方块使本次授权失效。[事务测试](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormClampTests.java)还在方块破坏事件中插入台阶，要求零收据、原柱完整。
+- 申请读取期间、合口时、结算前及破坏事件回调后重新核验。相邻台阶换半、移除支点或新增方块使本次授权失效。[事务测试](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormClampTests.java)还在方块破坏事件中插入台阶，要求零收据、原柱完整。
 - 这是有界静态环境中的首触检查。邻格不能取得材料收据，未模拟整墙承重、跨出窗口的下颌其他部位、邻接活动物体的精细跟踪或自动识别整栋建筑。排练中的原稿接触也不能证明实存维度里受损的牙仍然存在。
 
 ## 同时受阻，试力后松口
@@ -119,9 +119,9 @@ python3 -B tools/check_storm_clamp_field.py neighbours.log
 
 | 第 24 刻，两侧抵住 | 第 38 刻，卸力 | 第 48 刻，再次抵住 | 第 72 刻，已完全松开 |
 | --- | --- | --- | --- |
-| ![第一次抵住](media/motion/clamp-BraceFirst.jpg) | ![下牙回落，石柱下方出现空隙](media/motion/clamp-BraceLift.jpg) | ![再次停在原处](media/motion/clamp-BraceLast.jpg) | ![完全退开](media/motion/clamp-BraceFree.jpg) |
+| ![第一次抵住](../../media/motion/clamp-BraceFirst.jpg) | ![下牙回落，石柱下方出现空隙](../../media/motion/clamp-BraceLift.jpg) | ![再次停在原处](../../media/motion/clamp-BraceLast.jpg) | ![完全退开](../../media/motion/clamp-BraceFree.jpg) |
 
-[复拍脚本](flex-clamp-reseat.txt)对应 [37d752a](https://github.com/resetsai/wither-storm-neoforge/commit/37d752a)，环境同上。1∶1 原点为 `80 720 160`，相机固定在 `47 230 1184`，看向 `56 219 1168`，视场角 44°。仅在新建的隔离试场使用，脚本会搭柱、申请核验、明确请求两次 `press` 并拆除本次试柱。任一结算或读取票都会让核对失败。
+[复拍脚本](../logs/flex-clamp-reseat.txt)对应 [37d752a](https://github.com/resetsai/wither-storm-neoforge/commit/37d752a)，环境同上。1∶1 原点为 `80 720 160`，相机固定在 `47 230 1184`，看向 `56 219 1168`，视场角 44°。仅在新建的隔离试场使用，脚本会搭柱、申请核验、明确请求两次 `press` 并拆除本次试柱。任一结算或读取票都会让核对失败。
 
 ```sh
 ./gradlew -Pflex -Pshowcase runClient > brace.log 2>&1
@@ -138,12 +138,12 @@ python3 -B tools/check_storm_clamp_field.py --reseat brace.log
 
 **只用可丢弃的新测试档。** 脚本会填柱、清理局部试场、暂时调整配对和替换 `witherstorm:body_v1` 的一格下牙。原格替换前有方块状态检查。使用默认开发用户名 `Dev`，在干净的 `run/flex-showcase` 环境，每次将相应脚本复制为 `director.txt`。不需要 `forceload`。
 
-1. [中头](flex-clamp-center.txt)执行 `./gradlew -Pflex -Pshowcase runClient > center.log 2>&1`。
-2. 换为[中断试验](flex-clamp-interrupted.txt)，同样启动，日志改存 `interrupted.log`。记下其中 `[showcase] creating Showcase-` 后面的 UUID。
-3. 换为[重开同档](flex-clamp-reopen.txt)，执行 `./gradlew -Pflex -Pshowcase -PshowcaseReopen=<UUID> runClient > reopened.log 2>&1`。把 `<UUID>` 整段替换为上一步的 UUID。
-4. 换为[两侧](flex-clamp-sides.txt)，按第 1 项启动新档，日志改存 `sides.log`。慢机器可延长 `wait`，不改验收条件。
+1. [中头](../logs/flex-clamp-center.txt)执行 `./gradlew -Pflex -Pshowcase runClient > center.log 2>&1`。
+2. 换为[中断试验](../logs/flex-clamp-interrupted.txt)，同样启动，日志改存 `interrupted.log`。记下其中 `[showcase] creating Showcase-` 后面的 UUID。
+3. 换为[重开同档](../logs/flex-clamp-reopen.txt)，执行 `./gradlew -Pflex -Pshowcase -PshowcaseReopen=<UUID> runClient > reopened.log 2>&1`。把 `<UUID>` 整段替换为上一步的 UUID。
+4. 换为[两侧](../logs/flex-clamp-sides.txt)，按第 1 项启动新档，日志改存 `sides.log`。慢机器可延长 `wait`，不改验收条件。
 
-在仓库根目录运行[日志核对工具](../tools/check_storm_clamp.py)。
+在仓库根目录运行[日志核对工具](../../../tools/check_storm_clamp.py)。
 
 ```sh
 python3 -B tools/check_storm_clamp.py center.log interrupted.log reopened.log sides.log

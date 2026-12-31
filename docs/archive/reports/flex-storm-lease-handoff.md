@@ -13,11 +13,11 @@
 
 ## 复算与局部对照
 
-**第十三档的提前退票。** `StormJoinTests.followAcceptedHandoff` 读取相同的第二臂实格，在任意测试出生地加整数平移，使用[第十三档](flex-storm-ground-results.txt)的两笔先到移动、共同端点和紧随的短步，按 t2465 至 2470 的真实姿态重新验收。在 t2470 即可确认新中心 (−945,−334,240)。把这次选择保留到 t2494，再用当时服务端已收到的实际坐标复算，原中心距离 24.147523，新中心距离 22.820660。不能等到 t2494 再拿 t2468 的交接补申请。这个对照只复算两个观测中心的资格，不能证明客户端在相隔 382 毫秒的两次采样之间已经连续走过。
+**第十三档的提前退票。** `StormJoinTests.followAcceptedHandoff` 读取相同的第二臂实格，在任意测试出生地加整数平移，使用[第十三档](../logs/flex-storm-ground-results.txt)的两笔先到移动、共同端点和紧随的短步，按 t2465 至 2470 的真实姿态重新验收。在 t2470 即可确认新中心 (−945,−334,240)。把这次选择保留到 t2494，再用当时服务端已收到的实际坐标复算，原中心距离 24.147523，新中心距离 22.820660。不能等到 t2494 再拿 t2468 的交接补申请。这个对照只复算两个观测中心的资格，不能证明客户端在相隔 382 毫秒的两次采样之间已经连续走过。
 
 对照中让玩家实测脚点偏高 0.001 格、使用另一份材料、进入飞行、延迟一刻、撤回并在同刻重入、更换动作代次、使申请到期、超距、减去授权列都不会将原中心移至新位置。反向交接的中心选择单独测，靠近原中心时不盲目跟随，回到另一侧且有相反方向的端点凭据才允许换回。原稿 (−438,−181,122) 与正上方 (−438,−180,122) 是第二臂与主躯的真实连接，两格相邻，组号分别为 2 和 0，拒绝当同一切片处理。此处的重入和反向对照验证交接凭据，不包含真实断线或真人折返实录。
 
-**第十四档的同刻第二步。** [独占低负载重跑记录](flex-storm-firststep-failed.txt)与第十三档使用同一份生产与探针源码。客户端脚底采样的最大墙钟间隔降至 159 毫秒。投放后第一次接地起 88 次观测里有 87 次接地，松开前进后是 25/25，101 条物料记录每次五件。不过 t2478 发生了一次位置校正，连续通行验收仍判失败。
+**第十四档的同刻第二步。** [独占低负载重跑记录](../logs/flex-storm-firststep-failed.txt)与第十三档使用同一份生产与探针源码。客户端脚底采样的最大墙钟间隔降至 159 毫秒。投放后第一次接地起 88 次观测里有 87 次接地，松开前进后是 25/25，101 条物料记录每次五件。不过 t2478 发生了一次位置校正，连续通行验收仍判失败。
 
 t2478 服务器已核准交接，玩家的下一笔移动却仍在同一刻抵达。它沿 X 移动 0.215562 格、Y 下降 0.039122 格、Z 移动 0.005128 格，落点在两张真实切片上的同一原格 (−944,−334,240)。新切片只收到第一帧，还没有前后两帧的随动历史。旧校验因而没能重放这笔短步。对应的 `StormJoinTests.repeatOnTransferFrame` 先在旧入口重现拒绝，再把刚刚核准的共同端点交给新的窄范围判定。
 
@@ -38,7 +38,7 @@ PATCH_CADENCE from=2481 first=2486 latest=2489 single=8 four=8.580012803622065 f
 All 42 required tests passed :)
 ```
 
-[第十四档](flex-storm-firststep-failed.txt)与[之前的提前退票档](flex-storm-ground-results.txt)都必须被严格验收拒绝。可用同一份[实机配方](../tools/recipes/storm-bridge-rising.txt)重试。命令包含一次性投放和临时加载，必须在隔离的 `-Pflex -Pshowcase` 单人新档运行。
+[第十四档](../logs/flex-storm-firststep-failed.txt)与[之前的提前退票档](../logs/flex-storm-ground-results.txt)都必须被严格验收拒绝。可用同一份[实机配方](../../../tools/recipes/storm-bridge-rising.txt)重试。命令包含一次性投放和临时加载，必须在隔离的 `-Pflex -Pshowcase` 单人新档运行。
 
 ```sh
 python3 -B tools/check_storm_handoff.py --stopped docs/flex-storm-firststep-failed.txt
@@ -53,7 +53,7 @@ python3 -B tools/check_storm_handoff.py --stopped docs/flex-storm-ground-results
 
 ### 第十五档进入另一片后失足
 
-[实际抽取记录](flex-storm-transfer-gap.txt)首次由游戏中的真实角色完成移交。原四列自 t2332 申请，到期仍是 t3532。t2474 客户端确认同一足点，t2476 服务端核准，t2477 观察中心从 (−949,−334,242) 转到 (−945,−334,240)，实时距离由 7.493 降到 4.768 格。t2480、t2484 分别在黑石 (−943,−334,240) 和黑曜石 (−942,−334,240) 上量到有效脚点。
+[实际抽取记录](../logs/flex-storm-transfer-gap.txt)首次由游戏中的真实角色完成移交。原四列自 t2332 申请，到期仍是 t3532。t2474 客户端确认同一足点，t2476 服务端核准，t2477 观察中心从 (−949,−334,242) 转到 (−945,−334,240)，实时距离由 7.493 降到 4.768 格。t2480、t2484 分别在黑石 (−943,−334,240) 和黑曜石 (−942,−334,240) 上量到有效脚点。
 
 但客户端连续两次记录相隔 351 毫秒。此后本地时钟 2479 至 2485 的七条接地记录只跨 16 毫秒，客户端已知的最新姿态一直是 2481。下一条记录在 114 毫秒后，服务端已到 2489，接地标记变为假。t2492 原稿列退出，t2494 持有者归零。第一次接地后的 88 次客户端采样中只有 53 次接地，松开键后 0/25。101 次石料计数均为五件，全程零位置校正。**整段验收失败**。本地七次逻辑更新不能替代尚未收到的七份姿态，不能因未发生校正就当作站稳。前一次长间隔的具体原因未确定。
 
@@ -76,7 +76,7 @@ python3 -B tools/check_storm_handoff.py --timing --stone --centres --stopped doc
 
 ### 第十六档低负载走过石面，松键后上升 51.42 格
 
-使用完全相同的[配方](../tools/recipes/storm-bridge-rising.txt)和步行代码复跑。按现场进度采样，走路时只有本次游戏，没有并行游戏或 GameTest。[单档记录](flex-storm-stone-results.txt)从新建到撤票退出，删除了随机存档名、日志前缀和无关系统行。没有拼接上一次的移交记录。时间均为本次游戏刻，除非另有说明。
+使用完全相同的[配方](../../../tools/recipes/storm-bridge-rising.txt)和步行代码复跑。按现场进度采样，走路时只有本次游戏，没有并行游戏或 GameTest。[单档记录](../logs/flex-storm-stone-results.txt)从新建到撤票退出，删除了随机存档名、日志前缀和无关系统行。没有拼接上一次的移交记录。时间均为本次游戏刻，除非另有说明。
 
 | 核对项目 | 实测 |
 |---|---|
@@ -119,7 +119,7 @@ BUILD SUCCESSFUL in 22s
 
 ### 第十七档在第一次换片前出现校正
 
-[现场记录](flex-storm-clock-gap.txt)继续使用同一单人配方，本次启动时没有其他游戏，临近投放时有另一 JVM 正在执行集成测试。因此不把它当作独占负载对照。服务器在 t2449 连续步行的第一笔短步处发出位置校正，接着还有四次零位移校正。t2467 退出观察。这次失败发生在创建第二张片之前，没有任何中心移交。此档不构成上一节改动的正例。
+[现场记录](../logs/flex-storm-clock-gap.txt)继续使用同一单人配方，本次启动时没有其他游戏，临近投放时有另一 JVM 正在执行集成测试。因此不把它当作独占负载对照。服务器在 t2449 连续步行的第一笔短步处发出位置校正，接着还有四次零位移校正。t2467 退出观察。这次失败发生在创建第二张片之前，没有任何中心移交。此档不构成上一节改动的正例。
 
 | 客户端本地时刻 | 已确认的最新姿态 | 观测 |
 |---|---:|---|
@@ -152,7 +152,7 @@ BUILD SUCCESSFUL in 27s
 
 ## 位置在路上过期的对照
 
-[独占测试环境的第十八档](flex-storm-endpoint-gap.txt)在第二臂 t2475 换片，t2477 服务端确认，t2478 观察中心在原来四列内从 (−949,−334,242) 移到 (−944,−334,240)。两处距离分别为 7.572 与 5.073 格，t3533 的原本期限没变。这次没有完整通过。初次接地后 54/88 次观测仍接地，t2484 出现一次位置校正，t2489 撤票。
+[独占测试环境的第十八档](../logs/flex-storm-endpoint-gap.txt)在第二臂 t2475 换片，t2477 服务端确认，t2478 观察中心在原来四列内从 (−949,−334,242) 移到 (−944,−334,240)。两处距离分别为 7.572 与 5.073 格，t3533 的原本期限没变。这次没有完整通过。初次接地后 54/88 次观测仍接地，t2484 出现一次位置校正，t2489 撤票。
 
 前后两次客户端采样的系统时间差最大为 269 毫秒，发生在本地 2473 到 2474。该间隔内 G1 正在并发标记，未记录停止应用的回收暂停。前一条 Young 暂停和后一次 Remark 暂停分别为 27.190 和 24.677 毫秒，都在这个区间之外。这不能解释整段延迟。接下来客户端用同一份已知姿态 2477 连续更新六次，只跨 15 毫秒。发送移动时，客户端已知的最新姿态为 2483。
 
@@ -188,7 +188,7 @@ BUILD SUCCESSFUL in 27s
 
 ### 第十九档的另一种失足
 
-[独占复测](flex-storm-paired-gap.txt)用了同一脚本、相同姿态和低负载独立环境。第十九档的交接在 t2478。服务端于 t2479 证实相同包围盒，t2480 观察中心到玩家由 7.037 格缩短为 3.419 格。原申请四列，截止时刻仍为 t3534。这里没有重现第十八档的六段输入。第十九档仍然失败，原因不同。
+[独占复测](../logs/flex-storm-paired-gap.txt)用了同一脚本、相同姿态和低负载独立环境。第十九档的交接在 t2478。服务端于 t2479 证实相同包围盒，t2480 观察中心到玩家由 7.037 格缩短为 3.419 格。原申请四列，截止时刻仍为 t3534。这里没有重现第十八档的六段输入。第十九档仍然失败，原因不同。
 
 客户端本地 2476 至 2479 四次都报告最新姿态 2478，间隔共 76 毫秒。到本地 2480 时，请求与最新可用姿态都变成 −1，角色开始按原版重力下降 0.0784 格。双片在同一时刻交接时，收到两张相同姿态的不同材料表不满足同一片连续加一的条件。此刻与实收的姿态相差两刻，按本地收到包的时间已经满四刻。不能据此跳过对姿态和真实格子的复核。服务端随后三次校正，t2490 撤票。接地后 48/88 个逻辑样本在地面，松键后 0/25。实物 100 份采样均为原来的 5 件。最长客户端逻辑采样间隔 173 毫秒，该间隔未记录 JVM 停顿。
 
@@ -207,7 +207,7 @@ python3 -B tools/check_storm_handoff.py --timing --stone --stopped --centres --n
 
 仅在共同姿态仍是最后收到的同一份材料、本地接收后恰好四刻、距离服务器姿态为零到三刻、实际经过时间不超过 150 毫秒，且旧片末两刻也连续时，才允许为**该角色本次本地碰撞**再验一次。先在原交接点查两片是否仍重合，然后核对已经逐刻重放的真实足点。它不使 `StormSupport.current` 重新有效，不接管交互和选格，不产生新位移、插值、重传、延长观察或服务端授权。之后若仍无新姿态则不能再用。记录中的全局姿态为空时，原有实机验收仍按原规则拒绝。
 
-[第十九档记录](flex-storm-paired-gap.txt)中玩家连续四个落脚位置保持原样输入 `StormJoinTests.jointAlreadyUnderfoot`。按原版重力下降 0.078400 格会穿过表面。用 t2478 的切片复算得到普通竖直步幅 −0.024847，t2480 的服务端历史核准这个位置，并拒绝穿面。随后沿两个实际相邻姿态升高 2.79619 格，额外升高 0.001 格仍然拒绝。迟到、非连续、改版本、缺少交接、丢失任一步、改变身体尺寸、其他高度、重用旧片都包含拒绝对照。前一次的交接条件与保守拒绝标准均保留。
+[第十九档记录](../logs/flex-storm-paired-gap.txt)中玩家连续四个落脚位置保持原样输入 `StormJoinTests.jointAlreadyUnderfoot`。按原版重力下降 0.078400 格会穿过表面。用 t2478 的切片复算得到普通竖直步幅 −0.024847，t2480 的服务端历史核准这个位置，并拒绝穿面。随后沿两个实际相邻姿态升高 2.79619 格，额外升高 0.001 格仍然拒绝。迟到、非连续、改版本、缺少交接、丢失任一步、改变身体尺寸、其他高度、重用旧片都包含拒绝对照。前一次的交接条件与保守拒绝标准均保留。
 
 ```text
 PATCH_SEAM_CLOCK t=2480 at=2478 first=BlockPos{x=-943, y=-334, z=240} second=BlockPos{x=-943, y=-334, z=240} overlap=true move=(0.13727008052518386, -0.024846689717122672, 0.0010255345672476324)
@@ -220,7 +220,7 @@ BUILD SUCCESSFUL in 22s
 
 ### 第二十档在第一次交接之前停下
 
-[第二十档现场](flex-storm-repeated-clock.txt)对应上述修订，沿用第十六档的独立环境及相同配方。该趟也没有通过。最大客户端逻辑采样间隔为 137 毫秒，紧邻两次观测的本地时间都为 2459。角色从 (37.052188,161.591909,355.667210) 按旧斜面走了一步，提交位移 (0.215538,−0.024229,0.005128)。这一步在 t2459 本身成立。第二次记录时已收到 2463，原脚下姿态已经过期。服务端从 t2463 起有四次位置校正。第一次触地后 34/91 个样本接地，100 次物品采样各为 5 件。原稿四列 t2476 撤回。整趟没有发生第一次换片，不能当成上述复核逻辑的客户端通过样本。
+[第二十档现场](../logs/flex-storm-repeated-clock.txt)对应上述修订，沿用第十六档的独立环境及相同配方。该趟也没有通过。最大客户端逻辑采样间隔为 137 毫秒，紧邻两次观测的本地时间都为 2459。角色从 (37.052188,161.591909,355.667210) 按旧斜面走了一步，提交位移 (0.215538,−0.024229,0.005128)。这一步在 t2459 本身成立。第二次记录时已收到 2463，原脚下姿态已经过期。服务端从 t2463 起有四次位置校正。第一次触地后 34/91 个样本接地，100 次物品采样各为 5 件。原稿四列 t2476 撤回。整趟没有发生第一次换片，不能当成上述复核逻辑的客户端通过样本。
 
 ```sh
 python3 -B tools/check_storm_handoff.py --timing --stone --stopped --centres --negatives docs/flex-storm-repeated-clock.txt
@@ -244,7 +244,7 @@ BUILD SUCCESSFUL in 22s
 
 ## 走过黑曜石后松键前两步
 
-第二十一档同步了 `29e07e8` 的整套 `src/flex`，沿用[同一配方](../tools/recipes/storm-bridge-rising.txt)和单人测试环境。[实机抽样](flex-storm-two-steps.txt)可见以下顺序。
+第二十一档同步了 `29e07e8` 的整套 `src/flex`，沿用[同一配方](../../../tools/recipes/storm-bridge-rising.txt)和单人测试环境。[实机抽样](../logs/flex-storm-two-steps.txt)可见以下顺序。
 
 | 服务端时刻 | 观察 |
 |---|---|
@@ -279,13 +279,13 @@ python3 -B tools/check_storm_handoff.py --timing --stone --stopped --centres --n
 
 ## 拥挤主世界下的前沿骑手隔离与冷却退避（RTX 4070 实机复测）
 
-沿用相同配方 [storm-bridge-rising.txt](../tools/recipes/storm-bridge-rising.txt)，在 Windows、Intel i9-14900HX、NVIDIA GeForce RTX 4070 Laptop GPU（GL 4.6.0 NVIDIA 621.47）、1280×720、JDK 21.0.13.1、NeoForge 21.1.269、`-Pflex -Pshowcase -PnoMouseGrab=true` 单人集成服下复测第二臂连续通行。`-PnoMouseGrab=true` 由仅 `-Pshowcase` 注入的开发态 `witherstorm.showcase.mixins.json`（`8124680`）提供，取消 `MouseHandler#grabMouse` 并在窗口创建前设置 `GLFW_FOCUSED=FALSE` / `GLFW_FOCUS_ON_SHOW=FALSE`，正式 JAR 已排除。
+沿用相同配方 [storm-bridge-rising.txt](../../../tools/recipes/storm-bridge-rising.txt)，在 Windows、Intel i9-14900HX、NVIDIA GeForce RTX 4070 Laptop GPU（GL 4.6.0 NVIDIA 621.47）、1280×720、JDK 21.0.13.1、NeoForge 21.1.269、`-Pflex -Pshowcase -PnoMouseGrab=true` 单人集成服下复测第二臂连续通行。`-PnoMouseGrab=true` 由仅 `-Pshowcase` 注入的开发态 `witherstorm.showcase.mixins.json`（`8124680`）提供，取消 `MouseHandler#grabMouse` 并在窗口创建前设置 `GLFW_FOCUSED=FALSE` / `GLFW_FOCUS_ON_SHOW=FALSE`，正式 JAR 已排除。
 
 ### 修复前实机失败与根因
 
 在 `2be86c0` 基线上，即使以稳定 20.0 TPS 运行（客户端脚底最大墙钟间隔 69 ms，最长重复已知姿态 1 次 / 0 ms），`check_storm_handoff.py --timing --stone --stopped --centres --negatives` 仍以“存在位置校正”失败：客户端接地 42/88，`FLEX_CORRECT` 共 24 次，`STORM_FOOT_TRANSFER` 与 `STORM_LEASE_MOVE` 均为 0。
 
-逐刻诊断确认根因在 [StormWorkset.java](../src/flex/java/io/github/resetsai/witherstorm/flex/StormWorkset.java) 的调度队列与冷却表：
+逐刻诊断确认根因在 [StormWorkset.java](../../../src/flex/java/io/github/resetsai/witherstorm/flex/StormWorkset.java) 的调度队列与冷却表：
 
 - `StormFootprint`（`SIZE=512`）的粗包络覆盖了主世界地面 `Y=63`，约 50+ 个背景实体（猪、牛、羊、蜜蜂、溺尸、矿车箱、掉落物）持续进入单个 `Visitors(MAX_PROBES=4)`。
 - 冷却表上限仅 `4 * MAX_PROBES = 16`，背景实体互相驱逐，导致站在第二臂上行进的实体每轮被挤掉 13–14 刻：等到轮到探测时已经走到旧切片最外列（如 `dx=+6`），`StormJoin.Landing` 的 `inner(old)` 正确拒绝未证明邻域的交接，触发位置校正。
@@ -305,7 +305,7 @@ python3 -B tools/check_storm_handoff.py --timing --stone --stopped --centres --n
 - 将 `StormWorkset` 拆分为 `edge` 与 `pending` 两个各自受 `MAX_PROBES=4` 与循环 UUID 序约束的队列。`edge` 仅收已着地、站在活跃可拼接 `LIVE` 切片 `frontier`（`dx/dy/dz >= 4`）上且目标格未开的实体；切片内部（`!frontier`）或已开格直接返回，不占用探针也不进冷却。
 - 在 `note()` 的 `edge` 分支中，将 `present(jaw,at,16)`、`edgeCooldown` 与 `getLoadedChunksCount()` 检查前置到 `StormFloor.recentFoot` 之前，避免冷却期内的热路径几何查询；并允许 `StormFloor.recentFoot` 在 `actor.onGround()` 为真时安全接受 `visit == null`。
 - 将冷却表容量上限从 `16` 提升至 `COOLDOWN_CAP=256`，并对 `!near`、`ray_MISS`、`hit_reject` 施加 `MISS_COOLDOWN=20`（1 秒）退避，真实命中但 `not_ready` / `central` / `!frontier` 仍保持 4 刻短冷却。
-- 最小化开放 `StormFloor.history`、`StormSupport.active` / `source` 及 `StormWorkset` 内部字段/方法为 package-private；[StormJoinTests.java](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormJoinTests.java) 的回归测试 `frontierRiderNotStarvedByPendingMobs` 完全移除反射，覆盖：内部不入队、24 只空打背景牛在超过旧上限 16 后全部保留并收到 20 刻退避不再重入、16 只背景牛洪峰下前沿骑手仍进入独立 `edge` 队列、离空不入队、最外列 `(-944)` 仍被 `inner()` 拒绝、已开格不重入、独立 `edgeCooldown` 不污染 `cooldown` 且冷却期内提前跳过。
+- 最小化开放 `StormFloor.history`、`StormSupport.active` / `source` 及 `StormWorkset` 内部字段/方法为 package-private；[StormJoinTests.java](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormJoinTests.java) 的回归测试 `frontierRiderNotStarvedByPendingMobs` 完全移除反射，覆盖：内部不入队、24 只空打背景牛在超过旧上限 16 后全部保留并收到 20 刻退避不再重入、16 只背景牛洪峰下前沿骑手仍进入独立 `edge` 队列、离空不入队、最外列 `(-944)` 仍被 `inner()` 拒绝、已开格不重入、独立 `edgeCooldown` 不污染 `cooldown` 且冷却期内提前跳过。
 
 ### 通过结果与边界
 

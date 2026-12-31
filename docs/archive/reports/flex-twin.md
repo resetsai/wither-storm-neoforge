@@ -1,6 +1,6 @@
 # 共用真实机房的双向分支实验
 
-[TwinPose](../src/flexTests/java/io/github/resetsai/witherstorm/flex/TwinPose.java) · [Lattice](../src/flex/java/io/github/resetsai/witherstorm/flex/Lattice.java) · [GameTest](../src/flexTests/java/io/github/resetsai/witherstorm/flex/TwinPoseTests.java)
+[TwinPose](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/TwinPose.java) · [Lattice](../../../src/flex/java/io/github/resetsai/witherstorm/flex/Lattice.java) · [GameTest](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/TwinPoseTests.java)
 
 这是 `-Pflex -PsableLab` 开发源集的几何实验，先解决从同一机房左右两边伸出的分支。两个分支分别从局部 −X、+X 方向出发，可同时抬升、同时朝同一个侧向弯曲，也可各选方向。共用一片连续材料空间、一份工作区地址和一个瞬时映射。未增加身体实体、显示实体、库存、玩家建筑特例或新命令。
 
@@ -58,4 +58,4 @@ if (proposal != current && SweepGuard.obstacle(world,a,b) == null)
 
 以上结果使用预览控制帧和真实材料，验证了坐标、面连续性、物理预算与原版机器寻址。测试没有让玩家实际跨根开菜单，没有校核新分支的 Sable 动力响应，也没有验证整座双向结构穿越地形或双端网络同步。
 
-[主工程回归摘录](flex-twin-results.txt)包含几何和跨根机房两项。同一套件的 98 项必测用例均通过。
+[主工程回归摘录](../logs/flex-twin-results.txt)包含几何和跨根机房两项。同一套件的 98 项必测用例均通过。

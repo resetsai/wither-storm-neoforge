@@ -1,6 +1,6 @@
 # Iris 光影下的近距离光芯
 
-本文复核[牵引光束](flex-storm-light.md)的近距离可读性。客户端只改变画面中的透光分配，服务端锁定、每刻施力、材料收据和地形权限不由画面判断。
+本文复核[牵引光束](../../rendering/flex-storm-light.md)的近距离可读性。客户端只改变画面中的透光分配，服务端锁定、每刻施力、材料收据和地形权限不由画面判断。
 
 ## T13 同姿态对照
 
@@ -21,9 +21,9 @@ Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7、Sodium 0.8.15、Iris 1.8.14
 
 | Axis | Close |
 |---|---|
-| ![光轴前方看见尸壳和猪](media/exact/heart13-Axis.jpg) | ![第二个近距离视角](media/exact/heart13-Close.jpg) |
+| ![光轴前方看见尸壳和猪](../../media/exact/heart13-Axis.jpg) | ![第二个近距离视角](../../media/exact/heart13-Close.jpg) |
 | Near | Wide |
-| ![侧面未辨出目标](media/exact/heart13-Near.jpg) | ![另一侧未辨出目标](media/exact/heart13-Wide.jpg) |
+| ![侧面未辨出目标](../../media/exact/heart13-Near.jpg) | ![另一侧未辨出目标](../../media/exact/heart13-Wide.jpg) |
 
 以服务端真实位置和镜头矩阵投回原始 1280×720 帧。Axis 尸壳区域 x=586…599、y=350…393，RGB 三通道合并均值在 0.91、0、0.91 三帧为 94.8、94.9、94.1。猪区域 x=690…719、y=367…388，均值 105.9、106.5、106.2。两者在切换前后始终可见。不能把这两个成功机位归功于 0.91，也不能从另外两个失败机位直接推断光芯过曝。自研路径的固定区域坐标未套用到这一组不同姿态。
 
@@ -51,12 +51,12 @@ Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7、Sodium 0.8.15、Iris 1.8.14
 
 | Wide，真实玩家远离观察点 | Wide，真实玩家移近 |
 |---|---|
-| ![关闭光束也没有实体](media/exact/heart14-WideBody.jpg) | ![同样关闭光束后画面有三只实体](media/exact/heart14-SideBody.jpg) |
-| ![只有光束没有目标](media/exact/heart14-WideNew.jpg) | ![角色移近后光束内外能同时看到实体](media/exact/heart14-SideNew.jpg) |
+| ![关闭光束也没有实体](../../media/exact/heart14-WideBody.jpg) | ![同样关闭光束后画面有三只实体](../../media/exact/heart14-SideBody.jpg) |
+| ![只有光束没有目标](../../media/exact/heart14-WideNew.jpg) | ![角色移近后光束内外能同时看到实体](../../media/exact/heart14-SideNew.jpg) |
 
 | Near，真实玩家远离观察点 | Near，真实玩家移近 |
 |---|---|
-| ![束内看不到目标](media/exact/heart14-NearNew.jpg) | ![视距边缘仅有浅色轮廓](media/exact/heart14-LocalNew.jpg) |
+| ![束内看不到目标](../../media/exact/heart14-NearNew.jpg) | ![视距边缘仅有浅色轮廓](../../media/exact/heart14-LocalNew.jpg) |
 
 Near 机位的尸壳视轴距离 48.27 格，场内猪 51.78 格，在 3 区块视距边缘，移近真实玩家后也只能辨认浅色轮廓。拍摄近处交互宜把玩家和镜头都移近目标，避免只把镜头拉远。没有修改玩家视距、雾、场景照明或光影包设置来规避这个限制。
 
@@ -66,6 +66,6 @@ Near 机位的尸壳视轴距离 48.27 格，场内猪 51.78 格，在 3 区块�
 
 | Axis 不画光束 | Axis 启用 0.91 |
 |---|---|
-| ![尸壳和猪位于眼前](media/exact/heart14-AxisBody.jpg) | ![尸壳和猪在光芯前保持可读](media/exact/heart14-AxisNew.jpg) |
+| ![尸壳和猪位于眼前](../../media/exact/heart14-AxisBody.jpg) | ![尸壳和猪在光芯前保持可读](../../media/exact/heart14-AxisNew.jpg) |
 
 在移近后的 Wide 机位，以尸壳中点 `610,327` 为中心取 10×34 像素，0 和 0.91 的三通道均值分别为 102.1 与 102.3。两者看起来都清楚，不能宣称在这个包中单独调亮芯系数便显著改善可读性。保留自研路径已经验证的系数，不加生物专属光效，也不取消其他模组的实体剔除。

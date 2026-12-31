@@ -1,6 +1,6 @@
 # 光影包内的近身方块受光
 
-范围限定为 [EXACT 图集](flex-exact-atlas.md)、1∶1 和 Iris 确认已开启光影的主画面。未安装 Iris、关包、包状态不明、阴影 pass、无实体着色器都不会启动主世界受光查询。近景材质失效仍保留原格几何。这里不会把投影变成主世界地形，也不会增删隐形光源、改动光照传播、天气、时刻、天色或玩家设置。
+范围限定为 [EXACT 图集](../../rendering/flex-exact-atlas.md)、1∶1 和 Iris 确认已开启光影的主画面。未安装 Iris、关包、包状态不明、阴影 pass、无实体着色器都不会启动主世界受光查询。近景材质失效仍保留原格几何。这里不会把投影变成主世界地形，也不会增删隐形光源、改动光照传播、天气、时刻、天色或玩家设置。
 
 ## 两种独立的光照
 
@@ -13,7 +13,7 @@
 
 ## 复现
 
-在独立开发档按[近景测试](flex-exact-atlas.md#复拍)准备 MakeUp Ultra Fast 9.6b、Iris 1.8.14-beta.1、Sodium 0.8.15。复现用 Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7、Mesa llvmpipe 1280×720、两核。
+在独立开发档按[近景测试](../../rendering/flex-exact-atlas.md#复拍)准备 MakeUp Ultra Fast 9.6b、Iris 1.8.14-beta.1、Sodium 0.8.15。复现用 Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7、Mesa llvmpipe 1280×720、两核。
 
 同一帧姿态用 `/flex storm show 1000 480 160 1` 和 `/flex storm bind`，镜头 `53.8 150.1 408.5` 看向 `51.5 146.4 405.5`，FOV 57°。在隔离档临时将游戏时间设为 3000，待区块、光照与阴影稳定后冻结。上表面 13×13 按 SVOL 坐标 x=−955…−943、y=−334、z=239…251 核对，169 格均属于组 2，材料号 3 是黑石。对照表面中心 `51 147 405` 紧邻位置。测试时在 y=155、x=35…67、z=389…421 放置全实石顶盖，在 `50 147 405` 加一枚真实菌光体。对照 JVM 属性 `-Dwitherstorm.noHostLight=true` 恢复旧天空值，保持影图和几何路径一致。
 
@@ -52,12 +52,12 @@ T12 使用 `c1b72d4` 加上文受光路径。对照组另外在主世界铺设 x
 
 | 夜间固定天空值 | 夜间按实际天空光和方块光 |
 |---|---|
-| ![旧方式中没有明显暖色反光](media/exact/host-OldNightLamp.jpg) | ![实际方块光照到光源旁的黑石](media/exact/host-SkinNightLamp.jpg) |
+| ![旧方式中没有明显暖色反光](../../media/exact/host-OldNightLamp.jpg) | ![实际方块光照到光源旁的黑石](../../media/exact/host-SkinNightLamp.jpg) |
 
 | 投影上的黑石 | 同种原生地形 |
 |---|---|
-| ![日间光照](media/exact/host-SkinSun.jpg) | ![日间原生地形](media/exact/host-NativeSun.jpg) |
-| ![实心石顶盖下的局部光](media/exact/host-SkinRoofLamp.jpg) | ![原生地形顶盖下的局部光](media/exact/host-NativeRoofLamp.jpg) |
+| ![日间光照](../../media/exact/host-SkinSun.jpg) | ![日间原生地形](../../media/exact/host-NativeSun.jpg) |
+| ![实心石顶盖下的局部光](../../media/exact/host-SkinRoofLamp.jpg) | ![原生地形顶盖下的局部光](../../media/exact/host-NativeRoofLamp.jpg) |
 
 使用原始未缩放的 1280×720 PNG 和 Pillow 可复算中心格读数。按上文复拍，先放左侧投影照片，再放右侧对应的原生对照。图中的 JPEG 用于预览。灯位用 `--lamp east`、`south`、`north` 或 `west` 指定，无灯时省略。命令检查图像格式和取样覆盖量，机位、光影和光源是否相符仍须核对。
 
@@ -68,7 +68,7 @@ python3 -B tools/measure_storm_tile.py Tile12SkinEast.png Tile12NativeEast.png -
 
 ## 真实木桶和自己的投影
 
-[实际放置脚本](flex-native-cell.txt)在第二臂表面放置普通朝上木桶。第一次放置被事件取消，复查为空，手里仍有桶。下一次真实放置成功。贴住原稿的底面不可见，主画面和太阳影图都提交 5 面。原版主世界没有额外创建木桶。
+[实际放置脚本](../logs/flex-native-cell.txt)在第二臂表面放置普通朝上木桶。第一次放置被事件取消，复查为空，手里仍有桶。下一次真实放置成功。贴住原稿的底面不可见，主画面和太阳影图都提交 5 面。原版主世界没有额外创建木桶。
 
 用 `53.55 149.16 402.65` 看向 `51.5 147.52 405.5`，FOV 43°，固定世界时刻 9000。保留整模的阴影，单独关掉附加物投影做对照。下表取原帧桶左下方黑石面矩形 x=440…538、y=535…591 的 RGB 均值。对照时仅在独立测试实例改变 `-Dwitherstorm.noFixtureSun=true`，默认允许符合条件的实面投影。
 
@@ -80,7 +80,7 @@ python3 -B tools/measure_storm_tile.py Tile12SkinEast.png Tile12NativeEast.png -
 
 | 不提交木桶影子 | 提交同一只木桶的真实轮廓 |
 |---|---|
-| ![同一只桶在光下没有投影](media/exact/light-CastOff.jpg) | ![影子延伸至左下方的真实黑石格](media/exact/light-CastOn.jpg) |
+| ![同一只桶在光下没有投影](../../media/exact/light-CastOff.jpg) | ![影子延伸至左下方的真实黑石格](../../media/exact/light-CastOn.jpg) |
 
 影图严格限于 [Iris 正交太阳阶段](flex-shader-compat.md)。只有当前支撑快照已核验、部件使用实心模型且检查到只有 `solid` 层时才投射。太阳与主画面共用形变角点和四面体插值。太阳使用自己的视图和投影矩阵，既不按玩家的主视锥剔除，也不做主视图的远深度折算。确认到 MakeUp 的 `shadow_basic_color` 实际接收木桶，其他光影包可能有不同规则。每次投影至多使用现有局部网格的 16,384 面，1 批。单箱、玻璃、作物、栅格镂空或不明着色层不会被强行当作实面。影图不创建额外实体。离开、撤销与重载会归还显存和临时顶点缓冲。
 
@@ -88,11 +88,11 @@ python3 -B tools/measure_storm_tile.py Tile12SkinEast.png Tile12NativeEast.png -
 
 | 固定天空值 | 读取实际天空光和方块光 |
 |---|---|
-| ![石板下照旧明亮](media/exact/light-OldRoof.jpg) | ![石板下天空光降到零](media/exact/light-BoxRoof.jpg) |
-| ![灯在旁边但木桶仍是冷色](media/exact/light-OldLamp.jpg) | ![桶壁与黑石面接收暖光](media/exact/light-BoxLamp.jpg) |
+| ![石板下照旧明亮](../../media/exact/light-OldRoof.jpg) | ![石板下天空光降到零](../../media/exact/light-BoxRoof.jpg) |
+| ![灯在旁边但木桶仍是冷色](../../media/exact/light-OldLamp.jpg) | ![桶壁与黑石面接收暖光](../../media/exact/light-BoxLamp.jpg) |
 
 | 关包转回自研渲染 | 再开包并完整重载后 |
 |---|---|
-| ![关包时的木桶与菌光体](media/exact/light-BareBox.jpg) | ![重新开启光影包后受光恢复](media/exact/light-ReloadBox.jpg) |
+| ![关包时的木桶与菌光体](../../media/exact/light-BareBox.jpg) | ![重新开启光影包后受光恢复](../../media/exact/light-ReloadBox.jpg) |
 
 包状态实测 `true → false → true`，重载记录为 `complete=true active=true`。重载后重新绑定模型与纹理，未见绘制失败。记录的单人演示服务器刻为 2447 入桶 17 件圆石、3346 重新打开仍为 17、3398 取回后桶中 0、玩家 17，3460 退出窗口后区块票为 0。只代表这次取景过程中的库存守恒，不能据此推断所有插件和断线场景兼容。

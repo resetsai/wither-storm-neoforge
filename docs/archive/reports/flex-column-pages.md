@@ -1,6 +1,6 @@
 # M5.2a · 只取当前窗口需要的材料页
 
-[窗口与编解码](../src/flexTests/java/io/github/resetsai/witherstorm/flex/ColumnPages.java) · [开发 GameTest](../src/flexTests/java/io/github/resetsai/witherstorm/flex/ColumnPagesTests.java) · [实测摘录](flex-column-pages-results.txt)
+[窗口与编解码](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/ColumnPages.java) · [开发 GameTest](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/ColumnPagesTests.java) · [实测摘录](../logs/flex-column-pages-results.txt)
 
 这是 `-Pflex -PsableLab` 开发源集中的试验。沿用现有 `CellGrid` 和原版方块状态。页面内没有可操作库存、方块实体和区块票据。常规 `-Pflex` 的机房、长臂、存档、网络通道和观察范围均未改动。
 

@@ -51,7 +51,7 @@ java -cp /tmp/flex-motion io.github.resetsai.witherstorm.flex.MotionBench
 
 ## 真实动力验证
 
-用 NeoForge 1.21.1 开发 GameTest、Sable 2.0.7 和独立工坊坐标做五项动作测试。主工程通过 `ArmAction` 接到真实电机。对照驱动仅编入 `MotionTests.Trial`。下表来自独立开发副本，主仓可用下列命令复测，并与[集成记录](flex-reach-physics-results.txt)比较。
+用 NeoForge 1.21.1 开发 GameTest、Sable 2.0.7 和独立工坊坐标做五项动作测试。主工程通过 `ArmAction` 接到真实电机。对照驱动仅编入 `MotionTests.Trial`。下表来自独立开发副本，主仓可用下列命令复测，并与[集成记录](../logs/flex-reach-physics-results.txt)比较。
 
 ```sh
 ./gradlew -Pflex -PsableLab runGameTestServer

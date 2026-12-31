@@ -2,7 +2,7 @@
 
 Minecraft Java 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 的创造模式纯方块完全体，目标是在同一座 3,000 格原稿上统一动作、战损、真实交互与材料收支。
 
-- **活跃主线**：`main`（以当前 `HEAD` 与云端 CI 全绿状态为准）；历史归档锚点 `ba06b9e` 仅用于追溯 [`docs/DECISIONS.md`](docs/DECISIONS.md)、[`docs/HANDOFF.md`](docs/HANDOFF.md) 与 [`docs/architecture.md#基线实现与不变量`](docs/architecture.md#基线实现与不变量)。
+- **活跃主线**：`main`（以当前 `HEAD` 与云端 CI 全绿状态为准）；历史归档锚点 `ba06b9e` 仅用于追溯 [`docs/DECISIONS.md`](docs/archive/snapshots/DECISIONS.md)、[`docs/HANDOFF.md`](docs/archive/snapshots/HANDOFF.md) 与 [`docs/architecture.md#基线实现与不变量`](docs/architecture.md#基线实现与不变量)。
 - **文档唯一总索引（SSOT）**：所有规范层级、冲突裁决顺序、ADR 总表与活跃/历史文档分类均以 [**`docs/INDEX.md`**](docs/INDEX.md) 为准。中文交接，保留原始 API、指令与路径。
 
 ## 首轮只读，按任务展开
@@ -14,15 +14,15 @@ Minecraft Java 1.21.1 / NeoForge 21.1.269 / Sable 2.0.7 的创造模式纯方块
 
 | 任务 | 首读 | 需要证据时再读 |
 |---|---|---|
-| 权威层级、ADR 总表与文档分类 | [文档权威索引](docs/INDEX.md)、[工程指南](docs/agent-engineering-guide.md) | [历史决策快照](docs/DECISIONS.md)、[原始 ADR](docs/decisions/) |
+| 权威层级、ADR 总表与文档分类 | [文档权威索引](docs/INDEX.md)、[工程指南](docs/agent-engineering-guide.md) | [历史决策快照](docs/archive/snapshots/DECISIONS.md)、[原始 ADR](docs/decisions) |
 | 底层原语复用、类分布与防重造轮子 | [核心原语地图](docs/REPO_MAP.md)、[架构与反熵增门禁](tools/check_arch_fitness.py) | [REPO_MAP 生成器](tools/gen_repo_map.py)、[工业化标准](docs/industrial-standards.md) |
-| 能力、范围、当前里程碑与交接 | [路线图](ROADMAP.md)、[试玩](README.md) | [创造模式](docs/creative-body.md)、[历史交接快照](docs/HANDOFF.md) |
-| 数据归属、调用链、常量与交叉检查 | [基线架构](docs/architecture.md#基线实现与不变量) | [长期设计](docs/architecture.md#长期设计与验收)、[实验](docs/architecture-probes.md) |
-| 触手、切片、原格操作与访客 AI | [工程指南 §4](docs/agent-engineering-guide.md#4-当前基线速览main-合入-hygiene--m65a--m65b-part2)、[最后失败场次](docs/flex-storm-lease-handoff.md) | [邻片](docs/flex-storm-nearby.md)、[容器](docs/flex-native-cell.md)、[居民与访客](docs/flex-mobile-authority.md) |
-| 身体损伤、环流与工坊修补 | [战损](docs/flex-storm-scars.md)、[整模账本](docs/flex-stage-supply.md) | [拦截](docs/flex-stage-hand.md)、[组织修补](docs/flex-tissue-repair.md) |
-| 原稿、M6.5a 逐格渲染、光影与动作 | [原稿](models/storm-v1/README.md)、[全身原格](docs/flex-storm-exact.md)、[逐格渲染](docs/flex-exact-renderer.md) | [近场图集](docs/flex-exact-atlas.md)、[投影](docs/flex-storm-shadow.md)、[光影约定](docs/decisions/0010-pack-lighting.md) |
-| 管理、眼、口、臂、攻击 | [授权](docs/storm-management.md)、[能力](docs/storm-abilities.md) | [巡视](docs/flex-patrol.md)、[眼损](docs/flex-eye.md)、[咬合](docs/flex-bite.md)、[弹头](docs/flex-shot-face.md) |
-| 构建、云端 CI、风险分级与实机 | [贡献](CONTRIBUTING.md)、[工业化标准](docs/industrial-standards.md)、[CI 配置](tools/ci_config.json)、[CI 执行器](tools/ci_run.py) | [文档卫生门禁](tools/check_repo_hygiene.py)、[架构门禁](tools/check_arch_fitness.py)、[PR 风险分级](tools/check_pr_risk.py)、[柔性试验](docs/flex.md) |
+| 能力、范围、当前里程碑与交接 | [路线图](ROADMAP.md)、[试玩](README.md) | [创造模式](docs/guides/creative-body.md)、[历史交接快照](docs/archive/snapshots/HANDOFF.md) |
+| 数据归属、调用链、常量与交叉检查 | [基线架构](docs/architecture.md#基线实现与不变量) | [长期设计](docs/architecture.md#长期设计与验收)、[实验](docs/archive/legacy/architecture-probes.md) |
+| 触手、切片、原格操作与访客 AI | [工程指南 §4](docs/agent-engineering-guide.md#4-当前基线速览main-合入-hygiene--m65a--m65b-part2)、[最后失败场次](docs/archive/reports/flex-storm-lease-handoff.md) | [邻片](docs/archive/reports/flex-storm-nearby.md)、[容器](docs/archive/reports/flex-native-cell.md)、[居民与访客](docs/archive/reports/flex-mobile-authority.md) |
+| 身体损伤、环流与工坊修补 | [战损](docs/archive/reports/flex-storm-scars.md)、[整模账本](docs/archive/reports/flex-stage-supply.md) | [拦截](docs/archive/reports/flex-stage-hand.md)、[组织修补](docs/archive/reports/flex-tissue-repair.md) |
+| 原稿、M6.5a 逐格渲染、光影与动作 | [原稿](models/storm-v1/README.md)、[全身原格](docs/rendering/flex-storm-exact.md)、[逐格渲染](docs/rendering/flex-exact-renderer.md) | [近场图集](docs/rendering/flex-exact-atlas.md)、[投影](docs/rendering/flex-storm-shadow.md)、[光影约定](docs/decisions/0010-pack-lighting.md) |
+| 管理、眼、口、臂、攻击 | [授权](docs/guides/storm-management.md)、[能力](docs/guides/storm-abilities.md) | [巡视](docs/archive/reports/flex-patrol.md)、[眼损](docs/archive/reports/flex-eye.md)、[咬合](docs/archive/reports/flex-bite.md)、[弹头](docs/archive/reports/flex-shot-face.md) |
+| 构建、云端 CI、风险分级与实机 | [贡献](CONTRIBUTING.md)、[工业化标准](docs/industrial-standards.md)、[CI 配置](tools/ci_config.json)、[CI 执行器](tools/ci_run.py) | [文档卫生门禁](tools/check_repo_hygiene.py)、[架构门禁](tools/check_arch_fitness.py)、[PR 风险分级](tools/check_pr_risk.py)、[柔性试验](docs/guides/flex.md) |
 
 ## 绝对红线
 

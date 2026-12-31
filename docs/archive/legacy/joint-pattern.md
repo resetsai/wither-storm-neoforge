@@ -1,10 +1,10 @@
 # 两段方块接在一起，机器能认出另一半吗？
 
-> 本页记录 0.3.0 双 Plot 方案及相关对照。跨段限制仅适用于这套实验。后续开发遵循[统一网格与全体积形变](architecture.md)和[长期路线图](../ROADMAP.md)。
+> 本页记录 0.3.0 双 Plot 方案及相关对照。跨段限制仅适用于这套实验。后续开发遵循[统一网格与全体积形变](../../architecture.md)和[长期路线图](../../../ROADMAP.md)。
 
 在 Minecraft 1.21.1、NeoForge 21.1.269、[Sable 2.0.7](https://modrinth.com/mod/sable/version/vmXpTRHT)、Java 21 的专用 GameTest 服务器上，两个刚体锁直后，原版凋零结构、红石块与灯、漏斗与箱子都没有自动跨段工作。给特定逻辑提供跨段映射或端口后，三个实验均能在关节弯曲时工作。**普通 0.3.0 玩家版本不含这些实验。**
 
-[加入实验映射前的对照日志](joint-native-results.txt) · [最终测试日志摘录](joint-pattern-results.txt) · [全部测试代码](../src/blockTests/java/io/github/resetsai/witherstorm/lab)
+[加入实验映射前的对照日志](../logs/joint-native-results.txt) · [最终测试日志摘录](../logs/joint-pattern-results.txt) · [全部测试代码](../../../src/blockTests/java/io/github/resetsai/witherstorm/lab)
 
 ## 关节管运动，地址管邻接
 
@@ -40,7 +40,7 @@ Sable 的公开接口提供了相关基础能力。可用 `SableCompanion.getAll
 
 ### 映射怎样工作
 
-1. [实验 Mixin](../src/blockTests/java/io/github/resetsai/witherstorm/lab/mixin/WitherShapeMixin.java) 在原版检查失败后调用 [JointPatternBridge](../src/blockTests/java/io/github/resetsai/witherstorm/lab/JointPatternBridge.java)。作用域仅覆盖专用测试服上的一次指定放置，结束后立即清除。
+1. [实验 Mixin](../../../src/blockTests/java/io/github/resetsai/witherstorm/lab/mixin/WitherShapeMixin.java) 在原版检查失败后调用 [JointPatternBridge](../../../src/blockTests/java/io/github/resetsai/witherstorm/lab/JointPatternBridge.java)。作用域仅覆盖专用测试服上的一次指定放置，结束后立即清除。
 2. 验证关节仍有效，两处轴心采样偏差均小于 0.02 格。对齐模式要求外侧四个采样点与左段延伸网格偏差均小于 0.02 格。允许弯曲时放宽到 0.40 格。在本例约 1.118 格的力臂下，相当于容许约 20.6° 偏航。这个容差由项目设定，Sable 本身没有给出这一角度上限。
 3. 把虚拟 3×3 平面中的九格对应到两段实际坐标，同一逻辑格若在另一段也有占用就拒绝。让每格的真实 `BlockInWorld` 接受原版 `BlockPattern` 对应位置的检查，包括两个空气格。
 4. 将带有真实地址的匹配结果交还原版。没有复制材料、临时拼到第三处或手动生成凋零。断开后即使空间仍对齐也不允许匹配。
@@ -62,7 +62,7 @@ Sable 的公开接口提供了相关基础能力。可用 `SableCompanion.getAll
 
 ## 每块单独运动的代价
 
-[逐块测试](../src/blockTests/java/io/github/resetsai/witherstorm/lab/SingleCellTests.java)用了七块石头，各有独立 UUID、质量和刚体，中间六个关节，每处转 15°。最初使用自由偏航弹簧，第 200 刻总弯角仍漂到约 110°。改为逐渐旋转约束的局部坐标系，保持相对姿势锁定，让物理解算器带动方块。最终 200 刻测试中，第 120 至 200 刻的最大总角度误差约 0.002°，末端离理想位置最多约 0.047 格。
+[逐块测试](../../../src/blockTests/java/io/github/resetsai/witherstorm/lab/SingleCellTests.java)用了七块石头，各有独立 UUID、质量和刚体，中间六个关节，每处转 15°。最初使用自由偏航弹簧，第 200 刻总弯角仍漂到约 110°。改为逐渐旋转约束的局部坐标系，保持相对姿势锁定，让物理解算器带动方块。最终 200 刻测试中，第 120 至 200 刻的最大总角度误差约 0.002°，末端离理想位置最多约 0.047 格。
 
 这是受控弯曲。相邻刚体之间禁用了彼此的接触，立方体内侧会互相穿入，外侧可能张开。轴心误差小不保证连续表面，未验证抓取受力或大规模性能。下一代设计用共享顶点映射外壁、内腔和玩家建筑。每个可点击面须能回到真实格，挖掉方块后应随即移除相应表面。玩家脚底接触仍需独立验证。
 

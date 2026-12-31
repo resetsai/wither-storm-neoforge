@@ -1,13 +1,13 @@
 # M5.3 停用前的整档备份与回退
 
-[flex_backup.py](../tools/flex_backup.py) 用于已停服的 Minecraft Java 1.21.1 实验世界。它能检查已装配结构的存储位置，把整个世界按原目录和文件内容保存到一个新 ZIP，并在不解压的情况下校验。它不会卸载模组、重写 NBT、恢复世界或转换存档版本。
+[flex_backup.py](../../../tools/flex_backup.py) 用于已停服的 Minecraft Java 1.21.1 实验世界。它能检查已装配结构的存储位置，把整个世界按原目录和文件内容保存到一个新 ZIP，并在不解压的情况下校验。它不会卸载模组、重写 NBT、恢复世界或转换存档版本。
 
 ## 为什么要保留整个世界
 
 | 识别结果 | 实际存储 | 回退风险 |
 | --- | --- | --- |
-| `blockrig` | [0.3.0 BlockRig](../src/main/java/io/github/resetsai/witherstorm/BlockRig.java) 在各自维度的 `data/witherstorm_blockrig.dat` 保存 Base、Arm 两个 Sable 身份及锚点。真实方块还依赖该维度的区块和 `sublevels` 存储。 | 只复制登记文件不能恢复两个 Plot。 |
-| `flex` | [FlexRig](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRig.java) 在主世界 `data/witherstorm_flex.dat` 保存结构 UUID、锚点、工坊原点、已接受姿态及材料事务。真实方块、箱子和漏斗保存在 `dimensions/witherstorm/workshop` 下的区块。 | 默认包不提供这套维度和注册内容。只复制主世界会丢失工坊。 |
+| `blockrig` | [0.3.0 BlockRig](../../../src/main/java/io/github/resetsai/witherstorm/BlockRig.java) 在各自维度的 `data/witherstorm_blockrig.dat` 保存 Base、Arm 两个 Sable 身份及锚点。真实方块还依赖该维度的区块和 `sublevels` 存储。 | 只复制登记文件不能恢复两个 Plot。 |
+| `flex` | [FlexRig](../../../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRig.java) 在主世界 `data/witherstorm_flex.dat` 保存结构 UUID、锚点、工坊原点、已接受姿态及材料事务。真实方块、箱子和漏斗保存在 `dimensions/witherstorm/workshop` 下的区块。 | 默认包不提供这套维度和注册内容。只复制主世界会丢失工坊。 |
 | `mixed` | 两套登记表同时存在。柔性开发版仍有 `/blockrig`，可能同时使用两种存储。 | 两套依赖都必须保留。 |
 
 这些标签按磁盘证据分类，无法推断上次实际运行的 JAR。未装配、缺少登记表、工坊与登记表不匹配或装配未完成时，本工具拒绝打包。遇到这种情况保留所有源文件，按停服后的存储快照流程另行留存，不要删除异常目录来使检查通过。
@@ -44,12 +44,12 @@ sha256sum "$archive"
 
 ## 本轮证据
 
-运行 `python3 -B -m unittest tools.test_flex_backup`。[8 项合成测试](../tools/test_flex_backup.py) 覆盖整档逐字节核对、普通与混合标记、两类活动锁、缺件与空白区块、链接与路径冲突、实例和敏感文件名、复制中变动及目标抢占、重算 ZIP 校验码后的内容篡改。所有创建和改动均在一次性临时数据中进行。
+运行 `python3 -B -m unittest tools.test_flex_backup`。[8 项合成测试](../../../tools/test_flex_backup.py) 覆盖整档逐字节核对、普通与混合标记、两类活动锁、缺件与空白区块、链接与路径冲突、实例和敏感文件名、复制中变动及目标抢占、重算 ZIP 校验码后的内容篡改。所有创建和改动均在一次性临时数据中进行。
 
-另对[先前干净停服的独立测试世界](flex-server.md)做过一次只读检查。识别到 51 个文件，共 8,799,966 字节，8 个非空地形区域文件，其中工坊 4 个。长臂需用的 4 个工坊区块均通过检查。结构 UUID 为 `166e8361-130c-4888-9b24-01e9adc1c24f`，主世界锚点 (80, 118, 160)，工坊原点 (12, 110, 0)，姿态 1620，休眠中，与[停服记录](flex-server-results.txt)一致。该世界没有用于归档、恢复或启动测试。
+另对[先前干净停服的独立测试世界](flex-server.md)做过一次只读检查。识别到 51 个文件，共 8,799,966 字节，8 个非空地形区域文件，其中工坊 4 个。长臂需用的 4 个工坊区块均通过检查。结构 UUID 为 `166e8361-130c-4888-9b24-01e9adc1c24f`，主世界锚点 (80, 118, 160)，工坊原点 (12, 110, 0)，姿态 1620，休眠中，与[停服记录](../logs/flex-server-results.txt)一致。该世界没有用于归档、恢复或启动测试。
 
 ## 单机备份还原实测
 
 另选一个已正常退出的单机测试世界。运行 `backup`、`verify --against`，仅将本地生成且已核验的归档中的 world 目录解到另一个新建的测试目录，再执行 `verify --against`。还原前后共 47 个文件、13,539,461 字节逐文件一致。用新的测试目录名重开游戏。原世界名与目录名不相同，自动演示脚本按保护条件没有执行。游戏正常显示弯曲的长臂，关闭窗口后原始 ZIP 再与原档核对仍然相同。
 
-[还原记录](flex-backup-results.txt) · [实机截图](media/recovery/reloaded.jpg)。新副本以同一 UUID 从 v8631 唤醒，关闭时 v9954。四张票已释放，无重复装配。两次构建都属于同一柔性预览系列。这次没有检验跨大版本升级、降级或逐槽打开容器。
+[还原记录](../logs/flex-backup-results.txt) · [实机截图](../../media/recovery/reloaded.jpg)。新副本以同一 UUID 从 v8631 唤醒，关闭时 v9954。四张票已释放，无重复装配。两次构建都属于同一柔性预览系列。这次没有检验跨大版本升级、降级或逐槽打开容器。

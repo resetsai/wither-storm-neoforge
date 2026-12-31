@@ -1,6 +1,6 @@
 # M5.1 · 踩动真实石质压力板
 
-[脚下接触](../src/flex/java/io/github/resetsai/witherstorm/flex/PlateContacts.java) · [单点 Mixin](../src/flex/java/io/github/resetsai/witherstorm/flex/mixin/StonePlate.java) · [GameTest](../src/flexTests/java/io/github/resetsai/witherstorm/flex/PlateTests.java) · [用例摘录](flex-plate-results.txt) · [两次客户端记录](flex-plate-client-results.txt)
+[脚下接触](../../../src/flex/java/io/github/resetsai/witherstorm/flex/PlateContacts.java) · [单点 Mixin](../../../src/flex/java/io/github/resetsai/witherstorm/flex/mixin/StonePlate.java) · [GameTest](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/PlateTests.java) · [用例摘录](../logs/flex-plate-results.txt) · [两次客户端记录](../logs/flex-plate-client-results.txt)
 
 在机房过道的整格地板上放置一盏红石灯，在相邻位置放置原版石质压力板。走到板上，旁边的灯应点亮。原版会定时复核压力，走开后等至少 24 刻再看灯。可以用镐回收板。拆下面的地板前先取下板。
 
@@ -14,19 +14,19 @@
 
 ## 实机遇到的两个反例
 
-[初次脚本](flex-plate.txt)在全新开发世界用生存玩家放灯、放板、踩下、转身走开、挖取，然后用捡回来的同一块板重试。首轮授权投影上的放置和挖掘均按原始物品计数。记录里的旧代码有以下两种现象。
+[初次脚本](../logs/flex-plate.txt)在全新开发世界用生存玩家放灯、放板、踩下、转身走开、挖取，然后用捡回来的同一块板重试。首轮授权投影上的放置和挖掘均按原始物品计数。记录里的旧代码有以下两种现象。
 
 1. 走到世界 X≈87.70 时太靠近灯，玩家直立碰撞盒限制了转弯。此次检查角度约 4.09°，指令虽为 25°，实际没有转满。稍离开灯后恢复。
 2. 提前一小步松开前进键，脚心停在 X≈87.277，脚跟仍在局部 X=6。旧代码按整个脚底矩形最高接触点选择了 6 号地板，实际板在 7 号地板，灯未亮。再走近板中央 X≈87.493 时可保持亮灯并达到 25°。最后站在板上存档退出。
 
 ## 修复后复测
 
-将原先跟随运动使用的脚心竖线查询提取为 `SurfaceMotion.supportAtCentre`。板的判断单独查这条窄线下方的真实面。整体碰撞、重力和玩家着地标志均保持原有计算。用[重开脚本](flex-plate-reopen.txt)再次进入相同 UUID 存档，使用同一结构重试。重开后玩家在板上，读到信号 15。走离后归零。接着用与漏判时相同的起点和按键时长，双端坐标再次到达 X≈87.277，此时最高接触点依旧是 6 号地板，但板正确输出 15。
+将原先跟随运动使用的脚心竖线查询提取为 `SurfaceMotion.supportAtCentre`。板的判断单独查这条窄线下方的真实面。整体碰撞、重力和玩家着地标志均保持原有计算。用[重开脚本](../logs/flex-plate-reopen.txt)再次进入相同 UUID 存档，使用同一结构重试。重开后玩家在板上，读到信号 15。走离后归零。接着用与漏判时相同的起点和按键时长，双端坐标再次到达 X≈87.277，此时最高接触点依旧是 6 号地板，但板正确输出 15。
 
-| [重开时](media/plates/p4restore.jpg) | 走开后 | 相同按键重试 |
+| [重开时](../../media/plates/p4restore.jpg) | 走开后 | 相同按键重试 |
 | --- | --- | --- |
-| ![重开后灯亮](media/plates/p4restore.jpg) | ![离板熄灯](media/plates/p4plate.jpg) | ![脚心压住板](media/plates/p4stand.jpg) |
+| ![重开后灯亮](../../media/plates/p4restore.jpg) | ![离板熄灯](../../media/plates/p4plate.jpg) | ![脚心压住板](../../media/plates/p4stand.jpg) |
 | 弯到 25° | 退回后 | 挖回压力板 |
-| ![保持供电](media/plates/p4held.jpg) | ![复位](media/plates/p4leave.jpg) | ![取回](media/plates/p4return.jpg) |
+| ![保持供电](../../media/plates/p4held.jpg) | ![复位](../../media/plates/p4leave.jpg) | ![取回](../../media/plates/p4return.jpg) |
 
 最终背包有一块压力板和一把累计损耗 2 的钻石镐，对应两次挖取。原来的深板岩瓦地板仍在。重开过程没有位置纠偏或步行超时。初次脚本在当前版本运行时应已看不到第 2 个故障。复现时在独立 `run/flex-showcase` 中轮流把两个脚本作为 `director.txt`，使用 `./gradlew -Pflex -Pshowcase runClient`，第二次加 `-PshowcaseReopen=首次日志中的UUID`。

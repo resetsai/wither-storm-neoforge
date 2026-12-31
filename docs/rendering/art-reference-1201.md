@@ -1,6 +1,6 @@
 # 1.20.1 美术参考与实机验收方法
 
-这里记录的是 **Cracker’s Wither Storm Mod**（CWSM）的公开展示和玩家实拍。它与《Minecraft: Story Mode》本体分开考察，[剧情行为资料另见此处](story-storm.md)。下文只依据看得到的画面提出独立设计目标。未使用该模组的程序、模型、纹理、着色器或声轨，仓库也不收录这些第三方截图。
+这里记录的是 **Cracker’s Wither Storm Mod**（CWSM）的公开展示和玩家实拍。它与《Minecraft: Story Mode》本体分开考察，[剧情行为资料另见此处](../guides/story-storm.md)。下文只依据看得到的画面提出独立设计目标。未使用该模组的程序、模型、纹理、着色器或声轨，仓库也不收录这些第三方截图。
 
 ## 版本依据
 

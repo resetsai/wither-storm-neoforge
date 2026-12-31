@@ -1,6 +1,6 @@
 # M4.3 · 手持信物引导与中断
 
-[引导判断](../src/flex/java/io/github/resetsai/witherstorm/flex/BeaconGuide.java) · [平移](flex-travel.md) · [原作研究](story-storm.md) · [测试](../src/flexTests/java/io/github/resetsai/witherstorm/flex/BeaconTests.java) · [两次进程的观测](flex-follow-results.txt)
+[引导判断](../../../src/flex/java/io/github/resetsai/witherstorm/flex/BeaconGuide.java) · [平移](flex-travel.md) · [原作研究](../../guides/story-storm.md) · [测试](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/BeaconTests.java) · [两次进程的观测](../logs/flex-follow-results.txt)
 
 长臂初始不追踪任何人。管理员可以让整座结构短时间靠近持有指定物品的一位玩家。移动继续由原来的 Sable 控制点、连续扫掠和真实材料控制，没有新增生物或独立库存。主动开关、距离、时限和信物是本原型的设计选择。
 
@@ -15,19 +15,19 @@
 | `/flex follow off` | 关闭正在执行的引导，未开启时保留原有手动平移 |
 | `/flex halt` | 终止引导或普通平移。转弯、扭转等姿态指令另行控制 |
 
-- [物品标签](../src/flex/resources/data/witherstorm/tags/item/guide_items.json) `#witherstorm:guide_items` 默认含 `minecraft:echo_shard`。可用数据包替换。检查主手或副手，不消耗、不复制，不扫描其他物品栏与掉落物。
+- [物品标签](../../../src/flex/resources/data/witherstorm/tags/item/guide_items.json) `#witherstorm:guide_items` 默认含 `minecraft:echo_shard`。可用数据包替换。检查主手或副手，不消耗、不复制，不扫描其他物品栏与掉落物。
 - 以局部点 (44, 1, 3) 的当前投影为起点，向持有者脚下移动，在距离 6 格内停止继续靠近。仅识别同世界在线、存活、非旁观的持有者。多人符合、无人符合或持有者身体与结构保守包围盒相接时暂停。其他玩家接过碎片后可改变方向。感知可以隔墙，实体结构仍须通过地形扫掠。
 - 单次上限为 1,200 个引导刻、累计 32 格基座指令路程。暂停和受阻也消耗时间。每刻至多前进 0.085 格，牵引参考点相对物理实测基座最多领先约 0.2 格。因为臂尖还随形变移动，6 格是停止靠近的判断阈值，不能保证每个表面一直与玩家相隔 6 格。
 - 地形破坏上限为 0。不会挖穿地形、强制把玩家拉走或强载远处主世界区块。停用引导、手动平移、休眠、撤销工作区、要求的动力核心失效和断开承重路径都会取消引导。修复后须重新开启。存档保留已通过检查的基座，重开时不会恢复追踪。
-- 根据[原作机制候选](feature-plan.md)，此版本只做可转交的追踪目标。周期性伤害、吞噬生物、自动拆地形、剧情物品与强制拉人未启用。
+- 根据[原作机制候选](../../guides/feature-plan.md)，此版本只做可转交的追踪目标。周期性伤害、吞噬生物、自动拆地形、剧情物品与强制拉人未启用。
 
 ## 实测
 
 | 持有时 | 收起时 | 遇到金块 |
 | --- | --- | --- |
-| ![靠近](media/guide/guide4.jpg) | ![停止](media/guide/guide3.jpg) | ![障碍](media/guide/guardeny.jpg) |
+| ![靠近](../../media/guide/guide4.jpg) | ![停止](../../media/guide/guide3.jpg) | ![障碍](../../media/guide/guardeny.jpg) |
 
-[主脚本](flex-walk-guide.txt)的后半段从拍摄位置手持信物观察。[重开脚本](flex-follow-reopen.txt)在同一世界保留热键栏选择。按[开发指南](flex.md)使用独立的 `-Pflex -Pshowcase` 集成服，重开时补 `-PshowcaseReopen=首次日志中的UUID`。脚本设置物品和地形，只供隔离世界使用。
+[主脚本](../logs/flex-walk-guide.txt)的后半段从拍摄位置手持信物观察。[重开脚本](../logs/flex-follow-reopen.txt)在同一世界保留热键栏选择。按[开发指南](../../guides/flex.md)使用独立的 `-Pflex -Pshowcase` 集成服，重开时补 `-PshowcaseReopen=首次日志中的UUID`。脚本设置物品和地形，只供隔离世界使用。
 
 1. 运行记录第 37–38 次检查中，基座朝持有者移动。收起后两次读数均为 (86.69, 120.09, 165.25)，重新拿出后接近并停止在 (89.48, 120.96, 167.44)。
 2. 在 X=136 放置测试金块后，实测臂尖中心 X 连续两次为 135.9294。停止引导后脚本才移除这块人工障碍。再次引导，停服时信物仍在手中。重开后相同 UUID 从姿态 4570 恢复，基座始终为 (96.79, 122.93, 162.90)，状态栏没有引导目标。

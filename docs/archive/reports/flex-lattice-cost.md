@@ -1,6 +1,6 @@
 # M5.2 长臂体积与连续过渡检查
 
-[Lattice](../src/flex/java/io/github/resetsai/witherstorm/flex/Lattice.java) 仍然覆盖空气、建筑和机器所在的完整材料域。变化仅限于判断姿势和两姿势间的直线插值是否可用。任何快速判据不成立时，回到全部材料格的原判据。投影、反解、地形与乘员扫掠均未改变。
+[Lattice](../../../src/flex/java/io/github/resetsai/witherstorm/flex/Lattice.java) 仍然覆盖空气、建筑和机器所在的完整材料域。变化仅限于判断姿势和两姿势间的直线插值是否可用。任何快速判据不成立时，回到全部材料格的原判据。投影、反解、地形与乘员扫掠均未改变。
 
 ## 工作量
 
@@ -40,7 +40,7 @@ E[JᵀJ] = J(y,z)ᵀ J(y,z) + E[‖P − p‖²] E₁₁
 
 ## 复现
 
-运行 `./gradlew -Pflex -PsableLab runGameTestServer`，查找 `FLEX_SECTION` 与 `FLEX_SECTION_COST`。[LatticeCostTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/LatticeCostTests.java) 在测试源集里保留优化前的两组循环，读取完全相同的截面数组，独立计算每个结果。固定种子覆盖舱室和长臂、复合转角、伸缩、原点和世界边界附近的浮点坐标。额外用 0.79999、0.80001、1.19999、1.20001 验证阈值两侧，并用上述 80° 反例检查连续过渡。
+运行 `./gradlew -Pflex -PsableLab runGameTestServer`，查找 `FLEX_SECTION` 与 `FLEX_SECTION_COST`。[LatticeCostTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/LatticeCostTests.java) 在测试源集里保留优化前的两组循环，读取完全相同的截面数组，独立计算每个结果。固定种子覆盖舱室和长臂、复合转角、伸缩、原点和世界边界附近的浮点坐标。额外用 0.79999、0.80001、1.19999、1.20001 验证阈值两侧，并用上述 80° 反例检查连续过渡。
 
 ## 一次隔离实测
 

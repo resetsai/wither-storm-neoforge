@@ -2,7 +2,7 @@
 
 ## 使用
 
-在专用测试目录以 `./gradlew -Pflex -Pshowcase runClient` 启动，脚本用 [flex-cavity.txt](flex-cavity.txt) 作为 `run/flex-showcase/director.txt`，或在本机 Showcase 世界手动执行 `/flexcavity`。探针使用内存中的测量壳体，最后额外测量当前可见的真实结构。
+在专用测试目录以 `./gradlew -Pflex -Pshowcase runClient` 启动，脚本用 [flex-cavity.txt](../logs/flex-cavity.txt) 作为 `run/flex-showcase/director.txt`，或在本机 Showcase 世界手动执行 `/flexcavity`。探针使用内存中的测量壳体，最后额外测量当前可见的真实结构。
 
 ## 边界与代价
 

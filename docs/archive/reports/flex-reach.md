@@ -17,16 +17,16 @@
 | `/flex status` | 查当前阶段、计时、实际角度、受阻原因和夹持状态 |
 | `/flex halt` | 结束临时动作，释放夹持并恢复正常驱动，按原有碰撞预算回中 |
 
-[基础运动与对照](flex-motion.md) · [预判](flex-motion-lead.md) · [肩部到末端的时差](flex-motion-cascade.md) · [主仓动力测试](flex-reach-physics-results.txt)
+[基础运动与对照](flex-motion.md) · [预判](flex-motion-lead.md) · [肩部到末端的时差](flex-motion-cascade.md) · [主仓动力测试](../logs/flex-reach-physics-results.txt)
 
 ## 实机中的误差
 
 首次实机两次未夹住物品。固定姿态下的投料实验会暂时停住臂尖，游戏中的物品和长臂则在同一时间运动。新实现只在槽口 0.25 格内对选定物品施加横向牵引，水平位移速度上限 0.02 格/刻，仍要求下一帧实际接触槽底和叉壁，速度、受力及扫掠检查保持有效。不会夹走旁边的另一个物品。
 
-修正后，录得第 251 刻出现样品，第 257 刻夹住，第 354 刻释放，第 549 刻回中。最高抬升约 1.006 格。动作计时按实际接受的姿态推进。夹持与释放拥有相同物品 UUID。见[实机记录](flex-reach-results.txt)和[复验镜头](flex-reach.txt)。
+修正后，录得第 251 刻出现样品，第 257 刻夹住，第 354 刻释放，第 549 刻回中。最高抬升约 1.006 格。动作计时按实际接受的姿态推进。夹持与释放拥有相同物品 UUID。见[实机记录](../logs/flex-reach-results.txt)和[复验镜头](../logs/flex-reach.txt)。
 
 | 落入槽内 | 夹住并抬起 |
 | --- | --- |
-| ![落入](media/reach/track4.jpg) | ![抬起](media/reach/track5.jpg) |
+| ![落入](../../media/reach/track4.jpg) | ![抬起](../../media/reach/track5.jpg) |
 
 本次验证只涵盖单臂和真实掉落物，受击收劲在服务端测试中单独验证。掉落物夹持与把方块吸收入身体是两类操作。

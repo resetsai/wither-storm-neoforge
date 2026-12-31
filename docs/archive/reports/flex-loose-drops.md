@@ -1,6 +1,6 @@
 # 取回机器更新产生的掉落物
 
-在机房里，活塞动作可能让拉杆失去支撑并自行掉落。这个更新发生在逻辑工作区。物品落稳后，[LooseDrops](../src/flex/java/io/github/resetsai/witherstorm/flex/LooseDrops.java) 会尝试把它送到主世界里对应的实际表面，玩家随后可以按原版方式拾取。玩家主动挖掘时已由 `BlockEdits` 转到主世界的物品不会再进入这个流程。
+在机房里，活塞动作可能让拉杆失去支撑并自行掉落。这个更新发生在逻辑工作区。物品落稳后，[LooseDrops](../../../src/flex/java/io/github/resetsai/witherstorm/flex/LooseDrops.java) 会尝试把它送到主世界里对应的实际表面，玩家随后可以按原版方式拾取。玩家主动挖掘时已由 `BlockEdits` 转到主世界的物品不会再进入这个流程。
 
 ## 什么情况下留在原处
 
@@ -19,7 +19,7 @@
 
 ## 验证
 
-用 JDK 21 执行 `./gradlew -Pflex -PsableLab runGameTestServer`，查看 [LooseDropTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/LooseDropTests.java) 输出的 `FLEX_LOOSE_OK`。测试通过拆除支撑让原版地面拉杆掉落，并固定初始散射以便复现。测试末地承载机房，观察者使用测试玩家。另用锁定后恢复工作的原版漏斗检查机器优先权。
+用 JDK 21 执行 `./gradlew -Pflex -PsableLab runGameTestServer`，查看 [LooseDropTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/LooseDropTests.java) 输出的 `FLEX_LOOSE_OK`。测试通过拆除支撑让原版地面拉杆掉落，并固定初始散射以便复现。测试末地承载机房，观察者使用测试玩家。另用锁定后恢复工作的原版漏斗检查机器优先权。
 
 Minecraft 1.21.1、NeoForge 21.1.269、JDK 21 和 Sable 2.0.7 的独立测试副本在两颗逻辑 CPU 上运行，使用已有缓存加 `-x downloadAssets --offline --no-daemon --max-workers=2`。当次 41 项 GameTest 全部通过。
 

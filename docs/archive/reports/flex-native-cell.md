@@ -9,7 +9,7 @@
 
 ## 验收
 
-独立新世界，使用 [演示命令](flex-native-cell.txt) 与 `-Pflex -Pshowcase`。原点 (1000,480,160)，朝 (-949,-334,245) 顶面投射，预期真实存储位置 (-949,-333,245)。开发脚本用游戏的右键输入及原版菜单快捷转移，`/stormnative status` 仅查本地已加载区块与玩家槽数。
+独立新世界，使用 [演示命令](../logs/flex-native-cell.txt) 与 `-Pflex -Pshowcase`。原点 (1000,480,160)，朝 (-949,-334,245) 顶面投射，预期真实存储位置 (-949,-333,245)。开发脚本用游戏的右键输入及原版菜单快捷转移，`/stormnative status` 仅查本地已加载区块与玩家槽数。
 
 第一轮虽然曾收到 `menu=OptionalInt[1]`，但开桶时的状态翻转令该菜单过早被关掉，17 个圆石仍在玩家身上。修正后第二轮对照如下。
 
@@ -41,8 +41,8 @@
 
 ### 临时档复测
 
-1. 把 [首次放置脚本](flex-native-chest-save.txt) 作为本项目隔离演示目录的 `director.txt`，以 `./gradlew --offline -Pflex -Pshowcase runClient -x downloadAssets` 新建专用临时世界。确认日志中 `[showcase] creating Showcase-…` 的新档编号，正常退服保存。
-2. 换用 [重新进入脚本](flex-native-chest-reopen.txt)，同一命令增加 `-PshowcaseReopen=<本次临时档编号>`，不含 `Showcase-` 前缀。只使用自己刚创建的那一档。脚本会改动测试场景，不适用于已有游戏档。
+1. 把 [首次放置脚本](../logs/flex-native-chest-save.txt) 作为本项目隔离演示目录的 `director.txt`，以 `./gradlew --offline -Pflex -Pshowcase runClient -x downloadAssets` 新建专用临时世界。确认日志中 `[showcase] creating Showcase-…` 的新档编号，正常退服保存。
+2. 换用 [重新进入脚本](../logs/flex-native-chest-reopen.txt)，同一命令增加 `-PshowcaseReopen=<本次临时档编号>`，不含 `Showcase-` 前缀。只使用自己刚创建的那一档。脚本会改动测试场景，不适用于已有游戏档。
 3. 执行 `python3 tools/check_storm_chest.py <首次日志> <重新进入日志>` 核对单档身份、事件取消、实际阻挡、一次打开、光标、数量和正常保存。该工具验证物料和操作，不判断画面。
 
 在 21.1.269 的一次性集成档，第一次放置被事件取消，第 1343 刻目标仍为空。第 1348 刻在原稿 (−949,−333,245) 放入朝北、非水浸的单箱。在箱盖上方放实心石块并尝试从侧面打开，服务端拒绝。撤掉石块后第 1516 刻实际打开，1549 刻箱内 0、玩家 17，1577 刻箱内 17、玩家 0，1604 刻关菜单仍是 17。原稿卸载后正常退出。

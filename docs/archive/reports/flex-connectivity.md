@@ -1,6 +1,6 @@
 # M3.3 · 承重断开与修复
 
-[承重分析](../src/flex/java/io/github/resetsai/witherstorm/flex/Connectivity.java) · [服务端测试](../src/flexTests/java/io/github/resetsai/witherstorm/flex/ConnectivityTests.java) · [柔性构建](flex.md)
+[承重分析](../../../src/flex/java/io/github/resetsai/witherstorm/flex/Connectivity.java) · [服务端测试](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/ConnectivityTests.java) · [柔性构建](../../guides/flex.md)
 
 ## 挖掉哪一格会停
 
@@ -13,7 +13,7 @@
 - 每个非空气、非纯流体格计一个质量单位。箱内物品不另计质量。分段质量只计算归属根分量的格。机房在 X=4、8 开始下一段，长臂在 X=15、30 开始下一段。越过端点的格归最接近的一段。
 - 承重材料取自允许的原版普通建筑方块和初始装配所用的实心材料。必须有完整碰撞、无流体、无方块实体，且不发出红石信号。红石灯也排除。箱子、漏斗、红石器件和梯子可以保留各自的交互与碰撞，但不能代替承重梁。
 - 先按六面邻接给承重格分组，再由全部承重格同时向附着物扩展。等距离时按固定格序和方向序分配。两个断面间的机器只归属一侧，不会把两组承重格接在一起。孤立设备单独分组，质量仍计入总量。
-- `controlled(local)` 只对可驱动时根分量内的承重格返回真。当前三段联动，根到末端断开时撤掉运动约束。恢复连接后从保留的姿态重新驱动。[夹持器](../src/flex/java/io/github/resetsai/witherstorm/flex/Grip.java)检查接触点，断开就释放。分量仍共享同一投影，尚未实现分离部分独自坠落或迁移。
+- `controlled(local)` 只对可驱动时根分量内的承重格返回真。当前三段联动，根到末端断开时撤掉运动约束。恢复连接后从保留的姿态重新驱动。[夹持器](../../../src/flex/java/io/github/resetsai/witherstorm/flex/Grip.java)检查接触点，断开就释放。分量仍共享同一投影，尚未实现分离部分独自坠落或迁移。
 - 分量标签仅在当前快照内标识归属。服务端读档或格子变化时重新计算，同一批格的结果确定。库存仍在原逻辑维度的真实方块实体中，以结构 UUID 和局部格定位。断开与重接都不生成箱子、不转移物品、不修补缺口。
 
 ## 验证

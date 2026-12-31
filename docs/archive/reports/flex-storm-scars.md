@@ -40,10 +40,10 @@ NeoForge 21.1.269，1.21.1 原始模型，Sodium 0.8.15 与 Iris 1.8.14-beta.1�
 
 ## 范围和复跑
 
-只在全新临时开发存档运行 [原维点燃脚本](../tools/recipes/storm-scar-tooth.txt)，`-Pflex -Pshowcase` 并设置 `-Dwitherstorm.tntProbe=true`。确认日志出现 `TNT_PRIMED`、`TNT_RESULT`、目标 `minecraft:air` 和 `STORM_SCAR_SYNC`。缺少任一项都不是爆破实证。只在该次运行生成的实验存档上以同样参数加 `-PshowcaseReopen=<本次 UUID>` 运行 [步行脚本](../tools/recipes/storm-scar-walk.txt)。这两个文件需分两次作为本地临时 Showcase 的 `director.txt`。脚本清理了早期被拒绝的跨维命令，镜头移到侧方避免遮挡。实际爆破具有随机性，若走廊不是平坦可站洞，请按实测断面调整起始坐标。不可在其他存档调用。
+只在全新临时开发存档运行 [原维点燃脚本](../../../tools/recipes/storm-scar-tooth.txt)，`-Pflex -Pshowcase` 并设置 `-Dwitherstorm.tntProbe=true`。确认日志出现 `TNT_PRIMED`、`TNT_RESULT`、目标 `minecraft:air` 和 `STORM_SCAR_SYNC`。缺少任一项都不是爆破实证。只在该次运行生成的实验存档上以同样参数加 `-PshowcaseReopen=<本次 UUID>` 运行 [步行脚本](../../../tools/recipes/storm-scar-walk.txt)。这两个文件需分两次作为本地临时 Showcase 的 `director.txt`。脚本清理了早期被拒绝的跨维命令，镜头移到侧方避免遮挡。实际爆破具有随机性，若走廊不是平坦可站洞，请按实测断面调整起始坐标。不可在其他存档调用。
 
 近端材料更新只跟随原稿该切片中与原格六邻连通、归属唯一、具有普通烘焙模型的新状态。单批最多 512 个新增。未识别状态、液体、方块实体、混合归属、连通链中断或超预算都不提供确认。占用原有材料格的不同方块保守拒绝。保留真实原版状态，按群组共享同一角点姿态。材质传递依赖两端已经同步的状态编号，禁止相异版本互联。模型按资源包的普通 baked quad 和裁剪图集显示，当前只用固定天空光估计，不含方块实体动画或独立透明排序。仅在原体维直接变化会刷新此切片。
 
 承载使用 `Entity` 的通用移动路径和真实碰撞形状，沿用物理开关、台阶高度和乘员语义。客户端预测和服务端验证分离。只接受已存在的相邻服务端姿态，高速、缺帧、姿态号或材料身份改变会结束既有随动。当前连续步数最多三步。双端离开原体区块、换场和越界后不得沿用显示缓存。第二个候选在农田静止、准备切换镜头时有一次追帧纠正 v4053。加上前面的极端阻塞，两次往返和农田的整份第二轮日志共有三次。未扩大服务端穿墙或运动速度容差。
 
-[实测日志摘录](flex-storm-scars-results.txt)保留了首轮失效、坐标纠正和备份重开后的对照。独立运行的 NeoForge GameTest 仅选择了 `StormFixtureTests`、`MovementValidationTests`、`LatticeTests`、`VerticalRideTests` 四个类，11 项均通过。它们不替代上面的客户端实机。
+[实测日志摘录](../logs/flex-storm-scars-results.txt)保留了首轮失效、坐标纠正和备份重开后的对照。独立运行的 NeoForge GameTest 仅选择了 `StormFixtureTests`、`MovementValidationTests`、`LatticeTests`、`VerticalRideTests` 四个类，11 项均通过。它们不替代上面的客户端实机。

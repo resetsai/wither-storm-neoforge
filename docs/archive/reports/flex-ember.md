@@ -6,7 +6,7 @@
 
 ## 这次准许了什么
 
-[试火类](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormEmberTrial.java)只在 `GameTestServer` 接受显式试火参数，调用原来的 `StormShot.launch`，不打开原生爆炸的火焰开关。外部代码没有新增指令或数据包。
+[试火类](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormEmberTrial.java)只在 `GameTestServer` 接受显式试火参数，调用原来的 `StormShot.launch`，不打开原生爆炸的火焰开关。外部代码没有新增指令或数据包。
 
 - 同一发的终态必须是 `HIT`，`shot.exploded()` 为真，命中点等于该爆炸中心。同一操作者、同一爆炸和同一指定格必须对应唯一的一组 `Start`、`Detonate` 和 `BreakEvent`。取消、候选不唯一、数量变化或原格没有真实变成空气都拒绝。
 - 对活跃场次、配对版本、整棵乘骑关系、本体和移动结构使用已有的 `StormShotWard` 复核。点火前后两轮许可检查均要在当刻完成，要求授权者仍在线且有建造和管理权限，距离不超过 96 格。地形破坏规则和投射物的 NeoForge 破坏许可必须仍成立。
@@ -15,7 +15,7 @@
 
 ## 复验方法
 
-使用本地 JDK 21 和开发依赖，在一次性测试世界运行 `./gradlew --offline -Pflex -PsableLab runGameTestServer -x downloadAssets`。查找 [StormEmberTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormEmberTests.java) 的 `shotEmber` 批次和 `STORM_EMBER` 日志。
+使用本地 JDK 21 和开发依赖，在一次性测试世界运行 `./gradlew --offline -Pflex -PsableLab runGameTestServer -x downloadAssets`。查找 [StormEmberTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormEmberTests.java) 的 `shotEmber` 批次和 `STORM_EMBER` 日志。
 
 夹具把石头放在基岩上，从北侧 22 格沿 +Z 发射 16 格方形弹体。操作者默认在侧方 35 格，配对进入反例为 17 格。临时关闭方块掉落，另单独加入真实掉落物测试保护。各例在自己的同步调用内完成，退出时清理试件、恢复原规则和原场次，不进入普通玩家世界。原生 `fire=true` 参数也逐例检查，禁止绕过该流程。
 

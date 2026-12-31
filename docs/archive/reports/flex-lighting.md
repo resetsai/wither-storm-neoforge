@@ -1,6 +1,6 @@
 # M4.2 · 长臂近景光照
 
-[FlexLighting](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexLighting.java) 读取逻辑方块快照，在网格的初始坐标中计算方块光、天空光上限和顶点环境光遮蔽（AO）。同一角落的明暗随鳞甲弯曲。拆掉发光块、改变红石灯状态、打开或堵住孔洞后，新快照会得到新的光照。光照不增加三角面、实体或主世界光源，也不改变选取和碰撞。
+[FlexLighting](../../../src/flex/java/io/github/resetsai/witherstorm/flex/FlexLighting.java) 读取逻辑方块快照，在网格的初始坐标中计算方块光、天空光上限和顶点环境光遮蔽（AO）。同一角落的明暗随鳞甲弯曲。拆掉发光块、改变红石灯状态、打开或堵住孔洞后，新快照会得到新的光照。光照不增加三角面、实体或主世界光源，也不改变选取和碰撞。
 
 ## 光怎样穿过外壳
 
@@ -32,7 +32,7 @@ int packed = LightTexture.pack(Math.max(block, LightTexture.block(ambient)),
 
 ## 验证
 
-在 JDK 21 下执行 `./gradlew -Pflex -PsableLab runGameTestServer`，查看 [FlexLightingTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/FlexLightingTests.java) 输出的 `FLEX_LIGHT` 和 `FLEX_LIGHT_AO`。测试用石墙围出一格宽的通道，切换红石灯电源和遮挡材料，再在独立封闭角落比较蛙明灯通路。它测量逻辑采样值，近景夜景的实际画面仍须客户端复验。
+在 JDK 21 下执行 `./gradlew -Pflex -PsableLab runGameTestServer`，查看 [FlexLightingTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/FlexLightingTests.java) 输出的 `FLEX_LIGHT` 和 `FLEX_LIGHT_AO`。测试用石墙围出一格宽的通道，切换红石灯电源和遮挡材料，再在独立封闭角落比较蛙明灯通路。它测量逻辑采样值，近景夜景的实际画面仍须客户端复验。
 
 本次使用 Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7 和 Java 21。在独立副本中加 `--offline -x downloadAssets --no-daemon --max-workers=2`，当次 39 项测试通过。3,600 个顶点及面内采样的两个光照通道均在 0–15 内，AO 在 0–1 内。
 

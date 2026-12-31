@@ -46,8 +46,8 @@
 
 仅在新建、一次性、单人演示档运行。第一份脚本会在专用地图改动主世界和身体维度的方块，第二份在该档中复原。不要指向玩家存档。需要与该原稿匹配的实验构建和 JDK 21。
 
-1. 将 [首次照射](flex-eye-replay.txt) 复制到 `run/flex-showcase/director.txt`。执行 `./gradlew --offline -Pflex -Pshowcase runClient -x downloadAssets >eye.log 2>&1`，等正常关机。记下日志里 `creating Showcase-` 之后的 UUID。
-2. 换成 [同档重开](flex-eye-reopen.txt)，执行 `./gradlew --offline -Pflex -Pshowcase -PshowcaseReopen=UUID runClient -x downloadAssets >reopen.log 2>&1`，把 UUID 替换为上一步的值。脚本会自动备份这个实验档。
+1. 将 [首次照射](../logs/flex-eye-replay.txt) 复制到 `run/flex-showcase/director.txt`。执行 `./gradlew --offline -Pflex -Pshowcase runClient -x downloadAssets >eye.log 2>&1`，等正常关机。记下日志里 `creating Showcase-` 之后的 UUID。
+2. 换成 [同档重开](../logs/flex-eye-reopen.txt)，执行 `./gradlew --offline -Pflex -Pshowcase -PshowcaseReopen=UUID runClient -x downloadAssets >reopen.log 2>&1`，把 UUID 替换为上一步的值。脚本会自动备份这个实验档。
 3. 用 `python3 tools/check_storm_eye.py eye.log reopen.log` 复核受力、停用与修复。另可在 `-Pflex -PsableLab runGameTestServer` 运行 `StormEyeTests`。
 
 ## 中央眼实机读数
@@ -64,11 +64,11 @@
 | 只剥去前面 1,296 格玻璃 | 面积标记 16，剩余 396 处仍灭，减至 360 已亮，最后全部复原 |
 | 另一发 `strike` 预热第 61 刻击穿一列 | 收到停止回执，靶点石头仍在，原窗修复到零缺损 |
 
-热修复很快的两条命令可能先被动作过渡拦住。为排除此影响，再用 [标准颜色管线复测](flex-eye-stock.txt) 作为第三份脚本，在同档、同一运行命令前加环境变量 `JAVA_TOOL_OPTIONS=-Dwitherstorm.renderer=STANDARD`。本轮等动作停稳才再次授权，在击穿、面积受损时分别明确收到失能拒绝，复原后重新授权成功。日志应包含 `path=position_color` 和 `STORM_LIGHT_COMPAT shader=position_color`，可作为复核工具第三个参数。本轮没有加载第三方光影包。两套管线的 BIND 镜位均为相对原点 (41,−408,1067) 看向 (26,−413,1012)，视角 54°。它用于读玻璃亮度和实际缺口，BIND 本来就不发束。真正停用与恢复发束用 LIVE 另测。
+热修复很快的两条命令可能先被动作过渡拦住。为排除此影响，再用 [标准颜色管线复测](../logs/flex-eye-stock.txt) 作为第三份脚本，在同档、同一运行命令前加环境变量 `JAVA_TOOL_OPTIONS=-Dwitherstorm.renderer=STANDARD`。本轮等动作停稳才再次授权，在击穿、面积受损时分别明确收到失能拒绝，复原后重新授权成功。日志应包含 `path=position_color` 和 `STORM_LIGHT_COMPAT shader=position_color`，可作为复核工具第三个参数。本轮没有加载第三方光影包。两套管线的 BIND 镜位均为相对原点 (41,−408,1067) 看向 (26,−413,1012)，视角 54°。它用于读玻璃亮度和实际缺口，BIND 本来就不发束。真正停用与恢复发束用 LIVE 另测。
 
 ## 双侧眼复现
 
-按中央眼的两次启动方式另建一次性世界。第一轮用 [两侧各击穿一次](flex-eye-sides.txt)，第二轮只对同一个测试档运行 [逐眼修复](flex-eye-sides-reopen.txt)。接着执行 `python3 tools/check_storm_side_eyes.py first.log reopen.log`。默认显示路径、无光影包，原点 (80,480,160)。脚本只给这些场地短期加载票，最后撤票。服务器实际读取身体维度的缺口，使用 `NoAI` 猪记录每次受力前后的速度。这里测的是冲量和授权，跑动中的轨迹另见[牵引与挣脱](flex-draft.md)。
+按中央眼的两次启动方式另建一次性世界。第一轮用 [两侧各击穿一次](../logs/flex-eye-sides.txt)，第二轮只对同一个测试档运行 [逐眼修复](../logs/flex-eye-sides-reopen.txt)。接着执行 `python3 tools/check_storm_side_eyes.py first.log reopen.log`。默认显示路径、无光影包，原点 (80,480,160)。脚本只给这些场地短期加载票，最后撤票。服务器实际读取身体维度的缺口，使用 `NoAI` 猪记录每次受力前后的速度。这里测的是冲量和授权，跑动中的轨迹另见[牵引与挣脱](flex-draft.md)。
 
 | 操作 | 两眼分别核对 |
 |---|---|
@@ -86,7 +86,7 @@
 
 初次双侧复验暴露出一种显示误差。西眼 X=−315、Y=−235、Z=938 的品红色混凝土属于较粗的表面。原稿已经挖掉一格，投影处理了光束和冲量，几何上却还遮住了洞口。
 
-[三档回归](../tools/StormScarAudit.java) 检查每个真实眼材格是否满足 `StormScarIndex` 重建所需的两格邻域，再把两侧试点的第一格及后一格逐个挖开。每一步均和直接重建原稿所得的顶点、归组、贴图材质、环境光遮蔽值及绑定比较。运行 `python3 tools/check_storm_scars.py`。下表统计的是能安全重建的格子，**不代表可同时处理 43,467 个洞**。
+[三档回归](../../../tools/StormScarAudit.java) 检查每个真实眼材格是否满足 `StormScarIndex` 重建所需的两格邻域，再把两侧试点的第一格及后一格逐个挖开。每一步均和直接重建原稿所得的顶点、归组、贴图材质、环境光遮蔽值及绑定比较。运行 `python3 tools/check_storm_scars.py`。下表统计的是能安全重建的格子，**不代表可同时处理 43,467 个洞**。
 
 | 表面 | 调整前可重建 | 调整后可重建 | 总四边形数变化 |
 |---|---:|---:|---:|
@@ -96,7 +96,7 @@
 
 从原玻璃和灯的边缘起，STANDARD 细化到 6 格，OVERVIEW 细化到 7 格。两档少一格会分别漏掉 69 格和 6 格眼材。眼芯通路、原稿、光束碰撞及牵引范围均保持不变。
 
-在双侧复现第二轮恢复过的测试档中放入 [眼缘近景脚本](flex-eye-rim.txt)，再次带 `-PshowcaseReopen=UUID` 开启。以 BIND 固定姿势检查凹陷，避免把光束或头部移动当作损伤变化。复核命令为 `python3 tools/check_storm_side_eyes.py first.log reopen.log --rim rim.log`。
+在双侧复现第二轮恢复过的测试档中放入 [眼缘近景脚本](../logs/flex-eye-rim.txt)，再次带 `-PshowcaseReopen=UUID` 开启。以 BIND 固定姿势检查凹陷，避免把光束或头部移动当作损伤变化。复核命令为 `python3 tools/check_storm_side_eyes.py first.log reopen.log --rim rim.log`。
 
 实机 STANDARD 将两处朝 +Z 暴露的品红色混凝土各挖一格，再沿 −Z 深挖一格，按相反顺序原样补回。西侧客户端精确接收的格数依次为 1、2、1、0，重画 13、17、13、0 个四边形。东侧同样收到 1、2、1、0 格，重画 20、24、20、0 个四边形。两次加深均可看见新内壁，复原后两眼均无损。
 
@@ -116,8 +116,8 @@
 
 复验只用同一个新建的单人演示档。原点 (80,810,160)，1∶1。把名单限制为猪，在 (122.5,270,1340.5) 放一只不移动的测试猪，巡视只查中眼。两次使用的猪 UUID 须一致。第一轮保留主世界试场的加载票和九格伤口，第二轮读同一个存档，最后修复、撤票并停机。切勿在玩家档上运行。
 
-1. 按上面的中央眼启动步骤，将 [击穿和停机脚本](flex-eye-lock-before.txt) 用于没有资格检查的旧构建。旧判断可在 `7f3b17a` 复查。保留完整的 Gradle 日志 `before.log` 和新测试档的 UUID。
-2. 换成含 `b25066c` 视觉检查的构建，用 [冷重启与瞄准复验](flex-eye-lock-after.txt) 和 `-PshowcaseReopen=UUID` 重开刚才的测试档。保存 `after.log`。
+1. 按上面的中央眼启动步骤，将 [击穿和停机脚本](../logs/flex-eye-lock-before.txt) 用于没有资格检查的旧构建。旧判断可在 `7f3b17a` 复查。保留完整的 Gradle 日志 `before.log` 和新测试档的 UUID。
+2. 换成含 `b25066c` 视觉检查的构建，用 [冷重启与瞄准复验](../logs/flex-eye-lock-after.txt) 和 `-PshowcaseReopen=UUID` 重开刚才的测试档。保存 `after.log`。
 3. 执行 `python3 -B tools/check_storm_eye_lock.py before.log after.log`。检查器要求实际看见两次旧锁定、瞄准中断和两次成功接触。头颅的待机角度会影响可见性。若未锁定，先看原稿列是否读到、试场是否运行、观察点是否在视线内。只看到“找不到目标”不能证明眼损伤生效。
 
 下表来自独立客户端。第一轮采用旧版索敌，第二轮在同一份工程中单独接入 `StormEyeLedger.canSee` 和 `b25066c` 对应的索敌、撤销逻辑，并加了只报数的观察器。原稿维度里的眼材实际移除与补回，弹道全程使用无伤害的排练模式。

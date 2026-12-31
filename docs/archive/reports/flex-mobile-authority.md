@@ -16,9 +16,9 @@
 
 以下发行接口能用于对照。只读公开签名不等于库作者保证长期稳定。
 
-* `SubLevelContainer` 提供容器、票据和物理系统。刚体上的点可通过 `body.logicalPose().transformPosition(...)` 求当前位置，原生菜单需原 Plot 的真实方块、玩家可达距离和当次权限。转动的箱子实测位移约 6.527 格，[移动开箱、放置和电灯](sable-results.txt)通过。
-* [刚体行走实验](blockrig-results.txt)里，用真实猪只替换行走输入的控制，跟随 Sable 平台平移约 2.5 格。静止阶段 40 个采样均着地，初段随动 1.5001 格。之后水平行进 5.8625 格，爬梯最高 4.581 格。玩家网络预测另测。
-* [原生七格核验](joint-native-results.txt)与[多刚体实验](joint-pattern-results.txt)记录了分 Plot 的裂缝。另一实验通过自定义规则把查询映射过去，它没有建立所有模组共用的邻接关系。参看[统一体积决策](decisions/0002-unified-volume.md)。
+* `SubLevelContainer` 提供容器、票据和物理系统。刚体上的点可通过 `body.logicalPose().transformPosition(...)` 求当前位置，原生菜单需原 Plot 的真实方块、玩家可达距离和当次权限。转动的箱子实测位移约 6.527 格，[移动开箱、放置和电灯](../logs/sable-results.txt)通过。
+* [刚体行走实验](../logs/blockrig-results.txt)里，用真实猪只替换行走输入的控制，跟随 Sable 平台平移约 2.5 格。静止阶段 40 个采样均着地，初段随动 1.5001 格。之后水平行进 5.8625 格，爬梯最高 4.581 格。玩家网络预测另测。
+* [原生七格核验](../logs/joint-native-results.txt)与[多刚体实验](../logs/joint-pattern-results.txt)记录了分 Plot 的裂缝。另一实验通过自定义规则把查询映射过去，它没有建立所有模组共用的邻接关系。参看[统一体积决策](../../decisions/0002-unified-volume.md)。
 * `ServerLevelPlot.addContraption(KinematicContraption)` 能登记运动构件，`KinematicContraption` 暴露局部姿态、体积和是否碰撞。`PhysicsPipeline.addBox` 及 `addConstraint` 能给控制链施力。没有发现能把一个 Plot 任意子区域从渲染、玩家碰撞、菜单和所有原版查询中一并摘出，再映射到每个变形后的八角体的公开 API。工程保留 Sable 力学和原型 Plot 试验，避免用裸物理盒替代玩家接触。
 
 ## 通用接触如何工作
@@ -72,4 +72,4 @@ export JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=2 -Dwitherstorm.farmWitness=t
 
 ### 冷重开
 
-另在完成第一轮的同一个试验工程，将该轮展示工具新建的 `Showcase-<UUID>` 后缀作为 `-PshowcaseReopen=<UUID>` 传给原命令。工具只核对原有居民，不创建第二个居民。实测新客户端进程在第 8 刻就绪，原居民 UUID、作物 AGE0、背包 10 粒种子、1 麦、工作站位置都保持。农田短期记忆刚加载时为空，100 刻时重新获得，实体已实际 tick 77 次、其中导航 9 刻，玩家仍在主世界。重新激活前后分别使用不同的临时票所有者。详见[原始观测行](flex-farm-results.txt)。
+另在完成第一轮的同一个试验工程，将该轮展示工具新建的 `Showcase-<UUID>` 后缀作为 `-PshowcaseReopen=<UUID>` 传给原命令。工具只核对原有居民，不创建第二个居民。实测新客户端进程在第 8 刻就绪，原居民 UUID、作物 AGE0、背包 10 粒种子、1 麦、工作站位置都保持。农田短期记忆刚加载时为空，100 刻时重新获得，实体已实际 tick 77 次、其中导航 9 刻，玩家仍在主世界。重新激活前后分别使用不同的临时票所有者。详见[原始观测行](../logs/flex-farm-results.txt)。

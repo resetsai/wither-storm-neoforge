@@ -16,7 +16,7 @@
 
 ## 复核
 
-在全新 `-Pflex -Pshowcase` 世界运行[本轮脚本](flex-lift-replay.txt)。脚本会建拆测试墙、放机器、临时绑定测试员、移动角色和开关测试区块票。运行 `python3 tools/check_storm_lift.py 客户端日志` 对照每一个服务端扣格编号、原始坐标与交付回执。
+在全新 `-Pflex -Pshowcase` 世界运行[本轮脚本](../logs/flex-lift-replay.txt)。脚本会建拆测试墙、放机器、临时绑定测试员、移动角色和开关测试区块票。运行 `python3 tools/check_storm_lift.py 客户端日志` 对照每一个服务端扣格编号、原始坐标与交付回执。
 
 | 靶面 | 实收 | 复查 |
 | --- | ---: | --- |
@@ -50,7 +50,7 @@
 
 转角上的瞄点留在第一面，第二面的格子单独取近表面内侧的视线，实测第一碰撞面必须正是授权面。出发时两面沿各自朝外方向分开，之后复用同一套环流。这里不会推演整幢建筑的形变。
 
-在独立测试世界执行[外棱脚本](flex-corner-replay.txt)，用 `python3 tools/check_storm_corner.py 客户端日志` 核对原格、交付凭据和剩余木梁。1∶1 低空原稿同一只眼睛的结果如下。
+在独立测试世界执行[外棱脚本](../logs/flex-corner-replay.txt)，用 `python3 tools/check_storm_corner.py 客户端日志` 核对原格、交付凭据和剩余木梁。1∶1 低空原稿同一只眼睛的结果如下。
 
 | 向眼伸出的五格直角梁 | 实收 | 剩余 |
 | --- | ---: | --- |

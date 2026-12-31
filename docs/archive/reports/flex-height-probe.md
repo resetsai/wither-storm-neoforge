@@ -38,7 +38,7 @@ printf '/heightprobe verify\nwait 400\nquit\n' > run/flex-height/director.txt
 python3 tools/check_height_probe.py install.log reopen.log
 ```
 
-两次分别以进程退出为界。若出现原版实验存档确认，已有的 ShowcaseDirector 将在重开测试世界前选择创建备份。检查器验证两轮服务端日志的顺序、边界、物品标记一致性、计时、票据释放及最终存盘。Gradle 成功本身不能证明动作已执行。[精简实测日志](flex-height-results.txt) 也可直接用 `python3 tools/check_height_probe.py docs/flex-height-results.txt` 复核。
+两次分别以进程退出为界。若出现原版实验存档确认，已有的 ShowcaseDirector 将在重开测试世界前选择创建备份。检查器验证两轮服务端日志的顺序、边界、物品标记一致性、计时、票据释放及最终存盘。Gradle 成功本身不能证明动作已执行。[精简实测日志](../logs/flex-height-results.txt) 也可直接用 `python3 tools/check_height_probe.py docs/flex-height-results.txt` 复核。
 
 ## 解释范围
 

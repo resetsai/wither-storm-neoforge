@@ -1,6 +1,6 @@
 # M6 建筑体积读取与静态接面验收
 
-输入是建筑作者交付的 `storm-v1/data`。读取器只解释 `volume.json` 和 `blocks.svol.gz`。测试不执行建筑脚本，不改模型，不写存档，也不启动 Minecraft。日志见 [flex-storm-volume-results.txt](flex-storm-volume-results.txt)。
+输入是建筑作者交付的 `storm-v1/data`。读取器只解释 `volume.json` 和 `blocks.svol.gz`。测试不执行建筑脚本，不改模型，不写存档，也不启动 Minecraft。日志见 [flex-storm-volume-results.txt](../logs/flex-storm-volume-results.txt)。
 
 ## 复现
 

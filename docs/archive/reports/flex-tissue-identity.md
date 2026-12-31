@@ -1,6 +1,6 @@
 # M6 · 同化库存的归属与连续修补
 
-本项按[同化规则](decisions/0004-assimilation.md)验证创造模式中的搬运、拆取和修复。源代码基线为 `91b1758`。改动不增加网络字段或身份簿存档字段，也不引入第二个可操作的库存。
+本项按[同化规则](../../decisions/0004-assimilation.md)验证创造模式中的搬运、拆取和修复。源代码基线为 `91b1758`。改动不增加网络字段或身份簿存档字段，也不引入第二个可操作的库存。
 
 ## 可见行为
 
@@ -35,7 +35,7 @@
 ./gradlew --offline --no-daemon --max-workers=2 -Pflex -PsableLab runGameTestServer -x downloadAssets
 ```
 
-新增 `TissueIdentityTests` 与 `TissueTransferTests`，使用夹具编号 215 至 229。[精简实测日志](flex-tissue-identity-results.txt)列出失败对照和验证结果。隔离副本按测试类缩小了 GameTest 注册范围，此筛选未进入补丁。正式工程上同一命令会运行已注册的完整套件。
+新增 `TissueIdentityTests` 与 `TissueTransferTests`，使用夹具编号 215 至 229。[精简实测日志](../logs/flex-tissue-identity-results.txt)列出失败对照和验证结果。隔离副本按测试类缩小了 GameTest 注册范围，此筛选未进入补丁。正式工程上同一命令会运行已注册的完整套件。
 
 - GameTest 使用隔离末地承载工坊。旋转用例只做身份簿 NBT 往返，未关闭进程重新加载世界。测试中的回调主动执行换箱，不使用客户端连接或第三方插件。弯曲与普通双箱对照由原有机械测试完成。
 - 存档没有容器对象的永久标识。区块真正卸载或进程重启后，首次绑定仍依赖原有归属记录、类型、状态和真实地址，无法辨别停机期间有人换入同状态容器。普通无方块实体材料也无法识别两次采样间外部代码完成的完全相同状态替换。玩家正常施工继续走显式保护路径。

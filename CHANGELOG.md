@@ -24,4 +24,4 @@
 - 纯方块双 Plot 运动试验台（默认无 `-Pflex` 构建产物 `build/blocks/libs/witherstorm-0.3.0.jar`）。
 
 ## [0.2.0] - 历史对照
-- 独立体素触手原型（通过 `-PlegacyTendril` 隔离保留，详见 [`docs/legacy-0.2.md`](docs/legacy-0.2.md)）。
+- 独立体素触手原型（通过 `-PlegacyTendril` 隔离保留，详见 [`docs/legacy-0.2.md`](docs/archive/legacy/legacy-0.2.md)）。

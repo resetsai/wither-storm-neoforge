@@ -1,6 +1,6 @@
 # 从表面到内部的机器能否连贯工作
 
-> 本页记录 0.3.0 双 Plot 方案及相关对照。跨段限制仅适用于这套实验。后续开发遵循[统一网格与全体积形变](architecture.md)和[长期路线图](../ROADMAP.md)。
+> 本页记录 0.3.0 双 Plot 方案及相关对照。跨段限制仅适用于这套实验。后续开发遵循[统一网格与全体积形变](../../architecture.md)和[长期路线图](../../../ROADMAP.md)。
 
 **可以，条件是整条机器和它依赖的格子留在同一个 Sable Plot 内。** 关节约束两段的相对运动。在本实验中，机舱整体相对底座左右转动，外壁和机舱内部始终使用同一份方块网格。
 
@@ -37,4 +37,4 @@
 
 Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7、Java 21。执行 `./gradlew -PsableLab runGameTestServer`，仅使用专用测试目录，勿放入私人存档。检查 `HOLLOW_BUILD`、`HOLLOW_CIRCUIT`、`HOLLOW_ACCESS` 和 `HOLLOW_RESULT`。测试中的 tick 从安装内部设备时起算。普通 0.3.0 玩家版没有此试验场景。
 
-[测试源码](../src/blockTests/java/io/github/resetsai/witherstorm/lab/HollowMachineTests.java) · [两次运行的实测记录](hollow-machine-results.txt)
+[测试源码](../../../src/blockTests/java/io/github/resetsai/witherstorm/lab/HollowMachineTests.java) · [两次运行的实测记录](../logs/hollow-machine-results.txt)

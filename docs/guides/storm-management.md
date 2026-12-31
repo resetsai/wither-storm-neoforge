@@ -2,7 +2,7 @@
 
 适用 Minecraft 1.21.1 的柔性开发版（`-Pflex`）。当前主世界同时只有一座活动整模。管理员可以把**配置权**交给普通玩家。受托人就是这座风暴的配对玩家。受托人和其宠物不参加该风暴的主动索敌，受托人也不会因此获得 OP、生成、开火、挖地、停机或强载权限。
 
-**配对保护。** 按[决策 011](decisions/0011-storm-protection.md)，风暴不能锁定或伤害自己和当前受托人，误入攻击范围同样受保护。转交后按新受托人判断。撤销后原受托人仍按当前游戏模式与名单判断。其他生物、环境、玩家引发的爆炸和正常施工不受这项保护干预。各项测试记录见下文与 [#6](https://github.com/resetsai/wither-storm-neoforge/issues/6)，完整目标见[索敌设计](storm-targeting.md)。
+**配对保护。** 按[决策 011](../decisions/0011-storm-protection.md)，风暴不能锁定或伤害自己和当前受托人，误入攻击范围同样受保护。转交后按新受托人判断。撤销后原受托人仍按当前游戏模式与名单判断。其他生物、环境、玩家引发的爆炸和正常施工不受这项保护干预。各项测试记录见下文与 [#6](https://github.com/resetsai/wither-storm-neoforge/issues/6)，完整目标见[索敌设计](storm-targeting.md)。
 
 ## 最短操作
 
@@ -75,4 +75,4 @@ Alex 本人可以在主世界输入以下指令。示例先恢复默认，再仅
 3. 用新 JVM 重开同一世界，先查 `/stormconfig status`。风暴 UUID、受托人 UUID、19 格、`all`、牛的拒绝项与玩家允许项逐项一致。`/flex storm status` 为 LIVE、IDLE、无拆取授权，未重发弹体。`/forceload query` 返回主世界无强载。
 4. 执行 `reset` 后保持受托人，恢复 `monsters`、96 格、两份空表。执行 `/flex storm stop` 后再次查询配置被拒。
 
-另一轮在真实活动生物上复查了中途变更名单、半径、离线管理者和宠物归属。参见[发射与临发撤销记录](flex-discharge.md)。
+另一轮在真实活动生物上复查了中途变更名单、半径、离线管理者和宠物归属。参见[发射与临发撤销记录](../archive/reports/flex-discharge.md)。

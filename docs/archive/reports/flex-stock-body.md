@@ -11,7 +11,7 @@
 
 ## 复核
 
-在已安装上述独立测试模组和已启用诊断光影的全新演示工程中，使用[镜头与采样指令](../tools/recipes/storm-stock.txt)。`PerfStormMeter` 和镜头脚本只在 `-Pshowcase` 生效。诊断光影包是测试夹具，阴影采样验证用的左下角白框不属于本体。
+在已安装上述独立测试模组和已启用诊断光影的全新演示工程中，使用[镜头与采样指令](../../../tools/recipes/storm-stock.txt)。`PerfStormMeter` 和镜头脚本只在 `-Pshowcase` 生效。诊断光影包是测试夹具，阴影采样验证用的左下角白框不属于本体。
 
 ```sh
 python3 -B tools/check_storm_stock.py
@@ -20,7 +20,7 @@ cp tools/recipes/storm-stock.txt run/flex-showcase/director.txt
 ./gradlew --offline -Pflex -Pshowcase --max-workers=2 -x downloadAssets runClient
 ```
 
-[实测记录](flex-stock-body-results.txt)来自原有光线实现搭配新本体兼容分支，未包含后续光线适配的成本。测试使用 llvmpipe 软件渲染、2 CPU、1280×720，视距 6、模拟距离 5。每项约 7.7 秒，期间有其他开发活动，不能当独占性能或桌面显卡结论。
+[实测记录](../logs/flex-stock-body-results.txt)来自原有光线实现搭配新本体兼容分支，未包含后续光线适配的成本。测试使用 llvmpipe 软件渲染、2 CPU、1280×720，视距 6、模拟距离 5。每项约 7.7 秒，期间有其他开发活动，不能当独占性能或桌面显卡结论。
 
 | 画面 | 样本帧 | FPS | 帧时 P50 / P95 毫秒 | TPS |
 |---|---:|---:|---:|---:|
@@ -34,7 +34,7 @@ cp tools/recipes/storm-stock.txt run/flex-showcase/director.txt
 
 旧路径先关闭正在绘制的缓存，待另一条路径完成整模烘焙才复画。曾在 MakeUp 9.6b 关包后约四秒截到空场。现在仅在检测到 Iris 安装时，按同一组面及索引同时生成标准和自研顶点。光影包接管期间只送标准顶点。改动的原格掩码同时更新两份，资源重载后刷新原版图集和辅助块模型，离场和断线都关闭两份。无 Iris 的实例保持单路径。
 
-[实测摘录](flex-stock-swap-results.txt)来自 1.21.1、Sodium 0.8.15、Iris 1.8.14-beta.1 和 MakeUp Ultra Fast 9.6b。只烘焙一次，包内标准路径第 0 帧、关包自研第 6 帧、重新开包第 43 帧均有绘制回执。自切换到首次轮询确认分别约 2.8 和 8.0 秒，包含光影包重编译和轮询，不代表无暂停。停模时标准缓存 34+2 个、自研缓存 108+2 个 VBO 均已关闭。该轮仅验证缓存切换，不用它证明地面阴影。
+[实测摘录](../logs/flex-stock-swap-results.txt)来自 1.21.1、Sodium 0.8.15、Iris 1.8.14-beta.1 和 MakeUp Ultra Fast 9.6b。只烘焙一次，包内标准路径第 0 帧、关包自研第 6 帧、重新开包第 43 帧均有绘制回执。自切换到首次轮询确认分别约 2.8 和 8.0 秒，包含光影包重编译和轮询，不代表无暂停。停模时标准缓存 34+2 个、自研缓存 108+2 个 VBO 均已关闭。该轮仅验证缓存切换，不用它证明地面阴影。
 
 代价是 Iris 在场时两种顶点同时保留。STANDARD 的 719,493 面按 4 顶点、标准 16 字节和自研 28 字节计，共 126,630,768 字节原始输入。该值不含堆数组扩容、索引、暂存、驱动存储，不能视为显存读数。标准路径的静态 VBO 按需创建。首烘焙在并行测试环境该轮耗时约 10.9 秒，另一次约 5 秒。
 
@@ -48,8 +48,8 @@ cp tools/recipes/storm-stock.txt run/flex-showcase/director.txt
 
 ### 交替对照
 
-1. 临时全新 Showcase 世界，`-Pflex -Pshowcase`，另加 JVM 参数 `-Dwitherstorm.bulk=true -Dwitherstorm.sunTimer=true`。复制本仓 [StormSolar 测量包](../tools/probes/StormSolar) 到该隔离实例并只在实例内开启。该专用包没有光影成品包的扭曲或后处理。用[同机位脚本](../tools/recipes/storm-solar-cost.txt)做 `director.txt`。脚本会改试验场，仅限一次性世界。此次实测复用了此前同一隔离测试世界的白色地坪，脚本含地坪复建。
-2. `Original` 只停本体投影，原包仍开。重开本体投影后，`Twice` 让两相机各自计算，`Reuse` 则测试同帧复用和批写。三者共用相同的姿态取样。每组 `/tick freeze` 定格，均重新提交运动网格，不做跨帧复用。命令后舍四帧，实测 14 个渲染间隔，交替次序和各轮数据见[明细](flex-storm-cache-results.txt)。共 24 轮、336 帧。初轮长尾保留。取排好序的第 8 和第 14 个值为 p50、p95，样本太少时 p95 即最大值。
+1. 临时全新 Showcase 世界，`-Pflex -Pshowcase`，另加 JVM 参数 `-Dwitherstorm.bulk=true -Dwitherstorm.sunTimer=true`。复制本仓 [StormSolar 测量包](../../../tools/probes/StormSolar) 到该隔离实例并只在实例内开启。该专用包没有光影成品包的扭曲或后处理。用[同机位脚本](../../../tools/recipes/storm-solar-cost.txt)做 `director.txt`。脚本会改试验场，仅限一次性世界。此次实测复用了此前同一隔离测试世界的白色地坪，脚本含地坪复建。
+2. `Original` 只停本体投影，原包仍开。重开本体投影后，`Twice` 让两相机各自计算，`Reuse` 则测试同帧复用和批写。三者共用相同的姿态取样。每组 `/tick freeze` 定格，均重新提交运动网格，不做跨帧复用。命令后舍四帧，实测 14 个渲染间隔，交替次序和各轮数据见[明细](../logs/flex-storm-cache-results.txt)。共 24 轮、336 帧。初轮长尾保留。取排好序的第 8 和第 14 个值为 p50、p95，样本太少时 p95 即最大值。
 3. `SUN_CACHE` 的 main 和 sun 统计通过视锥筛选的候选页面数，可能含后续掩掉的玻璃或缺口。static 是静态缓存实际复用的面额，upload、reused、bulk 各自是当帧实际动态写入、免于重发和经 API 批写的四边形数。每面四顶点 × 16 字节。reserved 是驻留动态缓冲按整页估计的字节上界。首轮测量前已在场景准备时启用过批写，关闭复用只停借用和刷新，不提前销毁缓冲。
 4. PRE 间隔给整帧，`SUN_TIMER` 以 HIGHEST 和 LOWEST 配对观察太阳 AFTER_SOLID_BLOCKS、主景 AFTER_ENTITIES。CPU 为事件墙钟，GL 为 GL 3.3 两个时间戳相减，单位纳秒。每次最多 64 对挂起，下帧轮询，无同步等待。表末四列按每轮 14 个值的中位数折算毫秒。这些值包含其他事件处理、主机等待，不能解释为独显上的着色耗时或相加当作帧时间。无 GL 3.3 时跳过。同步读影图只做独立诊断，不在采样帧内。
 5. 1.21.1、NeoForge 21.1.269、Sodium 0.8.15、Iris 1.8.14-beta.1。Java 21，Mesa llvmpipe LLVM 19.1.7，1280×720，视距 6、模拟 5，阴影 1024²。AMD EPYC 9V45，客户端限制两个 CPU，`LP_NUM_THREADS=2`。计时前另外两台测试实例均已退出。22:18:27 到 22:20:16 UTC，宿主一分钟负载 11.17→5.11，容器四核配额，CPU 总用量差 183.30 核秒，无新节流，客户端 RSS 抽查约 2.07 至 2.16 GiB。

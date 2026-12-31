@@ -1,6 +1,6 @@
 # M4.2 / M5.2 远景的表面提交
 
-[FlexRenderer](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRenderer.java) 在近景绘制所有已烘焙三角形。远景仅省去能证明被同一实心结构挡住的背向三角形。两档共用同一套模型、切面、局部坐标、逐顶点光照和当前插值姿势。机舱、玩家破口、内部道路、叉尖与长臂轮廓沿用原来的几何精度。采掘裂纹仍读取完整网格。碰撞、交互和网络同步不查询视距档位。
+[FlexRenderer](../../../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRenderer.java) 在近景绘制所有已烘焙三角形。远景仅省去能证明被同一实心结构挡住的背向三角形。两档共用同一套模型、切面、局部坐标、逐顶点光照和当前插值姿势。机舱、玩家破口、内部道路、叉尖与长臂轮廓沿用原来的几何精度。采掘裂纹仍读取完整网格。碰撞、交互和网络同步不查询视距档位。
 
 ## 触发条件
 
@@ -15,7 +15,7 @@
 
 ## 为什么能省略背面
 
-[SurfaceLod](../src/flex/java/io/github/resetsai/witherstorm/flex/SurfaceLod.java) 使用实际绘制的面检验封闭性。仅凭方块的碰撞形状，无法排除材质包把正面挖空的情况。
+[SurfaceLod](../../../src/flex/java/io/github/resetsai/witherstorm/flex/SurfaceLod.java) 使用实际绘制的面检验封闭性。仅凭方块的碰撞形状，无法排除材质包把正面挖空的情况。
 
 1. 只有能遮挡、实心渲染、整格碰撞的静态方块可以参加。箱子单独绘制，移动活塞部件跳过认证。梯子、半砖、玻璃与漏斗等保留原始绘制。
 2. 每个认证面必须同时满足模型剔除方向与面法线一致、四个顶点落在对应格面的四角、绕序朝外、切分恰好得到两片。纹理坐标必须留在相应图块内并满足原渲染器的仿射插值。逐张检查 RGBA 原图全部动画帧的 alpha 均为 255，单图超过 1,048,576 个像素或无法读取就保守回退。原版模型旋转 90° 后可能偏离整数角点约 6 × 10⁻⁸ 格。对通过上述检验的单位方形，每轴最多校正 `Math.ulp(1f)`（约 1.19 × 10⁻⁷ 格），然后在两个档位使用同一份精确切面。超过此误差的面原样保留。
@@ -27,7 +27,7 @@
 
 ## 复现
 
-运行 `./gradlew -Pflex -PsableLab runGameTestServer`。[SurfaceLodTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/SurfaceLodTests.java) 测量两格厚的石墙，正反两侧距中央 64 格，姿势分别为 −70°、0°、70°。同一位置分别保留贯通孔和修复它。每组 35 × 27 条射线，逐条比较省略前后首个交点的深度，包含射空的轮廓和中央孔。另有反向面、非整格面、玻璃与漏斗、贴边、滞回、缺面传播和独立发光格的对照。
+运行 `./gradlew -Pflex -PsableLab runGameTestServer`。[SurfaceLodTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/SurfaceLodTests.java) 测量两格厚的石墙，正反两侧距中央 64 格，姿势分别为 −70°、0°、70°。同一位置分别保留贯通孔和修复它。每组 35 × 27 条射线，逐条比较省略前后首个交点的深度，包含射空的轮廓和中央孔。另有反向面、非整格面、玻璃与漏斗、贴边、滞回、缺面传播和独立发光格的对照。
 
 ```text
 FLEX_LOD_WALL rays=11340 hits=7254 triangles=2904 skipped=1820 submitted=1084
@@ -38,7 +38,7 @@ FLEX_LOD_WALL rays=11340 hits=7254 triangles=2904 skipped=1820 submitted=1084
 实机可固定时间、姿势、相机朝向和视野。先从近处移动到距外包盒约 42 格截图，再移到 55 格外，最后回到同一个 42 格位置截图，利用滞回对比全量与剔除。另可向客户端 JVM 传入 `-Dwitherstorm.fullDetail=true` 强制提交全部三角形，距离档位日志仍然有效。比较时须控制动画帧、光照与其他场景变化。三角形减少比例不能直接换算成帧率提升。
 ## 实机对照
 
-[脚本](flex-lod.txt) · [取证记录](flex-lod-results.txt) · [直臂全量](media/lod/sealfull.png) · [直臂远景档](media/lod/seallight.png) · [缺口全量](media/lod/lodbrokenfull.png) · [缺口远景档](media/lod/lodbrokenlight.png) · [再次全量](media/lod/lodbrokenhold.png) · [64 格外](media/lod/lodbrokenfar.png)
+[脚本](../logs/flex-lod.txt) · [取证记录](../logs/flex-lod-results.txt) · [直臂全量](../../media/lod/sealfull.png) · [直臂远景档](../../media/lod/seallight.png) · [缺口全量](../../media/lod/lodbrokenfull.png) · [缺口远景档](../../media/lod/lodbrokenlight.png) · [再次全量](../../media/lod/lodbrokenhold.png) · [64 格外](../../media/lod/lodbrokenfar.png)
 
 在 MC 1.21.1、NeoForge 21.1.269、Sable 2.0.7 上，最初 989 格长臂的 5,238 片实际没有一片通过认证。定位到四个中继器挡住了下方深板岩的顶面。顶面按原版规则省略，中继器自身又不属于完整实心格，缺面沿着材料格传播。现在边界上遇到此类邻块时，两个档位均保留支撑方块本来的不透明单位面。四格合计增加八片。取证时无覆盖贴片，破损格仍按实际占据重新剖分。
 

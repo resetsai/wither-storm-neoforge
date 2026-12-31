@@ -22,11 +22,11 @@
 - 斜穿刚体外角的一条 4.243 格视线曾因分段包围盒碰到模型而在零距离误停。改为先查整条射线与活动结构的交点，再分段查原生地形。试验中这条视线完整通过，朝刚体平移 0.9 格后，计入安全余量，静止和运动两帧分别在 2.740 和 2.724 格停止。负责实际拆格的 `TendrilTrace.first` 保留原来的保守复核。
 - 活动遮挡只会拒绝授权，射线不会以刚体或新增格换取材料。真实刚体由外包围盒定位，再复核路径上的常驻材料。附加格按整格判断，范围仅限已接受的局部原格，未覆盖整座建筑的任意玩家改动。没有测试两刻之间瞬时穿越的物体。普通实体下一步的碰撞与支撑保护仍单独检查。
 
-[StormBarrierTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormBarrierTests.java) 验证附加格、刚体移动与先后遮挡。[StormBarrierDraftTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormBarrierDraftTests.java) 用真实指令测试同束内两侧的活物。两只猪各偏离固定瞄点 8 格，关闭自主活动与重力来隔离本次速度增量。动作第 72 刻现场组装一面 3×3 的 Sable 石墙，只挡右侧。左侧猪沿 Z 轴速度为 −0.2191 格/刻，右侧猪三轴都是零。保留对象与光轴，只移走这面墙，下一刻右侧猪沿 Z 轴速度变为 −0.3294 格/刻。数值为一次 GameTest 记录，断言检查方向和是否受力。此处只验证固定范围受力，未测试主动目标分配。
+[StormBarrierTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormBarrierTests.java) 验证附加格、刚体移动与先后遮挡。[StormBarrierDraftTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormBarrierDraftTests.java) 用真实指令测试同束内两侧的活物。两只猪各偏离固定瞄点 8 格，关闭自主活动与重力来隔离本次速度增量。动作第 72 刻现场组装一面 3×3 的 Sable 石墙，只挡右侧。左侧猪沿 Z 轴速度为 −0.2191 格/刻，右侧猪三轴都是零。保留对象与光轴，只移走这面墙，下一刻右侧猪沿 Z 轴速度变为 −0.3294 格/刻。数值为一次 GameTest 记录，断言检查方向和是否受力。此处只验证固定范围受力，未测试主动目标分配。
 
 ### 移动刚体内的贯通孔
 
-[StormTunnelTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormTunnelTests.java) 用 480 块石头组装一座单刚体方管，孔宽和高均为 23 格，深 5 格。第 9 刻管心平移约 5.1 格，轴向从 (0, 0, 1) 变成约 (0.121, −0.066, 0.990)。以管心为基准重新瞄准，前后两帧都验证下面几项。
+[StormTunnelTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormTunnelTests.java) 用 480 块石头组装一座单刚体方管，孔宽和高均为 23 格，深 5 格。第 9 刻管心平移约 5.1 格，轴向从 (0, 0, 1) 变成约 (0.121, −0.066, 0.990)。以管心为基准重新瞄准，前后两帧都验证下面几项。
 
 | 路径 | 只查外包围盒 | 逐段检查已加载的原格 |
 | --- | --- | --- |
@@ -69,6 +69,6 @@
 
 仅在新建可丢弃的试验世界中使用以下脚本，使用默认 `Dev` 测试账号。脚本会放置试件、强制加载试场列、改变测试管理员模式，最后处理带有夹具标签的测试实体。正式逻辑不会主动强载。中途停测请在该测试世界执行 `/forceload remove 32 1168 111 1295` 和 `/flex storm stop`。
 
-1. 将[首轮脚本](flex-draft-replay.txt) 放入 `run/flex-showcase/director.txt`，执行 `./gradlew --offline -Pflex -Pshowcase runClient -x downloadAssets`，保留完整日志并记录 `creating Showcase-` 后的 UUID。末尾会正常退出并保存。
-2. 改用[重开脚本](flex-draft-reopen.txt)，在原启动命令增加 `-PshowcaseReopen=那一串UUID`。脚本核对同一状态并清理测试票据。
+1. 将[首轮脚本](../logs/flex-draft-replay.txt) 放入 `run/flex-showcase/director.txt`，执行 `./gradlew --offline -Pflex -Pshowcase runClient -x downloadAssets`，保留完整日志并记录 `creating Showcase-` 后的 UUID。末尾会正常退出并保存。
+2. 改用[重开脚本](../logs/flex-draft-reopen.txt)，在原启动命令增加 `-PshowcaseReopen=那一串UUID`。脚本核对同一状态并清理测试票据。
 3. 用 `python3 tools/check_storm_draft.py 首轮日志 重开日志` 复核。配套 `StormDraftTests` 是速度与边界的纯数值回归，实际输入、墙、物品、配对与重开由这两轮客户端覆盖。

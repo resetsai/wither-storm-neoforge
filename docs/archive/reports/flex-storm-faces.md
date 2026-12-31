@@ -1,6 +1,6 @@
 # 全身原格面的几何预算
 
-`python3 tools/check_storm_faces.py` 在 Java 21 与开发缓存中的 Gson 上读取用户的 SVOL1LE。无需客户端、世界或 GPU。按 [逐组实测](flex-storm-faces-results.txt) 核对 976,066 个盒、4,293,537,655 个真实方块。这里讨论的数据量不代表任何显卡的帧率。
+`python3 tools/check_storm_faces.py` 在 Java 21 与开发缓存中的 Gson 上读取用户的 SVOL1LE。无需客户端、世界或 GPU。按 [逐组实测](../logs/flex-storm-faces-results.txt) 核对 976,066 个盒、4,293,537,655 个真实方块。这里讨论的数据量不代表任何显卡的帧率。
 
 ## 两次独立计数
 

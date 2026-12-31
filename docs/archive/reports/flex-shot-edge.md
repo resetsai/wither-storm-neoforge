@@ -17,7 +17,7 @@
 
 ## 怎样复测
 
-只在一次性服务器运行 `./gradlew --offline -Pflex -PsableLab runGameTestServer -x downloadAssets`，查看 [StormShotEdgeTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormShotEdgeTests.java) 的 `shotEdge` 批次、`SHOT_EDGE` 和 `SHOT_SOLIDS` 日志。靶格在 `72712 280 -264`，操作者为距靶 35 格的创造模式测试替身，临时关闭方块掉落，所有现场变化在同一个服务器刻内完成并清理。
+只在一次性服务器运行 `./gradlew --offline -Pflex -PsableLab runGameTestServer -x downloadAssets`，查看 [StormShotEdgeTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormShotEdgeTests.java) 的 `shotEdge` 批次、`SHOT_EDGE` 和 `SHOT_SOLIDS` 日志。靶格在 `72712 280 -264`，操作者为距靶 35 格的创造模式测试替身，临时关闭方块掉落，所有现场变化在同一个服务器刻内完成并清理。
 
 ## 服务端结果
 

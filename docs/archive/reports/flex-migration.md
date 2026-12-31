@@ -2,14 +2,14 @@
 
 ## 登记损坏时禁止覆盖
 
-未安装的结构和读取错误都可能让 `DimensionDataStorage.get` 返回空。旧代码把二者视为同一种情况。用独立临时目录实写较新格式时，模拟新装配能覆盖旧登记，错误类型的原点还会被读成 (0, 0, 0)。[前后对照](flex-migration-results.txt)的首行记录了这个缺陷。
+未安装的结构和读取错误都可能让 `DimensionDataStorage.get` 返回空。旧代码把二者视为同一种情况。用独立临时目录实写较新格式时，模拟新装配能覆盖旧登记，错误类型的原点还会被读成 (0, 0, 0)。[前后对照](../logs/flex-migration-results.txt)的首行记录了这个缺陷。
 
-[FlexRig](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRig.java) 现在校验格式、UUID 及两个打包坐标的标签类型。新建前先查已加载登记，再查主世界 `data/witherstorm_flex.dat`。只有能够确定文件不存在才继续。已有文件、损坏文件、悬空链接或访问状态不明时，建造命令在申请区块和写入方块前退出。停服后检查日志、版本和备份，不要删掉登记来绕过保护。
+[FlexRig](../../../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRig.java) 现在校验格式、UUID 及两个打包坐标的标签类型。新建前先查已加载登记，再查主世界 `data/witherstorm_flex.dat`。只有能够确定文件不存在才继续。已有文件、损坏文件、悬空链接或访问状态不明时，建造命令在申请区块和写入方块前退出。停服后检查日志、版本和备份，不要删掉登记来绕过保护。
 
-[MigrationTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/MigrationTests.java)在独立目录实写压缩登记，另在 GameTest 世界加载早期格式 1 的短机房与三控制段长臂。旧姿态可读，休眠再唤醒仍保留原容器的 7 钻石、3 绿宝石，没有复制投料。额外破损文件实验把未来版本、错误 Origin 和截断数据交给真实存储读取，均记录读取失败并缓存空值，再尝试新建均遭拒，文件逐字节未变。该故障注入只在临时目录运行。
+[MigrationTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/MigrationTests.java)在独立目录实写压缩登记，另在 GameTest 世界加载早期格式 1 的短机房与三控制段长臂。旧姿态可读，休眠再唤醒仍保留原容器的 7 钻石、3 绿宝石，没有复制投料。额外破损文件实验把未来版本、错误 Origin 和截断数据交给真实存储读取，均记录读取失败并缓存空值，再尝试新建均遭拒，文件逐字节未变。该故障注入只在临时目录运行。
 ## 两次独立进程实测
 
-复用[前两轮](flex-server.md)中已经停止的隔离服、同一世界和授权。先用[备份工具](flex-backup.md)扫描并备份全部 51 个文件，再逐文件核验。使用新的柔性构建开发类路径，未发出装配、投料、修补或替换登记命令。下表来自[完整的控制台输入及相关返回值](flex-server-update-results.txt)。
+复用[前两轮](flex-server.md)中已经停止的隔离服、同一世界和授权。先用[备份工具](flex-backup.md)扫描并备份全部 51 个文件，再逐文件核验。使用新的柔性构建开发类路径，未发出装配、投料、修补或替换登记命令。下表来自[完整的控制台输入及相关返回值](../logs/flex-server-update-results.txt)。
 
 | 阶段 | 记录 |
 | --- | --- |

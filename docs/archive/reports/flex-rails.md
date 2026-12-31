@@ -4,15 +4,15 @@
 
 ## 准许的连接
 
-[轨道校验](../src/flex/java/io/github/resetsai/witherstorm/flex/RailPlacement.java)只开放平地线路，检查目标及其四邻中的轨道。每格最多连接两个方向。邻轨高低差一格、已有斜轨、浸水、第三方轨道、分岔、弯道处的动力或探测铁轨均不在本次支持范围。紧贴的平行线也可能被保守拒绝。校验同样限制拆除，避免原版通过更新邻格改动未授权的结构。
+[轨道校验](../../../src/flex/java/io/github/resetsai/witherstorm/flex/RailPlacement.java)只开放平地线路，检查目标及其四邻中的轨道。每格最多连接两个方向。邻轨高低差一格、已有斜轨、浸水、第三方轨道、分岔、弯道处的动力或探测铁轨均不在本次支持范围。紧贴的平行线也可能被保守拒绝。校验同样限制拆除，避免原版通过更新邻格改动未授权的结构。
 
-- 原版铺设新轨可能转动已有轨道。服务端先按 [MechanismPlacement](../src/flex/java/io/github/resetsai/witherstorm/flex/MechanismPlacement.java) 暂存目标格，在调用原版轨道更新前检查相邻轨道的编辑权限、视线与距离。即使最终轨形无需转动，也要求邻轨允许同一操作。相邻格拒绝或 NeoForge 放置事件取消会回滚暂存格，不扣材料。
+- 原版铺设新轨可能转动已有轨道。服务端先按 [MechanismPlacement](../../../src/flex/java/io/github/resetsai/witherstorm/flex/MechanismPlacement.java) 暂存目标格，在调用原版轨道更新前检查相邻轨道的编辑权限、视线与距离。即使最终轨形无需转动，也要求邻轨允许同一操作。相邻格拒绝或 NeoForge 放置事件取消会回滚暂存格，不扣材料。
 - 拆除使用相同邻接限制。轨道下方的支撑禁止直接挖掉，以免绕过独立的工具、权限与掉落检查。正常挖轨走原版采集回调，只转移本次产生的掉落物。
 - 轨形由原版决定，项目不写死轨道方向。供电与探测信号由逻辑维度的原版红石系统传播。对相邻轨道的编辑授权不意味着给远端每次红石变化增加玩家权限判定。
 
 ## 可重复验证
 
-[RailPlacementTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/RailPlacementTests.java) 使用专用 GameTestServer 和两座测试末地夹具，60 静止、61 弯曲。模拟生存玩家在主世界定位视线，通过 `Aim.pick` 和 `Interactions.handle` 发送放置、挖掘意图。每次放置都核对目标材质和手持栈数量。测试摆放电源、红石灯、坡道反例支撑和一辆逻辑区载货矿车。这些测试辅助操作没有对应的玩家输入。
+[RailPlacementTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/RailPlacementTests.java) 使用专用 GameTestServer 和两座测试末地夹具，60 静止、61 弯曲。模拟生存玩家在主世界定位视线，通过 `Aim.pick` 和 `Interactions.handle` 发送放置、挖掘意图。每次放置都核对目标材质和手持栈数量。测试摆放电源、红石灯、坡道反例支撑和一辆逻辑区载货矿车。这些测试辅助操作没有对应的玩家输入。
 
 1. 先铺 X=3 的普通铁轨，孤立时朝南北。尝试铺 X=4 的动力铁轨，分别拒绝第一格放置权限、取消 NeoForge 放置事件。两次均要求第一格方向不变，第二格为空且不扣物品。
 2. 正常铺设 X=4–6 的动力铁轨、X=7 的探测铁轨和 X=8–9 的普通铁轨，核对整排自动转成东西向。再向北延伸一格，要求 X=9 的普通轨道变成西北弯道。将结构登记表写入内存 NBT、释放并恢复，核对 UUID、原点和弯道。未重启服务器。

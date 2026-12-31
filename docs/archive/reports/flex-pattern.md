@@ -1,10 +1,10 @@
 # M5.1 · 整座结构上的原版多方块识别
 
-[NativePatternTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/NativePatternTests.java) 验证一个具体问题。灵魂沙和三个凋灵骷髅头颅跨过运动分段时，原版完整结构规则能否在同一逻辑格网上找到它们？
+[NativePatternTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/NativePatternTests.java) 验证一个具体问题。灵魂沙和三个凋灵骷髅头颅跨过运动分段时，原版完整结构规则能否在同一逻辑格网上找到它们？
 
 ## 范围
 
-使用专用 GameTestServer 的[夹具](../src/flexTests/java/io/github/resetsai/witherstorm/flex/RigFixture.java) 59。逻辑方块存放在测试末地，运动控制和投影位于主世界。正式版工作区维度未参与本次试验。
+使用专用 GameTestServer 的[夹具](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/RigFixture.java) 59。逻辑方块存放在测试末地，运动控制和投影位于主世界。正式版工作区维度未参与本次试验。
 
 测试直接写入真实方块，通过反射读取 Minecraft 1.21.1 的 `WitherSkullBlock.getOrCreateWitherFull()`，调用返回的 `BlockPattern.find`。这条规则会核对完整结构。测试不使用发射器的底座预判，也没有自写识别模板或调用旧的双 Plot 接缝兼容层。若未来版本改动这个私有入口，测试会明确失败。
 

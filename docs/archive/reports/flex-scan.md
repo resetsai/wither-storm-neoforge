@@ -1,6 +1,6 @@
 # M5.2 · 每刻读取真实方块的成本
 
-[服务端读取](../src/flex/java/io/github/resetsai/witherstorm/flex/CellGrid.java) · [边界测试](../src/flexTests/java/io/github/resetsai/witherstorm/flex/CellScanTests.java) · [两轮实测](flex-scan-results.txt) · [整机测量](flex-performance.md)
+[服务端读取](../../../src/flex/java/io/github/resetsai/witherstorm/flex/CellGrid.java) · [边界测试](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/CellScanTests.java) · [两轮实测](../logs/flex-scan-results.txt) · [整机测量](flex-performance.md)
 
 ## 结论
 
@@ -23,7 +23,7 @@
 ### 抓取夹具的独立对照
 
 - 本次失效位置 z = −9,528,608，恰为 16 的倍数。旧夹具使物品从区块内 Z = 0.5 向北移动。第 17 步后离北边界约 0.01595 格，第 18 步将进入邻区块约 0.01250 格。相邻区块当时不更新实体，Grip.follow 正确停止。原始夹具单测随机落在局部 Z = 11.5 时也单独通过。
-- 三次新启动专服，在活动区最北边配对运行相同动作。三次均在第 18 步记录 oldTick=true、newTick=false、border=true，说明触发原因是实体更新范围，世界边界仍有余量。三次改在活动区块中心 Z = 8.5 后均完成 40 步，抬高 2.86259 格，且全部通过阻挡、断裂、释放和拾取断言。见[三次同场对照](flex-scan-grip-results.txt)。[抓取测试](../src/flexTests/java/io/github/resetsai/witherstorm/flex/GripTests.java)现从活动区块中心起步，仍然测试抬升、阻挡、断裂、释放和拾取。
+- 三次新启动专服，在活动区最北边配对运行相同动作。三次均在第 18 步记录 oldTick=true、newTick=false、border=true，说明触发原因是实体更新范围，世界边界仍有余量。三次改在活动区块中心 Z = 8.5 后均完成 40 步，抬高 2.86259 格，且全部通过阻挡、断裂、释放和拾取断言。见[三次同场对照](../logs/flex-scan-grip-results.txt)。[抓取测试](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/GripTests.java)现从活动区块中心起步，仍然测试抬升、阻挡、断裂、释放和拾取。
 
 ## 测量边界
 
@@ -65,7 +65,7 @@
 
 ## 复现
 
-正式代码只保留按行读真实区块段的方案。要复测四种读取方式，从有完整提交历史的仓库导出当时的代码，应用[独立基准补丁](../tools/benchmarks/scan-7c1cef8.patch)。这个补丁仅适配下面的历史快照，会切换测试源集，不能用来构建玩家版。
+正式代码只保留按行读真实区块段的方案。要复测四种读取方式，从有完整提交历史的仓库导出当时的代码，应用[独立基准补丁](../../../tools/benchmarks/scan-7c1cef8.patch)。这个补丁仅适配下面的历史快照，会切换测试源集，不能用来构建玩家版。
 
 ```sh
 lab=$(mktemp -d)
@@ -81,6 +81,6 @@ git -C "$lab" apply "$PWD/tools/benchmarks/scan-7c1cef8.patch"
 这次使用 JDK 21 和已下载的缓存，附加 `--offline -x downloadAssets`。原机器另以 `taskset --cpu-list 1,2` 限制 CPU。检查 SCAN_CLOCK、SCAN_AUTH、SCAN_CPU，两项测试应通过。四种实现的标记依次为 original、row、span、section。普通回归只执行现行实现的正确性断言。
 ## 合并复验
 
-[91 项完整回归摘录](flex-engine-results.txt)中，真实区块段扫描与抓取均通过。连续加载同一个 GameTest 世界时，还发现机房拆卸会让梯子掉落到下一轮。两次失败都发生在 `coatRoomGuard` 的第一块侧板。要求全部九个测试区块就绪后仍然失败。对停服后的测试末地只读核对，在目标格 (9723, 178, 81) 边缘找到一件梯子，中心约为 (9723.846, 178.422, 82.065)，其 0.25 格宽碰撞盒伸入目标约 0.06 格。
+[91 项完整回归摘录](../logs/flex-engine-results.txt)中，真实区块段扫描与抓取均通过。连续加载同一个 GameTest 世界时，还发现机房拆卸会让梯子掉落到下一轮。两次失败都发生在 `coatRoomGuard` 的第一块侧板。要求全部九个测试区块就绪后仍然失败。对停服后的测试末地只读核对，在目标格 (9723, 178, 81) 边缘找到一件梯子，中心约为 (9723.846, 178.422, 82.065)，其 0.25 格宽碰撞盒伸入目标约 0.06 格。
 
-[RigFixture](../src/flexTests/java/io/github/resetsai/witherstorm/flex/RigFixture.java)只在 GameTestServer 使用。首次进入这个独占的试验格网时清掉旧版遗留的梯子物品，出场按测试区域拆除时避免触发邻居连锁掉落。首次恢复这座机房的实验记录有 52 个梯子物品实体。保留[同坐标反例](../src/flexTests/java/io/github/resetsai/witherstorm/flex/GrowthTests.java)，主动放回一件同样的梯子，检查侧面附着被拒。移开后再运行原有权限、设备、活塞及回收断言。普通游戏的掉落物处理和吸附保护没有更改。
+[RigFixture](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/RigFixture.java)只在 GameTestServer 使用。首次进入这个独占的试验格网时清掉旧版遗留的梯子物品，出场按测试区域拆除时避免触发邻居连锁掉落。首次恢复这座机房的实验记录有 52 个梯子物品实体。保留[同坐标反例](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/GrowthTests.java)，主动放回一件同样的梯子，检查侧面附着被拒。移开后再运行原有权限、设备、活塞及回收断言。普通游戏的掉落物处理和吸附保护没有更改。

@@ -2,7 +2,7 @@
 
 在同一座 1∶1 的风暴面前，两只猪都符合名单要求，也都停住了。只按常规条件，第二只得分更高。第一只刚从光束里横向挣脱，额外获得 0.072 分，**翻转了这次排序**。160 刻的记忆过期后再观察，第一只没有加分，第二只被选中。
 
-![两只候选猪、真实飞行弹体和原稿中头](media/shot/escape-flight.jpg)
+![两只候选猪、真实飞行弹体和原稿中头](../../media/shot/escape-flight.jpg)
 
 上图为第一次出膛后、首碰前的 Minecraft 客户端画面。近处方弹使用[普通凋灵弹的口部](flex-shot-face.md)。白带来自游戏云层。两次均为无损排练。
 
@@ -14,11 +14,11 @@
 4. 每座活跃风暴最多留 64 个活物实例。只保留近期接触和时间，不追查已消失的 UUID。脱离贡献为 `0.24 × (1 − 已过刻数 / 160)`，到期清零，重复脱离不叠加。改名单、失去资格或换实例不会把旧奖励传给新目标。重开存档不会恢复追击授权。
 5. [巡视](flex-patrol.md)或单次索敌仍须单独授权。重新检查距离、视线、名单与[配对保护](flex-bond.md)。这条规则既不给玩家身份加分，也不会替目标开区块、让弹体转弯或发起地图范围的追踪。
 
-实现见 [StormEscape](../src/flex/java/io/github/resetsai/witherstorm/flex/StormEscape.java)、[StormDraft](../src/flex/java/io/github/resetsai/witherstorm/flex/StormDraft.java) 和 [StormHunt](../src/flex/java/io/github/resetsai/witherstorm/flex/StormHunt.java)。外力也可能产生满足条件的侧移。这里识别的是运动，无法判断意图。
+实现见 [StormEscape](../../../src/flex/java/io/github/resetsai/witherstorm/flex/StormEscape.java)、[StormDraft](../../../src/flex/java/io/github/resetsai/witherstorm/flex/StormDraft.java) 和 [StormHunt](../../../src/flex/java/io/github/resetsai/witherstorm/flex/StormHunt.java)。外力也可能产生满足条件的侧移。这里识别的是运动，无法判断意图。
 
 ## 追击实测
 
-[脚本](flex-draft-escape.txt)和[日志摘录](flex-draft-escape-results.txt)记录同一次运行。原稿原点为 (80,660,160)，比例 1，观察半径 40，临时将基准改为 `all`。表中为集成服游戏刻。
+[脚本](../logs/flex-draft-escape.txt)和[日志摘录](../logs/flex-draft-escape-results.txt)记录同一次运行。原稿原点为 (80,660,160)，比例 1，观察半径 40，临时将基准改为 `all`。表中为集成服游戏刻。
 
 | 时刻 | 观察 |
 | --- | --- |
@@ -33,9 +33,9 @@
 
 ## 三个对照
 
-![改名单前测试猪移出有效牵引区](media/shot/escape-edge.jpg)
+![改名单前测试猪移出有效牵引区](../../media/shot/escape-edge.jpg)
 
-[另一新档](flex-draft-escape-controls.txt)将原点抬高 100 格，临时加载 85 列，结束时全部撤回。[日志摘录](flex-draft-escape-controls-results.txt)可分别核对三次授权。
+[另一新档](../logs/flex-draft-escape-controls.txt)将原点抬高 100 格，临时加载 85 列，结束时全部撤回。[日志摘录](../logs/flex-draft-escape-controls-results.txt)可分别核对三次授权。
 
 | 条件 | 受力次数 | 结果 |
 | --- | ---: | --- |
@@ -53,4 +53,4 @@
 python3 -B tools/check_storm_escape.py --negatives docs/flex-draft-escape-results.txt docs/flex-draft-escape-controls-results.txt
 ```
 
-校验器检查受力方向、身份、时间、两次排序、首碰、生命值、区块票和对照结果。16 个内存反例用于发现缺行、错误发射、错头、越权开火和得分错误等情况。不能仅凭摘录排除被删去的其他事件。另有[几何与记忆测试](../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormEscapeTests.java)。回退此机制可单独撤销 `4ad684a` 中的记忆与接线并保留后续独立的眼部校验，无存档迁移。
+校验器检查受力方向、身份、时间、两次排序、首碰、生命值、区块票和对照结果。16 个内存反例用于发现缺行、错误发射、错头、越权开火和得分错误等情况。不能仅凭摘录排除被删去的其他事件。另有[几何与记忆测试](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/StormEscapeTests.java)。回退此机制可单独撤销 `4ad684a` 中的记忆与接线并保留后续独立的眼部校验，无存档迁移。

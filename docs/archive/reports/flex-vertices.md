@@ -1,6 +1,6 @@
 # 方块与箱子的顶点提交耗时
 
-[渲染路径](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRenderer.java) · [仅开发环境的 Java 对照](../src/flexShowcase/java/io/github/resetsai/witherstorm/flex/PerfVertices.java) · [实机脚本](flex-vertices.txt)
+[渲染路径](../../../src/flex/java/io/github/resetsai/witherstorm/flex/FlexRenderer.java) · [仅开发环境的 Java 对照](../../../src/flexShowcase/java/io/github/resetsai/witherstorm/flex/PerfVertices.java) · [实机脚本](../logs/flex-vertices.txt)
 
 ## 改动
 
@@ -19,7 +19,7 @@
 
 ## 一次真实客户端对照
 
-[日志摘录](flex-vertices-results.txt)来自 Minecraft 1.21.1、NeoForge 21.1.269、JDK 21、1280 × 720、Mesa llvmpipe 软件渲染、2 个可用 CPU、视距和模拟距离均为 6 区块、30 FPS 上限、关闭垂直同步。首次尝试在建造后仅等 100 刻，客户端尚未收到结构快照，日志中有一条 `no structure`。随后回直补测两次，复现脚本已将首次等待延长。下表完整列出六次有效结果。单位为渲染线程 CPU 微秒。
+[日志摘录](../logs/flex-vertices-results.txt)来自 Minecraft 1.21.1、NeoForge 21.1.269、JDK 21、1280 × 720、Mesa llvmpipe 软件渲染、2 个可用 CPU、视距和模拟距离均为 6 区块、30 FPS 上限、关闭垂直同步。首次尝试在建造后仅等 100 刻，客户端尚未收到结构快照，日志中有一条 `no structure`。随后回直补测两次，复现脚本已将首次等待延长。下表完整列出六次有效结果。单位为渲染线程 CPU 微秒。
 
 | 标签 | 场景 | 顶点数 | P50 基线 | P50 优化 | P50 降幅 | P95 基线 | P95 优化 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

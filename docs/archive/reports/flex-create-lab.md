@@ -1,6 +1,6 @@
 # M5.1 · Create 跨控制区实验
 
-[测试源码](../src/createLab/java/io/github/resetsai/witherstorm/flex/CreateLabTests.java) · [隔离依赖](../gradle/create-lab.gradle) · [兼容性矩阵](flex-compatibility.md)
+[测试源码](../../../src/createLab/java/io/github/resetsai/witherstorm/flex/CreateLabTests.java) · [隔离依赖](../../../gradle/create-lab.gradle) · [兼容性矩阵](flex-compatibility.md)
 
 本实验只在隔离的开发 GameTest 启用。Java 21，Minecraft 1.21.1，NeoForge 21.1.269，Sable 2.0.7，Create 6.0.10。沿用项目的 `RigFixture`，真实工作区在测试末地，投影和 Sable 控制链位于测试主世界。GameTestServer 不会自动加载数据包中的工坊维度。
 
@@ -16,7 +16,7 @@
 
 ## 观察结果
 
-[GameTest 日志摘录](flex-create-results.txt)来自单次必过项 `transmissionAndVault`。通过条件同时包括动力、邻接、库存与实际姿态，缺少 `FLEX_CREATE_OK` 或用例失败均视为失败。
+[GameTest 日志摘录](../logs/flex-create-results.txt)来自单次必过项 `transmissionAndVault`。通过条件同时包括动力、邻接、库存与实际姿态，缺少 `FLEX_CREATE_OK` 或用例失败均视为失败。
 
 - 轴系位于局部 `y=1,z=2`，由 `x=2` 创造马达、37 根沿 X 的传动轴和 `x=19` 换向齿轮箱组成。终点 `x=40`。原点 X 模 16 为 12，实际跨越 3/4、19/20、35/36 三条区块边界。每次动力采样都检查每个在位节点的实际转速，以及有动力侧的同网标识。
 - 三个物品仓库方块沿 `y=1,z=3,x=35..37` 相邻。五控制段下，质量归属按 `floor(5*x/44)` 计算，x=35 和 36 分属 3 和 4，恰好也是区块分界。测试检查所有设备都连到承重结构，设备本身不充当承重路径，投影状态等于真实方块状态。

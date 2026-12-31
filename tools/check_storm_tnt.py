@@ -89,5 +89,5 @@ def check(lines):
 
 
 if __name__ == "__main__":
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "docs/flex-explosion-results.txt"
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "docs/archive/logs/flex-explosion-results.txt"
     check(path.read_text(encoding="utf-8").splitlines())

@@ -31,7 +31,7 @@ Minecraft 1.21.1 · NeoForge 21.1.269 · JDK 21 · [Sable NeoForge 2.0.7](https:
 
 两种六段关节测试均从 Sable 解算得到的位姿采样 9 次，每次重建表皮，检查网格边闭合以及 5 道接缝的射线命中。
 
-[服务器日志摘录](sable-results.txt)记录一次完整运行。平台位移会随测试位置稍有变化。
+[服务器日志摘录](../logs/sable-results.txt)记录一次完整运行。平台位移会随测试位置稍有变化。
 
 ## 限制和下一步
 

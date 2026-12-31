@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""离线检查 docs/flex-landing-walk.txt 的往返与单列边界对照。"""
+"""离线检查 docs/archive/logs/flex-landing-walk.txt 的往返与单列边界对照。"""
 from pathlib import Path
 import argparse
 import re

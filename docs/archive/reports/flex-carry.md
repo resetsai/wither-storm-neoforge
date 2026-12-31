@@ -2,7 +2,7 @@
 
 创造模式的主手空着时，对准真实材料右键一次。出现箱子图标后可以带走，瞄准主世界的一面再按一次。选中其他道具只隐藏提示，手中的托管材料还在。没有可放的位置就继续持有。
 
-[准星与原块](media/carry/palmready.jpg) · [带到放置处](media/carry/palmhold.jpg) · [重开存档](media/carry/palmreopen.jpg) · [放回](media/carry/palmplaced.jpg) · [原槽仍有 17 颗钻石](media/carry/palmopen.jpg) · [服务端摘录](flex-carry-results.txt)
+[准星与原块](../../media/carry/palmready.jpg) · [带到放置处](../../media/carry/palmhold.jpg) · [重开存档](../../media/carry/palmreopen.jpg) · [放回](../../media/carry/palmplaced.jpg) · [原槽仍有 17 颗钻石](../../media/carry/palmopen.jpg) · [服务端摘录](../logs/flex-carry-results.txt)
 
 ## 实机记录
 

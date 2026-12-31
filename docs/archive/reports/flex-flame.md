@@ -4,7 +4,7 @@
 
 ## 实测
 
-第二轮每类重复 5 次，共 150 发。损失按原坐标原材质在爆炸返回后实际缺少的格数统计，表中给中位数和范围。[全部逐发记录](flex-flame-results.txt)及[分组摘要](flex-flame-summary.txt)可用于复算。石壁洞口取前壁所有缺格的包围宽高，深度取任一列的最深缺格，非矩形洞的净通行宽度会更小。
+第二轮每类重复 5 次，共 150 发。损失按原坐标原材质在爆炸返回后实际缺少的格数统计，表中给中位数和范围。[全部逐发记录](../logs/flex-flame-results.txt)及[分组摘要](../logs/flex-flame-summary.txt)可用于复算。石壁洞口取前壁所有缺格的包围宽高，深度取任一列的最深缺格，非矩形洞的净通行宽度会更小。
 
 | 材料计算 | 强度 | 木板屋损失 / 288 | 圆石屋损失 / 288 | 石壁损失 / 10000 | 石壁开口宽×高、最深层中位 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -55,4 +55,4 @@ export JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=2 -Dwitherstorm.flameStudy=tr
 python3 tools/check_storm_flame.py flame.log
 ```
 
-[试验源码](../tools/benchmarks/StormFlameTests.java)在正式源集之外。也可运行 `python3 tools/check_storm_flame.py docs/flex-flame-results.txt` 仅复核已归档的 150 发数据。
+[试验源码](../../../tools/benchmarks/StormFlameTests.java)在正式源集之外。也可运行 `python3 tools/check_storm_flame.py docs/flex-flame-results.txt` 仅复核已归档的 150 发数据。

@@ -27,7 +27,7 @@
 
 JDK 21、Minecraft 1.21.1、NeoForge 21.1.269、Sable 2.0.7。已有缓存时运行 `./gradlew --offline --no-daemon --max-workers=2 -Pflex -PsableLab runGameTestServer -x downloadAssets`。隔离副本注册了 `CargoPlacementTests`、`BlockCargoTests` 与 `GrowthChunkTests`。完整工程会注册更多用例。
 
-[实测节选](flex-cargo-placement-results.txt)使用独立 GameTestServer，夹具编号 322 至 329。服务端模拟玩家在测试主世界空手放回朝东单箱、朝上木桶和横向原木。单箱与木桶带名称和七件带名称的绿宝石。核对错误目标、重复落格、当前库存变化和磁盘旧镜像。负例覆盖事件取消、回调中新增墙壁、同状态换箱、回调插入三件煤、保存时逐字节相同的换箱。投影测试直接向碰撞判定传入夹具的活动网格，独立验证遮挡与占用。本实验未测试实际客户端输入、完整持有链、真实掉电重开或其他模组的权限策略。
+[实测节选](../logs/flex-cargo-placement-results.txt)使用独立 GameTestServer，夹具编号 322 至 329。服务端模拟玩家在测试主世界空手放回朝东单箱、朝上木桶和横向原木。单箱与木桶带名称和七件带名称的绿宝石。核对错误目标、重复落格、当前库存变化和磁盘旧镜像。负例覆盖事件取消、回调中新增墙壁、同状态换箱、回调插入三件煤、保存时逐字节相同的换箱。投影测试直接向碰撞判定传入夹具的活动网格，独立验证遮挡与占用。本实验未测试实际客户端输入、完整持有链、真实掉电重开或其他模组的权限策略。
 
 ## 现场发现的刚体反例
 

@@ -1,14 +1,14 @@
 # M4.1 · 沿正在翻转的方块步道走回机房
 
-[生存路线](flex-walk-guide.txt) · [状态、位置和脚底接触记录](flex-twist-walk-results.txt) · [控制与几何验收](flex-twist.md)
+[生存路线](../logs/flex-walk-guide.txt) · [状态、位置和脚底接触记录](../logs/flex-twist-walk-results.txt) · [控制与几何验收](flex-twist.md)
 
 ## 复现
 
-运行 `-Pflex -Pshowcase` 开发客户端，用 [ShowcaseDirector](../src/showcase/java/io/github/resetsai/witherstorm/showcase/ShowcaseDirector.java) 加载路线。使用同一条 989 格长臂，先从外侧拍摄，再切入两次生存行走，最后是[信物引导](flex-follow.md)。每次行走开始前把玩家放到臂尖。行走期间仅控制朝向和原版前进键，松开后再转向下一段。每四个客户端 tick 采一次位置和地面标志。X 跨度取起止差，不累计仰俯和横向跟随。
+运行 `-Pflex -Pshowcase` 开发客户端，用 [ShowcaseDirector](../../../src/showcase/java/io/github/resetsai/witherstorm/showcase/ShowcaseDirector.java) 加载路线。使用同一条 989 格长臂，先从外侧拍摄，再切入两次生存行走，最后是[信物引导](flex-follow.md)。每次行走开始前把玩家放到臂尖。行走期间仅控制朝向和原版前进键，松开后再转向下一段。每四个客户端 tick 采一次位置和地面标志。X 跨度取起止差，不累计仰俯和横向跟随。
 
 | 直臂 | 正扭 36° | 偏航 32°、俯仰 12° 和正扭 36° |
 | --- | --- | --- |
-| ![直臂](media/twist/tstraight.jpg) | ![扭转](media/twist/trolled.jpg) | ![组合姿态](media/twist/tcombined.jpg) |
+| ![直臂](../../media/twist/tstraight.jpg) | ![扭转](../../media/twist/trolled.jpg) | ![组合姿态](../../media/twist/tcombined.jpg) |
 
 ## 先试让玩家挡住侧壁
 
@@ -16,7 +16,7 @@
 
 | 被挡住时 | 同一过道稍微靠边站，实际到达 +36° | 向机房走回 | 回到近端 |
 | --- | --- | --- | --- |
-| ![主动停住](media/twist/twfull.jpg) | ![正扭](media/twist/tw2full.jpg) | ![过渡](media/twist/tw2walk31.jpg) | ![机房](media/twist/tw2walk3.jpg) |
+| ![主动停住](../../media/twist/twfull.jpg) | ![正扭](../../media/twist/tw2full.jpg) | ![过渡](../../media/twist/tw2walk31.jpg) | ![机房](../../media/twist/tw2walk3.jpg) |
 
 ## 站到低侧后往回走
 

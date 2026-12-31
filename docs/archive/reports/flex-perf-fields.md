@@ -1,6 +1,6 @@
 # M5.2 物理控制、工坊区块和尖端运动
 
-[PerfHarness](../src/flexShowcase/java/io/github/resetsai/witherstorm/flex/PerfHarness.java) 在原有 `FLEX_PERF` 和逐人 `FLEX_PERF_TX` 之间为每个非空采样窗口输出一行 `FLEX_PERF_GEOMETRY`。以 `phase` 对齐，单份日志的每段使用不同标签。场景布置、采样命令和整机测量参阅[性能实验](flex-performance.md)。
+[PerfHarness](../../../src/flexShowcase/java/io/github/resetsai/witherstorm/flex/PerfHarness.java) 在原有 `FLEX_PERF` 和逐人 `FLEX_PERF_TX` 之间为每个非空采样窗口输出一行 `FLEX_PERF_GEOMETRY`。以 `phase` 对齐，单份日志的每段使用不同标签。场景布置、采样命令和整机测量参阅[性能实验](flex-performance.md)。
 
 ## 读数
 
@@ -21,7 +21,7 @@
 
 ## 只读检查
 
-[check_flex_perf.py](../tools/check_flex_perf.py) 仅需 Python 标准库。完整房主日志或保留每个阶段全部 `FLEX_PERF` 行的摘录均可。示例第二条要求同一份日志覆盖三种控制数，且至少一个窗口持续运行行波。
+[check_flex_perf.py](../../../tools/check_flex_perf.py) 仅需 Python 标准库。完整房主日志或保留每个阶段全部 `FLEX_PERF` 行的摘录均可。示例第二条要求同一份日志覆盖三种控制数，且至少一个窗口持续运行行波。
 
 ```sh
 python3 -B tools/check_flex_perf.py host.log

@@ -1,6 +1,6 @@
 # M4.3 · 在会弯曲的房间里寻找露天出口
 
-[命令和寻路](../src/flex/java/io/github/resetsai/witherstorm/flex/EscapeRoute.java) · [回归用例](../src/flexTests/java/io/github/resetsai/witherstorm/flex/EscapeTests.java) · [实机路线](flex-escape.txt) · [摘录](flex-escape-results.txt)
+[命令和寻路](../../../src/flex/java/io/github/resetsai/witherstorm/flex/EscapeRoute.java) · [回归用例](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/EscapeTests.java) · [实机路线](../logs/flex-escape.txt) · [摘录](../logs/flex-escape-results.txt)
 
 站在主世界中活动结构的完整地板上输入 `/flexescape`。普通玩家可以使用。成功时状态栏给出到露天甲板的大致格数、首步方向，只有查询者能看到这一刻的绿色粒子。结构继续移动时，旧粒子留在原位置，等一秒再查询可更新。方向根据世界坐标计算。在地板边缘时先对齐到当前格中央，已经处于露天位置时原地提示。
 
@@ -15,13 +15,13 @@
 
 ## 验证
 
-同一个测试世界先完成[三轴形变](media/escape/fieldroll.jpg)和从臂尖走回机房的生存测试。为测另一条路线，脚本随后把玩家放到机房另一端 (88.5, 119.06, 162.5)，待站稳后执行查询。从这一步到抵达出口只用视角和原版前进键。指令没有直接移动玩家。
+同一个测试世界先完成[三轴形变](../../media/escape/fieldroll.jpg)和从臂尖走回机房的生存测试。为测另一条路线，脚本随后把玩家放到机房另一端 (88.5, 119.06, 162.5)，待站稳后执行查询。从这一步到抵达出口只用视角和原版前进键。指令没有直接移动玩家。
 
 | 直廊 | 弯到约 45° 后重查 |
 | --- | --- |
-| ![直廊绿点](media/escape/e2first.jpg) | ![弯道九格](media/escape/e2bent.jpg) |
-| ![中途重查，约五格](media/escape/e2middle.jpg) | ![已经走到露天处](media/escape/e2final.jpg) |
+| ![直廊绿点](../../media/escape/e2first.jpg) | ![弯道九格](../../media/escape/e2bent.jpg) |
+| ![中途重查，约五格](../../media/escape/e2middle.jpg) | ![已经走到露天处](../../media/escape/e2final.jpg) |
 
-游戏内从九格到五格，之后[刚到外侧时](media/escape/e2roof.jpg)和[再走两步](media/escape/e2final.jpg)都报告已处于露天甲板。第二对 `trace on/off` 有 126 组客户端和集成服采样，客户端全部着地，服务器 117 组标记着地。未出现步行超时或位置纠偏。结束时双端位置均约为 (99.215, 118.976, 158.992)。该路线没有执行自动跟随。
+游戏内从九格到五格，之后[刚到外侧时](../../media/escape/e2roof.jpg)和[再走两步](../../media/escape/e2final.jpg)都报告已处于露天甲板。第二对 `trace on/off` 有 126 组客户端和集成服采样，客户端全部着地，服务器 117 组标记着地。未出现步行超时或位置纠偏。结束时双端位置均约为 (99.215, 118.976, 158.992)。该路线没有执行自动跟随。
 
 专用 GameTest 在机房中逐一覆盖破口、关门、开门、结构顶板、主世界遮挡、缺失脚下方块、过期材料、跳跃和下落。长臂弯到约 45° 的八次检查中，目标点随当前弯曲平移约 2.56 格。检查使用开发服务器，未测公网延迟。

@@ -1,6 +1,6 @@
 # M6 · 独立触手的定长运动控制
 
-[ArmReach](../src/flex/java/io/github/resetsai/witherstorm/flex/motion/ArmReach.java) 使用当前 SVOL 的 13 条曲线。每条臂各有一份状态，保留原始拐点、补间站点和整段停靠区。坐标、半径、速度和误差均以模型格计量。当前 13 条臂从固定根到末端的可动弧长为 255.14 至 4,117.69 格。根部朝向、半径和地形都会缩小实际活动范围。
+[ArmReach](../../../src/flex/java/io/github/resetsai/witherstorm/flex/motion/ArmReach.java) 使用当前 SVOL 的 13 条曲线。每条臂各有一份状态，保留原始拐点、补间站点和整段停靠区。坐标、半径、速度和误差均以模型格计量。当前 13 条臂从固定根到末端的可动弧长为 255.14 至 4,117.69 格。根部朝向、半径和地形都会缩小实际活动范围。
 
 ## 调用
 
@@ -48,7 +48,7 @@ javac --release 21 -cp "$cp" -d "$out" "$base"/motion/*.java "$base"/volume/*.ja
 java -XX:ActiveProcessorCount=2 -Xmx512m -cp "$out:$cp" io.github.resetsai.witherstorm.flex.motion.ArmReachBench
 ```
 
-[离线试验](../tools/ArmReachBench.java) 的方向角相对根部入射切向，方位角按组固定。每臂在 0°、45°、90° 分别测试 25%、55%、80%、95% 弧长，另测 0° 全长、120° 的 25%、55%、80% 及 165° 的 55%。这些是具体位置样本，不构成全空间保证。
+[离线试验](../../../tools/ArmReachBench.java) 的方向角相对根部入射切向，方位角按组固定。每臂在 0°、45°、90° 分别测试 25%、55%、80%、95% 弧长，另测 0° 全长、120° 的 25%、55%、80% 及 165° 的 55%。这些是具体位置样本，不构成全空间保证。
 
 | 核验 | 两核隔离运行结果 |
 |---|---|

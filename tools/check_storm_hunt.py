@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify one isolated integrated-server run of docs/flex-hunt-replay.txt."""
+"""Verify one isolated integrated-server run of docs/archive/logs/flex-hunt-replay.txt."""
 import argparse
 from pathlib import Path
 import re

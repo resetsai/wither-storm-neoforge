@@ -5,7 +5,7 @@
 ## 每刻的处理顺序
 
 1. 原版 `ItemEntity.tick` 计算重力、阻力和自主移动。`EntityMovement` 在实体碰撞返回时把原版允许的位移交给 `FlexBodies.collide`，沿投影方块的实际碰撞面截断下落。物品的拾取、合并和过期仍由原版处理。
-2. 服务器完成这一刻的结构运动检查后，`FlexRig.publish` 把上一次和本次接受的投影交给 [DeckItems](../src/flex/java/io/github/resetsai/witherstorm/flex/DeckItems.java)。它跳过夹爪正在控制的 UUID。只有着地、脚下有面、没有上抛速度且水平速度平方不超过原版静止阈值 0.00001 的物品才随甲板平移。接触容差为 0.0005 格。
+2. 服务器完成这一刻的结构运动检查后，`FlexRig.publish` 把上一次和本次接受的投影交给 [DeckItems](../../../src/flex/java/io/github/resetsai/witherstorm/flex/DeckItems.java)。它跳过夹爪正在控制的 UUID。只有着地、脚下有面、没有上抛速度且水平速度平方不超过原版静止阈值 0.00001 的物品才随甲板平移。接触容差为 0.0005 格。
 3. 若上升的表面在物品自主移动之后追上物品，只补足竖向重叠。原表面必须位于物品下方，追赶范围上限为 0.23 格。候选位移要通过世界边界、活动区块和原版碰撞检查，裁短后仍需有落脚面和足够净空。
 4. 夹爪独立处理仍被夹住的物品。主动松手时清除原版着地标记，避免静止掉落物四刻一次的移动节流影响抛射。首次飞行会受到原版重力，水平速度不会再叠加一份甲板位移。
 
@@ -13,7 +13,7 @@
 
 ## 复验和边界
 
-使用 JDK 21，在工程根目录执行 `./gradlew -Pflex -PsableLab runGameTestServer`。查看 [DeckItemTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/DeckItemTests.java) 的两组对照。
+使用 JDK 21，在工程根目录执行 `./gradlew -Pflex -PsableLab runGameTestServer`。查看 [DeckItemTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/DeckItemTests.java) 的两组对照。
 
 - `fallThroughCut` 在专用 GameTest 的主世界生成一叠铜锭，使用测试末地的机房。仅在同步执行掉落物物理步骤时把测试机房登记给真实移动钩子，结束立刻清理。检查从甲板上方 12 格下落、着地、挖掉支撑和再次下落，核对原实体身份及堆叠数量。
 - `freeAndReleased` 使用构造的投影和原版金锭掉落物，检查向上追赶、随动、世界石墙限位、夹持排他性和主动释放首步。

@@ -4,12 +4,12 @@
 
 | 画面 | 世界高度 | 大刻度间隔 | 小刻度间隔 |
 | --- | ---: | ---: | ---: |
-| [原尺寸](media/motion/scale-one.png) | 3000 格 | 500 格 | 100 格 |
-| [半尺寸](media/motion/scale-half.png) | 1500 格 | 250 格 | 50 格 |
+| [原尺寸](../../media/motion/scale-one.png) | 3000 格 | 500 格 | 100 格 |
+| [半尺寸](../../media/motion/scale-half.png) | 1500 格 | 250 格 | 50 格 |
 
-![原稿 1 比 1](media/motion/scale-one.png)
+![原稿 1 比 1](../../media/motion/scale-one.png)
 
-![原稿 1 比 2](media/motion/scale-half.png)
+![原稿 1 比 2](../../media/motion/scale-half.png)
 
 ## 游戏里怎样看
 
@@ -22,7 +22,7 @@
 /stormruler
 ```
 
-量尺开关只影响本客户端。进入绑定姿态后从正 Z 侧观察。再次执行 `/stormruler` 可隐藏。改为半尺寸时将 `show` 末参数换为 2，再执行 `bind` 与 `measure`。恢复 1 比 1 后得到[原始测量消息](media/motion/measure.png)。每一档的大格和小格分别代表 500 和 100 个原稿格。标号换算为世界格。
+量尺开关只影响本客户端。进入绑定姿态后从正 Z 侧观察。再次执行 `/stormruler` 可隐藏。改为半尺寸时将 `show` 末参数换为 2，再执行 `bind` 与 `measure`。恢复 1 比 1 后得到[原始测量消息](../../media/motion/measure.png)。每一档的大格和小格分别代表 500 和 100 个原稿格。标号换算为世界格。
 
 量尺经过游戏的透视矩阵，位于穿过原点的同一 Z 平面，零点对应原稿底面。胸腔、腕端等前后深度不同，轮廓可略高于顶刻度或低于零刻度。整个模型的绑定高度按格界之差计算。活动时手臂会摆出这一区间。
 

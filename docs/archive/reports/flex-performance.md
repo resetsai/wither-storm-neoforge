@@ -1,6 +1,6 @@
 # M5.2 · 开发场景性能采样
 
-[采样工具](../src/flexShowcase/java/io/github/resetsai/witherstorm/flex/PerfHarness.java) · [发送点](../src/flex/java/io/github/resetsai/witherstorm/flex/Observers.java) · [结构包格式](../src/flex/java/io/github/resetsai/witherstorm/flex/FramePacket.java)
+[采样工具](../../../src/flexShowcase/java/io/github/resetsai/witherstorm/flex/PerfHarness.java) · [发送点](../../../src/flex/java/io/github/resetsai/witherstorm/flex/Observers.java) · [结构包格式](../../../src/flex/java/io/github/resetsai/witherstorm/flex/FramePacket.java)
 
 采样只在 `-Pflex -Pshowcase` 开发运行的 `Showcase-` 测试世界开放。命令需要有管理权限的集成服务器房主。采样器不进入发行 JAR。请使用独立测试存档。
 
@@ -65,11 +65,11 @@ quit
 
 ## 第一轮整机结果
 
-[机房脚本](flex-perf-room.txt) · [机房数据](flex-perf-room-results.txt) · [长臂脚本](flex-perf-arm.txt) · [长臂数据](flex-perf-arm-results.txt)
+[机房脚本](../logs/flex-perf-room.txt) · [机房数据](../logs/flex-perf-room-results.txt) · [长臂脚本](../logs/flex-perf-arm.txt) · [长臂数据](../logs/flex-perf-arm-results.txt)
 
 Minecraft Java 1.21.1、NeoForge 21.1.269、Sable 2.0.7、JDK 21.0.13.1。CPU 为 AMD EPYC 9V45，容器 CPU 时间配额为四核，内存限额 16 GiB。集成服和主客户端共用三处理器 JVM，堆上限 4096 MiB。访客是同机第二个 JVM，使用两个处理器。1280×720，llvmpipe 软件渲染，关闭垂直同步，帧率上限 120，客户端渲染距离与服务器视距均为 6，模拟距离为 5。数据只代表该环境。
 
-按[双客户端步骤](flex.md)运行。固定主机机位，先单人后双人。房主执行到 `peer start` 时再运行访客，避免启动过程挤占首批测量。两类场景各新建一次独立世界。最后的额外交互在性能窗口结束后操作。
+按[双客户端步骤](../../guides/flex.md)运行。固定主机机位，先单人后双人。房主执行到 `peer start` 时再运行访客，避免启动过程挤占首批测量。两类场景各新建一次独立世界。最后的额外交互在性能窗口结束后操作。
 
 ```sh
 python3 -B tools/check_flex_perf.py docs/flex-perf-room-results.txt --require-controls 0 3 --table
@@ -99,9 +99,9 @@ python3 -B tools/check_flex_perf.py docs/flex-perf-arm-results.txt --require-con
 
 ## 同一机位复测
 
-完成[方块扫描测量](flex-scan.md)和[渲染顶点测量](flex-vertices.md)后，再测试先前超过预算的两组场景。用[单人脚本](flex-tail-arm.txt)预热后保持 70° 静止，共测三次。用[双人脚本](flex-tail-room.txt)等访客就位，预热 420 客户端刻，再交替测量静止与 ±20° 摆动各三次。每种场景各自使用同一个 JVM，三个时段不能等同于三次独立冷启动。正式取样期间暂停其他工程构建、影像录制和专服测试。
+完成[方块扫描测量](flex-scan.md)和[渲染顶点测量](flex-vertices.md)后，再测试先前超过预算的两组场景。用[单人脚本](../logs/flex-tail-arm.txt)预热后保持 70° 静止，共测三次。用[双人脚本](../logs/flex-tail-room.txt)等访客就位，预热 420 客户端刻，再交替测量静止与 ±20° 摆动各三次。每种场景各自使用同一个 JVM，三个时段不能等同于三次独立冷启动。正式取样期间暂停其他工程构建、影像录制和专服测试。
 
-[单人记录](flex-tail-arm-results.txt) · [双人记录](flex-tail-room-results.txt)。复核命令中分别使用 `--players 1 --require-controls 5` 和 `--players 2 --require-controls 3`。
+[单人记录](../logs/flex-tail-arm-results.txt) · [双人记录](../logs/flex-tail-room-results.txt)。复核命令中分别使用 `--players 1 --require-controls 5` 和 `--players 2 --require-controls 3`。
 
 | 阶段 | 规模 | 秒 | TPS | 每刻 | 帧间隔 | 堆峰值 MiB | 下行 | 结果 |
 | --- | --- | ---: | ---: | --- | --- | ---: | --- | --- |

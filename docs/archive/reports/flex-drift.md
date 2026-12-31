@@ -10,11 +10,11 @@
 
 ## 可执行对照
 
-[RiderDriftTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/RiderDriftTests.java) 使用专用 GameTestServer 的 94 号夹具，真实 Sable 物理控制器和已接受的形变格网。预热 36 刻后，在同一条 900 刻轨迹上模拟五个独立的 0.6 × 1.8 × 0.6 格玩家包围盒。每 1、2、3、6、10 帧更新一次承载姿态，中间各刻继续在最近姿态上模拟重力与碰撞。没有输入行走速度或中途传送。角色采用站立尺寸和普通陆地的重力、阻尼、步高参数，试验没有真实联网玩家。
+[RiderDriftTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/RiderDriftTests.java) 使用专用 GameTestServer 的 94 号夹具，真实 Sable 物理控制器和已接受的形变格网。预热 36 刻后，在同一条 900 刻轨迹上模拟五个独立的 0.6 × 1.8 × 0.6 格玩家包围盒。每 1、2、3、6、10 帧更新一次承载姿态，中间各刻继续在最近姿态上模拟重力与碰撞。没有输入行走速度或中途传送。角色采用站立尺寸和普通陆地的重力、阻尼、步高参数，试验没有真实联网玩家。
 
-先启用 16° 行波，核对九个物理控制段，随后收波、横移两格、回正、偏航 18°、俯仰从 8° 到 −8°，最终回正。每次更新使用 [SurfaceMotion.carry](../src/flex/java/io/github/resetsai/witherstorm/flex/SurfaceMotion.java)，按需执行浅接触抬升。全程要求水平误差小于 0.001 格、不失去支撑、不漏掉运动中的承载、不穿入实体方块。每隔 30 刻抽查一次 [RideHistory](../src/flex/java/io/github/resetsai/witherstorm/flex/RideHistory.java) 的独立重放判定，要求五组共 150 次抽查全部通过。
+先启用 16° 行波，核对九个物理控制段，随后收波、横移两格、回正、偏航 18°、俯仰从 8° 到 −8°，最终回正。每次更新使用 [SurfaceMotion.carry](../../../src/flex/java/io/github/resetsai/witherstorm/flex/SurfaceMotion.java)，按需执行浅接触抬升。全程要求水平误差小于 0.001 格、不失去支撑、不漏掉运动中的承载、不穿入实体方块。每隔 30 刻抽查一次 [RideHistory](../../../src/flex/java/io/github/resetsai/witherstorm/flex/RideHistory.java) 的独立重放判定，要求五组共 150 次抽查全部通过。
 
-另在同一段实测轨迹上找出六步横向移动后旧位置仍能站立、下一步会接触叉壁的窗口。对照组跳过横向承载，只做脚底抬升和一次重力碰撞，检查 [SweepGuard](../src/flex/java/io/github/resetsai/witherstorm/flex/SweepGuard.java) 的乘员等待条件。正例逐步检查六段真实接触、相对扫掠和最终脚底位置。连续姿态和夹一次冻结重复的姿态都必须通过。此外在第 50–60 帧送入十次实际移动和六个冻结重复版本。第 63 帧才验证第 60 帧的位置。端点承载位移须在 0.5 到 1.5 格之间，确认时原材料点又横向移动了至少 0.1 格，重放必须仍然成功。
+另在同一段实测轨迹上找出六步横向移动后旧位置仍能站立、下一步会接触叉壁的窗口。对照组跳过横向承载，只做脚底抬升和一次重力碰撞，检查 [SweepGuard](../../../src/flex/java/io/github/resetsai/witherstorm/flex/SweepGuard.java) 的乘员等待条件。正例逐步检查六段真实接触、相对扫掠和最终脚底位置。连续姿态和夹一次冻结重复的姿态都必须通过。此外在第 50–60 帧送入十次实际移动和六个冻结重复版本。第 63 帧才验证第 60 帧的位置。端点承载位移须在 0.5 到 1.5 格之间，确认时原材料点又横向移动了至少 0.1 格，重放必须仍然成功。
 
 ## 结果
 
@@ -49,19 +49,19 @@ All 23 required tests passed :)
 本试验使用真实电机和碰撞实现，按固定间隔采样已接受的姿态。没有模拟实际网络收发、客户端解码、丢包、玩家主动走动或真实地形阻挡。等待对照只复现乘员分支的触发条件。是否消除实机长时间等待还需以新的客户端记录判断。
 ## 修复后的实机复核
 
-[主树 71 项测试](flex-drift-results.txt) · [完整操作](flex-lod.txt) · [实机记录](flex-drift-client-results.txt)
+[主树 71 项测试](../logs/flex-drift-results.txt) · [完整操作](../logs/flex-lod.txt) · [实机记录](../logs/flex-drift-client-results.txt)
 
 另一次 16° 行波测试在最后一次真实运动后连等 8 个版本。客户端仍在正确接触点，服务端却因为等待太久拒绝了向前 0.60 格的随动。现在只要等待期间恰好复用同一个已接受对象，就用这个对象最近的时刻验证时效性。若有不同的新姿态，旧对象仍只允许原来的三刻确认延迟。新增 `burstCarry` 对照了八个重复版本、真正过期的不同高度和材料替换。
 
 用此版本在另一个 GameTest 进程同时运行时，玩家从 X=122.50 行进到约 82.74。整个客户端进程的 `FLEX_CORRECT` 为零，版本 519 等待乘员，520 恢复。这是一次真实集成服记录，不覆盖任意网络情况。
 ## 靠墙合帧的复现与修正
 
-一次额外加压的换向器复测在 2.31° 附近停住。该次没有逐帧日志，不能据此推断唯一原因。后来在没有 Create 的纯柔性客户端用[固定动作](flex-stall.txt)独立复现了同样症状。姿态从 205 到 229 连续抵达，其中五次真实运动，后面是完全相同的受阻姿态。旧版因跨度超过 16 丢弃脚底参考。下一个点的局部 Z 从约 3.50 变为 3.69056，结构又会撞侧墙。连续三次观察都停在 2.69050°，观察者离开后才恢复。
+一次额外加压的换向器复测在 2.31° 附近停住。该次没有逐帧日志，不能据此推断唯一原因。后来在没有 Create 的纯柔性客户端用[固定动作](../logs/flex-stall.txt)独立复现了同样症状。姿态从 205 到 229 连续抵达，其中五次真实运动，后面是完全相同的受阻姿态。旧版因跨度超过 16 丢弃脚底参考。下一个点的局部 Z 从约 3.50 变为 3.69056，结构又会撞侧墙。连续三次观察都停在 2.69050°，观察者离开后才恢复。
 
-[客户端](../src/flex/java/io/github/resetsai/witherstorm/flex/Replica.java)现在按连续接收的同一序列记录最后一次姿态变化。最长保留 32 个连续版本，最多 10 次真实移动，最后一次移动仍必须在开头 16 个版本内。只有完全相同的静止尾部可用额外跨度。断流、换世界、换结构、换基线，或跨度大于 10 且材料有变化时不沿用旧接触。没有把微小移动当作静止。常规近距离放置、挖掘、可见性和菜单的检查时限保持原值。
+[客户端](../../../src/flex/java/io/github/resetsai/witherstorm/flex/Replica.java)现在按连续接收的同一序列记录最后一次姿态变化。最长保留 32 个连续版本，最多 10 次真实移动，最后一次移动仍必须在开头 16 个版本内。只有完全相同的静止尾部可用额外跨度。断流、换世界、换结构、换基线，或跨度大于 10 且材料有变化时不沿用旧接触。没有把微小移动当作静止。常规近距离放置、挖掘、可见性和菜单的检查时限保持原值。
 
-[服务端复核](../src/flex/java/io/github/resetsai/witherstorm/flex/RideHistory.java)只保留额外的静止接触历史，回放每个实际运动段，检查前后接触和整段碰撞。没有扩大 1.5 格的单次承载距离、修改防夹或允许随意横移。超过 32 版、缺少材料基线或接触不明时仍可能停住，需要玩家挪开或退出甲板。
+[服务端复核](../../../src/flex/java/io/github/resetsai/witherstorm/flex/RideHistory.java)只保留额外的静止接触历史，回放每个实际运动段，检查前后接触和整段碰撞。没有扩大 1.5 格的单次承载距离、修改防夹或允许随意横移。超过 32 版、缺少材料基线或接触不明时仍可能停住，需要玩家挪开或退出甲板。
 
 复测用 JDK 21、NeoForge 21.1.269、Sable 2.0.7。仅在开发目录使用 `-Pflex -Pshowcase` 和 JVM 参数 `-Dwitherstorm.profileRide=true`。一次加载因 Veil 4.6.0 初始化并发异常退出，随后把该测试目录的 `config/fml.toml` 中 `maxThreads` 设为 1。脚本的 `stall` 只暂停渲染线程，集成服正常推进，限 32 刻或三秒。两次复测分别暂停 21 和 13 刻。首批 21 版、5 次运动中，横向实际补回约 0.191 格。脚底局部 Z 为 3.500009，最终两轮都到达约 50°，无位置纠正。短时等待同步仍会发生。
 
-[新旧节选](flex-stall-results.txt)可用 `python3 tools/check_flex_stall.py docs/flex-stall-results.txt` 复查。改用单次客户端原始日志可单独验收。旧版原始日志返回 `FAIL bends not complete`。额外 GameTest 验证第 32 版加三刻在途延迟可以回放，继续增加一版、穿墙、虚假高度、资料缺失和重开则拒绝。
+[新旧节选](../logs/flex-stall-results.txt)可用 `python3 tools/check_flex_stall.py docs/flex-stall-results.txt` 复查。改用单次客户端原始日志可单独验收。旧版原始日志返回 `FAIL bends not complete`。额外 GameTest 验证第 32 版加三刻在途延迟可以回放，继续增加一版、穿墙、虚假高度、资料缺失和重开则拒绝。

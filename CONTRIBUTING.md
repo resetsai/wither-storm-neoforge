@@ -1,6 +1,6 @@
 # 参与开发
 
-先从 [README](README.md) 确认现版能做什么，再用[路线图](ROADMAP.md)选取可独立复现的一项。全库规范索引见[文档权威索引](docs/INDEX.md)，可复用底层原语见[核心原语地图](docs/REPO_MAP.md)，架构依据见[当前决策](docs/architecture.md)与 [ADR 目录](docs/decisions/)。自动化助手另读 [AGENTS.md](AGENTS.md) 与[工程指南](docs/agent-engineering-guide.md)。
+先从 [README](README.md) 确认现版能做什么，再用[路线图](ROADMAP.md)选取可独立复现的一项。全库规范索引见[文档权威索引](docs/INDEX.md)，可复用底层原语见[核心原语地图](docs/REPO_MAP.md)，架构依据见[当前决策](docs/architecture.md)与 [ADR 目录](docs/decisions)。自动化助手另读 [AGENTS.md](AGENTS.md) 与[工程指南](docs/agent-engineering-guide.md)。
 
 ## 准备环境
 
@@ -25,10 +25,10 @@
 | 全体积几何 | `python3 tools/check_flex_grid.py` 和 `python3 tools/check_flexible_room.py` | 直线、双向弯曲、伸长预算、翻转、双向遮挡、开孔与复原 |
 | 常规代码、依赖和构建 | `./gradlew build` | 构建结果及普通 JAR 的内容。确认未混入实验入口或测试维度 |
 | 服务器、交互和运动 | `./gradlew -PsableLab runGameTestServer` | 用例名、通过数、失败日志和反例。测试使用 `run/gametest-blocks`，勿放个人存档 |
-| 自定义维度 | 按[实验 B](docs/architecture-probes.md)运行专用脚本 | 区块在更新、灯亮灭、物品计数和卸载情况 |
+| 自定义维度 | 按[实验 B](docs/archive/legacy/architecture-probes.md)运行专用脚本 | 区块在更新、灯亮灭、物品计数和卸载情况 |
 | 玩家可见行为 | `./gradlew runClient` 或记录实际开发参数 | 提供可复现路线和画面。多人功能需独立服务器与多客户端对照 |
 
-下列命令仅用于自定义维度的隔离试验。先检查 [director.txt 脚本源文件](docs/grid-probe-director.txt)，保留本机已有的自定义脚本。脚本会在单人测试世界里执行方块操作。
+下列命令仅用于自定义维度的隔离试验。先检查 [director.txt 脚本源文件](docs/archive/logs/grid-probe-director.txt)，保留本机已有的自定义脚本。脚本会在单人测试世界里执行方块操作。
 
 ```sh
 mkdir -p run/grid-probe
@@ -36,7 +36,7 @@ cp -i docs/grid-probe-director.txt run/grid-probe/director.txt
 ./gradlew -PsableLab -Pshowcase -PgridProbe runClient
 ```
 
-[柔性构建](docs/flex.md)的实机证据要区分 1∶1、缩比预览和工程臂。注明版本、是否启用全身逐格（`-Dwitherstorm.detail=EXACT`）、光影包、游戏刻速、录像帧率和授权范围。开火、改地形和恢复命令仅在明确可改动的测试区域验证。
+[柔性构建](docs/guides/flex.md)的实机证据要区分 1∶1、缩比预览和工程臂。注明版本、是否启用全身逐格（`-Dwitherstorm.detail=EXACT`）、光影包、游戏刻速、录像帧率和授权范围。开火、改地形和恢复命令仅在明确可改动的测试区域验证。
 
 [GitHub Actions](.github/workflows/build.yml) 在 `main` 推送和所有 PR 时自动执行离线校验、常规/柔性构建与专用 GameTest，并由 [`tools/ci_config.json`](tools/ci_config.json) 与 [`tools/ci_run.py`](tools/ci_run.py) 驱动可调测试项、按需无头客户端走查（`Xvfb` + Mesa `llvmpipe`）及原地 PR 摘要回写。客户端和多人路线需要另附证据。尚未跑过的场景请明确标为未验证。日志摘录应去掉个人路径、服务器地址、令牌等无关信息。
 

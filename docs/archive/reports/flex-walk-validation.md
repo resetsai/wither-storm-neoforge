@@ -14,7 +14,7 @@
 
 ## 增加的检查
 
-[FlexBodies](../src/flex/java/io/github/resetsai/witherstorm/flex/FlexBodies.java) 保留原来的直接回放。只有全部历史姿态都未通过时，才对同一个最多四帧的窗口增加一种步行回放。每次回放的两端和中间扫掠必须使用同一份服务端几何。修改实际方块时，原有机制仍会清空旧历史。
+[FlexBodies](../../../src/flex/java/io/github/resetsai/witherstorm/flex/FlexBodies.java) 保留原来的直接回放。只有全部历史姿态都未通过时，才对同一个最多四帧的窗口增加一种步行回放。每次回放的两端和中间扫掠必须使用同一份服务端几何。修改实际方块时，原有机制仍会清空旧历史。
 
 1. 只处理允许步进、水平位移大于 0 且不超过半格、竖直位移绝对值不超过 0.001 格的包。
 2. 起点和终点脚下各自必须在上下 0.001 格内有真实支撑面。仅在复核使用的临时包围盒中沿 Y 对齐支撑，不修改玩家坐标。两端都需通过扣除 0.000001 格数值余量的实体相交检查。
@@ -23,7 +23,7 @@
 
 ## 正反例与复测
 
-执行 `./gradlew -Pflex -PsableLab runGameTestServer`，查看 [MovementValidationTests](../src/flexTests/java/io/github/resetsai/witherstorm/flex/MovementValidationTests.java) 输出。
+执行 `./gradlew -Pflex -PsableLab runGameTestServer`，查看 [MovementValidationTests](../../../src/flexTests/java/io/github/resetsai/witherstorm/flex/MovementValidationTests.java) 输出。
 
 - 正例取表中三组位置差，在仅有实心甲板、倾斜 −0.00005 弧度的合成场景中，以两帧间的竖直随动构造目标 ΔY。实际调用 `SurfaceMotion.carry` 和带重力的碰撞得到提交位置。每组都要求原判据拒绝所有四个轻微错位的服务端姿态，新回放通过。
 - 反例覆盖进入整墙、跨入无支撑缺口、悬空、任意抬高，以及两端都未相交但按水平轴顺序会穿过实心墙角的路径。最后一项能检出只看两个端点的错误实现。

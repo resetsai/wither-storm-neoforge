@@ -29,7 +29,7 @@
 
 ## 原稿牙列和运动的分隔下界
 
-独立工具直接调用实际 `StormFrame.deform`。每头检查 315 个姿态。包括 BIND、五个指定开度、一次咬击的 123 个整数刻、扣合期额外 42 个四分之一刻，以及四组偏航 ±24°、俯仰 ±17° 输入在第 44 至 79 刻的 144 个姿态。指定开度取咬击轨迹中相应时刻，指令偏航 −11°、俯仰 8°。所有数值来自[精简日志](flex-storm-teeth-results.txt)。
+独立工具直接调用实际 `StormFrame.deform`。每头检查 315 个姿态。包括 BIND、五个指定开度、一次咬击的 123 个整数刻、扣合期额外 42 个四分之一刻，以及四组偏航 ±24°、俯仰 ±17° 输入在第 44 至 79 刻的 144 个姿态。指定开度取咬击轨迹中相应时刻，指令偏航 −11°、俯仰 8°。所有数值来自[精简日志](../logs/flex-storm-teeth-results.txt)。
 
 | 张口度 | 西侧原贴点分开距离最小值 | 东侧原贴点分开距离最小值 | 西侧前齿间隔下界 | 中央前齿间隔下界 | 东侧前齿间隔下界 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -57,7 +57,7 @@ python3 tools/check_storm_teeth.py models/storm-v1/data --surfaces
 
 ## 游戏内观察
 
-同一个原稿世界在主世界按 1∶1 尺寸排练。游戏原生截图可查看[三头](media/teeth/g3front.jpg)、[西头张开](media/teeth/g3westbite.jpg)、[咬合前](media/teeth/g3jaw2.jpg)、[合口](media/teeth/g3jaw3.jpg)、[后臼齿近景](media/teeth/g3molar.jpg)及[内部核心](media/teeth/g3core.jpg)。平台为 Linux 软件渲染、1280 × 720，第一版逐格窗口在这些机位仅有 3 至 7 FPS。用面集合与逐帧几何核对粘连，不能以隔几帧的截图代替连续测量。
+同一个原稿世界在主世界按 1∶1 尺寸排练。游戏原生截图可查看[三头](../../media/teeth/g3front.jpg)、[西头张开](../../media/teeth/g3westbite.jpg)、[咬合前](../../media/teeth/g3jaw2.jpg)、[合口](../../media/teeth/g3jaw3.jpg)、[后臼齿近景](../../media/teeth/g3molar.jpg)及[内部核心](../../media/teeth/g3core.jpg)。平台为 Linux 软件渲染、1280 × 720，第一版逐格窗口在这些机位仅有 3 至 7 FPS。用面集合与逐帧几何核对粘连，不能以隔几帧的截图代替连续测量。
 
 ## 表面分区与提交量
 

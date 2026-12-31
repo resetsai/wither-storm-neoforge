@@ -4,9 +4,9 @@
 
 | 同一机位看到两支朝同一方向弯 | 单独反转双灯支 |
 | --- | --- |
-| ![朝同一方向弯](media/twin/twin-view-top-both.jpg) | ![双灯支反向](media/twin/twin-view-top-split.jpg) |
+| ![朝同一方向弯](../../media/twin/twin-view-top-both.jpg) | ![双灯支反向](../../media/twin/twin-view-top-split.jpg) |
 
-[立柱阻挡](media/twin/twin-view-brake.jpg) · [机房](media/twin/twin-view-workshop.jpg) · [开灯](media/twin/twin-view-node.jpg) · [熄灯](media/twin/twin-view-dark.jpg) · [日落](media/twin/twin-view-sunset.jpg) · [夜间](media/twin/twin-view-nightloop.jpg) · [第二轮记录](flex-twin-view-results.txt)
+[立柱阻挡](../../media/twin/twin-view-brake.jpg) · [机房](../../media/twin/twin-view-workshop.jpg) · [开灯](../../media/twin/twin-view-node.jpg) · [熄灯](../../media/twin/twin-view-dark.jpg) · [日落](../../media/twin/twin-view-sunset.jpg) · [夜间](../../media/twin/twin-view-nightloop.jpg) · [第二轮记录](../logs/flex-twin-view-results.txt)
 
 ## 范围和运行条件
 
