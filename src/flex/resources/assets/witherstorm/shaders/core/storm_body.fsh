@@ -38,7 +38,7 @@ void main() {
     if (detail>.001) {
         vec2 uv=mix(tile.xy,tile.zw,.015+.97*fract(vec2(surface.x,-surface.y)));
         blockTex=textureLod(Sampler0,uv,clamp(log2(max(.001,footprint*16.0)),0.0,3.0)).rgb;
-        albedo=mix(albedo,(blockTex*.72+dye*.28)*(cool+vec3(key*.65)),detail*.83);
+        albedo=mix(albedo,(blockTex*.72+dye*.28)*(cool+key*vec3(.58,.52,.64)),detail*.83);
     }
     float rf=rim*rim*(.45+.55*ambient);
     vec3 color=ambient*albedo+vec3(.115,.032,.185)*rf;

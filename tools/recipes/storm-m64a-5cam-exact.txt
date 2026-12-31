@@ -1,0 +1,133 @@
+# M6.4a 5-Camera Live EXACT Visual Regression Recipe (origin/main @ c71db58+)
+# Triggers: 1B (belly whips), 2A (idle beam off), 3A (Noon/Sunset/Night lighting)
+# Scale: 1:1 colossal (4336x3000x2942, divisor=1) at origin (80, 1650, 160) -> whip bottom Y=150
+origin 80 1650 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule doMobSpawning false
+/time set 6000
+/weather clear
+/forceload add 49 129 111 191
+
+# Keep player near origin so storm chunk stays loaded; use optical lens for cameras
+cam 0 20 80 0 0 0
+wait 40
+/flex storm show 80 1650 160 1
+wait 15
+/flex storm idle
+
+# ---------------------------------------------------------------------------
+# Camera 1: Full-body Front Silhouette (Noon / Sunset / Night, Trigger 3A)
+# Far distance ~6400 blocks, shows full 3000-block silhouette & rim light
+# ---------------------------------------------------------------------------
+lens -200 100 6400 0 -100 0
+fov 38
+wait 300
+shot M64a_Cam1_Full_Noon_Idle
+
+/time set 12500
+realwait 20
+shot M64a_Cam1_Full_Sunset_Idle
+
+/time set 18000
+realwait 20
+shot M64a_Cam1_Full_Night_Idle
+
+/time set 6000
+realwait 16
+
+# ---------------------------------------------------------------------------
+# Camera 5: Charge -> Lock -> Hurt Timing (eye & tractor beam lifecycle)
+# Pull: charge rises t=19..60, beam power ignites t=68, full lock t=76..116
+# ---------------------------------------------------------------------------
+lens 26 -350 2200 26 -420 960
+fov 48
+realwait 12
+shot M64a_Cam5_Idle_Eye
+
+/flex storm pull
+# t ~45: eye bright (charge > 0.7), beam cone STILL OFF (power == 0)
+realwait 45
+shot M64a_Cam5_Pull_Charge
+
+# t ~90: full lock plateau (charge=1.0, power=1.0)
+realwait 45
+shot M64a_Cam5_Pull_Lock
+
+# Pull back to Cam 1 while still inside PULL lock plateau (t ~100..112)
+lens -200 100 6400 0 -100 0
+fov 38
+realwait 8
+shot M64a_Cam1_Full_Noon_Pull
+
+# HURT 12 (head_middle) bypasses INTERRUPT_TICKS: peak recoil/eye dim at j=15..17
+lens 26 -350 2200 26 -420 960
+fov 48
+/flex storm hurt 12
+realwait 16
+shot M64a_Cam5_Hurt_Dim
+
+# ---------------------------------------------------------------------------
+# Camera 2: 3/4 Low-Angle Belly Whips (IDLE consecutive frames for MHI)
+# Wait past INTERRUPT_TICKS (32t) and settle back to idle
+# ---------------------------------------------------------------------------
+realwait 36
+/flex storm idle
+lens -2600 -1100 3200 -100 -800 300
+fov 46
+realwait 45
+shot M64a_Cam2_Whips_01
+realwait 8
+shot M64a_Cam2_Whips_02
+realwait 8
+shot M64a_Cam2_Whips_03
+realwait 8
+shot M64a_Cam2_Whips_04
+
+# ---------------------------------------------------------------------------
+# Camera 3: Giant Arm High-Curvature Closeup (arm_w SWEEP peak & HURT 2)
+# arm_w: att[-438,-181,122] mid[-2047,185,104] end[-1532,1465,252]
+# SWEEP power plateau: t=95..149
+# ---------------------------------------------------------------------------
+lens -2600 400 2600 -1700 250 150
+fov 52
+/flex storm sweep
+realwait 112
+shot M64a_Cam3_Arm_SweepPeak
+
+/flex storm hurt 2
+realwait 16
+shot M64a_Cam3_Arm_HurtPeak
+
+# ---------------------------------------------------------------------------
+# Camera 4: Central Head & Jaw Closeup (BITE open -> t=65..74 closure peak)
+# head_middle eye=[26,-413,1010], jaw_middle p_mid=[26,-553,911]
+# ---------------------------------------------------------------------------
+realwait 36
+lens 520 -460 1980 26 -485 950
+fov 42
+/flex storm bite
+# t ~48: wide open jaw (jaw=1.0)
+realwait 48
+shot M64a_Cam4_Jaw_BiteOpen
+
+# t ~68: tight closure hold (t=65..74), verify no jaw step and zero beam bleed
+realwait 20
+shot M64a_Cam4_Jaw_BiteClose
+
+# ---------------------------------------------------------------------------
+# Camera 6: Near-Storm V4 Ash Visibility Check (inside scaled maxDist <= 2800)
+# Positioned in front of central head/torso looking upward at silhouette
+# ---------------------------------------------------------------------------
+realwait 10
+/flex storm idle
+lens 26 -950 1850 26 -300 400
+fov 65
+realwait 30
+shot M64a_Cam6_AshNear
+
+/flex storm stop
+/forceload remove 49 129 111 191
+wait 15
+quit

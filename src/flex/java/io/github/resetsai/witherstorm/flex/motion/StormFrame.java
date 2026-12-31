@@ -116,7 +116,6 @@ public final class StormFrame {
                 } else if (rate>.20) {
                     double t=(.20+.075*Math.tanh((rate-.20)/.075))/rate;
                     prev.slerp(rotation,t,rotation);
-                    previous.slerp(rotation,.50);
                 }
             }
             table[i]=new Knot(a.point(i),next[i],rotation);

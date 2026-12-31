@@ -16,7 +16,7 @@ final class ArmLanes {
                 double diagonal=Math.sqrt(.5);
                 curve(path,points,-diagonal,diagonal,0,.24,.71,-204,135);
             }
-            case 5 -> curve(path,points,0,0,1,.395,.805,-257,113);
+            case 5 -> curve(path,points,0,0,1,.34,.78,-315,125);
             case 6 -> {
                 curve(path,points,0,.36,Math.sqrt(1-.36*.36),.37,.87,-342,125);
                 curve(path,points,-.28,.28,Math.sqrt(1-2*.28*.28),.39,.79,30,95);
