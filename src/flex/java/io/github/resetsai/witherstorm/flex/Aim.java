@@ -18,8 +18,12 @@ final class Aim {
     }
 
     static boolean clear(Player player, Vec3 eye, Vec3 point, boolean entities) {
+        return clear(player,eye,point,entities,ClipContext.Block.OUTLINE);
+    }
+
+    static boolean clear(Player player, Vec3 eye, Vec3 point, boolean entities, ClipContext.Block blockMode) {
         Vec3 end = point.add(point.subtract(eye).normalize().scale(1e-5));
-        var clip = player.level().clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE,
+        var clip = player.level().clip(new ClipContext(eye, end, blockMode,
                 ClipContext.Fluid.NONE, player));
         if (clip.getType() != HitResult.Type.MISS) return false;
         return !entities || ProjectileUtil.getEntityHitResult(player, eye, end, new AABB(eye,end).inflate(1),

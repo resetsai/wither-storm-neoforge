@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -53,6 +54,20 @@ public final class FlexInput {
             if (mining!=null) cancel(mc,view);
             return;
         }
+        if (view != null) {
+            var vehicle = CartAim.client(mc.player, view, mc.getTimer().getGameTimeDeltaPartialTick(false));
+            if (vehicle != null) {
+                event.setCanceled(true);
+                event.setSwingHand(false);
+                if (mc.gameMode != null) mc.gameMode.stopDestroyBlock();
+                if (mining != null) cancel(mc, view);
+                PacketDistributor.sendToServer(new CartIntent(view.id, view.version, view.revision, ++sequence,
+                        vehicle.car().id(), event.isAttack()));
+                if (event.isAttack()) waitForRelease = true;
+                mc.player.swing(InteractionHand.MAIN_HAND);
+                return;
+            }
+        }
         if (event.isAttack() && tryRingMeleeKnockdown(mc,view)) {
             event.setCanceled(true);
             event.setSwingHand(false);
@@ -63,18 +78,6 @@ public final class FlexInput {
             return;
         }
         if (view == null) return;
-        var vehicle = CartAim.client(mc.player, view, mc.getTimer().getGameTimeDeltaPartialTick(false));
-        if (vehicle != null) {
-            event.setCanceled(true);
-            event.setSwingHand(false);
-            if (mc.gameMode != null) mc.gameMode.stopDestroyBlock();
-            if (mining != null) cancel(mc, view);
-            PacketDistributor.sendToServer(new CartIntent(view.id, view.version, view.revision, ++sequence,
-                    vehicle.car().id(), event.isAttack()));
-            if (event.isAttack()) waitForRelease = true;
-            mc.player.swing(InteractionHand.MAIN_HAND);
-            return;
-        }
         var hit = Aim.pick(mc.player,view.grid);
         if (hit == null && (mining == null || !event.isAttack())) return;
         event.setCanceled(true);
@@ -99,10 +102,16 @@ public final class FlexInput {
     }
 
     private static boolean tryRingMeleeKnockdown(Minecraft mc,Replica view) {
+        if (!mc.player.mayBuild() || mc.player.isUsingItem() || mc.player.isSleeping()) return false;
         var stageId = FlowReplica.stageId(mc.level);
         if (stageId == null) return false;
+        double blockRange = mc.player.blockInteractionRange();
+        double entityRange = mc.player.entityInteractionRange();
+        double rawReach = Math.max(Double.isFinite(blockRange) ? blockRange : 0.0,
+                Double.isFinite(entityRange) ? entityRange : 0.0);
+        if (!(rawReach > 0.0)) return false;
+        double reach = Math.min(32.0, rawReach);
         var eye = mc.player.getEyePosition();
-        double reach = Math.min(32.0, Math.max(mc.player.blockInteractionRange(), mc.player.entityInteractionRange()));
         var end = eye.add(mc.player.getViewVector(1.0F).scale(reach));
         var ringHit = FlowReplica.pick(mc.level, eye, end);
         if (ringHit == null) return false;
@@ -111,9 +120,11 @@ public final class FlexInput {
             if (rigHit != null && rigHit.world().distanceToSqr(eye) <= ringHit.distance() * ringHit.distance()) return false;
             if (view.grid.pick(eye, ringHit.point()) != null) return false;
         }
+        var support = StormSupport.current(mc.level);
+        if (support != null && StormNativeAim.geometry(support, eye, ringHit.point()) != null) return false;
         var line = new net.minecraft.world.phys.AABB(eye, ringHit.point());
         if (!mc.level.hasChunksAt(BlockPos.containing(line.getMinPosition()), BlockPos.containing(line.getMaxPosition()))
-                || !Aim.clear(mc.player, eye, ringHit.point(), true)) return false;
+                || !Aim.clear(mc.player, eye, ringHit.point(), true, ClipContext.Block.COLLIDER)) return false;
         PacketDistributor.sendToServer(new RingKnockdownPacket(stageId, ++sequence, ringHit.id()));
         return true;
     }

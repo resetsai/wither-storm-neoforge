@@ -79,7 +79,7 @@
 - `F/StageSupply::StageSupply.accept` 读取同一场景的 pending，校验唯一 ID、来源距离和扣格证据。先持久化新 ID 与在途记录，再由本层调用 `TendrilCut.ack`。已收但未确认仅补 ack。`receive` 返回 false 不能销毁收据。存盘不明时停止并保留现场。
 - `F/StageSupply::StageSupply.balance` 约束 **已收唯一 ID 数 = 在途数 + 托管手持数 + 仓内数 + 已确认放回数**，且 `reserve.packed()==0`。Format=1。hands ≤1024，flights ≤8192，首次来源距离 ≤8192。ID 页见 `F/StageSupplyIds::StageSupplyIds.PAGE` =4096、PAGES=1024。不能凭工坊支持 NBT 就放宽整模的材料域。
 - `F/StageSupply::StageSupply.tick` 同一服务端刻去重，无在途则不推进 clock。每 100 有效刻或发生入仓变更时保存。`F/FlowPath::FlowPath.position` 用种子低两位选 4 条轨道，半径为 `r × (1+0.12×band)`，`F/StormWork::StormWork.radius` 给出 `r=3000/divisor`。有效半径 12–4096。年龄达到 `ingress + 400` 才按状态入仓。不能按墙钟、停机时间或出生后固定 400 刻结算。
-- `F/FlowBroadcast::FlowBroadcast.publish` 以运动包围盒为准，加入/保留距离 96/112，基线间隔 100。`F/FlowPacket::FlowPacket.LIMIT` 为 8192。包传运动增量，不传物品内容。`F/FlowReplica::FlowReplica.accept` 验序号及基线，TIMEOUT=12，`draw` 与 `hit` 共用显示点。最终以服务器 `StageSupply.pick` 重算为准。
+- `F/FlowBroadcast::FlowBroadcast.publish` 以运动包围盒为准，加入/保留距离 96/112，基线间隔 100。`F/FlowPacket::FlowPacket.LIMIT` 为 8192。包传运动增量，不传物品内容。`F/FlowReplica::FlowReplica.accept` 验序号及基线，TIMEOUT=12，`draw` 与 `hit` 共用显示点。最终以服务器 `StageSupply.tryMeleeKnockdown`（及 `RingKnockdown`）重算为准。
 - 按 ADR-012，`F/CarryNet` 与 `F/CarryOverlay` 已退役环流（`StageSupply`）的新空手抓取（仅保留工程臂 `FlexRig` 拦截与旧存档已托管手牌的 `StageSupply.place` 排空放回）。环流方块改由玩家近战（`F/FlexInput` → `F/RingKnockdownPacket` → `StageSupply.tryMeleeKnockdown`）、服务端投射物扫掠（`StageSupply.sweepProjectiles`）与爆炸冲击波（`ExplosionEvent.Detonate` → `StageSupply.knockdownExplosion`）击落为真实实体，并附带 `witherstorm_knockdown_protect_until` 防牵引重吸标签（由 `F/StormDraft::StormDraft.candidate` 拦截）。整档一起备份场景、实际区块、`data/witherstorm_tendril/` 和 `data/witherstorm_stage_supply/<UUID>/`，详见 [存档协议](archive/reports/flex-stage-supply.md)。
 
 #### 工程臂

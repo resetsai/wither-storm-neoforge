@@ -1,0 +1,313 @@
+package io.github.resetsai.witherstorm.flex;
+
+import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BiPredicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.Snowball;
+import net.minecraft.world.entity.projectile.ThrownEgg;
+import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * ADR 012 KNOCKDOWN_FALL subsystem extracted from StageSupply to keep conservation,
+ * rollback semantics, projectile sweeps, melee validation, and mixin protection hooks isolated.
+ */
+public final class RingKnockdown {
+    static final String TRIDENT_HIT_TAG="witherstorm_trident_kd_until";
+    private static final long TRIDENT_HIT_COOLDOWN_TICKS=4L;
+    private static final double MAX_BLAST_RADIUS=32.0;
+    private static final double MAX_TANGENTIAL_SPEED=1.5;
+
+    private record Undo(UUID id,StageSupply.Flight flight,BlockPos dropPos,Long prevProtect,Entity entity) {}
+
+    private RingKnockdown() {}
+
+    /** Mixin hook (EntityDropProtection): propagate anti-re-suction tag when a knocked FallingBlockEntity shatters. */
+    public static void propagateDropProtection(Entity source,ItemEntity dropped) {
+        if (!(source instanceof FallingBlockEntity) || dropped==null || source.level().isClientSide()) return;
+        long until=source.getPersistentData().getLong(StageSupply.KNOCKDOWN_PROTECT_TAG);
+        if (until>source.level().getGameTime())
+            dropped.getPersistentData().putLong(StageSupply.KNOCKDOWN_PROTECT_TAG,until);
+    }
+
+    /** Mixin hook (FallingBlockLanding): protect solidified landing block from immediate re-suction. */
+    public static void recordLandingProtection(FallingBlockEntity falling) {
+        if (falling==null || !falling.isRemoved() || !(falling.level() instanceof ServerLevel server)) return;
+        long until=falling.getPersistentData().getLong(StageSupply.KNOCKDOWN_PROTECT_TAG);
+        if (until<=server.getGameTime()) return;
+        var pos=falling.blockPosition();
+        if (server.getBlockState(pos).is(falling.getBlockState().getBlock()))
+            StormStage.protectBlock(server,pos,until);
+    }
+
+    static StageSupply.KnockdownResult knockdown(StageSupply supply,ServerLevel level,UUID id,int protectTicks) {
+        if (supply.isFailed() || supply.isBusy() || level.noSave) return null;
+        supply.load(level);
+        require(supply.center()!=null && protectTicks>=StageSupply.KNOCKDOWN_PROTECT_MIN_TICKS
+                && protectTicks<=StageSupply.KNOCKDOWN_PROTECT_MAX_TICKS,"击落保护时长或锚点无效");
+        supply.setBusy(true);
+        var undos=new ArrayList<Undo>(1);
+        try {
+            var res=knockdownNoPersist(supply,level,id,protectTicks,undos);
+            if (res==null) return null;
+            commitOrRollback(supply,undos);
+            return res;
+        } finally { supply.setBusy(false); }
+    }
+
+    static List<StageSupply.KnockdownResult> knockdownExplosion(StageSupply supply,ServerLevel level,
+            Vec3 blastCenter,double blastRadius,int protectTicks) {
+        if (supply.isFailed() || supply.isBusy() || level.noSave) return List.of();
+        if (blastCenter==null || !FlowPath.valid(blastCenter) || !Double.isFinite(blastRadius) || blastRadius<=0.0)
+            return List.of();
+        supply.load(level);
+        if (supply.center()==null || supply.flightsMap().isEmpty()) return List.of();
+        require(protectTicks>=StageSupply.KNOCKDOWN_PROTECT_MIN_TICKS
+                && protectTicks<=StageSupply.KNOCKDOWN_PROTECT_MAX_TICKS,"击落保护时长无效");
+        double clamped=Math.min(blastRadius,MAX_BLAST_RADIUS);
+        double rSq=clamped*clamped;
+        long clock=supply.time();
+        double radius=supply.radius();
+        var targets=new ArrayList<UUID>();
+        for (var entry : supply.flightsMap().entrySet()) {
+            var u=entry.getValue().unit();
+            if (u.born()>clock || FlowPath.visualPhase(u.visual())==FlowPath.PHASE_OVERCAP_SHRED) continue;
+            var pos=FlowPath.position(u,supply.laggedCenter(FlowPath.lagTicks(u.id())),radius,clock);
+            if (pos.distanceToSqr(blastCenter)<=rSq) targets.add(entry.getKey());
+        }
+        if (targets.isEmpty()) return List.of();
+        supply.setBusy(true);
+        var results=new ArrayList<StageSupply.KnockdownResult>(targets.size());
+        var undos=new ArrayList<Undo>(targets.size());
+        try {
+            for (var id : targets) {
+                var res=knockdownNoPersist(supply,level,id,protectTicks,undos);
+                if (res!=null) results.add(res);
+            }
+            if (results.isEmpty()) return List.of();
+            commitOrRollback(supply,undos);
+            return results;
+        } finally { supply.setBusy(false); }
+    }
+
+    static StageSupply.KnockdownResult tryMeleeKnockdown(StageSupply supply,ServerPlayer player,UUID unitId,
+            int protectTicks,BiPredicate<Vec3,Vec3> visible) {
+        var level=player.serverLevel();
+        if (supply.isFailed() || supply.isBusy() || level.noSave || unitId==null) return null;
+        if (!level.getServer().isSameThread() || player.isSpectator() || !player.isAlive()
+                || player.isRemoved() || player.hasDisconnected() || !player.mayBuild()
+                || player.isUsingItem() || player.isSleeping()
+                || player.containerMenu!=player.inventoryMenu) return null;
+        supply.load(level);
+        if (supply.center()==null || supply.flightsMap().isEmpty()) return null;
+        double blockRange=player.blockInteractionRange();
+        double entityRange=player.entityInteractionRange();
+        double rawReach=Math.max(Double.isFinite(blockRange) ? blockRange : 0.0,
+                Double.isFinite(entityRange) ? entityRange : 0.0);
+        if (!(rawReach>0.0)) return null;
+        double reach=Math.min(32.0,rawReach);
+        var eye=player.getEyePosition();
+        var end=eye.add(player.getViewVector(1.0F).scale(reach));
+        var activeUnits=supply.units();
+        long clock=supply.time();
+        double radius=supply.radius();
+        FlowPath.Hit hit=null;
+        for (int lag=0; lag<=2; lag++) {
+            long sampleTick=clock-lag;
+            if (sampleTick<0) break;
+            FlowPath.Hit best=null;
+            for (var u : activeUnits) {
+                if (u.born()>sampleTick || FlowPath.visualPhase(u.visual())==FlowPath.PHASE_OVERCAP_SHRED) continue;
+                var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag);
+                best=FlowPath.nearer(best,u.id(),FlowPath.position(u,lagged,radius,sampleTick),eye,end);
+            }
+            if (best!=null && unitId.equals(best.id())) {
+                hit=best;
+                break;
+            }
+        }
+        if (hit==null) return null;
+        var p=BlockPos.containing(hit.center());
+        var targetFlight=supply.flightsMap().get(hit.id());
+        if (targetFlight==null) return null;
+        var dropPos=BlockPos.containing(FlowPath.position(targetFlight.unit(),
+                supply.laggedCenter(FlowPath.lagTicks(targetFlight.unit().id())),radius,clock));
+        var line=new AABB(eye,hit.point()).minmax(new AABB(p)).minmax(new AABB(dropPos)).inflate(.001);
+        for (int x=(int)Math.floor(line.minX)>>4; x<=(int)Math.floor(line.maxX)>>4; x++)
+            for (int z=(int)Math.floor(line.minZ)>>4; z<=(int)Math.floor(line.maxZ)>>4; z++)
+                if (level.getChunkSource().getChunkNow(x,z)==null) return null;
+        if (!canKnockAt(level,player,p) || !canKnockAt(level,player,dropPos)) return null;
+        var rig=FlexRig.find(level);
+        if (rig!=null && rig.projected()!=null && rig.projected().pick(eye,hit.point())!=null) return null;
+        if (TendrilTrace.occupiedSubLevel(level,new AABB(eye,hit.point()).inflate(1e-5))
+                || !Aim.clear(player,eye,hit.point(),true,ClipContext.Block.COLLIDER)
+                || (visible!=null && !visible.test(eye,hit.point()))) return null;
+        return knockdown(supply,level,hit.id(),protectTicks);
+    }
+
+    private static boolean canKnockAt(ServerLevel level,ServerPlayer player,BlockPos pos) {
+        return level.isInWorldBounds(pos) && level.isPositionEntityTicking(pos)
+                && level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(player,pos)
+                && !player.blockActionRestricted(level,pos,player.gameMode.getGameModeForPlayer());
+    }
+
+    static int sweepProjectiles(StageSupply supply,ServerLevel level,int protectTicks) {
+        if (supply.isFailed() || supply.isBusy() || level.noSave) return 0;
+        supply.load(level);
+        if (supply.flightsMap().isEmpty() || supply.center()==null) return 0;
+        require(protectTicks>=StageSupply.KNOCKDOWN_PROTECT_MIN_TICKS
+                && protectTicks<=StageSupply.KNOCKDOWN_PROTECT_MAX_TICKS,"击落保护时长无效");
+        var center=supply.center();
+        double radius=supply.radius();
+        long now=level.getGameTime();
+        double extent=Math.max(64.0,1.4*radius+8.0);
+        double height=Math.max(64.0,30.0*FlowPath.thickness(radius));
+        var bounds=new AABB(center.x-extent,center.y-height,center.z-extent,
+                center.x+extent,center.y+height,center.z+extent);
+        var projectiles=level.getEntitiesOfClass(Projectile.class,bounds,
+                p -> isKineticProjectile(p,now));
+        if (projectiles.isEmpty()) return 0;
+        supply.setBusy(true);
+        var snapshot=new ArrayList<>(supply.units());
+        var knockedIds=new HashSet<UUID>();
+        var undos=new ArrayList<Undo>();
+        var bounced=new ArrayList<ThrownTrident>();
+        var discarded=new ArrayList<Projectile>();
+        long clock=supply.time();
+        try {
+            for (var proj : projectiles) {
+                if (supply.flightsMap().isEmpty()) break;
+                var vel=proj.getDeltaMovement();
+                if (vel.lengthSqr()<1e-6) continue;
+                var to=proj.position();
+                var from=new Vec3(proj.xo,proj.yo,proj.zo);
+                if (from.distanceToSqr(to)>256.0) from=to.subtract(vel);
+                if (from.distanceToSqr(to)<1e-6) continue;
+                FlowPath.Hit hit=null;
+                for (var u : snapshot) {
+                    if (knockedIds.contains(u.id()) || u.born()>clock
+                            || FlowPath.visualPhase(u.visual())==FlowPath.PHASE_OVERCAP_SHRED) continue;
+                    var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id()));
+                    hit=FlowPath.nearer(hit,u.id(),FlowPath.position(u,lagged,radius,clock),from,to);
+                }
+                if (hit==null) continue;
+                var blockHit=level.clip(new ClipContext(from,hit.point(),
+                        ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,proj));
+                if (blockHit.getType()!=HitResult.Type.MISS) continue;
+                if (knockdownNoPersist(supply,level,hit.id(),protectTicks,undos)!=null) {
+                    knockedIds.add(hit.id());
+                    if (proj instanceof ThrownTrident trident) bounced.add(trident);
+                    else discarded.add(proj);
+                }
+            }
+            if (!undos.isEmpty()) {
+                commitOrRollback(supply,undos);
+                for (var t : bounced) {
+                    t.setDeltaMovement(t.getDeltaMovement().scale(-0.2));
+                    t.getPersistentData().putLong(TRIDENT_HIT_TAG,now+TRIDENT_HIT_COOLDOWN_TICKS);
+                }
+                for (var p : discarded) p.discard();
+            }
+            return undos.size();
+        } finally { supply.setBusy(false); }
+    }
+
+    private static boolean isKineticProjectile(Projectile p,long now) {
+        if (!p.isAlive() || p.isRemoved() || p.onGround() || p.tickCount<=0) return false;
+        if (p instanceof ThrownTrident trident) {
+            if (trident.noPhysics || now<trident.getPersistentData().getLong(TRIDENT_HIT_TAG)) return false;
+            return true;
+        }
+        return p instanceof AbstractArrow || p instanceof Snowball || p instanceof ThrownEgg;
+    }
+
+    private static StageSupply.KnockdownResult knockdownNoPersist(StageSupply supply,ServerLevel level,
+            UUID id,int protectTicks,List<Undo> undos) {
+        var f=supply.flightsMap().get(id);
+        long clock=supply.time();
+        if (f==null || f.unit().born()>clock
+                || FlowPath.visualPhase(f.unit().visual())==FlowPath.PHASE_OVERCAP_SHRED) return null;
+        var unitCenter=supply.laggedCenter(FlowPath.lagTicks(f.unit().id()));
+        double radius=supply.radius();
+        var pos=FlowPath.position(f.unit(),unitCenter,radius,clock);
+        var vel=clock>0
+                ? pos.subtract(FlowPath.position(f.unit(),unitCenter,radius,clock-1))
+                : FlowPath.position(f.unit(),unitCenter,radius,1).subtract(pos);
+        if (vel.lengthSqr()>MAX_TANGENTIAL_SPEED*MAX_TANGENTIAL_SPEED)
+            vel=vel.normalize().scale(MAX_TANGENTIAL_SPEED);
+        var state=f.cargo().state();
+        boolean stormBlock=state.is(ShellBlocks.STORM.get());
+        var dropPos=BlockPos.containing(pos);
+        if (!level.isInWorldBounds(dropPos) || !level.isPositionEntityTicking(dropPos)
+                || !level.getWorldBorder().isWithinBounds(dropPos)) return null;
+        long now=level.getGameTime();
+        long protectUntil=now+protectTicks;
+
+        Entity spawnedEntity;
+        boolean spawned;
+        if (level.getBlockState(dropPos).isAir() && state.getFluidState().isEmpty()) {
+            // MC 1.21.1 FallingBlockEntity constructor is private; fall() is the only public factory.
+            var falling=FallingBlockEntity.fall(level,dropPos,state);
+            falling.setPos(pos.x,pos.y,pos.z);
+            falling.setDeltaMovement(vel);
+            falling.dropItem=true;
+            falling.getPersistentData().putLong(StageSupply.KNOCKDOWN_PROTECT_TAG,protectUntil);
+            spawnedEntity=falling;
+            spawned=!falling.isRemoved() && level.getEntity(falling.getId())==falling;
+        } else {
+            var item=new ItemEntity(level,pos.x,pos.y,pos.z,new ItemStack(state.getBlock()));
+            item.setDefaultPickUpDelay();
+            item.setDeltaMovement(vel);
+            item.getPersistentData().putLong(StageSupply.KNOCKDOWN_PROTECT_TAG,protectUntil);
+            spawnedEntity=item;
+            spawned=level.addFreshEntity(item) && !item.isRemoved();
+        }
+        if (!spawned) return null;
+
+        supply.flightsMap().remove(id);
+        supply.incrementPlaced();
+        supply.invalidateMotion();
+        var protMap=supply.protectionMap();
+        if (protMap.size()>64) protMap.values().removeIf(until -> until<=now);
+        Long prevProtect=protMap.get(dropPos);
+        protMap.merge(dropPos.immutable(),protectUntil,Math::max);
+        undos.add(new Undo(id,f,dropPos.immutable(),prevProtect,spawnedEntity));
+        return new StageSupply.KnockdownResult(id,pos,vel,state,stormBlock,protectUntil,true);
+    }
+
+    private static void commitOrRollback(StageSupply supply,List<Undo> undos) {
+        try {
+            supply.persist();
+        } catch (StageSupplyFile.PreCommitException pre) {
+            // ATOMIC_MOVE did NOT occur: roll back all in-memory state and discard spawned entities cleanly.
+            for (int i=undos.size()-1; i>=0; i--) {
+                var u=undos.get(i);
+                supply.flightsMap().put(u.id(),u.flight());
+                supply.decrementPlaced();
+                if (u.prevProtect()==null) supply.protectionMap().remove(u.dropPos());
+                else supply.protectionMap().put(u.dropPos(),u.prevProtect());
+                u.entity().discard();
+            }
+            supply.invalidateMotion();
+            supply.clearFailedAfterRollback();
+            throw pre;
+        }
+        // Post-ATOMIC_MOVE RuntimeException: new ledger IS on disk. Keep failed=true and NEVER discard entities.
+    }
+}

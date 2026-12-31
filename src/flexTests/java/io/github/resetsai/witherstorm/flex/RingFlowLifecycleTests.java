@@ -14,7 +14,11 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Arrow;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.entity.projectile.ThrownEnderpearl;
 import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -42,7 +46,7 @@ public final class RingFlowLifecycleTests {
         @Override boolean sample() {
             if (source==null) {
                 var block=anchor.offset(11,10,1);
-                if (!world.isPositionEntityTicking(block.east(4)) || !world.isPositionEntityTicking(block.north(8)))
+                if (!world.isPositionEntityTicking(block.east(4)) || !world.isPositionEntityTicking(block.north(8)) || !world.isPositionEntityTicking(block.west(2)))
                     return false;
                 source=block;
                 point=Vec3.atCenterOf(block);
@@ -413,21 +417,52 @@ public final class RingFlowLifecycleTests {
                 int arrowHits=owner.sweepProjectiles(world,80);
                 h.assertTrue(arrowHits>=1 && arrow.isRemoved(),"Arrow sweep did not knock down or discard arrow");
 
+                // 2a. Non-kinetic projectile (ThrownEnderpearl) must NOT be discarded or knock down ring blocks.
                 var triUnit=owner.units().stream().filter(u -> u.id().equals(rTrident.id())).findFirst().orElseThrow();
                 var triPos=FlowPath.position(triUnit,center,50,owner.time());
+                var pearl=new ThrownEnderpearl(world,player);
+                pearl.setPos(triPos.x,triPos.y,triPos.z);
+                pearl.xo=triPos.x; pearl.yo=triPos.y; pearl.zo=triPos.z-0.4;
+                pearl.tickCount=1;
+                pearl.setDeltaMovement(0,0,0.4);
+                world.addFreshEntity(pearl);
+                h.assertTrue(owner.sweepProjectiles(world,80)==0 && !pearl.isRemoved(),
+                        "Non-kinetic ThrownEnderpearl was swept or discarded");
+                pearl.discard();
+
+                // 2b. ThrownTrident with noPhysics (loyalty return) skipped; live trident hits once then respects cooldown.
                 var trident=new ThrownTrident(world,player,new ItemStack(Items.TRIDENT));
                 trident.setPos(triPos.x,triPos.y,triPos.z);
                 trident.xo=triPos.x; trident.yo=triPos.y; trident.zo=triPos.z-0.4;
                 trident.tickCount=1;
                 trident.setDeltaMovement(0,0,0.4);
+                trident.noPhysics=true;
                 world.addFreshEntity(trident);
+                h.assertTrue(owner.sweepProjectiles(world,80)==0,"Loyalty returning trident (noPhysics) was swept");
+                trident.noPhysics=false;
                 int triHits=owner.sweepProjectiles(world,80);
-                h.assertTrue(triHits>=1 && !trident.isRemoved(),"Trident sweep failed or destroyed player trident");
+                h.assertTrue(triHits==1 && !trident.isRemoved()
+                        && trident.getPersistentData().getLong(RingKnockdown.TRIDENT_HIT_TAG)>world.getGameTime(),
+                        "Trident sweep failed, destroyed trident, or missed cooldown tag");
+                h.assertTrue(owner.sweepProjectiles(world,80)==0,"Trident bypassed hit cooldown");
                 trident.discard();
 
-                // 3. Explosion knockdown batches remaining non-shred units within blast radius with zero loss.
+                // 2c. RingKnockdownPacket CODEC round-trip and Long.MAX_VALUE sequence rejection.
+                var pkt=new RingKnockdownPacket(stage,42L,rBlast1.id());
+                var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),world.registryAccess(),ConnectionType.NEOFORGE);
+                try {
+                    RingKnockdownPacket.CODEC.encode(buf,pkt);
+                    h.assertTrue(pkt.equals(RingKnockdownPacket.CODEC.decode(buf)) && !buf.isReadable(),
+                            "RingKnockdownPacket CODEC round-trip mismatch");
+                } finally { buf.release(); }
+                StormStage.knockdownMelee(player,new RingKnockdownPacket(stage,Long.MAX_VALUE,rBlast1.id()));
+
+                // 3. Explosion knockdown ignores NaN/null inputs and batches remaining non-shred units cleanly.
                 var b1Unit=owner.units().stream().filter(u -> u.id().equals(rBlast1.id())).findFirst().orElseThrow();
                 var b1Pos=FlowPath.position(b1Unit,center,50,owner.time());
+                h.assertTrue(owner.knockdownExplosion(world,null,8.0,80).isEmpty()
+                        && owner.knockdownExplosion(world,b1Pos,Double.NaN,80).isEmpty(),
+                        "Invalid explosion inputs not rejected");
                 var blastRes=owner.knockdownExplosion(world,b1Pos,16.0,80);
                 h.assertTrue(blastRes.size()>=2,"Explosion batch missed nearby ring units");
 
@@ -448,6 +483,8 @@ public final class RingFlowLifecycleTests {
         new RingTest(h,576) {
             ItemEntity protectedItem;
             ItemEntity normalItem;
+            BlockPos torchPos;
+            boolean shatterVerified;
             long protectUntil=Long.MIN_VALUE;
             @Override boolean step(VolumeAccess ctx,int t) {
                 if (t==0) {
@@ -483,10 +520,32 @@ public final class RingFlowLifecycleTests {
                             "StormDraft.candidate accepted protected ItemEntity");
                     h.assertTrue(StormDraft.candidate(world,stage,normalItem),
                             "StormDraft.candidate rejected normal unprotected ItemEntity");
+
+                    // Spawn a protected FallingBlockEntity directly above a torch so it shatters into an ItemEntity.
+                    torchPos=source.west(2);
+                    world.setBlockAndUpdate(torchPos.below(),Blocks.STONE.defaultBlockState());
+                    world.setBlockAndUpdate(torchPos,Blocks.TORCH.defaultBlockState());
+                    var shatterFb=FallingBlockEntity.fall(world,torchPos.above(),Blocks.SAND.defaultBlockState());
+                    shatterFb.dropItem=true;
+                    shatterFb.getPersistentData().putLong(StageSupply.KNOCKDOWN_PROTECT_TAG,now+60);
+
                     protectUntil=now+20;
                     return false;
                 }
+                if (!shatterVerified && torchPos!=null) {
+                    var drops=world.getEntitiesOfClass(ItemEntity.class,AABB.ofSize(Vec3.atCenterOf(torchPos),3,3,3),
+                            it -> it.getItem().is(Items.SAND));
+                    if (!drops.isEmpty()) {
+                        var drop=drops.getFirst();
+                        h.assertTrue(StageSupply.isEntityProtectedFromSuction(drop,world.getGameTime())
+                                && !StormDraft.candidate(world,stage,drop),
+                                "Shattered FallingBlockEntity did not propagate knockdown protection to ItemEntity");
+                        drop.discard();
+                        shatterVerified=true;
+                    }
+                }
                 if (world.getGameTime()<=protectUntil) return false;
+                h.assertTrue(shatterVerified,"FallingBlockEntity torch shatter was never observed");
                 h.assertTrue(!StageSupply.isEntityProtectedFromSuction(protectedItem,world.getGameTime()),
                         "Protection tag did not expire");
                 h.assertTrue(StormDraft.candidate(world,stage,protectedItem),
@@ -498,6 +557,10 @@ public final class RingFlowLifecycleTests {
             @Override void cleanup() {
                 if (protectedItem!=null) protectedItem.discard();
                 if (normalItem!=null) normalItem.discard();
+                if (torchPos!=null) {
+                    world.removeBlock(torchPos,false);
+                    world.removeBlock(torchPos.below(),false);
+                }
                 super.cleanup();
             }
         }.run(420);

@@ -55,7 +55,6 @@ public final class FlexEvents {
     public static void tick(ServerTickEvent.Post event) {
         var world = event.getServer().overworld();
         StormStage.update(world);
-        StormStage.sweepProjectiles(world);
         var rig = FlexRig.find(world);
         if (rig!=null) try {
             rig.tick(world,event.getServer().getLevel(Workshop.KEY));
@@ -70,6 +69,9 @@ public final class FlexEvents {
     public static void onExplosionDetonate(ExplosionEvent.Detonate event) {
         if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel world)) return;
         var explosion = event.getExplosion();
+        var interaction = explosion.getBlockInteraction();
+        if (interaction == net.minecraft.world.level.Explosion.BlockInteraction.KEEP
+                || interaction == net.minecraft.world.level.Explosion.BlockInteraction.TRIGGER_BLOCK) return;
         StormStage.knockdownExplosion(world, explosion.center(), explosion.radius() * 2.0);
     }
 

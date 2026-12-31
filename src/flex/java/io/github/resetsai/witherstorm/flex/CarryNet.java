@@ -115,15 +115,19 @@ public final class CarryNet {
         var net=network(rig,stage);
         if (net==null) return;
         if (rig!=null && rig.hands!=net) rig.hands.clear();
-        try {
-            if (stage!=null) stage.supply().load(world);
-            net.publish(world,rig,stage);
-            net.failed=false;
-        } catch (IllegalStateException error) {
-            // A corrupt or inaccessible hand must not look like permission for a second claim.
-            if (!net.failed) LogUtils.getLogger().error("Cannot read creative hand ownership",error);
-            net.failed=true;
+        boolean stageFailed=false;
+        if (stage!=null) {
+            try {
+                stage.supply().load(world);
+                net.failed=false;
+            } catch (IllegalStateException error) {
+                // Keep fail-closed for new FLIGHT claims while allowing existing FlexRig HAND/PENDING views.
+                if (!net.failed) LogUtils.getLogger().error("Cannot read creative hand ownership",error);
+                net.failed=true;
+                stageFailed=true;
+            }
         }
+        net.publish(world,rig,stageFailed ? null : stage,stageFailed);
     }
 
     private void clear() {
@@ -134,8 +138,8 @@ public final class CarryNet {
 
     // Clients already receive the real flight roster. Send only an owner/tick for aiming, never
     // thousands of server-side ray tests per player per tick, or copies of the private cargo.
-    private void publish(ServerLevel world,FlexRig rig,StageHand stage) {
-        var target=rig!=null && rig.active()?rig.intake.target():null;
+    private void publish(ServerLevel world,FlexRig rig,StageHand stage,boolean stageFailed) {
+        var target=!stageFailed && rig!=null && rig.active()?rig.intake.target():null;
         long tick=world.getGameTime();
         previous.keySet().removeIf(p->gone(p,world));
         last.keySet().removeIf(p->gone(p,world));
@@ -187,13 +191,22 @@ public final class CarryNet {
         boolean volume=rig!=null && rig.id().equals(request.rig);
         boolean model=stage!=null && stage.id().equals(request.rig);
         if (volume==model) return false;
+        boolean stageLoaded=false;
+        if (stage!=null) {
+            try {
+                stage.supply().load(world);
+                stageLoaded=true;
+            } catch (IllegalStateException ex) {
+                // Fail-closed for StageSupply actions and new claims; allow existing FlexRig HAND drain placement.
+                if (model || request.block==null) throw ex;
+            }
+        }
         sequence.put(player,request.sequence);
         last.put(player,tick);
         busy=true;
         try {
-            if (stage!=null) stage.supply().load(world);
             var held=route==null?null:route.ledger().carrying(player.getUUID());
-            var cargo=stage==null?null:stage.supply().carrying(player.getUUID());
+            var cargo=stageLoaded?stage.supply().carrying(player.getUUID()):null;
             if (held!=null && cargo!=null) return false;
             var grid=rig==null?null:rig.projected();
             if (request.block!=null) {
