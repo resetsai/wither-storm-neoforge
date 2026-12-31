@@ -377,7 +377,7 @@ public final class RingFlowLifecycleTests {
                 h.assertTrue(owner.receive(world,rShred,center,50),"Receive shred");
                 var rArrow=cutBlock(source.north(2),Blocks.DEEPSLATE.defaultBlockState());
                 h.assertTrue(owner.receive(world,rArrow,center,50),"Receive arrow");
-                var rTrident=cutBlock(source.north(2).east(2),Blocks.COBBLESTONE.defaultBlockState());
+                var rTrident=cutBlock(source.north(2).east(2),Blocks.TUFF.defaultBlockState());
                 h.assertTrue(owner.receive(world,rTrident,center,50),"Receive trident");
                 var rBlast1=cutBlock(source.north(4),Blocks.DIORITE.defaultBlockState());
                 h.assertTrue(owner.receive(world,rBlast1,center,50),"Receive blast1");
