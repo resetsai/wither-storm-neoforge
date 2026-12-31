@@ -11,6 +11,8 @@ import net.minecraft.world.level.block.Blocks;
  * target to source. A repaired cell can seed the next layer only after its damage is cleared.
  */
 record WoundFront(Optional<Direction> source, Reason reason) {
+    static final double GLASS_DEFLECT_STANDOFF = 0.5;
+    static final int GLASS_DEFLECT_COOLDOWN_TICKS = 100;
     private static final Direction[] FACES = Direction.values();
 
     enum Reason {
@@ -29,6 +31,9 @@ record WoundFront(Optional<Direction> source, Reason reason) {
         Reason(String text) { this.text = text; }
         String text() { return text; }
     }
+
+    /** True iff this wound face is sealed by glass lining (ADR 003 LINED_BLOCKED debounce). */
+    boolean linedBlocked() { return reason == Reason.GLASS || reason == Reason.GLASS_FACE; }
 
     private static WoundFront blocked(Reason reason) {
         return new WoundFront(Optional.empty(),reason);

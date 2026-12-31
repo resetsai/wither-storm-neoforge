@@ -63,7 +63,7 @@
 | 原格交互与方块环 | `StormNativeAction.java` | `class` | 服务端原格射程、破坏与多格原子放置权威复核 | `breakable()`, `extendAll()`, `handle()`, `shouldTryUse()` |
 | 原格交互与方块环 | `StormNativeMenu.java` | `class` | 防重生撞号的跨维原生/模组容器菜单会话代理 | `clear()`, `checkBlock()`, `checkBlockPos()` |
 | 原格交互与方块环 | `StormNativeAim.java` | `class` | 已加载无歧义坐标系内的首个真实原格拾取 | `pick()`, `geometry()` |
-| 原格交互与方块环 | `FlowPath.java` | `class` | 方块环单位立方体纯数学轨迹（无相机/实体态） | `pick()`, `sample()`, `ingress()`, `nearer()` |
+| 原格交互与方块环 | `FlowPath.java` | `class` | 方块环单位立方体纯数学轨迹（无相机/实体态） | `pick()`, `sample()`, `albedoRgb()`, `corruption()` |
 
 ## 3. 完整类名清单（CI 漂移检测锚点）
 

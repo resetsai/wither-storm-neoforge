@@ -2,8 +2,11 @@ package io.github.resetsai.witherstorm.flex;
 
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -13,15 +16,32 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** One server-side owner for the stage. No entities, world tickets or material in a motion packet. */
+/** One server-side owner for the stage. No entities in steady orbit, strict conservation (delta == 0). */
 final class StageSupply {
     static final int CIRCULATE=400;
+    static final int DEFAULT_N_MAX=FlowPacket.LIMIT;
+    static final int OVERCAP_SHRED_TICKS=20;
+    static final int KNOCKDOWN_PROTECT_MIN_TICKS=60;
+    static final int KNOCKDOWN_PROTECT_MAX_TICKS=100;
+    static final String KNOCKDOWN_PROTECT_TAG="witherstorm_knockdown_protect_until";
     private static final int CHECKPOINT=100, MAX_HANDS=1024, MAX_DISTANCE=8192;
-    private record Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo) {
+
+    record KnockdownResult(UUID id,Vec3 position,Vec3 tangentialVelocity,BlockState state,
+                           boolean isStormBlock,long protectUntilTick,boolean entitySpawned) {}
+
+    private record Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,long shredStart,boolean debris) {
+        Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo) { this(unit,source,cargo,-1L,false); }
+
         CompoundTag save() {
             var row=new CompoundTag();
             row.putUUID("Id",unit.id());
@@ -32,6 +52,9 @@ final class StageSupply {
             row.putDouble("Z",unit.origin().z);
             row.put("Cargo",cargo.save());
             if (unit.peel()!=null) row.putByte("Peel",unit.peel().packed());
+            if (unit.visual()!=0) row.putShort("Visual",unit.visual());
+            if (shredStart>=0) row.putLong("ShredStart",shredStart);
+            if (debris) row.putBoolean("Debris",true);
             return row;
         }
     }
@@ -39,12 +62,14 @@ final class StageSupply {
     private final UUID stage;
     private final StageSupplyIds ids;
     private final LinkedHashMap<UUID,Flight> flights=new LinkedHashMap<>();
+    private final Map<BlockPos,Long> knockdownProtection=new HashMap<>();
     private List<FlowPath.Unit> motion;
     private CarryRack hands=new CarryRack();
     private StormReserve reserve=new StormReserve();
     private ServerLevel world;
     private StageSupplyFile file;
     private boolean busy,failed;
+    private int ringCapacity;
     private long clock,placed,lastTick=Long.MIN_VALUE;
     private Vec3 center;
     private double radius;
@@ -52,6 +77,21 @@ final class StageSupply {
     StageSupply(UUID stage) {
         this.stage=Objects.requireNonNull(stage);
         ids=new StageSupplyIds(stage);
+    }
+
+    /** Map a real BlockState to its lightweight 4-bit visual terrain palette index. */
+    static int paletteFor(BlockState state) {
+        if (state.is(Blocks.GRASS_BLOCK)) return FlowPath.PALETTE_GRASS;
+        if (state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.PODZOL)) return FlowPath.PALETTE_DIRT;
+        if (state.is(Blocks.STONE)) return FlowPath.PALETTE_STONE;
+        if (state.is(Blocks.COBBLESTONE)) return FlowPath.PALETTE_COBBLESTONE;
+        if (state.is(Blocks.ANDESITE) || state.is(Blocks.GRANITE) || state.is(Blocks.DIORITE)) return FlowPath.PALETTE_ANDESITE;
+        if (state.is(Blocks.DEEPSLATE) || state.is(Blocks.COBBLED_DEEPSLATE)) return FlowPath.PALETTE_DEEPSLATE;
+        if (state.is(Blocks.OAK_LOG) || state.is(Blocks.SPRUCE_LOG) || state.is(Blocks.BIRCH_LOG)) return FlowPath.PALETTE_OAK_LOG;
+        if (state.is(Blocks.SAND) || state.is(Blocks.RED_SAND)) return FlowPath.PALETTE_SAND;
+        if (state.is(Blocks.GRAVEL)) return FlowPath.PALETTE_GRAVEL;
+        if (state.is(Blocks.OBSIDIAN) || state.is(Blocks.CRYING_OBSIDIAN)) return FlowPath.PALETTE_OBSIDIAN;
+        return FlowPath.PALETTE_STORM;
     }
 
     /** Also usable when playback is stopped, to restore private hands without advancing the flow. */
@@ -67,11 +107,27 @@ final class StageSupply {
         failed=false;
     }
 
+    void setRingCapacity(int capacity) {
+        require(capacity==0 || (capacity>=1 && capacity<=FlowPacket.LIMIT),"无效的环流容量上限");
+        ringCapacity=capacity;
+        if (world!=null && !failed && !busy) persist();
+    }
+
+    int ringCapacity() { return ringCapacity; }
     long time() { return clock; }
     long stored() { return reserve.size(); }
+    long storedNatural() { return reserve.naturalCount(); }
+    long storedDebris() { return reserve.debrisCount(); }
+    long storedDebris(BlockState state) { return reserve.debrisCount(state); }
     long placed() { return placed; }
     int credited() { return ids.size(); }
     CarryRack.Parcel carrying(UUID player) { return failed ? null : hands.get(player); }
+    boolean isProtectedFromSuction(BlockPos pos) {
+        return world!=null && knockdownProtection.getOrDefault(pos,Long.MIN_VALUE)>world.getGameTime();
+    }
+    static boolean isEntityProtectedFromSuction(Entity entity,long gameTime) {
+        return entity!=null && entity.getPersistentData().getLong(KNOCKDOWN_PROTECT_TAG)>gameTime;
+    }
     String status() {
         return failed ? "整模物料暂停核账" : "实收 "+credited()+" 格 · 环流 "+flights.size()
                 +" 格 · 手持 "+hands.size()+" 格 · 放回 "+placed+" 格 · "+reserve.status();
@@ -96,6 +152,7 @@ final class StageSupply {
         tag.putUUID("Stage",stage);
         tag.putLong("Clock",clock);
         tag.putLong("Placed",placed);
+        if (ringCapacity>0) tag.putInt("RingCap",ringCapacity);
         tag.put("Spent",ids.save());
         tag.put("Reserve",reserve.save());
         tag.put("Carried",hands.save());
@@ -110,6 +167,8 @@ final class StageSupply {
         ids.load(file,tag.getCompound("Spent"));
         clock=tag.getLong("Clock");
         placed=tag.getLong("Placed");
+        ringCapacity=tag.contains("RingCap",Tag.TAG_INT) ? tag.getInt("RingCap") : 0;
+        require(ringCapacity>=0 && ringCapacity<=FlowPacket.LIMIT,"环流容量上限无效");
         reserve=StormReserve.read(tag.getCompound("Reserve"),stage);
         hands=CarryRack.read(tag);
         var held=tag.getList("Carried",Tag.TAG_COMPOUND);
@@ -124,12 +183,19 @@ final class StageSupply {
             var id=row.getUUID("Id");
             var p=BlockPos.of(row.getLong("Source"));
             var start=new Vec3(row.getDouble("X"),row.getDouble("Y"),row.getDouble("Z"));
+            short visual=row.contains("Visual",Tag.TAG_SHORT) ? row.getShort("Visual") : 0;
+            long shredStart=row.contains("ShredStart",Tag.TAG_LONG) ? row.getLong("ShredStart") : -1L;
+            boolean debris=row.getBoolean("Debris");
+            require(FlowPath.validVisual(visual),"环流视觉元数据无效");
+            boolean isShred=FlowPath.visualPhase(visual)==FlowPath.PHASE_OVERCAP_SHRED;
+            require(isShred==(shredStart>=0),"环流超限销毁标记不匹配");
             var unit=new FlowPath.Unit(id,row.getLong("Born"),Vec3.atCenterOf(p),start,
-                    row.contains("Peel")?FlowPath.Peel.unpack(row.getByte("Peel")):null);
+                    row.contains("Peel")?FlowPath.Peel.unpack(row.getByte("Peel")):null,visual);
             var cargo=BlockCargo.read(row.getCompound("Cargo"));
-            require(ids.contains(id) && !hands.contains(id) && unit.born()<=clock && near(unit.source(),start)
-                    && StormLift.material(cargo.state())
-                    && flights.putIfAbsent(id,new Flight(unit,p,cargo))==null,"环流材料无来源、重复或越界");
+            require(ids.contains(id) && !hands.contains(id) && unit.born()<=clock
+                    && (!isShred || (unit.born()<=shredStart && shredStart<=clock))
+                    && near(unit.source(),start) && StormLift.material(cargo.state())
+                    && flights.putIfAbsent(id,new Flight(unit,p,cargo,shredStart,debris))==null,"环流材料无来源、重复或越界");
         }
         require(save().equals(tag),"整模物料记录损坏或不完整");
     }
@@ -183,11 +249,15 @@ final class StageSupply {
                 return cut.ack(world,held.id());
             }
             var source=Vec3.atCenterOf(held.source());
-            if (!near(source,point) || flights.size()>=FlowPacket.LIMIT || ids.full()
-                    || !TendrilTrace.loaded(world,held.source())) return false;
+            if (!near(source,point) || ids.full() || !TendrilTrace.loaded(world,held.source())) return false;
+            if (flights.size()>=FlowPacket.LIMIT) {
+                if (ringCapacity>0 && !hasShredding() && evictOldestOrbit()) persist();
+                return false;
+            }
             var checked=cut.pending(world);
             require(checked!=null && same(held,checked),"触手交付收据已变化");
-            var unit=new FlowPath.Unit(held.id(),clock,source,point,held.peel());
+            short visual=FlowPath.packVisual(FlowPath.PHASE_ORBIT,paletteFor(held.cargo().state()),0);
+            var unit=new FlowPath.Unit(held.id(),clock,source,point,held.peel(),visual);
             failed=true;
             ids.add(file,held.id());
             flights.put(held.id(),new Flight(unit,held.source(),held.cargo()));
@@ -198,6 +268,47 @@ final class StageSupply {
         } finally { busy=false; }
     }
 
+    /** Transition an active flight's visual phase (preserving material palette and conservation). */
+    boolean transitionPhase(UUID id,int newPhase) {
+        var f=flights.get(id);
+        if (f==null || failed || newPhase<0 || newPhase>FlowPath.PHASE_MAX) return false;
+        int palette=FlowPath.visualPalette(f.unit.visual());
+        int bias=FlowPath.visualCorruptionBias(f.unit.visual());
+        short nextVis=FlowPath.packVisual(newPhase,palette,bias);
+        long shred=newPhase==FlowPath.PHASE_OVERCAP_SHRED ? clock : -1L;
+        boolean debris=f.debris || newPhase==FlowPath.PHASE_DEBRIS_EJECT;
+        var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),nextVis);
+        flights.put(id,new Flight(updated,f.source,f.cargo,shred,debris));
+        motion=null;
+        if (world!=null) persist();
+        return true;
+    }
+
+    private static boolean isDebrisBucket(Flight f) {
+        return f.debris || f.cargo.state().is(ShellBlocks.STORM.get())
+                || FlowPath.visualPhase(f.unit.visual())==FlowPath.PHASE_DEBRIS_EJECT;
+    }
+
+    private boolean hasShredding() {
+        for (var f : flights.values()) if (f.shredStart>=0) return true;
+        return false;
+    }
+
+    private boolean evictOldestOrbit() {
+        for (var entry : flights.entrySet()) {
+            var f=entry.getValue();
+            if (f.shredStart>=0 || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
+            int palette=FlowPath.visualPalette(f.unit.visual());
+            int bias=FlowPath.visualCorruptionBias(f.unit.visual());
+            short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
+            var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),shredVis);
+            flights.put(entry.getKey(),new Flight(updated,f.source,f.cargo,clock,f.debris));
+            motion=null;
+            return true;
+        }
+        return false;
+    }
+
     /** Call once per accepted server frame. Neither wall time nor unloaded time earns a delivery. */
     void tick(ServerLevel level,Vec3 point,double lane) {
         load(level);
@@ -205,20 +316,115 @@ final class StageSupply {
         long now=level.getGameTime();
         if (lastTick==now) return;
         lastTick=now;
+        if (!knockdownProtection.isEmpty()) knockdownProtection.values().removeIf(until -> until<=now);
         if (flights.isEmpty()) return;
         clock=Math.incrementExact(clock);
         boolean changed=false;
-        var iterator=flights.values().iterator();
-        while (iterator.hasNext()) {
-            var f=iterator.next();
-            if (clock-f.unit.born()<FlowPath.ingress(f.unit,center,radius)+CIRCULATE) continue;
-            failed=true;
-            reserve.add(f.cargo.state(),1);
-            iterator.remove();
-            motion=null;
-            changed=true;
+        if (ringCapacity==0) {
+            var iterator=flights.values().iterator();
+            while (iterator.hasNext()) {
+                var f=iterator.next();
+                if (clock-f.unit.born()<FlowPath.ingress(f.unit,center,radius)+CIRCULATE) continue;
+                failed=true;
+                reserve.add(f.cargo.state(),1);
+                iterator.remove();
+                motion=null;
+                changed=true;
+            }
+        } else {
+            // 1. Finalize OVERCAP_SHRED flights into dual-bucket StormReserve (NATURAL_SURPLUS vs COOLED_DEBRIS).
+            var iterator=flights.values().iterator();
+            while (iterator.hasNext()) {
+                var f=iterator.next();
+                if (f.shredStart<0 || clock-f.shredStart<OVERCAP_SHRED_TICKS) continue;
+                failed=true;
+                if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
+                else reserve.add(f.cargo.state(),1);
+                iterator.remove();
+                motion=null;
+                changed=true;
+            }
+            // 2. Evict oldest non-shredding ORBIT units when active count exceeds ringCapacity (N_max).
+            int activeNonShred=0;
+            for (var f : flights.values()) if (f.shredStart<0) activeNonShred++;
+            while (activeNonShred>ringCapacity && evictOldestOrbit()) {
+                changed=true;
+                activeNonShred--;
+            }
         }
         if (changed || clock%CHECKPOINT==0) persist();
+    }
+
+    /**
+     * ADR 012 KNOCKDOWN_FALL: knock down one orbiting/in-flight unit on hit, inheriting 100%
+     * tangential velocity, materializing on demand with 3-5s (60-100t) anti-re-suction protection.
+     */
+    KnockdownResult knockdown(ServerLevel level,UUID id,int protectTicks) {
+        load(level);
+        require(center!=null && protectTicks>=KNOCKDOWN_PROTECT_MIN_TICKS
+                && protectTicks<=KNOCKDOWN_PROTECT_MAX_TICKS,"击落保护时长或锚点无效");
+        var f=flights.get(id);
+        if (f==null) return null;
+        busy=true;
+        try {
+            var pos=FlowPath.position(f.unit,center,radius,clock);
+            var prev=FlowPath.position(f.unit,center,radius,Math.max(0,clock-1));
+            var vel=pos.subtract(prev);
+            var state=f.cargo.state();
+            boolean stormBlock=state.is(ShellBlocks.STORM.get());
+            var dropPos=BlockPos.containing(pos);
+            if (!level.isPositionEntityTicking(dropPos)) return null;
+            long protectUntil=level.getGameTime()+protectTicks;
+
+            Entity spawnedEntity;
+            boolean spawned;
+            if (level.getBlockState(dropPos).isAir()) {
+                var falling=FallingBlockEntity.fall(level,dropPos,state);
+                falling.setPos(pos.x,pos.y,pos.z);
+                falling.setDeltaMovement(vel);
+                falling.dropItem=true;
+                falling.getPersistentData().putLong(KNOCKDOWN_PROTECT_TAG,protectUntil);
+                spawnedEntity=falling;
+                spawned=!falling.isRemoved() && level.getEntity(falling.getId())==falling;
+            } else {
+                var item=new ItemEntity(level,pos.x,pos.y,pos.z,new ItemStack(state.getBlock()));
+                item.setDeltaMovement(vel);
+                item.getPersistentData().putLong(KNOCKDOWN_PROTECT_TAG,protectUntil);
+                spawnedEntity=item;
+                spawned=level.addFreshEntity(item) && !item.isRemoved();
+            }
+            if (!spawned) return null;
+
+            flights.remove(id);
+            placed++;
+            motion=null;
+            knockdownProtection.put(dropPos,protectUntil);
+            try {
+                persist();
+            } catch (RuntimeException ex) {
+                spawnedEntity.discard();
+                throw ex;
+            }
+            return new KnockdownResult(id,pos,vel,state,stormBlock,protectUntil,true);
+        } finally { busy=false; }
+    }
+
+    /** ADR 012 TNT/explosion shockwave knockdown for all ring flights within blastRadius. */
+    List<KnockdownResult> knockdownExplosion(ServerLevel level,Vec3 blastCenter,double blastRadius,int protectTicks) {
+        load(level);
+        if (center==null || blastRadius<=0) return List.of();
+        double rSq=blastRadius*blastRadius;
+        var targets=new ArrayList<UUID>();
+        for (var entry : flights.entrySet()) {
+            var pos=FlowPath.position(entry.getValue().unit,center,radius,clock);
+            if (pos.distanceToSqr(blastCenter)<=rSq) targets.add(entry.getKey());
+        }
+        var results=new ArrayList<KnockdownResult>(targets.size());
+        for (var id : targets) {
+            var res=knockdown(level,id,protectTicks);
+            if (res!=null) results.add(res);
+        }
+        return results;
     }
 
     /** Immutable ray result only. Pickability includes live world, entity and Sable obstruction. */
