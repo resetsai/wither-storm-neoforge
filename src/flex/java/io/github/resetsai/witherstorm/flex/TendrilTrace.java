@@ -42,6 +42,10 @@ record TendrilTrace(BlockPos pos,Direction face) {
     static boolean occupied(ServerLevel world,AABB region) {
         var old = FlexRig.find(world);
         if (old!=null && old.projected()!=null && old.projected().bounds.intersects(region)) return true;
+        return occupiedSubLevel(world,region);
+    }
+
+    static boolean occupiedSubLevel(ServerLevel world,AABB region) {
         var spaces = SubLevelContainer.getContainer(world);
         if (spaces.getLoadedCount()>512) return true;
         for (var body : spaces.getAllSubLevels()) {

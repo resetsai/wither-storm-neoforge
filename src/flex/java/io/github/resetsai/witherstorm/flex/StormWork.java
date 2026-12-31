@@ -63,6 +63,38 @@ final class StormWork {
                         model(Vec3.atLowerCornerOf(pos).add(1,1,1))).clear());
     }
 
+    boolean hasFlights() {
+        return !supply.units().isEmpty();
+    }
+
+    void protectBlock(ServerLevel world,BlockPos pos,long protectUntil) {
+        supply.protectBlock(world,pos,protectUntil);
+    }
+
+    StageSupply.KnockdownResult knockdownMelee(ServerPlayer player,UUID unitId,int protectTicks) {
+        if (busy() || accepted==null || anchor==null || player.serverLevel().noSave) return null;
+        var res=supply.tryMeleeKnockdown(player,unitId,protectTicks,
+                (a,b)->window.ray(accepted,model(a),model(b)).clear());
+        if (res!=null) broadcast.publish(player.serverLevel(),id,anchor,radius(),supply.time(),supply.units());
+        return res;
+    }
+
+    List<StageSupply.KnockdownResult> knockdownExplosion(ServerLevel world,Vec3 blastCenter,double blastRadius,int protectTicks) {
+        if (busy() || world.noSave || !hasFlights()) return List.of();
+        var res=supply.knockdownExplosion(world,blastCenter,blastRadius,protectTicks);
+        if (!res.isEmpty() && anchor!=null)
+            broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
+        return res;
+    }
+
+    int sweepProjectiles(ServerLevel world,int protectTicks) {
+        if (busy() || world.noSave || !hasFlights()) return 0;
+        int knocked=supply.sweepProjectiles(world,protectTicks);
+        if (knocked>0 && anchor!=null)
+            broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
+        return knocked;
+    }
+
     boolean current(long time) { return !busy() && time==tick && accepted!=null && anchor!=null; }
 
     boolean clearBody(ServerLevel world,BlockPos target,int reach) {
@@ -81,6 +113,7 @@ final class StormWork {
 
     private boolean clearCell(ServerLevel world,BlockPos pos,int arm) {
         if (StormStage.nearBond(world,id,pos)
+                || supply.isProtectedFromSuction(pos)
                 || StormSupport.attachmentsIn(world,new net.minecraft.world.phys.AABB(pos))) return false;
         Vec3 at=Vec3.atLowerCornerOf(pos);
         var a=model(at);
@@ -178,6 +211,15 @@ final class StormWork {
                 if (cut.active(g)) receive(world,cut.tickPaths(world,g,contact.paths(before,accepted)));
                 if (!cut.active(g)) contacts[g]=null;
             }
+            if (hasFlights()) {
+                try {
+                    supply.sweepProjectiles(world,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
+                } catch (StageSupplyFile.PreCommitException ex) {
+                    LogUtils.getLogger().warn("Ring projectile sweep rolled back before commit: {}",ex.getMessage());
+                } catch (IllegalStateException ex) {
+                    LogUtils.getLogger().error("Ring projectile sweep post-commit verification failed; supply paused",ex);
+                }
+            }
             broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
         } finally { busy=false; }
     }
@@ -205,7 +247,10 @@ final class StormWork {
         if (busy || clamp==null || tick!=world.getGameTime() || divisor!=1 || height<1 || height>32) return false;
         var region=new net.minecraft.world.phys.AABB(base).expandTowards(0,height-1,0);
         if (StormSupport.attachmentsIn(world,region)) return false;
-        for (int i=0;i<height;i++) if (StormStage.nearBond(world,id,base.above(i))) return false;
+        for (int i=0;i<height;i++) {
+            var cell=base.above(i);
+            if (StormStage.nearBond(world,id,cell) || supply.isProtectedFromSuction(cell)) return false;
+        }
         var at=Vec3.atLowerCornerOf(base);
         double e=1.e-6;
         return window.box(accepted,model(at.add(e,e,e)),model(at.add(1-e,height-e,1-e))).clear();

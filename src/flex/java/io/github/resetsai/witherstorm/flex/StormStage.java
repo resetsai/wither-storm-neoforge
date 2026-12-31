@@ -191,9 +191,49 @@ final class StormStage extends SavedData {
         return policy.status();
     }
 
+    private static final java.util.Map<ServerPlayer,Long> RING_KD_SEQ=StormSupport.actorMap();
+    private static final java.util.Map<ServerPlayer,Long> RING_KD_TICK=StormSupport.actorMap();
+
     static StageHand hand(ServerLevel world) {
         var stage=world.getDataStorage().get(FACTORY,FILE);
         return stage==null?null:stage.work().hand(stage.mode!=StormPacket.Mode.STOP);
+    }
+
+    static void protectBlock(ServerLevel world,BlockPos pos,long protectUntil) {
+        if (world!=world.getServer().overworld() || pos==null) return;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        if (stage!=null && stage.work!=null) stage.work.protectBlock(world,pos,protectUntil);
+    }
+
+    static void knockdownMelee(ServerPlayer player,RingKnockdownPacket packet) {
+        var world=player.serverLevel();
+        if (world!=world.getServer().overworld() || world.noSave) return;
+        long seq=packet.sequence();
+        if (seq<=0L || seq==Long.MAX_VALUE) return;
+        long tick=world.getGameTime();
+        if (seq<=RING_KD_SEQ.getOrDefault(player,0L)
+                || tick-RING_KD_TICK.getOrDefault(player,-100L)<3) return;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        if (stage==null || stage.mode!=StormPacket.Mode.LIVE || !stage.id.equals(packet.stageId())
+                || stage.work==null || !stage.work.hasFlights()) return;
+        RING_KD_SEQ.put(player,seq);
+        RING_KD_TICK.put(player,tick);
+        try {
+            stage.work.knockdownMelee(player,packet.unitId(),StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
+        } catch (IllegalStateException ex) {
+            LogUtils.getLogger().warn("Ring melee knockdown failed: {}",ex.getMessage());
+        }
+    }
+
+    static void knockdownExplosion(ServerLevel world,Vec3 blastCenter,double blastRadius) {
+        if (world!=world.getServer().overworld() || world.noSave) return;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        if (stage==null || stage.mode!=StormPacket.Mode.LIVE || stage.work==null || !stage.work.hasFlights()) return;
+        try {
+            stage.work.knockdownExplosion(world,blastCenter,blastRadius,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
+        } catch (RuntimeException ex) {
+            LogUtils.getLogger().error("Ring explosion knockdown failed",ex);
+        }
     }
 
     private void reset(ServerLevel world) {

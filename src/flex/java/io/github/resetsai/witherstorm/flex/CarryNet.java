@@ -77,7 +77,6 @@ public final class CarryNet {
     }
 
     private boolean busy,failed;
-    private final Map<ServerPlayer,Long> flow=new IdentityHashMap<>();
     private final Map<ServerPlayer,View> previous=new IdentityHashMap<>();
     private final Map<ServerPlayer,Long> sequence=new IdentityHashMap<>();
     private final Map<ServerPlayer,Long> last=new IdentityHashMap<>();
@@ -116,34 +115,35 @@ public final class CarryNet {
         var net=network(rig,stage);
         if (net==null) return;
         if (rig!=null && rig.hands!=net) rig.hands.clear();
-        try {
-            if (stage!=null) stage.supply().load(world);
-            net.publish(world,rig,stage);
-            net.failed=false;
-        } catch (IllegalStateException error) {
-            // A corrupt or inaccessible hand must not look like permission for a second claim.
-            if (!net.failed) LogUtils.getLogger().error("Cannot read creative hand ownership",error);
-            net.failed=true;
+        boolean stageFailed=false;
+        if (stage!=null) {
+            try {
+                stage.supply().load(world);
+                net.failed=false;
+            } catch (IllegalStateException error) {
+                // Keep fail-closed for new FLIGHT claims while allowing existing FlexRig HAND/PENDING views.
+                if (!net.failed) LogUtils.getLogger().error("Cannot read creative hand ownership",error);
+                net.failed=true;
+                stageFailed=true;
+            }
         }
+        net.publish(world,rig,stageFailed ? null : stage,stageFailed);
     }
 
     private void clear() {
         previous.clear();
-        flow.clear();
         last.clear();
         sequence.clear();
     }
 
     // Clients already receive the real flight roster. Send only an owner/tick for aiming, never
     // thousands of server-side ray tests per player per tick, or copies of the private cargo.
-    private void publish(ServerLevel world,FlexRig rig,StageHand stage) {
-        var target=rig!=null && rig.active()?rig.intake.target():null;
+    private void publish(ServerLevel world,FlexRig rig,StageHand stage,boolean stageFailed) {
+        var target=!stageFailed && rig!=null && rig.active()?rig.intake.target():null;
         long tick=world.getGameTime();
         previous.keySet().removeIf(p->gone(p,world));
         last.keySet().removeIf(p->gone(p,world));
         sequence.keySet().removeIf(p->gone(p,world));
-        flow.keySet().removeIf(p->gone(p,world));
-        boolean online=stage!=null && stage.live() && !stage.supply().units().isEmpty();
         for (var player:world.players()) {
             var held=stage==null?null:stage.supply().carrying(player.getUUID());
             UUID owner=held!=null?stage.id():rig==null?null:rig.id();
@@ -163,10 +163,7 @@ public final class CarryNet {
                 else previous.put(player,view);
                 PacketDistributor.sendToPlayer(player,view);
             }
-            if (online && held==null && player.isCreative() && tick-flow.getOrDefault(player,-100L)>=3) {
-                PacketDistributor.sendToPlayer(player,new View(stage.id(),tick,Mode.FLOW,null,null,null));
-                flow.put(player,tick);
-            }
+            // ADR 012: Ring-flow empty-hand grab (Mode.FLOW) is retired in favor of physical knockdown.
         }
     }
 
@@ -194,13 +191,22 @@ public final class CarryNet {
         boolean volume=rig!=null && rig.id().equals(request.rig);
         boolean model=stage!=null && stage.id().equals(request.rig);
         if (volume==model) return false;
+        boolean stageLoaded=false;
+        if (stage!=null) {
+            try {
+                stage.supply().load(world);
+                stageLoaded=true;
+            } catch (IllegalStateException ex) {
+                // Fail-closed for StageSupply actions and new claims; allow existing FlexRig HAND drain placement.
+                if (model || request.block==null) throw ex;
+            }
+        }
         sequence.put(player,request.sequence);
         last.put(player,tick);
         busy=true;
         try {
-            if (stage!=null) stage.supply().load(world);
             var held=route==null?null:route.ledger().carrying(player.getUUID());
-            var cargo=stage==null?null:stage.supply().carrying(player.getUUID());
+            var cargo=stageLoaded?stage.supply().carrying(player.getUUID()):null;
             if (held!=null && cargo!=null) return false;
             var grid=rig==null?null:rig.projected();
             if (request.block!=null) {
@@ -218,16 +224,11 @@ public final class CarryNet {
                                 hit.getLocation(),new AABB(p).deflate(1.e-6))));
             }
             if (held!=null || cargo!=null) return false;
+            // ADR 012: New empty-hand ring-flow grabs via CarryNet are retired (legacy drain placement above remains).
+            if (model) return false;
             var legacy=rig!=null && rig.active()?route.intake().target():null;
             double distance=legacy==null?Double.POSITIVE_INFINITY:legacy.distance(player,grid);
-            var flight=stage!=null && stage.live()?stage.supply().pick(player):null;
             var eye=player.getEyePosition();
-            if (nearer(flight,distance)) {
-                if (!model || !flight.id().equals(request.token)) return false;
-                return stage.supply().intercept(player,request.token,now->now.equals(flight)
-                        && (grid==null || grid.pick(eye,now.point())==null)
-                        && stage.visible().test(eye,now.point()));
-            }
             if (!volume || !Double.isFinite(distance) || !legacy.id().equals(request.token)) return false;
             var point=eye.add(player.getViewVector(1).normalize().scale(Math.sqrt(distance)));
             return (stage==null || stage.visible().test(eye,point)) && route.intake().intercept(ctx,request.token);

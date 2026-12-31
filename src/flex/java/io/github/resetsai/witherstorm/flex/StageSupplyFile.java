@@ -25,6 +25,11 @@ import net.minecraft.world.level.storage.LevelResource;
 
 /** A single writer on the server thread. Never substitute an empty store for unreadable data. */
 final class StageSupplyFile {
+    /** Thrown only when commit failed strictly before ATOMIC_MOVE reached the target file. */
+    static final class PreCommitException extends IllegalStateException {
+        PreCommitException(String message,Throwable cause) { super(message,cause); }
+    }
+
     private static final int LIMIT = 4*1024*1024;
     private static final int PAGE_LIMIT = 72*1024;
     private final Path folder,head;
@@ -90,7 +95,11 @@ final class StageSupplyFile {
     }
 
     void commit(CompoundTag state) {
-        current();
+        try {
+            current();
+        } catch (RuntimeException ex) {
+            throw new PreCommitException(ex.getMessage(),ex);
+        }
         committed=write(head,state,LIMIT,true);
     }
 
@@ -99,6 +108,8 @@ final class StageSupplyFile {
     }
 
     private byte[] write(Path file,CompoundTag tag,int limit,boolean replace) {
+        Path tmp=null;
+        boolean moved=false;
         try {
             var bytes=new ByteArrayOutputStream();
             var out=new DataOutputStream(bytes);
@@ -111,7 +122,7 @@ final class StageSupplyFile {
             require(decode(data,limit).equals(tag),"整模物料编码回读不符");
             Files.createDirectories(folder);
             if (!replace) require(Files.notExists(file,LinkOption.NOFOLLOW_LINKS),"整模凭据分页冲突");
-            var tmp=folder.resolve(UUID.randomUUID()+".partial");
+            tmp=folder.resolve(UUID.randomUUID()+".partial");
             try (var channel=FileChannel.open(tmp,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)) {
                 var buffer=ByteBuffer.wrap(data);
                 while (buffer.hasRemaining()) channel.write(buffer);
@@ -119,6 +130,7 @@ final class StageSupplyFile {
             }
             require(Arrays.equals(read(tmp,limit),data),"整模物料写入不完整");
             Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            moved=true;
             // Directory sync is available on POSIX. The first commit creates two directories.
             if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
                 sync(folder);
@@ -129,8 +141,14 @@ final class StageSupplyFile {
             }
             require(Arrays.equals(read(file,limit),data),"整模物料提交后回读不符");
             return data;
-        } catch (IOException e) {
-            throw new IllegalStateException("整模物料存盘失败，暂停交付",e);
+        } catch (IOException | RuntimeException e) {
+            if (!moved) {
+                if (tmp!=null) try { Files.deleteIfExists(tmp); } catch (IOException ignored) {}
+                if (e instanceof PreCommitException pre) throw pre;
+                throw new PreCommitException("整模物料存盘失败，暂停交付",e);
+            }
+            if (e instanceof IllegalStateException ise) throw ise;
+            throw new IllegalStateException("整模物料提交后校验失败，暂停交付",e);
         }
     }
 }

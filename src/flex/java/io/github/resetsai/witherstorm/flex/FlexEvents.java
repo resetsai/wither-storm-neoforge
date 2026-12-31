@@ -18,6 +18,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -31,6 +32,8 @@ public final class FlexEvents {
             BeamLink.register(event.registrar("flex10"));
             event.registrar("flow3").playToClient(FlowPacket.TYPE,FlowPacket.CODEC,
                     (packet,ctx)->FlowReplica.receive(ctx.player().level(),packet));
+            event.registrar("ring_kd1").playToServer(RingKnockdownPacket.TYPE,RingKnockdownPacket.CODEC,
+                    (packet,ctx)->StormStage.knockdownMelee((net.minecraft.server.level.ServerPlayer)ctx.player(),packet));
             event.registrar("jaw1").playToClient(StormPacket.TYPE,StormPacket.CODEC,
                     (packet,ctx)->StormView.receive(ctx.player().level(),packet));
             event.registrar("flex10")
@@ -60,6 +63,16 @@ public final class FlexEvents {
             rig.fail(ex);
         }
         CarryNet.publish(world,rig);
+    }
+
+    @SubscribeEvent
+    public static void onExplosionDetonate(ExplosionEvent.Detonate event) {
+        if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel world)) return;
+        var explosion = event.getExplosion();
+        var interaction = explosion.getBlockInteraction();
+        if (interaction == net.minecraft.world.level.Explosion.BlockInteraction.KEEP
+                || interaction == net.minecraft.world.level.Explosion.BlockInteraction.TRIGGER_BLOCK) return;
+        StormStage.knockdownExplosion(world, explosion.center(), explosion.radius() * 2.0);
     }
 
     @SubscribeEvent
