@@ -305,9 +305,9 @@ final class StormExactRenderer implements AutoCloseable {
                     int rgba8=rgba[(s*6+axis*2+side)*4+ao];
                     if (hot<0 && (s==14 || s==15)) rgba8=StormLightView.unlit(rgba8);
                     else if (hot>0 && s>=14 && s<=16) {
-                        rgba8=0xff000000|Math.min(255,(rgba8&255)+hot*17/100)
-                                |Math.min(255,(rgba8>>8&255)+hot*48/100)<<8
-                                |Math.min(255,(rgba8>>16&255)+hot*28/100)<<16;
+                        rgba8=0xff000000|Math.min(255,(rgba8&255)+hot*48/100)
+                                |Math.min(255,(rgba8>>8&255)+hot*12/100)<<8
+                                |Math.min(255,(rgba8>>16&255)+hot*46/100)<<16;
                     }
                     cpu.putFloat(point.x).putFloat(point.y).putFloat(point.z).putInt(rgba8);
                 }
