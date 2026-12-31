@@ -9,7 +9,7 @@
 | 轨道 | 当前状态 | 已知限制 |
 | --- | --- | --- |
 | M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/guides/storm-abilities.md)、[名单与委托](docs/guides/storm-management.md)、[持续巡视](docs/archive/reports/flex-patrol.md)、[中头出膛与取消](docs/archive/reports/flex-discharge.md)、[原格夹咬](docs/archive/reports/flex-bite.md)、[三眼受损与复明](docs/archive/reports/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
-| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/archive/reports/flex-storm-scars.md)、[环流与仓储](docs/archive/reports/flex-stage-supply.md)、[创造模式拦截](docs/archive/reports/flex-stage-hand.md)、[环流视觉 v3](docs/archive/reports/ring-visual-v3-phase-d-report.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集；环流视觉 v3 已完成 Phase A–D 闭环，待合入主线并接入全身自愈实机联调 |
+| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/archive/reports/flex-storm-scars.md)、[环流与仓储](docs/archive/reports/flex-stage-supply.md)、[创造模式拦截](docs/archive/reports/flex-stage-hand.md)、[环流视觉 v3](docs/archive/reports/ring-visual-v3-phase-d-report.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集；环流视觉 v3（#40）已完成 Phase A–D 并合入主线，实机玩法联调按文末 R0–R4 路线图分阶段推进 |
 | M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/rendering/flex-exact-renderer.md)（M6.5a RTX 4070 已闭合）、[运动牙面](docs/archive/reports/flex-storm-ride.md)、[第 2 臂](docs/archive/reports/flex-storm-nearby.md) | [主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行（M6.5a `#4` 默认画质保持 `STANDARD`，不对第三方光影包做专属适配） |
 | M5 兼容与发布 | [工程臂综合验收](docs/guides/flex.md#m2-综合验收)、[双客户端开箱](docs/archive/logs/flex-pair-results.txt)、[独立服重开](docs/archive/reports/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/archive/legacy/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
 
@@ -134,15 +134,35 @@ M3 的边界为[单格主动侧面附着](docs/archive/reports/flex-coat.md)和�
 
 ## 环流视觉 v3（M6.3 方块环美学与真实互动闭环）
 
-本节跟踪 `feat/ring-visual-v3` 分支对环绕凋零风暴躯干的实体方块环（Ring-Flow）所做的视觉重构、真实物理互动闭环与云端自动化验收。不可变美术标杆以[环流视觉 v3 基线](docs/rendering/ring-visual-baseline-v3.md)、[决策 010（原版光影与雾效）](docs/decisions/0010-pack-lighting.md)与[决策 012（敲落取代抓取）](docs/decisions/0012-ring-knockdown-replaces-grab.md)为准，完整开发计划与验收数据见[开发计划](docs/rendering/ring-visual-v3-plan.md)和[Phase D 验收报告](docs/archive/reports/ring-visual-v3-phase-d-report.md)。
+本节跟踪环绕凋零风暴躯干的实体方块环（Ring-Flow）视觉重构、守恒原语与实机玩法联调闭环。Phase A–D 已通过 PR #40（`e1e89f2`）合入 `main`，后续按 R0–R4 分阶段打通生产接线。不可变美术标杆以[环流视觉 v3 基线](docs/rendering/ring-visual-baseline-v3.md)、[决策 010（原版光影与雾效）](docs/decisions/0010-pack-lighting.md)与[决策 012（敲落取代抓取）](docs/decisions/0012-ring-knockdown-replaces-grab.md)为准，完整开发计划与验收数据见[开发计划](docs/rendering/ring-visual-v3-plan.md)和[Phase D 验收报告](docs/archive/reports/ring-visual-v3-phase-d-report.md)。
 
-- [x] **Phase A · 五层阶梯几何与开普勒轨道动力学**　在 `FlowPath` / `FlowRenderer` 实现 5 层错落阶梯环（3–5 组潮汐弧段、25°–40° 前视暗窗）、19.6° 对角倾角与 ±1.5° 进动、差速开普勒旋转与分层引力滞后，以及前 60% 拔地段严格零翻滚的入环轨迹；在 1∶1 全身原格尺幅（`-Dwitherstorm.detail=EXACT`）收紧环径至 `radius=1820` 贴合上躯干，并按 `scaleBoost` 保持 1∶1 三维厚度与 1∶32 前视净空（`clearance=16.1915 >= 15.9`）。
+- [x] **Phase A · 五层阶梯几何与开普勒轨道动力学**　在 `FlowPath` / `FlowRenderer` 实现 5 层错落阶梯环（3–5 组潮汐弧段、25°–40° 前视暗窗）、19.6° 对角倾角与 ±1.5° 进动、差速开普勒旋转与分层引力滞后，以及前 60% 拔地段严格零翻滚的入环轨迹；在 1∶1 全身原格尺幅（`-Dwitherstorm.detail=EXACT`）收紧环径至 `radius=1820` 贴合上躯干，并按 `scaleBoost` 保持 1∶1 三维厚度与 1∶32 前视净空（`clearance=16.3993 >= 15.9`（[Run #52961861466](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52961861466)））。
 - [x] **Phase B · 三段式同化色阶、战局专属品红与 8192 守恒上限**　维持 `FlowPacket.LIMIT == 8192`（冷包 `219,620 B`，稳态增量 `60 B`）与 2 字节视觉元数据开销；外环 L4–L5 保留 `47.65%` 原生地形色斑，内环 L1–L2 过渡至可辨识的深黑曜紫（`0x24163D` / `0x7050A4`）；严格遵守原版天光与距离雾效（零 `setupNoFog()`、零矢量辅助线），高饱和品红（`RGB(235, 58, 224)`）仅限 `DEBRIS_EJECT`、`REPAIR_DIRECT`、`REPAIR_RECALL` 战局状态。
 - [x] **Phase C · 实体敲落、玻璃衬里防抖与超限碎屑守恒原语**　按[决策 012](docs/decisions/0012-ring-knockdown-replaces-grab.md)在 `StageSupply` / `StormReserve` / `WoundFront` / `TissueRepair` 实现环中实块敲落（继承切向速度、冷区块与事件取消零丢块、`gameTime` 60–100 tick 防重吸、总量零差错）、喉口玻璃衬里 `0.5` 格悬停防抖与原生/碎屑双桶分流、以及超限碎屑 `0.3×` 哑光缩放与 `20 tick` 安全退场原语（游戏侧近战/弹射物/TNT 命中事件接管、`CarryNet` 徒手抓取退役与全身修复调度留待下方 M6.3 联调）。
 - [x] **Phase D · 活体风暴实拍、同机位对照与云端自动化门禁**　将 1∶1 `EXACT` 与 1∶32 实拍脚本全部切换为活体 `/flex storm idle` + `/flex storm pull`（三头独立转动、13 条触手穿环摆动、三道斜向牵引光束表演、无底部龙卷风；`/ringv3 seed` 验收四光影与 1∶1 环流视觉，真实 `TendrilCut -> StageSupply` 授信入账由 Dedicated GameTest 验收）；归档 1∶1 `EXACT` / 1∶32 四光影实拍、轨道视频与 `main @ 6094089` 同机位 Before/After 对照，协议升至 `flow3`。
-- [ ] **后续联动（合入 `main` 后接续 M6.3）**
-  - 在 RTX 4070 本地客户端补录 Iris + Sodium + MakeUp 9.6b 黄昏 `StormShadow` 实机光影终审（云端 Runner 为 Mesa 软件光栅）。
-  - 接入玩家近战/弹射物/TNT 命中路由至 `StageSupply.knockdown` / `knockdownExplosion`、退役 `CarryNet` 徒手抓取，并与 M6.3 全身真实爆坑/局部战损自愈（调用 `TissueRepair.routeThroat` / `verifyRepairArrival`）、授权拆格实流实拍、外臂穿环局部扰流及多人专用服同步压测贯通。
+### 环流完全体收口路线图（R0–R4）
+
+截至 `main`（`e1e89f2`），环流渲染管线与服务端守恒原语均已通过 Dedicated GameTests（Base `12/12` + Flex `379/379`，[Run #52961861466](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52961861466) / [Run #52963044830](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52963044830)）及 1∶1 `EXACT` 云端实拍验收（[Run #52961853149](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52961853149)），但以下 6 处生产调用链尚未接通（零外部调用或受前置里程碑约束）：`StageSupply.knockdown` / `knockdownExplosion`（玩家命中路由）、`StageSupply.isEntityProtectedFromSuction`（牵引防复吸钩子）、`CarryNet` 旧徒手抓取退役、`StageSupply.setRingCapacity` 与真实地形持续喂料、`TissueRepair.routeThroat` / `verifyRepairArrival` 全身自愈派单，以及触手穿环扰流与真机光影终审。后续严格按“单 PR 单议题、依赖自底向上”的顺序推进：
+
+- [ ] **R0 · RTX 4070 真机光影终审**（前置：无，可随时执行）
+  - **范围**：在本地 RTX 4070 补录原生、Sodium、Iris 关包及 Iris + MakeUp 9.6b 开包下的 1∶1 `EXACT` 环体与 `StormShadow` 黄昏阴影实机对照（补齐云端 Mesa `llvmpipe` 软件光栅盲区）。
+  - **验收门禁**：开包/关包无阴影断层、近雾融合（`fogEnd < 96.0f`）无穿帮、帧率相对 M6.5a 基线无回退；归档报告与同机位截图。
+- [ ] **R1 · 玩家敲落闭环与防复吸接线**（前置：无，原语已在 `main`，**下一项优先启动**）
+  - **范围**：接入玩家近战、弹射物与 TNT 爆炸命中事件至 `StageSupply.knockdown` / `knockdownExplosion`（经 `FlowReplica.hit` 与服务端复算校验）；在 `StormBeam` / 牵引吸附入口接入 `StageSupply.isEntityProtectedFromSuction`（校验 `witherstorm_knockdown_protect_until` NBT）；按[决策 012](docs/decisions/0012-ring-knockdown-replaces-grab.md)退役 `CarryNet` / `CarryOverlay` 旧徒手抓取通道（[决策 006](docs/decisions/0006-interception.md)保留为不可变历史记录，不修改原文件）。
+  - **涉及模块**：`FlexEvents`、`FlexInput`、`StormWork`、`StormBeam`、`StageHand`、`CarryNet`、`CarryOverlay`、`CarryRack`、`StageSupply`。
+  - **验收门禁**：1∶1 实机射箭/近战/TNT 击落环块，掉落物继承切向速度、60–100 刻内不被复吸、冷区块与事件拦截均保持总量 `delta=0`。
+- [ ] **R2 · 真实地形供料与环容动态驱动**（前置：**M6.2 眼部牵引光束整片拆取**）
+  - **范围**：打通 `StormLift` 整片掀地与 `TendrilCut` 持续向 `StormWork` 持有的 `StageSupply`（经 `StageSupply.receive` / `recover`）供料；按风暴阶段与体量动态调用 `StageSupply.setRingCapacity`；实流触发满载 `PHASE_OVERCAP_SHRED` 退场与 `StormReserve` 原生/碎屑双桶入仓。
+  - **涉及模块**：`StormLift`、`TendrilCut`、`StormWork`、`StageSupply`、`StormReserve`。
+  - **验收门禁**：脱离 `/ringv3 seed`，纯靠授权牵引拆取自然形成 1∶1 环流并归档实流实拍；拆取 → 入环 → 超限入仓全链路对账零差错。
+- [ ] **R3 · 全身伤口队列与环体自愈派单**（前置：**M6.2a 全身局部战损账本** + **M6.3a 同化落格与玻璃衬里**）
+  - **范围**：将 `GrowthLedger` / `WoundFront` 缺口队列推广至全身原稿；环内单位自动由 `PHASE_ORBIT` 切入 `PHASE_REPAIR_DIRECT` / `PHASE_REPAIR_RECALL`（自然点亮战局专属品红）；接入 `TissueRepair.routeThroat` 与 `verifyRepairArrival` 完成原稿维度真实落格同化（[决策 004](docs/decisions/0004-assimilation.md)）与普通玻璃 `0.5` 格防抖退避（[决策 003](docs/decisions/0003-wound-lining.md)）。
+  - **涉及模块**：`GrowthLedger`、`WoundFront`、`TissueRepair`、`StageSupply`、`StormWork`。
+  - **验收门禁**：1∶1 本体炸出真实爆坑 → 环块自动泛品红飞赴修补 → 贴玻璃停于 `0.5` 格并转入退避 → 拆玻璃后继续补齐 → 精准采集取回原方块及 NBT。
+- [ ] **R4 · 触手穿环扰流与多人专用服压测**（前置：**M6.4 多部位联动** + **M6.5b 多人远隔窗口**）
+  - **范围**：在 `FlowPath` 接入 13 条活动触手穿环时的局部斥力/扰流偏移；在独立专用服 + 双客户端环境下完成 `flow3` 同步带宽、远近切换、高延迟击落防重放及 8,192 满载压测。
+  - **涉及模块**：`FlowPath`、`FlowBroadcast`、`StormWork`、专用服压测脚本。
+  - **验收门禁**：触手穿环无硬穿模；双客户端与专用服长时运行零丢块、零错包，服务端/客户端 P95 满足 M5.2 预算。
 
 ## 交接规则
 
