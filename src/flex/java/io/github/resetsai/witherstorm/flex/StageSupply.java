@@ -323,6 +323,40 @@ final class StageSupply {
         return true;
     }
 
+    /** Shorten remaining Peel hold on aborted lifts so already-debited blocks detach smoothly without hanging. */
+    boolean releasePeel(List<UUID> abortedIds) {
+        if (failed || busy || abortedIds.isEmpty() || (world!=null && world.noSave)) return false;
+        busy=true;
+        try {
+            var prior=new java.util.HashMap<UUID,Flight>();
+            for (var id : abortedIds) {
+                var f=flights.get(id);
+                if (f==null || f.unit.peel()==null) continue;
+                int oldDelay=f.unit.peel().delay();
+                int nextDelay=(int)Math.clamp(clock-f.unit.born(),0,oldDelay);
+                if (nextDelay==oldDelay) continue;
+                prior.putIfAbsent(id,f);
+                var peel=new FlowPath.Peel(f.unit.peel().face(),nextDelay);
+                var unit=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),peel,f.unit.visual());
+                flights.put(id,new Flight(unit,f.source,f.cargo,f.shredStart,f.debris));
+            }
+            if (!prior.isEmpty()) {
+                motion=null;
+                if (world!=null) {
+                    try {
+                        persist();
+                    } catch (StageSupplyFile.PreCommitException ex) {
+                        flights.putAll(prior);
+                        motion=null;
+                        clearFailedAfterRollback();
+                        throw ex;
+                    }
+                }
+            }
+            return true;
+        } finally { busy=false; }
+    }
+
     private static boolean isDebrisBucket(Flight f) {
         return f.debris || f.cargo.state().is(ShellBlocks.STORM.get())
                 || FlowPath.visualPhase(f.unit.visual())==FlowPath.PHASE_DEBRIS_EJECT;

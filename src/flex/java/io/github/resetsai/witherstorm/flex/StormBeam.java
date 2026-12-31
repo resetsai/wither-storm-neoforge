@@ -6,6 +6,7 @@ import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormAim;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -24,13 +25,33 @@ final class StormBeam {
     StormBeam(BiFunction<ServerLevel,UUID,ServerPlayer> session) { this.session=session; }
 
     private record Order(ServerPlayer owner,BlockPos block,BlockState expected,StormScore.Cue cue,StormLift lift) {}
+    private final ArrayList<UUID> abortedPeels=new ArrayList<>();
     private Order order;
     private StormPacket.Light light;
 
     StormPacket.Light light() { return light; }
     BlockPos target() { return order==null?null:order.block; }
     boolean armed() { return order!=null; }
-    void reset() { order=null; light=null; }
+    void reset() {
+        recordAbortedPeel(order);
+        order=null;
+        light=null;
+    }
+
+    List<UUID> pendingAbortedPeels() {
+        return abortedPeels.isEmpty()?List.of():List.copyOf(abortedPeels);
+    }
+
+    void clearAbortedPeels() {
+        abortedPeels.clear();
+    }
+
+    private void recordAbortedPeel(Order shot) {
+        if (shot!=null && shot.lift!=null && shot.lift.paid()>0 && !shot.lift.done()) {
+            abortedPeels.addAll(shot.lift.debitedIds());
+            if (abortedPeels.size()>256) abortedPeels.subList(0,abortedPeels.size()-256).clear();
+        }
+    }
 
     void arm(ServerPlayer owner,BlockPos target,StormScore.Cue cue) {
         arm(owner,target,cue,null);
@@ -86,6 +107,7 @@ final class StormBeam {
         light=null;
         if (order!=null && (!valid(world,order) || !order.cue.equals(state.cue())
                 || !order.block.equals(state.focus()))) {
+            recordAbortedPeel(order);
             report(order,"已取消，目标、授权或原方块变化");
             order=null;
         }
@@ -112,6 +134,11 @@ final class StormBeam {
         // paid for. Never replace a concealed target with the new obstacle.
         order=null;
         if (ray.stopped() || !shot.block.equals(ray.block())) {
+            if (shot.lift!=null && shot.lift.absorbStall()) {
+                order=shot;
+                return List.of();
+            }
+            recordAbortedPeel(shot);
             report(shot,"光束被拦截，未取走材料");
             return List.of();
         }
@@ -125,6 +152,7 @@ final class StormBeam {
         double range=length;
         double reach=central?range:aim.length()+.01;
         if (axis.dot(direction)<.9988 || reach>StormRay.MAX) {
+            recordAbortedPeel(shot);
             report(shot,"牵引面离开光轴，结束拆取");
             return List.of();
         }
@@ -133,6 +161,11 @@ final class StormBeam {
         var touch=shot.lift==null?null:TendrilTrace.first(world,sweep);
         if (edge.stopped() || !cell.equals(edge.block()) || shot.lift!=null
                 && (touch==null || touch.face()!=shot.lift.nextFace())) {
+            if (shot.lift!=null && shot.lift.absorbStall()) {
+                order=shot;
+                return List.of();
+            }
+            recordAbortedPeel(shot);
             report(shot,"牵引面受遮挡或朝向改变，结束拆取");
             return List.of();
         }
@@ -144,12 +177,14 @@ final class StormBeam {
             if (!receipt.isEmpty()) {
                 light=new StormPacket.Light(head,ray.length(),true);
                 if (shot.lift!=null) {
-                    shot.lift.acknowledge(receipt.getFirst().source(),world.getGameTime());
+                    shot.lift.acknowledge(receipt.getFirst(),world.getGameTime());
                     if (!shot.lift.done()) {
                         order=shot;
                         return receipt;
                     }
                 }
+            } else {
+                recordAbortedPeel(shot);
             }
             report(shot,receipt.isEmpty()?"已瞄准，方块保护或地形条件不允许拆取":"命中授权格，材料进入交付记录");
             return receipt;

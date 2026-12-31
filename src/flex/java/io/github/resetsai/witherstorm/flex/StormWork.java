@@ -14,6 +14,9 @@ import java.util.function.BiFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
@@ -113,12 +116,29 @@ final class StormWork {
 
     private boolean clearCell(ServerLevel world,BlockPos pos,int arm) {
         if (StormStage.nearBond(world,id,pos)
+                || nearBondedPet(world,id,pos)
                 || supply.isProtectedFromSuction(pos)
-                || StormSupport.attachmentsIn(world,new net.minecraft.world.phys.AABB(pos))) return false;
+                || StormSupport.attachmentsIn(world,new AABB(pos))) return false;
         Vec3 at=Vec3.atLowerCornerOf(pos);
         var a=model(at);
         var b=model(at.add(1,1,1));
         return (arm<0?window.box(accepted,a,b):window.contact(accepted,a,b,arm)).clear();
+    }
+
+    /** Fail-closed support guard for bonded-player pets and any vehicle carrying them (owner may be offline). */
+    static boolean nearBondedPet(ServerLevel world,UUID id,BlockPos block) {
+        if (!TendrilTrace.loaded(world,block)) return true;
+        UUID owner=StormStage.bondId(world,id);
+        if (owner==null) return false;
+        var zone=new AABB(block).inflate(1.e-4);
+        var search=zone.expandTowards(0,.0625,0);
+        return !world.getEntitiesOfClass(Entity.class,search,e->
+                e.level()==world && !e.isRemoved()
+                && zone.intersects(e.getBoundingBox().expandTowards(0,-.0625,0))
+                && e.getRootVehicle().getSelfAndPassengers().anyMatch(p->
+                        p.level()==world && !p.isRemoved()
+                        && p instanceof OwnableEntity pet
+                        && owner.equals(pet.getOwnerUUID()))).isEmpty();
     }
 
     /** The source must have been real overworld material outside the body.
@@ -205,6 +225,16 @@ final class StormWork {
             }
             supply.tick(world,anchor,radius());
             receive(world,beam.update(world,accepted,state,cut,window));
+            var abortedPeels=beam.pendingAbortedPeels();
+            if (!abortedPeels.isEmpty()) {
+                try {
+                    if (supply.releasePeel(abortedPeels)) beam.clearAbortedPeels();
+                } catch (StageSupplyFile.PreCommitException ex) {
+                    LogUtils.getLogger().warn("Aborted peel release rolled back before commit: {}",ex.getMessage());
+                } catch (IllegalStateException ex) {
+                    LogUtils.getLogger().error("Aborted peel release post-commit verification failed; supply paused",ex);
+                }
+            }
             for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
                 var contact=contacts[g];
                 if (before==null) cut.stop(g);
@@ -249,7 +279,7 @@ final class StormWork {
         if (StormSupport.attachmentsIn(world,region)) return false;
         for (int i=0;i<height;i++) {
             var cell=base.above(i);
-            if (StormStage.nearBond(world,id,cell) || supply.isProtectedFromSuction(cell)) return false;
+            if (StormStage.nearBond(world,id,cell) || nearBondedPet(world,id,cell) || supply.isProtectedFromSuction(cell)) return false;
         }
         var at=Vec3.atLowerCornerOf(base);
         double e=1.e-6;
