@@ -527,13 +527,14 @@ public final class PerfM65b1Walkthrough {
                                 fallbackAny = pos;
                                 fallbackAnyFacing = d;
                             }
-                            if (!body.getBlockState(pos.below()).isAir() && body.getBlockState(pos.above()).isAir()) {
+                            if (body.getBlockState(pos.above()).isAir()) {
                                 if (fallback == null) {
                                     fallback = pos;
                                     fallbackFacing = d;
                                 }
                                 BlockPos front = pos.relative(d);
-                                if (body.getBlockState(pos.above(2)).isAir()
+                                if (body.getBlockState(pos.below()).isAir()
+                                        && body.getBlockState(pos.above(2)).isAir()
                                         && body.getBlockState(front).isAir()
                                         && body.getBlockState(front.above()).isAir()
                                         && body.getBlockState(front.above(2)).isAir()) {
@@ -574,20 +575,13 @@ public final class PerfM65b1Walkthrough {
         BlockPos origin = stageOrigin(src);
         hoverOrigin = origin;
         StormSupport active = refreshed != null ? refreshed : s;
-        var frame = active.frame();
-        var rig = frame.rig();
-        int g = ladderWallGroup >= 0 ? ladderWallGroup : 4;
-        double lx = found.getX() + 0.5 + facing.getStepX() * 0.22;
-        double ly = found.getY() + 0.25;
-        double lz = found.getZ() + 0.5 + facing.getStepZ() * 0.22;
-        var lv = frame.project(rig.bind(g, lx, ly, lz), new Vector3d(lx, ly, lz));
-        Vec3 center = new Vec3(lv.x + origin.getX(), lv.y + origin.getY(), lv.z + origin.getZ());
+        Vec3 center = projectCellPoint(active, origin, ladderWallGroup, found, 0.50);
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
         p.setDeltaMovement(Vec3.ZERO);
         p.connection.teleport(center.x, center.y, center.z, 180f, 0f);
         preClimbY = center.y;
-        preClimbRelY = -0.25;
+        preClimbRelY = 0.0;
         maxClimbY = 0.0;
         sawLadder = false;
         sawClimbable = false;
