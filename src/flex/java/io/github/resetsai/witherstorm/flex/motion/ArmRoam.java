@@ -190,7 +190,7 @@ final class ArmRoam {
             double gather=(folded?.57:.46)*seek*seek;
             open+=gather*((seek>0?.91:.17)-open);
             double arc=wave(t,period*.85,g*1.6);
-            double contact=ArmPath.smooth((s-p.s(p.root())-.045)/.32);
+            double contact=ArmPath.smooth((s-p.s(p.root())-.015)/.18);
             double fan=wave(t,period*.92,g*.8);
             double flick=wave(t,162,g*1.49)*(1-gather);
             var step=points[i].sub(points[i-1]);
@@ -201,13 +201,13 @@ final class ArmRoam {
                 boolean west=g==6;
                 double sign=west ? -1:1;
                 double turn=ArmPath.smooth((s-(west?.365:.29))/(west?.56:.66));
-                double neutral=.67*open*contact;
+                double neutral=.46*open*contact;
                 step.mul(1-neutral).fma(neutral,p.point(i)).fma(-neutral,p.point(i-1)).normalize(length);
                 double curl=turn*open*((west?150:192)+13*arc+8*flick);
                 double back=contact*open*((west?12:37)+11*fan+5*lead*flick);
                 step.rotateZ(Math.toRadians(-sign*curl)).rotateY(Math.toRadians(sign*back));
             } else {
-                double w=.83*open*contact;
+                double w=.54*open*contact;
                 double down=g==7 ? 27:50+19*lead;
                 double pitch=Math.toRadians(-down+17*arc-8*wave(t,154,g*1.29));
                 double angle=Math.toRadians(bearing+21*fan+11*lead*flick);
@@ -221,10 +221,10 @@ final class ArmRoam {
             // A travelling elevation wave begins on the first free segment. The six
             // socket planes radiate away from the head and the central path.
             double start=ArmPath.smooth((free+.041)/.117);
-            double root=start*(1-ArmPath.smooth((free-.22)/.43));
+            double root=start*(1-ArmPath.smooth((free-.34)/.48));
             double sway=Math.cos(phase+.09);
-            double angle=15*(sway*(1-gather)+gather*seek)+3*fan;
-            double drift=6*Math.sin(phase)+2*flick;
+            double angle=20*(sway*(1-gather)+gather*seek)+4.5*fan;
+            double drift=9*Math.sin(phase)+3*flick;
             double side=switch (g) {
                 case 4 -> angle;
                 case 5 -> drift;

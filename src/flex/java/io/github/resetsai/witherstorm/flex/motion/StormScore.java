@@ -255,7 +255,7 @@ public final class StormScore {
             if (group==2 || group==3) return ArmChoreography.bend(group,s,clock,age,cue,hand,accent);
             int side=side(group);
             double distal=ease((s-.46)/.54);
-            double root=ease((s-.07)/(inner?.61:.56))*(.77+.23*distal);
+            double root=ease((s-(inner?.07:.04))/(inner?.61:.28))*((inner?.77:.82)+(inner?.23:.18)*distal);
             double lag=s*s*(2-s);
             double period=switch (group) {
                 case 4 -> 167;
@@ -278,9 +278,9 @@ public final class StormScore {
             // Give the six belly arms different jobs even during idle. The pair behind the
             // massive roots mostly fans out sideways. The three front tips reach farther.
             double gain=switch (group) {
-                case 4,7,9 -> 2.45;
-                case 5 -> 2.25;
-                case 6,8 -> 1.94;
+                case 4,7,9 -> 2.75;
+                case 5 -> 2.60;
+                case 6,8 -> 2.35;
                 case 16,20 -> 1.51;
                 default -> 1.29;
             };

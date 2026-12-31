@@ -65,7 +65,7 @@ public final class StormFrame {
         for (int i=a.root()+1;i<a.size() && action!=null && !action.fixedArms();i++) {
             double mid=(a.s(i-1)+a.s(i))*.5;
             var bend=action.bend(a.group(),mid);
-            double onset=ArmPath.smooth((mid-a.s(a.root()))/.15);
+            double onset=ArmPath.smooth((mid-a.s(a.root()))/(a.group()>=4 && a.group()<=9 ? .07 : .15));
             var q=StormRig.rotate(bend.yaw()*onset,bend.pitch()*onset,bend.roll()*onset);
             var step=new Vector3d(a.point(i)).sub(a.point(i-1));
             q.transform(step).mul(1+(bend.stretch()-1)*onset);
@@ -116,6 +116,7 @@ public final class StormFrame {
                 } else if (rate>.20) {
                     double t=(.20+.075*Math.tanh((rate-.20)/.075))/rate;
                     prev.slerp(rotation,t,rotation);
+                    previous.slerp(rotation,.50);
                 }
             }
             table[i]=new Knot(a.point(i),next[i],rotation);
