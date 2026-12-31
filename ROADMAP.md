@@ -2,31 +2,31 @@
 
 **目标**　在创造模式唤起一座高 3,000 格的完全体。三颗头与十三条触手协调巡视、追踪和攻击。风暴能掀起真实地形，吸引材料修补伤口。玩家可以在主世界沿弯曲的触手走进躯干，搭梯、挖隧道、装机器。表面、内部、建筑与空气一同变形。停下或读档后，玩家仍能打开原来的箱子。
 
-[当前架构](docs/architecture.md) · [决策 002](docs/decisions/0002-unified-volume.md) · [实验边界](docs/architecture-probes.md) · [贡献方法](CONTRIBUTING.md) · [Agent 交接](AGENTS.md)
+[当前架构](docs/architecture.md) · [决策 002](docs/decisions/0002-unified-volume.md) · [实验边界](docs/archive/legacy/architecture-probes.md) · [贡献方法](CONTRIBUTING.md) · [Agent 交接](AGENTS.md)
 
 ## 现在从哪里开始
 
 | 轨道 | 当前状态 | 已知限制 |
 | --- | --- | --- |
-| M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/storm-abilities.md)、[名单与委托](docs/storm-management.md)、[持续巡视](docs/flex-patrol.md)、[中头出膛与取消](docs/flex-discharge.md)、[原格夹咬](docs/flex-bite.md)、[三眼受损与复明](docs/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
-| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/flex-storm-scars.md)、[环流与仓储](docs/flex-stage-supply.md)、[创造模式拦截](docs/flex-stage-hand.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集 |
-| M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/flex-exact-renderer.md)（M6.5a RTX 4070 已闭合）、[运动牙面](docs/flex-storm-ride.md)、[第 2 臂](docs/flex-storm-nearby.md) | [主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行（M6.5a `#4` 默认画质保持 `STANDARD`，不对第三方光影包做专属适配） |
-| M5 兼容与发布 | [工程臂综合验收](docs/flex.md#m2-综合验收)、[双客户端开箱](docs/flex-pair-results.txt)、[独立服重开](docs/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
+| M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/guides/storm-abilities.md)、[名单与委托](docs/guides/storm-management.md)、[持续巡视](docs/archive/reports/flex-patrol.md)、[中头出膛与取消](docs/archive/reports/flex-discharge.md)、[原格夹咬](docs/archive/reports/flex-bite.md)、[三眼受损与复明](docs/archive/reports/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
+| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/archive/reports/flex-storm-scars.md)、[环流与仓储](docs/archive/reports/flex-stage-supply.md)、[创造模式拦截](docs/archive/reports/flex-stage-hand.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集 |
+| M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/rendering/flex-exact-renderer.md)（M6.5a RTX 4070 已闭合）、[运动牙面](docs/archive/reports/flex-storm-ride.md)、[第 2 臂](docs/archive/reports/flex-storm-nearby.md) | [主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行（M6.5a `#4` 默认画质保持 `STANDARD`，不对第三方光影包做专属适配） |
+| M5 兼容与发布 | [工程臂综合验收](docs/guides/flex.md#m2-综合验收)、[双客户端开箱](docs/archive/logs/flex-pair-results.txt)、[独立服重开](docs/archive/reports/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/archive/legacy/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
 
 里程碑表达依赖和验收顺序，不预设发布日期。勾选代表该条注明范围内的证据已入库。部分完成的条目保留空框，并在条目下记录已做和未做的部分。每次接手先核对所在分支和实际代码。选择第一个依赖已满足、未被其他人认领的条目。若任务来自更具体的 Issue，优先按其范围工作。
 
 ## M0 · 保留可复现的对照
 
-- [x] **M0.1**　双段试验台能移动、转向、操作箱子和红石。[行走与梯道](docs/block-rig.md)和[掏空机舱](docs/hollow-machine.md)分别记录真实客户端和专用服证据。
-- [x] **M0.2**　锁直两个 Plot 后验证原版邻接仍断开，记录[专用端口与造型匹配实验](docs/joint-pattern.md)。这是架构对照，不能作为任意机器兼容的证据。
-- [x] **M0.3**　[三个无方块物理代理与连续格网](docs/architecture-probes.md)能分别运动和运行机器。另一次集成服务器试验确认空白维度中红石与漏斗可更新。
-- [x] **M0.4**　[全体积房间静态实验](docs/architecture-probes.md#room)检查内外壁、楼板、空气与六格示意机器共享映射，覆盖开孔、补墙及超限拒绝。
+- [x] **M0.1**　双段试验台能移动、转向、操作箱子和红石。[行走与梯道](docs/archive/legacy/block-rig.md)和[掏空机舱](docs/archive/legacy/hollow-machine.md)分别记录真实客户端和专用服证据。
+- [x] **M0.2**　锁直两个 Plot 后验证原版邻接仍断开，记录[专用端口与造型匹配实验](docs/archive/legacy/joint-pattern.md)。这是架构对照，不能作为任意机器兼容的证据。
+- [x] **M0.3**　[三个无方块物理代理与连续格网](docs/archive/legacy/architecture-probes.md)能分别运动和运行机器。另一次集成服务器试验确认空白维度中红石与漏斗可更新。
+- [x] **M0.4**　[全体积房间静态实验](docs/archive/legacy/architecture-probes.md#room)检查内外壁、楼板、空气与六格示意机器共享映射，覆盖开孔、补墙及超限拒绝。
 
 ## M1 · 把真实机器和弯曲投影接起来
 
 ### M1.1 · 同一运行中的机器与控制器
 
-从 [GridProbeTests](src/blockTests/java/io/github/resetsai/witherstorm/lab/GridProbeTests.java) 的三段夹具与[单人空白维度脚本](docs/grid-probe-director.txt)出发。在同一次开发运行里，建立一个结构、一套真实机器、三段运动控制。优先让服务端运行和恢复可重复，再接客户端绘制。试验场与普通存档隔离。
+从 [GridProbeTests](src/blockTests/java/io/github/resetsai/witherstorm/lab/GridProbeTests.java) 的三段夹具与[单人空白维度脚本](docs/archive/logs/grid-probe-director.txt)出发。在同一次开发运行里，建立一个结构、一套真实机器、三段运动控制。优先让服务端运行和恢复可重复，再接客户端绘制。试验场与普通存档隔离。
 
 复用脚本中的 12 列，测试原点取专用维度的 `(12,110,0)`，下表坐标均为相对值。第一处分界同时跨过维度区块边缘。可复用现有脚本的布局，加载与恢复改用结构自己的区块票。
 
@@ -37,99 +37,99 @@
 | 输送 | Y=1、Z=4。X=3–7 的五个漏斗向东，8 为箱子。首个漏斗投入三件物品，每次检查所有漏斗和箱子的总量。中途重载不重新投料 |
 | 异常 | 启动时目标区块未进入更新状态，应等待。释放后不得再投递操作。重开世界只恢复原物品，不从夹具重建机器 |
 
-- [x] **M1.1** [复现](docs/flex.md) · [实测日志](docs/flex-lifecycle-results.txt)　服务端建立结构 UUID、逻辑区原点、活动区块票和姿态版本。把一条跨两处分界和区块边缘的四中继器电路、五漏斗输送线放在同一专用维度区域。主世界不复制库存。依次测试静止、双向弯曲、停启、释放及恢复。灯按时序通断，三件物品只到达一次，既有格地址稳定。卸载后不残留票据或物理句柄。附一份同时含结构 ID、逻辑地址、姿态和物品计数的日志。
-- [x] **M1.2** [Java 实测](docs/flex-lattice-results.txt)　实现可独立测试的 Java 全体积映射，接入 M1.1 的姿态。按[静态房间](tools/check_flexible_room.py)做直线、双向弯曲和超限回退对照。固定控制点输入，依次测试空房、装机器、挖孔和补墙。玩家建造不得引入刚性岛或把弯点挪到门外。投影与反解误差、共享面一致性及旧位置命中均须记录。
-- [x] **M1.3** [实机截图](docs/flex.md#实机截图) · [客户端记录](docs/flex-view-results.txt)　客户端实际绘制外壁、内壁、设备与开孔。用相同来源格、局部面和姿态版本生成可见几何及选取面。跨区块无假面，开洞可看到内部。关闭装饰后重复测量。给出内外视角和同一格随动的记录。
+- [x] **M1.1** [复现](docs/guides/flex.md) · [实测日志](docs/archive/logs/flex-lifecycle-results.txt)　服务端建立结构 UUID、逻辑区原点、活动区块票和姿态版本。把一条跨两处分界和区块边缘的四中继器电路、五漏斗输送线放在同一专用维度区域。主世界不复制库存。依次测试静止、双向弯曲、停启、释放及恢复。灯按时序通断，三件物品只到达一次，既有格地址稳定。卸载后不残留票据或物理句柄。附一份同时含结构 ID、逻辑地址、姿态和物品计数的日志。
+- [x] **M1.2** [Java 实测](docs/archive/logs/flex-lattice-results.txt)　实现可独立测试的 Java 全体积映射，接入 M1.1 的姿态。按[静态房间](tools/check_flexible_room.py)做直线、双向弯曲和超限回退对照。固定控制点输入，依次测试空房、装机器、挖孔和补墙。玩家建造不得引入刚性岛或把弯点挪到门外。投影与反解误差、共享面一致性及旧位置命中均须记录。
+- [x] **M1.3** [实机截图](docs/guides/flex.md#实机截图) · [客户端记录](docs/archive/logs/flex-view-results.txt)　客户端实际绘制外壁、内壁、设备与开孔。用相同来源格、局部面和姿态版本生成可见几何及选取面。跨区块无假面，开洞可看到内部。关闭装饰后重复测量。给出内外视角和同一格随动的记录。
 
 ## M2 · 玩家真实交互与动态支撑
 
 依赖 M1。允许命中和碰撞并行开发，合并验收用同一场景。
 
-- [x] **M2.1** [生存操作](docs/flex-interact-results.txt) · [反例](docs/flex-access-results.txt)　生存客户端在活动投影上放拉杆、挖墙、补回一格。服务端从眼位复算最近命中。遮挡、超距、旧位置、空洞、过期版本均不能误点。每次只扣一份材料或产生一次掉落，背景地形保持原样。
-- [x] **M2.2** [单机](docs/flex-menu-results.txt) · [双玩家服务端测试](docs/flex-access-results.txt) · [双客户端实测](docs/flex-pair-results.txt)。　两位玩家打开同一个真实箱子并转移物品。测试远离、离开观察维度、断线、替换同格箱子、区块休眠与重连。旧菜单失效，物品总量守恒。不得全局跳过距离和权限检查。
-- [x] **M2.3** [搭梯](docs/flex-ladder-results.txt) · [随动与开洞](docs/flex-ride-results.txt) · [碰撞测试](docs/flex-support-results.txt)　实现移动表面支撑、侧壁和天花板碰撞。真实玩家从水平段走到竖墙，亲自搭梯上爬，进入弯曲机房。覆盖中线、边缘、启停、俯仰、跳起与挖掉脚下。脚底无双重位移，洞口没有隐形阻挡。
-- [x] **M2.4** [路径中点反例](docs/flex-support-results.txt) · [实机避障](docs/flex-guard-results.txt)　连续运动中验证表面无裂口、体积无翻转、不同部位不互穿、无人被夹进墙。两个端点都安全而中途碰撞的动作也要拒绝或缩短。记录客户端与服务端不一致的处理。
+- [x] **M2.1** [生存操作](docs/archive/logs/flex-interact-results.txt) · [反例](docs/archive/logs/flex-access-results.txt)　生存客户端在活动投影上放拉杆、挖墙、补回一格。服务端从眼位复算最近命中。遮挡、超距、旧位置、空洞、过期版本均不能误点。每次只扣一份材料或产生一次掉落，背景地形保持原样。
+- [x] **M2.2** [单机](docs/archive/logs/flex-menu-results.txt) · [双玩家服务端测试](docs/archive/logs/flex-access-results.txt) · [双客户端实测](docs/archive/logs/flex-pair-results.txt)。　两位玩家打开同一个真实箱子并转移物品。测试远离、离开观察维度、断线、替换同格箱子、区块休眠与重连。旧菜单失效，物品总量守恒。不得全局跳过距离和权限检查。
+- [x] **M2.3** [搭梯](docs/archive/logs/flex-ladder-results.txt) · [随动与开洞](docs/archive/logs/flex-ride-results.txt) · [碰撞测试](docs/archive/logs/flex-support-results.txt)　实现移动表面支撑、侧壁和天花板碰撞。真实玩家从水平段走到竖墙，亲自搭梯上爬，进入弯曲机房。覆盖中线、边缘、启停、俯仰、跳起与挖掉脚下。脚底无双重位移，洞口没有隐形阻挡。
+- [x] **M2.4** [路径中点反例](docs/archive/logs/flex-support-results.txt) · [实机避障](docs/archive/logs/flex-guard-results.txt)　连续运动中验证表面无裂口、体积无翻转、不同部位不互穿、无人被夹进墙。两个端点都安全而中途碰撞的动作也要拒绝或缩短。记录客户端与服务端不一致的处理。
 
-**首个综合验收已通过**　[路线与画面](docs/flex.md#m2-综合验收) · [关闭前](docs/flex-route-results.txt) · [新进程](docs/flex-route-reopen-results.txt)　同一台机器在持续弯曲时从外表面向内输送物品。玩家走到现场、挖开入口、进入房间、取出物品、补墙、返回并重开世界。提供同一次运行的画面与服务端记录。分开的测试不能替代这条路线。
+**首个综合验收已通过**　[路线与画面](docs/guides/flex.md#m2-综合验收) · [关闭前](docs/archive/logs/flex-route-results.txt) · [新进程](docs/archive/logs/flex-route-reopen-results.txt)　同一台机器在持续弯曲时从外表面向内输送物品。玩家走到现场、挖开入口、进入房间、取出物品、补墙、返回并重开世界。提供同一次运行的画面与服务端记录。分开的测试不能替代这条路线。
 
 ## M3 · 伸展、生长、局部破坏与恢复
 
 依赖 M2 的可交互投影和支撑。
 
-- [x] **M3.1** [伸缩记录](docs/flex-growth-results.txt) · [真实附着和重开](docs/flex-arm.md)　先展开卷曲的既有长度，再在形变预算内伸缩。末端或表面需要增材时消耗真实来源。严禁在机器内部插层、平移逻辑地址、自动填回玩家通道。箱盖、活塞行程与检修孔可禁生长且仍然弯曲。
-- [x] **M3.2** [权限和恢复策略](docs/flex-growth.md) · [分阶段模拟](docs/flex-growth-results.txt)　从白名单普通方块开始吸附。来源、暂存、目标和操作编号可追踪。模拟目标被占、权限变更、区块卸载和每个阶段异常退出。拒绝不吞料，恢复不复制。
-- [x] **M3.3** [断开策略](docs/flex-connectivity.md) · [失效、恢复和重接](docs/flex-connectivity-results.txt)　挖掉材料时同步删除占据、支撑与命中，更新质量和连通性。切断承重连接后停止失效关节及抓力。分离、重载后各部分库存只有一个归属。未验证的机器迁移应暂停并保留原状。
+- [x] **M3.1** [伸缩记录](docs/archive/logs/flex-growth-results.txt) · [真实附着和重开](docs/archive/reports/flex-arm.md)　先展开卷曲的既有长度，再在形变预算内伸缩。末端或表面需要增材时消耗真实来源。严禁在机器内部插层、平移逻辑地址、自动填回玩家通道。箱盖、活塞行程与检修孔可禁生长且仍然弯曲。
+- [x] **M3.2** [权限和恢复策略](docs/archive/reports/flex-growth.md) · [分阶段模拟](docs/archive/logs/flex-growth-results.txt)　从白名单普通方块开始吸附。来源、暂存、目标和操作编号可追踪。模拟目标被占、权限变更、区块卸载和每个阶段异常退出。拒绝不吞料，恢复不复制。
+- [x] **M3.3** [断开策略](docs/archive/reports/flex-connectivity.md) · [失效、恢复和重接](docs/archive/logs/flex-connectivity-results.txt)　挖掉材料时同步删除占据、支撑与命中，更新质量和连通性。切断承重连接后停止失效关节及抓力。分离、重载后各部分库存只有一个归属。未验证的机器迁移应暂停并保留原状。
 
-M3 的边界为[单格主动侧面附着](docs/flex-coat.md)和末端附着、阶段重读和原位保留。未模拟真实硬件断电。断开后保留分离部分的原始逻辑地址，暂停运动，不能把独立机器拆成新载具。
+M3 的边界为[单格主动侧面附着](docs/archive/reports/flex-coat.md)和末端附着、阶段重读和原位保留。未模拟真实硬件断电。断开后保留分离部分的原始逻辑地址，暂停运动，不能把独立机器拆成新载具。
 
 ## M4 · 灵活运动、抓取与表现
 
 - [x] **M4.1**　基于 M2 的碰撞和 M3 的连通性，按曲率与接触需要细分控制点。测试卷曲、抓住、抬起、受阻、释放和抓取部位被切断。无接触不能抓取，受力和释放速度可测量。
-  - [夹取约束](docs/flex-grip.md) · [故障测试](docs/flex-grip-results.txt) · [同一物品随动与行走实测](docs/flex-arm.md)。[按曲率与接触选取 3、5、9 个控制点](docs/flex-drive.md) · [绕臂轴正反扭转](docs/flex-twist.md) · [实测九点夹持](docs/flex-wave-results.txt)。夹持原版普通物品，每次一个实体，尚未覆盖生物、载具或复杂刚体。
+  - [夹取约束](docs/archive/reports/flex-grip.md) · [故障测试](docs/archive/logs/flex-grip-results.txt) · [同一物品随动与行走实测](docs/archive/reports/flex-arm.md)。[按曲率与接触选取 3、5、9 个控制点](docs/archive/reports/flex-drive.md) · [绕臂轴正反扭转](docs/archive/reports/flex-twist.md) · [实测九点夹持](docs/archive/logs/flex-wave-results.txt)。夹持原版普通物品，每次一个实体，尚未覆盖生物、载具或复杂刚体。
 - [x] **M4.2**　建立原创方块材质、表面细节、受损反馈和远近细节层级。近景、内腔与远景都能辨认可达面和真实破口。对照不同视距、光照与运动速度，任何视觉补片都不能制造假地面。
-  - [紫晶长臂](docs/flex-armature.md)保留步道、真实空洞和机房，已经加入[三种原创建材](docs/flex-materials.md)与[随动裂纹](docs/flex-mining.md)。[近景与远景实测](docs/flex-lod.md) · [天光与内腔](docs/flex-lighting.md) · [发光材料](docs/flex-glow.md) · [箱盖](docs/flex-lid.md) · [静止和行波](docs/flex-drive.md)。仅验收原生渲染路径下的示例结构。
-- [x] **M4.3**　结合[原作研究](docs/story-storm.md)和[玩法候选](docs/feature-plan.md)评审吸附、追踪、救援、核心失活等机制。按选定玩法单独立项，注明配置、地形破坏上限和禁用方式。研究项不自动成为发布承诺。
-  - [吸附、追踪、脱离与失活的选择和关闭方式](docs/feature-plan.md#m43-试玩范围) · [可转交的引导目标](docs/flex-follow.md) · [同层寻路](docs/flex-escape.md)。
-  - [可选动力核心](docs/flex-core.md)采用真实格，默认关闭。停机仍能继续用箱子和漏斗。[三轴平移和受阻退回](docs/flex-travel.md)包含途中存档重开，避障只限当前夹具的连续扫掠。
+  - [紫晶长臂](docs/archive/reports/flex-armature.md)保留步道、真实空洞和机房，已经加入[三种原创建材](docs/archive/reports/flex-materials.md)与[随动裂纹](docs/archive/reports/flex-mining.md)。[近景与远景实测](docs/archive/reports/flex-lod.md) · [天光与内腔](docs/archive/reports/flex-lighting.md) · [发光材料](docs/archive/reports/flex-glow.md) · [箱盖](docs/archive/reports/flex-lid.md) · [静止和行波](docs/archive/reports/flex-drive.md)。仅验收原生渲染路径下的示例结构。
+- [x] **M4.3**　结合[原作研究](docs/guides/story-storm.md)和[玩法候选](docs/guides/feature-plan.md)评审吸附、追踪、救援、核心失活等机制。按选定玩法单独立项，注明配置、地形破坏上限和禁用方式。研究项不自动成为发布承诺。
+  - [吸附、追踪、脱离与失活的选择和关闭方式](docs/guides/feature-plan.md#m43-试玩范围) · [可转交的引导目标](docs/archive/reports/flex-follow.md) · [同层寻路](docs/archive/reports/flex-escape.md)。
+  - [可选动力核心](docs/archive/reports/flex-core.md)采用真实格，默认关闭。停机仍能继续用箱子和漏斗。[三轴平移和受阻退回](docs/archive/reports/flex-travel.md)包含途中存档重开，避障只限当前夹具的连续扫掠。
 
 ## M5 · 兼容、规模与可发布性
 
 测量从 M1 开始，每次扩大规模前保留对照。M5 负责最终整合。
 
 - [ ] **M5.1**　按版本维护机器兼容矩阵。分开验收红石、箱子、活塞、组合方块、轨道与矿车，以及目标模组的主控、能力、界面和专用网络。每行写明测试场景、限制和证据。可选保形约束需要具体不兼容用例和可撤销的显式选择。
-  - [兼容矩阵](docs/flex-compatibility.md) · [双箱、门、轨道和活塞基线](docs/flex-mechanisms-results.txt) · [运输矿车](docs/flex-cart.md) · [普通熔炉](docs/flex-furnace.md)
+  - [兼容矩阵](docs/archive/reports/flex-compatibility.md) · [双箱、门、轨道和活塞基线](docs/archive/logs/flex-mechanisms-results.txt) · [运输矿车](docs/archive/reports/flex-cart.md) · [普通熔炉](docs/archive/reports/flex-furnace.md)
 - [x] **M5.2**　逐级增加材料格、活动区块、控制点和同时在线玩家数。公布硬件、视距、运行时间、服务端刻耗时 P50/P95/P99、客户端帧时间、峰值内存及每玩家流量。按测量结果确定预算、降级和停止扩张条件。
-  - [单人和双人测量](docs/flex-performance.md) · [复核字段](docs/flex-perf-fields.md)。已完成空场、234 格、989 格的预算和停止条件。报告中保留超标窗口，当前停止提升默认规模。
-- [x] **M5.2a**　隔离复测小机房和单人 70° 下的开销长尾。[独立 4064 格高的维度](docs/flex-height-probe.md)已通过两轮稀疏原版方块和机器测试。[三千格工程柱](docs/flex-column.md)验证真实材料、存档、按窗渲染、射线和扫掠。[材料分页](docs/flex-column-pages.md)已在封闭集成服接入。
-  - [九段复测](docs/flex-performance.md#同一机位复测)有一次房主帧 P95 超标，继续把 989 方块作为可玩长臂的默认预算。三千格工程柱不具备整柱玩家交互。
+  - [单人和双人测量](docs/archive/reports/flex-performance.md) · [复核字段](docs/archive/reports/flex-perf-fields.md)。已完成空场、234 格、989 格的预算和停止条件。报告中保留超标窗口，当前停止提升默认规模。
+- [x] **M5.2a**　隔离复测小机房和单人 70° 下的开销长尾。[独立 4064 格高的维度](docs/archive/reports/flex-height-probe.md)已通过两轮稀疏原版方块和机器测试。[三千格工程柱](docs/archive/reports/flex-column.md)验证真实材料、存档、按窗渲染、射线和扫掠。[材料分页](docs/archive/reports/flex-column-pages.md)已在封闭集成服接入。
+  - [九段复测](docs/archive/reports/flex-performance.md#同一机位复测)有一次房主帧 P95 超标，继续把 989 方块作为可玩长臂的默认预算。三千格工程柱不具备整柱玩家交互。
 - [ ] **M5.3**　验证专用服、双客户端、异常恢复、停用与迁移。保留旧存档备份和回退办法。发行包核对依赖、授权、版本、安装说明、已知问题，排除开发脚本和测试世界。
-  - [独立专用服重开](docs/flex-server.md) · [整档备份与还原](docs/flex-backup.md)。仍缺带真人连接的专用服验收和版本迁移。
+  - [独立专用服重开](docs/archive/reports/flex-server.md) · [整档备份与还原](docs/archive/reports/flex-backup.md)。仍缺带真人连接的专用服验收和版本迁移。
 
 ## M6 · 创造模式的自主本体
 
-范围以[本体行为与验收](docs/creative-body.md)为准。默认用[整模原稿](docs/decisions/0007-authored-model.md)开发，保留小型回归场景。当前优先本体动作和攻击。暂缓巨颌吞入、光束救人、末影人专属反击、凋零病和护符追踪。生存流程和剧情任务不在当前范围。M0 到 M5 的勾选仅涵盖对应技术试验。整个模组的完成度不能按勾选比例计算。
+范围以[本体行为与验收](docs/guides/creative-body.md)为准。默认用[整模原稿](docs/decisions/0007-authored-model.md)开发，保留小型回归场景。当前优先本体动作和攻击。暂缓巨颌吞入、光束救人、末影人专属反击、凋零病和护符追踪。生存流程和剧情任务不在当前范围。M0 到 M5 的勾选仅涵盖对应技术试验。整个模组的完成度不能按勾选比例计算。
 
 - [ ] **M6.1 感知与动作**　创造模式一次唤起。无目标时自然巡视，有目标时蓄势、追踪、触碰、夹取、回收。动作包含先后与受力变化，目标消失、失手、受阻和失去支撑应产生不同结果。沿用服务端实际接触、挤压和移动预算。保留相同限速、相同物理控制数的速度与平滑度对照及录像。
-  - [ ] **M6.1a 名单与管理**　按[目标规则](docs/storm-targeting.md)，管理员生成时能指定一位玩家，授予其单座风暴配置权，允许非 OP 管理攻击名单。默认只主动索敌怪物。实测转交、撤销、旧档、重载、不同主人宠物、强制排除、目标资格变化及实际中断。验证名单内不同 `LivingEntity` 以同一规则竞争且无玩家身份加成。
-    - 已有[非 OP 配置、转交、撤销、旧档和所有权测试](docs/storm-management.md)。[单次索敌排练](docs/flex-discharge.md)检查被选目标和发射前取消。持续巡视中要验证动静、接近程度、威胁与刚挣脱的记忆，排除风暴自己造成的位移。资格失效取消未发攻击。已出膛的弹体沿真实路径复查首碰，遇保护对象即停，不能隔墙跟踪或改道补射。
-    - [持续巡视试验](docs/flex-patrol.md)已用六次观察授权复核十次锁定。八次收势，一次射向目标原位置打空，一次重新发现并首碰。以上均为无损排练，使用同一条动作时钟和一次至多一颗头的发射权限。
-    - [近场牵引巡视](docs/flex-patrol-pull.md)在独立授权下用眼选择目标、核对视线并真实施力。主目标出界、策略改变或新墙封住视线后停止。已实测目标与区内旁观生物移动、区外生物不动。[联合巡视](docs/flex-patrol-engage.md)按目标的动静和伤害记录，在同一轮里决定牵引或单发。三颗头已分别在主世界实测牵引和单发，中头还实测同轮先牵后射与飞行撤销。[转头实测](docs/flex-patrol-engage.md#发射前的一次转头)中，匀速横移能被打中，在出膛前折返能躲开。[自动选头](docs/flex-patrol-engage.md#观察区内的自动选头)在两侧实测都能首次观察锁定。仍需验证目标交接和多头并发。
-    - [选择顺序的六轮实机对照](docs/flex-patrol.md#同一观察区中的声源与威胁)已覆盖主动动静、实际伤害来源、遮挡、撤销名单和线索过期。[挣脱对照](docs/flex-draft-escape.md)已分开受力后的被动位移和连续横向脱离，实测短期加分、过期与撤销名单。仍需验证多束及触手合围。
+  - [ ] **M6.1a 名单与管理**　按[目标规则](docs/guides/storm-targeting.md)，管理员生成时能指定一位玩家，授予其单座风暴配置权，允许非 OP 管理攻击名单。默认只主动索敌怪物。实测转交、撤销、旧档、重载、不同主人宠物、强制排除、目标资格变化及实际中断。验证名单内不同 `LivingEntity` 以同一规则竞争且无玩家身份加成。
+    - 已有[非 OP 配置、转交、撤销、旧档和所有权测试](docs/guides/storm-management.md)。[单次索敌排练](docs/archive/reports/flex-discharge.md)检查被选目标和发射前取消。持续巡视中要验证动静、接近程度、威胁与刚挣脱的记忆，排除风暴自己造成的位移。资格失效取消未发攻击。已出膛的弹体沿真实路径复查首碰，遇保护对象即停，不能隔墙跟踪或改道补射。
+    - [持续巡视试验](docs/archive/reports/flex-patrol.md)已用六次观察授权复核十次锁定。八次收势，一次射向目标原位置打空，一次重新发现并首碰。以上均为无损排练，使用同一条动作时钟和一次至多一颗头的发射权限。
+    - [近场牵引巡视](docs/archive/reports/flex-patrol-pull.md)在独立授权下用眼选择目标、核对视线并真实施力。主目标出界、策略改变或新墙封住视线后停止。已实测目标与区内旁观生物移动、区外生物不动。[联合巡视](docs/archive/reports/flex-patrol-engage.md)按目标的动静和伤害记录，在同一轮里决定牵引或单发。三颗头已分别在主世界实测牵引和单发，中头还实测同轮先牵后射与飞行撤销。[转头实测](docs/archive/reports/flex-patrol-engage.md#发射前的一次转头)中，匀速横移能被打中，在出膛前折返能躲开。[自动选头](docs/archive/reports/flex-patrol-engage.md#观察区内的自动选头)在两侧实测都能首次观察锁定。仍需验证目标交接和多头并发。
+    - [选择顺序的六轮实机对照](docs/archive/reports/flex-patrol.md#同一观察区中的声源与威胁)已覆盖主动动静、实际伤害来源、遮挡、撤销名单和线索过期。[挣脱对照](docs/archive/reports/flex-draft-escape.md)已分开受力后的被动位移和连续横向脱离，实测短期加分、过期与撤销名单。仍需验证多束及触手合围。
   - [ ] **M6.1b 自身与配对玩家保护**　按[决策 011](docs/decisions/0011-storm-protection.md)，拒绝主动锁定，也不能由误击、范围攻击或连带地形破坏造成伤害。分别检验火弹、牵引、咬合、触手及取料。覆盖瞄准后换绑、飞行中挡路、靠近爆心、共同乘车、脚下承托与运动部位穿过射界。配对玩家的宠物始终排除主动索敌。保留非保护对象的受力、可破坏地形和外部伤害作对照。
-    - 1∶1 实机[配对复核](docs/flex-bond.md)中，对靶排练在配对玩家站上靶格后撤销，另一次在狼主接管后取消对狼的锁定。[飞行与爆破对照](docs/flex-shot-flight.md)已覆盖同车、脚下、回调换绑、本体和已核实的临时附着物，也确认远处普通石靶仍能破坏、玩家仍受外部伤害。后续伤害、牵引与夹持各自验证。
+    - 1∶1 实机[配对复核](docs/archive/reports/flex-bond.md)中，对靶排练在配对玩家站上靶格后撤销，另一次在狼主接管后取消对狼的锁定。[飞行与爆破对照](docs/archive/reports/flex-shot-flight.md)已覆盖同车、脚下、回调换绑、本体和已核实的临时附着物，也确认远处普通石靶仍能破坏、玩家仍受外部伤害。后续伤害、牵引与夹持各自验证。
 - [ ] **M6.2 攻击与地形**　分别验证牵引、近身扫击、远程打击。射线有起点、遮挡和射程，接触有实际作用范围。允许从批准的地形中移走真实方块。范围、速率、总量、停用和服务器权限可核查。不跨未加载区块，不擅自吞入容器或破坏受保护建筑。
-  - [单头实轴](docs/flex-storm-aim.md)、[真实触点](docs/flex-storm-contact.md)和[物料收据](docs/flex-stage-supply.md)分别验收。排练不授予拆取权限。
-  - [ ] **烈焰凋灵之首**　有明确目标就主动开火，优先挡路的掩体、远处威胁和刚逃脱牵引的目标。弹体尺寸适配巨口，按持颌净空出膛，扫掠取首碰。一发能掀掉普通房屋、在山体留下明显缺口。三颗头使用[相同的方弹和原版普通弹体口部](docs/flex-shot-face.md)，已核对开关光影、真实墙面遮挡和远景。已有[实机试射](docs/flex-discharge.md)和[木屋、圆石屋、石壁九发对照](docs/flex-shot-flight.md)。[限次活体试验](docs/flex-patrol.md#全尺寸单发验收)已跑通真实首碰、移靶失手、同路径遮挡与飞行中转交。还需验收持续作战、掩体选择与地形和活体同时受作用的安全边界。
+  - [单头实轴](docs/archive/reports/flex-storm-aim.md)、[真实触点](docs/archive/reports/flex-storm-contact.md)和[物料收据](docs/archive/reports/flex-stage-supply.md)分别验收。排练不授予拆取权限。
+  - [ ] **烈焰凋灵之首**　有明确目标就主动开火，优先挡路的掩体、远处威胁和刚逃脱牵引的目标。弹体尺寸适配巨口，按持颌净空出膛，扫掠取首碰。一发能掀掉普通房屋、在山体留下明显缺口。三颗头使用[相同的方弹和原版普通弹体口部](docs/archive/reports/flex-shot-face.md)，已核对开关光影、真实墙面遮挡和远景。已有[实机试射](docs/archive/reports/flex-discharge.md)和[木屋、圆石屋、石壁九发对照](docs/archive/reports/flex-shot-flight.md)。[限次活体试验](docs/archive/reports/flex-patrol.md#全尺寸单发验收)已跑通真实首碰、移靶失手、同路径遮挡与飞行中转交。还需验收持续作战、掩体选择与地形和活体同时受作用的安全边界。
   - [ ] **眼部牵引光束**　三头长期独立搜寻、停驻和收光，允许三束齐开。按材质、连接和支撑掀起连片地形，升空后逐渐崩解。外圈可挣脱，中心强于创造飞行，保持原版使用物品和搭建。眼缘缺损局部减弱，眼芯贯穿或损失过大才熄灭，补好后复明。
-    - [单层拆取](docs/flex-lift.md)已在 1∶1 低空原稿上验收。对角接触不扩散，插入遮挡、接上木桶或配对玩家站上支撑时不再取下一格。17 格实收材料独立对账。接下来核对整片脱离、分散、拦截和重启后来源。
-    - [局部受力](docs/flex-draft.md)已复核飞行输入、实体遮挡、换绑和掉落方块。[三眼损伤](docs/flex-eye.md)已分别复核中眼轴向及侧眼斜向贯穿、修复、重登和独立停牵。接下来核对多束重叠和任意伤口。
+    - [单层拆取](docs/archive/reports/flex-lift.md)已在 1∶1 低空原稿上验收。对角接触不扩散，插入遮挡、接上木桶或配对玩家站上支撑时不再取下一格。17 格实收材料独立对账。接下来核对整片脱离、分散、拦截和重启后来源。
+    - [局部受力](docs/archive/reports/flex-draft.md)已复核飞行输入、实体遮挡、换绑和掉落方块。[三眼损伤](docs/archive/reports/flex-eye.md)已分别复核中眼轴向及侧眼斜向贯穿、修复、重登和独立停牵。接下来核对多束重叠和任意伤口。
   - [ ] **巨颌咬合**　按啮合位置、硬度与连接咬断建筑和飞行大块。受阻时摇头撕扯、重咬或松口。以真实齿面接触判定。保留口腔和内腔，咬中不转移活物。
-    - [试柱夹咬](docs/flex-bite.md)用原稿 117 组位置和高度区分支撑、擦碰及落空。三头实咬各取一格原木，中头前排石柱第二口取一格。缺牙或中途换绑取消，离线重开不续咬。下阶段处理多格竞争、断面载荷和运动目标。
+    - [试柱夹咬](docs/archive/reports/flex-bite.md)用原稿 117 组位置和高度区分支撑、擦碰及落空。三头实咬各取一格原木，中头前排石柱第二口取一格。缺牙或中途换绑取消，离线重开不续咬。下阶段处理多格竞争、断面载荷和运动目标。
   - [ ] **触手抽击和硬拆**　单面接触扫飞，绕住或多臂夹牢才能带走，也可抄起目标脚下的地皮。被卷住仍能操作和挖臂，未脱身者可被举高甩出。横扫遇黑曜石受阻，持续收紧或多臂扭拉才可能撕断，遵守保护及不可破坏规则。
-- [ ] **M6.2a 局部战损**　依[决策 009](docs/decisions/0009-local-damage.md)，无全身生命实体、总血条、攻击靶子或怪物模组专用适配。不把攻击或命中转换为采掘。遵守原版模式、持物 `canAttackBlock`、方块与事件规则。只有真实原格被授权实际破坏才按局部缺损队列修复，保留玻璃衬里、机器与原始材料身份。已验证[有限原格窗口](docs/flex-storm-edits.md)，全体积常规采掘和缺口修复待完成。
-  - [27 发原版 TNT](docs/flex-explosion-test.md)和[36 场投射物、爆炸对照](docs/flex-explosion-projectiles.md)已区分原稿格与主世界投影。1∶1 下颌的[真实爆坑与冷重载](docs/flex-storm-scars.md)已验证。原稿维正常点燃 TNT 后，100 格海晶灯被破坏，主世界隐藏旧面 106 个，露出新面 172 个。冷启动后重新加载同一区域，伤口、漏斗与木桶对账一致。实测复原用原版授权命令，按原料自愈与全身推广仍未验收。
+- [ ] **M6.2a 局部战损**　依[决策 009](docs/decisions/0009-local-damage.md)，无全身生命实体、总血条、攻击靶子或怪物模组专用适配。不把攻击或命中转换为采掘。遵守原版模式、持物 `canAttackBlock`、方块与事件规则。只有真实原格被授权实际破坏才按局部缺损队列修复，保留玻璃衬里、机器与原始材料身份。已验证[有限原格窗口](docs/archive/reports/flex-storm-edits.md)，全体积常规采掘和缺口修复待完成。
+  - [27 发原版 TNT](docs/archive/reports/flex-explosion-test.md)和[36 场投射物、爆炸对照](docs/archive/reports/flex-explosion-projectiles.md)已区分原稿格与主世界投影。1∶1 下颌的[真实爆坑与冷重载](docs/archive/reports/flex-storm-scars.md)已验证。原稿维正常点燃 TNT 后，100 格海晶灯被破坏，主世界隐藏旧面 106 个，露出新面 172 个。冷启动后重新加载同一区域，伤口、漏斗与木桶对账一致。实测复原用原版授权命令，按原料自愈与全身推广仍未验收。
 - [ ] **M6.3 吸附与修复**　真实材料离开来源、可见地靠近结构，[完整体出场](docs/decisions/0005-full-size-intake.md)，持续吸引、优先修补、余料带 NBT 入仓。环流按远景 A、近身 D、卷起 C 组合实现，远近可辨认的大块必须共用唯一真实来源。真缺口会改变碰撞和能力。空手不能自愈。停机和重开都不复制材料、不封玩家通道、不改机器地址。验证多处战损、再受击、人工填补、断开和接回。
 - [ ] **M6.3a 同化与采集**　[决策 004](docs/decisions/0004-assimilation.md)要求材料落格后外观为完整风暴方块，原 ID、状态和安全 NBT 保留。验证精准采集取回，普通拆取只掉风暴方块且销毁内容。拒绝、撤销、断线和旧档不误清空玩家容器。
   - [ ] **拦截与物品**　按[决策 006](docs/decisions/0006-interception.md)，创造玩家空手右键抓一格，带走后以原状态和数据放回。普通物品和装备随气流运动，可拾取、钓回、被漏斗收纳，不充当修补材料。落沙另验正常落地。吸引不能靠强载远区或重建实体延寿。
   - [ ] **修补边界**　[玻璃衬里](docs/decisions/0003-wound-lining.md)对战损和玩家主动开挖都有效。分别测试半包覆、完全包覆、拆掉一格、运输中新增玻璃和重开。普通玻璃只阻断实际覆盖的面。未经保护的裸露组织可接受修补，原生空腔、设备和预留空间不能被占用。
 - [ ] **M6.3b 可见性与性能**　比较封闭内腔、打洞、玻璃衬里与走入内部。按真实送绘面数、帧时间、服务器每刻耗时、流量和内存检查近景、远景及多人。验证避免整卷扫描和重复计算，保持设备、支撑和交互语义。
 - [ ] **M6.4 多部位联动**　根部与多个活动分支共享一套网格。可同时作不同动作，受损一侧独立退让。跨根的选取、通行、机器、实物吸附、保存和联机保持一致。分开记录独立数学验证、画面演示与可操作结构。
-- [ ] **M6.4a 动作质感**　连续镜头验收[全体近根发力与广域待机](docs/flex-root-motion.md)。曲线、重量、错拍、重心与头部配合都要自然。覆盖低位动作、意图接手与回收。
-  - [身体重心与反作用](docs/flex-storm-body.md)、[十三臂根部](docs/flex-root-motion.md)和[下颌与牙缝](docs/flex-storm-teeth.md)已进入同一动作时钟。
-  - 用[十分钟待机采样与连续镜头](docs/flex-attention.md)检查三头独立转动、领视、迟滞、停顿和收势。左右大臂从根部下探，腹臂和内臂也须有空间幅度。排除长时间僵持、简单同步循环和中段突折。待机不交错，攻击可达域允许重叠。
-  - 按[颌轴和牙列复查](docs/flex-jaw-pose.md)逐一检查三头。保留侧头清楚的开合与独立转向，避免眼线穿躯干、扫邻头和后脑嵌肩。大幅上仰时复核张颌余量。下颌从后根打开，白牙保持方形，闭合有止点，张开没有跨越空气的黑条。侧头结果不能代替中头。
-  - [牵引光](docs/flex-storm-light.md)从真实眼缘分层过渡至白粉亮芯，保留紫红半透明中层、纵向流光和能读出范围的宽锥。用近眼、地面和三头远景同时校验。光锥、遮挡、受力与失能都要能追溯到同一眼面。
+- [ ] **M6.4a 动作质感**　连续镜头验收[全体近根发力与广域待机](docs/archive/reports/flex-root-motion.md)。曲线、重量、错拍、重心与头部配合都要自然。覆盖低位动作、意图接手与回收。
+  - [身体重心与反作用](docs/archive/reports/flex-storm-body.md)、[十三臂根部](docs/archive/reports/flex-root-motion.md)和[下颌与牙缝](docs/archive/reports/flex-storm-teeth.md)已进入同一动作时钟。
+  - 用[十分钟待机采样与连续镜头](docs/archive/reports/flex-attention.md)检查三头独立转动、领视、迟滞、停顿和收势。左右大臂从根部下探，腹臂和内臂也须有空间幅度。排除长时间僵持、简单同步循环和中段突折。待机不交错，攻击可达域允许重叠。
+  - 按[颌轴和牙列复查](docs/archive/reports/flex-jaw-pose.md)逐一检查三头。保留侧头清楚的开合与独立转向，避免眼线穿躯干、扫邻头和后脑嵌肩。大幅上仰时复核张颌余量。下颌从后根打开，白牙保持方形，闭合有止点，张开没有跨越空气的黑条。侧头结果不能代替中头。
+  - [牵引光](docs/rendering/flex-storm-light.md)从真实眼缘分层过渡至白粉亮芯，保留紫红半透明中层、纵向流光和能读出范围的宽锥。用近眼、地面和三头远景同时校验。光锥、遮挡、受力与失能都要能追溯到同一眼面。
 - [ ] **M6.4b 后续任务算法**　按[决策 008](docs/decisions/0008-motion-and-reach.md)保留重叠攻击范围与共享目标。分别验收调度、动态防交错、真实碰撞响应和物料归属。待机避让限于表演。
 - [ ] **M6.5 全尺寸集成**　目标约 3,000 格为整体静态总高。接入经授权的模型数据、区域和锚点。先测稀疏索引和按需加载，再验真实空腔、局部细节、远景、行为、分区联动、多玩家和故障恢复。保留 M5.2 的停止扩张条件，不能从高度试验柱推断全尺寸可用。
-  - 已验证[原稿维度](docs/flex-original-world.md)、[实际尺寸](docs/flex-storm-scale.md)、[空间查询](docs/flex-storm-spatial.md)和[区块与性能基线](docs/flex-render-cost.md)。[变形页视锥剔除](docs/flex-storm-frustum.md)已完成首轮几何验证。已验证[静止下颌切片](docs/flex-storm-scars.md)中走进爆坑、补回后重新挡路及失去原格确认后取消支撑。极端卡顿有纠正，活动颌连续丢帧仍能脱落。全身动态承载、跨切片、多人和未知形状须另验。
-  - 按[决策 010](docs/decisions/0010-pack-lighting.md)，已在实验光影包与 MakeUp 9.6b 上验证[地面、屋顶及穿孔投影](docs/flex-storm-shadow.md)，继续验收运动轮廓、包内受光及[牵引光线](docs/flex-storm-light.md)局部补光。关闭光影包不改原版受光，始终不接管天空、雾、天气和用户配置。Sodium 与 Iris 用最新版 1.21.1 兼容组合做近景、远裁剪、深度与开关包对照。
+  - 已验证[原稿维度](docs/archive/reports/flex-original-world.md)、[实际尺寸](docs/archive/reports/flex-storm-scale.md)、[空间查询](docs/archive/reports/flex-storm-spatial.md)和[区块与性能基线](docs/archive/reports/flex-render-cost.md)。[变形页视锥剔除](docs/archive/reports/flex-storm-frustum.md)已完成首轮几何验证。已验证[静止下颌切片](docs/archive/reports/flex-storm-scars.md)中走进爆坑、补回后重新挡路及失去原格确认后取消支撑。极端卡顿有纠正，活动颌连续丢帧仍能脱落。全身动态承载、跨切片、多人和未知形状须另验。
+  - 按[决策 010](docs/decisions/0010-pack-lighting.md)，已在实验光影包与 MakeUp 9.6b 上验证[地面、屋顶及穿孔投影](docs/rendering/flex-storm-shadow.md)，继续验收运动轮廓、包内受光及[牵引光线](docs/rendering/flex-storm-light.md)局部补光。关闭光影包不改原版受光，始终不接管天空、雾、天气和用户配置。Sodium 与 Iris 用最新版 1.21.1 兼容组合做近景、远裁剪、深度与开关包对照。
 
   - [x] **M6.5a 全身原格渲染（#4）**　不论距离，以真实体素逐面确定轮廓、材料、空隙、共享角点和变形权重。先以单独可选的 `EXACT` 在实际客户端验证。当前 `OVERVIEW`、`STANDARD`、`FINE` 仅作过渡和回退。按页缓存、保守剔除和同材平片压缩需对照逐格基准，不能抹掉孔洞、边界、遮蔽或动作差异。相同姿态分别核验自研路径、Sodium、Iris 关包和开包，记录首烘、活跃页、帧时、上传字节、内存、热切换与设备。以 RTX 4070 Laptop 8GB 为验收目标，软件光栅结果单独列出。
-    - [逐格表面](docs/flex-storm-exact.md)已按原稿复核 44,712,048 个单位面。[可选渲染器](docs/flex-exact-renderer.md)已在软件光栅与 **RTX 4070 Laptop 8GB** 完成全项闭环：按 `owner` 合并源缓冲池 + 单次 2D 派发 + 16 槽单连续 VBO `glMultiDrawElementsIndirect` + 3-Pass 并行保序剔除 + `Reach.classify` / `rigidOwner` 延迟读取；四路不限帧矩阵（`1280×720 view=12 vsync=false cap=260`）：原生 `bind` **309.83 FPS**（改后 P50 `3.193 ms` 持平）、Sodium 0.8.15 **296.11 FPS**、Iris 1.8.14-beta.1 关包 **310.56 FPS**、MakeUp Ultra Fast 9.6b 开包 **112.35 FPS**（改后 `107.33 FPS` / `live 107.61 FPS`，显存峰值 `2,481 / 8,188 MiB`，已记录性能落差根因并明确不做包专属适配）；修复了 MakeUp TAA 抖动漏面、远景 `z=7800` 对数深度 Z-fighting（`207.2 → 26.1` 格/D24 刻度，上躯干亮紫穿墙像素 `7 → 0`、`farGap()` 消除 FP32 抵消）并添加刚性贪心合面 `1/128` 格切向保守外扩；完成 RTX 4070 **热切换（开包 `112 FPS` → 关包 `326 FPS` → 再开包 `108 FPS`）与第 2 臂 3×3×3 实时开孔/复原**（`holes=27/0`，`emitted=61/0`，`OwnerPool` 原地更新无回退）；回读 `pass=0` 21/21 `peak=0.0`、`pass=1` 21/21 `peak=1.83e-4`、`pass=2` 近颌 7/7 `peak=0.0`，`STORM_EXACT_CLOSED sourceBytes=0`，`LEAK_COUNT=0`。默认画质仍保持 `STANDARD`；其他第三方光影包及高分辨率不在本轮闭环范围。
+    - [逐格表面](docs/rendering/flex-storm-exact.md)已按原稿复核 44,712,048 个单位面。[可选渲染器](docs/rendering/flex-exact-renderer.md)已在软件光栅与 **RTX 4070 Laptop 8GB** 完成全项闭环：按 `owner` 合并源缓冲池 + 单次 2D 派发 + 16 槽单连续 VBO `glMultiDrawElementsIndirect` + 3-Pass 并行保序剔除 + `Reach.classify` / `rigidOwner` 延迟读取；四路不限帧矩阵（`1280×720 view=12 vsync=false cap=260`）：原生 `bind` **309.83 FPS**（改后 P50 `3.193 ms` 持平）、Sodium 0.8.15 **296.11 FPS**、Iris 1.8.14-beta.1 关包 **310.56 FPS**、MakeUp Ultra Fast 9.6b 开包 **112.35 FPS**（改后 `107.33 FPS` / `live 107.61 FPS`，显存峰值 `2,481 / 8,188 MiB`，已记录性能落差根因并明确不做包专属适配）；修复了 MakeUp TAA 抖动漏面、远景 `z=7800` 对数深度 Z-fighting（`207.2 → 26.1` 格/D24 刻度，上躯干亮紫穿墙像素 `7 → 0`、`farGap()` 消除 FP32 抵消）并添加刚性贪心合面 `1/128` 格切向保守外扩；完成 RTX 4070 **热切换（开包 `112 FPS` → 关包 `326 FPS` → 再开包 `108 FPS`）与第 2 臂 3×3×3 实时开孔/复原**（`holes=27/0`，`emitted=61/0`，`OwnerPool` 原地更新无回退）；回读 `pass=0` 21/21 `peak=0.0`、`pass=1` 21/21 `peak=1.83e-4`、`pass=2` 近颌 7/7 `peak=0.0`，`STORM_EXACT_CLOSED sourceBytes=0`，`LEAK_COUNT=0`。默认画质仍保持 `STANDARD`；其他第三方光影包及高分辨率不在本轮闭环范围。
   - [ ] **M6.5b 主世界与本体往返（[交互 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7)）**　用同一玩家在 1∶1 的原稿上连续完成下列路线。记录服务端与客户端相同的原格、姿态、库存和实体身份。不得用跨维传送、复制实体或隐形踏板掩盖接缝。
-    1. 从主世界踏上运动触手，走过弯段和臂根、搭梯进入躯干，再跳回原世界。用[下颌随动和跳离](docs/flex-storm-ride.md)和[第 2 臂开孔与承托](docs/flex-storm-nearby.md)作局部对照。按[区块成本](docs/flex-chunk-cost.md)复测冷启动、跨列、共享、远离与释放，另验高延迟、移动中脚下开孔、补回后重新挡路。 已实测[连续两次切换支撑区](docs/flex-storm-handoff.md)后保留同一原格与 5 件物品，[隔离前沿骑手队列与冷却表驱逐](docs/flex-storm-lease-handoff.md)已在 RTX 4070 实机通过连续交接，[全身跨运动组连续接缝](docs/flex-native-cell.md#全身连续性黑名单能力化与原格交互升级阶段-a--b--b1b9-与审计修复)已通过臂根接躯干与侧颌铰链隔离 GameTest；已补齐 1∶1 本体梯子攀爬（`StormFloor.ladder` 接入 `FlexBodies.ladder`）、跨臂根连续接缝观察票据顺延（`StormLandingLease.Watch` 记录当前锚点属主组并通过 `StormRig.joinedMask` 放行连续臂根/触手根接缝、保持 `24/6` 格距离、原列集合、`1200` 刻时限与侧颌铰链硬拒绝），以及运动中脚下开孔/补回/跳离空气的 GameTest 闭环（**374/374**）。同时已获服主批准在云端无头客户端（`Xvfb + Mesa llvmpipe` 软件光栅代理，不宣称 RTX 4070 硬件 FPS）完成[同一玩家 1∶1 连续往返走查闭环验收](docs/flex-m65b1-walkthrough.md)（`chunks=0→576→0`、`dropY=2.6946`、`climbY=8.0095`、`group=4→0`、`invCobble=5`、`invLadder=8→7` 及 11 项反证全拒，并已接入离线门禁），**本小项（M6.5b 第 1 条）已完成**；因第 3、4 条仍待实机/多人闭环，父项 M6.5b 仍保留空框 `[ ]`。
-    2. 从外壁挖到内腔，摆放箱子、红石、漏斗与跨边界多方块机器。两人操作同一箱，变形中运货，停机重开保持物品总量和邻接。复测遮挡、超距、权限与原版持物限制。 第 2 臂已完成[放置原格木桶、开桶、存入 17 个圆石、卸载重载并原数取回](docs/flex-native-cell.md)的单人局部试验；后续已补齐[B1–B9 完整原格交互（含配对双箱 54 格共享菜单、局部变形双箱渲染、`1..8` 格原子放置与逆序回滚、通用方块实体跨维菜单代理、动态方块实体仿射 BER 代理、`overhang` 超格碰撞、原版潜行/交互分流及审计重构）](docs/flex-native-cell.md#全身连续性黑名单能力化与原格交互升级阶段-a--b--b1b9-与审计修复)（**372/372** GameTest），并在 RTX 4070（`-PnoMouseGrab=true`）通过[单箱冷重开 `check_storm_chest.py`、工作台/潜影盒/橡木栅栏/双格门、双箱合并 `double=true` 及双客户端 TCP 回环（`Dev` + `FlexGuest`）联机验收](docs/flex-native-cell.md#rtx-4070-11-客户端实机验收-pnomousegrabtrue)；同时已获服主批准在云机软件光栅（Mesa `llvmpipe`）下完成[独立离线局域网专用服（`-Pflex runServer`）双客户端联机、弯折共开取物与冷重开持久性闭环验收](docs/flex-native-cell.md#rtx-4070-11-客户端实机验收-pnomousegrabtrue)（`srv1=0 srv2=0 dev=0 guest=0`），**本小项（M6.5b 第 2 条）已完成**；因第 3、4 条仍待各自 1∶1 连续与多人测量证据，父项 M6.5b 仍诚实保留空框 `[ ]`。
-    3. 玩家、原版实体和模组实体走通用接触。分别验收[主世界访客与原格居民](docs/flex-mobile-authority.md)的支撑、寻路、农田、工作站、库存和交易。能站稳不足以证明 AI 能读写方块。禁止按生物注册名补写种地等专用行为。 已补齐猪、村民、物品在运动第 2 臂上零实体分类随动、跨切片与挖空失撑的 GameTest；原格居民仍独立在 `body_v1` 内运行原生 AI。
+    1. 从主世界踏上运动触手，走过弯段和臂根、搭梯进入躯干，再跳回原世界。用[下颌随动和跳离](docs/archive/reports/flex-storm-ride.md)和[第 2 臂开孔与承托](docs/archive/reports/flex-storm-nearby.md)作局部对照。按[区块成本](docs/archive/reports/flex-chunk-cost.md)复测冷启动、跨列、共享、远离与释放，另验高延迟、移动中脚下开孔、补回后重新挡路。 已实测[连续两次切换支撑区](docs/archive/reports/flex-storm-handoff.md)后保留同一原格与 5 件物品，[隔离前沿骑手队列与冷却表驱逐](docs/archive/reports/flex-storm-lease-handoff.md)已在 RTX 4070 实机通过连续交接，[全身跨运动组连续接缝](docs/archive/reports/flex-native-cell.md#全身连续性黑名单能力化与原格交互升级阶段-a--b--b1b9-与审计修复)已通过臂根接躯干与侧颌铰链隔离 GameTest。需要在[更新滞后和申请超距](docs/archive/reports/flex-storm-ground.md)时提前核实下一片，保持原有距离和时限检查。
+    2. 从外壁挖到内腔，摆放箱子、红石、漏斗与跨边界多方块机器。两人操作同一箱，变形中运货，停机重开保持物品总量和邻接。复测遮挡、超距、权限与原版持物限制。 第 2 臂已完成[放置原格木桶、开桶、存入 17 个圆石、卸载重载并原数取回](docs/archive/reports/flex-native-cell.md)的单人局部试验；后续已补齐[B1–B9 完整原格交互（含配对双箱 54 格共享菜单、局部变形双箱渲染、`1..8` 格原子放置与逆序回滚、通用方块实体跨维菜单代理、动态方块实体仿射 BER 代理、`overhang` 超格碰撞、原版潜行/交互分流及审计重构）](docs/archive/reports/flex-native-cell.md#全身连续性黑名单能力化与原格交互升级阶段-a--b--b1b9-与审计修复)（**372/372** GameTest），并在 RTX 4070（`-PnoMouseGrab=true`）通过[单箱冷重开 `check_storm_chest.py`、工作台/潜影盒/橡木栅栏/双格门、双箱合并 `double=true` 及双客户端 TCP 回环（`Dev` + `FlexGuest`）联机验收](docs/archive/reports/flex-native-cell.md#rtx-4070-11-客户端实机验收-pnomousegrabtrue)；同时已获服主批准在云机软件光栅（Mesa `llvmpipe`）下完成[独立离线局域网专用服（`-Pflex runServer`）双客户端联机、弯折共开取物与冷重开持久性闭环验收](docs/archive/reports/flex-native-cell.md#rtx-4070-11-客户端实机验收-pnomousegrabtrue)（`srv1=0 srv2=0 dev=0 guest=0`），**本小项（M6.5b 第 2 条）已完成**；因第 1、3、4 条仍待各自 1∶1 连续与多人测量证据，父项 M6.5b 仍诚实保留空框 `[ ]`。
+    3. 玩家、原版实体和模组实体走通用接触。分别验收[主世界访客与原格居民](docs/archive/reports/flex-mobile-authority.md)的支撑、寻路、农田、工作站、库存和交易。能站稳不足以证明 AI 能读写方块。禁止按生物注册名补写种地等专用行为。 已补齐猪、村民、物品在运动第 2 臂上零实体分类随动、跨切片与挖空失撑的 GameTest；原格居民仍独立在 `body_v1` 内运行原生 AI。
     4. 对比无人、单人、多人远隔和高速跨区。记录主世界与原稿维度各自的活动区块、票据释放、每刻成本、纠正次数和网络开销。冷区状态未知时不得按空气放行操作。 已将 `StormWorkset.CAP` 从 `4` 扩展至 `16` 并补齐 0 人基线、冷区未加载拒绝、5 处远隔窗口并存及空闲 `TTL=40` 释放零区块残留的 GameTest 验收；仍待 1∶1 客户端与独立专用服多人实机测量。
 
 ## 交接规则

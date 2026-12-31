@@ -1,6 +1,6 @@
 # 本机与云端 Agent 工程风格与三原则高质量开发指南
 
-本文档补充 [AGENTS.md](../AGENTS.md) 与 [CONTRIBUTING.md](../CONTRIBUTING.md)，沉淀本仓库在 Codex 与后续 Agent 协作中形成的**工程风格、代码规范、验证门禁与实战避坑清单**。无论在本机（Windows / PowerShell 5.1 / RTX 4070）还是云端（Linux / CI），接手前均应先读本文档与 [ROADMAP.md](../ROADMAP.md)。
+本文档补充 [AGENTS.md](../AGENTS.md) 与 [CONTRIBUTING.md](../CONTRIBUTING.md)，沉淀本仓库在 Codex 与后续 Agent 协作中形成的**工程风格、代码规范、验证门禁与实战避坑清单**。无论在本机（Windows / PowerShell 5.1 / RTX 4070）还是云端（Linux / CI），接手前均应先读 [文档权威索引](INDEX.md)、本文档与 [ROADMAP.md](../ROADMAP.md)。
 
 > 本文档不覆盖既有架构决策（`docs/decisions/`）。若与旧说明冲突，以最新决策记录和实际通过测试的代码为准。
 
@@ -64,7 +64,7 @@
      rm -rf run/gametest-flex
      ./gradlew -Pflex -PsableLab runGameTestServer --no-daemon --no-configuration-cache > gt.log 2>&1
      ```
-   - 必须看到 `All <N> required tests passed :)`（当前基线 `370/370`）。
+   - 必须看到 `All <N> required tests passed :)`（以第 4 节及 CI 实时基线为准，当前 `main` 基线 `372/372`）。
 2. **发布包构建**：
    ```sh
    ./gradlew -Pflex verifySableRelease build --no-daemon --no-configuration-cache
@@ -96,7 +96,7 @@
 
 ### 3.3 Git 纪律与环境隔离
 - 并行会话各自使用独立 `git worktree`，**严禁触碰其他活跃会话的工作目录**。
-- 提交前检查 `git status -s` 只包含本次预期文件；未获用户明确指令不得合并 `main`、强制推送或推送未确认分支。
+- 提交前检查 `git status -s` 只包含本次预期文件；**严禁强制推送或直接推送 `main`**，PR 合并前须运行 `python3 -B tools/check_pr_risk.py --base origin/main`，严格按 [`docs/industrial-standards.md#5-无状态-ai-会话接手与风险分级合并契约session-agnostic-zhcr`](industrial-standards.md#5-无状态-ai-会话接手与风险分级合并契约session-agnostic-zhcr) 的 ZHCR Tier A/B 契约执行（Tier A 满足 L1 CI 全绿 + L2 独立对抗审查零 P0/P1 后可按授权自动 `Squash and merge`；Tier B 须完成跨模型红队终审与人工确认）。
 - 本机无全局 Git 身份时，沿用前序提交作者信息提交（`git -c user.name=... -c user.email=... commit`）。
 - 禁止修改 `models/`（除非专门进行建筑交付更新并重跑完整接面审计）。
 
@@ -111,12 +111,16 @@
 - **仓库结构变更记录**：自 `a9d0c64` + `e592946` 起新增 `tools/ci_config.json`、`tools/ci_run.py`、`tools/test_ci_run.py`，`.github/workflows/build.yml` 收敛为薄壳入口（不再承载具体 Python 参数列表）。
 - **诚实边界**：云端 `Xvfb` + Mesa `llvmpipe` 结果仅作功能、交互与日志契约验收，必须单列设备边界，绝不冒充 RTX 4070 硬件渲染帧率或光影实机验收。
 
+### 3.5 仓库规范卫生与常驻视觉基线（SSOT 机械门禁）
+- **文档权威与机械巡检**：[`docs/INDEX.md`](INDEX.md) 为全库唯一文档权威索引。每次提交前及云端 `ci_run.py offline` 自动运行 `python3 -B tools/check_repo_hygiene.py` 与 `python3 -B tools/check_arch_fitness.py`，机械拦截必需治理文件缺失、失效相对链接、死分支名（如 `feat/flexible-volume`）、幽灵工作流路径引用、ADR 编号断层或未登记，以及工程指南内相互矛盾的基线数字；仓库内定稿文档为最高优先级，不得对外部网盘草稿形成强制规范依赖。
+- **M6.5a 全身原格渲染常驻基线**：所有后续视觉、渲染与展示开发均以 **M6.5a 全身原格渲染・逐格表面（`-Dwitherstorm.detail=EXACT`）** 为权威几何与视觉标准（`OVERVIEW` / `STANDARD` / `FINE` 仅作过渡降级），离线不变量由 `python3 -B tools/check_storm_exact.py` 与 `python3 -B tools/check_storm_stream.py` 校验。
+
 ---
 
 ## 4. 当前基线速览（`main` 合入 `hygiene` + `M6.5a` + `M6.5b part2`）
 
 - **版本基线**：Minecraft `1.21.1` / NeoForge `21.1.269` / Sable `2.0.7` / JDK `21`。
-- **GameTest / 离线 / 发布门禁**：基础 `12/12` + 柔性 `374/374` GameTest 全量通过；`tools/test_*.py` 共 `48/48` 通过；`verifySableRelease` 通过；`LEAK_COUNT=0`。
+- **GameTest / 离线 / 发布门禁**：基础 `12/12` + 柔性 `372/372` GameTest 全量通过；`tools/test_*.py` 全量通过（以 CI 摘要为准，含卫生与架构适应度单测）；`verifySableRelease` 通过；`LEAK_COUNT=0`。
 - **云端 CI 基线**（`a9d0c64`、`e592946`）：`main` 推送与全部 PR 自动触发薄壳工作流 + 声明式配置 + 原地 Sticky PR 摘要回传。
 - **已完成并验证的核心能力（B1–B9 + 审计修复 + M6.5b 第 2 条闭环）**：
   - `f0417f1`（阶段 A）：`StormSupport.actorMap()` 防重生撞号，双人共开与跨已对齐切片维持容器菜单。
@@ -134,7 +138,6 @@
   - `ddc0982` + `baac4d1`（B9）：配对双箱完整支持（54 格共享菜单、`DOUBLE_CHEST_LEFT/RIGHT` 局部变形渲染、`canPlace()` 合并前校验与伴生升级），并通过 RTX 4070 双箱合并与双客户端 TCP 回环联机验收。
   - `0abd427` + `2e21922`（云机独立离线专用服验收）：经仓库主人批准在云机软件光栅（Mesa `llvmpipe`）下完成 `-Pflex runServer` 离线局域网双客户端联机、弯折共开取物与冷重开持久性闭环（**M6.5b 第 2 条已完成**；父项 `M6.5b` 因第 1/3/4 条仍待实机测量保持 `[ ]`）。
   - 合并前审计修复：根治 `StormNativeAction.place()` 双重事务回滚漏洞（内层 `finally` 立即填充 `byPos`，绝不对原有非 `AIR` 伴生单箱写 `AIR`）并补齐第 372 项强负例 GameTest；`open()` 对齐 `destroy()` 的 6 邻格快照失效；收口非加载区块读取并清理 `StormStorage` 死代码。
-  - M6.5b 第 1 条代码闭环：补齐 1∶1 本体梯子攀爬（`StormFloor.ladder` + `FlexBodies.ladder`）、跨臂根连续接缝观察票据顺延（`StormLandingLease.Watch` 携带属主组并经 `StormRig.joinedMask` 核验，保持原列集合、`24/6` 格距离、`1200` 刻时限与侧颌铰链硬拒绝），并新增 `armRootLadderHoleRefillAndJumpOff` 与 `armRootLeaseHandoffAndHingeReject` 两项零反射 GameTest（`374/374`）。
 - **相对 `ba06b9e` 基线的两处已批准契约边界（勿误判为回归）**：
   1. `StormPatchTests` 已由 `paired=deny` 正式演进为 `unpaired=deny`（允许严格配对双箱，仍拒绝孤立半箱与错配）。
   2. `StormJoinTests` 已按 `StormRig.joinedMask` 正式放开臂根/颈部/躯干连续接缝（如 `group 2 ↔ 0`），仅保留两条铰链侧颌缝（`10↔11`、`14↔15`）隔离。
