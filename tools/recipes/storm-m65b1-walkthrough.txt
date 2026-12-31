@@ -17,7 +17,7 @@ until 1110
 /flex storm window ready
 until 1118
 /stormm65b1 landTentacle
-wait 8
+wait 12
 /stormm65b1 checkTentacle
 shot m65b1-01-tentacle
 /stormm65b1 digHole
@@ -42,11 +42,11 @@ jump off
 wait 2
 /stormm65b1 checkLadder
 /stormm65b1 hover
-until 1554
+until 1725
 /flex storm window ready
-until 1562
+until 1735
 /stormm65b1 stepTorso
-wait 10
+wait 12
 /stormm65b1 checkTorso
 shot m65b1-03-ladder-torso
 /stormm65b1 jumpOff
