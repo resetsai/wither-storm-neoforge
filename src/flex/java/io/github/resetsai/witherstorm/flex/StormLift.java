@@ -17,12 +17,15 @@ import net.minecraft.world.phys.Vec3;
  * patch connected to its last cell (the actual point of aim). */
 final class StormLift {
     static final int GRACE_TICKS = 4;
+    static final int MAX_DEFER_TICKS = 16;
 
     private final BeamSlab slab;
     private final UUID stage;
     private final long bond;
     private final ArrayList<UUID> debitedIds = new ArrayList<>();
     private long paidAt = Long.MIN_VALUE;
+    private long deferredAt = Long.MIN_VALUE;
+    private int deferredTicks;
     private int stallTicks;
     final Direction face;
     final int size, budget, resistance;
@@ -64,6 +67,8 @@ final class StormLift {
 
     void acknowledge(BlockPos source, long time) {
         paidAt = time;
+        deferredAt = Long.MIN_VALUE;
+        deferredTicks = 0;
         stallTicks = 0;
         require(next().equals(source), "光束实材与原格不一致");
         slab.queue.removeLast();
@@ -76,6 +81,14 @@ final class StormLift {
     }
 
     List<UUID> debitedIds() { return List.copyOf(debitedIds); }
+    List<BlockPos> cells() { return List.copyOf(slab.queue); }
+
+    void markDeferred(long time) {
+        if (!done() && deferredTicks < MAX_DEFER_TICKS && (deferredAt == Long.MIN_VALUE || time > deferredAt)) {
+            deferredAt = time;
+            deferredTicks++;
+        }
+    }
 
     boolean absorbStall() {
         if (done() || stallTicks >= GRACE_TICKS) return false;
@@ -85,7 +98,11 @@ final class StormLift {
 
     boolean safe(ServerLevel world, ServerPlayer owner) {
         if (StormStage.bondVersion(world, stage) != bond || done()) return false;
-        if (paidAt != Long.MIN_VALUE && world.getGameTime() - paidAt > GRACE_TICKS) return false;
+        long now = world.getGameTime();
+        if (paidAt != Long.MIN_VALUE && now - paidAt > GRACE_TICKS) {
+            if (deferredAt == Long.MIN_VALUE || now - deferredAt > GRACE_TICKS
+                    || now - paidAt > GRACE_TICKS + MAX_DEFER_TICKS) return false;
+        }
         for (var sample : slab.samples.entrySet()) {
             var p = sample.getKey();
             if (!TendrilTrace.loaded(world, p) || world.getBlockState(p) != sample.getValue()
