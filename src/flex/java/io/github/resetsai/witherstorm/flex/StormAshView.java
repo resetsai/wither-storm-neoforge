@@ -56,7 +56,7 @@ public final class StormAshView {
 
         ClientLevel world = mc.level;
         if (world.dimension() != Level.OVERWORLD) return;
-        if (StormView.activeLevel() != world) return;
+        if (!StormView.isPacketFresh(world)) return;
         StormPacket state = StormView.activePacket();
         if (state == null) return;
         if (state.mode() != StormPacket.Mode.LIVE && state.mode() != StormPacket.Mode.DEMO) return;

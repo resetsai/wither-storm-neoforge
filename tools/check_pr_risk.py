@@ -173,7 +173,8 @@ def main(argv: list[str] | None = None) -> int:
 
     tier, hits = classify_files(files)
     if args.audit_packet:
-        diff_files = [rel for rel, _, _ in hits] if hits else files
+        hit_set = {rel for rel, _, _ in hits}
+        diff_files = [rel for rel, _, _ in hits] + [rel for rel in files if rel not in hit_set]
         diff_text = _git_diff_patch(root, args.base, diff_files, args.max_diff_chars) if args.base else ""
         print(build_audit_packet(tier, hits, files, diff_text))
         return 0

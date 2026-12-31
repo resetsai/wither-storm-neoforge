@@ -86,6 +86,9 @@ public final class StormView {
 
     static Level activeLevel() { return suspended ? null : level; }
     static StormPacket activePacket() { return suspended ? null : packet; }
+    static boolean isPacketFresh(Level world) {
+        return !suspended && level == world && packet != null && world.getGameTime() - received <= 360;
+    }
 
     static boolean nativeTiles(StormPacket state) {
         return !tileFailed && "EXACT".equals(System.getProperty("witherstorm.detail"))
