@@ -528,7 +528,7 @@ final class StageSupply {
             }
         }
         if (knocked>0) {
-            try { persist(level); }
+            try { persist(); }
             catch (RuntimeException e) { for (var en:spawned) en.discard(); throw e; }
             for (var p:bounced) p.setDeltaMovement(p.getDeltaMovement().scale(-0.2));
             for (var p:discarded) p.discard();
