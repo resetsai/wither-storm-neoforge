@@ -15,4 +15,4 @@
 
 ## 关联基线
 
-- 视觉与状态机规格见 [`docs/ring-visual-baseline-v3.md`](../ring-visual-baseline-v3.md)。
+- 视觉与状态机规格见 [`docs/rendering/ring-visual-baseline-v3.md`](../rendering/ring-visual-baseline-v3.md)。

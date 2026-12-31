@@ -9,7 +9,7 @@
 | 轨道 | 当前状态 | 已知限制 |
 | --- | --- | --- |
 | M6.1、M6.2、M6.4 本体动作和攻击 | [四项优先能力](docs/guides/storm-abilities.md)、[名单与委托](docs/guides/storm-management.md)、[持续巡视](docs/archive/reports/flex-patrol.md)、[中头出膛与取消](docs/archive/reports/flex-discharge.md)、[原格夹咬](docs/archive/reports/flex-bite.md)、[三眼受损与复明](docs/archive/reports/flex-eye.md) | [动作 #1](https://github.com/resetsai/wither-storm-neoforge/issues/1)、[世界接触 #2](https://github.com/resetsai/wither-storm-neoforge/issues/2)、[索敌 #6](https://github.com/resetsai/wither-storm-neoforge/issues/6) 分别验证。单次试射与轮流巡视不能代替持续自主作战 |
-| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/archive/reports/flex-storm-scars.md)、[环流与仓储](docs/archive/reports/flex-stage-supply.md)、[创造模式拦截](docs/archive/reports/flex-stage-hand.md)、[环流视觉 v3](docs/ring-visual-v3-phase-d-report.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集；环流视觉 v3 已完成 Phase A–D 闭环，待合入主线并接入全身自愈实机联调 |
+| M6.2a、M6.3 局部损伤与材料 | [原格受损](docs/archive/reports/flex-storm-scars.md)、[环流与仓储](docs/archive/reports/flex-stage-supply.md)、[创造模式拦截](docs/archive/reports/flex-stage-hand.md)、[环流视觉 v3](docs/archive/reports/ring-visual-v3-phase-d-report.md) | [材料 #3](https://github.com/resetsai/wither-storm-neoforge/issues/3) 需要串起同一份材料的来源、拦截、入仓、落格和采集；环流视觉 v3 已完成 Phase A–D 闭环，待合入主线并接入全身自愈实机联调 |
 | M6.5 全尺寸图形与交互 | [建筑原稿 65c11af](models/storm-v1/README.md)、[逐格渲染](docs/rendering/flex-exact-renderer.md)（M6.5a RTX 4070 已闭合）、[运动牙面](docs/archive/reports/flex-storm-ride.md)、[第 2 臂](docs/archive/reports/flex-storm-nearby.md) | [主世界 #7](https://github.com/resetsai/wither-storm-neoforge/issues/7) 验证近身加载、活动触手至臂根和躯干的连续通行（M6.5a `#4` 默认画质保持 `STANDARD`，不对第三方光影包做专属适配） |
 | M5 兼容与发布 | [工程臂综合验收](docs/guides/flex.md#m2-综合验收)、[双客户端开箱](docs/archive/logs/flex-pair-results.txt)、[独立服重开](docs/archive/reports/flex-server.md) | 小型工程臂和 [0.3.0 双 Plot](docs/archive/legacy/block-rig.md) 保留作回归对照。独立服真人联机与迁移仍需验收 |
 
@@ -134,7 +134,7 @@ M3 的边界为[单格主动侧面附着](docs/archive/reports/flex-coat.md)和�
 
 ## 环流视觉 v3（M6.3 方块环美学与真实互动闭环）
 
-本节跟踪 `feat/ring-visual-v3` 分支对环绕凋零风暴躯干的实体方块环（Ring-Flow）所做的视觉重构、真实物理互动闭环与云端自动化验收。不可变美术标杆以[环流视觉 v3 基线](docs/ring-visual-baseline-v3.md)、[决策 010（原版光影与雾效）](docs/decisions/0010-pack-lighting.md)与[决策 012（敲落取代抓取）](docs/decisions/0012-ring-knockdown-replaces-grab.md)为准，完整开发计划与验收数据见[开发计划](docs/ring-visual-v3-plan.md)和[Phase D 验收报告](docs/ring-visual-v3-phase-d-report.md)。
+本节跟踪 `feat/ring-visual-v3` 分支对环绕凋零风暴躯干的实体方块环（Ring-Flow）所做的视觉重构、真实物理互动闭环与云端自动化验收。不可变美术标杆以[环流视觉 v3 基线](docs/rendering/ring-visual-baseline-v3.md)、[决策 010（原版光影与雾效）](docs/decisions/0010-pack-lighting.md)与[决策 012（敲落取代抓取）](docs/decisions/0012-ring-knockdown-replaces-grab.md)为准，完整开发计划与验收数据见[开发计划](docs/rendering/ring-visual-v3-plan.md)和[Phase D 验收报告](docs/archive/reports/ring-visual-v3-phase-d-report.md)。
 
 - [x] **Phase A · 五层阶梯几何与开普勒轨道动力学**　在 `FlowPath` / `FlowRenderer` 实现 5 层错落阶梯环（3–5 组潮汐弧段、25°–40° 前视暗窗）、19.6° 对角倾角与 ±1.5° 进动、差速开普勒旋转与分层引力滞后，以及前 60% 拔地段严格零翻滚的入环轨迹；在 1∶1 全身原格尺幅（`-Dwitherstorm.detail=EXACT`）收紧环径至 `radius=1820` 贴合上躯干，并按 `scaleBoost` 保持 1∶1 三维厚度与 1∶32 前视净空（`clearance=16.1915 >= 15.9`）。
 - [x] **Phase B · 三段式同化色阶、战局专属品红与 8192 守恒上限**　维持 `FlowPacket.LIMIT == 8192`（冷包 `219,620 B`，稳态增量 `60 B`）与 2 字节视觉元数据开销；外环 L4–L5 保留 `47.65%` 原生地形色斑，内环 L1–L2 过渡至可辨识的深黑曜紫（`0x24163D` / `0x7050A4`）；严格遵守原版天光与距离雾效（零 `setupNoFog()`、零矢量辅助线），高饱和品红（`RGB(235, 58, 224)`）仅限 `DEBRIS_EJECT`、`REPAIR_DIRECT`、`REPAIR_RECALL` 战局状态。

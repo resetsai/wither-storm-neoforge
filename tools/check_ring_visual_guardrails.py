@@ -43,16 +43,20 @@ PHASE_ALLOWLIST = {
         "src/flexShowcase/java/io/github/resetsai/witherstorm/flex/RingShowcase.java",
         "tools/recipes/ring-v3-phase-d.txt",
         "tools/recipes/ring-v3-fullscale.txt",
-        ".github/workflows/ring-visual-v3-ci.yml",
         "tools/check_ring_visual_guardrails.py",
         "ROADMAP.md",
         "README.md",
+        "docs/INDEX.md",
+        "docs/REPO_MAP.md",
+        "docs/industrial-standards.md",
+        "docs/decisions/0012-ring-knockdown-replaces-grab.md",
+        "tools/check_arch_fitness.py",
     },
 }
 
 FORBIDDEN_FILES = {
     "docs/decisions/0006-interception.md",
-    "docs/DECISIONS.md",
+    "docs/archive/snapshots/DECISIONS.md",
 }
 
 FORBIDDEN_PATTERNS_IN_FLOW_RENDERER = [
@@ -91,7 +95,7 @@ def main() -> int:
         if p in FORBIDDEN_FILES or "StormTunnelTests" in p:
             errors.append(f"触碰禁区文件: {p}")
         if args.phase in PHASE_ALLOWLIST and p not in PHASE_ALLOWLIST[args.phase]:
-            if not p.startswith("docs/ring-visual-") and p != "tools/check_ring_visual_guardrails.py":
+            if not (p.startswith("docs/rendering/ring-visual-") or p.startswith("docs/archive/reports/ring-visual-")) and p != "tools/check_ring_visual_guardrails.py":
                 errors.append(f"Phase {args.phase} 越界修改文件: {p}")
 
     fp = REPO / "src/flex/java/io/github/resetsai/witherstorm/flex/FlowPacket.java"

@@ -3,7 +3,7 @@
 **状态**：不可变美术基线（用户于 2026-12-30 正式锁定）
 **工作分支**：`feat/ring-visual-v3`（自 `main` `c9f0063` 分叉）
 **交互式视觉核对台**：`wither-storm-ring-v3-workbench.html`（已通过视觉核对并锁定为本基线参照）
-**前置约束**：[AGENTS.md](../AGENTS.md)、[决策 003](decisions/0003-wound-lining.md)、[决策 004](decisions/0004-assimilation.md)、[决策 005](decisions/0005-full-size-intake.md)、[决策 006](decisions/0006-interception.md)、[决策 010](decisions/0010-pack-lighting.md)、[决策 011](decisions/0011-storm-protection.md)、[决策 012](decisions/0012-ring-knockdown-replaces-grab.md)
+**前置约束**：[AGENTS.md](../../AGENTS.md)、[决策 003](../decisions/0003-wound-lining.md)、[决策 004](../decisions/0004-assimilation.md)、[决策 005](../decisions/0005-full-size-intake.md)、[决策 006](../decisions/0006-interception.md)、[决策 010](../decisions/0010-pack-lighting.md)、[决策 011](../decisions/0011-storm-protection.md)、[决策 012](../decisions/0012-ring-knockdown-replaces-grab.md)
 
 本文件锁定凋零风暴方块环流的**不可变美术基线 v3**，作为 `feat/ring-visual-v3` 分支所有客户端渲染、路径演进、材质染蚀、阴影投影与视觉验收的唯一视觉准绳。任何后续优化不得突破下列硬性红线。
 
@@ -12,7 +12,7 @@
 ## 1. 不可违背的美术与工程红线
 
 1. **纯离散 1:1 体素构环，零辅助环线**：环带完全由真实离散体素方块与五层阶梯间的自然暗缝构成。严禁绘制任何科幻轨道线、圆环描边、丝带贴片或尘雾面片；调试轨迹引导线默认 `OFF`。
-2. **零硬编码暖金与日落滤镜**：严禁在风暴本体、环带方块或光束着色中烘焙暖金/黄昏打光。环境色温与受光方向完全交由原版世界时间与光影包（Iris）决定，严格遵循[决策 010](decisions/0010-pack-lighting.md)——绝不接管天空、雾或天气，绝不调用 `RenderSystem.setupNoFog()` 制造违和贴纸感。
+2. **零硬编码暖金与日落滤镜**：严禁在风暴本体、环带方块或光束着色中烘焙暖金/黄昏打光。环境色温与受光方向完全交由原版世界时间与光影包（Iris）决定，严格遵循[决策 010](../decisions/0010-pack-lighting.md)——绝不接管天空、雾或天气，绝不调用 `RenderSystem.setupNoFog()` 制造违和贴纸感。
 3. **五层阶梯环 + 三道斜向紫光，底部无龙卷风**：保持约 `18°–20°` 天体倾角与三道斜向紫色牵引光束，不制作底部龙卷风漏斗。
 4. **色彩语法即零 UI 战局可读性**：
    - 被拔起地形块保留 `100%` 天然像素原色，随入环绕行圈数与层级向深黑曜紫平滑染蚀；
@@ -49,7 +49,7 @@
 ### 支柱三：大气透视、云层遮挡与移动体素日食
 
 - **自然距离雾化与云层深度遮挡**：环带远侧方块平滑融入世界天空雾色，云层按真实深度关系遮挡远侧环带、退居近侧环带之后，彻底消除 `setupNoFog()` 带来的“前景贴纸感”。
-- **移动体素日食（Moving Voxel Eclipse）**：倾斜潮汐弧段掠过太阳/月亮方向向量时，在下方地表投射破碎、随轨道移动的体素阴影。在 Iris 启用阴影阶段时遵循[决策 010](decisions/0010-pack-lighting.md)进入阴影通道。
+- **移动体素日食（Moving Voxel Eclipse）**：倾斜潮汐弧段掠过太阳/月亮方向向量时，在下方地表投射破碎、随轨道移动的体素阴影。在 Iris 启用阴影阶段时遵循[决策 010](../decisions/0010-pack-lighting.md)进入阴影通道。
 - **四套世界光影基准对照**：核对台提供**暴风阴天 / 中性正午 / 黄昏 Iris 光影 / 深夜月光**四档环境切换，验证暖金色调仅来源于黄昏低角度世界太阳与光影受光面，风暴本体与环带方块绝无硬编码偏色。
 
 ### 支柱四：三道斜向牵引光束、咽喉顿挫分流与玻璃微体素折射（决策 003）

@@ -2,13 +2,13 @@
 
 > Branch: `feat/ring-visual-v3` (synced with `origin/main @ 6094089` via merge commit `7501272`)
 > Verified Commit: `7480157` — GitHub Actions Run [`#52837760675`](https://github.com/resetsai/wither-storm-neoforge/actions/runs/52837760675) (**4/4 parallel jobs GREEN**)
-> Art Baseline: `docs/ring-visual-baseline-v3.md` (Immutable Art Baseline v3)
+> Art Baseline: `docs/rendering/ring-visual-baseline-v3.md` (Immutable Art Baseline v3)
 > Rendering Mandate: **M6.5a 全身原格渲染 · 逐格表面** (`-Dwitherstorm.detail=EXACT`, `44,712,048` exposed unit faces)
 > Date: 2026-12-30
 
 ## 1. Execution Summary & Cloud-First CI Environment
 
-- **Cloud-First Verification (`GitHub Actions`)**: All builds, full GameTest suites, and headless `1280×720` client captures execute automatically on `ubuntu-latest` GitHub Actions runners (`xvfb-run` + Mesa `llvmpipe` OpenGL 4.5, Temurin OpenJDK 21, `ffmpeg` H.264/yuv420p) via `.github/workflows/ring-visual-v3-ci.yml` in **4 parallel jobs**:
+- **Cloud-First Verification (`GitHub Actions`)**: All builds, full GameTest suites, and headless `1280×720` client captures execute automatically on `ubuntu-latest` GitHub Actions runners (`xvfb-run` + Mesa `llvmpipe` OpenGL 4.5, Temurin OpenJDK 21, `ffmpeg` H.264/yuv420p) via the temporary Phase D branch CI workflow (retired before merge to `main`, now unified under `.github/workflows/build.yml`) in **4 parallel jobs**:
   1. `Guardrails + Build + 372+ GameTests` (5m46s) — **PASS**
   2. `Main Baseline Before/After Reference (1:32)` (2m07s) — **PASS**
   3. `1:32 LIVE Four-Lighting Stills + 30-Frame Video` (2m36s) — **PASS**
@@ -84,5 +84,4 @@ All final media from Run `#52837760675` are archived in Google Drive:
 - `src/flex/java/io/github/resetsai/witherstorm/flex/FlowRenderer.java`
 - `tools/recipes/ring-v3-fullscale.txt`
 - `tools/recipes/ring-v3-phase-d.txt`
-- `.github/workflows/ring-visual-v3-ci.yml`
-- `docs/ring-visual-v3-phase-d-report.md`
+- `docs/archive/reports/ring-visual-v3-phase-d-report.md`
