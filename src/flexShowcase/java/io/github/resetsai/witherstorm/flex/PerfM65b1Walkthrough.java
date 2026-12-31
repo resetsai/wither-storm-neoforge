@@ -125,7 +125,7 @@ public final class PerfM65b1Walkthrough {
             if (drop > maxDropY) maxDropY = drop;
         } else if ("TENTACLE".equals(watch)) {
             StormSupport s = StormSupport.at(player.serverLevel(), player.position());
-            if (s != null && s.mode() == StormSupport.Mode.LIVE && isSupported(player, s)) {
+            if (s != null && "LIVE".equals(s.mode().name()) && isSupported(player, s)) {
                 sawTentacleSupported = true;
                 tentacleMode = "LIVE";
                 if (s.includes(ARM_ANCHOR)) tentacleGroup = s.group(ARM_ANCHOR);
@@ -136,7 +136,7 @@ public final class PerfM65b1Walkthrough {
             }
         } else if ("REFILL".equals(watch)) {
             StormSupport s = StormSupport.at(player.serverLevel(), player.position());
-            if (s != null && s.mode() == StormSupport.Mode.LIVE && isSupported(player, s)) {
+            if (s != null && "LIVE".equals(s.mode().name()) && isSupported(player, s)) {
                 sawRefillSupported = true;
                 refillMode = "LIVE";
                 if (clientMatchesServer(s)) sawRefillClientMatch = true;
@@ -148,7 +148,7 @@ public final class PerfM65b1Walkthrough {
             if (climb > maxClimbY) maxClimbY = climb;
         } else if ("TORSO".equals(watch)) {
             StormSupport s = StormSupport.at(player.serverLevel(), player.position());
-            if (s != null && s.mode() == StormSupport.Mode.LIVE && isSupported(player, s)) {
+            if (s != null && "LIVE".equals(s.mode().name()) && isSupported(player, s)) {
                 sawTorsoSupported = true;
                 torsoMode = "LIVE";
                 if (s.includes(TORSO_SITE)) torsoGroup = s.group(TORSO_SITE);
