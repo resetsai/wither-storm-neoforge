@@ -125,9 +125,12 @@ final class StageSupply {
     boolean isProtectedFromSuction(BlockPos pos) {
         return !failed && world!=null && knockdownProtection.getOrDefault(pos,Long.MIN_VALUE)>world.getGameTime();
     }
-    void protectBlock(BlockPos pos,long protectUntil) {
-        if (!failed && world!=null && pos!=null && protectUntil>world.getGameTime())
-            knockdownProtection.merge(pos.immutable(),protectUntil,Math::max);
+    void protectBlock(ServerLevel level,BlockPos pos,long protectUntil) {
+        if (failed || level==null || pos==null) return;
+        long now=level.getGameTime();
+        if (protectUntil<=now) return;
+        if (knockdownProtection.size()>64) knockdownProtection.values().removeIf(until -> until<=now);
+        knockdownProtection.merge(pos.immutable(),protectUntil,Math::max);
     }
     static boolean isEntityProtectedFromSuction(Entity entity,long gameTime) {
         return entity!=null && entity.getPersistentData().getLong(KNOCKDOWN_PROTECT_TAG)>gameTime;
@@ -233,7 +236,13 @@ final class StageSupply {
     void persist() {
         // A failed readback may mean either version reached disk. Drop no receipt, retry no placement.
         failed=true;
-        file.commit(save());
+        final CompoundTag tag;
+        try {
+            tag=save();
+        } catch (RuntimeException ex) {
+            throw new StageSupplyFile.PreCommitException(ex.getMessage(),ex);
+        }
+        file.commit(tag);
         failed=false;
     }
 

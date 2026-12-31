@@ -202,7 +202,7 @@ final class StormStage extends SavedData {
     static void protectBlock(ServerLevel world,BlockPos pos,long protectUntil) {
         if (world!=world.getServer().overworld() || pos==null) return;
         var stage=world.getDataStorage().get(FACTORY,FILE);
-        if (stage!=null && stage.work!=null) stage.work.protectBlock(pos,protectUntil);
+        if (stage!=null && stage.work!=null) stage.work.protectBlock(world,pos,protectUntil);
     }
 
     static void knockdownMelee(ServerPlayer player,RingKnockdownPacket packet) {
@@ -228,7 +228,7 @@ final class StormStage extends SavedData {
     static void knockdownExplosion(ServerLevel world,Vec3 blastCenter,double blastRadius) {
         if (world!=world.getServer().overworld() || world.noSave) return;
         var stage=world.getDataStorage().get(FACTORY,FILE);
-        if (stage==null || stage.mode==StormPacket.Mode.STOP || stage.work==null || !stage.work.hasFlights()) return;
+        if (stage==null || stage.mode!=StormPacket.Mode.LIVE || stage.work==null || !stage.work.hasFlights()) return;
         try {
             stage.work.knockdownExplosion(world,blastCenter,blastRadius,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
         } catch (RuntimeException ex) {

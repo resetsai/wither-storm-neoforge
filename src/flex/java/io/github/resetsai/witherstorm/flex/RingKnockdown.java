@@ -52,7 +52,11 @@ public final class RingKnockdown {
         long until=falling.getPersistentData().getLong(StageSupply.KNOCKDOWN_PROTECT_TAG);
         if (until<=server.getGameTime()) return;
         var pos=falling.blockPosition();
-        if (server.getBlockState(pos).is(falling.getBlockState().getBlock()))
+        var placed=server.getBlockState(pos);
+        var orig=falling.getBlockState().getBlock();
+        if (!placed.isAir() && (placed.is(orig)
+                || orig instanceof net.minecraft.world.level.block.ConcretePowderBlock
+                || orig instanceof net.minecraft.world.level.block.AnvilBlock))
             StormStage.protectBlock(server,pos,until);
     }
 
@@ -217,12 +221,24 @@ public final class RingKnockdown {
                 }
             }
             if (!undos.isEmpty()) {
-                commitOrRollback(supply,undos);
-                for (var t : bounced) {
-                    t.setDeltaMovement(t.getDeltaMovement().scale(-0.2));
-                    t.getPersistentData().putLong(TRIDENT_HIT_TAG,now+TRIDENT_HIT_COOLDOWN_TICKS);
+                boolean committed=false;
+                try {
+                    commitOrRollback(supply,undos);
+                    committed=true;
+                } catch (StageSupplyFile.PreCommitException pre) {
+                    throw pre;
+                } catch (RuntimeException post) {
+                    committed=true;
+                    throw post;
+                } finally {
+                    if (committed) {
+                        for (var t : bounced) {
+                            t.setDeltaMovement(t.getDeltaMovement().scale(-0.2));
+                            t.getPersistentData().putLong(TRIDENT_HIT_TAG,now+TRIDENT_HIT_COOLDOWN_TICKS);
+                        }
+                        for (var p : discarded) p.discard();
+                    }
                 }
-                for (var p : discarded) p.discard();
             }
             return undos.size();
         } finally { supply.setBusy(false); }

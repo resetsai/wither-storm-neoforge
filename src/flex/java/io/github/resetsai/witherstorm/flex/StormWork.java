@@ -67,8 +67,8 @@ final class StormWork {
         return !supply.units().isEmpty();
     }
 
-    void protectBlock(BlockPos pos,long protectUntil) {
-        supply.protectBlock(pos,protectUntil);
+    void protectBlock(ServerLevel world,BlockPos pos,long protectUntil) {
+        supply.protectBlock(world,pos,protectUntil);
     }
 
     StageSupply.KnockdownResult knockdownMelee(ServerPlayer player,UUID unitId,int protectTicks) {
@@ -216,6 +216,8 @@ final class StormWork {
                     supply.sweepProjectiles(world,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
                 } catch (StageSupplyFile.PreCommitException ex) {
                     LogUtils.getLogger().warn("Ring projectile sweep rolled back before commit: {}",ex.getMessage());
+                } catch (IllegalStateException ex) {
+                    LogUtils.getLogger().error("Ring projectile sweep post-commit verification failed; supply paused",ex);
                 }
             }
             broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
