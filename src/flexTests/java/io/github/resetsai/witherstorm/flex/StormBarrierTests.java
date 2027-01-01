@@ -106,6 +106,14 @@ public final class StormBarrierTests {
         h.assertTrue(!ray.stopped() && ray.block()==null,"Unrelated wall stopped the beam");
     }
 
+    private static boolean laneReady(ServerLevel world,ChunkPos home) {
+        for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) {
+            var p=new BlockPos(((home.x+dx)<<4)+8,SITE.getY(),((home.z+dz)<<4)+8);
+            if (!TendrilTrace.loaded(world,p)) return false;
+        }
+        return true;
+    }
+
     @GameTest(template="joint",batch="stormBarrier",timeoutTicks=200)
     public static void movingCover(GameTestHelper h) {
         var world=h.getLevel();
@@ -143,7 +151,7 @@ public final class StormBarrierTests {
                 var pos=new ChunkPos(home.x+x,home.z+z);
                 if (world.setChunkForced(pos.x,pos.z,true)) forced.add(pos);
             }
-            for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) world.getChunk(home.x+dx,home.z+dz);
+            for (int dx=-2;dx<=2;dx++) for (int dz=-2;dz<=2;dz++) world.getChunk(home.x+dx,home.z+dz);
         } catch (RuntimeException | Error e) {
             release.run();
             throw e;
@@ -154,7 +162,7 @@ public final class StormBarrierTests {
             if (released[0]) return;
             elapsed[0]++;
             if (!started[0]) {
-                if (!TendrilTrace.loaded(world,SITE)) {
+                if (!laneReady(world,home)) {
                     if (elapsed[0]>=180) {
                         started[0]=true;
                         release.run();
