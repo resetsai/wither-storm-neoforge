@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
 import java.util.LinkedHashMap;
+import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -17,6 +18,8 @@ final class FlowReplica {
     private final Vec3[] centerHistory = new Vec3[HISTORY];
     private int historyHead, historyCount;
     private LinkedHashMap<UUID,Track> tracks = new LinkedHashMap<>();
+    private final FlowSparks sparks = new FlowSparks();
+    private double lastSparkTick = Double.NaN;
 
     @FunctionalInterface interface Sink {
         void cube(UUID id,Vec3 center);
@@ -36,6 +39,7 @@ final class FlowReplica {
         final int lag;
         final long since;
         long sampled;
+        boolean sparkEmitted;
         Vec3 from, to, shown;
         Track(FlowPath.Unit unit,long since) {
             this.unit = unit;
@@ -53,7 +57,11 @@ final class FlowReplica {
         active.accept(packet,world.getGameTime());
     }
 
-    static void clear() { active = null; level = null; }
+    static void clear() {
+        if (active!=null) active.sparks.clear();
+        active = null;
+        level = null;
+    }
 
     static FlowReplica view(Level world) {
         return active!=null && world==level && active.visible(world.getGameTime()) ? active : null;
@@ -68,6 +76,8 @@ final class FlowReplica {
         var current = view(world);
         return current==null ? null : current.structure;
     }
+
+    FlowSparks sparks() { return sparks; }
 
     boolean accept(FlowPacket p,long now) {
         if (p.serial()<=serial) return false;
@@ -92,7 +102,13 @@ final class FlowReplica {
             var next = new LinkedHashMap<UUID,Track>();
             for (var unit : p.added()) {
                 var old = (continuous || sameTick) ? tracks.get(unit.id()) : null;
-                next.put(unit.id(),old!=null && old.unit.equals(unit) ? old : new Track(unit,nextSerial));
+                if (old!=null && old.unit.equals(unit)) {
+                    next.put(unit.id(),old);
+                } else {
+                    var fresh = new Track(unit,nextSerial);
+                    if (old!=null && Objects.equals(old.unit.target(),unit.target())) fresh.sparkEmitted = old.sparkEmitted;
+                    next.put(unit.id(),fresh);
+                }
             }
             tracks = next;
         } else {
@@ -100,12 +116,22 @@ final class FlowReplica {
                 forget();
                 return false;
             }
-            for (var unit : p.added()) if (tracks.containsKey(unit.id()) && !p.removed().contains(unit.id())) {
+            for (var unit : p.added()) if (tracks.containsKey(unit.id())) {
+                forget();
+                return false;
+            }
+            for (var unit : p.updated()) if (!tracks.containsKey(unit.id())) {
                 forget();
                 return false;
             }
             for (var id : p.removed()) tracks.remove(id);
             for (var unit : p.added()) tracks.put(unit.id(),new Track(unit,nextSerial));
+            for (var unit : p.updated()) {
+                var prev = tracks.get(unit.id());
+                var next = new Track(unit,nextSerial);
+                if (prev!=null && Objects.equals(prev.unit.target(),unit.target())) next.sparkEmitted = prev.sparkEmitted;
+                tracks.put(unit.id(),next);
+            }
         }
         serial = nextSerial;
         prior = continuous ? latest : sameTick ? prior : null;
@@ -129,6 +155,8 @@ final class FlowReplica {
 
     private void forget() {
         tracks.clear();
+        sparks.clear();
+        lastSparkTick = Double.NaN;
         prior = latest = null;
         historyHead = historyCount = 0;
         revision = 0;
@@ -148,6 +176,12 @@ final class FlowReplica {
         if (!visible(now)) return 0;
         double fraction = now>received ? 1 : Math.clamp(partial,0,1);
         double interpTick = prior==null ? latest.tick : prior.tick+(latest.tick-prior.tick)*fraction;
+        if (Double.isNaN(lastSparkTick) || interpTick<lastSparkTick) {
+            lastSparkTick = interpTick;
+        } else if (interpTick>lastSparkTick) {
+            sparks.step((float)(interpTick-lastSparkTick));
+            lastSparkTick = interpTick;
+        }
         for (var track : tracks.values()) {
             if (track.sampled!=latest.serial) {
                 var endCenter = laggedCenter(track.lag);
@@ -164,6 +198,7 @@ final class FlowReplica {
                 track.sampled = latest.serial;
             }
             track.shown = track.from==track.to ? track.to : track.from.lerp(track.to,fraction);
+            maybeEmitSparks(track,interpTick);
             var ringCenter = laggedCenter(track.lag);
             if (track.unit.peel()!=null && track.unit.source().equals(track.shown))
                 sink.handoff(track.unit,track.shown,interpTick,latest.radius,ringCenter);
@@ -172,11 +207,30 @@ final class FlowReplica {
         return tracks.size();
     }
 
+    private void maybeEmitSparks(Track track,double interpTick) {
+        var tgt = track.unit.target();
+        if (tgt==null || track.sparkEmitted || interpTick<tgt.launchTick()) return;
+        double u = Math.clamp((interpTick-tgt.launchTick())/tgt.duration(),0.0,1.0);
+        if (tgt.mode()==FlowPath.Target.MODE_DEFLECT && u>=RepairArc.DEFLECT_SPLIT) {
+            track.sparkEmitted = true;
+            var stop = RepairArc.standoffPoint(tgt.pos(),tgt.face());
+            sparks.emitDeflect(stop.x,stop.y,stop.z,tgt.face().getStepX(),tgt.face().getStepY(),
+                    tgt.face().getStepZ(),14,FlowPath.seed(track.unit.id())^tgt.launchTick());
+        } else if (tgt.mode()==FlowPath.Target.MODE_REPAIR && u>=0.98) {
+            track.sparkEmitted = true;
+            var c = Vec3.atCenterOf(tgt.pos());
+            sparks.emitArrival(c.x,c.y,c.z,8,FlowPath.seed(track.unit.id())^tgt.launchTick());
+        }
+    }
+
     FlowPath.Hit hit(Vec3 from,Vec3 to,long now) {
         if (!visible(now) || !FlowPath.valid(from) || !FlowPath.valid(to)) return null;
         FlowPath.Hit best = null;
-        for (var track : tracks.values()) if (track.shown!=null && FlowPath.visualPhase(track.unit.visual())!=FlowPath.PHASE_OVERCAP_SHRED)
-            best = FlowPath.nearer(best,track.unit.id(),track.shown,from,to);
+        for (var track : tracks.values()) {
+            int phase = FlowPath.visualPhase(track.unit.visual());
+            if (track.shown!=null && phase!=FlowPath.PHASE_OVERCAP_SHRED && phase!=FlowPath.PHASE_LINED_DEFLECT)
+                best = FlowPath.nearer(best,track.unit.id(),track.shown,from,to);
+        }
         return best;
     }
 }
