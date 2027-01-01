@@ -106,30 +106,65 @@ public final class StormBarrierTests {
         h.assertTrue(!ray.stopped() && ray.block()==null,"Unrelated wall stopped the beam");
     }
 
-    @GameTest(template="joint",timeoutTicks=200)
+    @GameTest(template="joint",batch="stormBarrier",timeoutTicks=200)
     public static void movingCover(GameTestHelper h) {
         var world=h.getLevel();
         h.assertTrue(world.getServer() instanceof GameTestServer,"GT only");
         var forced=new ArrayList<ChunkPos>();
+        var released=new boolean[]{false};
         var home=new ChunkPos(SITE);
-        for (int x=-2;x<=2;x++) for (int z=-2;z<=1;z++) {
-            var pos=new ChunkPos(home.x+x,home.z+z);
-            if (world.setChunkForced(pos.x,pos.z,true)) forced.add(pos);
-        }
-        Runnable release=()->{for (var c:forced) world.setChunkForced(c.x,c.z,false);};
-        h.runAfterDelay(25,()->{
-            var at=Vec3.atCenterOf(SITE);
-            var ahead=SITE.north(3);
-            boolean pending=false;
+        var ahead=SITE.north(3);
+        var removeBody=new Runnable[]{null};
+        Runnable release=()->{
+            if (released[0]) return;
+            released[0]=true;
             try {
-                h.assertTrue(TendrilTrace.loaded(world,SITE),"Unready lane");
-                h.assertTrue(world.isEmptyBlock(SITE) && world.isEmptyBlock(ahead) && !beam(world,at) && box(world,at)==StormShotSweep.CLEAR,
-                        "Not empty");
-                world.setBlockAndUpdate(SITE,Blocks.STONE.defaultBlockState());
-                var cells=new ArrayList<>(List.of(SITE));
-                var rigid=SubLevelAssemblyHelper.assembleBlocks(world,SITE,cells,BoundingBox3i.from(cells));
-                Runnable remove=()->SubLevelContainer.getContainer(world).removeSubLevel(rigid,SubLevelRemovalReason.REMOVED);
+                if (removeBody[0]!=null) {
+                    var remove=removeBody[0];
+                    removeBody[0]=null;
+                    remove.run();
+                }
+            } finally {
+                if (world.getBlockState(SITE).is(Blocks.STONE)) world.removeBlock(SITE,false);
+                if (world.getBlockState(ahead).is(Blocks.GRANITE)) world.removeBlock(ahead,false);
+                for (var c:forced) world.setChunkForced(c.x,c.z,false);
+                forced.clear();
+            }
+        };
+        try {
+            for (int x=-2;x<=2;x++) for (int z=-2;z<=1;z++) {
+                var pos=new ChunkPos(home.x+x,home.z+z);
+                if (world.setChunkForced(pos.x,pos.z,true)) forced.add(pos);
+            }
+            for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) world.getChunk(home.x+dx,home.z+dz);
+        } catch (RuntimeException | Error e) {
+            release.run();
+            throw e;
+        }
+        var started=new boolean[]{false};
+        var elapsed=new int[]{0};
+        h.onEachTick(()->{
+            if (released[0]) return;
+            elapsed[0]++;
+            if (!started[0]) {
+                if (!TendrilTrace.loaded(world,SITE)) {
+                    if (elapsed[0]>=180) {
+                        started[0]=true;
+                        release.run();
+                        h.fail("Unready lane");
+                    }
+                    return;
+                }
+                started[0]=true;
+                var at=Vec3.atCenterOf(SITE);
+                boolean pending=false;
                 try {
+                    h.assertTrue(world.isEmptyBlock(SITE) && world.isEmptyBlock(ahead) && !beam(world,at) && box(world,at)==StormShotSweep.CLEAR,
+                            "Not empty");
+                    world.setBlockAndUpdate(SITE,Blocks.STONE.defaultBlockState());
+                    var cells=new ArrayList<>(List.of(SITE));
+                    var rigid=SubLevelAssemblyHelper.assembleBlocks(world,SITE,cells,BoundingBox3i.from(cells));
+                    removeBody[0]=()->SubLevelContainer.getContainer(world).removeSubLevel(rigid,SubLevelRemovalReason.REMOVED);
                     var original=rigid.getPlot().getCenterBlock();
                     lane(h,world,at);
                     world.setBlockAndUpdate(ahead,Blocks.GRANITE.defaultBlockState());
@@ -145,19 +180,16 @@ public final class StormBarrierTests {
                             lane(h,world,moved);
                             LogUtils.getLogger().info("STORM_COVER delta={} initial=blocked moved=blocked vacated=clear",
                                     moved.distanceTo(at));
-                        } finally {
-                            remove.run();
-                            release.run();
-                        }
+                        } finally { release.run(); }
                         h.succeed();
                     });
                     pending=true;
-                } finally { if (!pending) remove.run(); }
-            } finally {
-                if (!pending) {
-                    if (world.getBlockState(ahead).is(Blocks.GRANITE)) world.removeBlock(ahead,false);
-                    release.run();
-                }
+                } finally { if (!pending) release.run(); }
+                return;
+            }
+            if (elapsed[0]>=198) {
+                release.run();
+                h.fail("Timed out waiting for movingCover");
             }
         });
     }
