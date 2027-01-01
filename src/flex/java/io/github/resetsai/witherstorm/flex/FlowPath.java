@@ -194,6 +194,7 @@ final class FlowPath {
 
     /** Three-Stage Albedo Corruption factor in [0, 1] for ORBIT_NATURAL units. */
     static double corruption(Unit unit,double radius,double tick) {
+        if (!valid(radius) || !Double.isFinite(tick)) throw new IllegalArgumentException("Invalid flow geometry");
         int phase = visualPhase(unit.visual);
         if (phase!=PHASE_ORBIT) return 0;
         double age = tick-unit.born;
@@ -252,6 +253,8 @@ final class FlowPath {
 
     /** Tumbling inertia factor in [0, 1]: strictly 0 during TERRAIN_PRY and first 60% of BEAM_ASCENT. */
     static double tumble(Unit unit,Vec3 center,double radius,double tick) {
+        if (!valid(center) || !valid(radius) || !Double.isFinite(tick))
+            throw new IllegalArgumentException("Invalid flow geometry");
         double age = tick-unit.born;
         int free = unit.separation();
         if (age<=free) return 0;
@@ -270,7 +273,10 @@ final class FlowPath {
         return new Sample(unit.id,position(unit,center,radius,tick),1);
     }
 
+    /** Computes world position; PHASE_OVERCAP_SHRED intentionally stays on orbit path while shrinking in place. */
     static Vec3 position(Unit unit,Vec3 center,double radius,double tick) {
+        if (!valid(center) || !valid(radius) || !Double.isFinite(tick))
+            throw new IllegalArgumentException("Invalid flow geometry");
         double age = tick-unit.born;
         if (age<=0) return unit.source;
         // Extract vertically before moving laterally past the adjacent blocks (0.5s TERRAIN_PRY).

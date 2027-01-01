@@ -754,4 +754,42 @@ public final class RingCapacityBroadcastTests {
         LogUtils.getLogger().info("R2A_RING_CAP_NBT_OK rejected=0,-1,{} restored=4", FlowPacket.LIMIT + 1);
         h.succeed();
     }
+
+    @GameTest(batch = "auditBatch2", template = "joint")
+    public static void outOfOrderTwoStepDeltaDoesNotAdvanceSerial(GameTestHelper h) {
+        var replica = new FlowReplica();
+        var u1 = unit(1, FlowPath.PHASE_ORBIT);
+        var u1Shred = unit(1, FlowPath.PHASE_OVERCAP_SHRED);
+        var full = new FlowPacket(STAGE_ID, 1, NOW, -1, 1, CENTER, R, List.of(u1), List.of());
+        h.assertTrue(replica.accept(full, NOW), "Replica rejected baseline");
+
+        // Simulated twoStepDelta: drop(serial=2, base=1, rev=2), upsert(serial=3, base=2, rev=3).
+        var drop = new FlowPacket(STAGE_ID, 2, NOW + 1, 1, 2, CENTER, R, List.of(), List.of(u1.id()));
+        var upsert = new FlowPacket(STAGE_ID, 3, NOW + 1, 2, 3, CENTER, R, List.of(u1Shred), List.of());
+
+        // Out-of-order arrival: upsert arrives before drop -> rejected, must NOT advance serial to 3.
+        h.assertTrue(!replica.accept(upsert, NOW + 1), "Out-of-order upsert must be rejected");
+
+        // A recovery baseline with serial=2 (<= rejected upsert's serial=3) MUST still be accepted.
+        var recovery = new FlowPacket(STAGE_ID, 2, NOW + 2, -1, 2, CENTER, R, List.of(u1Shred), List.of());
+        h.assertTrue(replica.accept(recovery, NOW + 2) && replica.visible(NOW + 2),
+                "Rejected out-of-order delta prematurely advanced serial and blocked lower-serial recovery");
+        // Verify normal sequential drop+upsert still works cleanly.
+        var u1Back = unit(1, FlowPath.PHASE_ORBIT);
+        var drop2 = new FlowPacket(STAGE_ID, 3, NOW + 3, 2, 3, CENTER, R, List.of(), List.of(u1.id()));
+        var upsert2 = new FlowPacket(STAGE_ID, 4, NOW + 3, 3, 4, CENTER, R, List.of(u1Back), List.of());
+        h.assertTrue(replica.accept(drop2, NOW + 3) && replica.accept(upsert2, NOW + 3),
+                "Sequential twoStepDelta failed after recovery");
+        // Fresh replica receiving hide(serial=2) must retain serial watermark and reject stale full(serial=1).
+        var fresh = new FlowReplica();
+        fresh.accept(FlowPacket.hide(STAGE_ID, 2, NOW), NOW);
+        var staleFull = new FlowPacket(STAGE_ID, 1, NOW, -1, 1, CENTER, R, List.of(u1), List.of());
+        h.assertTrue(!fresh.accept(staleFull, NOW + 1) && !fresh.visible(NOW + 1),
+                "Fresh replica resurrected hidden ring from stale lower-serial snapshot");
+        var newerFull = new FlowPacket(STAGE_ID, 3, NOW + 2, -1, 3, CENTER, R, List.of(u1), List.of());
+        h.assertTrue(fresh.accept(newerFull, NOW + 2) && fresh.visible(NOW + 2),
+                "Fresh replica rejected newer snapshot after hide");
+        LogUtils.getLogger().info("AUDIT_BATCH2_FLOW_REPLICA_SERIAL_OK");
+        h.succeed();
+    }
 }

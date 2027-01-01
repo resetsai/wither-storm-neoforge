@@ -199,4 +199,18 @@ public final class ReserveTests {
             }
         }.run(470);
     }
+
+    @GameTest(batch="auditBatch2",template="joint")
+    public static void reserveInspectRejectsNullRigContract(GameTestHelper h) {
+        var reserve=new StormReserve();
+        boolean threwContract=false;
+        try {
+            reserve.inspect(null,h.getLevel().getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT),0);
+        } catch (IllegalStateException expected) {
+            threwContract=true;
+        }
+        h.assertTrue(threwContract,"StormReserve.inspect(null, ...) must throw IllegalStateException, not NPE");
+        LogUtils.getLogger().info("AUDIT_BATCH2_RESERVE_NULL_RIG_OK");
+        h.succeed();
+    }
 }

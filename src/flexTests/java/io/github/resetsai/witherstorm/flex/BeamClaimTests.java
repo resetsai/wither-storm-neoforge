@@ -419,4 +419,53 @@ public final class BeamClaimTests {
             h.succeed();
         });
     }
+
+    /** 6. Pause reset() preserves abortedPeels (e.g. world.noSave) while full resetAll() clears them. */
+    @GameTest(template = "joint", batch = "auditBatch1", timeoutTicks = 300)
+    public static void fullResetClearsAbortedPeelsWhilePausePreserves(GameTestHelper h) {
+        var t = new BeamClaimTests(SITE_RELOAD.offset(0, 0, 16));
+        t.world = h.getLevel();
+        t.withFixture(h, () -> {
+            var center = t.site.offset(0, 0, 0);
+            t.buildSlabRow(center);
+            var lift = t.planSlab(center);
+            var beam = t.newBeam();
+            beam.arm(t.op, center, t.pullCue(0), lift);
+            var supply = new StageSupply(t.stage);
+            supply.load(t.world);
+            var receipts = t.debitHead(0, lift, supply, beam);
+            h.assertTrue(receipts.size() == 1, "Initial debit failed");
+            var first = receipts.getFirst();
+            lift.acknowledge(first, t.world.getGameTime());
+            t.receiveAll(supply, receipts, h);
+
+            // Pause reset() retains abortedPeels for post-pause release.
+            beam.reset();
+            h.assertTrue(!beam.armed() && beam.claimCount() == 0
+                    && beam.pendingAbortedPeels().equals(List.of(first.id())),
+                    "Pause reset() must preserve abortedPeels");
+
+            // Full resetAll() clears abortedPeels completely.
+            beam.resetAll();
+            h.assertTrue(!beam.armed() && beam.claimCount() == 0
+                    && beam.pendingAbortedPeels().isEmpty(),
+                    "Full resetAll() must clear abortedPeels");
+            LogUtils.getLogger().info("AUDIT_BATCH1_BEAM_RESET_ALL_OK");
+            h.succeed();
+        });
+    }
+
+    /** 7. BeamClaim.size(tick) prunes expired leases; raw size() keeps unpruned map size. */
+    @GameTest(template = "joint", batch = "auditBatch2")
+    public static void beamClaimSizeWithTickPrunesExpired(GameTestHelper h) {
+        var claims = new BeamClaim();
+        var pos = new BlockPos(10, 64, 10);
+        h.assertTrue(claims.tryAcquire(pos, 10, 100L), "Initial claim failed");
+        h.assertTrue(claims.size() == 1 && claims.size(100L) == 1, "Active claim count mismatch");
+        long expired = 100L + BeamClaim.TTL_TICKS + 1L;
+        h.assertTrue(claims.size() == 1 && claims.size(expired) == 0 && claims.size() == 0,
+                "size(tick) did not prune expired lease");
+        LogUtils.getLogger().info("AUDIT_BATCH2_BEAM_CLAIM_PRUNE_OK");
+        h.succeed();
+    }
 }

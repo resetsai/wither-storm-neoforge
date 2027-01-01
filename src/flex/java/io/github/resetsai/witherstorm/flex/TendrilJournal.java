@@ -87,8 +87,11 @@ final class TendrilJournal {
     // CREATE_NEW excludes another outstanding debit, even if a callback obtained a second controller.
     void prepare(TendrilCut.Receipt receipt) {
         require(pending()==null,"已有触手实材等待入账");
+        var folder = intended.getParent();
+        boolean createdIntent = false;
         try {
-            Files.createDirectories(intended.getParent());
+            boolean created = Files.notExists(folder,LinkOption.NOFOLLOW_LINKS);
+            Files.createDirectories(folder);
             var bytes = new ByteArrayOutputStream();
             var out = new DataOutputStream(bytes);
             NbtIo.write(encode(receipt),out);
@@ -97,12 +100,26 @@ final class TendrilJournal {
             out.writeInt((int)checksum.getValue());
             require(bytes.size()<=LIMIT,"触手收据超出上限");
             try (var file = FileChannel.open(intended,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)) {
+                createdIntent = true;
                 ByteBuffer buffer = ByteBuffer.wrap(bytes.toByteArray());
                 while (buffer.hasRemaining()) file.write(buffer);
                 file.force(true);
             }
+            StageSupplyFile.DirSync.sync(folder);
+            if (created) StageSupplyFile.DirSync.sync(folder.getParent());
             require(encode(read(intended)).equals(encode(receipt)),"触手拆取意图回读不符");
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            if (createdIntent) {
+                // No world block has been removed yet; clean up the exclusively created .intent so
+                // a transient fsync/readback failure does not permanently block future debits.
+                try {
+                    Files.deleteIfExists(intended);
+                    StageSupplyFile.DirSync.sync(folder);
+                } catch (IOException cleanupEx) {
+                    e.addSuppressed(cleanupEx);
+                }
+            }
+            if (e instanceof IllegalStateException ise) throw ise;
             throw new IllegalStateException("无法写入触手拆取意图",e);
         }
     }
@@ -114,6 +131,7 @@ final class TendrilJournal {
             require(Files.notExists(held,LinkOption.NOFOLLOW_LINKS) && encode(read(intended)).equals(encode(receipt)),
                     "触手拆取意图已变化");
             Files.move(intended,held,StandardCopyOption.ATOMIC_MOVE);
+            StageSupplyFile.DirSync.sync(held.getParent());
             require(encode(read(held)).equals(encode(receipt)),"触手收据回读不符");
         } catch (IOException e) {
             throw new IllegalStateException("触手扣款未能确认，暂停核账",e);
@@ -125,6 +143,7 @@ final class TendrilJournal {
         if (current==null || !current.id().equals(id)) return false;
         try {
             Files.delete(held);
+            StageSupplyFile.DirSync.sync(held.getParent());
             return true;
         } catch (IOException e) {
             throw new IllegalStateException("触手收据确认失败，接收方须按原编号去重",e);

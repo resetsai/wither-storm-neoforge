@@ -90,8 +90,22 @@ final class StageSupplyFile {
     }
 
     void seal(UUID id,CompoundTag page) {
-        current();
+        try {
+            current();
+        } catch (RuntimeException ex) {
+            throw new PreCommitException(ex.getMessage(),ex);
+        }
         write(folder.resolve(id+".ids"),page,PAGE_LIMIT,false);
+    }
+
+    /** Remove an unreferenced sealed page file after main-ledger PreCommitException rollback. */
+    void unlinkSealed(UUID id) {
+        if (id==null) return;
+        try {
+            if (Files.deleteIfExists(folder.resolve(id+".ids"))) sync(folder);
+        } catch (IOException ignored) {
+            // Unreferenced page is ignored on reload; best-effort cleanup avoids orphan accumulation.
+        }
     }
 
     void commit(CompoundTag state) {
@@ -103,8 +117,16 @@ final class StageSupplyFile {
         committed=write(head,state,LIMIT,true);
     }
 
+    static final class DirSync {
+        static void sync(Path directory) throws IOException {
+            if (directory!=null && directory.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+                try (var dir=FileChannel.open(directory,StandardOpenOption.READ)) { dir.force(true); }
+            }
+        }
+    }
+
     private static void sync(Path directory) throws IOException {
-        try (var dir=FileChannel.open(directory,StandardOpenOption.READ)) { dir.force(true); }
+        DirSync.sync(directory);
     }
 
     private byte[] write(Path file,CompoundTag tag,int limit,boolean replace) {
@@ -132,12 +154,10 @@ final class StageSupplyFile {
             Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             moved=true;
             // Directory sync is available on POSIX. The first commit creates two directories.
-            if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-                sync(folder);
-                if (committed==null) {
-                    sync(folder.getParent());
-                    sync(folder.getParent().getParent());
-                }
+            sync(folder);
+            if (committed==null) {
+                sync(folder.getParent());
+                sync(folder.getParent().getParent());
             }
             require(Arrays.equals(read(file,limit),data),"整模物料提交后回读不符");
             return data;
