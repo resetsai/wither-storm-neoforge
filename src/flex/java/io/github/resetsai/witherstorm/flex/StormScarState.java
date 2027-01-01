@@ -180,6 +180,7 @@ final class StormScarState {
         budgetRetryRemaining = 0;
         resyncRequired = false;
         pendingResyncId = null;
+        completeEdits = null;
         retryRebuild = false;
     }
 
@@ -188,7 +189,6 @@ final class StormScarState {
         activeEpoch = 0;
         stagedReset = null;
         resetState();
-        completeEdits = null;
         fullRepackPending = false;
     }
 
@@ -243,7 +243,6 @@ final class StormScarState {
         activeId = id;
         activeEpoch = epoch;
         resetState();
-        completeEdits = null;
         replica = candidate;
         latestTime = time;
         latestRevision = revision;
@@ -265,12 +264,15 @@ final class StormScarState {
         List<StormEditsSnapshot> decoded = decodeAll(value.sections());
         if (decoded == null) {
             if (activeId == null) { resyncRequired = true; pendingResyncId = value.id(); }
+            else if (value.streamEpoch() > activeEpoch) { resyncRequired = true; }
             return;
         }
         if (replica != null) {
             if (validateAndCommitReset(
                     value.id(), value.streamEpoch(), value.time(), value.revision(), decoded, replica.volume())) {
                 stagedReset = null;
+            } else if (activeId != null && value.streamEpoch() > activeEpoch) {
+                resyncRequired = true;
             }
             return;
         }

@@ -328,6 +328,10 @@ final class BodyWounds {
             } else {
                 verifiedBySection.put(section, nextHoles);
             }
+            Map<Long, Long> rc = reconfirmedAir.get(section);
+            if (rc != null && rc.remove(packed) != null && rc.isEmpty()) {
+                reconfirmedAir.remove(section);
+            }
         }
         long[] prevUnknown = unknownBySection.get(section);
         long[] nextUnknown = removeValue(prevUnknown, packed);

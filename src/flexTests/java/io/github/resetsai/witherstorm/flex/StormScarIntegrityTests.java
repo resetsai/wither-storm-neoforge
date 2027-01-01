@@ -20,7 +20,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -225,29 +224,22 @@ public final class StormScarIntegrityTests {
         h.assertTrue(!cells.isEmpty(), "Need 1 Overworld solid cell");
         BlockPos pos = cells.get(0);
         Section sec = sectionOf(pos);
-        StormScars scars = StormScars.get(world);
+        StormDamageStore freshStore = StormDamageStore.read(damageTag(Map.of()));
+        StormScars scars = new StormScars(world, freshStore);
+        scars.observeBlock(pos, Blocks.AIR.defaultBlockState());
+        h.assertTrue(scars.localWounds().isPersistentlyDamaged(sec, pos.asLong()),
+                "In-memory damaged mark must be immediate in observeBlock()");
+        h.assertTrue(scars.damageStore().snapshot().isEmpty(),
+                "observeBlock() hot path must NOT synchronously flush StormDamageStore");
         scars.drain();
-        world.setChunkForced(sec.x(), sec.z(), true);
-        var chunk = world.getChunk(sec.x(), sec.z());
-        try {
-            StormScars.observe(chunk, pos, Blocks.AIR.defaultBlockState());
-            h.assertTrue(scars.bodyWounds().isPersistentlyDamaged(sec, pos.asLong()),
-                    "In-memory damaged mark must be immediate in observe()");
-            scars.drain();
-            long[] saved = scars.damageStore().snapshot().get(sec);
-            boolean found = false;
-            if (saved != null) {
-                for (long p : saved) {
-                    if (p == pos.asLong()) {
-                        found = true;
-                        break;
-                    }
-                }
+        long[] saved = scars.damageStore().snapshot().get(sec);
+        boolean found = false;
+        if (saved != null) {
+            for (long p : saved) {
+                if (p == pos.asLong()) { found = true; break; }
             }
-            h.assertTrue(found, "Coalesced drain() must flush damaged cell to StormDamageStore");
-        } finally {
-            world.setChunkForced(sec.x(), sec.z(), false);
         }
+        h.assertTrue(found, "Coalesced drain() must flush damaged cell to StormDamageStore");
         LogUtils.getLogger().info("R5_P14_COALESCED_STORE_SYNC_PASS");
         h.succeed();
     }
@@ -256,18 +248,25 @@ public final class StormScarIntegrityTests {
     public static void r5_p25_observeBeforeAssetsReadyBuffersAndApplies(GameTestHelper h) {
         ServerLevel world = h.getLevel();
         StormVolume vol = StormAssets.load().join().design().volume();
+        BlockState[] palette = StormGenerator.states(vol);
         List<BlockPos> cells = sampleDistinctSectionCells(
-                vol, 1, world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4);
-        h.assertTrue(!cells.isEmpty(), "Need 1 Overworld solid cell");
-        BlockPos pos = cells.get(0);
-        Section sec = sectionOf(pos);
+                vol, 2, world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4);
+        h.assertTrue(cells.size() >= 2, "Need 2 Overworld solid cells");
+        BlockPos damagedPos = cells.get(0);
+        BlockPos intactPos = cells.get(1);
+        Section damagedSec = sectionOf(damagedPos);
+        Section intactSec = sectionOf(intactPos);
+        BlockState authored = palette[vol.stateAt(intactPos.getX(), intactPos.getY(), intactPos.getZ())];
 
         StormDamageStore freshStore = StormDamageStore.read(damageTag(Map.of()));
         StormScars isolated = new StormScars(world, freshStore);
-        isolated.bufferPendingDamage(pos.asLong());
+        isolated.bufferPendingDamage(damagedPos.asLong(), Blocks.AIR.defaultBlockState());
+        isolated.bufferPendingDamage(intactPos.asLong(), authored);
         isolated.drain();
-        h.assertTrue(isolated.damageStore().snapshot().containsKey(sec),
+        h.assertTrue(isolated.damageStore().snapshot().containsKey(damagedSec),
                 "Buffered pre-asset damage must apply and persist on drain()");
+        h.assertTrue(!isolated.damageStore().snapshot().containsKey(intactSec),
+                "Buffered authored-state write must not cause false-positive damage");
         LogUtils.getLogger().info("R5_P25_PRE_ASSET_BUFFER_PASS");
         h.succeed();
     }
@@ -276,16 +275,26 @@ public final class StormScarIntegrityTests {
     public static void r5_p26_listenersDoNotLeakAcrossRestart(GameTestHelper h) {
         ServerLevel world = h.getLevel();
         StormAssets.load().join();
-        AtomicInteger hits = new AtomicInteger();
-        StormScars.onSectionChange(sec -> hits.incrementAndGet());
-        StormScars.stopped(new ServerStoppedEvent(world.getServer()));
-        StormScars scars = StormScars.get(world);
-        Section unloaded = new Section(440, 4, 440);
-        for (int i = 0; i < 22; i++) {
-            scars.enqueue(unloaded);
-            scars.drain();
+        var savedListeners = new ArrayList<>(StormScars.listenersForTest());
+        StormScars isolated = new StormScars(world, StormDamageStore.read(damageTag(Map.of())));
+        StormScars prevActive = StormScars.swapActiveForTest(isolated);
+        try {
+            AtomicInteger hits = new AtomicInteger();
+            StormScars.onSectionChange(sec -> hits.incrementAndGet());
+            StormScars.clearActiveForServer(world.getServer());
+            StormScars fresh = new StormScars(world, StormDamageStore.read(damageTag(Map.of())));
+            StormScars.swapActiveForTest(fresh);
+            Section unloaded = new Section(440, 4, 440);
+            for (int i = 0; i < 22; i++) {
+                fresh.enqueue(unloaded);
+                fresh.drain();
+            }
+            h.assertTrue(hits.get() == 0, "Listeners registered before server stop must not fire after restart");
+        } finally {
+            StormScars.swapActiveForTest(prevActive);
+            StormScars.listenersForTest().clear();
+            StormScars.listenersForTest().addAll(savedListeners);
         }
-        h.assertTrue(hits.get() == 0, "Listeners registered before stopped() must not fire after restart");
         LogUtils.getLogger().info("R5_P26_LISTENER_CLEANUP_PASS");
         h.succeed();
     }

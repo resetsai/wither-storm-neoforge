@@ -31,7 +31,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.minecraft.server.MinecraftServer;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -67,7 +69,7 @@ public final class StormScars {
     private final StormDamageStore store;
     private final LinkedHashMap<Section, Integer> pending = new LinkedHashMap<>();
     private final LinkedHashSet<Section> budgetDeferred = new LinkedHashSet<>();
-    private final LinkedHashSet<Long> pendingDamage = new LinkedHashSet<>();
+    private final LinkedHashMap<Long, BlockState> pendingDamage = new LinkedHashMap<>();
     private final Map<Section, StormEditsSnapshot> display = new LinkedHashMap<>();
     private final Map<Long, Set<Section>> sectionsByColumn = new HashMap<>();
     private final Set<Section> cold = new HashSet<>();
@@ -103,19 +105,16 @@ public final class StormScars {
         this.lastSavedDamagedRevision = wounds.damagedRevision();
     }
 
-    private static long columnKey(int chunkX, int chunkZ) {
-        return ((long) chunkZ << 32) | (chunkX & 0xffffffffL);
-    }
-
-    static long allocateStreamEpoch() {
-        return NEXT_STREAM_EPOCH.incrementAndGet();
-    }
+    private static long columnKey(int chunkX, int chunkZ) { return ((long) chunkZ << 32) | (chunkX & 0xffffffffL); }
+    static long allocateStreamEpoch() { return NEXT_STREAM_EPOCH.incrementAndGet(); }
 
     boolean damageUnverified() { return store.isUnverified() || pendingDamageOverflow; }
     StormDamageStore damageStore() { return store; }
+    BodyWounds localWounds() { return wounds; }
 
     private void syncDamageStore() {
         damageStoreDirty = false;
+        if (damageUnverified()) return;
         long rev = wounds.damagedRevision();
         if (rev != lastSavedDamagedRevision) {
             lastSavedDamagedRevision = rev;
@@ -161,13 +160,8 @@ public final class StormScars {
                 || active.wounds.isUnknown(section);
     }
 
-    public static StormEdits verified() {
-        return active == null ? null : active.authority;
-    }
-
-    static BodyWounds bodyWounds() {
-        return active == null ? null : active.wounds;
-    }
+    public static StormEdits verified() { return active == null ? null : active.authority; }
+    static BodyWounds bodyWounds() { return active == null ? null : active.wounds; }
 
     static boolean commitAuthoritativeRepair(ServerLevel level, StormVolume volume, BlockPos pos) {
         var scars = get(level);
@@ -208,20 +202,23 @@ public final class StormScars {
             nextMarks.set(i);
             chunk.setData(MARKS, nextMarks);
         }
-        var scars = get(level);
+        get(level).observeBlock(pos, next);
+    }
+
+    void observeBlock(BlockPos pos, BlockState next) {
         if (next != null) {
             long packed = pos.asLong();
-            if (scars.ensureAssets()) {
-                int baseState = scars.volume.stateAt(pos.getX(), pos.getY(), pos.getZ());
-                if (baseState > 0 && baseState < scars.palette.length && !next.equals(scars.palette[baseState])
-                        && scars.wounds.markDamaged(Section.at(pos.getX(), pos.getY(), pos.getZ()), packed)) {
-                    scars.damageStoreDirty = true;
+            if (ensureAssets()) {
+                int baseState = volume.stateAt(pos.getX(), pos.getY(), pos.getZ());
+                if (baseState > 0 && baseState < palette.length && !next.equals(palette[baseState])
+                        && wounds.markDamaged(Section.at(pos.getX(), pos.getY(), pos.getZ()), packed)) {
+                    damageStoreDirty = true;
                 }
             } else {
-                scars.bufferPendingDamage(packed);
+                bufferPendingDamage(packed, next);
             }
         }
-        scars.enqueue(Section.at(pos.getX(), pos.getY(), pos.getZ()));
+        enqueue(Section.at(pos.getX(), pos.getY(), pos.getZ()));
     }
 
     @SubscribeEvent
@@ -271,27 +268,56 @@ public final class StormScars {
         }
     }
 
-    void bufferPendingDamage(long packed) {
-        if (pendingDamageOverflow || pendingDamage.contains(packed)) return;
-        if (pendingDamage.size() >= MAX_PENDING_DAMAGE) {
+    void bufferPendingDamage(long packed, BlockState next) {
+        if (pendingDamageOverflow || next == null) return;
+        if (!pendingDamage.containsKey(packed) && pendingDamage.size() >= MAX_PENDING_DAMAGE) {
             pendingDamageOverflow = true;
             LogUtils.getLogger().warn("STORM_SCAR_DAMAGE_OVERFLOW max={} failing closed", MAX_PENDING_DAMAGE);
         } else {
-            pendingDamage.add(packed);
+            pendingDamage.put(packed, next);
         }
     }
 
+    private void flushPendingDamage() {
+        if (pendingDamage.isEmpty() || !ensureAssets()) return;
+        for (var e : pendingDamage.entrySet()) {
+            long packed = e.getKey();
+            int x = BlockPos.getX(packed), y = BlockPos.getY(packed), z = BlockPos.getZ(packed);
+            int baseState = volume.stateAt(x, y, z);
+            if (baseState > 0 && baseState < palette.length && !e.getValue().equals(palette[baseState])
+                    && wounds.markDamaged(Section.at(x, y, z), packed)) {
+                damageStoreDirty = true;
+            }
+        }
+        pendingDamage.clear();
+    }
+
     @SubscribeEvent
-    public static void stopped(ServerStoppedEvent event) {
-        StormEyeLedger.close(event.getServer());
-        StormSupport.reset(event.getServer().overworld());
-        LISTENERS.clear();
+    public static void stopping(ServerStoppingEvent event) {
         if (active != null && active.level.getServer() == event.getServer()) {
+            active.flushPendingDamage();
+            if (active.damageStoreDirty) active.syncDamageStore();
+        }
+    }
+
+    static void clearActiveForServer(MinecraftServer server) {
+        if (active != null && active.level.getServer() == server) {
+            LISTENERS.clear();
             if (active.damageStoreDirty) active.syncDamageStore();
             active.pendingDamage.clear();
             active.wounds.clear();
             active = null;
         }
+    }
+
+    static StormScars swapActiveForTest(StormScars next) { StormScars prev = active; active = next; return prev; }
+    static List<Consumer<Section>> listenersForTest() { return LISTENERS; }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        StormEyeLedger.close(event.getServer());
+        StormSupport.reset(event.getServer().overworld());
+        clearActiveForServer(event.getServer());
     }
 
     void enqueue(Section section) {
@@ -453,16 +479,7 @@ public final class StormScars {
         if (damageStoreDirty) syncDamageStore();
         if (pending.isEmpty() && budgetDeferred.isEmpty() && pendingDamage.isEmpty()) return;
         if (!ensureAssets()) return;
-        if (!pendingDamage.isEmpty()) {
-            for (long packed : pendingDamage) {
-                int x = BlockPos.getX(packed), y = BlockPos.getY(packed), z = BlockPos.getZ(packed);
-                int baseState = volume.stateAt(x, y, z);
-                if (baseState > 0 && baseState < palette.length && wounds.markDamaged(Section.at(x, y, z), packed)) {
-                    damageStoreDirty = true;
-                }
-            }
-            pendingDamage.clear();
-        }
+        flushPendingDamage();
         int editsBefore = authority.editCount();
         int sectionsBefore = authority.sectionCount();
         long now = level.getGameTime();
@@ -564,33 +581,16 @@ public final class StormScars {
         return true;
     }
 
-    static void unwatch(ServerPlayer player) {
-        var cache = active;
-        if (cache != null && player != null) {
-            cache.queues.remove(player);
-        }
-    }
-
-    static boolean isWatching(ServerPlayer player) {
-        var cache = active;
-        return cache != null && player != null && cache.queues.containsKey(player);
-    }
+    static void unwatch(ServerPlayer player) { if (active != null && player != null) active.queues.remove(player); }
+    static boolean isWatching(ServerPlayer player) { return active != null && player != null && active.queues.containsKey(player); }
 
     static int outgoingCount(ServerPlayer player) {
-        var cache = active;
-        if (cache == null || player == null) {
-            return 0;
-        }
-        var q = cache.queues.get(player);
+        var q = (active == null || player == null) ? null : active.queues.get(player);
         return q == null ? 0 : q.outgoing.size();
     }
 
     static long playerStreamEpoch(ServerPlayer player) {
-        var cache = active;
-        if (cache == null || player == null) {
-            return 0;
-        }
-        var q = cache.queues.get(player);
+        var q = (active == null || player == null) ? null : active.queues.get(player);
         return q == null ? 0 : q.streamEpoch;
     }
 }
