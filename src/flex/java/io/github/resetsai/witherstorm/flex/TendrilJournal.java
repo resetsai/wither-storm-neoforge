@@ -88,7 +88,9 @@ final class TendrilJournal {
     void prepare(TendrilCut.Receipt receipt) {
         require(pending()==null,"已有触手实材等待入账");
         try {
-            Files.createDirectories(intended.getParent());
+            var folder = intended.getParent();
+            boolean created = Files.notExists(folder,LinkOption.NOFOLLOW_LINKS);
+            Files.createDirectories(folder);
             var bytes = new ByteArrayOutputStream();
             var out = new DataOutputStream(bytes);
             NbtIo.write(encode(receipt),out);
@@ -101,6 +103,8 @@ final class TendrilJournal {
                 while (buffer.hasRemaining()) file.write(buffer);
                 file.force(true);
             }
+            StageSupplyFile.sync(folder);
+            if (created) StageSupplyFile.sync(folder.getParent());
             require(encode(read(intended)).equals(encode(receipt)),"触手拆取意图回读不符");
         } catch (IOException e) {
             throw new IllegalStateException("无法写入触手拆取意图",e);
@@ -114,6 +118,7 @@ final class TendrilJournal {
             require(Files.notExists(held,LinkOption.NOFOLLOW_LINKS) && encode(read(intended)).equals(encode(receipt)),
                     "触手拆取意图已变化");
             Files.move(intended,held,StandardCopyOption.ATOMIC_MOVE);
+            StageSupplyFile.sync(held.getParent());
             require(encode(read(held)).equals(encode(receipt)),"触手收据回读不符");
         } catch (IOException e) {
             throw new IllegalStateException("触手扣款未能确认，暂停核账",e);
@@ -125,6 +130,7 @@ final class TendrilJournal {
         if (current==null || !current.id().equals(id)) return false;
         try {
             Files.delete(held);
+            StageSupplyFile.sync(held.getParent());
             return true;
         } catch (IOException e) {
             throw new IllegalStateException("触手收据确认失败，接收方须按原编号去重",e);

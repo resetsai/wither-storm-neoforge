@@ -34,6 +34,24 @@ final class StageSupplyIds {
         return row;
     }
 
+    record Checkpoint(int pages,int used,long tail0,long tail1) {}
+
+    Checkpoint checkpoint() {
+        return new Checkpoint(pages.size(),used,tail[0],tail[1]);
+    }
+
+    void rollback(Checkpoint mark,UUID id) {
+        spent.remove(id);
+        if (pages.size()>mark.pages) {
+            pages.remove(pages.size()-1);
+            tail[0]=mark.tail0;
+            tail[1]=mark.tail1;
+            used=tail.length;
+        } else {
+            used=mark.used;
+        }
+    }
+
     void add(StageSupplyFile file,UUID id) {
         require(!full() && !contains(id),"整模凭据已入账或已满");
         if (used==tail.length) {

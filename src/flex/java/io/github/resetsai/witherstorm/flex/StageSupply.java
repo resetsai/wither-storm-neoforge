@@ -324,11 +324,24 @@ final class StageSupply {
             short visual=FlowPath.packVisual(FlowPath.PHASE_ORBIT,paletteFor(held.cargo().state()),0);
             var unit=new FlowPath.Unit(held.id(),clock,source,point,held.peel(),visual);
             failed=true;
-            if (ringCapacity>0 && activeNonShredCount()>=ringCapacity) evictOldestOrbitWithPrior();
-            ids.add(file,held.id());
-            flights.put(held.id(),new Flight(unit,held.source(),held.cargo()));
-            motion=null;
-            persist();
+            var priorEvicted=ringCapacity>0 && activeNonShredCount()>=ringCapacity
+                    ? evictOldestOrbitWithPrior() : null;
+            var idMark=ids.checkpoint();
+            boolean idAdded=false;
+            try {
+                ids.add(file,held.id());
+                idAdded=true;
+                flights.put(held.id(),new Flight(unit,held.source(),held.cargo()));
+                motion=null;
+                persist();
+            } catch (StageSupplyFile.PreCommitException ex) {
+                flights.remove(held.id());
+                if (idAdded) ids.rollback(idMark,held.id());
+                if (priorEvicted!=null) flights.put(priorEvicted.unit.id(),priorEvicted);
+                motion=null;
+                clearFailedAfterRollback();
+                throw ex;
+            }
             require(cut.ack(world,held.id()),"整模已入账，触手收据待确认");
             return true;
         } finally { busy=false; }

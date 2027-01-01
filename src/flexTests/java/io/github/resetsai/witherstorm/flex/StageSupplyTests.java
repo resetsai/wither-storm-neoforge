@@ -438,4 +438,81 @@ public final class StageSupplyTests {
             }
         }.run(420);
     }
+
+    @GameTest(template="joint",batch="auditBatch1",timeoutTicks=500)
+    public static void stageAcceptPreCommitRollbackConservesDelta(GameTestHelper h) {
+        new Test(h,440) {
+            @Override boolean step(VolumeAccess ctx,int t) {
+                var owner=reopen();
+                var origin=point.add(3000,1200,0);
+                var first=cut();
+                h.assertTrue(owner.receive(world,first,origin,3000) && owner.credited()==1
+                        && owner.units().size()==1,"First receipt failed");
+                owner.setRingCapacity(1);
+
+                var second=cut();
+                var head=world.getServer().getWorldPath(LevelResource.ROOT).resolve("data")
+                        .resolve("witherstorm_stage_supply").resolve(stage.toString()).resolve("current.nbt");
+                byte[] backup;
+                try {
+                    backup=Files.readAllBytes(head);
+                    byte[] corrupted=backup.clone();
+                    corrupted[corrupted.length-1]^=0x5A;
+                    Files.write(head,corrupted);
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+
+                boolean threwPreCommit=false;
+                try {
+                    owner.receive(world,second,origin,3000);
+                } catch (StageSupplyFile.PreCommitException ex) {
+                    threwPreCommit=true;
+                } finally {
+                    try { Files.write(head,backup); } catch (IOException e) { throw new IllegalStateException(e); }
+                }
+
+                h.assertTrue(threwPreCommit,"Expected PreCommitException on tampered current.nbt");
+                h.assertTrue(!owner.isFailed(),"accept() left supply permanently failed after PreCommitException");
+                h.assertTrue(owner.credited()==1 && owner.units().size()==1
+                        && owner.units().getFirst().id().equals(first.id())
+                        && FlowPath.visualPhase(owner.units().getFirst().visual())==FlowPath.PHASE_ORBIT,
+                        "accept() did not roll back ids, flights, and evicted prior on PreCommitException");
+                h.assertTrue(new TendrilJournal(world,stage).pending()!=null
+                        && new TendrilJournal(world,stage).pending().id().equals(second.id()),
+                        "Pending receipt should remain unacknowledged after pre-commit rollback");
+
+                // Retry after restoring disk state: must succeed with delta == 0.
+                h.assertTrue(owner.receive(world,second,origin,3000) && !owner.isFailed()
+                        && owner.credited()==2 && owner.units().size()==2
+                        && new TendrilJournal(world,stage).pending()==null,
+                        "Retry after PreCommitException rollback failed");
+                var restored=reopen();
+                h.assertTrue(restored.credited()==2 && restored.units().size()==2
+                        && restored.stored()==0 && restored.placed()==0,"Delta conservation violated after reload");
+                // Also verify StageSupplyIds rollback across a 4096-ID page seal boundary without format change.
+                var idStage=UUID.randomUUID();
+                var idFile=new StageSupplyFile(world,idStage);
+                var ids=new StageSupplyIds(idStage);
+                for (int i=0;i<StageSupplyIds.PAGE;i++) ids.add(idFile,UUID.randomUUID());
+                var beforeSealTag=ids.save();
+                var sealMark=ids.checkpoint();
+                var spillId=UUID.randomUUID();
+                ids.add(idFile,spillId);
+                h.assertTrue(ids.size()==StageSupplyIds.PAGE+1 && ids.contains(spillId),"Page seal add failed");
+                ids.rollback(sealMark,spillId);
+                h.assertTrue(ids.size()==StageSupplyIds.PAGE && !ids.contains(spillId)
+                        && ids.save().equals(beforeSealTag),"StageSupplyIds page-seal rollback mismatch");
+                ids.add(idFile,spillId);
+                var reloadedIds=new StageSupplyIds(idStage);
+                reloadedIds.load(idFile,ids.save());
+                h.assertTrue(reloadedIds.size()==StageSupplyIds.PAGE+1 && reloadedIds.contains(spillId),
+                        "StageSupplyIds reload after rollback+retry mismatch");
+
+                noLoot();
+                LogUtils.getLogger().info("AUDIT_BATCH1_STAGE_ACCEPT_ROLLBACK_OK credits=2 ids=4097");
+                return true;
+            }
+        }.run(420);
+    }
 }

@@ -419,4 +419,39 @@ public final class BeamClaimTests {
             h.succeed();
         });
     }
+
+    /** 6. Pause reset() preserves abortedPeels (e.g. world.noSave) while full resetAll() clears them. */
+    @GameTest(template = "joint", batch = "auditBatch1", timeoutTicks = 300)
+    public static void fullResetClearsAbortedPeelsWhilePausePreserves(GameTestHelper h) {
+        var t = new BeamClaimTests(SITE_RELOAD.offset(0, 0, 16));
+        t.world = h.getLevel();
+        t.withFixture(h, () -> {
+            var center = t.site.offset(0, 0, 0);
+            t.buildSlabRow(center);
+            var lift = t.planSlab(center);
+            var beam = t.newBeam();
+            beam.arm(t.op, center, t.pullCue(0), lift);
+            var supply = new StageSupply(t.stage);
+            supply.load(t.world);
+            var receipts = t.debitHead(0, lift, supply, beam);
+            h.assertTrue(receipts.size() == 1, "Initial debit failed");
+            var first = receipts.getFirst();
+            lift.acknowledge(first, t.world.getGameTime());
+            t.receiveAll(supply, receipts, h);
+
+            // Pause reset() retains abortedPeels for post-pause release.
+            beam.reset();
+            h.assertTrue(!beam.armed() && beam.claimCount() == 0
+                    && beam.pendingAbortedPeels().equals(List.of(first.id())),
+                    "Pause reset() must preserve abortedPeels");
+
+            // Full resetAll() clears abortedPeels completely.
+            beam.resetAll();
+            h.assertTrue(!beam.armed() && beam.claimCount() == 0
+                    && beam.pendingAbortedPeels().isEmpty(),
+                    "Full resetAll() must clear abortedPeels");
+            LogUtils.getLogger().info("AUDIT_BATCH1_BEAM_RESET_ALL_OK");
+            h.succeed();
+        });
+    }
 }

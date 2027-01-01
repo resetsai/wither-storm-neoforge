@@ -79,11 +79,18 @@ final class StormBeam {
         return false;
     }
 
+    /** Pauses/aborts all active heads while retaining abortedPeels for post-pause release (e.g. world.noSave). */
     void reset() {
         for (int h = 0; h < HEADS; h++) reset(h);
         claims.clear();
         rrTurn = 0;
         primaryHead = 0;
+    }
+
+    /** Full reset for stage/work reset: clears active heads, claims, and pending abortedPeels. */
+    void resetAll() {
+        reset();
+        abortedPeels.clear();
     }
 
     List<UUID> pendingAbortedPeels() {
