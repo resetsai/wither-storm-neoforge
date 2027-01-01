@@ -99,7 +99,8 @@ final class ThroatRouter {
 
     /**
      * Full-body 1:1 throat dispatch against {@link BodyWounds} + {@link WoundQueue}.
-     * Respects P2 cold-chunk fail-closed semantics, P4 tiers 1-3 allowlist, and ADR 0003 glass debounce.
+     * Respects P2 cold-chunk fail-closed semantics, P4 tiers 1-3 allowlist, and ADR 0003 glass debounce
+     * (emitting LINED_BLOCKED with 0.5-block standoff on first glass-lined hit when no READY wound exists).
      */
     static TissueRepair.Dispatch routeBody(
             ServerLevel level,
@@ -116,10 +117,16 @@ final class ThroatRouter {
         if (!isTier1to3(candidate)) {
             return new TissueRepair.Dispatch(TissueRepair.Route.ORBIT_INJECTION, null, 0);
         }
-        Optional<WoundQueue.Candidate> chosen = queue.selectNext(
+        WoundQueue.Selection selection = queue.selectWithLiningFeedback(
                 level, wounds, volume, anchor, nowTick, leased, reserved, connected, eyeMaskSampler);
-        if (chosen.isPresent()) {
-            return new TissueRepair.Dispatch(TissueRepair.Route.REPAIR_DIRECT, chosen.get().pos(), 0);
+        if (selection.ready().isPresent()) {
+            return new TissueRepair.Dispatch(TissueRepair.Route.REPAIR_DIRECT, selection.ready().get().pos(), 0);
+        }
+        if (selection.newlyLined().isPresent()) {
+            return new TissueRepair.Dispatch(
+                    TissueRepair.Route.LINED_BLOCKED,
+                    selection.newlyLined().get(),
+                    WoundFront.GLASS_DEFLECT_STANDOFF);
         }
         return new TissueRepair.Dispatch(TissueRepair.Route.ORBIT_INJECTION, null, 0);
     }
@@ -143,10 +150,10 @@ final class ThroatRouter {
         }
         WoundFront front = inspected.get();
         if (front.linedBlocked()) {
-            queue.recordGlassLined(target, nowTick);
+            queue.recordGlassLined(target, nowTick, front.reason() == WoundFront.Reason.GLASS_FACE);
             return TissueRepair.Route.LINED_BLOCKED;
         }
-        queue.clearGlassDebounce(target);
+        queue.clearGlassDebounceSingle(target);
         return front.reason() == WoundFront.Reason.READY
                 ? TissueRepair.Route.REPAIR_DIRECT
                 : TissueRepair.Route.ORBIT_INJECTION;

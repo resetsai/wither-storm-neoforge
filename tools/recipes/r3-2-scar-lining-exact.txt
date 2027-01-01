@@ -9,7 +9,7 @@ cam 2.5 -578 1009 2.5 -582 998
 wait 320
 /flex storm show 80 720 160 1
 /flex storm bind
-lens 2.5 -577 1013 2.5 -582 998
+lens 2.5 -579 1010 2.5 -582 998
 fov 56
 wait 180
 /stormsense
@@ -18,7 +18,7 @@ shot R32_01_IntactNear
 wait 65
 /stormsense
 shot R32_02_WoundOpenNear
-lens 2.5 -565 1043 2.5 -582 998
+lens 2.5 -575 1018 2.5 -582 998
 fov 56
 wait 42
 shot R32_03_WoundOpenBlend
@@ -28,16 +28,16 @@ wait 42
 shot R32_04_WoundOpenFar
 /execute in witherstorm:body_v1 run fill 0 -584 998 4 -580 998 minecraft:glass replace minecraft:air
 /execute in witherstorm:body_v1 run setblock 2 -582 997 minecraft:glass keep
-lens 2.5 -577 1013 2.5 -582 998
+lens 2.5 -579 1010 2.5 -582 998
 fov 56
 wait 65
 /stormsense
 shot R32_05_GlassLinedNear
-lens 12.5 -576 1009 2.5 -582 998
+lens 11.5 -578 1007 2.5 -582 998
 fov 56
 wait 38
 shot R32_06_GlassLinedOblique
-lens 2.5 -577 1013 2.5 -582 998
+lens 2.5 -579 1010 2.5 -582 998
 /time set 12500
 wait 42
 shot R32_07_GlassLinedDusk
@@ -51,13 +51,13 @@ shot R32_09_GlassLinedRain
 /weather clear
 wait 30
 /execute in witherstorm:body_v1 run fill 0 -584 998 4 -580 998 minecraft:air replace minecraft:glass
-/execute in witherstorm:body_v1 run setblock 2 -582 997 minecraft:air replace minecraft:glass
+/execute in witherstorm:body_v1 run fill 2 -582 997 2 -582 997 minecraft:air replace minecraft:glass
 wait 55
 /stormsense
 shot R32_10_GlassBrokenReopen
 /execute in witherstorm:body_v1 run tp @s 7.5 -579.62 1008.0 152.24 18.06
 origin 0 0 0
-wait 120
+wait 150
 cam 7.5 -578 1008 2.5 -581.5 998.5
 wait 36
 shot R32_11_RealBodyWound

@@ -6,9 +6,11 @@ import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -35,11 +37,14 @@ final class WoundQueue {
 
     record Candidate(BlockPos pos, WoundFront front, int tier, int headUrgency) {}
 
+    record Selection(Optional<Candidate> ready, Optional<BlockPos> newlyLined) {}
+
     private record Entry(BlockPos pos, int tier, int headUrgency, double distSqr) {}
 
     private final StormEyeLayout[] eyes;
     private final Map<Section, BlockPos[]> activeBySection = new HashMap<>();
     private final Map<BlockPos, Long> linedUntil = new HashMap<>();
+    private final Set<BlockPos> linedByFace = new HashSet<>();
     private final Map<BlockPos, Long> cooldownUntil = new HashMap<>();
     private int seenClearGeneration;
     private long seenSyncVersion;
@@ -56,24 +61,42 @@ final class WoundQueue {
     void clear() {
         activeBySection.clear();
         linedUntil.clear();
+        linedByFace.clear();
         cooldownUntil.clear();
         seenSyncVersion = 0L;
     }
 
     /** Records glass-lining debounce using {@link WoundFront#GLASS_DEFLECT_COOLDOWN_TICKS}. */
     void recordGlassLined(BlockPos pos, long nowTick) {
-        linedUntil.put(pos.immutable(), nowTick + WoundFront.GLASS_DEFLECT_COOLDOWN_TICKS);
+        recordGlassLined(pos, nowTick, false);
+    }
+
+    void recordGlassLined(BlockPos pos, long nowTick, boolean faceBlocked) {
+        var key = pos.immutable();
+        linedUntil.put(key, nowTick + WoundFront.GLASS_DEFLECT_COOLDOWN_TICKS);
+        if (faceBlocked) linedByFace.add(key);
+        else linedByFace.remove(key);
+    }
+
+    /** Clears glass-lining debounce on {@code pos} alone (never clears unrelated neighbors). */
+    void clearGlassDebounceSingle(BlockPos pos) {
+        linedUntil.remove(pos);
+        linedByFace.remove(pos);
     }
 
     /**
-     * Immediately clears glass-lining debounce at {@code pos} and its 6 axial neighbors,
-     * so wounds previously debounced by {@link WoundFront.Reason#GLASS} or
-     * {@link WoundFront.Reason#GLASS_FACE} resume immediately when glass is broken.
+     * Immediately clears glass-lining debounce at {@code pos} and any 6-axial neighbor that was
+     * specifically debounced by {@link WoundFront.Reason#GLASS_FACE}, without disturbing neighbors
+     * whose own cell is still covered by {@link WoundFront.Reason#GLASS}.
      */
     void clearGlassDebounce(BlockPos pos) {
-        linedUntil.remove(pos);
+        clearGlassDebounceSingle(pos);
+        if (linedByFace.isEmpty()) return;
         for (Direction face : FACES) {
-            linedUntil.remove(pos.relative(face));
+            var neighbor = pos.relative(face);
+            if (linedByFace.remove(neighbor)) {
+                linedUntil.remove(neighbor);
+            }
         }
     }
 
@@ -131,7 +154,13 @@ final class WoundQueue {
 
     /** Drops expired glass-lining and knockdown cooldown timestamps. */
     void pruneExpired(long nowTick) {
-        linedUntil.values().removeIf(until -> until <= nowTick);
+        linedUntil.entrySet().removeIf(e -> {
+            if (e.getValue() <= nowTick) {
+                linedByFace.remove(e.getKey());
+                return true;
+            }
+            return false;
+        });
         cooldownUntil.values().removeIf(until -> until <= nowTick);
     }
 
@@ -192,10 +221,6 @@ final class WoundQueue {
         return URGENCY_UNLATCHED;
     }
 
-    /**
-     * Selects the highest-priority ready wound not leased or on cooldown.
-     * Glass-lined candidates encountered during inspection are automatically debounced.
-     */
     Optional<Candidate> selectNext(
             ServerLevel level,
             BodyWounds wounds,
@@ -220,11 +245,26 @@ final class WoundQueue {
         return selectNext(level, wounds, volume, anchor, nowTick, leased, p -> false, connected, eyeMaskSampler);
     }
 
-    /**
-     * Separates transient in-flight {@code leased} targets (skipped for dispatch without poisoning
-     * adjacent wounds) from permanent {@code reserved} cells passed to {@link BodyWounds#inspect}.
-     */
     Optional<Candidate> selectNext(
+            ServerLevel level,
+            BodyWounds wounds,
+            StormVolume volume,
+            BlockPos anchor,
+            long nowTick,
+            Predicate<BlockPos> leased,
+            Predicate<BlockPos> reserved,
+            Predicate<BlockPos> connected,
+            IntFunction<StormEyeMask> eyeMaskSampler) {
+        return selectWithLiningFeedback(
+                level, wounds, volume, anchor, nowTick, leased, reserved, connected, eyeMaskSampler).ready();
+    }
+
+    /**
+     * Separates transient in-flight {@code leased} targets from permanent {@code reserved} cells
+     * passed to {@link BodyWounds#inspect}, and reports the first newly debounced glass-lined wound
+     * when no READY wound is available so callers can emit ADR 0003 {@code LINED_BLOCKED} feedback.
+     */
+    Selection selectWithLiningFeedback(
             ServerLevel level,
             BodyWounds wounds,
             StormVolume volume,
@@ -237,7 +277,7 @@ final class WoundQueue {
         sync(wounds);
         pruneExpired(nowTick);
         if (activeBySection.isEmpty()) {
-            return Optional.empty();
+            return new Selection(Optional.empty(), Optional.empty());
         }
         List<Entry> ranked = new ArrayList<>();
         int[] headOut = new int[1];
@@ -263,6 +303,7 @@ final class WoundQueue {
                 .thenComparingInt(Entry::headUrgency)
                 .thenComparingDouble(Entry::distSqr)
                 .thenComparing(Entry::pos));
+        BlockPos firstNewlyLined = null;
         for (Entry entry : ranked) {
             Optional<WoundFront> inspected = wounds.inspect(level, volume, entry.pos, reserved, connected);
             if (inspected.isEmpty()) {
@@ -270,13 +311,18 @@ final class WoundQueue {
             }
             WoundFront front = inspected.get();
             if (front.linedBlocked()) {
-                recordGlassLined(entry.pos, nowTick);
+                recordGlassLined(entry.pos, nowTick, front.reason() == WoundFront.Reason.GLASS_FACE);
+                if (firstNewlyLined == null) {
+                    firstNewlyLined = entry.pos;
+                }
                 continue;
             }
             if (front.reason() == WoundFront.Reason.READY) {
-                return Optional.of(new Candidate(entry.pos, front, entry.tier, entry.headUrgency));
+                return new Selection(
+                        Optional.of(new Candidate(entry.pos, front, entry.tier, entry.headUrgency)),
+                        Optional.empty());
             }
         }
-        return Optional.empty();
+        return new Selection(Optional.empty(), Optional.ofNullable(firstNewlyLined));
     }
 }

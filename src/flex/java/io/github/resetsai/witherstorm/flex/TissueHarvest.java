@@ -139,7 +139,12 @@ final class TissueHarvest {
     private static boolean validStorm(VolumeAccess ctx,ProjectedGrid.Hit hit,BlockState state,ItemStack tool,ItemStack old) {
         var grid = ctx.grid();
         var at = ctx.address(hit.pos());
-        return validCommon(ctx,hit,state,tool,old)
+        return grid.getServer().isSameThread()
+                && !grid.noSave
+                && grid.isInWorldBounds(at)
+                && grid.isPositionEntityTicking(at)
+                && grid.hasChunkAt(at)
+                && validCommon(ctx,hit,state,tool,old)
                 && grid.getBlockState(at)==state
                 && grid.getBlockEntity(at)==null
                 && !grid.getBlockTicks().hasScheduledTick(at,state.getBlock())

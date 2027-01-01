@@ -32,9 +32,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * R3-2 Dedicated GameTests: P4 tiers 1-4 repair allowlist, ThroatRouter glass-lining debounce,
- * TissueBook + TissueHarvest ShellBlocks.STORM assimilation/harvest, StormReserve.consumeDebris
- * conservation, StageSupply Format-1 split round-trip, and WoundQueue 6-neighbor glass clear +
- * leased-vs-reserved isolation.
+ * TissueBook + CellGrid + TissueHarvest ShellBlocks.STORM assimilation/harvest, StormReserve.consumeDebris
+ * conservation, StageSupply Format-1 split round-trip, and WoundQueue 6-neighbor GLASS_FACE clear +
+ * leased-vs-reserved isolation + routeBody LINED_BLOCKED feedback.
  */
 @GameTestHolder("witherstorm")
 @PrefixGameTestTemplate(false)
@@ -72,6 +72,7 @@ public final class AssimilationLiningTests {
             if (driver.elapsed >= timeoutTicks - 2) {
                 driver.done = true;
                 driver.cleanup();
+                h.fail("AssimilationLiningTests timed out");
                 return;
             }
             try {
@@ -84,13 +85,6 @@ public final class AssimilationLiningTests {
                 driver.done = true;
                 driver.cleanup();
                 throw failure;
-            }
-        });
-        h.runAfterDelay(timeoutTicks - 1, () -> {
-            if (!driver.done) {
-                driver.done = true;
-                driver.cleanup();
-                h.fail("AssimilationLiningTests timed out");
             }
         });
     }
@@ -180,9 +174,12 @@ public final class AssimilationLiningTests {
                     phase = 1;
                     return false;
                 }
+                // Next tick after phase 0 already ran FlexRig.tick -> CellGrid.cover(covered())!
                 if (phase == 1) {
+                    h.assertTrue(rig.projected().cells.coated(PANEL),
+                            "CellGrid.cover must accept assimilated STORM without throwing");
                     var center = ctx.center(PANEL);
-                    PlayerFixture.look(player, center.add(0, 0, 3), center);
+                    PlayerFixture.look(player, center.add(0, 0, -3), center);
                     var hit = Aim.pick(player, rig.projected());
                     h.assertTrue(hit != null && PANEL.equals(hit.pos()), "Player must aim at PANEL for silk harvest");
                     var silkTool = new ItemStack(Items.DIAMOND_PICKAXE);
@@ -206,7 +203,7 @@ public final class AssimilationLiningTests {
                     return false;
                 }
                 var center = ctx.center(PANEL);
-                PlayerFixture.look(player, center.add(0, 0, 3), center);
+                PlayerFixture.look(player, center.add(0, 0, -3), center);
                 var hit = Aim.pick(player, rig.projected());
                 h.assertTrue(hit != null && PANEL.equals(hit.pos()), "Player must aim at PANEL for plain harvest");
                 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
@@ -302,16 +299,19 @@ public final class AssimilationLiningTests {
                     if (volume.stateAt(x, y, z) <= 0) continue;
                     var a = new BlockPos(x, y, z);
                     if (queue.classifyTier(a, head, ch) != WoundQueue.TIER_BODY) continue;
+                    var secA = Section.at(a.getX(), a.getY(), a.getZ());
                     BlockPos bPos = null;
                     BlockPos supportB = null;
                     for (Direction d : Direction.values()) {
                         var cand = a.relative(d);
                         int cs = volume.stateAt(cand.getX(), cand.getY(), cand.getZ());
                         if (cs <= 0 || states[cs].is(Blocks.GLASS)) continue;
-                        if (Section.at(a.getX(), a.getY(), a.getZ()).equals(Section.at(cand.getX(), cand.getY(), cand.getZ()))) {
+                        if (secA.equals(Section.at(cand.getX(), cand.getY(), cand.getZ()))) {
                             for (Direction d2 : Direction.values()) {
                                 var sup = cand.relative(d2);
-                                if (sup.equals(a)) continue;
+                                if (sup.equals(a) || !secA.equals(Section.at(sup.getX(), sup.getY(), sup.getZ()))) {
+                                    continue;
+                                }
                                 int ss = volume.stateAt(sup.getX(), sup.getY(), sup.getZ());
                                 if (ss > 0 && !states[ss].is(Blocks.GLASS)) {
                                     bPos = cand;
@@ -383,8 +383,8 @@ public final class AssimilationLiningTests {
                 h.assertTrue(chosen.isPresent() && cellB.equals(chosen.get().pos()),
                         "Leasing cellA must allow selecting adjacent cellB without PROTECTED_FACE");
 
-                // 2. 6-neighbor glass-break debounce clear via reconfirmedAirCellsSince
-                queue.recordGlassLined(cellA, 500L);
+                // 2. 6-neighbor GLASS_FACE debounce clear via reconfirmedAirCellsSince
+                queue.recordGlassLined(cellA, 500L, true);
                 h.assertTrue(queue.isGlassDebounced(cellA, 520L), "cellA must be glass-debounced");
                 world.setBlockAndUpdate(cellB, Blocks.GLASS.defaultBlockState());
                 wounds.recordSection(sec, new long[]{cellA.asLong()});
@@ -392,15 +392,32 @@ public final class AssimilationLiningTests {
                 wounds.recordSection(sec, new long[]{cellA.asLong(), cellB.asLong()});
                 queue.sync(wounds);
                 h.assertFalse(queue.isGlassDebounced(cellA, 520L),
-                        "Breaking glass at neighbor cellB must immediately clear cellA debounce");
+                        "Breaking glass at neighbor cellB must immediately clear cellA GLASS_FACE debounce");
 
-                // 3. ThroatRouter.routeBody & verifyBodyArrival (mid-flight glass -> LINED_BLOCKED)
-                var dispatched = ThroatRouter.routeBody(
+                // 3. Direct GLASS debounce on cellA must NOT be cleared when neighbor cellB is checked on arrival
+                queue.recordGlassLined(cellA, 525L, false);
+                var arriveB = ThroatRouter.verifyBodyArrival(
+                        world, wounds, queue, volume, cellB, 526L, p -> false, p -> true);
+                h.assertTrue(arriveB == TissueRepair.Route.REPAIR_DIRECT && queue.isGlassDebounced(cellA, 526L),
+                        "verifyBodyArrival on cellB must not clear unrelated cellA glass debounce");
+
+                // 4. ThroatRouter.routeBody first-hit LINED_BLOCKED feedback + second-hit ORBIT_INJECTION
+                world.setBlockAndUpdate(cellB, Blocks.GLASS.defaultBlockState());
+                wounds.recordSection(sec, new long[]{cellB.asLong()});
+                var firstLined = ThroatRouter.routeBody(
                         world, wounds, queue, volume, cellB, Blocks.OAK_LOG.defaultBlockState(),
                         530L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
-                h.assertTrue(dispatched.route() == TissueRepair.Route.REPAIR_DIRECT && dispatched.target() != null,
-                        "ThroatRouter.routeBody must dispatch OAK_LOG to ready wound");
-                world.setBlockAndUpdate(cellB, Blocks.GLASS.defaultBlockState());
+                h.assertTrue(firstLined.route() == TissueRepair.Route.LINED_BLOCKED
+                        && cellB.equals(firstLined.target())
+                        && firstLined.standoff() == WoundFront.GLASS_DEFLECT_STANDOFF,
+                        "ThroatRouter.routeBody first glass-lined hit must emit LINED_BLOCKED");
+                var secondLined = ThroatRouter.routeBody(
+                        world, wounds, queue, volume, cellB, Blocks.OAK_LOG.defaultBlockState(),
+                        531L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
+                h.assertTrue(secondLined.route() == TissueRepair.Route.ORBIT_INJECTION && secondLined.target() == null,
+                        "Debounced glass-lined wound must fall back to ORBIT_INJECTION");
+
+                // 5. verifyBodyArrival mid-flight glass -> LINED_BLOCKED
                 var arrival = ThroatRouter.verifyBodyArrival(
                         world, wounds, queue, volume, cellB, 535L, p -> false, p -> true);
                 h.assertTrue(arrival == TissueRepair.Route.LINED_BLOCKED && queue.isGlassDebounced(cellB, 540L),
