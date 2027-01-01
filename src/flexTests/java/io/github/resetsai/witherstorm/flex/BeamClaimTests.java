@@ -454,4 +454,18 @@ public final class BeamClaimTests {
             h.succeed();
         });
     }
+
+    /** 7. BeamClaim.size(tick) prunes expired leases; raw size() keeps unpruned map size. */
+    @GameTest(template = "joint", batch = "auditBatch2")
+    public static void beamClaimSizeWithTickPrunesExpired(GameTestHelper h) {
+        var claims = new BeamClaim();
+        var pos = new BlockPos(10, 64, 10);
+        h.assertTrue(claims.tryAcquire(pos, 10, 100L), "Initial claim failed");
+        h.assertTrue(claims.size() == 1 && claims.size(100L) == 1, "Active claim count mismatch");
+        long expired = 100L + BeamClaim.TTL_TICKS + 1L;
+        h.assertTrue(claims.size() == 1 && claims.size(expired) == 0 && claims.size() == 0,
+                "size(tick) did not prune expired lease");
+        LogUtils.getLogger().info("AUDIT_BATCH2_BEAM_CLAIM_PRUNE_OK");
+        h.succeed();
+    }
 }

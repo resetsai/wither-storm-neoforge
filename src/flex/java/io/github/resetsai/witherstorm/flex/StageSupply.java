@@ -60,7 +60,7 @@ final class StageSupply {
     private final UUID stage;
     private final StageSupplyIds ids;
     private final LinkedHashMap<UUID,Flight> flights=new LinkedHashMap<>();
-    // Intentionally transient (non-persistent): short 3-5s gameTime anti-re-suction window cleared on reload.
+    // Intentionally transient (non-persistent): short 3-5s gameTime anti-re-suction window cleared on StageSupply/world reload (falling-block NBT tag expires independently via gameTime).
     private final Map<BlockPos,Long> knockdownProtection=new HashMap<>();
     private final Vec3[] centerHistory=new Vec3[CENTER_HISTORY];
     private int historyHead,historyCount;

@@ -151,7 +151,7 @@ final class StormReserve {
 
     /** Administrative read-back. Materialisation, if any, must separately debit the ledger. */
     BlockCargo inspect(UUID rig,Path root,long index) {
-        require(rig.equals(owner) && index>=0 && index<packed,"物料归属或索引无效");
+        require(rig!=null && rig.equals(owner) && index>=0 && index<packed,"物料归属或索引无效");
         long split=packed-tail.size();
         if (index>=split) return BlockCargo.read(tail.get((int)(index-split)));
         var page=pages.floorEntry(index).getValue();

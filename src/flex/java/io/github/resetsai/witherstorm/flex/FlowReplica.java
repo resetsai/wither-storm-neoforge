@@ -71,10 +71,12 @@ final class FlowReplica {
 
     boolean accept(FlowPacket p,long now) {
         if (p.serial()<=serial) return false;
-        serial = p.serial();
         boolean same = p.structure().equals(structure);
         if (p.center()==null) {
-            if (same) forget();
+            if (same) {
+                serial = p.serial();
+                forget();
+            }
             return same;
         }
         if (p.base()>=0 && (!same || p.base()!=revision || latest==null
@@ -82,25 +84,29 @@ final class FlowReplica {
             forget();
             return false;
         }
+        long nextSerial = p.serial();
         boolean continuous = same && visible(now) && latest.tick+1==p.tick();
         boolean sameTick = same && visible(now) && latest.tick==p.tick();
         if (p.base()<0) {
             var next = new LinkedHashMap<UUID,Track>();
             for (var unit : p.added()) {
                 var old = (continuous || sameTick) ? tracks.get(unit.id()) : null;
-                next.put(unit.id(),old!=null && old.unit.equals(unit) ? old : new Track(unit,serial));
+                next.put(unit.id(),old!=null && old.unit.equals(unit) ? old : new Track(unit,nextSerial));
             }
             tracks = next;
         } else {
-            for (var id : p.removed()) if (tracks.remove(id)==null) {
+            for (var id : p.removed()) if (!tracks.containsKey(id)) {
                 forget();
                 return false;
             }
-            for (var unit : p.added()) if (tracks.putIfAbsent(unit.id(),new Track(unit,serial))!=null) {
+            for (var unit : p.added()) if (tracks.containsKey(unit.id()) && !p.removed().contains(unit.id())) {
                 forget();
                 return false;
             }
+            for (var id : p.removed()) tracks.remove(id);
+            for (var unit : p.added()) tracks.put(unit.id(),new Track(unit,nextSerial));
         }
+        serial = nextSerial;
         prior = continuous ? latest : sameTick ? prior : null;
         latest = new Anchor(serial,p.tick(),p.center(),p.radius());
         if (continuous) {

@@ -54,10 +54,24 @@ public final class RingKnockdown {
         var pos=falling.blockPosition();
         var placed=server.getBlockState(pos);
         var orig=falling.getBlockState().getBlock();
-        if (!placed.isAir() && (placed.is(orig)
-                || orig instanceof net.minecraft.world.level.block.ConcretePowderBlock
-                || orig instanceof net.minecraft.world.level.block.AnvilBlock))
+        if (!placed.isAir() && matchesLandedBlock(orig,placed))
             StormStage.protectBlock(server,pos,until);
+    }
+
+    static boolean matchesLandedBlock(net.minecraft.world.level.block.Block orig,
+                                      net.minecraft.world.level.block.state.BlockState placed) {
+        if (placed.is(orig)) return true;
+        if (orig instanceof net.minecraft.world.level.block.AnvilBlock)
+            return placed.is(net.minecraft.tags.BlockTags.ANVIL);
+        if (orig instanceof net.minecraft.world.level.block.ConcretePowderBlock) {
+            var origKey=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(orig);
+            var placedKey=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(placed.getBlock());
+            String path=origKey.getPath();
+            return path.endsWith("_concrete_powder")
+                    && origKey.getNamespace().equals(placedKey.getNamespace())
+                    && placedKey.getPath().equals(path.substring(0,path.length()-"_powder".length()));
+        }
+        return false;
     }
 
     static StageSupply.KnockdownResult knockdown(StageSupply supply,ServerLevel level,UUID id,int protectTicks) {
