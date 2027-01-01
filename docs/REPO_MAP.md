@@ -56,7 +56,7 @@
 | 骨架/原稿/运动学 | `volume/SvolIndex.java` | `class` | 按分组构建的原始数组 BVH 包围盒索引 | `find()`, `all()`, `group()`, `select()` |
 | 骨架/原稿/运动学 | `volume/StormEdits.java` | `class` | body_v1 材质偏离稀疏投影 | `invalidate()`, `place()`, `group()`, `pack()` |
 | 骨架/原稿/运动学 | `motion/StormRig.java` | `class` | 完整体积 21 分组绑定与局部坐标转换 | `bind()`, `common()`, `family()`, `jawMix()` |
-| 骨架/原稿/运动学 | `motion/StormFrame.java` | `class` | 纯运动学姿态帧（模型空间偏移与旋转） | `project()`, `action()`, `deform()`, `eye()` |
+| 骨架/原稿/运动学 | `motion/StormFrame.java` | `class` | 纯运动学姿态帧（模型空间偏移与旋转） | `project()`, `hermite()`, `hermiteDeriv()`, `action()` |
 | 骨架/原稿/运动学 | `motion/StormSpatial.java` | `class` | 已接受姿态下的局部射线/包围盒/光束查询 | `beam()`, `box()`, `ray()`, `query()` |
 | 骨架/原稿/运动学 | `FlexRig.java` | `class` | 服务端主装配注册表与持久地址管理 | `build()`, `find()`, `read()`, `active()` |
 | 骨架/原稿/运动学 | `StormStage.java` | `class` | 创造模式纯方块本体总控协调器 | `active()`, `read()`, `update()`, `bondId()` |

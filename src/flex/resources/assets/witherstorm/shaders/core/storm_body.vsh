@@ -33,8 +33,14 @@ void main() {
         mat4 a=Frames[index], b=Frames[index+1];
         float w=UV0.y;
         vec4 q=normalize(mix(a[0],dot(a[0],b[0])<0.0 ? -b[0]:b[0],w));
-        vec3 rest=mix(a[1].xyz,b[1].xyz,w);
-        vec3 next=mix(a[2].xyz,b[2].xyz,w);
+        vec3 mRest0=vec3(a[1].w,a[2].w,a[3].w);
+        vec3 mRest1=vec3(b[1].w,b[2].w,b[3].w);
+        vec3 mNext0=a[3].xyz;
+        vec3 mNext1=b[3].xyz;
+        float w2=w*w, w3=w2*w;
+        float h00=2.0*w3-3.0*w2+1.0, h10=w3-2.0*w2+w, h01=-2.0*w3+3.0*w2, h11=w3-w2;
+        vec3 rest=h00*a[1].xyz+h10*mRest0+h01*b[1].xyz+h11*mRest1;
+        vec3 next=h00*a[2].xyz+h10*mNext0+h01*b[2].xyz+h11*mNext1;
         // Keep exactly matching positions where a deformed batch meets a stationary root.
         if (q.w!=1.0 || any(notEqual(q.xyz,vec3(0.0))) || any(notEqual(rest,next)))
             p=rotateBy(q,Position-rest)+next;

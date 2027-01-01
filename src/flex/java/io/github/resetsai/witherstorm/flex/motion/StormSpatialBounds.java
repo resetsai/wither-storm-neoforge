@@ -121,28 +121,48 @@ final class StormSpatialBounds {
         if (jawHi>=0) envelope(h.group(),2,h.hinge(),h.hinge(),jawLo,jawHi);
     }
 
-    // F(w,p)=T(w)+R(w)(p-P(w)). Relative to the midpoint, separate the
-    // affine term dT-Rmid*dP from the change in rotation. Shortest nlerp's
-    // angular speed never exceeds 4*tan(angle/4) per unit weight.
+    // F(w,p)=Rmid*p+(next(w)-Rmid*rest(w))+(R(w)-Rmid)*(p-rest(w)).
+    // The displacement curve E(w)=next(w)-Rmid*rest(w) is a cubic Bézier curve
+    // bounded by its 4 de Casteljau control points on [lo, hi].
+    private final Vector3d r0=new Vector3d(),r1=new Vector3d(),r2=new Vector3d(),r3=new Vector3d();
+    private final Vector3d n0=new Vector3d(),n1=new Vector3d(),n2=new Vector3d(),n3=new Vector3d();
+    private final Vector3d[] rc={r0,r1,r2,r3}, nc={n0,n1,n2,n3};
+
     private void envelope(int g,int k,Vector3dc a,Vector3dc b,double lo,double hi) {
         double w=(lo+hi)*.5;
         var s=frame.station(g,k);
         var t=frame.station(g,k+1);
+        var ms=frame.stationTangent(g,k);
+        var mt=frame.stationTangent(g,k+1);
+        var ra=frame.restStation(g,k);
+        var rb=frame.restStation(g,k+1);
+        var ma=frame.restTangent(g,k);
+        var mb=frame.restTangent(g,k+1);
         var qa=frame.orientation(g,k);
         var qb=frame.orientation(g,k+1);
         q.set(qa).nlerp(qb,w);
         double dot=Math.min(1,Math.abs(qa.dot(qb)));
         double omega=4*Math.sqrt((1-dot)/(1+dot))+EPS;
-        double radius=Math.max(a.lerp(b,lo,p).distance(center),a.lerp(b,hi,p).distance(center));
-        double drift=q.transform(b.sub(a,u)).distance(t.sub(s,v));
-        double d=.5*(hi-lo)*(drift+omega*(radius+half.length()))+EPS;
-        q.transform(p.set(center).fma(w-1,a).fma(-w,b)).fma(1-w,s).fma(w,t);
+        StormFrame.bezierSub(ra,ma,rb,mb,lo,hi,r0,r1,r2,r3);
+        StormFrame.bezierSub(s,ms,t,mt,lo,hi,n0,n1,n2,n3);
+        double radius=0;
+        double ex0=Double.POSITIVE_INFINITY,ey0=ex0,ez0=ex0,ex1=-ex0,ey1=ex1,ez1=ex1;
+        for (int c=0;c<4;c++) {
+            radius=Math.max(radius,rc[c].distance(center));
+            q.transform(u.set(rc[c]));
+            double dx=nc[c].x-u.x, dy=nc[c].y-u.y, dz=nc[c].z-u.z;
+            ex0=Math.min(ex0,dx); ex1=Math.max(ex1,dx);
+            ey0=Math.min(ey0,dy); ey1=Math.max(ey1,dy);
+            ez0=Math.min(ez0,dz); ez1=Math.max(ez1,dz);
+        }
+        double d=.5*(hi-lo)*(omega*(radius+half.length()))+EPS;
+        q.transform(p.set(center));
         r.set(q);
         double x=Math.abs(r.m00)*half.x+Math.abs(r.m10)*half.y+Math.abs(r.m20)*half.z+d;
         double y=Math.abs(r.m01)*half.x+Math.abs(r.m11)*half.y+Math.abs(r.m21)*half.z+d;
         double z=Math.abs(r.m02)*half.x+Math.abs(r.m12)*half.y+Math.abs(r.m22)*half.z+d;
-        min.min(u.set(p).sub(x,y,z));
-        max.max(v.set(p).add(x,y,z));
+        min.min(u.set(p.x+ex0-x,p.y+ey0-y,p.z+ez0-z));
+        max.max(v.set(p.x+ex1+x,p.y+ey1+y,p.z+ez1+z));
     }
 
     // Interval counterpart of ArmPath.coordinate. Do not select a single
