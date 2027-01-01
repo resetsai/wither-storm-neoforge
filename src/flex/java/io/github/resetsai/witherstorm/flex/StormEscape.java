@@ -14,6 +14,7 @@ final class StormEscape {
     // then needs a 32-tick transition and patrol waits twelve ticks to scan.
     // Retain the conservative motion filter through that first fresh scan.
     static final int LIMIT=64, DRIFT=64, LIFETIME=160;
+    private static final int ANY=StormBeam.HEADS;
     private static final long NONE=Long.MIN_VALUE/2;
     private static final double BONUS=.24;
 
@@ -37,17 +38,11 @@ final class StormEscape {
         }
     }
 
-    static final class History {
-        private long pull=NONE,escape=NONE,order=NONE;
-        private Contact contact;
-        private boolean leaving;
-        boolean passive(long t) { return pull!=NONE && t>=pull && t-pull<=DRIFT; }
-        double bonus(long t) {
-            if (escape==NONE) return 0;
-            long age=t-escape;
-            return age<0 || age>=LIFETIME?0:BONUS*(1.-age/(double)LIFETIME);
-        }
-        boolean stale(long t) { return !passive(t) && bonus(t)==0; }
+    private static final class Track {
+        long pull=NONE,order=NONE;
+        Contact contact;
+        boolean leaving;
+
         void touch(long t,long start,Contact here) {
             if (pull==t) return;
             leaving=order==start && t==pull+1 && contact!=null && contact.outward(here.mid,false);
@@ -55,14 +50,66 @@ final class StormEscape {
             order=start;
             contact=here;
         }
+
         boolean candidate(long t,long start,Vec3 mid) {
             return leaving && t==pull+1 && order==start && contact!=null && contact.outward(mid,true);
         }
-        boolean release(long t,long start,Vec3 mid) {
-            if (!candidate(t,start,mid)) return false;
-            escape=t;
+
+        void clear() {
             leaving=false;
             contact=null;
+        }
+    }
+
+    static final class History {
+        private long pull=NONE,escape=NONE;
+        private final Track[] tracks=new Track[ANY+1];
+
+        private static int slot(int head) {
+            return head>=0 && head<=ANY?head:ANY;
+        }
+
+        private Track track(int head) {
+            int s=slot(head);
+            var tr=tracks[s];
+            if (tr==null) tr=tracks[s]=new Track();
+            return tr;
+        }
+
+        boolean passive(long t) { return pull!=NONE && t>=pull && t-pull<=DRIFT; }
+        double bonus(long t) {
+            if (escape==NONE) return 0;
+            long age=t-escape;
+            return age<0 || age>=LIFETIME?0:BONUS*(1.-age/(double)LIFETIME);
+        }
+        boolean stale(long t) { return !passive(t) && bonus(t)==0; }
+
+        void touch(long t,long start,Contact here) { touch(t,start,ANY,here); }
+        void touch(long t,long start,int head,Contact here) {
+            track(head).touch(t,start,here);
+            if (pull==NONE || t>pull) pull=t;
+        }
+
+        boolean candidate(long t,long start,Vec3 mid) { return candidate(t,start,ANY,mid); }
+        boolean candidate(long t,long start,int head,Vec3 mid) {
+            // Still actively pulled by another overlapping beam on this tick: not escaped.
+            if (pull==t) return false;
+            var tr=tracks[slot(head)];
+            return tr!=null && tr.candidate(t,start,mid);
+        }
+
+        Vec3 backtrack(long t,long start,int head,Vec3 mid) {
+            if (candidate(t,start,head,mid)) return tracks[slot(head)].contact.mid.subtract(mid);
+            if (head!=ANY && tracks[ANY]!=null && candidate(t,start,ANY,mid))
+                return tracks[ANY].contact.mid.subtract(mid);
+            return null;
+        }
+
+        boolean release(long t,long start,Vec3 mid) { return release(t,start,ANY,mid); }
+        boolean release(long t,long start,int head,Vec3 mid) {
+            if (!candidate(t,start,head,mid)) return false;
+            escape=t;
+            for (var tr:tracks) if (tr!=null) tr.clear();
             return true;
         }
     }
@@ -80,18 +127,30 @@ final class StormEscape {
     }
 
     void touch(LivingEntity entity,long time,long start,Contact contact) {
+        touch(entity,time,start,ANY,contact);
+    }
+
+    void touch(LivingEntity entity,long time,long start,int head,Contact contact) {
         if (recent.size()>=LIMIT && !recent.containsKey(entity)) return;
-        recent.computeIfAbsent(entity,k->new History()).touch(time,start,contact);
+        recent.computeIfAbsent(entity,k->new History()).touch(time,start,head,contact);
     }
 
     Vec3 backtrack(LivingEntity entity,long time,long start,Vec3 mid) {
+        return backtrack(entity,time,start,ANY,mid);
+    }
+
+    Vec3 backtrack(LivingEntity entity,long time,long start,int head,Vec3 mid) {
         var row=recent.get(entity);
-        return row!=null && row.candidate(time,start,mid)?row.contact.mid.subtract(mid):null;
+        return row==null?null:row.backtrack(time,start,head,mid);
     }
 
     void leave(LivingEntity entity,long time,long start,Vec3 mid,int head) {
         var row=recent.get(entity);
-        if (row!=null && row.release(time,start,mid))
+        if (row==null) return;
+        boolean released=row.release(time,start,head,mid);
+        if (!released && head!=ANY && row.tracks[ANY]!=null)
+            released=row.release(time,start,ANY,mid);
+        if (released)
             LogUtils.getLogger().info("STORM_ESCAPE t={} head={} id={} type={} bonus={}",
                     time,head,entity.getUUID(),entity.getType(),row.bonus(time));
     }

@@ -1,5 +1,7 @@
 package io.github.resetsai.witherstorm.flex.motion;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -54,10 +56,21 @@ public final class StormScore {
     }
 
     public static Pose sample(double ticks,Cue cue) {
+        return sample(ticks,cue,List.of());
+    }
+
+    public static Pose sample(double ticks,Cue cue,List<Cue> extras) {
         if (!Double.isFinite(ticks)) throw new IllegalArgumentException("Invalid clock");
+        if (extras==null) extras=List.of();
         double t=ticks-cue.start;
-        if (!(t>0 && t<duration(cue.beat))) return new Pose(ticks,IDLE,0);
-        return new Pose(ticks,cue,t);
+        boolean primaryActive=t>0 && t<duration(cue.beat);
+        boolean anyExtra=false;
+        for (var ec:extras) {
+            double et=ticks-ec.start;
+            if (et>0 && et<duration(ec.beat)) { anyExtra=true; break; }
+        }
+        if (!primaryActive && !anyExtra) return new Pose(ticks,IDLE,0,List.of());
+        return primaryActive ? new Pose(ticks,cue,t,extras) : new Pose(ticks,IDLE,0,extras);
     }
 
     /** A superseded head loses attack permission immediately. Branches retain their inertia. */
@@ -69,14 +82,28 @@ public final class StormScore {
     }
 
     public static Pose interrupt(double ticks,Cue previous,Cue next) {
-        if (ticks<next.start) return sample(ticks,previous);
-        var to=sample(ticks,next);
-        if (ticks>=next.start+INTERRUPT_TICKS) return to;
+        return interruptAt(ticks,0,previous,next,List.of());
+    }
+
+    /** Blend smoothly from a revoked primary cue to a promoted surviving cue starting at switchTick,
+     * while preserving original cue start timestamps and independent secondary-head cues. */
+    public static Pose interruptAt(double ticks,double switchTick,Cue previous,Cue next,List<Cue> extras) {
+        if (extras==null) extras=List.of();
+        double pivot=switchTick>0 ? switchTick : next.start;
+        if (ticks<pivot) return sample(ticks,previous,extras);
+        var to=sample(ticks,next,extras);
+        if (ticks>=pivot+INTERRUPT_TICKS) return to;
         if (next.beat==Beat.IDLE && previous.beat==Beat.PULL && next.affected==11+2*previous.lead) {
             var hold=interrupt(next.start,IDLE,previous);
-            return new Pose(hold,to,ticks-next.start);
+            return new Pose(hold,to,ticks-pivot);
         }
-        return new Pose(sample(ticks,previous),to,ticks-next.start);
+        List<Cue> prevExtras=extras;
+        if (switchTick>0 && next.beat==Beat.PULL && !next.discharge() && next.lead!=previous.lead) {
+            prevExtras=new ArrayList<>(extras.size()+1);
+            prevExtras.add(next);
+            for (var c:extras) if (c.lead!=previous.lead) prevExtras.add(c);
+        }
+        return new Pose(sample(ticks,previous,prevExtras),to,ticks-pivot);
     }
 
     static double ease(double u) {
@@ -175,7 +202,12 @@ public final class StormScore {
             }
         }
 
-        private Pose(double ticks,Cue action,double t) {
+        private static Cue extraFor(List<Cue> extras,int head) {
+            for (var c:extras) if (c.lead()==head) return c;
+            return null;
+        }
+
+        private Pose(double ticks,Cue action,double t,List<Cue> extras) {
             fixedArms=false;
             before=after=null;
             blend=0;
@@ -185,7 +217,17 @@ public final class StormScore {
             var body=StormBody.sample(clock,cue,hand,accent);
             dx=body.dx(); dy=body.dy(); dz=body.dz();
             yaw=body.yaw(); pitch=body.pitch(); roll=body.roll();
-            for (int i=0;i<3;i++) heads[i]=StormHeads.sample(i,clock,cue,age,hand,accent);
+            for (int i=0;i<3;i++) {
+                var ec=extraFor(extras,i);
+                if (ec!=null && ec.beat()==Beat.PULL && !ec.discharge()) {
+                    double et=clock-ec.start();
+                    if (et>0 && et<duration(ec.beat())) {
+                        heads[i]=StormHeads.sample(i,clock,ec,et,hand,accent);
+                        continue;
+                    }
+                }
+                heads[i]=StormHeads.sample(i,clock,cue,age,hand,accent);
+            }
             StormHeads.coordinate(heads,cue,age);
         }
 

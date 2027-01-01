@@ -18,9 +18,12 @@ import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.IOUtilities;
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import io.github.resetsai.witherstorm.flex.motion.StormScore.Beat;
 import io.github.resetsai.witherstorm.flex.motion.StormScore.Cue;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -47,22 +50,22 @@ final class StormStage extends SavedData {
     private StormPolicy policy=new StormPolicy(id,null);
     private BlockPos origin=BlockPos.ZERO;
     private int divisor=1;
-    private long epoch;
+    private long epoch,switchTick;
     private StormPacket.Mode mode=StormPacket.Mode.STOP;
     private Cue prior=StormScore.idle(),cue=StormScore.idle();
     private final Set<ServerPlayer> watching=new HashSet<>();
     private boolean refresh,streamed;
-    private StormWork work;
-    private BlockPos focus;
+    StormWork work;
+    BlockPos focus;
     private StormVolley volley;
     private StormPatrol patrol;
-    private StormDraft draft;
+    private final StormDraft[] drafts=new StormDraft[StormBeam.HEADS];
     private final StormEscape escape=new StormEscape();
     private StormClamp clamp;
     private boolean firing;
     private long bondRevision;
 
-    private StormWork work() {
+    StormWork work() {
         if (work==null) work=new StormWork(id);
         return work;
     }
@@ -294,13 +297,38 @@ final class StormStage extends SavedData {
         return tag;
     }
 
-    private StormPacket packet(long tick) {
-        return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,StormPaths.EMPTY,null,
-                clamp==null?null:clamp.sample());
+    private List<Cue> extraCues() {
+        if (clamp!=null || mode!=StormPacket.Mode.LIVE) return List.of();
+        List<Cue> extras=null;
+        for (int h=0;h<StormBeam.HEADS;h++) {
+            if (drafts[h]!=null && h!=cue.lead()) {
+                if (extras==null) extras=new ArrayList<>(StormBeam.HEADS-1);
+                extras.add(drafts[h].cue());
+            }
+        }
+        return extras==null?List.of():extras;
     }
-    private StormPacket display(long tick) {
+
+    StormPacket packet(long tick) {
+        if (clamp!=null || mode==StormPacket.Mode.BIND || mode==StormPacket.Mode.STOP)
+            return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,StormPaths.EMPTY,null,
+                    clamp==null?null:clamp.sample());
+        return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,StormPaths.EMPTY,null,null,
+                List.of(),extraCues(),switchTick);
+    }
+    StormPacket display(ServerLevel world,long tick) {
         if (clamp!=null || mode==StormPacket.Mode.BIND || mode==StormPacket.Mode.STOP) return packet(tick);
-        return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,work().paths(),work().beam.light());
+        var base=packet(tick);
+        var w=work();
+        var beams=new ArrayList<StormPacket.Light>(StormBeam.HEADS);
+        for (int h=0;h<StormBeam.HEADS;h++) {
+            var l=w.beam.light(h);
+            if (l==null && drafts[h]!=null && w.current(tick))
+                l=drafts[h].light(world,w.frame(),base,w.window);
+            if (l!=null) beams.add(l);
+        }
+        return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,w.paths(),null,null,
+                beams,base.extraCues(),switchTick);
     }
     private void changed() {
         refresh=true;
@@ -313,7 +341,7 @@ final class StormStage extends SavedData {
         boolean pulling=patrol.pulling();
         patrol.end(time,reason,notify);
         patrol=null;
-        if (pulling && draft!=null) withdraw(time);
+        if (pulling && hasDraft()) withdraw(time);
         if (volley!=null) {
             volley.cancel(world,watching,reason);
             if (volley.cue.equals(cue)) withdraw(time);
@@ -322,13 +350,13 @@ final class StormStage extends SavedData {
     }
 
     private void scan(StormPacket display) {
-        if (volley!=null || draft!=null || patrol==null) return;
+        if (volley!=null || hasDraft() || patrol==null) return;
         var next=patrol.scan(display,work().frame());
         if (next!=null) {
             prior(display.serverTime());
             switch (next) {
                 case StormVolley shot -> { volley=shot; cue=shot.cue; }
-                case StormDraft pull -> { draft=pull; cue=pull.cue(); focus=pull.focus(); }
+                case StormDraft pull -> { drafts[pull.cue().lead()]=pull; cue=pull.cue(); focus=pull.focus(); }
             }
             refresh=true;
         }
@@ -347,8 +375,24 @@ final class StormStage extends SavedData {
 
     private void revokeUnsafe(ServerLevel world,long time) {
         if (mode!=StormPacket.Mode.LIVE || work==null) return;
-        if (focus!=null && !work.permitted(world,focus) || draft!=null && !draft.valid(world,packet(time)))
-            withdraw(time,draft==null || !draft.complete(time));
+        var base=packet(time);
+        boolean hadDraft=hasDraft();
+        boolean allCompleted=true;
+        boolean lostPrimary=false;
+        for (int h=0;h<StormBeam.HEADS;h++) {
+            var d=drafts[h];
+            if (d==null || d.valid(world,base)) continue;
+            if (!d.complete(time)) allCompleted=false;
+            if (d.cue().equals(cue) && d.focus().equals(focus)) lostPrimary=true;
+            stopDraft(h);
+        }
+        if (hadDraft && !hasDraft()) {
+            withdraw(time,!allCompleted);
+        } else if (lostPrimary) {
+            promoteDraft(time);
+        } else if (!hasDraft() && focus!=null && !work.permitted(world,focus)) {
+            withdraw(time,true);
+        }
         String revoked=volley==null?null:volley.revocation(world);
         if (revoked!=null) {
             volley.cancel(world,watching,revoked);
@@ -372,6 +416,7 @@ final class StormStage extends SavedData {
                 stage.mode=StormPacket.Mode.BIND;
                 stage.epoch=time;
                 stage.cue=stage.prior=StormScore.idle();
+                stage.switchTick=0;
                 stage.changed();
             }
             if (stage.patrol!=null && !stage.patrol.valid(world,stage.packet(time)))
@@ -381,10 +426,21 @@ final class StormStage extends SavedData {
                     && canTarget(world,e) && TendrilTrace.loaded(world,e.blockPosition()));
             stage.revokeUnsafe(world,time);
             stage.work().tick(world,stage.packet(time),rig);
-            var display=stage.display(time);
-            if (stage.draft!=null && !stage.draft.visible(world,display,stage.work)) {
-                stage.withdraw(time);
-                display=stage.display(time);
+            var display=stage.display(world,time);
+            boolean dropped=false;
+            boolean droppedPrimary=false;
+            for (int h=0;h<StormBeam.HEADS;h++) {
+                var d=stage.drafts[h];
+                if (d!=null && !d.visible(world,display,stage.work)) {
+                    if (d.cue().equals(stage.cue) && d.focus().equals(stage.focus)) droppedPrimary=true;
+                    stage.stopDraft(h);
+                    dropped=true;
+                }
+            }
+            if (dropped) {
+                if (!stage.hasDraft()) stage.withdraw(time);
+                else if (droppedPrimary) stage.promoteDraft(time);
+                display=stage.display(world,time);
             }
             StormSupport.accept(world,display,stage.work().frame());
             if (stage.clamp!=null) {
@@ -392,7 +448,7 @@ final class StormStage extends SavedData {
                 active.finishFrame(stage.work);
                 if (stage.clamp!=active) return;
             }
-            if (stage.draft!=null) stage.draft.tick(world,display,stage.work,stage.escape);
+            if (stage.hasDraft()) StormDraft.tickAll(stage.drafts,world,display,stage.work,stage.escape);
             stage.publish(world,display);
             if (stage.volley!=null) {
                 stage.firing=true;
@@ -422,6 +478,7 @@ final class StormStage extends SavedData {
         policy=new StormPolicy(id,null);
         reset(world);
         cue=prior=StormScore.idle();
+        switchTick=0;
         changed();
         publish(world,packet(world.getGameTime()));
     }
@@ -473,14 +530,52 @@ final class StormStage extends SavedData {
         return player;
     }
 
+    private boolean hasDraft() {
+        for (var d:drafts) if (d!=null) return true;
+        return false;
+    }
+
+    private boolean hasDraft(int head) {
+        return head>=0 && head<StormBeam.HEADS && drafts[head]!=null;
+    }
+
+    private void stopDraft(int head) {
+        if (head<0 || head>=StormBeam.HEADS || drafts[head]==null) return;
+        drafts[head].end();
+        drafts[head]=null;
+    }
+
     private void stopDraft() {
-        if (draft!=null) draft.end();
-        draft=null;
+        for (int h=0;h<StormBeam.HEADS;h++) stopDraft(h);
+    }
+
+    private void promoteDraft(long time) {
+        for (var d:drafts) {
+            if (d!=null) {
+                prior=focus==null?packet(time).current(time):packet(time).aimed(work().frame().rig(),time);
+                cue=d.cue();
+                focus=d.focus();
+                switchTick=time;
+                refresh=true;
+                return;
+            }
+        }
+    }
+
+    private String draftStatus() {
+        var sb=new StringBuilder();
+        for (var d:drafts) {
+            if (d==null) continue;
+            if (!sb.isEmpty()) sb.append(" · ");
+            sb.append(d.status());
+        }
+        return sb.toString();
     }
 
     private void prior(long time) {
         prior=focus==null?packet(time).current(time):packet(time).aimed(work().frame().rig(),time);
         focus=null;
+        switchTick=0;
         stopDraft();
         if (work!=null) work.beam.reset();
     }
@@ -534,6 +629,7 @@ final class StormStage extends SavedData {
                 stage.origin=pos.immutable();
                 stage.divisor=scale;
                 stage.cue=stage.prior=StormScore.idle();
+                stage.switchTick=0;
                 stage.epoch=time;
                 StormAssets.load();
                 stage.changed();
@@ -544,6 +640,7 @@ final class StormStage extends SavedData {
                 stage.mode="demo".equals(cmd)?StormPacket.Mode.DEMO:StormPacket.Mode.BIND;
                 stage.epoch=time;
                 stage.cue=stage.prior=StormScore.idle();
+                stage.switchTick=0;
                 stage.changed();
             } else if (beat!=null) {
                 require(stage.clamp==null,"请先用 /flex storm bind 退出夹咬试验");
@@ -565,50 +662,106 @@ final class StormStage extends SavedData {
                 return success(src,cmd,time,sizes);
             }
             String info="整模 "+stage.mode+" · "+stage.packet(time).current(time).beat()+" · 1/"+stage.divisor+
-                    " · 原点 "+stage.origin.toShortString()+" · "+stage.work().status()+(stage.draft==null?"":" · "+stage.draft.status())
+                    " · 原点 "+stage.origin.toShortString()+" · "+stage.work().status()+(!stage.hasDraft()?"":" · "+stage.draftStatus())
                     +(stage.clamp==null?"":" · "+stage.clamp.status());
             return success(src,cmd,time,info);
         } catch (IllegalStateException|IllegalArgumentException e) { return fail(src,e); }
     }
 
     private String strike(ServerPlayer player,int head,BlockPos pos,long time,int radius,String command) {
-        transition(time);
+        boolean pull=command.equals("draft");
+        boolean concurrentDraft=pull && hasDraft() && cue.beat()==Beat.PULL && !cue.discharge();
+        if (!concurrentDraft) transition(time);
         var world=player.serverLevel();
         var w=work();
         require(volley==null && patrol==null,"请等上次试射结束或停止巡视");
-        boolean pull=command.equals("draft");
-        require(!(pull || head<0 ? w.beam.armed() : w.beam.armed(head)) && draft==null,"上一次光束尚未结算");
+        if (pull) {
+            require(!w.beam.armed() && (head<0 || !hasDraft(head)),"上一次光束尚未结算");
+        } else {
+            require(!(head<0 ? w.beam.armed() : w.beam.armed(head)) && !hasDraft(),"上一次光束尚未结算");
+        }
         boolean corner=command.equals("corner");
         var frame=w.frame();
         require(w.permitted(world,pos),"光束目标与本体或配对玩家重合，或无法确认安全");
         var target=StormPacket.target(pos,origin,divisor);
-        var plan=StormAim.plan(frame,head,target,time,id.getLeastSignificantBits()+time);
-        require(plan.reachable(),plan.reason());
-        require(frame.eye(plan.head()).distance(target)<StormRay.MAX*divisor,"超出光束射程");
-        if (!pull) {
-            durable(world);
-            w.ready(world);
-        }
-        var outgoing=packet(time).aimed(frame.rig(),time);
+        long seed=id.getLeastSignificantBits()+time;
+        int chosenHead;
         StormLift lift=null;
-        if (radius>0 || pull) {
+        Cue chosenCue;
+        if (concurrentDraft) {
             require(divisor==1,"本次牵引仅限 1∶1 试验");
             var rig=frame.rig();
-            var aligned=rig.frame(StormScore.sample(time+94,StormAim.track(rig,time+94,plan.cue(),target)));
-            var toEye=aligned.eye(plan.head()).sub(target);
-            var face=net.minecraft.core.Direction.getNearest(toEye.x,toEye.y,toEye.z);
-            var turn=corner?StormLift.secondary(face,new Vec3(toEye.x,toEye.y,toEye.z)):null;
-            if (pull) draft=new StormDraft(player,packet(time),pos,plan.cue(),aligned);
-            else lift=new StormLift(player,id,pos,face,radius,turn);
+            var base=packet(time);
+            var sharedPreview=rig.frame(base.sample(rig,time+94));
+            int hStart=head>=0?head:0, hEnd=head>=0?head:StormBeam.HEADS-1;
+            int foundHead=-1;
+            Cue foundCue=null;
+            StormPacket foundPacket=null;
+            StormFrame foundAligned=null;
+            String denyReason="副眼在当前共享姿态下无法触达目标";
+            for (int h=hStart;h<=hEnd;h++) {
+                if (hasDraft(h) || w.beam.armed(h)) {
+                    if (head>=0) denyReason="上一次光束尚未结算";
+                    continue;
+                }
+                var sol=StormAim.solve(sharedPreview,h,target);
+                if (!sol.reachable()) {
+                    denyReason=sol.reason();
+                    continue;
+                }
+                var secCue=new Cue(Beat.PULL,time,h,sol.yaw(),sol.pitch(),-1,seed);
+                var candExtras=new ArrayList<Cue>(base.extraCues().size()+1);
+                candExtras.addAll(base.extraCues());
+                candExtras.add(secCue);
+                var candPacket=new StormPacket(id,time,origin,divisor,mode,epoch,prior,cue,focus,
+                        StormPaths.EMPTY,null,null,List.of(),candExtras,switchTick);
+                if (!StormDraft.reachableInSharedPose(candPacket,rig,h,pos,secCue,time)) {
+                    denyReason="副眼在当前共享姿态下无法触达目标";
+                    continue;
+                }
+                foundHead=h;
+                foundCue=secCue;
+                foundPacket=candPacket;
+                foundAligned=rig.frame(candPacket.sample(rig,time+94));
+                break;
+            }
+            require(foundCue!=null,denyReason);
+            chosenHead=foundHead;
+            chosenCue=foundCue;
+            require(frame.eye(chosenHead).distance(target)<StormRay.MAX*divisor,"超出光束射程");
+            drafts[chosenHead]=new StormDraft(player,foundPacket,pos,chosenCue,foundAligned);
+        } else {
+            var plan=StormAim.plan(frame,head,target,time,seed);
+            require(plan.reachable(),plan.reason());
+            chosenHead=plan.head();
+            chosenCue=plan.cue();
+            if (pull) require(!hasDraft(chosenHead) && !w.beam.armed(chosenHead),"上一次光束尚未结算");
+            require(frame.eye(chosenHead).distance(target)<StormRay.MAX*divisor,"超出光束射程");
+            if (!pull) {
+                durable(world);
+                w.ready(world);
+            }
+            var outgoing=packet(time).aimed(frame.rig(),time);
+            if (radius>0 || pull) {
+                require(divisor==1,"本次牵引仅限 1∶1 试验");
+                var rig=frame.rig();
+                var aligned=rig.frame(StormScore.sample(time+94,StormAim.track(rig,time+94,chosenCue,target)));
+                var toEye=aligned.eye(chosenHead).sub(target);
+                var face=net.minecraft.core.Direction.getNearest(toEye.x,toEye.y,toEye.z);
+                var turn=corner?StormLift.secondary(face,new Vec3(toEye.x,toEye.y,toEye.z)):null;
+                if (pull) drafts[chosenHead]=new StormDraft(player,packet(time),pos,chosenCue,aligned);
+                else lift=new StormLift(player,id,pos,face,radius,turn);
+            }
+            if (!pull) w.beam.arm(player,pos,chosenCue,lift);
+            prior=outgoing;
+            cue=chosenCue;
+            focus=pos.immutable();
+            switchTick=0;
         }
-        if (!pull) w.beam.arm(player,pos,plan.cue(),lift);
-        prior=outgoing;
-        cue=plan.cue();
-        focus=pos.immutable();
         changed();
-        if (pull) return "授权 "+plan.head()+" 号头在瞄点 24 格内试验受力，不拆方块";
-        if (lift!=null) return "授权 "+plan.head()+" 号头牵引半径 "+radius+(corner?" 的单拐角 · ":" 的表层 · ")+lift.status();
-        return "授权 "+plan.head()+" 号头瞄准 "+pos.toShortString()+" · 仅拆取这一格，遮挡即停";
+        if (pull) return "授权 "+chosenHead+" 号头在瞄点 "+StormDraft.MANUAL_RADIUS+" 格内试验受力，不拆方块";
+        if (lift!=null) return "授权 "+chosenHead+" 号头牵引半径 "+radius+(corner?" 的单拐角 · ":" 的表层 · ")+lift.status();
+        return "授权 "+chosenHead+" 号头瞄准 "+pos.toShortString()+" · 仅拆取这一格，遮挡即停";
     }
 
     private static int order(CommandSourceStack src,String cmd,int g,Vec3 target,BlockPos a,BlockPos b)
@@ -632,7 +785,7 @@ final class StormStage extends SavedData {
                 case "release" -> {
                     if (g<0 && stage.patrol!=null && stage.patrol.pulling())
                         stage.endPatrol(world,"已收回牵引授权",false);
-                    if (g<0 && stage.focus!=null) {
+                    if (g<0 && (stage.focus!=null || stage.hasDraft())) {
                         stage.prior(time);
                         stage.cue=new Cue(Beat.IDLE,time,1,0,0,-1,time);
                     }
@@ -646,7 +799,7 @@ final class StormStage extends SavedData {
                 case "halt" -> work.stop(g);
                 case "watch","mark","pull","engage" -> {
                     stage.transition(time);
-                    require(stage.patrol==null && stage.volley==null && stage.draft==null && !work.beam.armed(),
+                    require(stage.patrol==null && stage.volley==null && !stage.hasDraft() && !work.beam.armed(),
                             "请等试射和取料结束，或先停止上次巡视");
                     var type=StormPatrol.Mode.valueOf(cmd.toUpperCase(Locale.ROOT));
                     var patrol=new StormPatrol(owner,stage.packet(time),g,a,type);
@@ -669,7 +822,7 @@ final class StormStage extends SavedData {
                 case "rehearse","fire","hunt" -> {
                     require(stage.patrol==null,"请先停止巡视");
                     stage.transition(time);
-                    require(stage.volley==null && stage.draft==null && !work.beam.armed(),"上次试射或取料尚未结束");
+                    require(stage.volley==null && !stage.hasDraft() && !work.beam.armed(),"上次试射或取料尚未结束");
                     boolean live=cmd.equals("fire");
                     var order=cmd.equals("hunt")?StormVolley.hunt(owner,stage.packet(time),work.frame(),g,a)
                             :StormVolley.request(owner,stage.packet(time),work.frame(),g,a,live);
@@ -719,6 +872,7 @@ final class StormStage extends SavedData {
                 stage.mode=StormPacket.Mode.LIVE;
                 stage.epoch=time;
                 stage.cue=stage.prior=StormScore.idle();
+                stage.switchTick=0;
                 stage.changed();
                 return success(src,"clamp",time,trial.status());
             }
