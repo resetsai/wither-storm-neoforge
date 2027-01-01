@@ -12,7 +12,9 @@ import java.util.Optional;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Deterministic, incremental anatomical priority selector for 1:1 full-body wounds.
@@ -30,14 +32,18 @@ final class WoundQueue {
     static final int URGENCY_UNLATCHED = 2;
 
     static final int KNOCKDOWN_COOLDOWN_TICKS = 70;
+    private static final Direction[] FACES = Direction.values();
 
     record Candidate(BlockPos pos, WoundFront front, int tier, int headUrgency) {}
+
+    record Selection(Optional<Candidate> ready, Optional<BlockPos> newlyLined) {}
 
     private record Entry(BlockPos pos, int tier, int headUrgency, double distSqr) {}
 
     private final StormEyeLayout[] eyes;
     private final Map<Section, BlockPos[]> activeBySection = new HashMap<>();
     private final Map<BlockPos, Long> linedUntil = new HashMap<>();
+    private final Map<BlockPos, Integer> linedFaceMask = new HashMap<>();
     private final Map<BlockPos, Long> cooldownUntil = new HashMap<>();
     private int seenClearGeneration;
     private long seenSyncVersion;
@@ -54,18 +60,70 @@ final class WoundQueue {
     void clear() {
         activeBySection.clear();
         linedUntil.clear();
+        linedFaceMask.clear();
         cooldownUntil.clear();
         seenSyncVersion = 0L;
     }
 
-    /** Records glass-lining debounce using {@link WoundFront#GLASS_DEFLECT_COOLDOWN_TICKS}. */
-    void recordGlassLined(BlockPos pos, long nowTick) {
-        linedUntil.put(pos.immutable(), nowTick + WoundFront.GLASS_DEFLECT_COOLDOWN_TICKS);
+    /** Computes 6-bit axial mask of live {@link Blocks#GLASS} neighbors without loading cold chunks. */
+    static int glassFaceMask(ServerLevel level, BodyWounds wounds, StormVolume volume, BlockPos pos) {
+        int mask = 0;
+        for (Direction face : FACES) {
+            var next = pos.relative(face);
+            if (wounds.isUnknown(next) || volume.stateAt(next.getX(), next.getY(), next.getZ()) <= 0) {
+                continue;
+            }
+            var state = BodyWounds.liveState(level, next);
+            if (state != null && state.is(Blocks.GLASS)) {
+                mask |= 1 << face.get3DDataValue();
+            }
+        }
+        return mask;
     }
 
-    /** Immediately clears glass-lining debounce when glass is broken at {@code pos}. */
-    void clearGlassDebounce(BlockPos pos) {
+    /** Records glass-lining debounce using {@link WoundFront#GLASS_DEFLECT_COOLDOWN_TICKS}. */
+    void recordGlassLined(BlockPos pos, long nowTick) {
+        recordGlassLined(pos, nowTick, 0);
+    }
+
+    void recordGlassLined(BlockPos pos, long nowTick, int faceMask) {
+        var key = pos.immutable();
+        linedUntil.put(key, nowTick + WoundFront.GLASS_DEFLECT_COOLDOWN_TICKS);
+        if (faceMask != 0) linedFaceMask.put(key, faceMask);
+        else linedFaceMask.remove(key);
+    }
+
+    /** Clears glass-lining debounce on {@code pos} alone (never clears unrelated neighbors). */
+    void clearGlassDebounceSingle(BlockPos pos) {
         linedUntil.remove(pos);
+        linedFaceMask.remove(pos);
+    }
+
+    /**
+     * Clears glass-lining debounce at {@code pos} and removes only the opposite directional bit from
+     * any 6-axial neighbor debounced by {@link WoundFront.Reason#GLASS_FACE}; a neighbor's debounce
+     * expires only once all of its recorded glass faces have been cleared.
+     */
+    void clearGlassDebounce(BlockPos pos) {
+        clearGlassDebounceSingle(pos);
+        if (linedFaceMask.isEmpty()) return;
+        for (Direction face : FACES) {
+            var neighbor = pos.relative(face);
+            Integer mask = linedFaceMask.get(neighbor);
+            if (mask == null) continue;
+            int remaining = mask & ~(1 << face.getOpposite().get3DDataValue());
+            if (remaining == 0) {
+                linedFaceMask.remove(neighbor);
+                linedUntil.remove(neighbor);
+            } else {
+                linedFaceMask.put(neighbor, remaining);
+            }
+        }
+    }
+
+    /** Returns true iff {@code pos} is currently under active glass-lining debounce at {@code nowTick}. */
+    boolean isGlassDebounced(BlockPos pos, long nowTick) {
+        return onCooldown(linedUntil, pos, nowTick);
     }
 
     /** Records knockdown re-dispatch cooldown (default 70 ticks per locked P5). */
@@ -84,6 +142,9 @@ final class WoundQueue {
             seenClearGeneration = gen;
             seenSyncVersion = 0L;
             activeBySection.clear();
+            linedUntil.clear();
+            linedFaceMask.clear();
+            cooldownUntil.clear();
         }
         long targetVersion = wounds.syncVersion();
         if (targetVersion == seenSyncVersion) {
@@ -92,7 +153,7 @@ final class WoundQueue {
         List<Long> reconfirmed = wounds.reconfirmedAirCellsSince(seenSyncVersion);
         if (!linedUntil.isEmpty() && !reconfirmed.isEmpty()) {
             for (long packed : reconfirmed) {
-                linedUntil.remove(BlockPos.of(packed));
+                clearGlassDebounce(BlockPos.of(packed));
             }
         }
         List<Section> dirty = wounds.dirtySectionsSince(seenSyncVersion);
@@ -117,7 +178,13 @@ final class WoundQueue {
 
     /** Drops expired glass-lining and knockdown cooldown timestamps. */
     void pruneExpired(long nowTick) {
-        linedUntil.values().removeIf(until -> until <= nowTick);
+        linedUntil.entrySet().removeIf(e -> {
+            if (e.getValue() <= nowTick) {
+                linedFaceMask.remove(e.getKey());
+                return true;
+            }
+            return false;
+        });
         cooldownUntil.values().removeIf(until -> until <= nowTick);
     }
 
@@ -178,10 +245,6 @@ final class WoundQueue {
         return URGENCY_UNLATCHED;
     }
 
-    /**
-     * Selects the highest-priority ready wound not leased or on cooldown.
-     * Glass-lined candidates encountered during inspection are automatically debounced.
-     */
     Optional<Candidate> selectNext(
             ServerLevel level,
             BodyWounds wounds,
@@ -190,7 +253,7 @@ final class WoundQueue {
             long nowTick,
             Predicate<BlockPos> leased,
             Predicate<BlockPos> connected) {
-        return selectNext(level, wounds, volume, anchor, nowTick, leased, connected,
+        return selectNext(level, wounds, volume, anchor, nowTick, leased, p -> false, connected,
                 head -> StormEyeLedger.sample(level, head));
     }
 
@@ -203,10 +266,45 @@ final class WoundQueue {
             Predicate<BlockPos> leased,
             Predicate<BlockPos> connected,
             IntFunction<StormEyeMask> eyeMaskSampler) {
+        return selectNext(level, wounds, volume, anchor, nowTick, leased, p -> false, connected, eyeMaskSampler);
+    }
+
+    Optional<Candidate> selectNext(
+            ServerLevel level,
+            BodyWounds wounds,
+            StormVolume volume,
+            BlockPos anchor,
+            long nowTick,
+            Predicate<BlockPos> leased,
+            Predicate<BlockPos> reserved,
+            Predicate<BlockPos> connected,
+            IntFunction<StormEyeMask> eyeMaskSampler) {
+        return selectWithLiningFeedback(
+                level, wounds, volume, anchor, nowTick, leased, reserved, connected, eyeMaskSampler).ready();
+    }
+
+    /**
+     * Separates transient in-flight {@code leased} targets from permanent {@code reserved} cells
+     * passed to {@link BodyWounds#inspect}, and reports the first newly debounced glass-lined wound
+     * when no READY wound is available so callers can emit ADR 0003 {@code LINED_BLOCKED} feedback.
+     */
+    Selection selectWithLiningFeedback(
+            ServerLevel level,
+            BodyWounds wounds,
+            StormVolume volume,
+            BlockPos anchor,
+            long nowTick,
+            Predicate<BlockPos> leased,
+            Predicate<BlockPos> reserved,
+            Predicate<BlockPos> connected,
+            IntFunction<StormEyeMask> eyeMaskSampler) {
+        if (!level.getServer().isSameThread() || level.noSave) {
+            return new Selection(Optional.empty(), Optional.empty());
+        }
         sync(wounds);
         pruneExpired(nowTick);
         if (activeBySection.isEmpty()) {
-            return Optional.empty();
+            return new Selection(Optional.empty(), Optional.empty());
         }
         List<Entry> ranked = new ArrayList<>();
         int[] headOut = new int[1];
@@ -232,20 +330,27 @@ final class WoundQueue {
                 .thenComparingInt(Entry::headUrgency)
                 .thenComparingDouble(Entry::distSqr)
                 .thenComparing(Entry::pos));
+        BlockPos firstNewlyLined = null;
         for (Entry entry : ranked) {
-            Optional<WoundFront> inspected = wounds.inspect(level, volume, entry.pos, leased, connected);
+            Optional<WoundFront> inspected = wounds.inspect(level, volume, entry.pos, reserved, connected);
             if (inspected.isEmpty()) {
                 continue;
             }
             WoundFront front = inspected.get();
             if (front.linedBlocked()) {
-                recordGlassLined(entry.pos, nowTick);
+                int mask = front.reason() == WoundFront.Reason.GLASS_FACE ? glassFaceMask(level, wounds, volume, entry.pos) : 0;
+                recordGlassLined(entry.pos, nowTick, mask);
+                if (firstNewlyLined == null) {
+                    firstNewlyLined = entry.pos;
+                }
                 continue;
             }
             if (front.reason() == WoundFront.Reason.READY) {
-                return Optional.of(new Candidate(entry.pos, front, entry.tier, entry.headUrgency));
+                return new Selection(
+                        Optional.of(new Candidate(entry.pos, front, entry.tier, entry.headUrgency)),
+                        Optional.empty());
             }
         }
-        return Optional.empty();
+        return new Selection(Optional.empty(), Optional.ofNullable(firstNewlyLined));
     }
 }

@@ -183,7 +183,7 @@ record FramePacket(UUID id, long version, long baseRevision, long revision, Grid
             int raw = state & ~COVER;
             var block = Block.stateById(raw);
             if (index <= last || !layout.containsIndex(index) || raw < 0 || raw >= COVER || Block.getId(block) != raw
-                    || raw != state && (!BlockCargo.supports(block.getBlock()) || !block.getFluidState().isEmpty()))
+                    || raw != state && (!TissueBook.accepts(block.getBlock()) || !block.getFluidState().isEmpty()))
                 throw new DecoderException("Invalid volume entry");
             changes[j] = last = index;
             changes[j+1] = state;
