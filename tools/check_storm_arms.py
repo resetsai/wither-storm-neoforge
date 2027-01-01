@@ -28,6 +28,8 @@ def main():
     parser.add_argument("--material", action="store_true", help="include lane survey and resample all arm edge lengths on all its poses")
     parser.add_argument("--strict", action="store_true", help="fail on either inversion or overlap")
     parser.add_argument("--grips", action="store_true", help="also check all thirteen grip surfaces in every detail tier")
+    parser.add_argument("--v2", action="store_true", help="enable deterministic 14-direction sampling, lag/edge/self-overlap checks, expanded HURT coverage, and synthetic poses")
+    parser.add_argument("--synthetic", action="store_true", help="also run 5 deterministic synthetic extreme-curvature stress poses")
     args = parser.parse_args()
     grips = vars(args).pop("grips")
     pkg = "io.github.resetsai.witherstorm.flex"

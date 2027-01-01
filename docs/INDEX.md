@@ -40,7 +40,7 @@
 
 **ADR 编号与不可变规则**：
 - 已采纳 ADR 文件保持历史不可变；如需调整产品或架构约束，新增下一顺序编号文件并写明被取代条款，同时在本表登记。
-- 当前 `main` 最大编号为 `0012`；下一可用主线编号为 **`0013`**（历史上曾出现于已回滚/废弃 PR 的临时编号不占主线号段）。
+- 当前 `main` 最大编号为 `0013`；下一可用主线编号为 **`0014`**（历史上曾出现于已回滚/废弃 PR 的临时编号不占主线号段）。
 - [`docs/DECISIONS.md`](archive/snapshots/DECISIONS.md) 保留为 `ba06b9e` 历史决策与踩坑反例汇编快照，不再作为新增 ADR 的唯一目录；新旧 ADR 统一以本表为准。
 
 | 编号 | 文件 | 主题 | 状态 |
@@ -57,6 +57,7 @@
 | 0010 | [`0010-pack-lighting.md`](decisions/0010-pack-lighting.md) | 仅在启用光影包时接入光照/阴影，不劫持原版天空与雾 | Accepted |
 | 0011 | [`0011-storm-protection.md`](decisions/0011-storm-protection.md) | 风暴自身、受托管理玩家与宠物的双重保护 | Accepted |
 | 0012 | [`0012-ring-knockdown-replaces-grab.md`](decisions/0012-ring-knockdown-replaces-grab.md) | 环带击落抛落替代空手抓取（`KNOCKDOWN_FALL`） | Accepted |
+| 0013 | [`0013-arm-kinematics-and-c1-skinning.md`](decisions/0013-arm-kinematics-and-c1-skinning.md) | 触手耦合曲率求解与 C¹ 蒙皮连续性 | Accepted |
 
 ## 4. 活跃领域规范与核心参考（Tier 3）
 

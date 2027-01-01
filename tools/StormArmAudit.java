@@ -17,20 +17,38 @@ import org.joml.Vector3dc;
 /** Offline SVOL deformation and penetration diagnostic. A positive sample is evidence, not clearance. */
 public final class StormArmAudit {
     private static final int[] FIRST={1,3,2,6,4,5}, SECOND={3,2,6,4,5,1};
+    private static final int[][] DIRS14={
+        {1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1},
+        {1,1,1},{1,1,-1},{1,-1,1},{1,-1,-1},{-1,1,1},{-1,1,-1},{-1,-1,1},{-1,-1,-1}
+    };
+    private static final int[] HURT_V2={2,3,6,17,18,20};
+    private static final double EDGE_WARN_LOW=0.25, EDGE_FAIL_LOW=0.15;
+    private static final double EDGE_WARN_HIGH=1.80, EDGE_FAIL_HIGH=2.20;
+    private static final double[] LAG_WARN={12.0,15.0,18.0}, LAG_FAIL={20.0,25.0,30.0};
+    private static final double SELF_BARY_MARGIN=0.01;
     private final StormRig rig;
     private final StormVolume volume;
     private final ArrayList<Span> spans=new ArrayList<>();
     private final ArrayList<Arm> arms=new ArrayList<>();
     private final HashSet<String> witnesses=new HashSet<>();
+    private final HashSet<String> selfWitnesses=new HashSet<>();
     private int frames;
     private long checked;
     private final Vector3d[] corners=new Vector3d[8], other=new Vector3d[8];
     private final Vector3d u=new Vector3d(),v=new Vector3d(),w=new Vector3d(),cross=new Vector3d();
     private final Vector3d point=new Vector3d(),probe=new Vector3d(),rest=new Vector3d();
+    private final Vector3d restChord=new Vector3d(),curChord=new Vector3d(),rotChord=new Vector3d();
     private final Quaterniond q=new Quaterniond();
-    private final boolean strict;
+    private final boolean strict,v2,synthetic;
     private String scene;
     private int time;
+
+    private static int armClass(int g) { return g<4 ? 0 : g<=9 ? 1 : 2; }
+    private static int compareAddr(Address a,Address b) {
+        if (a.x!=b.x) return Integer.compare(a.x,b.x);
+        if (a.y!=b.y) return Integer.compare(a.y,b.y);
+        return Integer.compare(a.z,b.z);
+    }
 
     private record Address(int x,int y,int z) {
         Vector3d corner(int i,Vector3d out) { return out.set(x+(i&1),y+(i>>1&1),z+(i>>2)); }
@@ -61,9 +79,12 @@ public final class StormArmAudit {
         Vector3dc a,b;
         final double[] extreme=new double[8];
         final Address[] at=new Address[8];
+        final double[] extreme14=new double[14];
+        final Address[] at14=new Address[14];
         Span(Arm arm,int k) {
             this.arm=arm; this.k=k; this.g=arm.g;
             radius=Math.max(arm.path.radius(k),arm.path.radius(k+1));
+            Arrays.fill(extreme14,Double.NEGATIVE_INFINITY);
         }
         void include(Address p,double radial,Vector3d relative,int keep,Random random) {
             radius=Math.max(radial,radius);
@@ -76,10 +97,24 @@ public final class StormArmAudit {
                 if (d>extreme[j]) { extreme[j]=d; at[j]=p; }
             }
         }
-        void bake() {
-            for (var address:at) if (address!=null) sample.add(address);
+        void include14(Address p,double radial,Vector3d relative) {
+            radius=Math.max(radial,radius);
+            for (int j=0;j<14;j++) {
+                int[] dir=DIRS14[j];
+                double d=dir[0]*relative.x+dir[1]*relative.y+dir[2]*relative.z;
+                if (d>extreme14[j] || (d==extreme14[j] && (at14[j]==null || compareAddr(p,at14[j])<0))) {
+                    extreme14[j]=d; at14[j]=p;
+                }
+            }
+        }
+        void bake(boolean useV2) {
             var seen=new HashSet<Address>();
-            for (var address:sample) if (seen.add(address)) cells.add(new Cell(rig,address));
+            if (useV2) {
+                for (var address:at14) if (address!=null && seen.add(address)) cells.add(new Cell(rig,address));
+            } else {
+                for (var address:at) if (address!=null) sample.add(address);
+                for (var address:sample) if (seen.add(address)) cells.add(new Cell(rig,address));
+            }
             radius+=2;
         }
     }
@@ -88,19 +123,42 @@ public final class StormArmAudit {
         final ArmPath path;
         final int g;
         final Span[] parts;
-        double minTet=1,minCorner=1,minEdge=1,maxEdge=1,maxTurn;
+        double minTet=1,minCorner=1,minEdge=1,maxEdge=1,maxTurn,maxLag;
         long folded, cells;
-        String where="rest",shortest="rest",longest="rest";
+        String where="rest",shortest="rest",longest="rest",lagWhere="rest";
 
-        Arm(ArmPath path,int keep) {
+        Arm(ArmPath path,int keep,boolean useV2) {
             this.path=path; this.g=path.group();
             parts=new Span[path.last()];
             for (int i=0;i<parts.length;i++) {
                 parts[i]=new Span(this,i);
                 spans.add(parts[i]);
             }
-            var random=new Random(7712831+g);
+            var random=useV2 ? null : new Random(7712831+g);
             volume.forGroup(g,(x,y,z,X,Y,Z,state,group)->{
+                if (useV2) {
+                    // Deterministic surface-shell corners of each disjoint box (zero RNG).
+                    for (int i=0;i<8;i++) {
+                        int px=(i&1)==0 ? x : X-1;
+                        int py=(i&2)==0 ? y : Y-1;
+                        int pz=(i&4)==0 ? z : Z-1;
+                        var p=new Address(px,py,pz);
+                        int start=0;
+                        double k=0, best=Double.POSITIVE_INFINITY;
+                        point.set(p.x+.5,p.y+.5,p.z+.5);
+                        for (int n=0;n<parts.length;n++) {
+                            var base=path.point(n);
+                            v.set(path.point(n+1)).sub(base);
+                            double t=Math.clamp(u.set(point).sub(base).dot(v)/v.lengthSquared(),0,1);
+                            double d=u.fma(-t,v).lengthSquared();
+                            if (d<best) { best=d; start=n; k=n+t; }
+                        }
+                        var center=path.point(start).lerp(path.point(start+1),k-start,rest);
+                        u.set(p.x+.5,p.y+.5,p.z+.5).sub(center);
+                        parts[start].include14(p,u.length(),u);
+                    }
+                    return;
+                }
                 // Opposite edges and an interior sample. Keep separate reservoirs by rest station.
                 for (int j=0;j<3;j++) {
                     int i=j==2 ? -1 : (x+y+z+4*j)&7;
@@ -124,7 +182,7 @@ public final class StormArmAudit {
                     parts[start].include(p,u.length(),u,keep,random);
                 }
             });
-            for (var s:parts) s.bake();
+            for (var s:parts) s.bake(useV2);
             dock();
         }
         private void dock() {
@@ -195,14 +253,33 @@ public final class StormArmAudit {
             double d=Math.abs(f.orientation(p.g,p.k).dot(f.orientation(p.g,p.k+1)));
             double slope=4*Math.tan(.5*Math.acos(Math.min(1,d)))*p.radius/p.a.distance(p.b);
             p.arm.maxTurn=Math.max(p.arm.maxTurn,slope);
+            if ((v2 || synthetic) && p.k>=p.arm.path.root()) {
+                curChord.set(p.b).sub(p.a).normalize();
+                restChord.set(p.arm.path.point(p.k+1)).sub(p.arm.path.point(p.k)).normalize();
+                f.orientation(p.g,p.k).nlerp(f.orientation(p.g,p.k+1),0.5,q);
+                q.transform(restChord,rotChord).normalize();
+                double lag=Math.toDegrees(Math.acos(Math.clamp(rotChord.dot(curChord),-1.0,1.0)));
+                if (lag>p.arm.maxLag) {
+                    p.arm.maxLag=lag;
+                    p.arm.lagWhere=scene+"@"+time+" span="+p.k;
+                }
+            }
         }
         for (int i=0;i<spans.size();i++) {
             var p=spans.get(i);
             for (int j=i+1;j<spans.size();j++) {
                 var t=spans.get(j);
                 if (p.k<p.arm.path.root() && t.k<t.arm.path.root()) continue;
+                if (p.g==t.g) {
+                    int dk=Math.abs(t.k-p.k);
+                    if (v2 && (dk==1 || dk==2)) {
+                        p.check.add(t);
+                        t.check.add(p);
+                        continue;
+                    }
+                    if ((t.arm.path.s(t.k)-p.arm.path.s(p.k+1))*p.arm.path.length()<p.radius+t.radius) continue;
+                }
                 double r=p.radius+t.radius;
-                if (p.g==t.g && (t.arm.path.s(t.k)-p.arm.path.s(p.k+1))*p.arm.path.length()<r) continue;
                 double extent=r+1.1*(p.arm.path.segment(p.k+1)+t.arm.path.segment(t.k+1));
                 if (Math.abs(t.a.x()-p.a.x())>extent || Math.abs(t.a.y()-p.a.y())>extent) continue;
                 if (distanceSquared(p,t,u,v)>r*r) continue;
@@ -248,6 +325,10 @@ public final class StormArmAudit {
     }
 
     private boolean inside(Vector3d p,Vector3d[] c) {
+        return inside(p,c,.0001);
+    }
+
+    private boolean inside(Vector3d p,Vector3d[] c,double margin) {
         var o=c[0];
         var r=new Vector3d(p).sub(o);
         w.set(c[7]).sub(o);
@@ -256,7 +337,7 @@ public final class StormArmAudit {
             double det=triple(u,v,w);
             if (det<=1.e-5) continue;
             double a=triple(r,v,w)/det, b=triple(u,r,w)/det, d=triple(u,v,r)/det;
-            if (a>.0001 && b>.0001 && d>.0001 && a+b+d<.9999) return true;
+            if (a>margin && b>margin && d>margin && a+b+d<1.0-margin) return true;
         }
         return false;
     }
@@ -266,16 +347,30 @@ public final class StormArmAudit {
     }
 
     private boolean confirm(StormFrame frame,int g,Cell from,int otherGroup) {
+        return confirm(frame,g,from,otherGroup,false,-1,-1);
+    }
+
+    private boolean confirm(StormFrame frame,int g,Cell from,int otherGroup,boolean isSelf,int kA,int kB) {
         int x=(int)Math.floor(probe.x),y=(int)Math.floor(probe.y),z=(int)Math.floor(probe.z);
         var hit=new Address(x,y,z);
         if (hit.equals(from.pos) || volume.groupAt(x,y,z)!=otherGroup) return false;
+        if (isSelf) {
+            int cheb=Math.max(Math.abs(hit.x-from.pos.x),Math.max(Math.abs(hit.y-from.pos.y),Math.abs(hit.z-from.pos.z)));
+            if (cheb<=1) return false;
+        }
         checked++;
         for (int i=0;i<8;i++) {
             var p=hit.corner(i,other[i]);
             frame.deform(rig.corner((int)p.x,(int)p.y,(int)p.z),p);
         }
-        if (!inside(point,other) || !inside(point,corners)) return false;
-        if (witnesses.add(pair(g,otherGroup))) {
+        double margin=isSelf ? SELF_BARY_MARGIN : .0001;
+        if (!inside(point,other,margin) || !inside(point,corners,margin)) return false;
+        if (isSelf) {
+            if (selfWitnesses.add(pair(g,otherGroup))) {
+                System.out.printf("SELF_OVERLAP %s@%d A=%d(k=%d):%s B=%d(k=%d):%s intersection=(%.6f,%.6f,%.6f)%n",
+                        scene,time,g,kA,from.pos,otherGroup,kB,hit,point.x,point.y,point.z);
+            }
+        } else if (witnesses.add(pair(g,otherGroup))) {
             System.out.printf("OVERLAP %s@%d A=%d:%s B=%d:%s intersection=(%.6f,%.6f,%.6f)%n",
                     scene,time,g,from.pos,otherGroup,hit,point.x,point.y,point.z);
         }
@@ -294,6 +389,14 @@ public final class StormArmAudit {
             }
         }
         for (var t:s.check) {
+            if (s.g==t.g) {
+                if (!v2) continue;
+                int dk=Math.abs(s.k-t.k);
+                if (dk!=1 && dk!=2) continue;
+                if (selfWitnesses.contains(pair(s.g,t.g))) continue;
+                if (search(f,t)) confirm(f,s.g,cell,t.g,true,s.k,t.k);
+                continue;
+            }
             if (witnesses.contains(pair(s.g,t.g))) continue;
             if (search(f,t)) confirm(f,s.g,cell,t.g);
         }
@@ -313,6 +416,46 @@ public final class StormArmAudit {
     }
 
     private record Extreme(double value,String scene,int age,StormFrame frame) {}
+
+    /** Five deterministic synthetic extreme-curvature stress poses respecting root fixed and strain [0.90, 1.10]. */
+    private void runSynthetic() {
+        record SynPose(String name,StormFrame.Control control) {}
+        var poses=new SynPose[]{
+            new SynPose("SYN_CURL_FWD",(path,pts)->bendSynthetic(path,pts,22.0,0.0,1.0,false)),
+            new SynPose("SYN_CURL_REV",(path,pts)->bendSynthetic(path,pts,-22.0,0.0,0.92,false)),
+            new SynPose("SYN_S_WHIP",(path,pts)->bendSynthetic(path,pts,28.0,0.0,1.0,true)),
+            new SynPose("SYN_HELIX",(path,pts)->bendSynthetic(path,pts,20.0,45.0,0.95,false)),
+            new SynPose("SYN_COMPRESS",(path,pts)->bendSynthetic(path,pts,24.0,0.0,0.91,false))
+        };
+        for (var sp:poses) {
+            var f=rig.frame(sample(0,idle()),sp.control);
+            frame(sp.name,0,f);
+        }
+    }
+
+    private static void bendSynthetic(ArmPath path,Vector3d[] pts,double stepDeg,double twistDeg,double strain,boolean sWhip) {
+        int r=path.root();
+        if (r+1>=pts.length) return;
+        var baseDir=new Vector3d(path.point(r+1)).sub(path.point(r)).normalize();
+        var ref=Math.abs(baseDir.y)<0.9 ? new Vector3d(0,1,0) : new Vector3d(1,0,0);
+        var axis0=new Vector3d(baseDir).cross(ref).normalize();
+        var axis1=new Vector3d(baseDir).cross(axis0).normalize();
+        var rot=new Quaterniond();
+        var stepAxis=new Vector3d();
+        var dir=new Vector3d();
+        var qStep=new Quaterniond();
+        for (int i=r+1;i<pts.length;i++) {
+            int k=i-r;
+            double sign=sWhip ? (((k-1)/2)%2==0 ? 1.0 : -1.0) : 1.0;
+            double az=Math.toRadians(twistDeg*(k-1));
+            stepAxis.set(axis0).mul(Math.cos(az)).fma(Math.sin(az),axis1).normalize();
+            qStep.setAngleAxis(Math.toRadians(stepDeg*sign),stepAxis.x,stepAxis.y,stepAxis.z);
+            rot.premul(qStep).normalize();
+            dir.set(path.point(i)).sub(path.point(i-1)).normalize();
+            rot.transform(dir);
+            pts[i].set(pts[i-1]).fma(path.segment(i)*strain,dir);
+        }
+    }
 
     /** Use centerline distance and orientation as rankings. Confirm shortlisted poses on real cells. */
     private void scanLanes(boolean material) {
@@ -393,15 +536,36 @@ public final class StormArmAudit {
         for (var e:turn) if (e!=null) frame(e.scene,e.age,e.frame);
     }
 
-
     private void run(boolean quick,boolean ik,boolean stress,boolean rejectFold) {
+        if (v2 && !stress) {
+            frame("REST",0,rig.rest());
+            long restBad=0;
+            double restMinEdge=1,restMaxEdge=1,restMaxLag=0;
+            for (var a:arms) {
+                restBad+=a.folded;
+                restMinEdge=Math.min(restMinEdge,Math.sqrt(a.minEdge));
+                restMaxEdge=Math.max(restMaxEdge,Math.sqrt(a.maxEdge));
+                restMaxLag=Math.max(restMaxLag,a.maxLag);
+            }
+            System.out.printf("REST_CHECK folded=%d witnesses=%d selfWitnesses=%d edge=%.4f..%.4f maxLag=%.3f%n",
+                    restBad,witnesses.size(),selfWitnesses.size(),restMinEdge,restMaxEdge,restMaxLag);
+        }
         for (int t=0;!stress && t<1200;t+=quick?72:22) frame("IDLE",t,rig.frame(sample(t,idle())));
         for (var beat:new Beat[]{Beat.PULL,Beat.SWEEP,Beat.BITE,Beat.HURT,Beat.GUARD,Beat.MOVE}) {
             if (stress) break;
             if (quick && beat!=Beat.PULL && beat!=Beat.SWEEP && beat!=Beat.GUARD) continue;
+            if (v2 && beat==Beat.HURT) {
+                for (int aff:HURT_V2) {
+                    int side=(aff==2 || aff==6 || aff==18) ? 0 : 2;
+                    var cue=new Cue(beat,0,side,side==0?-12:16,-7,aff,251);
+                    for (int t=0;t<=duration(beat);t+=2) frame("HURT_"+aff,t,rig.frame(sample(t,cue)));
+                }
+                continue;
+            }
+            int step=quick ? 17 : v2 ? 4 : 8;
             for (int side:new int[]{0,2}) {
                 var cue=new Cue(beat,0,side,side==0?-12:16,-7,side==0?6:17,251);
-                for (int t=0;t<=duration(beat);t+=quick?17:8) frame(beat.name()+side,t,rig.frame(sample(t,cue)));
+                for (int t=0;t<=duration(beat);t+=step) frame(beat.name()+side,t,rig.frame(sample(t,cue)));
             }
         }
         if (ik) for (int variant=0;variant<(stress?8:1);variant++) {
@@ -422,6 +586,10 @@ public final class StormArmAudit {
                 if (t%(quick?10:4)==0) frame("REACH"+variant,t,frame);
             }
         }
+        if (v2 && synthetic) {
+            printV2Report("V2_REAL");
+        }
+        if (synthetic) runSynthetic();
         long total=0,bad=0;
         for (var a:arms) {
             System.out.printf("ARM %2d tests=%d tet=%.5f corner=%.5f edge=%.4f..%.4f turn=%.3f folded=%d worst=%s%n",
@@ -432,27 +600,48 @@ public final class StormArmAudit {
         }
         System.out.printf("RESULT poses=%d cells=%d tetrahedra=%d corners=%d folded=%d narrow=%d witnesses=%d%n",
                 frames,total,6*total,8*total,bad,checked,witnesses.size());
+        if (v2 || synthetic) printV2Report("V2");
         if ((strict || rejectFold) && bad!=0) throw new AssertionError("Material inversion");
         if (strict && !witnesses.isEmpty()) throw new AssertionError("Material overlap");
     }
 
-    private StormArmAudit(StormRig rig,int keep,boolean strict) {
-        this.rig=rig; this.volume=rig.design().volume(); this.strict=strict;
+    private void printV2Report(String prefix) {
+        int edgeWarn=0,edgeFail=0,lagWarn=0,lagFail=0;
+        for (var a:arms) {
+            int cls=armClass(a.g);
+            double minER=Math.sqrt(a.minEdge), maxER=Math.sqrt(a.maxEdge);
+            String eStat=(minER<EDGE_FAIL_LOW || maxER>EDGE_FAIL_HIGH) ? "FAIL"
+                    : (minER<EDGE_WARN_LOW || maxER>EDGE_WARN_HIGH) ? "WARN" : "OK";
+            if (eStat.equals("FAIL")) edgeFail++; else if (eStat.equals("WARN")) edgeWarn++;
+            String lStat=a.maxLag>LAG_FAIL[cls] ? "FAIL" : a.maxLag>LAG_WARN[cls] ? "WARN" : "OK";
+            if (lStat.equals("FAIL")) lagFail++; else if (lStat.equals("WARN")) lagWarn++;
+            System.out.printf("%s_ARM %2d cls=%d edgeRatio=%.4f..%.4f[%s] lag=%.2fdeg[%s](%s)%n",
+                    prefix,a.g,cls,minER,maxER,eStat,a.maxLag,lStat,a.lagWhere);
+        }
+        System.out.printf("%s_SUMMARY edgeWarn=%d edgeFail=%d lagWarn=%d lagFail=%d selfWitnesses=%d%n",
+                prefix,edgeWarn,edgeFail,lagWarn,lagFail,selfWitnesses.size());
+    }
+
+    private StormArmAudit(StormRig rig,int keep,boolean strict,boolean v2,boolean synthetic) {
+        this.rig=rig; this.volume=rig.design().volume(); this.strict=strict; this.v2=v2; this.synthetic=synthetic;
         for (int i=0;i<8;i++) { corners[i]=new Vector3d(); other[i]=new Vector3d(); }
-        for (var path:rig.arms()) arms.add(new Arm(path,keep));
+        for (var path:rig.arms()) arms.add(new Arm(path,keep,v2));
     }
 
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
-        boolean quick=Arrays.asList(args).contains("--quick");
-        boolean strict=Arrays.asList(args).contains("--strict");
+        var argList=Arrays.asList(args);
+        boolean quick=argList.contains("--quick");
+        boolean strict=argList.contains("--strict");
+        boolean v2=argList.contains("--v2");
+        boolean synthetic=v2 || argList.contains("--synthetic");
         var rig=new StormRig(StormDesign.from(Path.of(args[0])));
-        boolean stress=Arrays.asList(args).contains("--stress");
-        boolean enableIk=stress || Arrays.asList(args).contains("--reach");
-        boolean rejectFold=Arrays.asList(args).contains("--reject-fold");
-        var audit=new StormArmAudit(rig,quick?10:32,strict);
-        boolean material=Arrays.asList(args).contains("--material");
-        if (material || Arrays.asList(args).contains("--lanes")) audit.scanLanes(material);
+        boolean stress=argList.contains("--stress");
+        boolean enableIk=stress || argList.contains("--reach");
+        boolean rejectFold=argList.contains("--reject-fold");
+        var audit=new StormArmAudit(rig,quick?10:32,strict,v2,synthetic);
+        boolean material=argList.contains("--material");
+        if (material || argList.contains("--lanes")) audit.scanLanes(material);
         audit.run(quick,enableIk,stress,rejectFold);
     }
 }
