@@ -216,7 +216,6 @@ public final class StormLightView {
 
     // Called immediately after the opaque body. Keep its tested depth and never write glass depth.
     static void render(RenderLevelStageEvent event,StormPacket state,StormFrame view) {
-        var beam=state.beam();
         if (StormPipeline.shadow()) return;
         boolean pack=StormPipeline.basic() || shader==null || failed;
         if (view.action()==null || (pack && bridgeFailed) || state.mode()==StormPacket.Mode.BIND
@@ -242,11 +241,12 @@ public final class StormLightView {
             boolean beamBeat=!cue.discharge()
                     && (cue.beat()==StormScore.Beat.PULL || cue.beat()==StormScore.Beat.SWEEP);
             for (int i=0;i<3;i++) {
-                boolean surge=beam!=null && beam.head()==i;
+                var headBeam=state.beam(i);
+                boolean surge=headBeam!=null;
                 if (!surge && !(beamBeat && cue.lead()==i && pose.head(i).power()>0)) continue;
-                boolean paid=surge && beam.contact();
+                boolean paid=surge && headBeam.contact();
                 double reach=StormLightShape.REACH/state.divisor();
-                double segment=surge ? beam.length():reach;
+                double segment=surge ? headBeam.length():reach;
                 var light=StormLightShape.sample(view,i,segment,paid,state.divisor(),event.getModelViewMatrix(),
                         origin.getX()-camera.x,origin.getY()-camera.y,origin.getZ()-camera.z,surge);
                 if (light!=null) light=aperture(state,light);
