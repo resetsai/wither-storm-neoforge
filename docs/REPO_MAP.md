@@ -5,11 +5,11 @@
 
 ## 1. 源码规模与子包分布
 
-- **总计**：`269` 个 Java 源码文件（`src/flex/java/io/github/resetsai/witherstorm/flex/`），受 [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) 机械守卫。
+- **总计**：`272` 个 Java 源码文件（`src/flex/java/io/github/resetsai/witherstorm/flex/`），受 [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) 机械守卫。
 
 | 子包 | 文件数 | 职责与边界 |
 |---|---:|---|
-| `flex（根包）` | 217 | 核心运行态、网络包、渲染、持久化、原格交互、方块环与工程臂 |
+| `flex（根包）` | 220 | 核心运行态、网络包、渲染、持久化、原格交互、方块环与工程臂 |
 | `motion/（服务端安全）` | 26 | 纯服务端运动学、姿态帧、肢体/眼/口编排与空间查询（禁客户端导入） |
 | `volume/（服务端安全）` | 7 | SVOL1LE 不可变原稿快照、BVH 索引与稀疏偏离投影（禁客户端导入） |
 | `skin/` | 7 | CPU 侧表面网格化、M6.5a ExactPage 切片与战损索引 |
@@ -51,7 +51,7 @@
 | 持久化与守恒账本 | `StageSupply.java` | `class` | 服务端唯一实材供应所有者（含方块环吸料） | `load()`, `pick()`, `place()`, `tick()` |
 | 持久化与守恒账本 | `StageSupplyFile.java` | `class` | 单写者账本文件存储（损坏时拒绝空回退） | `open()`, `commit()`, `current()`, `page()` |
 | 持久化与守恒账本 | `StormReserve.java` | `class` | 紧凑私密储备账本（归属唯一 GrowthLedger） | `read()`, `save()`, `directory()`, `add()` |
-| 持久化与守恒账本 | `TissueBook.java` | `class` | 局部组织来源登记（独立于材质与库存） | `read()`, `register()`, `save()`, `assimilate()` |
+| 持久化与守恒账本 | `TissueBook.java` | `class` | 局部组织来源登记（独立于材质与库存） | `accepts()`, `read()`, `register()`, `save()` |
 | 骨架/原稿/运动学 | `volume/StormVolume.java` | `class` | 不可变线程安全 SVOL1LE 原稿快照 | `load()`, `blockCount()`, `bounds()`, `boxCount()` |
 | 骨架/原稿/运动学 | `volume/SvolIndex.java` | `class` | 按分组构建的原始数组 BVH 包围盒索引 | `find()`, `all()`, `group()`, `select()` |
 | 骨架/原稿/运动学 | `volume/StormEdits.java` | `class` | body_v1 材质偏离稀疏投影 | `invalidate()`, `place()`, `group()`, `pack()` |
@@ -69,7 +69,7 @@
 
 以下清单覆盖 `src/flex` 全部类；任意新增、重命名或删除均会触发 `tools/gen_repo_map.py --check` 报错，同步命令：`python3 -B tools/gen_repo_map.py --write`。
 
-### `flex（根包）` (217)
+### `flex（根包）` (220)
 `ActionPacket`, `Aim`, `ArmAction`, `Armature`, `BeaconGuide`, `BeamClaim`, `BeamExcavation`
 `BeamGeometry`, `BeamLink`, `BeamOverlay`, `BeamRenderer`, `BeamSlab`, `BlockCargo`, `BlockEdits`
 `BodyAction`, `BodyAngles`, `BodyLattice`, `BodyMotor`, `BodySight`, `BodyWounds`, `CargoPlacement`
@@ -84,16 +84,16 @@
 `LooseItemFlow`, `LooseItemIndex`, `MechanismPlacement`, `MiningOverlay`, `MiningPacket`, `Motion`
 `MotionGround`, `Observers`, `PairedAccess`, `PairedMotion`, `PistonLimits`, `PistonSample`
 `PlateContacts`, `PoseSample`, `ProjectedGrid`, `PulseCore`, `RailPlacement`, `ReachAction`, `Replica`
-`RideHistory`, `RingCapacity`, `RingKnockdown`, `RingKnockdownPacket`, `SableMotor`, `ShellBlocks`
-`StageHand`, `StageSupply`, `StageSupplyFile`, `StageSupplyIds`, `StormAshView`, `StormAssets`
-`StormAtlas`, `StormBarrier`, `StormBeam`, `StormBodyCompat`, `StormBulk`, `StormChart`, `StormClamp`
-`StormClampField`, `StormConfig`, `StormContact`, `StormDamageStore`, `StormDepth`, `StormDraft`
-`StormEscape`, `StormExactData`, `StormExactPause`, `StormExactRenderer`, `StormEyeLayout`
-`StormEyeLedger`, `StormEyeMask`, `StormEyePacket`, `StormFixtureView`, `StormFixtures`, `StormFloor`
-`StormFootPhase`, `StormFrameClock`, `StormGenerator`, `StormHeart`, `StormHoleMask`, `StormHunt`
-`StormImpact`, `StormIntake`, `StormJoin`, `StormLandingLease`, `StormLead`, `StormLift`
-`StormLightClips`, `StormLightRings`, `StormLightShape`, `StormLightSurface`, `StormLightView`
-`StormMark`, `StormMaterialPass`, `StormMouth`, `StormNativeAction`, `StormNativeAim`
+`RideHistory`, `RingCapacity`, `RingKnockdown`, `RingKnockdownPacket`, `RingPalette`, `SableMotor`
+`ShellBlocks`, `StageHand`, `StageSupply`, `StageSupplyFile`, `StageSupplyIds`, `StageSupplyRecord`
+`StormAshView`, `StormAssets`, `StormAtlas`, `StormBarrier`, `StormBeam`, `StormBodyCompat`, `StormBulk`
+`StormChart`, `StormClamp`, `StormClampField`, `StormConfig`, `StormContact`, `StormDamageStore`
+`StormDepth`, `StormDraft`, `StormEscape`, `StormExactData`, `StormExactPause`, `StormExactRenderer`
+`StormEyeLayout`, `StormEyeLedger`, `StormEyeMask`, `StormEyePacket`, `StormFixtureView`
+`StormFixtures`, `StormFloor`, `StormFootPhase`, `StormFrameClock`, `StormGenerator`, `StormHeart`
+`StormHoleMask`, `StormHunt`, `StormImpact`, `StormIntake`, `StormJoin`, `StormLandingLease`
+`StormLead`, `StormLift`, `StormLightClips`, `StormLightRings`, `StormLightShape`, `StormLightSurface`
+`StormLightView`, `StormMark`, `StormMaterialPass`, `StormMouth`, `StormNativeAction`, `StormNativeAim`
 `StormNativeInput`, `StormNativeMenu`, `StormNativePress`, `StormPacket`, `StormPassage`, `StormPaths`
 `StormPatrol`, `StormPipeline`, `StormPlotTrace`, `StormPolicy`, `StormRay`, `StormReserve`
 `StormRuler`, `StormScarPacket`, `StormScarState`, `StormScarView`, `StormScars`, `StormShadow`
@@ -102,9 +102,9 @@
 `StormStage`, `StormStockSkin`, `StormStorage`, `StormSupport`, `StormSupportPacket`, `StormTileLight`
 `StormTiles`, `StormUnpack`, `StormView`, `StormVolley`, `StormWindow`, `StormWindowEditor`
 `StormWindowPacket`, `StormWindowView`, `StormWindows`, `StormWork`, `StormWorkset`, `SurfaceLod`
-`SurfaceMotion`, `SweepGuard`, `TendrilCut`, `TendrilJournal`, `TendrilTrace`, `TissueBook`
-`TissueHarvest`, `TissueRepair`, `TravelPlan`, `TriangleClip`, `VolumeAccess`, `VolumeActionEvent`
-`Workshop`, `WoundFront`, `WoundQueue`
+`SurfaceMotion`, `SweepGuard`, `TendrilCut`, `TendrilJournal`, `TendrilTrace`, `ThroatRouter`
+`TissueBook`, `TissueHarvest`, `TissueRepair`, `TravelPlan`, `TriangleClip`, `VolumeAccess`
+`VolumeActionEvent`, `Workshop`, `WoundFront`, `WoundQueue`
 
 ### `motion/（服务端安全）` (26)
 `ArmChoreography`, `ArmDirector`, `ArmLanes`, `ArmMotionIntent`, `ArmPath`, `ArmReach`, `ArmRoam`

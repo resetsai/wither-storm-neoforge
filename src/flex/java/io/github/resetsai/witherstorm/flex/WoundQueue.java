@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -30,6 +31,7 @@ final class WoundQueue {
     static final int URGENCY_UNLATCHED = 2;
 
     static final int KNOCKDOWN_COOLDOWN_TICKS = 70;
+    private static final Direction[] FACES = Direction.values();
 
     record Candidate(BlockPos pos, WoundFront front, int tier, int headUrgency) {}
 
@@ -63,9 +65,21 @@ final class WoundQueue {
         linedUntil.put(pos.immutable(), nowTick + WoundFront.GLASS_DEFLECT_COOLDOWN_TICKS);
     }
 
-    /** Immediately clears glass-lining debounce when glass is broken at {@code pos}. */
+    /**
+     * Immediately clears glass-lining debounce at {@code pos} and its 6 axial neighbors,
+     * so wounds previously debounced by {@link WoundFront.Reason#GLASS} or
+     * {@link WoundFront.Reason#GLASS_FACE} resume immediately when glass is broken.
+     */
     void clearGlassDebounce(BlockPos pos) {
         linedUntil.remove(pos);
+        for (Direction face : FACES) {
+            linedUntil.remove(pos.relative(face));
+        }
+    }
+
+    /** Returns true iff {@code pos} is currently under active glass-lining debounce at {@code nowTick}. */
+    boolean isGlassDebounced(BlockPos pos, long nowTick) {
+        return onCooldown(linedUntil, pos, nowTick);
     }
 
     /** Records knockdown re-dispatch cooldown (default 70 ticks per locked P5). */
@@ -92,7 +106,7 @@ final class WoundQueue {
         List<Long> reconfirmed = wounds.reconfirmedAirCellsSince(seenSyncVersion);
         if (!linedUntil.isEmpty() && !reconfirmed.isEmpty()) {
             for (long packed : reconfirmed) {
-                linedUntil.remove(BlockPos.of(packed));
+                clearGlassDebounce(BlockPos.of(packed));
             }
         }
         List<Section> dirty = wounds.dirtySectionsSince(seenSyncVersion);
@@ -190,7 +204,7 @@ final class WoundQueue {
             long nowTick,
             Predicate<BlockPos> leased,
             Predicate<BlockPos> connected) {
-        return selectNext(level, wounds, volume, anchor, nowTick, leased, connected,
+        return selectNext(level, wounds, volume, anchor, nowTick, leased, p -> false, connected,
                 head -> StormEyeLedger.sample(level, head));
     }
 
@@ -201,6 +215,23 @@ final class WoundQueue {
             BlockPos anchor,
             long nowTick,
             Predicate<BlockPos> leased,
+            Predicate<BlockPos> connected,
+            IntFunction<StormEyeMask> eyeMaskSampler) {
+        return selectNext(level, wounds, volume, anchor, nowTick, leased, p -> false, connected, eyeMaskSampler);
+    }
+
+    /**
+     * Separates transient in-flight {@code leased} targets (skipped for dispatch without poisoning
+     * adjacent wounds) from permanent {@code reserved} cells passed to {@link BodyWounds#inspect}.
+     */
+    Optional<Candidate> selectNext(
+            ServerLevel level,
+            BodyWounds wounds,
+            StormVolume volume,
+            BlockPos anchor,
+            long nowTick,
+            Predicate<BlockPos> leased,
+            Predicate<BlockPos> reserved,
             Predicate<BlockPos> connected,
             IntFunction<StormEyeMask> eyeMaskSampler) {
         sync(wounds);
@@ -233,7 +264,7 @@ final class WoundQueue {
                 .thenComparingDouble(Entry::distSqr)
                 .thenComparing(Entry::pos));
         for (Entry entry : ranked) {
-            Optional<WoundFront> inspected = wounds.inspect(level, volume, entry.pos, leased, connected);
+            Optional<WoundFront> inspected = wounds.inspect(level, volume, entry.pos, reserved, connected);
             if (inspected.isEmpty()) {
                 continue;
             }

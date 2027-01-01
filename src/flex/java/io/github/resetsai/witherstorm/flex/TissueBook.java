@@ -18,6 +18,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
@@ -41,6 +42,10 @@ final class TissueBook {
     // both harvesting modes until dry, without changing the saved dry palette.
     private final Set<BlockPos> wet = new HashSet<>();
     private Set<BlockPos> snapshot = Set.of();
+
+    static boolean accepts(Block block) {
+        return BlockCargo.supports(block) || block == ShellBlocks.STORM.get();
+    }
 
     private void refresh() {
         if (wet.isEmpty()) snapshot = Set.copyOf(coat);
@@ -68,7 +73,7 @@ final class TissueBook {
 
     /** Only after successful acquisition of a new cell or a verified repair. */
     void assimilate(FlexRig rig,BlockPos p,BlockState state) {
-        require(rig.contains(p) && !p.equals(PulseCore.SOCKET) && BlockCargo.supports(state.getBlock()),
+        require(rig.contains(p) && !p.equals(PulseCore.SOCKET) && accepts(state.getBlock()),
                 "不能登记同化材料");
         p = p.immutable();
         if (state.hasBlockEntity()) {
@@ -226,7 +231,7 @@ final class TissueBook {
         }
         for (long key : tag.getLongArray("Covered")) {
             var p = BlockPos.of(key);
-            require(intact.containsKey(p) && BlockCargo.supports(intact.get(p).getBlock()) && coat.add(p),
+            require(intact.containsKey(p) && accepts(intact.get(p).getBlock()) && coat.add(p),
                     "同化位置不明确");
             if (intact.get(p).hasBlockEntity()) containers.put(p,null);
         }
