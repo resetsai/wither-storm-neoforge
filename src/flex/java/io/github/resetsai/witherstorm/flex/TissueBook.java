@@ -137,6 +137,7 @@ final class TissueBook {
             var live = entry.getValue();
             var at = rig.origin().offset(p);
             var chunk = loaded(rig,at);
+            if (chunk == null) continue;
             var state = cells.getBlockState(p);
             var entity = container(chunk,at,state);
             boolean bound = live!=null && live.chunk.get()==chunk;
@@ -162,6 +163,7 @@ final class TissueBook {
         if (changedCells) {
             for (var it = intact.keySet().iterator();it.hasNext();) {
                 var p = it.next();
+                if (containers.containsKey(p)) continue;
                 if (!matches(p,cells.getBlockState(p))) {
                     it.remove();
                     wounds.add(p);

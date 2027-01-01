@@ -15,6 +15,6 @@ abstract class AuthoredSection {
     @Inject(method="setBlockState", at=@At("RETURN"))
     private void witherstorm$observe(BlockPos pos,BlockState next,boolean moving,CallbackInfoReturnable<BlockState> result) {
         if (result.getReturnValue()!=null)
-            StormScars.observe((LevelChunk)(Object)this,pos);
+            StormScars.observe((LevelChunk)(Object)this,pos,next);
     }
 }
