@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.slf4j.Logger;
@@ -102,6 +104,7 @@ public final class RepairDispatchTests {
             if (driver.elapsed >= timeoutTicks - 2) {
                 driver.done = true;
                 driver.cleanup();
+                h.fail("RepairDispatchTests timed out");
                 return;
             }
             try {
@@ -121,6 +124,13 @@ public final class RepairDispatchTests {
         });
     }
 
+    private static UUID uuidForLayer(boolean outer) {
+        while (true) {
+            UUID u = UUID.randomUUID();
+            if ((FlowPath.layer(u) >= 2) == outer) return u;
+        }
+    }
+
     private static StageSupply seedSupply(ServerLevel world, UUID stage, Vec3 center, int format, long clock,
             List<BlockState> orbitStates, List<BlockState> bulkStates, List<BlockState> debrisStates) {
         var file = new StageSupplyFile(world, stage);
@@ -132,7 +142,7 @@ public final class RepairDispatchTests {
         Vec3 srcCenter = Vec3.atCenterOf(src);
         for (int i = 0; i < orbitStates.size(); i++) {
             BlockState st = orbitStates.get(i);
-            UUID uid = UUID.randomUUID();
+            UUID uid = uuidForLayer(i > 0);
             ids.add(file, uid);
             short vis = FlowPath.packVisual(FlowPath.PHASE_ORBIT, RingPalette.paletteFor(st), 0);
             var unit = new FlowPath.Unit(uid, clock, srcCenter, center, null, vis, null);
@@ -205,10 +215,8 @@ public final class RepairDispatchTests {
                         List.of(Blocks.COBBLESTONE.defaultBlockState()), List.of(), List.of());
                 var dispatch = new RepairDispatch(rig);
 
-                var s1 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS,
-                        site.wound(), new FeedThrottle(), p -> false, p -> true);
-                h.assertTrue(s1.dispatched() == 1 && dispatch.activeLeaseCount() == 1
-                        && dispatch.isLeased(site.wound()), "Expected 1 direct repair dispatched");
+                var s1 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), new FeedThrottle(), p -> false, p -> true);
+                h.assertTrue(s1.dispatched() == 1 && dispatch.activeLeaseCount() == 1 && dispatch.isLeased(site.wound()), "Expected 1 direct repair dispatched");
                 var flight = supply.flightsMap().values().iterator().next();
                 h.assertTrue(flight.unit().target() != null
                         && flight.unit().target().mode() == FlowPath.Target.MODE_REPAIR
@@ -216,14 +224,10 @@ public final class RepairDispatchTests {
                 assertConserved(h, supply, "after-direct-dispatch");
 
                 advanceSupplyClock(supply, world, center, flight.unit().target().duration() + 2L);
-                var s2 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS,
-                        site.wound(), null, p -> false, p -> true);
-                h.assertTrue(s2.committed() == 1 && dispatch.activeLeaseCount() == 0,
-                        "Expected 1 repair committed and lease released");
-                h.assertTrue(world.getBlockState(site.wound()).equals(site.authoredWound()),
-                        "Expected authored body tissue placed at wound");
-                h.assertTrue(wounds.woundCount() == 0 && supply.placed() == 1 && supply.units().isEmpty(),
-                        "Expected wound cleared and supply placed==1");
+                var s2 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), null, p -> false, p -> true);
+                h.assertTrue(s2.committed() == 1 && dispatch.activeLeaseCount() == 0, "Expected 1 repair committed and lease released");
+                h.assertTrue(world.getBlockState(site.wound()).equals(site.authoredWound()), "Expected authored body tissue placed at wound");
+                h.assertTrue(wounds.woundCount() == 0 && supply.placed() == 1 && supply.units().isEmpty(), "Expected wound cleared and supply placed==1");
                 assertConserved(h, supply, "after-direct-commit");
 
                 var reloaded = new StageSupply(stage);
@@ -266,21 +270,35 @@ public final class RepairDispatchTests {
                 Vec3 center = Vec3.atCenterOf(sites.getFirst().wound()).add(20.0, 4.0, 0.0);
                 UUID stage = UUID.randomUUID();
                 var supply = seedSupply(world, stage, center, StageSupplyRecord.FORMAT, 300L,
-                        List.of(),
+                        List.of(Blocks.COBBLESTONE.defaultBlockState(), Blocks.DIRT.defaultBlockState()),
                         List.of(Blocks.STONE.defaultBlockState()),
                         List.of(ShellBlocks.STORM.get().defaultBlockState()));
                 var dispatch = new RepairDispatch(rig);
-
-                var s1 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS,
-                        sites.getFirst().wound(), null, p -> false, p -> true);
-                h.assertTrue(s1.dispatched() == 2 && dispatch.activeLeaseCount() == 2,
-                        "Expected Tier-3 bulk + Tier-4 debris both recalled");
-                h.assertTrue(supply.stored() == 0 && supply.storedNatural() == 0 && supply.storedDebris() == 0,
-                        "Expected both reserve buckets drained into active flights");
+                // Step 1: Tier-1 inner orbit (COBBLESTONE) & Tier-2 outer orbit (DIRT) picked before reserve
+                var sOrbit = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, sites.getFirst().wound(), null, p -> false, p -> true);
+                h.assertTrue(sOrbit.dispatched() == 2 && supply.stored() == 2, "Tier-1/2 orbit must be dispatched before Tier-3/4 reserve");
+                int t1 = 0, t2 = 0;
+                for (var f : supply.flightsMap().values()) {
+                    int ph = FlowPath.visualPhase(f.unit().visual());
+                    if (ph == FlowPath.PHASE_REPAIR_DIRECT) t1++;
+                    if (ph == FlowPath.PHASE_REPAIR_RECALL && !f.fromReserve()) t2++;
+                }
+                h.assertTrue(t1 == 1 && t2 == 1, "Expected 1 Tier-1 direct + 1 Tier-2 outer orbit");
+                advanceSupplyClock(supply, world, center, 170L);
+                dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, sites.getFirst().wound(), null, p -> false, p -> true);
+                // Step 2: Re-open 2 wounds -> Tier-3 bulk then Tier-4 debris recalled
+                for (var s : sites) {
+                    world.setBlockAndUpdate(s.wound(), Blocks.AIR.defaultBlockState());
+                    wounds.recordSection(Section.at(s.wound().getX(), s.wound().getY(), s.wound().getZ()), new long[]{s.wound().asLong()});
+                }
+                var s1 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, sites.getFirst().wound(), null, p -> false, p -> true);
+                h.assertTrue(s1.dispatched() == 2 && supply.stored() == 0 && supply.storedNatural() == 0 && supply.storedDebris() == 0, "Expected Tier-3+4 recalled");
+                var fakeOp = new FakePlayer(world, new GameProfile(UUID.randomUUID(), "R34InterceptTest"));
                 int debrisCount = 0;
                 for (var f : supply.flightsMap().values()) {
                     h.assertTrue(f.fromReserve() && FlowPath.visualPhase(f.unit().visual()) == FlowPath.PHASE_REPAIR_RECALL,
                             "Expected fromReserve=true and PHASE_REPAIR_RECALL");
+                    h.assertTrue(!supply.intercept(fakeOp, f.unit().id(), hit -> true), "P1: fromReserve must reject intercept");
                     if (f.debris()) debrisCount++;
                 }
                 h.assertTrue(debrisCount == 1, "Expected exactly 1 Tier-4 debris flight");
@@ -295,10 +313,8 @@ public final class RepairDispatchTests {
                 h.assertTrue(dispatch2.activeLeaseCount() == 2, "rebuildLeases must restore both leases");
 
                 advanceSupplyClock(reloaded, world, center, 170L);
-                var s2 = dispatch2.tick(world, reloaded, wounds, volume, center, RING_RADIUS,
-                        sites.getFirst().wound(), null, p -> false, p -> true);
-                h.assertTrue(s2.committed() == 2 && reloaded.placed() == 2 && reloaded.units().isEmpty(),
-                        "Expected both reserve-recalled repairs committed");
+                var s2 = dispatch2.tick(world, reloaded, wounds, volume, center, RING_RADIUS, sites.getFirst().wound(), null, p -> false, p -> true);
+                h.assertTrue(s2.committed() == 2 && reloaded.placed() == 4 && reloaded.units().isEmpty(), "Expected all 4 Tier-1..4 repairs committed");
                 assertConserved(h, reloaded, "after-reserve-commit");
                 LOG.info("R3-4 reserveRecallTier3AndTier4Conservation PASS");
                 return true;
@@ -336,10 +352,8 @@ public final class RepairDispatchTests {
                 supply.tick(world, center, RING_RADIUS);
                 var dispatch = new RepairDispatch(rig);
 
-                var s1 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS,
-                        site.wound(), null, p -> false, p -> true);
-                h.assertTrue(s1.deflected() == 1 && s1.dispatched() == 0,
-                        "Expected 1 glass-lined deflect feedback flight");
+                var s1 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), null, p -> false, p -> true);
+                h.assertTrue(s1.deflected() == 1 && s1.dispatched() == 0, "Expected 1 glass-lined deflect feedback flight");
                 var flight = supply.flightsMap().values().iterator().next();
                 h.assertTrue(FlowPath.visualPhase(flight.unit().visual()) == FlowPath.PHASE_LINED_DEFLECT
                         && flight.unit().target() != null
@@ -347,31 +361,33 @@ public final class RepairDispatchTests {
                         "Expected PHASE_LINED_DEFLECT + MODE_DEFLECT");
 
                 // RingKnockdown & FlowPath.pick must exclude PHASE_LINED_DEFLECT
-                h.assertTrue(supply.knockdown(world, flight.unit().id(), 80) == null,
-                        "PHASE_LINED_DEFLECT must be immune to direct knockdown");
+                h.assertTrue(supply.knockdown(world, flight.unit().id(), 80) == null, "PHASE_LINED_DEFLECT immune to direct knockdown");
                 Vec3 uPos = FlowPath.position(flight.unit(), center, RING_RADIUS, supply.time());
-                h.assertTrue(supply.knockdownExplosion(world, uPos, 16.0, 80).isEmpty(),
-                        "PHASE_LINED_DEFLECT must be immune to explosion knockdown");
+                h.assertTrue(supply.knockdownExplosion(world, uPos, 16.0, 80).isEmpty(), "PHASE_LINED_DEFLECT immune to explosion knockdown");
                 h.assertTrue(FlowPath.pick(supply.units(), center, RING_RADIUS, supply.time(),
                         uPos.add(0, 0, -2), uPos.add(0, 0, 2)) == null,
                         "FlowPath.pick must exclude PHASE_LINED_DEFLECT");
 
                 advanceSupplyClock(supply, world, center, RepairDispatch.DEFLECT_DURATION_TICKS + 2L);
-                var s2 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS,
-                        site.wound(), null, p -> false, p -> true);
-                h.assertTrue(s2.released() == 1 && dispatch.activeLeaseCount() == 0,
-                        "Expected deflected flight retired back to orbit");
+                var s2 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), null, p -> false, p -> true);
+                h.assertTrue(s2.released() == 1 && dispatch.activeLeaseCount() == 0, "Expected deflected flight retired back to orbit");
                 var retired = supply.flightsMap().get(flight.unit().id());
                 h.assertTrue(retired != null && retired.unit().target() == null
                         && FlowPath.visualPhase(retired.unit().visual()) == FlowPath.PHASE_ORBIT,
                         "Expected flight returned to PHASE_ORBIT");
                 assertConserved(h, supply, "after-deflect-retire");
 
-                // Immediate re-tick within 100-tick debounce must NOT emit a second deflect
-                var s3 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS,
-                        site.wound(), null, p -> false, p -> true);
-                h.assertTrue(s3.deflected() == 0 && s3.dispatched() == 0,
-                        "Expected glass-lining debounce to suppress repeat deflect");
+                var s3 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), null, p -> false, p -> true);
+                h.assertTrue(s3.deflected() == 0 && s3.dispatched() == 0, "Expected glass-lining debounce to suppress repeat deflect");
+                // Mid-flight glass placement -> divertToDeflect at arrival
+                world.setBlockAndUpdate(site.wound(), Blocks.AIR.defaultBlockState());
+                var s4 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), null, p -> false, p -> true);
+                h.assertTrue(s4.dispatched() == 1, "Expected fresh repair dispatch after glass cleared");
+                world.setBlockAndUpdate(site.wound(), Blocks.GLASS.defaultBlockState());
+                advanceSupplyClock(supply, world, center, 170L);
+                var s5 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), null, p -> false, p -> true);
+                h.assertTrue(s5.deflected() == 1 && FlowPath.visualPhase(supply.flightsMap().values().iterator().next().unit().visual()) == FlowPath.PHASE_LINED_DEFLECT,
+                        "Expected mid-flight glass placement to trigger divertToDeflect");
                 LOG.info("R3-4 glassLinedDeflectDebounceAndKnockdownImmunity PASS");
                 return true;
             } finally {
@@ -408,10 +424,8 @@ public final class RepairDispatchTests {
                 var dispatch = new RepairDispatch(rig);
                 supply.setRepairKnockdownHandler((id, now) -> dispatch.releaseLease(id, now, true));
 
-                var s1 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS,
-                        site.wound(), null, p -> false, p -> true);
-                h.assertTrue(s1.dispatched() == 1 && dispatch.activeLeaseCount() == 1,
-                        "Expected 1 in-flight repair");
+                var s1 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), null, p -> false, p -> true);
+                h.assertTrue(s1.dispatched() == 1 && dispatch.activeLeaseCount() == 1, "Expected 1 in-flight repair");
                 UUID leasedId = null;
                 for (var f : supply.flightsMap().values()) {
                     if (f.unit().target() != null) leasedId = f.unit().id();
@@ -420,15 +434,12 @@ public final class RepairDispatchTests {
 
                 var kd = supply.knockdown(world, leasedId, StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
                 h.assertTrue(kd != null && kd.entitySpawned(), "Expected in-flight repair knockdown to succeed");
-                h.assertTrue(dispatch.activeLeaseCount() == 0 && supply.placed() == 1 && supply.units().size() == 1,
-                        "Expected lease released and placed incremented");
+                h.assertTrue(dispatch.activeLeaseCount() == 0 && supply.placed() == 1 && supply.units().size() == 1, "Expected lease released and placed==1");
                 assertConserved(h, supply, "after-in-flight-knockdown");
 
                 // Wound is now on 70-tick knockdown cooldown -> 2nd orbit flight must NOT immediately re-dispatch
-                var s2 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS,
-                        site.wound(), null, p -> false, p -> true);
-                h.assertTrue(s2.dispatched() == 0 && dispatch.activeLeaseCount() == 0,
-                        "Expected P5 70-tick cooldown to suppress immediate re-dispatch");
+                var s2 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), null, p -> false, p -> true);
+                h.assertTrue(s2.dispatched() == 0 && dispatch.activeLeaseCount() == 0, "Expected P5 70-tick cooldown to suppress re-dispatch");
                 LOG.info("R3-4 inFlightKnockdownCooldown70TicksAndNoDup PASS");
                 return true;
             } finally {
@@ -470,14 +481,12 @@ public final class RepairDispatchTests {
 
         CompoundTag f1WithReserve = f1Base.copy();
         f1WithReserve.getList("Flying", 10).getCompound(0).putBoolean("FromReserve", true);
-        assertReject(h, () -> StageSupplyRecord.read(f1WithReserve, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true),
-                "Format-1 with FromReserve");
+        assertReject(h, () -> StageSupplyRecord.read(f1WithReserve, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true), "Format-1 with FromReserve");
 
         CompoundTag f1WithTarget = f1Base.copy();
         f1WithTarget.getList("Flying", 10).getCompound(0).put("RepairTarget",
                 StageSupplyRecord.saveTarget(new FlowPath.Target(BlockPos.ZERO, 15L, 20, Direction.UP, FlowPath.Target.MODE_REPAIR)));
-        assertReject(h, () -> StageSupplyRecord.read(f1WithTarget, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true),
-                "Format-1 with RepairTarget");
+        assertReject(h, () -> StageSupplyRecord.read(f1WithTarget, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true), "Format-1 with RepairTarget");
 
         CompoundTag f2Base = f1Base.copy();
         f2Base.putInt("Format", StageSupplyRecord.FORMAT);
@@ -487,22 +496,24 @@ public final class RepairDispatchTests {
         rowConflict.putShort("Visual", FlowPath.packVisual(FlowPath.PHASE_REPAIR_RECALL, FlowPath.PALETTE_STONE, 0));
         rowConflict.put("RepairTarget", StageSupplyRecord.saveTarget(
                 new FlowPath.Target(BlockPos.ZERO, 15L, 20, Direction.UP, FlowPath.Target.MODE_REPAIR)));
-        assertReject(h, () -> StageSupplyRecord.read(f2Conflict, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true),
-                "Format-2 FromReserve with Spent id");
+        assertReject(h, () -> StageSupplyRecord.read(f2Conflict, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true), "Format-2 FromReserve with Spent id");
+        CompoundTag f2OrbitReserve = f2Base.copy();
+        var rowOR = f2OrbitReserve.getList("Flying", 10).getCompound(0);
+        rowOR.putUUID("Id", UUID.randomUUID());
+        rowOR.putBoolean("FromReserve", true);
+        assertReject(h, () -> StageSupplyRecord.read(f2OrbitReserve, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true), "Format-2 FromReserve with PHASE_ORBIT");
 
         CompoundTag f2MissingTgt = f2Base.copy();
         f2MissingTgt.getList("Flying", 10).getCompound(0).putShort("Visual",
                 FlowPath.packVisual(FlowPath.PHASE_REPAIR_DIRECT, FlowPath.PALETTE_STONE, 0));
-        assertReject(h, () -> StageSupplyRecord.read(f2MissingTgt, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true),
-                "Format-2 repair phase missing RepairTarget");
+        assertReject(h, () -> StageSupplyRecord.read(f2MissingTgt, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true), "Format-2 repair phase missing RepairTarget");
 
         CompoundTag f2FutureLaunch = f2Base.copy();
         var rowFuture = f2FutureLaunch.getList("Flying", 10).getCompound(0);
         rowFuture.putShort("Visual", FlowPath.packVisual(FlowPath.PHASE_REPAIR_DIRECT, FlowPath.PALETTE_STONE, 0));
         rowFuture.put("RepairTarget", StageSupplyRecord.saveTarget(
                 new FlowPath.Target(BlockPos.ZERO, 25L, 20, Direction.UP, FlowPath.Target.MODE_REPAIR)));
-        assertReject(h, () -> StageSupplyRecord.read(f2FutureLaunch, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true),
-                "Format-2 launchTick > clock");
+        assertReject(h, () -> StageSupplyRecord.read(f2FutureLaunch, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true), "Format-2 launchTick > clock");
 
         CompoundTag f2BadFace = f2Base.copy();
         var rowFace = f2BadFace.getList("Flying", 10).getCompound(0);
@@ -511,14 +522,13 @@ public final class RepairDispatchTests {
                 new FlowPath.Target(BlockPos.ZERO, 15L, 20, Direction.UP, FlowPath.Target.MODE_REPAIR));
         badTgt.putByte("FaceMode", (byte) 0x40);
         rowFace.put("RepairTarget", badTgt);
-        assertReject(h, () -> StageSupplyRecord.read(f2BadFace, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true),
-                "Format-2 invalid FaceMode");
+        assertReject(h, () -> StageSupplyRecord.read(f2BadFace, badStage, badFile, new StageSupplyIds(badStage), 1024, (a, b) -> true), "Format-2 invalid FaceMode");
 
         // 3. FeedThrottle dual-lane anti-starvation floors (DEBIT >= 20t, REPAIR >= 8t)
         var throttle = new FeedThrottle();
         throttle.record(100L, 40_000_000L);
-        h.assertTrue(!throttle.allowDebit(101L) && throttle.allowDebit(120L),
-                "Debit anti-starvation floor must allow at +20t");
+        h.assertTrue(!throttle.allowRepair(100L) && !throttle.allowDebit(101L) && throttle.allowDebit(120L),
+                "Same-tick debit overshoot must defer repair; debit floor allows at +20t");
         throttle.recordRepair(200L, 40_000_000L);
         h.assertTrue(!throttle.allowRepair(201L) && throttle.allowRepair(208L),
                 "Repair anti-starvation floor must allow at +8t");

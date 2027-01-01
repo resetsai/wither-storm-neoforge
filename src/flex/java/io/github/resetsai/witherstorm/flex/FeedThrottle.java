@@ -62,6 +62,9 @@ final class FeedThrottle {
         if (lastRepairTick != Long.MIN_VALUE && gameTime - lastRepairTick >= REPAIR_FLOOR_TICKS) {
             return true;
         }
+        if (lastDebitTick == gameTime && lastCostNs >= tickBudgetNs) {
+            return false;
+        }
         return repairCooldownUntilTick == Long.MIN_VALUE || gameTime >= repairCooldownUntilTick;
     }
 

@@ -346,7 +346,7 @@ final class StormWork {
                 if (wounds!=null && vol!=null) {
                     try {
                         repairDispatch.tick(world,supply,wounds,vol,anchor,radius(),state.origin(),feedThrottle,
-                                pos->false,pos->true);
+                                supply::isProtectedFromSuction,pos->true);
                     } catch (IllegalStateException ex) {
                         LogUtils.getLogger().error("Repair dispatch failed; supply paused",ex);
                     }

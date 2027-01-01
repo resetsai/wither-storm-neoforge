@@ -310,6 +310,13 @@ final class StageSupply {
         if (failed || busy || (world!=null && world.noSave) || newPhase<0 || newPhase>FlowPath.PHASE_MAX) return false;
         var f=flights.get(id);
         if (f==null) return false;
+        boolean hasTgt=f.unit.target()!=null;
+        boolean isRepairPhase=newPhase==FlowPath.PHASE_REPAIR_DIRECT || newPhase==FlowPath.PHASE_REPAIR_RECALL;
+        boolean isDeflectPhase=newPhase==FlowPath.PHASE_LINED_DEFLECT;
+        if (hasTgt ? !(f.unit.target().mode()==FlowPath.Target.MODE_DEFLECT ? isDeflectPhase : isRepairPhase)
+                : (isRepairPhase || isDeflectPhase)) return false;
+        if (f.fromReserve && newPhase!=FlowPath.PHASE_REPAIR_RECALL && !isDeflectPhase
+                && newPhase!=FlowPath.PHASE_OVERCAP_SHRED) return false;
         busy=true;
         try {
             int palette=FlowPath.visualPalette(f.unit.visual());
@@ -392,7 +399,7 @@ final class StageSupply {
             int bias=FlowPath.visualCorruptionBias(f.unit.visual());
             short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
             var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),shredVis);
-            flights.put(entry.getKey(),new Flight(updated,f.source,f.cargo,clock,f.debris));
+            flights.put(entry.getKey(),new Flight(updated,f.source,f.cargo,clock,f.debris,f.fromReserve));
             motion=null;
             return f;
         }
@@ -462,7 +469,7 @@ final class StageSupply {
                     int bias=FlowPath.visualCorruptionBias(f.unit.visual());
                     short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
                     var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),shredVis);
-                    entry.setValue(new Flight(updated,f.source,f.cargo,clock,f.debris));
+                    entry.setValue(new Flight(updated,f.source,f.cargo,clock,f.debris,f.fromReserve));
                     motion=null;
                     changed=true;
                     activeNonShred--;
@@ -526,13 +533,12 @@ final class StageSupply {
 
     boolean intercept(ServerPlayer player,UUID id,Predicate<FlowPath.Hit> visible) {
         load(player.serverLevel());
-        if (hands.size()>=MAX_HANDS || !flights.containsKey(id)) return false;
+        var f=flights.get(id);
+        if (hands.size()>=MAX_HANDS || f==null || f.fromReserve) return false;
         busy=true;
         try {
             var hit=pick(player);
             if (hit==null || !hit.id().equals(id) || !visible.test(hit) || !hit.equals(pick(player))) return false;
-            var f=flights.get(id);
-            if (f==null || f.fromReserve) return false;
             hands.take(player,id,f.cargo,f.source);
             flights.remove(id);
             motion=null;
