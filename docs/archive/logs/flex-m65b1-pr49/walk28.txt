@@ -1,0 +1,30 @@
+[19:47:00] [pool-2-thread-1/INFO] [EARLYDISPLAY/]: GL info: llvmpipe (LLVM 19.1.7, 256 bits) GL version 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1, Mesa
+[19:49:37] [Worker-Main-2/INFO] [io.gi.re.wi.fl.StormView$Bake/]: STORM_SURFACE tier=STANDARD boxes=976066 samples=52207475 occupied=5743646 faces=810311 lit=57424 bytes=90754832 ms=5748
+[19:49:43] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_INIT t=1033 uuid=380df991-f603-344c-a090-369bad2a924a invCobble=5 invLadder=8 bodyChunks=0 force=0
+[19:50:43] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_APPROACH t=2210 anchor=-115,-601,237 pos=(883.7835420746139, 149.3296964807355, 392.7400693910987)
+[19:50:43] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE t=2210 cols=4 users=1 tickets=[[-8, 14], [-8, 15], [-7, 15], [-7, 14]]
+[19:51:00] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE_CHECK t=2537 site=-115, -601, 237 verified=true active=4
+[19:51:06] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_LAND_TENTACLE t=2666 site=-114,-605,237 pos=(886.6786232531238, 108.35639664071678, 384.1098185357058)
+[19:51:07] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2684 start=(886.5523734288618, 111.98306642149524, 386.8384930379318) requested=(-0.10395455289676647, 2.4229201646702876, 1.1173927153897125)
+[19:51:07] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2685 start=(886.5523734288618, 111.98306642149524, 386.8384930379318) requested=(0.0, 0.0, 0.0)
+[19:51:07] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2689 start=(886.5523734288618, 111.98306642149524, 386.8384930379318) requested=(0.0, 0.0, 0.0)
+[19:51:07] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2692 start=(886.5523734288618, 111.98306642149524, 386.8384930379318) requested=(0.0, 0.0, 0.0)
+[19:51:07] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_TENTACLE t=2692 uuid=380df991-f603-344c-a090-369bad2a924a mode=LIVE group=4 supported=false ground=false vertErr=10.1921 horizErr=3.4687 supportStreak=0 clientMatch=false bodyChunks=576 invCobble=5 invLadder=8 site=-114,-605,237
+[19:51:07] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2694 start=(886.5523734288618, 111.98306642149524, 386.8384930379318) requested=(0.0, 0.0, 0.0)
+[19:51:07] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW m65b1-01-tentacle fps=7 pos=(886.5523734288618, 112.56877882692785, 386.8384930379318) yaw=-180.0 pitch=50.0
+[19:51:08] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE t=2703 cols=0 users=0 tickets=[]
+[19:51:11] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 digHole' threw an exception
+java.lang.IllegalStateException: 缺少同一玩家当前承托格的双端证据
+[19:51:12] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE t=2780 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE dropped=false dropY=0.0000 invCobble=5 invLadder=8
+[19:51:12] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 stepAsideRefill' threw an exception
+java.lang.IllegalStateException: 未站在开孔下层
+[19:51:14] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 stepBackRefill' threw an exception
+java.lang.IllegalStateException: 原格未补回
+[19:51:16] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_REFILL t=2857 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE supported=false ground=false vertErr=999.0000 horizErr=999.0000 supportStreak=0 clientMatch=false invCobble=5 invLadder=8 site=-114,-605,237
+[19:51:16] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 placeLadder' threw an exception
+java.lang.IllegalStateException: 挂载梯子时缺少活动切片
+[19:51:18] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_LADDER t=2910 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE ladder=false onClimbable=false ladderCount=0 climbTicks=0 ladderStreak=0 climbY=0.0000 invCobble=5 invLadder=8
+[19:51:21] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_TORSO t=2956 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE group=-1 supported=false ground=false vertErr=999.0000 horizErr=999.0000 supportStreak=0 clientMatch=false invCobble=5 invLadder=8 site=-
+[19:51:23] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_JUMPOFF t=3003 uuid=380df991-f603-344c-a090-369bad2a924a supported=false ladder=false onClimbable=false invCobble=5 invLadder=8
+[19:51:28] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_RELEASE t=3106 uuid=380df991-f603-344c-a090-369bad2a924a bodyChunks=0 force=0 invCobble=5 invLadder=8
+BUILD SUCCESSFUL in 4m 51s

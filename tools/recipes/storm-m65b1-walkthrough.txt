@@ -13,15 +13,15 @@ wait 420
 /flex storm idle
 until 980
 /stormm65b1 approach
-until 1110
+until 1072
 /flex storm window ready
-until 1118
+until 1078
 /stormm65b1 landTentacle
-wait 15
+wait 22
 /stormm65b1 checkTentacle
 shot m65b1-01-tentacle
 /stormm65b1 digHole
-wait 10
+wait 14
 /stormm65b1 checkHole
 /stormm65b1 stepAsideRefill
 wait 18

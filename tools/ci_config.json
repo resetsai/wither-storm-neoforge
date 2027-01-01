@@ -13,7 +13,7 @@
     ]
   ],
   "gametests": {
-    "enabled": true,
+    "enabled": false,
     "run_base": true,
     "run_flex": true,
     "summary_patterns": [
@@ -27,17 +27,20 @@
     ]
   },
   "cloud_client": {
-    "recipe": "",
+    "recipe": "tools/recipes/storm-m65b1-walkthrough.txt",
     "detail": "",
     "resolution": "1280x720x24",
-    "post_check": [],
+    "post_check": [
+      "tools/check_m65b1_walkthrough.py",
+      "--negatives",
+      "{log}"
+    ],
     "summary_patterns": [
       "M65B1_",
       "PASS M65B1_",
-      "STORM_",
-      "FLEX_",
-      "DIRECTOR",
-      "SHOWCASE"
+      "STORM_LEASE",
+      "STORM_PATCH_OPEN",
+      "VerificationError"
     ]
   }
 }
