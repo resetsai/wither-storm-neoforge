@@ -148,21 +148,20 @@ final class StormSpatialBounds {
     // Interval counterpart of ArmPath.coordinate. Do not select a single
     // nearest chord for the whole region, even for a one-block-wide elbow.
     private final class Chart {
-        final Vector3dc[] raw,normal;
+        final Vector3dc[] normal;
         final double[] length,near,strip,span;
+        final double[] chordBounds=new double[2];
         final int last;
 
         Chart(ArmPath path) {
             int n=path.markers();
             last=n-1;
-            raw=new Vector3dc[n];
             normal=new Vector3dc[n];
             length=new double[n];
             near=new double[n];
             strip=new double[n];
             span=new double[n];
             for (int i=0;i<n;i++) {
-                raw[i]=path.marker(i);
                 normal[i]=path.normal(i);
                 length[i]=path.position(i);
             }
@@ -176,13 +175,10 @@ final class StormSpatialBounds {
             double radius=half.length()+EPS,nearest=Double.POSITIVE_INFINITY,always=nearest;
             double corridor=Double.POSITIVE_INFINITY;
             for (int j=0;j<=last;j++) {
-                strip[j]=center.sub(raw[j],u).dot(normal[j]);
+                strip[j]=path.signedPlane(j,center.x,center.y,center.z);
                 span[j]=extent(normal[j])+EPS;
                 if (j==0) continue;
-                raw[j].sub(raw[j-1],v);
-                center.sub(raw[j-1],u);
-                double t=Math.clamp(u.dot(v)/v.lengthSquared(),0,1);
-                near[j]=u.fma(-t,v).length();
+                near[j]=path.chordDistance(j,center.x,center.y,center.z);
                 nearest=Math.min(nearest,near[j]);
                 double a=strip[j-1]-span[j-1],b=strip[j]+span[j];
                 // A region spanning a bend need not have ONE admissible
@@ -199,17 +195,16 @@ final class StormSpatialBounds {
                 double a=strip[j-1]-span[j-1],A=strip[j-1]+span[j-1];
                 double b=strip[j]-span[j],B=strip[j]+span[j];
                 double left=1,right=0;
-                if ((j==1 || A>=0) && (j==last || b<=0) && A>b) {
+                if (path.admissible(j,A,b)) {
                     left=a<=0?0:b>=0?1:path.fraction(j,a,b);
                     right=B>=0?1:A<=0?0:path.fraction(j,A,B);
                 }
                 // If no chord is guaranteed admissible throughout, include
                 // the Euclidean nearest-chord fallback. Distance is 1-Lipschitz.
                 if (!Double.isFinite(always) && near[j]<=nearest+2*radius) {
-                    raw[j].sub(raw[j-1],v);
-                    double d=center.sub(raw[j-1],u).dot(v),r=extent(v)+EPS;
-                    left=Math.min(left,Math.clamp((d-r)/v.lengthSquared(),0,1));
-                    right=Math.max(right,Math.clamp((d+r)/v.lengthSquared(),0,1));
+                    path.chordRange(j,center.x,center.y,center.z,half.x,half.y,half.z,EPS,chordBounds);
+                    left=Math.min(left,chordBounds[0]);
+                    right=Math.max(right,chordBounds[1]);
                 }
                 if (left<=right) {
                     double step=length[j]-length[j-1];
