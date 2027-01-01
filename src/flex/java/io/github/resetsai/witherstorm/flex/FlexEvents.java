@@ -36,6 +36,12 @@ public final class FlexEvents {
                     (packet,ctx)->StormStage.knockdownMelee((net.minecraft.server.level.ServerPlayer)ctx.player(),packet));
             event.registrar("jaw1").playToClient(StormPacket.TYPE,StormPacket.CODEC,
                     (packet,ctx)->StormView.receive(ctx.player().level(),packet));
+            event.registrar("scar1")
+                    .playToClient(StormScarPacket.TYPE,StormScarPacket.CODEC,
+                            (packet,ctx)->StormView.receiveScars(ctx.player().level(),packet))
+                    .playToServer(StormScarPacket.Resync.TYPE,StormScarPacket.Resync.CODEC,
+                            (packet,ctx)->StormStage.requestScarResync(
+                                    (net.minecraft.server.level.ServerPlayer)ctx.player(),packet));
             event.registrar("flex10")
                     .playToClient(LandingPacket.TYPE, LandingPacket.CODEC,
                             (packet, ctx) -> Replica.landing(ctx.player().level(),packet.waiting()))

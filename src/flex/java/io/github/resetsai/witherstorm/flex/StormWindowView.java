@@ -6,6 +6,7 @@ import io.github.resetsai.witherstorm.flex.motion.StormSpatialOpening;
 import io.github.resetsai.witherstorm.flex.skin.StormPatch;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits;
 import io.github.resetsai.witherstorm.flex.volume.StormEditsSnapshot;
+import io.github.resetsai.witherstorm.flex.volume.StormEditsWindow;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
@@ -17,6 +18,7 @@ final class StormWindowView {
     private static Level level;
     private static StormView.Mesh mesh;
     private static StormEdits scars;
+    private static long scarsRevision = -1L;
     private static long received,time;
     private StormWindowView() {}
 
@@ -38,15 +40,26 @@ final class StormWindowView {
         if (mesh!=null) mesh.close();
         mesh=null;
         scars=null;
+        scarsRevision=-1L;
         packet=applied=null;
         level=null;
+    }
+
+    private static boolean openingEmpty(StormEditsWindow view) {
+        try {
+            return new StormSpatialOpening(view).empty();
+        } catch (IllegalArgumentException battleDamage) {
+            return false;
+        }
     }
 
     static void render(Minecraft mc,RenderLevelStageEvent event,StormPacket stage,StormFrame frame) {
         var current=stage.divisor()==1 && packet!=null && packet.id().equals(stage.id()) && level==mc.level
                 && level.getGameTime()-received<=60 && packet.site()>=0?packet:null;
         var observed=StormScarView.edits();
-        if (mesh==null || observed!=scars || !mesh.supports(StormView.stock()) || applied!=current || mesh.rig!=frame.rig()) {
+        long observedRevision=observed!=null?observed.revision():-1L;
+        if (mesh==null || observed!=scars || observedRevision!=scarsRevision
+                || !mesh.supports(StormView.stock()) || applied!=current || mesh.rig!=frame.rig()) {
             var rig=frame.rig();
             var volume=rig.design().volume();
             var base=observed!=null?observed:new StormEdits(volume);
@@ -61,11 +74,11 @@ final class StormWindowView {
                 for (var site:StormWindows.values()) {
                     boolean verified=site==active && current.data().length!=0;
                     var view=(verified?live:base).window(site.halo);
-                    var opening=new StormSpatialOpening(view);
+                    boolean open=verified && openingEmpty(view);
                     var result=StormPatch.bake(rig,view,site.owners,sink);
                     if (site==active) LogUtils.getLogger().info(
                             "STORM_WINDOW_VIEW site={} verified={} open={} faces={} tick={}",
-                            site,verified,opening.empty(),result.faces(),current.time());
+                            site,verified,open,result.faces(),current.time());
                 }
             })) {
                 var next=new StormView.Mesh(source);
@@ -73,6 +86,7 @@ final class StormWindowView {
                 mesh=next;
                 applied=current;
                 scars=observed;
+                scarsRevision=observedRevision;
             }
         }
         mesh.draw(mc,event,stage,frame);

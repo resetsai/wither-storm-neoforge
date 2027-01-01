@@ -5,8 +5,12 @@ import io.github.resetsai.witherstorm.flex.volume.StormEdits;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /** Sparse owner -> original face numbers. No material authority, world access or geometry heuristics. */
 public final class StormScarIndex {
@@ -46,12 +50,15 @@ public final class StormScarIndex {
 
     public Plan plan(StormRig rig,StormPatch.Owners allowed) { return new Plan(rig,allowed); }
 
-    /** Whole replacement of a small number of local tiles, not a second copy of the complete VBO. */
+    /** Cumulative compat scar plan with a per-batch 64-section processing budget so confirmed sections are never evicted. */
     public final class Plan {
         private final StormRig rig;
         private final StormEdits edits;
         private final StormPatch.Owners allowed;
-        private final Map<Section,BitSet> dirty=new HashMap<>();
+        private final Map<Section,BitSet> dirty=new LinkedHashMap<>();
+        private final Set<Section> batchDirty=new HashSet<>();
+        private int acceptedCount;
+        private boolean batchChanged;
         private boolean overflow;
 
         private Plan(StormRig rig,StormPatch.Owners allowed) {
@@ -60,28 +67,47 @@ public final class StormScarIndex {
             edits=new StormEdits(rig.design().volume());
         }
 
+        /** Starts a new per-batch budget window while preserving all previously confirmed dirty sections. */
+        public void beginBatch() {
+            batchDirty.clear();
+            batchChanged=false;
+            overflow=false;
+        }
+
         public boolean add(int x,int y,int z) {
-            if (overflow || !edits.volume().bounds().contains(x,y,z)
+            if (!edits.volume().bounds().contains(x,y,z)
                     || (nativeArea!=null && !nativeArea.contains(x,y,z,2)) || edits.stateAt(x,y,z)<=0) return false;
+            if (nativeArea!=null) {
+                var added=new HashSet<Section>();
+                for (int i=x-1;i<=x+1;i++) for (int j=y-1;j<=y+1;j++) for (int k=z-1;k<=z+1;k++) {
+                    if (!allowed.include(i,j,k)) continue;
+                    var sec=Section.at(i,j,k);
+                    if (!batchDirty.contains(sec)) added.add(sec);
+                }
+                if (batchDirty.size()+added.size()>MAX_SECTIONS) {
+                    overflow=true;
+                    return false;
+                }
+            }
             edits.dig(x,y,z);
+            acceptedCount++;
+            batchChanged=true;
             // Chebyshev radius one accounts for visibility, AO and all incident corner groups.
             for (int i=x-1;i<=x+1;i++) for (int j=y-1;j<=y+1;j++) for (int k=z-1;k<=z+1;k++) {
                 if (!allowed.include(i,j,k)) continue;
-                dirty.computeIfAbsent(Section.at(i,j,k),key->new BitSet()).set(cell(i,j,k));
-                if (dirty.size()>MAX_SECTIONS) {
-                    overflow=true;
-                    dirty.clear();
-                    return false;
-                }
+                var sec=Section.at(i,j,k);
+                batchDirty.add(sec);
+                dirty.computeIfAbsent(sec,key->new BitSet()).set(cell(i,j,k));
             }
             return true;
         }
 
         public boolean overflow() { return overflow; }
-        public StormEdits edits() {
-            if (overflow) throw new IllegalStateException("Exceeded native damage workset");
-            return edits;
-        }
+        public int acceptedCount() { return acceptedCount; }
+        public boolean batchChanged() { return batchChanged; }
+        public Set<Section> dirtySections() { return Collections.unmodifiableSet(dirty.keySet()); }
+        public Set<Section> batchDirtySections() { return Collections.unmodifiableSet(batchDirty); }
+        public StormEdits edits() { return edits; }
 
         public BitSet[] hide() {
             var bits=new BitSet[SurfacePages.COUNT];
@@ -98,14 +124,16 @@ public final class StormScarIndex {
             return bits;
         }
 
+        public int bakeSection(Section section,VolumeSurface.Sink sink) {
+            var owners=dirty.get(section);
+            if (owners==null) return 0;
+            var view=edits.window(StormPatch.halo(section));
+            return StormPatch.bake(rig,view,section.bounds(),sink,(x,y,z)->owners.get(cell(x,y,z))).faces();
+        }
+
         public int bake(VolumeSurface.Sink sink) {
             int faces=0;
-            for (var entry:dirty.entrySet()) {
-                var section=entry.getKey();
-                var owners=entry.getValue();
-                var view=edits.window(StormPatch.halo(section));
-                faces+=StormPatch.bake(rig,view,section.bounds(),sink,(x,y,z)->owners.get(cell(x,y,z))).faces();
-            }
+            for (var section:dirty.keySet()) faces+=bakeSection(section,sink);
             return faces;
         }
     }
