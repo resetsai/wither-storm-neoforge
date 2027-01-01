@@ -43,6 +43,22 @@ final class StormHoleMask implements StormPatch.Owners {
         return byPage.size();
     }
 
+    boolean hasPageNear(long pk) {
+        if (byPage.isEmpty()) return false;
+        if (byPage.containsKey(pk)) return true;
+        int px = BlockPos.getX(pk), py = BlockPos.getY(pk), pz = BlockPos.getZ(pk);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if ((dx | dy | dz) != 0 && byPage.containsKey(BlockPos.asLong(px + dx, py + dy, pz + dz))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     void clear() {
         byPage.clear();
         hasLast = false;

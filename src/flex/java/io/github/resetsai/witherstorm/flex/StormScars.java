@@ -56,6 +56,7 @@ public final class StormScars {
     private static final int SEND_PER_TICK = StormScarPacket.MAX_SECTIONS_PER_PACKET;
     private static final int RESYNC_COOLDOWN_TICKS = 60;
     private static final int COLD_RETRIES = 20;
+    private static final int MAX_PENDING_DAMAGE = 4096;
     private static final long[] EMPTY_HOLES = new long[0];
 
     private static StormScars active;
@@ -66,6 +67,7 @@ public final class StormScars {
     private final StormDamageStore store;
     private final LinkedHashMap<Section, Integer> pending = new LinkedHashMap<>();
     private final LinkedHashSet<Section> budgetDeferred = new LinkedHashSet<>();
+    private final LinkedHashSet<Long> pendingDamage = new LinkedHashSet<>();
     private final Map<Section, StormEditsSnapshot> display = new LinkedHashMap<>();
     private final Map<Long, Set<Section>> sectionsByColumn = new HashMap<>();
     private final Set<Section> cold = new HashSet<>();
@@ -81,6 +83,8 @@ public final class StormScars {
     private int lastAuthoritySections = -1;
     private boolean budgetSaturated;
     private long nextBudgetProbe;
+    private boolean damageStoreDirty;
+    private boolean pendingDamageOverflow;
 
     private static final class PlayerQueue {
         UUID stageId;
@@ -90,9 +94,11 @@ public final class StormScars {
         final LinkedHashSet<Section> outgoing = new LinkedHashSet<>();
     }
 
-    private StormScars(ServerLevel level) {
+    private StormScars(ServerLevel level) { this(level, StormDamageStore.open(level)); }
+
+    StormScars(ServerLevel level, StormDamageStore store) {
         this.level = level;
-        this.store = StormDamageStore.open(level);
+        this.store = store;
         wounds.restoreDamagedCells(store.snapshot());
         this.lastSavedDamagedRevision = wounds.damagedRevision();
     }
@@ -105,7 +111,11 @@ public final class StormScars {
         return NEXT_STREAM_EPOCH.incrementAndGet();
     }
 
+    boolean damageUnverified() { return store.isUnverified() || pendingDamageOverflow; }
+    StormDamageStore damageStore() { return store; }
+
     private void syncDamageStore() {
+        damageStoreDirty = false;
         long rev = wounds.damagedRevision();
         if (rev != lastSavedDamagedRevision) {
             lastSavedDamagedRevision = rev;
@@ -142,7 +152,7 @@ public final class StormScars {
     }
 
     public static boolean isCold(Section section) {
-        if (active == null || section == null) {
+        if (active == null || section == null || active.damageUnverified()) {
             return true;
         }
         Set<Section> column = active.sectionsByColumn.get(columnKey(section.x(), section.z()));
@@ -161,7 +171,7 @@ public final class StormScars {
 
     static boolean commitAuthoritativeRepair(ServerLevel level, StormVolume volume, BlockPos pos) {
         var scars = get(level);
-        if (!scars.wounds.commitRepair(level, volume, pos)) {
+        if (scars.damageUnverified() || !scars.wounds.commitRepair(level, volume, pos)) {
             return false;
         }
         scars.syncDamageStore();
@@ -199,12 +209,16 @@ public final class StormScars {
             chunk.setData(MARKS, nextMarks);
         }
         var scars = get(level);
-        if (next != null && scars.ensureAssets()) {
-            int baseState = scars.volume.stateAt(pos.getX(), pos.getY(), pos.getZ());
-            if (baseState > 0 && baseState < scars.palette.length && !next.equals(scars.palette[baseState])) {
-                if (scars.wounds.markDamaged(Section.at(pos.getX(), pos.getY(), pos.getZ()), pos.asLong())) {
-                    scars.syncDamageStore();
+        if (next != null) {
+            long packed = pos.asLong();
+            if (scars.ensureAssets()) {
+                int baseState = scars.volume.stateAt(pos.getX(), pos.getY(), pos.getZ());
+                if (baseState > 0 && baseState < scars.palette.length && !next.equals(scars.palette[baseState])
+                        && scars.wounds.markDamaged(Section.at(pos.getX(), pos.getY(), pos.getZ()), packed)) {
+                    scars.damageStoreDirty = true;
                 }
+            } else {
+                scars.bufferPendingDamage(packed);
             }
         }
         scars.enqueue(Section.at(pos.getX(), pos.getY(), pos.getZ()));
@@ -257,11 +271,24 @@ public final class StormScars {
         }
     }
 
+    void bufferPendingDamage(long packed) {
+        if (pendingDamageOverflow || pendingDamage.contains(packed)) return;
+        if (pendingDamage.size() >= MAX_PENDING_DAMAGE) {
+            pendingDamageOverflow = true;
+            LogUtils.getLogger().warn("STORM_SCAR_DAMAGE_OVERFLOW max={} failing closed", MAX_PENDING_DAMAGE);
+        } else {
+            pendingDamage.add(packed);
+        }
+    }
+
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent event) {
         StormEyeLedger.close(event.getServer());
         StormSupport.reset(event.getServer().overworld());
+        LISTENERS.clear();
         if (active != null && active.level.getServer() == event.getServer()) {
+            if (active.damageStoreDirty) active.syncDamageStore();
+            active.pendingDamage.clear();
             active.wounds.clear();
             active = null;
         }
@@ -342,6 +369,7 @@ public final class StormScars {
         int[] unknownCount = {0};
         long[][] airBuf = {new long[16]};
         int[] airCount = {0};
+        final boolean unverified = damageUnverified();
         StormEdits.Change change;
         try {
             change = authority.replaceSection(s, (x, y, z, baseState, baseGroup) -> {
@@ -350,7 +378,7 @@ public final class StormScars {
                 if (actual == expected) {
                     if (baseState != 0) {
                         long packed = BlockPos.asLong(x, y, z);
-                        if (wounds.isPersistentlyDamaged(s, packed)) {
+                        if (unverified || wounds.isPersistentlyDamaged(s, packed)) {
                             if (unknownCount[0] == unknownBuf[0].length) {
                                 unknownBuf[0] = Arrays.copyOf(unknownBuf[0], unknownCount[0] * 2);
                             }
@@ -397,7 +425,7 @@ public final class StormScars {
         long[] unknownCells = unknownCount[0] == 0 ? EMPTY_HOLES : Arrays.copyOf(unknownBuf[0], unknownCount[0]);
         Arrays.sort(unknownCells);
         wounds.recordSection(s, holes, unknownCells);
-        syncDamageStore();
+        damageStoreDirty = true;
         if (unknownCount[0] != 0) {
             LogUtils.getLogger().debug("STORM_SCAR_UNKNOWN_CELLS section={} count={}", s, unknownCount[0]);
         }
@@ -422,11 +450,18 @@ public final class StormScars {
     }
 
     void drain() {
-        if (pending.isEmpty() && budgetDeferred.isEmpty()) {
-            return;
-        }
-        if (!ensureAssets()) {
-            return;
+        if (damageStoreDirty) syncDamageStore();
+        if (pending.isEmpty() && budgetDeferred.isEmpty() && pendingDamage.isEmpty()) return;
+        if (!ensureAssets()) return;
+        if (!pendingDamage.isEmpty()) {
+            for (long packed : pendingDamage) {
+                int x = BlockPos.getX(packed), y = BlockPos.getY(packed), z = BlockPos.getZ(packed);
+                int baseState = volume.stateAt(x, y, z);
+                if (baseState > 0 && baseState < palette.length && wounds.markDamaged(Section.at(x, y, z), packed)) {
+                    damageStoreDirty = true;
+                }
+            }
+            pendingDamage.clear();
         }
         int editsBefore = authority.editCount();
         int sectionsBefore = authority.sectionCount();
@@ -467,6 +502,7 @@ public final class StormScars {
         }
         lastAuthorityEdits = editsAfter;
         lastAuthoritySections = sectionsAfter;
+        if (damageStoreDirty) syncDamageStore();
     }
 
     static void publish(ServerPlayer player, StormPacket stage, boolean initial) {

@@ -134,7 +134,7 @@ final class StormExactRenderer implements AutoCloseable {
         var pages=new HashSet<Long>();
         for (var s:dirtySections) for (int dx=-1;dx<=1;dx++) for (int dy=-1;dy<=1;dy++) for (int dz=-1;dz<=1;dz++)
             pages.add(key((s.x()<<4)+dx*16,(s.y()<<4)+dy*16,(s.z()<<4)+dz*16));
-        int touched=repackPages(pages,omit); lastHoles=null; lastPages.addAll(pages);
+        int touched=repackPages(pages,omit); lastHoles=null; lastPages.addAll(pages); if (omit instanceof StormHoleMask m) { if (m.pageCount()==0) lastPages.clear(); else lastPages.removeIf(pk->!m.hasPageNear(pk)); }
         LogUtils.getLogger().info("STORM_EXACT_EDIT sections={} pages={} batches={}",dirtySections.size(),pages.size(),touched);
     }
     void holes(long[] holes) {

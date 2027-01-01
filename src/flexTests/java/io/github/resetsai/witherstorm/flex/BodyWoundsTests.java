@@ -189,11 +189,11 @@ public final class BodyWoundsTests {
         var latchedCh0 = new StormEyeMask(StormEyeMask.HEAD, 1, new BitSet());
         var latchedOtherCh = new StormEyeMask(StormEyeMask.HEAD, 2, new BitSet());
         var healthy = new StormEyeMask(StormEyeMask.HEAD, 0, new BitSet());
-        int uBlind = WoundQueue.headUrgency(blinded, 0);
-        int uLatch = WoundQueue.headUrgency(latchedCh0, 0);
-        int uOther = WoundQueue.headUrgency(latchedOtherCh, 0);
-        int uHealthy = WoundQueue.headUrgency(healthy, 0);
-        int uUnverified = WoundQueue.headUrgency(StormEyeMask.UNVERIFIED, 0);
+        int uBlind = WoundQueue.headUrgency(blinded, 1);
+        int uLatch = WoundQueue.headUrgency(latchedCh0, 1);
+        int uOther = WoundQueue.headUrgency(latchedOtherCh, 1);
+        int uHealthy = WoundQueue.headUrgency(healthy, 1);
+        int uUnverified = WoundQueue.headUrgency(StormEyeMask.UNVERIFIED, 1);
         h.assertTrue(uBlind == WoundQueue.URGENCY_BLINDED
                         && uLatch == WoundQueue.URGENCY_LATCHED
                         && uOther == WoundQueue.URGENCY_UNLATCHED

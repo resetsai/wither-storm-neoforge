@@ -9,7 +9,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,8 +41,9 @@ final class BodyWounds {
     private final Map<Section, long[]> damagedBySection = new HashMap<>();
     private final Set<Section> unknownSections = new HashSet<>();
     private final Map<Long, Set<Section>> sectionsByColumn = new HashMap<>();
-    private final LinkedHashSet<Section> dirtySections = new LinkedHashSet<>();
-    private final LinkedHashSet<Section> reconfirmedAirSections = new LinkedHashSet<>();
+    private final Map<Section, Long> dirtyVersion = new HashMap<>();
+    private final Map<Section, Map<Long, Long>> reconfirmedAir = new HashMap<>();
+    private long syncVersion;
     private int woundCount;
     private int clearGeneration;
     private long damagedRevision;
@@ -171,7 +171,7 @@ final class BodyWounds {
         damagedBySection.put(section, next);
         trackSection(section);
         damagedRevision++;
-        dirtySections.add(section);
+        markDirty(section);
         return true;
     }
 
@@ -207,7 +207,7 @@ final class BodyWounds {
                 unknownSections.add(section);
             }
             trackSection(section);
-            dirtySections.add(section);
+            markDirty(section);
         }
         damagedRevision++;
     }
@@ -241,16 +241,23 @@ final class BodyWounds {
         long[] prevDamaged = damagedBySection.get(section);
         long[] nextDamaged = mergeSorted(prevDamaged, nextHoles, nextUnknown);
         boolean wasUnknown = unknownSections.remove(section);
-        if (nextHoles.length > 0) {
-            reconfirmedAirSections.add(section);
-        } else {
-            reconfirmedAirSections.remove(section);
-        }
         boolean sameHoles = prevHoles == null ? nextHoles.length == 0 : Arrays.equals(prevHoles, nextHoles);
         boolean sameUnknown = prevUnknown == null ? nextUnknown.length == 0 : Arrays.equals(prevUnknown, nextUnknown);
         boolean sameDamaged = prevDamaged == null ? nextDamaged.length == 0 : Arrays.equals(prevDamaged, nextDamaged);
         if (sameHoles && sameUnknown && sameDamaged && !wasUnknown) {
             return;
+        }
+        if (nextHoles.length == 0) {
+            reconfirmedAir.remove(section);
+        } else {
+            Map<Long, Long> rc = reconfirmedAir.computeIfAbsent(section, k -> new HashMap<>());
+            rc.keySet().removeIf(p -> Arrays.binarySearch(nextHoles, p) < 0);
+            for (long p : nextHoles) {
+                if (wasUnknown || prevHoles == null || Arrays.binarySearch(prevHoles, p) < 0) {
+                    rc.put(p, ++syncVersion);
+                }
+            }
+            if (rc.isEmpty()) reconfirmedAir.remove(section);
         }
         int prevLen = prevHoles == null ? 0 : prevHoles.length;
         woundCount += nextHoles.length - prevLen;
@@ -277,7 +284,7 @@ final class BodyWounds {
         } else {
             trackSection(section);
         }
-        dirtySections.add(section);
+        markDirty(section);
     }
 
     /** Clears persistent damage and unknown state only when live block matches authored palette. */
@@ -338,14 +345,14 @@ final class BodyWounds {
                     && !damagedBySection.containsKey(section)) {
                 untrackSection(section);
             }
-            dirtySections.add(section);
+            markDirty(section);
         }
         return changed;
     }
 
     /** Marks a single section unknown/cold and removes it from repairable wounds (fail-closed). */
     void markUnknown(Section section) {
-        reconfirmedAirSections.remove(section);
+        reconfirmedAir.remove(section);
         long[] prev = verifiedBySection.remove(section);
         long[] prevUnknown = unknownBySection.remove(section);
         if (prev != null) {
@@ -356,7 +363,7 @@ final class BodyWounds {
             trackSection(section);
         }
         if (prev != null || prevUnknown != null || added) {
-            dirtySections.add(section);
+            markDirty(section);
         }
     }
 
@@ -367,7 +374,7 @@ final class BodyWounds {
             return;
         }
         for (Section section : column) {
-            reconfirmedAirSections.remove(section);
+            reconfirmedAir.remove(section);
             long[] prev = verifiedBySection.remove(section);
             long[] prevUnknown = unknownBySection.remove(section);
             if (prev != null) {
@@ -375,7 +382,7 @@ final class BodyWounds {
             }
             boolean added = unknownSections.add(section);
             if (prev != null || prevUnknown != null || added) {
-                dirtySections.add(section);
+                markDirty(section);
             }
         }
     }
@@ -387,8 +394,8 @@ final class BodyWounds {
         damagedBySection.clear();
         unknownSections.clear();
         sectionsByColumn.clear();
-        dirtySections.clear();
-        reconfirmedAirSections.clear();
+        dirtyVersion.clear();
+        reconfirmedAir.clear();
         woundCount = 0;
         clearGeneration++;
         damagedRevision++;
@@ -451,24 +458,31 @@ final class BodyWounds {
         return holes == null ? EMPTY_HOLES : holes;
     }
 
-    /** Returns and clears sections updated since the last drain for incremental queue sync. */
-    List<Section> drainDirtySections() {
-        if (dirtySections.isEmpty()) {
-            return List.of();
+    private void markDirty(Section section) { dirtyVersion.put(section, ++syncVersion); }
+
+    long syncVersion() { return syncVersion; }
+
+    /** Lists sections updated after {@code sinceVersion} (non-destructive, multi-consumer safe). */
+    List<Section> dirtySectionsSince(long sinceVersion) {
+        if (dirtyVersion.isEmpty() || syncVersion <= sinceVersion) return List.of();
+        List<Section> out = new ArrayList<>();
+        for (var e : dirtyVersion.entrySet()) {
+            if (e.getValue() > sinceVersion) out.add(e.getKey());
         }
-        List<Section> batch = List.copyOf(dirtySections);
-        dirtySections.clear();
-        return batch;
+        return out;
     }
 
-    /** Returns and clears resampled sections with confirmed open-air holes (clears glass debounce). */
-    List<Section> drainReconfirmedAirSections() {
-        if (reconfirmedAirSections.isEmpty()) {
-            return List.of();
+    /** Lists cells that transitioned to confirmed air after {@code sinceVersion} (non-destructive). */
+    List<Long> reconfirmedAirCellsSince(long sinceVersion) {
+        if (reconfirmedAir.isEmpty() || syncVersion <= sinceVersion) return List.of();
+        List<Long> out = new ArrayList<>();
+        for (var secEntry : reconfirmedAir.entrySet()) {
+            if (unknownSections.contains(secEntry.getKey())) continue;
+            for (var e : secEntry.getValue().entrySet()) {
+                if (e.getValue() > sinceVersion) out.add(e.getKey());
+            }
         }
-        List<Section> batch = List.copyOf(reconfirmedAirSections);
-        reconfirmedAirSections.clear();
-        return batch;
+        return out;
     }
 
     boolean containsWound(BlockPos pos) {

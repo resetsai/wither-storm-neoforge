@@ -4,7 +4,6 @@ import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -41,6 +40,7 @@ final class WoundQueue {
     private final Map<BlockPos, Long> linedUntil = new HashMap<>();
     private final Map<BlockPos, Long> cooldownUntil = new HashMap<>();
     private int seenClearGeneration;
+    private long seenSyncVersion;
 
     WoundQueue(StormRig rig) {
         int count = StormEyeLayout.REGIONS.length;
@@ -55,6 +55,7 @@ final class WoundQueue {
         activeBySection.clear();
         linedUntil.clear();
         cooldownUntil.clear();
+        seenSyncVersion = 0L;
     }
 
     /** Records glass-lining debounce using {@link WoundFront#GLASS_DEFLECT_COOLDOWN_TICKS}. */
@@ -81,24 +82,20 @@ final class WoundQueue {
         int gen = wounds.clearGeneration();
         if (gen != seenClearGeneration) {
             seenClearGeneration = gen;
+            seenSyncVersion = 0L;
             activeBySection.clear();
         }
-        List<Section> reconfirmed = wounds.drainReconfirmedAirSections();
+        long targetVersion = wounds.syncVersion();
+        if (targetVersion == seenSyncVersion) {
+            return;
+        }
+        List<Long> reconfirmed = wounds.reconfirmedAirCellsSince(seenSyncVersion);
         if (!linedUntil.isEmpty() && !reconfirmed.isEmpty()) {
-            for (Section section : reconfirmed) {
-                if (wounds.isUnknown(section)) {
-                    continue;
-                }
-                long[] holes = wounds.holesIn(section);
-                if (holes.length == 0) {
-                    continue;
-                }
-                linedUntil.keySet().removeIf(pos ->
-                        Section.at(pos.getX(), pos.getY(), pos.getZ()).equals(section)
-                                && Arrays.binarySearch(holes, pos.asLong()) >= 0);
+            for (long packed : reconfirmed) {
+                linedUntil.remove(BlockPos.of(packed));
             }
         }
-        List<Section> dirty = wounds.drainDirtySections();
+        List<Section> dirty = wounds.dirtySectionsSince(seenSyncVersion);
         for (Section section : dirty) {
             if (wounds.isUnknown(section)) {
                 activeBySection.remove(section);
@@ -115,6 +112,7 @@ final class WoundQueue {
             }
             activeBySection.put(section, positions);
         }
+        seenSyncVersion = targetVersion;
     }
 
     /** Drops expired glass-lining and knockdown cooldown timestamps. */
@@ -128,7 +126,7 @@ final class WoundQueue {
         return until != null && until > nowTick;
     }
 
-    int classifyTier(BlockPos pos, int[] headOut, int[] channelOut) {
+    int classifyTier(BlockPos pos, int[] headOut, int[] channelMaskOut) {
         int x = pos.getX();
         int y = pos.getY();
         int z = pos.getZ();
@@ -139,12 +137,16 @@ final class WoundQueue {
                 continue;
             }
             int bit = layout.address[slot];
+            int channelMask = 0;
             for (int ch = 0; ch < layout.core.length; ch++) {
                 if (layout.core[ch].get(bit)) {
-                    headOut[0] = h;
-                    channelOut[0] = ch;
-                    return TIER_OPTICAL_CORE;
+                    channelMask |= 1 << ch;
                 }
+            }
+            if (channelMask != 0) {
+                headOut[0] = h;
+                channelMaskOut[0] = channelMask;
+                return TIER_OPTICAL_CORE;
             }
             return TIER_CORE_AND_EYE_RIM;
         }
@@ -162,7 +164,7 @@ final class WoundQueue {
      * bit 4 (16) = full-eye blind latch (highest), bit {@code 1 << channel} = channel latch,
      * otherwise unlatched (including {@link StormEyeMask#UNVERIFIED}).
      */
-    static int headUrgency(StormEyeMask mask, int channel) {
+    static int headUrgency(StormEyeMask mask, int channelMask) {
         if (mask == StormEyeMask.UNVERIFIED) {
             return URGENCY_UNLATCHED;
         }
@@ -170,7 +172,7 @@ final class WoundQueue {
         if ((latches & 16) != 0) {
             return URGENCY_BLINDED;
         }
-        if ((latches & (1 << channel)) != 0) {
+        if ((latches & channelMask) != 0) {
             return URGENCY_LATCHED;
         }
         return URGENCY_UNLATCHED;

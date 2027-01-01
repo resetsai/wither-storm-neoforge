@@ -64,7 +64,7 @@ final class StormScarView {
         if (!state.needsResync()) {
             return;
         }
-        UUID id = state.activeId();
+        UUID id = state.resyncId();
         var mc = Minecraft.getInstance();
         if (id == null || mc.level == null || mc.getConnection() == null) {
             return;

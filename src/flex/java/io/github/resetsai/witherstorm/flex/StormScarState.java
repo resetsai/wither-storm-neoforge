@@ -55,7 +55,9 @@ final class StormScarState {
     private int lastReplicaEdits = -1;
     private int lastReplicaSections = -1;
     private boolean budgetRetryPending;
+    private int budgetRetryRemaining;
     private boolean resyncRequired;
+    private UUID pendingResyncId;
     private boolean retryRebuild;
     private StagedReset stagedReset;
 
@@ -93,6 +95,10 @@ final class StormScarState {
 
     UUID activeId() {
         return activeId;
+    }
+
+    UUID resyncId() {
+        return activeId != null ? activeId : pendingResyncId;
     }
 
     boolean budgetRetryPending() {
@@ -171,7 +177,9 @@ final class StormScarState {
         lastReplicaEdits = -1;
         lastReplicaSections = -1;
         budgetRetryPending = false;
+        budgetRetryRemaining = 0;
         resyncRequired = false;
+        pendingResyncId = null;
         retryRebuild = false;
     }
 
@@ -256,6 +264,7 @@ final class StormScarState {
     private void stageOrCommitReset(StormScarPacket value) {
         List<StormEditsSnapshot> decoded = decodeAll(value.sections());
         if (decoded == null) {
+            if (activeId == null) { resyncRequired = true; pendingResyncId = value.id(); }
             return;
         }
         if (replica != null) {
@@ -523,10 +532,14 @@ final class StormScarState {
                 }
                 if (!budgetDeferred.isEmpty()) {
                     budgetRetryPending = true;
+                    budgetRetryRemaining = budgetDeferred.size();
                 }
                 lastReplicaEdits = replica.editCount();
                 lastReplicaSections = replica.sectionCount();
                 intact = totalHoles == 0;
+            } else {
+                resyncRequired = true;
+                pendingResyncId = candidate.id();
             }
         }
         if (replica == null) {
@@ -553,6 +566,7 @@ final class StormScarState {
         boolean retryWasPending = budgetRetryPending;
         budgetRetryPending = false;
         if (!budgetDeferred.isEmpty() && (capacityFreed || retryWasPending)) {
+            if (capacityFreed) budgetRetryRemaining = budgetDeferred.size();
             int budget = Math.min(BUDGET_RETRY_PER_PASS, budgetDeferred.size());
             var it = budgetDeferred.entrySet().iterator();
             List<StormEditsSnapshot> retry = new ArrayList<>(budget);
@@ -566,7 +580,10 @@ final class StormScarState {
                     anySucceeded = true;
                 }
             }
-            budgetRetryPending = !budgetDeferred.isEmpty() && anySucceeded;
+            budgetRetryRemaining = anySucceeded
+                    ? budgetDeferred.size()
+                    : Math.max(0, budgetRetryRemaining - retry.size());
+            budgetRetryPending = !budgetDeferred.isEmpty() && (anySucceeded || budgetRetryRemaining > 0);
         }
         lastReplicaEdits = replica.editCount();
         lastReplicaSections = replica.sectionCount();

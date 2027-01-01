@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -39,7 +40,7 @@ final class StormDamageStore extends SavedData {
         }
         StormDamageStore fresh = new StormDamageStore();
         if (!Files.notExists(dir.resolve(DATA_FILE + ".dat"), LinkOption.NOFOLLOW_LINKS)) {
-            fresh.reject("unreadable data");
+            return fresh.reject("unreadable data");
         }
         storage.set(DATA_FILE, fresh);
         return fresh;
@@ -88,11 +89,15 @@ final class StormDamageStore extends SavedData {
                 return s.reject("cell limit exceeded");
             }
             total += arr.length;
+            HashSet<Long> seen = new HashSet<>(arr.length * 2);
             for (long p : arr) {
                 if ((BlockPos.getX(p) >> 4) != sx
                         || (BlockPos.getY(p) >> 4) != sy
                         || (BlockPos.getZ(p) >> 4) != sz) {
                     return s.reject("cell outside section " + key);
+                }
+                if (!seen.add(p)) {
+                    return s.reject("duplicate cell in section " + key);
                 }
             }
             if (arr.length != 0) {

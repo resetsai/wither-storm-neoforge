@@ -494,11 +494,9 @@ public final class StormScarHardeningTests {
                 world.setBlockAndUpdate(glassSite, Blocks.GLASS.defaultBlockState());
                 world.setBlockAndUpdate(knockSite, Blocks.AIR.defaultBlockState());
                 if (knockSec.equals(sec)) {
-                    long[] both = new long[]{glassSite.asLong(), knockSite.asLong()};
-                    Arrays.sort(both);
-                    wounds.recordSection(sec, both);
+                    wounds.recordSection(sec, new long[]{knockSite.asLong()}, new long[]{glassSite.asLong()});
                 } else {
-                    wounds.recordSection(sec, new long[]{glassSite.asLong()});
+                    wounds.recordSection(sec, new long[0], new long[]{glassSite.asLong()});
                     wounds.recordSection(knockSec, new long[]{knockSite.asLong()});
                 }
                 queue.recordKnockdown(knockSite, now);
