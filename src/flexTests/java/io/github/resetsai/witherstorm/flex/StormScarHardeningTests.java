@@ -233,31 +233,34 @@ public final class StormScarHardeningTests {
     /** [P1-2] Real StormScars.drain() wakes budgetDeferred after intra-tick capacity release. */
     @GameTest(batch = "r31Scars", template = "joint", timeoutTicks = 400)
     public static void p12_serverDrainBudgetExhaustionAndRecovery(GameTestHelper h) {
-        var bodyLevel = h.getLevel().getServer().getLevel(StormGenerator.KEY);
-        h.assertTrue(bodyLevel != null, "Expected body_v1 dimension on Dedicated GameTest server");
-        var volume = StormAssets.load().join().design().volume();
-        var solid = sampleDistinctSectionCells(volume, 1).getFirst();
+        var world = h.getLevel();
+        var rig = StormAssets.load().join();
+        var volume = rig.design().volume();
+        var palette = StormGenerator.states(volume);
+        var solid = findBodyCellWithNeighbor(volume, new WoundQueue(rig), palette,
+                world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4, null);
+        h.assertTrue(solid != null, "Expected body cell in overworld Y range");
         var deferredSec = Section.at(solid.getX(), solid.getY(), solid.getZ());
-        var donorSec = new Section(200, 0, 200);
+        var donorSec = new Section(200, 10, 200);
         int cx = deferredSec.x();
         int cz = deferredSec.z();
 
         var forced = new ArrayList<ChunkPos>(2);
-        if (bodyLevel.setChunkForced(cx, cz, true)) forced.add(new ChunkPos(cx, cz));
-        if (bodyLevel.setChunkForced(donorSec.x(), donorSec.z(), true)) {
+        if (world.setChunkForced(cx, cz, true)) forced.add(new ChunkPos(cx, cz));
+        if (world.setChunkForced(donorSec.x(), donorSec.z(), true)) {
             forced.add(new ChunkPos(donorSec.x(), donorSec.z()));
         }
-        pollUntilReady(h, bodyLevel, forced, 390, () -> {
-            if (bodyLevel.getChunkSource().getChunkNow(cx, cz) == null
-                    || bodyLevel.getChunkSource().getChunkNow(donorSec.x(), donorSec.z()) == null) {
+        pollUntilReady(h, world, forced, 390, () -> {
+            if (world.getChunkSource().getChunkNow(cx, cz) == null
+                    || world.getChunkSource().getChunkNow(donorSec.x(), donorSec.z()) == null) {
                 return false;
             }
-            var scars = StormScars.get(bodyLevel);
+            var scars = StormScars.get(world);
             var authority = scars.authorityForTest();
             var filled = new ArrayList<Section>(256);
             try {
                 for (int i = 0; i < 256; i++) {
-                    var s = new Section(200 + (i & 31), 0, 200 + (i >> 5));
+                    var s = new Section(200 + (i & 31), 10, 200 + (i >> 5));
                     authority.replaceSection(s, (x, y, z, bs, bg) -> Cell.UNKNOWN);
                     filled.add(s);
                 }
@@ -452,6 +455,16 @@ public final class StormScarHardeningTests {
                 world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4, null);
         h.assertTrue(site != null, "No body cell found");
         final var glassSite = site;
+        BlockPos support = null;
+        BlockState supportMat = null;
+        for (Direction dir : Direction.values()) {
+            var n = glassSite.relative(dir);
+            int ns = volume.stateAt(n.getX(), n.getY(), n.getZ());
+            if (ns > 0 && !palette[ns].is(Blocks.GLASS)) { support = n; supportMat = palette[ns]; break; }
+        }
+        h.assertTrue(support != null && supportMat != null, "Expected authored solid neighbor for glassSite");
+        final var supportPos = support;
+        final var supportState = supportMat;
         BlockPos second = null;
         var b = volume.bounds();
         for (int dx = 2; dx <= 6 && second == null; dx++) {
@@ -472,10 +485,12 @@ public final class StormScarHardeningTests {
         pollUntilReady(h, world, forced, 390, () -> {
             if (!radiusReady(world, cx, cz)) return false;
             var origGlass = world.getBlockState(glassSite);
+            var origSupport = world.getBlockState(supportPos);
             var origKnock = world.getBlockState(knockSite);
             try {
                 var wounds = new BodyWounds();
                 long now = 100L;
+                world.setBlockAndUpdate(supportPos, supportState);
                 world.setBlockAndUpdate(glassSite, Blocks.GLASS.defaultBlockState());
                 world.setBlockAndUpdate(knockSite, Blocks.AIR.defaultBlockState());
                 if (knockSec.equals(sec)) {
@@ -515,6 +530,7 @@ public final class StormScarHardeningTests {
                 return true;
             } finally {
                 world.setBlockAndUpdate(glassSite, origGlass);
+                world.setBlockAndUpdate(supportPos, origSupport);
                 world.setBlockAndUpdate(knockSite, origKnock);
             }
         });
