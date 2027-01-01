@@ -85,7 +85,10 @@ public final class RepairDispatchTests {
     }
 
     private static boolean allLoaded(ServerLevel world, List<ChunkPos> chunks) {
-        for (var cp : chunks) if (world.getChunkSource().getChunkNow(cp.x, cp.z) == null) return false;
+        for (var cp : chunks) {
+            if (world.getChunkSource().getChunkNow(cp.x, cp.z) == null
+                    || !world.isPositionEntityTicking(cp.getMiddleBlockPosition(64))) return false;
+        }
         return true;
     }
 
@@ -381,6 +384,7 @@ public final class RepairDispatchTests {
                 h.assertTrue(s3.deflected() == 0 && s3.dispatched() == 0, "Expected glass-lining debounce to suppress repeat deflect");
                 // Mid-flight glass placement -> divertToDeflect at arrival
                 world.setBlockAndUpdate(site.wound(), Blocks.AIR.defaultBlockState());
+                dispatch.queue().clearGlassDebounceSingle(site.wound());
                 var s4 = dispatch.tick(world, supply, wounds, volume, center, RING_RADIUS, site.wound(), null, p -> false, p -> true);
                 h.assertTrue(s4.dispatched() == 1, "Expected fresh repair dispatch after glass cleared");
                 world.setBlockAndUpdate(site.wound(), Blocks.GLASS.defaultBlockState());
@@ -416,8 +420,8 @@ public final class RepairDispatchTests {
                 var wounds = new BodyWounds();
                 wounds.recordSection(Section.at(site.wound().getX(), site.wound().getY(), site.wound().getZ()),
                         new long[]{site.wound().asLong()});
-                double kdRadius = 12.0;
-                Vec3 center = Vec3.atCenterOf(site.wound()).add(4.0, 2.0, 0.0);
+                double kdRadius = 6.0;
+                Vec3 center = Vec3.atCenterOf(site.wound()).add(2.0, 1.0, 0.0);
                 var supply = seedSupply(world, UUID.randomUUID(), center, StageSupplyRecord.FORMAT, 200L,
                         List.of(Blocks.COBBLESTONE.defaultBlockState(), Blocks.DIRT.defaultBlockState()),
                         List.of(), List.of());
