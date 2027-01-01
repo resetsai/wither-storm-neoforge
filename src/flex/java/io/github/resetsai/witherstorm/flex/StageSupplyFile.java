@@ -107,10 +107,16 @@ final class StageSupplyFile {
         committed=write(head,state,LIMIT,true);
     }
 
-    static void sync(Path directory) throws IOException {
-        if (directory!=null && directory.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-            try (var dir=FileChannel.open(directory,StandardOpenOption.READ)) { dir.force(true); }
+    static final class DirSync {
+        static void sync(Path directory) throws IOException {
+            if (directory!=null && directory.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+                try (var dir=FileChannel.open(directory,StandardOpenOption.READ)) { dir.force(true); }
+            }
         }
+    }
+
+    private static void sync(Path directory) throws IOException {
+        DirSync.sync(directory);
     }
 
     private byte[] write(Path file,CompoundTag tag,int limit,boolean replace) {
