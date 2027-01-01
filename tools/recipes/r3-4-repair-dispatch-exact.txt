@@ -1,0 +1,67 @@
+# R3-4 1:1 EXACT Cloud Client Capture (Static Wound & ADR 0003 Glass-Lining Surface Verification)
+# Scope note (P1-7): This recipe runs /flex storm idle with zero terrain feed / zero reserve to verify
+# 1:1 EXACT body_v1 wound carving, glass-lining surface placement, and wound re-open without render errors.
+# Live terrain-fed ring supply + real-time RepairArc/MODE_DEFLECT flight capture is scoped to R3-5.
+origin 80 720 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 3000
+/weather clear
+/forceload add 48 128 112 192
+/forceload add 82 1158
+/execute in witherstorm:body_v1 run forceload add -7 986 11 1004
+# Stream 1:1 EXACT storm body fully before Shot 1
+wait 320
+/flex storm show 80 720 160 1
+wait 15
+/flex storm idle
+lens 2.5 -579 1010 2.5 -582 998
+fov 56
+wait 180
+/stormsense
+shot R34_01_HeroIntactNoon
+
+# Carve a real wound in body_v1 (static surface verification; zero ring supply in this recipe)
+/execute in witherstorm:body_v1 run fill 0 -584 995 4 -580 998 minecraft:air
+wait 45
+/stormsense
+shot R34_02_WoundCarvedStatic
+
+# Step back to inspect surrounding 1:1 EXACT torso & wound pocket geometry
+lens 11.5 -575 1018 2.5 -582 998
+fov 56
+wait 35
+shot R34_03_WoundPocketWide
+
+# Place glass lining over the wound face (ADR 0003 static lining geometry verification)
+/execute in witherstorm:body_v1 run fill 0 -584 998 4 -580 998 minecraft:glass replace minecraft:air
+/execute in witherstorm:body_v1 run setblock 2 -582 997 minecraft:glass replace
+lens 2.5 -579 1010 2.5 -582 998
+fov 56
+wait 65
+/stormsense
+shot R34_04_GlassLinedNear
+
+# Oblique view of glass-lined wound surface
+lens 11.5 -578 1007 2.5 -582 998
+fov 56
+wait 36
+shot R34_05_GlassLinedOblique
+
+# Break glass to confirm wound re-opens cleanly (ADR 0003)
+/execute in witherstorm:body_v1 run fill 0 -584 998 4 -580 998 minecraft:air replace minecraft:glass
+/execute in witherstorm:body_v1 run setblock 2 -582 997 minecraft:air replace
+lens 2.5 -579 1010 2.5 -582 998
+fov 56
+wait 45
+/stormsense
+shot R34_06_GlassRemovedReopen
+
+# Cleanup
+/flex storm stop
+/execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
+/forceload remove 82 1158
+/forceload remove all
+wait 20
+quit

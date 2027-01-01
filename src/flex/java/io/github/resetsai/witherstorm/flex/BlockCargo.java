@@ -56,6 +56,13 @@ final class BlockCargo {
         return new BlockCargo(block.defaultBlockState(),null);
     }
 
+    static BlockCargo plain(BlockState state) {
+        require(state != null && (supports(state.getBlock()) || state.is(ShellBlocks.STORM.get()))
+                && !state.hasBlockEntity() && state.getFluidState().isEmpty(),
+                "仅可构建无实体的实心材料或残骸载荷");
+        return new BlockCargo(state,null);
+    }
+
     private static void validate(BlockState state) {
         require(supports(state.getBlock()) && state.getFluidState().isEmpty()
                 && (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE)==ChestType.SINGLE)
@@ -79,9 +86,15 @@ final class BlockCargo {
         return tag;
     }
 
-    static BlockCargo read(CompoundTag tag) {
+    static BlockCargo read(CompoundTag tag) { return read(tag,false); }
+
+    static BlockCargo read(CompoundTag tag,boolean allowStormDebris) {
         var state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),tag.getCompound("State"));
-        validate(state);
+        if (allowStormDebris && state.is(ShellBlocks.STORM.get()) && !state.hasBlockEntity() && state.getFluidState().isEmpty()) {
+            // Cooled storm-tissue debris recalled from StormReserve.
+        } else {
+            validate(state);
+        }
         var entity = state.hasBlockEntity() ? tag.getCompound("Entity") : null;
         if (entity != null) validate(entity,state);
         var cargo = new BlockCargo(state,entity);

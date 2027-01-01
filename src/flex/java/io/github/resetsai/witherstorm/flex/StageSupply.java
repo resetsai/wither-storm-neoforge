@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -35,8 +36,9 @@ final class StageSupply {
     record KnockdownResult(UUID id,Vec3 position,Vec3 tangentialVelocity,BlockState state,
                            boolean isStormBlock,long protectUntilTick,boolean entitySpawned) {}
 
-    record Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,long shredStart,boolean debris) {
-        Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo) { this(unit,source,cargo,-1L,false); }
+    record Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,long shredStart,boolean debris,boolean fromReserve) {
+        Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo) { this(unit,source,cargo,-1L,false,false); }
+        Flight(FlowPath.Unit unit,BlockPos source,BlockCargo cargo,long shredStart,boolean debris) { this(unit,source,cargo,shredStart,debris,false); }
 
         CompoundTag save() {
             var row=new CompoundTag();
@@ -51,6 +53,8 @@ final class StageSupply {
             if (unit.visual()!=0) row.putShort("Visual",unit.visual());
             if (shredStart>=0) row.putLong("ShredStart",shredStart);
             if (debris) row.putBoolean("Debris",true);
+            if (fromReserve) row.putBoolean("FromReserve",true);
+            if (unit.target()!=null) row.put("RepairTarget",StageSupplyRecord.saveTarget(unit.target()));
             return row;
         }
     }
@@ -65,6 +69,9 @@ final class StageSupply {
     private List<FlowPath.Unit> motion;
     private CarryRack hands=new CarryRack();
     private StormReserve reserve=new StormReserve();
+    static final int STALE_TARGET_GRACE_TICKS=100;
+    @FunctionalInterface interface RepairKnockdownHandler { void onKnockdown(UUID flightId,BlockPos targetPos,long nowTick); }
+    private RepairKnockdownHandler repairKnockdownHandler;
     private ServerLevel world;
     private StageSupplyFile file;
     private boolean busy,failed;
@@ -150,10 +157,14 @@ final class StageSupply {
     boolean isBusy() { return busy; }
     boolean isNoSave() { return world!=null && world.noSave; }
     void setBusy(boolean value) { busy=value; }
+    void markFailed() { failed=true; }
     void clearFailedAfterRollback() { failed=false; }
     Vec3 center() { return center; }
     double radius() { return radius; }
     LinkedHashMap<UUID,Flight> flightsMap() { return flights; }
+    StormReserve reserve() { return reserve; }
+    void setRepairKnockdownHandler(RepairKnockdownHandler handler) { repairKnockdownHandler=handler; }
+    void notifyRepairKnockdown(UUID id,BlockPos targetPos,long nowTick) { if (repairKnockdownHandler!=null) repairKnockdownHandler.onKnockdown(id,targetPos,nowTick); }
     Map<BlockPos,Long> protectionMap() { return knockdownProtection; }
     void incrementPlaced() { placed++; }
     void decrementPlaced() { placed--; }
@@ -192,7 +203,9 @@ final class StageSupply {
         hands=loaded.hands();
         flights.clear();
         flights.putAll(loaded.flights());
-        require(save().equals(tag),"整模物料记录损坏或不完整");
+        balance();
+        require(StageSupplyRecord.saveAsFormat(loaded.format(),stage,clock,placed,ringCapacity,ids,reserve,hands,flights).equals(tag),
+                "整模物料记录损坏或不完整");
     }
 
     void persist() {
@@ -300,6 +313,13 @@ final class StageSupply {
         if (failed || busy || (world!=null && world.noSave) || newPhase<0 || newPhase>FlowPath.PHASE_MAX) return false;
         var f=flights.get(id);
         if (f==null) return false;
+        boolean hasTgt=f.unit.target()!=null;
+        boolean isRepairPhase=newPhase==FlowPath.PHASE_REPAIR_DIRECT || newPhase==FlowPath.PHASE_REPAIR_RECALL;
+        boolean isDeflectPhase=newPhase==FlowPath.PHASE_LINED_DEFLECT;
+        if (hasTgt ? !(f.unit.target().mode()==FlowPath.Target.MODE_DEFLECT ? isDeflectPhase : isRepairPhase)
+                : (isRepairPhase || isDeflectPhase)) return false;
+        if (f.fromReserve && newPhase!=FlowPath.PHASE_REPAIR_RECALL && !isDeflectPhase
+                && newPhase!=FlowPath.PHASE_OVERCAP_SHRED) return false;
         busy=true;
         try {
             int palette=FlowPath.visualPalette(f.unit.visual());
@@ -307,8 +327,8 @@ final class StageSupply {
             short nextVis=FlowPath.packVisual(newPhase,palette,bias);
             long shred=newPhase==FlowPath.PHASE_OVERCAP_SHRED ? clock : -1L;
             boolean debris=f.debris || newPhase==FlowPath.PHASE_DEBRIS_EJECT;
-            var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),nextVis);
-            flights.put(id,new Flight(updated,f.source,f.cargo,shred,debris));
+            var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),nextVis,f.unit.target());
+            flights.put(id,new Flight(updated,f.source,f.cargo,shred,debris,f.fromReserve));
             motion=null;
             if (world!=null) {
                 try {
@@ -338,8 +358,8 @@ final class StageSupply {
                 if (nextDelay==oldDelay) continue;
                 prior.putIfAbsent(id,f);
                 var peel=new FlowPath.Peel(f.unit.peel().face(),nextDelay);
-                var unit=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),peel,f.unit.visual());
-                flights.put(id,new Flight(unit,f.source,f.cargo,f.shredStart,f.debris));
+                var unit=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),peel,f.unit.visual(),f.unit.target());
+                flights.put(id,new Flight(unit,f.source,f.cargo,f.shredStart,f.debris,f.fromReserve));
             }
             if (!prior.isEmpty()) {
                 motion=null;
@@ -377,12 +397,12 @@ final class StageSupply {
     private Flight evictOldestOrbitWithPrior() {
         for (var entry : flights.entrySet()) {
             var f=entry.getValue();
-            if (f.shredStart>=0 || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
+            if (f.shredStart>=0 || f.unit.target()!=null || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
             int palette=FlowPath.visualPalette(f.unit.visual());
             int bias=FlowPath.visualCorruptionBias(f.unit.visual());
             short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
             var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),shredVis);
-            flights.put(entry.getKey(),new Flight(updated,f.source,f.cargo,clock,f.debris));
+            flights.put(entry.getKey(),new Flight(updated,f.source,f.cargo,clock,f.debris,f.fromReserve));
             motion=null;
             return f;
         }
@@ -404,10 +424,34 @@ final class StageSupply {
         boolean changed=false;
         LinkedHashMap<UUID,Flight> prevFlights=null;
         ArrayList<Flight> retired=null;
+        // P1-4: retire overdue targeted flights when RepairDispatch.tick is paused (e.g. divisor!=1 or wounds==null).
+        var staleIt=flights.entrySet().iterator();
+        while (staleIt.hasNext()) {
+            var entry=staleIt.next();
+            var f=entry.getValue();
+            var tgt=f.unit.target();
+            if (tgt==null || clock-tgt.launchTick()<(long)tgt.duration()+STALE_TARGET_GRACE_TICKS) continue;
+            if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
+            if (f.fromReserve) {
+                if (retired==null) retired=new ArrayList<>();
+                failed=true;
+                if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
+                else reserve.add(f.cargo.state(),1);
+                retired.add(f);
+                staleIt.remove();
+            } else {
+                short vis=FlowPath.packVisual(FlowPath.PHASE_ORBIT,FlowPath.visualPalette(f.unit.visual()),FlowPath.visualCorruptionBias(f.unit.visual()));
+                var orb=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),vis,null);
+                entry.setValue(new Flight(orb,f.source,f.cargo,-1L,f.debris,false));
+            }
+            motion=null;
+            changed=true;
+        }
         if (ringCapacity==0) {
             var iterator=flights.values().iterator();
             while (iterator.hasNext()) {
                 var f=iterator.next();
+                if (f.unit.target()!=null) continue;
                 if (f.shredStart>=0) {
                     if (clock-f.shredStart<OVERCAP_SHRED_TICKS) continue;
                 } else {
@@ -445,13 +489,13 @@ final class StageSupply {
                 for (var entry : flights.entrySet()) {
                     if (activeNonShred<=ringCapacity) break;
                     var f=entry.getValue();
-                    if (f.shredStart>=0 || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
+                    if (f.shredStart>=0 || f.unit.target()!=null || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
                     if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
                     int palette=FlowPath.visualPalette(f.unit.visual());
                     int bias=FlowPath.visualCorruptionBias(f.unit.visual());
                     short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
                     var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),shredVis);
-                    entry.setValue(new Flight(updated,f.source,f.cargo,clock,f.debris));
+                    entry.setValue(new Flight(updated,f.source,f.cargo,clock,f.debris,f.fromReserve));
                     motion=null;
                     changed=true;
                     activeNonShred--;
@@ -515,16 +559,19 @@ final class StageSupply {
 
     boolean intercept(ServerPlayer player,UUID id,Predicate<FlowPath.Hit> visible) {
         load(player.serverLevel());
-        if (hands.size()>=MAX_HANDS || !flights.containsKey(id)) return false;
+        var f=flights.get(id);
+        int phase=f==null ? 0 : FlowPath.visualPhase(f.unit.visual());
+        if (hands.size()>=MAX_HANDS || f==null || f.fromReserve || f.unit.target()!=null
+                || f.shredStart>=0 || phase==FlowPath.PHASE_LINED_DEFLECT || phase==FlowPath.PHASE_OVERCAP_SHRED) return false;
         busy=true;
         try {
             var hit=pick(player);
             if (hit==null || !hit.id().equals(id) || !visible.test(hit) || !hit.equals(pick(player))) return false;
-            var f=flights.get(id);
             hands.take(player,id,f.cargo,f.source);
             flights.remove(id);
             motion=null;
             persist();
+            if (f.unit.target()!=null) notifyRepairKnockdown(id,f.unit.target().pos(),world.getGameTime());
             return true;
         } finally { busy=false; }
     }
