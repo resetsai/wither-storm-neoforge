@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.volume.StormColumn;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
@@ -22,7 +23,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 /**
  * R3-1 Dedicated GameTests: anatomical priority (Tier 0-3), cold-chunk fail-closed queue,
  * glass-lining 100-tick debounce + immediate clear, 70-tick knockdown cooldown + lease exclusion,
- * and TissueBook.reconcile() cold-chunk container safety (including changedCells=true).
+ * player-fill UNKNOWN source rejection, body_v1 upper-bound Y=2032 guard, and TissueBook cold safety.
  */
 @GameTestHolder("witherstorm")
 @PrefixGameTestTemplate(false)
@@ -215,6 +216,7 @@ public final class BodyWoundsTests {
 
         var rig = StormAssets.load().join();
         var volume = rig.design().volume();
+        var palette = StormGenerator.states(volume);
         var queue = new WoundQueue(rig);
         var wounds = new BodyWounds();
 
@@ -229,6 +231,8 @@ public final class BodyWoundsTests {
         }
         h.assertTrue(neighbor != null, "Expected solid volume neighbor for site");
         final var supportNeighbor = neighbor;
+        final var authoredNeighborState = palette[volume.stateAt(
+                supportNeighbor.getX(), supportNeighbor.getY(), supportNeighbor.getZ())];
         var sec = Section.at(site.getX(), site.getY(), site.getZ());
         int cx = site.getX() >> 4;
         int cz = site.getZ() >> 4;
@@ -241,7 +245,7 @@ public final class BodyWoundsTests {
         h.assertTrue(queue.selectNext(world, wounds, volume, site, 100L, p -> false, p -> true).isEmpty(),
                 "Cold/unknown section must NEVER be returned by selectNext");
 
-        // 2. Force-load 3x3 chunk neighborhood in overworld, place structural stone neighbor + air site.
+        // 2. Force-load 3x3 chunk neighborhood in overworld, place authored tissue neighbor + air site.
         var forced = new ArrayList<ChunkPos>();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
@@ -261,7 +265,7 @@ public final class BodyWoundsTests {
             var origSite = world.getBlockState(site);
             var origNeighbor = world.getBlockState(supportNeighbor);
             try {
-                world.setBlockAndUpdate(supportNeighbor, Blocks.STONE.defaultBlockState());
+                world.setBlockAndUpdate(supportNeighbor, authoredNeighborState);
                 world.setBlockAndUpdate(site, Blocks.AIR.defaultBlockState());
                 wounds.recordSection(sec, new long[]{site.asLong()});
 
@@ -313,6 +317,128 @@ public final class BodyWoundsTests {
                 world.setBlockAndUpdate(supportNeighbor, origNeighbor);
             }
         });
+    }
+
+    /**
+     * Player-placed DEEPSLATE replacing authored tissue next to an air wound must NEVER be accepted
+     * as a valid repair source (neither via UNKNOWN cell ledger nor via palette mismatch).
+     */
+    @GameTest(batch = "r31Wounds", template = "joint", timeoutTicks = 400)
+    public static void playerPlacedDeepslateNotValidRepairSource(GameTestHelper h) {
+        var world = h.getLevel();
+        h.assertTrue(world.getServer() instanceof GameTestServer, "Dedicated GameTest only");
+
+        var rig = StormAssets.load().join();
+        var volume = rig.design().volume();
+        var palette = StormGenerator.states(volume);
+        var queue = new WoundQueue(rig);
+        var wounds = new BodyWounds();
+
+        var site = findBodyCellWithStructuralNeighbor(volume, queue, world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4);
+        var sec = Section.at(site.getX(), site.getY(), site.getZ());
+        int cx = site.getX() >> 4;
+        int cz = site.getZ() >> 4;
+        var forced = new ArrayList<ChunkPos>();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (world.setChunkForced(cx + dx, cz + dz, true)) {
+                    forced.add(new ChunkPos(cx + dx, cz + dz));
+                }
+            }
+        }
+        pollUntilReady(h, world, forced, 390, () -> {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (world.getChunkSource().getChunkNow(cx + dx, cz + dz) == null) {
+                        return false;
+                    }
+                }
+            }
+            var neighbors = new BlockPos[Direction.values().length];
+            var origNeighbors = new BlockState[Direction.values().length];
+            var origSite = world.getBlockState(site);
+            BlockPos authoredNeighbor = null;
+            BlockState authoredState = null;
+            for (int i = 0; i < Direction.values().length; i++) {
+                neighbors[i] = site.relative(Direction.values()[i]);
+                origNeighbors[i] = world.getBlockState(neighbors[i]);
+                int st = volume.stateAt(neighbors[i].getX(), neighbors[i].getY(), neighbors[i].getZ());
+                if (authoredNeighbor == null && st > 0 && !palette[st].is(Blocks.GLASS)
+                        && !palette[st].is(Blocks.DEEPSLATE)) {
+                    authoredNeighbor = neighbors[i];
+                    authoredState = palette[st];
+                }
+            }
+            h.assertTrue(authoredNeighbor != null, "Expected non-deepslate authored neighbor");
+            try {
+                world.setBlockAndUpdate(site, Blocks.AIR.defaultBlockState());
+                long[] unknownCells = new long[neighbors.length];
+                for (int i = 0; i < neighbors.length; i++) {
+                    world.setBlockAndUpdate(neighbors[i], Blocks.DEEPSLATE.defaultBlockState());
+                    unknownCells[i] = neighbors[i].asLong();
+                }
+                wounds.recordSection(sec, new long[]{site.asLong()}, unknownCells);
+
+                var frontWithUnknown = wounds.inspect(world, volume, site, p -> false, p -> true);
+                h.assertTrue(frontWithUnknown.isPresent()
+                                && frontWithUnknown.get().reason() != WoundFront.Reason.READY,
+                        "Player DEEPSLATE marked UNKNOWN was accepted as READY repair source");
+
+                // Even without explicit unknownCells, palette mismatch must still reject DEEPSLATE.
+                wounds.recordSection(sec, new long[]{site.asLong()});
+                var frontByPalette = wounds.inspect(world, volume, site, p -> false, p -> true);
+                h.assertTrue(frontByPalette.isPresent()
+                                && frontByPalette.get().reason() != WoundFront.Reason.READY,
+                        "Player DEEPSLATE bypassed authored palette verification");
+
+                // Restoring the authored block on one neighbor restores READY.
+                world.setBlockAndUpdate(authoredNeighbor, authoredState);
+                var frontRestored = wounds.inspect(world, volume, site, p -> false, p -> true);
+                h.assertTrue(frontRestored.isPresent()
+                                && frontRestored.get().reason() == WoundFront.Reason.READY,
+                        "Restoring genuine authored tissue did not return READY");
+
+                LogUtils.getLogger().info("R31_PLAYER_FILL_REJECT site={} deepslateRejected=true restored=READY",
+                        site.toShortString());
+                return true;
+            } finally {
+                world.setBlockAndUpdate(site, origSite);
+                for (int i = 0; i < neighbors.length; i++) {
+                    world.setBlockAndUpdate(neighbors[i], origNeighbors[i]);
+                }
+            }
+        });
+    }
+
+    /**
+     * Calling cellStatus / inspect on body_v1 upper boundary Y=2032 (and Y=2031 whose upper neighbor is 2032)
+     * must fail closed without throwing IllegalArgumentException: Outside body_v1.
+     */
+    @GameTest(batch = "r31Wounds", template = "joint")
+    public static void outOfBoundsY2032CellStatusAndInspectAtY2031(GameTestHelper h) {
+        var world = h.getLevel();
+        var volume = StormAssets.load().join().design().volume();
+        var wounds = new BodyWounds();
+
+        var upperOob = new BlockPos(0, StormColumn.HIGH, 0);
+        var lowerOob = new BlockPos(0, StormColumn.LOW - 1, 0);
+        var topEdge = new BlockPos(0, StormColumn.HIGH - 1, 0);
+
+        h.assertTrue(wounds.isUnknown(upperOob) && wounds.isUnknown(lowerOob),
+                "Out-of-bounds Y must report unknown");
+        h.assertTrue(!wounds.containsWound(upperOob) && !wounds.containsWound(lowerOob),
+                "Out-of-bounds Y must not report containsWound");
+        h.assertTrue(wounds.cellStatus(world, upperOob) == BodyWounds.CellStatus.UNKNOWN
+                        && wounds.cellStatus(world, lowerOob) == BodyWounds.CellStatus.UNKNOWN,
+                "cellStatus on out-of-bounds Y must return UNKNOWN");
+        h.assertTrue(wounds.inspect(world, volume, upperOob, p -> false, p -> true).isEmpty(),
+                "inspect on Y=2032 must return Optional.empty()");
+        // Must not throw when probing Y=2031's upper neighbor Y=2032.
+        wounds.inspect(world, volume, topEdge, p -> false, p -> true);
+
+        LogUtils.getLogger().info("R31_BOUNDS_GUARD yHigh={} yTop={} threw=false",
+                StormColumn.HIGH, StormColumn.HIGH - 1);
+        h.succeed();
     }
 
     /**

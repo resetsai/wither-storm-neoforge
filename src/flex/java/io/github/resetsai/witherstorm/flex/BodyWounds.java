@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
+import io.github.resetsai.witherstorm.flex.volume.StormColumn;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.Arrays;
@@ -26,18 +27,46 @@ import net.minecraft.world.level.chunk.LevelChunk;
  */
 final class BodyWounds {
     private static final long[] EMPTY_HOLES = new long[0];
+    private static final int BODY_LIMIT = 30_000_000;
+    private static final int MIN_SEC_XZ = -BODY_LIMIT >> 4;
+    private static final int MAX_SEC_XZ = BODY_LIMIT >> 4;
+    private static final int MIN_SEC_Y = StormColumn.LOW >> 4;
+    private static final int MAX_SEC_Y = StormColumn.HIGH >> 4;
 
     enum CellStatus { AIR, GLASS, OCCUPIED, UNKNOWN }
 
     private final Map<Section, long[]> verifiedBySection = new HashMap<>();
+    private final Map<Section, long[]> unknownBySection = new HashMap<>();
     private final Set<Section> unknownSections = new HashSet<>();
     private final Map<Long, Set<Section>> sectionsByColumn = new HashMap<>();
     private final LinkedHashSet<Section> dirtySections = new LinkedHashSet<>();
     private int woundCount;
     private int clearGeneration;
+    private StormVolume cachedVolume;
+    private BlockState[] cachedPalette;
 
     private static long columnKey(int chunkX, int chunkZ) {
         return ((long) chunkZ << 32) | (chunkX & 0xffffffffL);
+    }
+
+    private static Section sectionOrNull(int x, int y, int z) {
+        int sx = x >> 4;
+        int sy = y >> 4;
+        int sz = z >> 4;
+        if (sx < MIN_SEC_XZ || sx >= MAX_SEC_XZ
+                || sz < MIN_SEC_XZ || sz >= MAX_SEC_XZ
+                || sy < MIN_SEC_Y || sy >= MAX_SEC_Y) {
+            return null;
+        }
+        return new Section(sx, sy, sz);
+    }
+
+    private BlockState[] paletteFor(StormVolume volume) {
+        if (cachedVolume != volume || cachedPalette == null) {
+            cachedPalette = StormGenerator.states(volume);
+            cachedVolume = volume;
+        }
+        return cachedPalette;
     }
 
     private void trackSection(Section section) {
@@ -56,21 +85,47 @@ final class BodyWounds {
         }
     }
 
+    private static long[] normalizeSorted(long[] positions) {
+        if (positions == null || positions.length == 0) {
+            return EMPTY_HOLES;
+        }
+        long[] copy = positions.clone();
+        Arrays.sort(copy);
+        return copy;
+    }
+
     /** Records verified air-hole wounds for a loaded {@code body_v1} section. */
     void recordSection(Section section, long[] holes) {
-        long[] next = holes == null || holes.length == 0 ? EMPTY_HOLES : holes.clone();
-        long[] prev = verifiedBySection.get(section);
+        recordSection(section, holes, EMPTY_HOLES);
+    }
+
+    /** Records verified air-hole wounds and explicit UNKNOWN cells for a loaded {@code body_v1} section. */
+    void recordSection(Section section, long[] holes, long[] unknownCells) {
+        long[] nextHoles = normalizeSorted(holes);
+        long[] nextUnknown = normalizeSorted(unknownCells);
+        long[] prevHoles = verifiedBySection.get(section);
+        long[] prevUnknown = unknownBySection.get(section);
         boolean wasUnknown = unknownSections.remove(section);
-        if (prev != null && Arrays.equals(prev, next) && !wasUnknown) {
+        boolean sameHoles = prevHoles == null ? nextHoles.length == 0 : Arrays.equals(prevHoles, nextHoles);
+        boolean sameUnknown = prevUnknown == null ? nextUnknown.length == 0 : Arrays.equals(prevUnknown, nextUnknown);
+        if (sameHoles && sameUnknown && !wasUnknown) {
             return;
         }
-        int prevLen = prev == null ? 0 : prev.length;
-        woundCount += next.length - prevLen;
-        if (next.length == 0) {
+        int prevLen = prevHoles == null ? 0 : prevHoles.length;
+        woundCount += nextHoles.length - prevLen;
+        if (nextHoles.length == 0) {
             verifiedBySection.remove(section);
+        } else {
+            verifiedBySection.put(section, nextHoles);
+        }
+        if (nextUnknown.length == 0) {
+            unknownBySection.remove(section);
+        } else {
+            unknownBySection.put(section, nextUnknown);
+        }
+        if (nextHoles.length == 0 && nextUnknown.length == 0) {
             untrackSection(section);
         } else {
-            verifiedBySection.put(section, next);
             trackSection(section);
         }
         dirtySections.add(section);
@@ -79,6 +134,7 @@ final class BodyWounds {
     /** Marks a single section unknown/cold and removes it from repairable wounds (fail-closed). */
     void markUnknown(Section section) {
         long[] prev = verifiedBySection.remove(section);
+        long[] prevUnknown = unknownBySection.remove(section);
         if (prev != null) {
             woundCount -= prev.length;
         }
@@ -86,7 +142,7 @@ final class BodyWounds {
         if (added) {
             trackSection(section);
         }
-        if (prev != null || added) {
+        if (prev != null || prevUnknown != null || added) {
             dirtySections.add(section);
         }
     }
@@ -99,11 +155,12 @@ final class BodyWounds {
         }
         for (Section section : column) {
             long[] prev = verifiedBySection.remove(section);
+            long[] prevUnknown = unknownBySection.remove(section);
             if (prev != null) {
                 woundCount -= prev.length;
             }
             boolean added = unknownSections.add(section);
-            if (prev != null || added) {
+            if (prev != null || prevUnknown != null || added) {
                 dirtySections.add(section);
             }
         }
@@ -112,11 +169,14 @@ final class BodyWounds {
     /** Removes all tracked state on server stop / world reset. */
     void clear() {
         verifiedBySection.clear();
+        unknownBySection.clear();
         unknownSections.clear();
         sectionsByColumn.clear();
         dirtySections.clear();
         woundCount = 0;
         clearGeneration++;
+        cachedVolume = null;
+        cachedPalette = null;
     }
 
     int clearGeneration() {
@@ -140,7 +200,17 @@ final class BodyWounds {
     }
 
     boolean isUnknown(BlockPos pos) {
-        return unknownSections.contains(Section.at(pos.getX(), pos.getY(), pos.getZ()));
+        Section section = sectionOrNull(pos.getX(), pos.getY(), pos.getZ());
+        return section == null || unknownSections.contains(section);
+    }
+
+    boolean isUnknownCell(BlockPos pos) {
+        Section section = sectionOrNull(pos.getX(), pos.getY(), pos.getZ());
+        if (section == null || unknownSections.contains(section)) {
+            return true;
+        }
+        long[] unknown = unknownBySection.get(section);
+        return unknown != null && Arrays.binarySearch(unknown, pos.asLong()) >= 0;
     }
 
     Collection<Section> verifiedSections() {
@@ -163,21 +233,12 @@ final class BodyWounds {
     }
 
     boolean containsWound(BlockPos pos) {
-        Section section = Section.at(pos.getX(), pos.getY(), pos.getZ());
-        if (unknownSections.contains(section)) {
+        Section section = sectionOrNull(pos.getX(), pos.getY(), pos.getZ());
+        if (section == null || unknownSections.contains(section)) {
             return false;
         }
         long[] holes = verifiedBySection.get(section);
-        if (holes == null) {
-            return false;
-        }
-        long key = pos.asLong();
-        for (long hole : holes) {
-            if (hole == key) {
-                return true;
-            }
-        }
-        return false;
+        return holes != null && Arrays.binarySearch(holes, pos.asLong()) >= 0;
     }
 
     /** Hot-path chunk read via {@code getChunkNow} only. Returns {@code null} if cold/out of bounds. */
@@ -200,7 +261,7 @@ final class BodyWounds {
     /**
      * Checks live block state at a wound cell without force-loading chunks.
      * Returns {@code GLASS} for glass-lined wounds, {@code OCCUPIED} for non-air/non-glass blocks,
-     * {@code AIR} for open holes, or {@code UNKNOWN} if the chunk is cold/unverified.
+     * {@code AIR} for open holes, or {@code UNKNOWN} if the chunk is cold/unverified/out of bounds.
      */
     CellStatus cellStatus(ServerLevel level, BlockPos pos) {
         if (isUnknown(pos)) {
@@ -219,7 +280,8 @@ final class BodyWounds {
     /**
      * Adapter delegating 1:1 {@code body_v1} inspection directly to {@link WoundFront#inspect}.
      * Builds a bounded 3x3x3 {@link CellGrid} from {@code getChunkNow} reads only.
-     * Returns {@link Optional#empty()} if the target section is cold/unverified (fail-closed).
+     * Returns {@link Optional#empty()} if the target section is cold/unverified/out of bounds (fail-closed).
+     * Repair source neighbors must match the authored palette state and not be marked UNKNOWN.
      */
     Optional<WoundFront> inspect(
             ServerLevel level,
@@ -234,6 +296,7 @@ final class BodyWounds {
         if (targetState == null) {
             return Optional.empty();
         }
+        BlockState[] palette = paletteFor(volume);
         Set<BlockPos> coldNeighbors = new HashSet<>(4);
         CellGrid window = CellGrid.of(
                 target.offset(-1, -1, -1),
@@ -253,9 +316,23 @@ final class BodyWounds {
                     }
                     return s;
                 });
-        Predicate<BlockPos> isTissue = p -> !coldNeighbors.contains(p)
-                && !isUnknown(p)
-                && volume.stateAt(p.getX(), p.getY(), p.getZ()) > 0;
+        Predicate<BlockPos> isTissue = p -> {
+            if (coldNeighbors.contains(p) || isUnknown(p)) {
+                return false;
+            }
+            int baseState = volume.stateAt(p.getX(), p.getY(), p.getZ());
+            if (baseState <= 0 || baseState >= palette.length) {
+                return false;
+            }
+            if (p.equals(target)) {
+                return true;
+            }
+            BlockState live = window.getBlockState(p);
+            if (live.is(Blocks.GLASS)) {
+                return true;
+            }
+            return !isUnknownCell(p) && live.equals(palette[baseState]);
+        };
         Predicate<BlockPos> isDamaged = this::containsWound;
         return Optional.of(WoundFront.inspect(window, target, isTissue, isDamaged, protectedCell, connected));
     }

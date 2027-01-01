@@ -11,6 +11,7 @@ import io.github.resetsai.witherstorm.flex.volume.StormEdits;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Cell;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormEditsSnapshot;
+import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
@@ -30,11 +31,13 @@ final class StormScarView {
     private static final long[] EMPTY = new long[0];
 
     private static UUID activeId;
+    private static long activeEpoch;
+    private static long latestTime;
     private static long latestRevision;
     private static StormEdits replica;
     private static final Map<Section, StormEditsSnapshot> pending = new LinkedHashMap<>();
     private static final Map<Section, Long> sectionRevisions = new HashMap<>();
-    private static final Map<Section, long[]> sectionHoles = new HashMap<>();
+    private static final Map<Section, long[]> sectionHoles = new LinkedHashMap<>();
     private static final Set<Section> dirtySections = new LinkedHashSet<>();
 
     private static StormView.Mesh parent, patch;
@@ -53,6 +56,7 @@ final class StormScarView {
     private StormScarView() {}
 
     private static void resetState() {
+        latestTime = 0;
         latestRevision = 0;
         replica = null;
         pending.clear();
@@ -67,9 +71,25 @@ final class StormScarView {
     }
 
     static void receive(StormScarPacket value) {
-        if (value.reset() || !value.id().equals(activeId)) {
+        if (!value.id().equals(activeId)) {
             activeId = value.id();
+            activeEpoch = value.streamEpoch();
             resetState();
+        } else if (value.streamEpoch() < activeEpoch) {
+            return;
+        } else if (value.streamEpoch() > activeEpoch) {
+            activeEpoch = value.streamEpoch();
+            resetState();
+        } else if (value.reset()) {
+            if (value.time() < latestTime
+                    || value.revision() < latestRevision
+                    || (value.time() == latestTime && value.revision() == latestRevision)) {
+                return;
+            }
+            resetState();
+        }
+        if (value.time() > latestTime) {
+            latestTime = value.time();
         }
         if (value.revision() > latestRevision) {
             latestRevision = value.revision();
@@ -102,6 +122,7 @@ final class StormScarView {
     static void clear() {
         StormLightView.forget();
         activeId = null;
+        activeEpoch = 0;
         resetState();
         fullRepackPending = false;
         discardMesh();
@@ -119,8 +140,9 @@ final class StormScarView {
         fullRepackPending = !sectionHoles.isEmpty();
     }
 
+    /** Returns only a complete display projection; null lets window views fall back to authored baseline. */
     static StormEdits edits() {
-        return edits != null ? edits : replica;
+        return edits;
     }
 
     static long[] openings() {
@@ -216,14 +238,8 @@ final class StormScarView {
         return false;
     }
 
-    static void update(StormView.Mesh mesh) {
-        if (activeId == null) {
-            return;
-        }
-        if (parent == mesh && pending.isEmpty() && dirtySections.isEmpty() && !fullRepackPending) {
-            return;
-        }
-        var volume = mesh.rig.design().volume();
+    /** Drains queued snapshots into the client replica, failing closed on projection budget exhaustion. */
+    static void installPending(StormVolume volume) {
         if (replica == null) {
             replica = StormEdits.replica(volume);
             fullRepackPending = true;
@@ -231,38 +247,50 @@ final class StormScarView {
             resetState();
             replica = StormEdits.replica(volume);
         }
-        if (!pending.isEmpty()) {
-            for (var snap : pending.values()) {
-                var sec = snap.section();
-                Long installedRev = sectionRevisions.get(sec);
-                if (installedRev != null && snap.revision() < installedRev) {
-                    continue;
-                }
-                StormEdits.Change change;
-                try {
-                    change = replica.install(snap);
-                } catch (IllegalArgumentException invalid) {
-                    LogUtils.getLogger().warn("STORM_SCAR_VIEW rejected snapshot section={}: {}",
-                            sec, invalid.getMessage());
-                    continue;
-                }
-                sectionRevisions.put(sec, snap.revision());
-                long[] nextHoles = extractAirHoles(snap, replica);
-                long[] prevHoles = sectionHoles.get(sec);
-                int prevLen = prevHoles == null ? 0 : prevHoles.length;
-                if (nextHoles.length == 0) {
-                    sectionHoles.remove(sec);
-                } else {
-                    sectionHoles.put(sec, nextHoles);
-                }
-                totalHoles += nextHoles.length - prevLen;
-                if (change.changed() || prevLen != nextHoles.length) {
-                    dirtySections.add(sec);
-                    openingsDirty = true;
-                }
-            }
-            pending.clear();
+        if (pending.isEmpty()) {
+            return;
         }
+        for (var snap : pending.values()) {
+            var sec = snap.section();
+            Long installedRev = sectionRevisions.get(sec);
+            if (installedRev != null && snap.revision() < installedRev) {
+                continue;
+            }
+            StormEdits.Change change;
+            try {
+                change = replica.install(snap);
+            } catch (IllegalArgumentException | IllegalStateException rejected) {
+                LogUtils.getLogger().warn("STORM_SCAR_VIEW rejected snapshot section={}: {}",
+                        sec, rejected.getMessage());
+                continue;
+            }
+            sectionRevisions.put(sec, snap.revision());
+            long[] nextHoles = extractAirHoles(snap, replica);
+            long[] prevHoles = sectionHoles.get(sec);
+            int prevLen = prevHoles == null ? 0 : prevHoles.length;
+            if (nextHoles.length == 0) {
+                sectionHoles.remove(sec);
+            } else {
+                sectionHoles.put(sec, nextHoles);
+            }
+            totalHoles += nextHoles.length - prevLen;
+            if (change.changed() || prevLen != nextHoles.length) {
+                dirtySections.add(sec);
+                openingsDirty = true;
+            }
+        }
+        pending.clear();
+        intact = totalHoles == 0;
+    }
+
+    static void update(StormView.Mesh mesh) {
+        if (activeId == null) {
+            return;
+        }
+        if (parent == mesh && pending.isEmpty() && dirtySections.isEmpty() && !fullRepackPending) {
+            return;
+        }
+        installPending(mesh.rig.design().volume());
         var plan = mesh.scars.plan(mesh.rig, (x, y, z) -> !StormWindows.CORE.owners.contains(x, y, z)
                 && !StormWindows.JAW.owners.contains(x, y, z));
         long[] acceptedHoles = mesh.exact != null && (fullRepackPending || parent != mesh)

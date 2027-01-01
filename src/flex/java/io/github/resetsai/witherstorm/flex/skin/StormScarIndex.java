@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -53,7 +54,7 @@ public final class StormScarIndex {
         private final StormRig rig;
         private final StormEdits edits;
         private final StormPatch.Owners allowed;
-        private final Map<Section,BitSet> dirty=new HashMap<>();
+        private final Map<Section,BitSet> dirty=new LinkedHashMap<>();
         private boolean overflow;
 
         private Plan(StormRig rig,StormPatch.Owners allowed) {

@@ -18,6 +18,7 @@ public record StormScarPacket(
         long time,
         long revision,
         boolean reset,
+        long streamEpoch,
         List<byte[]> sections) implements CustomPacketPayload {
     /** Retained for StormSupport / StormSupportPacket bounds checks. */
     static final int LIMIT = 2048;
@@ -29,7 +30,7 @@ public record StormScarPacket(
             StreamCodec.ofMember(StormScarPacket::write, StormScarPacket::read);
 
     public StormScarPacket {
-        if (id == null || time < 0 || revision < 0 || sections == null
+        if (id == null || time < 0 || revision < 0 || streamEpoch < 0 || sections == null
                 || sections.size() > MAX_SECTIONS_PER_PACKET) {
             throw new IllegalArgumentException("Invalid body scar packet");
         }
@@ -53,6 +54,7 @@ public record StormScarPacket(
         buf.writeVarLong(time);
         buf.writeVarLong(revision);
         buf.writeBoolean(reset);
+        buf.writeVarLong(streamEpoch);
         buf.writeVarInt(sections.size());
         for (byte[] entry : sections) {
             buf.writeByteArray(entry);
@@ -64,6 +66,7 @@ public record StormScarPacket(
         long time = buf.readVarLong();
         long revision = buf.readVarLong();
         boolean reset = buf.readBoolean();
+        long streamEpoch = buf.readVarLong();
         int count = buf.readVarInt();
         if (count < 0 || count > MAX_SECTIONS_PER_PACKET) {
             throw new IllegalArgumentException("Too many scar sections in packet: " + count);
@@ -72,6 +75,6 @@ public record StormScarPacket(
         for (int i = 0; i < count; i++) {
             list.add(buf.readByteArray(StormEditsSnapshot.MAX_BYTES));
         }
-        return new StormScarPacket(id, time, revision, reset, list);
+        return new StormScarPacket(id, time, revision, reset, streamEpoch, list);
     }
 }

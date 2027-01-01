@@ -66,9 +66,11 @@ public final class StormScars {
     private StormEdits authority;
     private BlockState[] palette;
     private long nextWarning;
+    private long nextBudgetWarning;
 
     private static final class PlayerQueue {
         UUID stageId;
+        long streamEpoch;
         boolean needsReset = true;
         final LinkedHashSet<Section> outgoing = new LinkedHashSet<>();
     }
@@ -208,11 +210,20 @@ public final class StormScars {
         }
         for (Section s : column) {
             if (cold.add(s)) {
-                if (authority != null) {
-                    authority.invalidate(s);
-                }
+                invalidateSafely(s);
                 notifyChanged(s);
             }
+        }
+    }
+
+    private void invalidateSafely(Section section) {
+        if (authority == null) {
+            return;
+        }
+        try {
+            authority.invalidate(section);
+        } catch (IllegalStateException ignored) {
+            // Section budget exhausted; cold + BodyWounds.markUnknown already fail closed.
         }
     }
 
@@ -232,41 +243,61 @@ public final class StormScars {
             // Locked P2: mark cold/unknown for gameplay authority, preserve display snapshot.
             wounds.markUnknown(s);
             if (cold.add(s)) {
-                authority.invalidate(s);
+                invalidateSafely(s);
                 notifyChanged(s);
                 LogUtils.getLogger().debug("STORM_SCAR_COLD section={} holdingLastDisplay={}",
                         s, display.containsKey(s));
             }
             return;
         }
-        cold.remove(s);
-        sectionsByColumn.computeIfAbsent(columnKey(s.x(), s.z()), k -> new HashSet<>()).add(s);
         var storage = chunk.getSection(level.getSectionIndex(s.y() << 4));
         var pos = new BlockPos.MutableBlockPos();
+        long[][] unknownBuf = {new long[16]};
         int[] unknownCount = {0};
         long[][] airBuf = {new long[16]};
         int[] airCount = {0};
-        var change = authority.replaceSection(s, (x, y, z, baseState, baseGroup) -> {
-            var expected = palette[baseState];
-            var actual = storage.getBlockState(x & 15, y & 15, z & 15);
-            if (actual == expected) {
-                return baseState == 0 ? Cell.AIR : new Cell(baseState, baseGroup);
-            }
-            pos.set(x, y, z);
-            if (actual.is(Blocks.AIR) && !expected.isAir() && !chunk.getBlockEntities().containsKey(pos)) {
-                if (airCount[0] == airBuf[0].length) {
-                    airBuf[0] = Arrays.copyOf(airBuf[0], airCount[0] * 2);
+        StormEdits.Change change;
+        try {
+            change = authority.replaceSection(s, (x, y, z, baseState, baseGroup) -> {
+                var expected = palette[baseState];
+                var actual = storage.getBlockState(x & 15, y & 15, z & 15);
+                if (actual == expected) {
+                    return baseState == 0 ? Cell.AIR : new Cell(baseState, baseGroup);
                 }
-                airBuf[0][airCount[0]++] = pos.asLong();
-                return Cell.AIR;
+                pos.set(x, y, z);
+                if (actual.is(Blocks.AIR) && !expected.isAir() && !chunk.getBlockEntities().containsKey(pos)) {
+                    if (airCount[0] == airBuf[0].length) {
+                        airBuf[0] = Arrays.copyOf(airBuf[0], airCount[0] * 2);
+                    }
+                    airBuf[0][airCount[0]++] = pos.asLong();
+                    return Cell.AIR;
+                }
+                // Record glass lining, player fills, block entities, and other non-air states as UNKNOWN.
+                if (unknownCount[0] == unknownBuf[0].length) {
+                    unknownBuf[0] = Arrays.copyOf(unknownBuf[0], unknownCount[0] * 2);
+                }
+                unknownBuf[0][unknownCount[0]++] = pos.asLong();
+                return Cell.UNKNOWN;
+            });
+        } catch (IllegalStateException exhausted) {
+            wounds.markUnknown(s);
+            cold.add(s);
+            invalidateSafely(s);
+            if (level.getGameTime() >= nextBudgetWarning) {
+                nextBudgetWarning = level.getGameTime() + 100;
+                LogUtils.getLogger().warn("STORM_SCAR_BUDGET section={} holdingLastDisplay={} reason={}",
+                        s, display.containsKey(s), exhausted.getMessage());
             }
-            // Record glass lining, player fills, block entities, and other non-air states as UNKNOWN.
-            unknownCount[0]++;
-            return Cell.UNKNOWN;
-        });
+            notifyChanged(s);
+            return;
+        }
+        cold.remove(s);
+        sectionsByColumn.computeIfAbsent(columnKey(s.x(), s.z()), k -> new HashSet<>()).add(s);
         long[] holes = airCount[0] == 0 ? EMPTY_HOLES : Arrays.copyOf(airBuf[0], airCount[0]);
         Arrays.sort(holes);
-        wounds.recordSection(s, holes);
+        long[] unknownCells = unknownCount[0] == 0 ? EMPTY_HOLES : Arrays.copyOf(unknownBuf[0], unknownCount[0]);
+        Arrays.sort(unknownCells);
+        wounds.recordSection(s, holes, unknownCells);
         if (unknownCount[0] != 0) {
             LogUtils.getLogger().debug("STORM_SCAR_UNKNOWN_CELLS section={} count={}", s, unknownCount[0]);
         }
@@ -319,6 +350,7 @@ public final class StormScars {
         var q = cache.queues.computeIfAbsent(player, ignored -> new PlayerQueue());
         if (initial || !stage.id().equals(q.stageId)) {
             q.stageId = stage.id();
+            q.streamEpoch++;
             q.needsReset = true;
             q.outgoing.clear();
             q.outgoing.addAll(cache.display.keySet());
@@ -347,6 +379,6 @@ public final class StormScars {
         }
         q.needsReset = false;
         PacketDistributor.sendToPlayer(player,
-                new StormScarPacket(stage.id(), stage.serverTime(), maxRev, reset, batch));
+                new StormScarPacket(stage.id(), stage.serverTime(), maxRev, reset, q.streamEpoch, batch));
     }
 }

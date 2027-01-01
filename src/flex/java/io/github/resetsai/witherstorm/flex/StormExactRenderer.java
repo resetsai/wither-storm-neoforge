@@ -218,7 +218,10 @@ final class StormExactRenderer implements AutoCloseable {
             releasePool(pool);
         }
         int baseFace=0, maxAligned=(Integer.MAX_VALUE/4/StormExactData.WORDS)*StormExactData.WORDS;
-        long bytes=0, ssboLimit=gpu.maxSsboBytes(), softLimit=Math.min(ssboLimit,Math.max(0L,((long)BUDGET_MB<<20)-resident));
+        long bytes=0, budgetBytes=(long)BUDGET_MB<<20, ssboLimit=gpu.maxSsboBytes(), reserve=0;
+        for (int o=0;o<32;o++) if (o!=owner && pools[o]!=null && pools[o].buffer==0)
+            for (int idx:pools[o].batches) reserve+=data.batches.get(idx).words.length*4L;
+        long softLimit=Math.min(ssboLimit,Math.max(0L,budgetBytes-resident-reserve));
         for (int k=0;k<pool.batches.length;k++) {
             int need=data.batches.get(pool.batches[k]).words.length, prev=pool.capWords[k];
             long pad=Math.max(256L*StormExactData.WORDS,need/4L), cap=prev==0 || need>prev ? Math.max(prev*2L,need+pad) : prev;
@@ -229,8 +232,8 @@ final class StormExactRenderer implements AutoCloseable {
             bytes=0;
             for (int k=0;k<pool.batches.length;k++) bytes+=(pool.capWords[k]=data.batches.get(pool.batches[k]).words.length)*4L;
         }
+        if (bytes>ssboLimit || resident+bytes>budgetBytes) { releaseAllSources(); pooled=false; return 0; }
         for (int k=0;k<pool.batches.length;k++) { pool.baseFaces[k]=baseFace; baseFace+=pool.capWords[k]/StormExactData.WORDS; }
-        if (bytes>ssboLimit) throw new IllegalStateException("Owner pool exceeds SSBO limit");
         pool.buffer=glGenBuffers(); glBindBuffer(GL_ARRAY_BUFFER,pool.buffer); glBufferData(GL_ARRAY_BUFFER,bytes,GL_STATIC_DRAW);
         if (glGetBufferParameteri64(GL_ARRAY_BUFFER,GL_BUFFER_SIZE)!=bytes) { releasePool(pool); throw new IllegalStateException("Exact pool allocation refused"); }
         for (int k=0;k<pool.batches.length;k++) {
