@@ -24,8 +24,8 @@ final class StormSignals {
     private static final int MERGE=8, SOUND_LIFE=52, THREAT_LIFE=80;
     private static final long NONE=Long.MIN_VALUE/2;
     private final ServerLevel level;
-    private final BlockPos center;
-    private final Vec3 origin;
+    private final BlockPos[] centers;
+    private final Vec3[] origins;
     private final HashMap<LivingEntity,Trace> recent=new HashMap<>();
     private long checked=NONE;
     private int attempts,accepted,merged,dropped;
@@ -42,10 +42,27 @@ final class StormSignals {
     }
 
     StormSignals(ServerLevel world,BlockPos center) {
+        this(world,new BlockPos[]{center});
+    }
+
+    StormSignals(ServerLevel world,BlockPos[] centers) {
         this.level=world;
-        this.center=center.immutable();
-        this.origin=Vec3.atCenterOf(center);
+        var unique=new java.util.LinkedHashSet<BlockPos>();
+        for (var pos:centers) if (pos!=null) unique.add(pos.immutable());
+        this.centers=unique.toArray(BlockPos[]::new);
+        this.origins=new Vec3[this.centers.length];
+        for (int i=0;i<this.centers.length;i++) this.origins[i]=Vec3.atCenterOf(this.centers[i]);
         ACTIVE.set(new WeakReference<>(this));
+    }
+
+    private boolean inAnyRange(Vec3 source,double maxSq) {
+        for (var origin:origins) if (source.distanceToSqr(origin)<=maxSq) return true;
+        return false;
+    }
+
+    private boolean eligibleAny(LivingEntity entity) {
+        for (var center:centers) if (StormHunt.eligible(level,center,entity)) return true;
+        return false;
     }
 
     private static StormSignals active() {
@@ -92,11 +109,11 @@ final class StormSignals {
 
     private Trace row(LivingEntity entity,Vec3 source) {
         double range=StormStage.huntRange(level);
-        if (!(range>0 && range<=96 && source.distanceToSqr(origin)<=range*range)) return null;
+        if (!(range>0 && range<=96 && inAnyRange(source,range*range))) return null;
         long time=level.getGameTime();
         if (time!=checked) { checked=time; attempts=0; }
         if (attempts++>=BUDGET) { dropped++; return null; }
-        if (!StormHunt.eligible(level,center,entity) || !TendrilTrace.loaded(level,BlockPos.containing(source)))
+        if (!eligibleAny(entity) || !TendrilTrace.loaded(level,BlockPos.containing(source)))
             return null;
         if (recent.size()>=CAPACITY && !recent.containsKey(entity)) { dropped++; return null; }
         return recent.computeIfAbsent(entity,key->new Trace());
@@ -106,7 +123,7 @@ final class StormSignals {
         var it=recent.entrySet().iterator();
         while (it.hasNext()) {
             var entry=it.next();
-            if (!StormHunt.eligible(level,center,entry.getKey())) {
+            if (!eligibleAny(entry.getKey())) {
                 it.remove();
                 continue;
             }

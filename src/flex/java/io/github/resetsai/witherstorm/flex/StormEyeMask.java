@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
 import java.util.BitSet;
+import net.minecraft.world.phys.Vec3;
 
 /** An eye's affected local pixels. Keep the 44x44 chart for the middle
  * eye; each side uses its inner 40x40 area. No gameplay authority on the client. */
@@ -69,13 +70,18 @@ final class StormEyeMask {
         return .32+.68*t*t*(3-2*t);
     }
 
-    /** Aggregate rim-wound attenuation for terrain slab lifting: 1.0 when intact,
-     * monotonically reduced toward 0.32 as rim pixels are lost, and 0.0 once dark. */
-    double rimGain() {
+    /** Spatial eye-face attenuation for a target ray projected onto the eye aperture,
+     * matching StormDraft's eye-plane projection: 1.0 when intact or far from the wound,
+     * smoothly reduced toward 0.32 near damaged pixels, and 0.0 once dark. */
+    double sectorGain(StormLightShape volume,Vec3 radial,double along) {
         if (dark()) return 0;
-        int n=count();
-        if (n==0) return 1;
-        double half=(head==HEAD?AREA:1600)*.5;
-        return Math.max(.32,1.-.68*Math.min(1.,n/half));
+        if (damaged.isEmpty()) return 1;
+        if (volume==null || !(along>0)) return gain(0,0);
+        double width=.78*(volume.aperture()+volume.spread()*(along/volume.length()));
+        if (!(width>0)) return gain(0,0);
+        var m=volume.modelView();
+        double k=volume.aperture()/(.8*width);
+        return gain(k*(m.m00()*radial.x+m.m01()*radial.y+m.m02()*radial.z),
+                k*(m.m10()*radial.x+m.m11()*radial.y+m.m12()*radial.z));
     }
 }

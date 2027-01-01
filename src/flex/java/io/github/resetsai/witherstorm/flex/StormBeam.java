@@ -140,12 +140,8 @@ final class StormBeam {
         require(cue.beat() == StormScore.Beat.PULL && TendrilTrace.loaded(world, target)
                 && owner.distanceToSqr(Vec3.atCenterOf(target)) <= 128. * 128, "目标须在附近的已激活区块");
         var mask = eyeMask.apply(world, head);
-        require(!mask.dark(), "该眼已失能，请修复后重新授权");
-        if (lift != null) {
-            int effBudget = BeamSlab.effectiveBudget(lift.budget, mask.rimGain());
-            require(lift.resistance < effBudget,
-                    "眼缘缺损导致牵引受力不足 (" + lift.resistance + "/" + effBudget + ")，请修复后重新授权");
-        }
+        String eyeErr = eyeBudgetFailure(mask, lift, mask.gain(0, 0), true);
+        require(eyeErr == null, eyeErr);
         var expected = world.getBlockState(target);
         require((lift == null ? BeamExcavation.natural(expected) : StormLift.material(expected))
                 && world.getBlockEntity(target) == null, "光束仅拆取已授权的实心材料");
@@ -170,6 +166,35 @@ final class StormBeam {
                 && p.distanceToSqr(Vec3.atCenterOf(shot.block)) <= 128. * 128 && !world.noSave
                 && TendrilTrace.loaded(world, shot.block) && world.getBlockState(shot.block) == shot.expected
                 && world.getBlockEntity(shot.block) == null && (shot.lift == null || shot.lift.safe(world, p));
+    }
+
+    private static String eyeBudgetFailure(StormEyeMask mask, StormLift lift, double gain, boolean arming) {
+        if (mask.dark()) return arming ? "该眼已失能，请修复后重新授权" : "该眼已失能，结束拆取";
+        if (lift != null) {
+            int effBudget = BeamSlab.effectiveBudget(lift.budget, gain);
+            if (lift.resistance >= effBudget) {
+                return "眼缘缺损导致牵引受力不足 (" + lift.resistance + "/" + effBudget
+                        + (arming ? ")，请修复后重新授权" : ")，结束拆取");
+            }
+        }
+        return null;
+    }
+
+    private double slabGain(ServerLevel world, StormFrame frame, StormPacket state, int head,
+                            StormLift lift, Vec3 source, Vec3 direction, double length) {
+        var mask = eyeMask.apply(world, head);
+        if (mask.dark()) return 0.0;
+        if (lift == null) return mask.gain(0, 0);
+        var volume = StormLightShape.sample(frame, head, Math.max(length, 1.0), false,
+                state.divisor(), new org.joml.Matrix4f(), 0, 0, 0, true);
+        double minGain = 1.0;
+        for (var cell : lift.cells()) {
+            var line = Vec3.atCenterOf(cell).subtract(source);
+            double along = line.dot(direction);
+            var radial = line.subtract(direction.scale(along));
+            minGain = Math.min(minGain, mask.sectorGain(volume, radial, along));
+        }
+        return minGain;
     }
 
     private static Vec3 vec(Vector3dc v) { return new Vec3(v.x(), v.y(), v.z()); }
@@ -268,14 +293,13 @@ final class StormBeam {
                                                 Vec3 source, Vec3 direction, double length, StormRay ray) {
         int group = groupOf(head);
         orders[head] = null;
-        if (shot.lift != null) {
-            int effBudget = BeamSlab.effectiveBudget(shot.lift.budget, eyeMask.apply(world, head).rimGain());
-            if (shot.lift.resistance >= effBudget) {
-                recordAbortedPeel(shot);
-                claims.releaseGroup(group);
-                report(shot, "眼缘缺损导致牵引受力不足 (" + shot.lift.resistance + "/" + effBudget + ")，结束拆取");
-                return List.of();
-            }
+        String eyeErr = eyeBudgetFailure(eyeMask.apply(world, head), shot.lift,
+                slabGain(world, frame, state, head, shot.lift, source, direction, length), false);
+        if (eyeErr != null) {
+            recordAbortedPeel(shot);
+            claims.releaseGroup(group);
+            report(shot, eyeErr);
+            return List.of();
         }
         if (ray.stopped() || !shot.block.equals(ray.block())) {
             if (shot.lift != null && shot.lift.absorbStall()) {
@@ -321,6 +345,8 @@ final class StormBeam {
         boolean settled = false;
         try {
             cut.aperture(shot.owner, head, cell, () -> valid(world, shot)
+                    && eyeBudgetFailure(eyeMask.apply(world, head), shot.lift,
+                            slabGain(world, frame, state, head, shot.lift, source, direction, length), false) == null
                     && ray.equals(cast(world, source, direction, range, frame, head, state.divisor(), window))
                     && (central || edge.equals(cast(world, source, axis, reach, frame, head, state.divisor(), window))),
                     shot.lift);

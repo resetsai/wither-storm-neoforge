@@ -92,7 +92,10 @@ final class StormPatrol {
         require(requested>=-1 && requested<=2 && valid(operator.serverLevel(),stage),
                 multi?"请在活动的 1∶1 风暴主世界内开启三头自主巡视"
                         :"请在活动的 1∶1 风暴附近指定 96 格内已激活的主世界观察点");
-        this.signals=new StormSignals(operator.serverLevel(),this.center);
+        var signalCenters=!multi ? new BlockPos[]{this.center}
+                : requested>=0 ? new BlockPos[]{this.headCenters[requested]}
+                : this.headCenters;
+        this.signals=new StormSignals(operator.serverLevel(),signalCenters);
     }
 
     boolean active() { return mode!=Mode.WATCH; }

@@ -9,11 +9,11 @@ hud off
 /time set 6000
 /weather clear
 
-# Force-load storm origin (1 chunk) + eye sway zones + eye-to-target corridors
+# Force-load storm origin (1 chunk) + full +-5 chunk eye-sway envelopes + eye-to-target corridors (187 chunks/head)
 /forceload add 80 160
-/forceload add -312 1060 -215 1255
-/forceload add 72 1140 140 1340
-/forceload add 375 1075 465 1275
+/forceload add -336 1008 -161 1279
+/forceload add 16 1088 191 1359
+/forceload add 320 1024 495 1295
 
 # Keep player near origin; wait for all forceloaded chunks to finish generating
 cam 0 -200 80 0 0 0
@@ -39,19 +39,17 @@ shot M62_01_Idle_Before_Patrol
 
 # Start autonomous 3-head independent patrol (/flex storm patrol multi)
 /flex storm patrol multi
-# Wait 105 real server ticks: staggered acquisition (t+12/+18/+24) + charge rise (t+68..76) -> all 3 heads at full power=1.0 dwell (age 93/87/81)
-realwait 105
 
-# Shot 2: Wide 3-head front camera during concurrent 3-head autonomous dwell (all 3 beams active)
+# Shot 2: Wide 3-head front camera — triggered ONLY when client actually renders all 3 concurrent beams
 lens 0 -240 2450 0 -300 960
 fov 52
-wait 3
+waitbeams 3 400
 shot M62_02_ThreeHead_Autonomous_Dwell
 
-# Shot 3: Dramatic angled 3-head perspective above cloud layer showing all 3 beams in 3D space
+# Shot 3: Dramatic angled 3-head perspective — waits until all 3 concurrent beams are actively rendered from this angle
 lens -460 -220 1900 40 -320 1050
 fov 54
-wait 3
+waitbeams 3 400
 shot M62_03_ThreeHead_Angled_Dwell
 
 # Stop autonomous patrol -> clean retract of all 3 heads
