@@ -221,6 +221,9 @@ final class StormWork {
                 cut.stop();
                 beam.reset();
                 broadcast.reset();
+                Arrays.fill(contacts,null);
+                feedThrottle.reset();
+                recover=true;
                 return;
             }
             if (recover) {
@@ -241,17 +244,18 @@ final class StormWork {
             var beamReceipts=beam.update(world,accepted,state,cut,window,allowDebit);
             receive(world,beamReceipts);
             boolean didWork=!beamReceipts.isEmpty() || cut.debitUsed(tick);
-            var abortedPeels=beam.pendingAbortedPeels();
-            if (!abortedPeels.isEmpty()) {
-                try {
-                    if (supply.releasePeel(abortedPeels)) beam.clearAbortedPeels();
-                } catch (StageSupplyFile.PreCommitException ex) {
-                    LogUtils.getLogger().warn("Aborted peel release rolled back before commit: {}",ex.getMessage());
-                } catch (IllegalStateException ex) {
-                    LogUtils.getLogger().error("Aborted peel release post-commit verification failed; supply paused",ex);
-                }
-            }
             if (allowDebit) {
+                var abortedPeels=beam.pendingAbortedPeels();
+                if (!abortedPeels.isEmpty()) {
+                    didWork=true;
+                    try {
+                        if (supply.releasePeel(abortedPeels)) beam.clearAbortedPeels();
+                    } catch (StageSupplyFile.PreCommitException ex) {
+                        LogUtils.getLogger().warn("Aborted peel release rolled back before commit: {}",ex.getMessage());
+                    } catch (IllegalStateException ex) {
+                        LogUtils.getLogger().error("Aborted peel release post-commit verification failed; supply paused",ex);
+                    }
+                }
                 for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
                     var contact=contacts[g];
                     if (before==null) cut.stop(g);
@@ -272,8 +276,8 @@ final class StormWork {
                 }
             } else {
                 for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
-                    cut.stop(g);
-                    contacts[g]=null;
+                    if (cut.active(g)) cut.deferThrottle(g,tick);
+                    else contacts[g]=null;
                 }
             }
             if (hasFlights()) {

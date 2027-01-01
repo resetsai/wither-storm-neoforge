@@ -77,7 +77,7 @@ final class FeedThrottle {
         sumNs += clamped;
         head = (head + 1) % samples.length;
 
-        long effectiveNs = Math.max(clamped, averageNs());
+        long effectiveNs = clamped > tickBudgetNs / 2L ? Math.max(clamped, averageNs()) : clamped;
         if (effectiveNs <= tickBudgetNs || maxCooldownTicks == 0) {
             return 0;
         }

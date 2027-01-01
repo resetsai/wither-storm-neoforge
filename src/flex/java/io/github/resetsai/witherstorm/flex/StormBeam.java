@@ -185,6 +185,7 @@ final class StormBeam {
                 reset(h);
             } else {
                 claims.renewGroup(groupOf(h), now);
+                if (!allowDebit && shot.lift != null) shot.lift.deferThrottle(now);
             }
         }
         if (frame.action() == null || cue.discharge()
@@ -220,10 +221,7 @@ final class StormBeam {
             if (!alignment.within(1.e-4 * state.divisor())) continue;
 
             if (debitClaimed) {
-                if (shot.lift != null) {
-                    if (!allowDebit) shot.lift.deferThrottle(now);
-                    else shot.lift.markDeferred(now);
-                }
+                if (shot.lift != null && allowDebit) shot.lift.markDeferred(now);
                 continue;
             }
             var headReceipts = strikeHead(world, frame, state, cut, window, head, shot, source, direction, length, ray);

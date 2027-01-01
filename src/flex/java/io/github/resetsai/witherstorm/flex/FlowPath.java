@@ -259,7 +259,7 @@ final class FlowPath {
         int band = Math.floorMod((int)(bits&0x7fffffffL),LAYERS);
         int enter = travel(unit,layerRadius(radius,band));
         double t = Math.min(1,(age-free)/(double)Math.max(1,enter-free));
-        if (t<=0.60) return 0;
+        if (t<=0.60+1.0e-12) return 0;
         double ramp = ease((t-0.60)/0.40);
         return unitArcFraction(bits)<HEAD_FRACTION ? ramp*0.15 : ramp;
     }
