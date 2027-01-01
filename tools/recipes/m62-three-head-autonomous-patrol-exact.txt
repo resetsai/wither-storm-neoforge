@@ -22,24 +22,26 @@ wait 40
 wait 15
 /stormconfig range 24
 /flex storm idle
-wait 10
+
+# Wait for 1:1 EXACT storm mesh bake (~9s) + chunk readiness + IDLE transition settle
+lens 0 -300 2450 0 -320 960
+fov 52
+wait 320
 
 # Summon 3 stationary daylight-safe monsters (Husks) at exact eye + forward*84 auto-anchored centers
 /summon minecraft:husk -278 1406 1174 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 /summon minecraft:husk 106 1237 1256 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 /summon minecraft:husk 430 1352 1191 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
-wait 10
+wait 20
 
 # Shot 1: Wide 3-head front camera BEFORE autonomous patrol (proves 0 beams in IDLE)
-lens 0 -300 2450 0 -320 960
-fov 52
-wait 30
 shot M62_01_Idle_Before_Patrol
 
 # Start autonomous 3-head independent patrol (/flex storm patrol multi)
 /flex storm patrol multi
 # Wait for staggered acquisition (t+12/+18/+24) + charge rise (t+68..76) + full 3-beam dwell
-wait 112
+wait 140
+realwait 10
 
 # Shot 2: Wide 3-head front camera during concurrent 3-head autonomous dwell
 lens 0 -300 2450 0 -320 960
@@ -54,7 +56,8 @@ shot M62_03_ThreeHead_Angled_Dwell
 
 # Stop autonomous patrol -> clean retract of all 3 heads
 /flex storm patrol stop
-wait 35
+wait 40
+realwait 10
 
 # Shot 4: Wide 3-head front camera AFTER retract (proves clean beam shutdown)
 lens 0 -300 2450 0 -320 960

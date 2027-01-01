@@ -142,7 +142,7 @@ final class StormPatrol {
                 || state.divisor()!=1 || world.noSave || world!=world.getServer().overworld()
                 || operator.serverLevel()!=world || operator.isRemoved() || operator.hasDisconnected()
                 || !operator.isAlive() || !operator.isCreative() || !operator.mayBuild() || !operator.hasPermissions(2)
-                || world.getServer().getPlayerList().getPlayer(operator.getUUID())!=operator) return false;
+                || world.getPlayerByUUID(operator.getUUID())!=operator) return false;
         if (multi) {
             if (operator.distanceToSqr(Vec3.atCenterOf(state.origin()))>StormRay.MAX*StormRay.MAX) return false;
         } else {

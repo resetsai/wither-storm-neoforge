@@ -73,6 +73,7 @@ public final class StormAutonomousPatrolTests {
         try {
             var stage = newLiveStage(level, ORIGIN);
             level.getDataStorage().set(StormStage.FILE, stage);
+            StormStage.update(level);
             op = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "RimSlabOp")) {
                 @Override protected int getPermissionLevel() { return 2; }
             };
@@ -117,9 +118,11 @@ public final class StormAutonomousPatrolTests {
             woundedBeam.resetAll();
         } finally {
             level.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
-            if (op != null) op.discard();
+            if (op != null) {
+                try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
+                level.removePlayerImmediately(op, Entity.RemovalReason.DISCARDED);
+            }
             if (saved != null) level.getDataStorage().set(StormStage.FILE, saved);
-            else level.getDataStorage().set(StormStage.FILE, StormStage.FACTORY.constructor().get());
             clearAllTestMasks();
         }
         h.succeed();
@@ -149,6 +152,7 @@ public final class StormAutonomousPatrolTests {
                     .subtract(e1.x + f1.x * 84.0, e1.y + f1.y * 84.0, e1.z + f1.z * 84.0));
             var stage = newLiveStage(level, origin);
             level.getDataStorage().set(StormStage.FILE, stage);
+            StormStage.update(level);
 
             op = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "FanOutOp")) {
                 @Override protected int getPermissionLevel() { return 2; }
@@ -177,9 +181,11 @@ public final class StormAutonomousPatrolTests {
         } finally {
             if (huskA != null) huskA.discard();
             if (huskB != null) huskB.discard();
-            if (op != null) op.discard();
+            if (op != null) {
+                try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
+                level.removePlayerImmediately(op, Entity.RemovalReason.DISCARDED);
+            }
             if (saved != null) level.getDataStorage().set(StormStage.FILE, saved);
-            else level.getDataStorage().set(StormStage.FILE, StormStage.FACTORY.constructor().get());
             clearAllTestMasks();
         }
         h.succeed();
@@ -379,9 +385,8 @@ public final class StormAutonomousPatrolTests {
                 try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
             }
             for (var husk : husks) if (husk != null && !husk.isRemoved()) husk.discard();
-            if (op != null && !op.isRemoved()) op.discard();
+            if (op != null && !op.isRemoved()) level.removePlayerImmediately(op, Entity.RemovalReason.DISCARDED);
             if (savedStage != null) level.getDataStorage().set(StormStage.FILE, savedStage);
-            else level.getDataStorage().set(StormStage.FILE, StormStage.FACTORY.constructor().get());
             for (var cp : forced) level.setChunkForced(cp.x, cp.z, false);
             forced.clear();
         }
