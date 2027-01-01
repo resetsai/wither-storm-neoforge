@@ -90,6 +90,14 @@ final class StormLift {
         }
     }
 
+    /** Preserve active lift across FeedThrottle back-pressure ticks without consuming multi-eye stall budget. */
+    void deferThrottle(long time) {
+        if (!done() && (deferredAt == Long.MIN_VALUE || time > deferredAt)) {
+            deferredAt = time;
+            if (paidAt != Long.MIN_VALUE && time > paidAt) paidAt++;
+        }
+    }
+
     boolean absorbStall() {
         if (done() || stallTicks >= GRACE_TICKS) return false;
         stallTicks++;

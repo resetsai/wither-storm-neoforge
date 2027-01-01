@@ -31,6 +31,7 @@ final class StormWork {
     private final ServerPlayer[] controllers=new ServerPlayer[21];
     final StormWindow window=new StormWindow();
     final StormBeam beam;
+    final FeedThrottle feedThrottle=new FeedThrottle();
     private final BiFunction<ServerLevel,UUID,ServerPlayer> session;
     private ArmDirector director;
     private boolean recover=true,busy,pinching;
@@ -166,6 +167,7 @@ final class StormWork {
         window.reset();
         beam.reset();
         cut.stop();
+        feedThrottle.reset();
         Arrays.fill(contacts,null);
         Arrays.fill(controllers,null);
         broadcast.reset();
@@ -234,7 +236,11 @@ final class StormWork {
                 LogUtils.getLogger().error("Ring capacity sync post-commit verification failed; supply paused",ex);
             }
             supply.tick(world,anchor,radius());
-            receive(world,beam.update(world,accepted,state,cut,window));
+            boolean allowDebit=feedThrottle.allowDebit(tick);
+            long debitStart=allowDebit ? feedThrottle.begin() : 0L;
+            var beamReceipts=beam.update(world,accepted,state,cut,window,allowDebit);
+            receive(world,beamReceipts);
+            boolean didWork=!beamReceipts.isEmpty() || cut.debitUsed(tick);
             var abortedPeels=beam.pendingAbortedPeels();
             if (!abortedPeels.isEmpty()) {
                 try {
@@ -245,11 +251,30 @@ final class StormWork {
                     LogUtils.getLogger().error("Aborted peel release post-commit verification failed; supply paused",ex);
                 }
             }
-            for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
-                var contact=contacts[g];
-                if (before==null) cut.stop(g);
-                if (cut.active(g)) receive(world,cut.tickPaths(world,g,contact.paths(before,accepted)));
-                if (!cut.active(g)) contacts[g]=null;
+            if (allowDebit) {
+                for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
+                    var contact=contacts[g];
+                    if (before==null) cut.stop(g);
+                    if (cut.active(g)) {
+                        var armReceipts=cut.tickPaths(world,g,contact.paths(before,accepted));
+                        receive(world,armReceipts);
+                        didWork|=!armReceipts.isEmpty() || cut.debitUsed(tick);
+                    }
+                    if (!cut.active(g)) contacts[g]=null;
+                }
+                if (didWork) {
+                    long debitNs=feedThrottle.elapsed(debitStart);
+                    int cooldown=feedThrottle.record(tick,debitNs);
+                    if (cooldown>0) {
+                        LogUtils.getLogger().debug("STORM_FEED_THROTTLE tick={} costMs={} avgMs={} cooldown={}",
+                                tick,debitNs/1_000_000.,feedThrottle.averageNs()/1_000_000.,cooldown);
+                    }
+                }
+            } else {
+                for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
+                    cut.stop(g);
+                    contacts[g]=null;
+                }
             }
             if (hasFlights()) {
                 try {

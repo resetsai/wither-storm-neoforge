@@ -164,6 +164,11 @@ final class StormBeam {
 
     List<TendrilCut.Receipt> update(ServerLevel world, StormFrame frame, StormPacket state, TendrilCut cut,
                                     StormWindow window) {
+        return update(world, frame, state, cut, window, true);
+    }
+
+    List<TendrilCut.Receipt> update(ServerLevel world, StormFrame frame, StormPacket state, TendrilCut cut,
+                                    StormWindow window, boolean allowDebit) {
         Arrays.fill(lights, null);
         long now = world.getGameTime();
         var cue = state.current(state.serverTime());
@@ -188,7 +193,7 @@ final class StormBeam {
         }
 
         List<TendrilCut.Receipt> receipts = List.of();
-        boolean debitClaimed = cut.debitUsed(now);
+        boolean debitClaimed = !allowDebit || cut.debitUsed(now);
         int start = rrTurn;
         for (int i = 0; i < HEADS; i++) {
             int head = (start + i) % HEADS;
@@ -215,7 +220,10 @@ final class StormBeam {
             if (!alignment.within(1.e-4 * state.divisor())) continue;
 
             if (debitClaimed) {
-                if (shot.lift != null) shot.lift.markDeferred(now);
+                if (shot.lift != null) {
+                    if (!allowDebit) shot.lift.deferThrottle(now);
+                    else shot.lift.markDeferred(now);
+                }
                 continue;
             }
             var headReceipts = strikeHead(world, frame, state, cut, window, head, shot, source, direction, length, ray);
