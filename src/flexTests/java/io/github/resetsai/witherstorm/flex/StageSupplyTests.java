@@ -496,6 +496,7 @@ public final class StageSupplyTests {
                 var ids=new StageSupplyIds(idStage);
                 for (int i=0;i<StageSupplyIds.PAGE;i++) ids.add(idFile,UUID.randomUUID());
                 var beforeSealTag=ids.save();
+                idFile.commit(beforeSealTag);
                 var sealMark=ids.checkpoint();
                 var spillId=UUID.randomUUID();
                 ids.add(idFile,spillId);

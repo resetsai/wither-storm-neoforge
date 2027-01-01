@@ -771,13 +771,13 @@ public final class RingCapacityBroadcastTests {
         h.assertTrue(!replica.accept(upsert, NOW + 1), "Out-of-order upsert must be rejected");
 
         // A recovery baseline with serial=2 (<= rejected upsert's serial=3) MUST still be accepted.
-        var recovery = new FlowPacket(STAGE_ID, 2, NOW + 2, -1, 4, CENTER, R, List.of(u1Shred), List.of());
+        var recovery = new FlowPacket(STAGE_ID, 2, NOW + 2, -1, 2, CENTER, R, List.of(u1Shred), List.of());
         h.assertTrue(replica.accept(recovery, NOW + 2) && replica.visible(NOW + 2),
                 "Rejected out-of-order delta prematurely advanced serial and blocked lower-serial recovery");
         // Verify normal sequential drop+upsert still works cleanly.
         var u1Back = unit(1, FlowPath.PHASE_ORBIT);
-        var drop2 = new FlowPacket(STAGE_ID, 4, NOW + 3, 4, 5, CENTER, R, List.of(), List.of(u1.id()));
-        var upsert2 = new FlowPacket(STAGE_ID, 5, NOW + 3, 5, 6, CENTER, R, List.of(u1Back), List.of());
+        var drop2 = new FlowPacket(STAGE_ID, 3, NOW + 3, 2, 3, CENTER, R, List.of(), List.of(u1.id()));
+        var upsert2 = new FlowPacket(STAGE_ID, 4, NOW + 3, 3, 4, CENTER, R, List.of(u1Back), List.of());
         h.assertTrue(replica.accept(drop2, NOW + 3) && replica.accept(upsert2, NOW + 3),
                 "Sequential twoStepDelta failed after recovery");
         LogUtils.getLogger().info("AUDIT_BATCH2_FLOW_REPLICA_SERIAL_OK");
