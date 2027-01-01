@@ -275,6 +275,7 @@ public final class StormAutonomousPatrolTests {
                     }
                 }
                 var pig = EntityType.PIG.create(level);
+                pig.setNoAi(true);
                 pig.setNoGravity(true);
                 pig.setPersistenceRequired();
                 pig.moveTo(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 0, 0);
@@ -312,7 +313,8 @@ public final class StormAutonomousPatrolTests {
                 if (sawAllThreeLocked && !sawAllThreePulled && pkt.beams().size() == 3) {
                     boolean allMoved = true;
                     for (int head = 0; head < StormBeam.HEADS; head++) {
-                        if (pigs[head].position().distanceTo(startPos[head]) <= 0.05) {
+                        if (pigs[head].getDeltaMovement().length() <= 0.05
+                                && pigs[head].position().distanceTo(startPos[head]) <= 0.05) {
                             allMoved = false;
                             break;
                         }
