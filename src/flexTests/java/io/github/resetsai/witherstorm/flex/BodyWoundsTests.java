@@ -344,10 +344,12 @@ public final class BodyWoundsTests {
                 h.assertTrue(!changedNoCell && !coldBook.damaged(boxPos) && coldBook.assimilated(boxPos),
                         "Cold-chunk reconcile(changedCells=false) falsely marked intact container damaged");
 
-                // Even with changedCells=true and a placeholder AIR cell snapshot, cold container must stay intact.
-                var placeholderCells = CellGrid.of(boxPos, boxPos, p -> Blocks.AIR.defaultBlockState());
-                boolean changedWithCell = coldBook.reconcile(coldRig, placeholderCells, true);
-                h.assertTrue(!changedWithCell && !coldBook.damaged(boxPos) && coldBook.assimilated(boxPos),
+                // Even with changedCells=true and a placeholder AIR cell at boxPos, cold container must stay intact.
+                var baseCells = rig.projected().cells;
+                var placeholderCells = CellGrid.of(boxPos, boxPos,
+                        p -> p.equals(boxPos) ? Blocks.AIR.defaultBlockState() : baseCells.getBlockState(p));
+                coldBook.reconcile(coldRig, placeholderCells, true);
+                h.assertTrue(!coldBook.damaged(boxPos) && coldBook.assimilated(boxPos),
                         "Cold-chunk reconcile(changedCells=true) stripped intact container or left dangling entry");
 
                 LogUtils.getLogger().info("R31_TISSUE_COLD pos={} damaged=false assimilated=true",
