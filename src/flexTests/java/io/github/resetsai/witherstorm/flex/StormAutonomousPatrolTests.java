@@ -323,7 +323,9 @@ public final class StormAutonomousPatrolTests {
                         sawAllThreePulled = true;
                         head1InitialLocks = stage.activePatrol().headLocks(1);
                         // Darken Head 1 eye -> Head 1 must retract cleanly while Heads 0 & 2 keep pulling
-                        var darkMask = new StormEyeMask(1, 1, new BitSet());
+                        var darkBits = new BitSet(StormEyeMask.AREA);
+                        darkBits.set(StormEyeMask.grid(0, 0));
+                        var darkMask = new StormEyeMask(1, 1, darkBits);
                         StormEyeLedger.setTestMask(1, darkMask);
                         darkenedHead1 = true;
                     }
