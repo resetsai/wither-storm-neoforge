@@ -94,6 +94,10 @@ final class TendrilCut {
     static boolean source(int g) { return group(g) || g==10 || g==12 || g==14; }
     boolean active(int group) { return permits.containsKey(group); }
     boolean debitUsed(long now) { return attempted==now; }
+    void deferThrottle(int group,long now) {
+        Permit permit = permits.get(group);
+        if (permit!=null && permit.tick!=Long.MIN_VALUE && permit.tick<now) permit.tick = now;
+    }
     String status() { return "触手拆取授权 " + permits.size() + " 条"; }
     String stop(int group) { permits.remove(group); return status(); }
     String stop() { permits.clear(); return status(); }

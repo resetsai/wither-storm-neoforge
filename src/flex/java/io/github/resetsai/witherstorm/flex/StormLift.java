@@ -18,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
 final class StormLift {
     static final int GRACE_TICKS = 4;
     static final int MAX_DEFER_TICKS = 16;
+    static final int MAX_THROTTLE_DEFER_TICKS = 32;
 
     private final BeamSlab slab;
     private final UUID stage;
@@ -26,6 +27,7 @@ final class StormLift {
     private long paidAt = Long.MIN_VALUE;
     private long deferredAt = Long.MIN_VALUE;
     private int deferredTicks;
+    private int throttleDeferTicks;
     private int stallTicks;
     final Direction face;
     final int size, budget, resistance;
@@ -69,6 +71,7 @@ final class StormLift {
         paidAt = time;
         deferredAt = Long.MIN_VALUE;
         deferredTicks = 0;
+        throttleDeferTicks = 0;
         stallTicks = 0;
         require(next().equals(source), "光束实材与原格不一致");
         slab.queue.removeLast();
@@ -90,6 +93,15 @@ final class StormLift {
         }
     }
 
+    /** Preserve active lift across FeedThrottle back-pressure ticks within a bounded budget. */
+    void deferThrottle(long time) {
+        if (paidAt != Long.MIN_VALUE && !done() && throttleDeferTicks < MAX_THROTTLE_DEFER_TICKS
+                && (deferredAt == Long.MIN_VALUE || time > deferredAt)) {
+            deferredAt = time;
+            throttleDeferTicks++;
+        }
+    }
+
     boolean absorbStall() {
         if (done() || stallTicks >= GRACE_TICKS) return false;
         stallTicks++;
@@ -101,7 +113,7 @@ final class StormLift {
         long now = world.getGameTime();
         if (paidAt != Long.MIN_VALUE && now - paidAt > GRACE_TICKS) {
             if (deferredAt == Long.MIN_VALUE || now - deferredAt > GRACE_TICKS
-                    || now - paidAt > GRACE_TICKS + MAX_DEFER_TICKS) return false;
+                    || now - paidAt > GRACE_TICKS + MAX_DEFER_TICKS + throttleDeferTicks) return false;
         }
         for (var sample : slab.samples.entrySet()) {
             var p = sample.getKey();
