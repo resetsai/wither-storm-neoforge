@@ -380,7 +380,7 @@ public final class Flow4RepairArcTests {
         h.assertTrue(replica.accept(new FlowPacket(STAGE_ID, 4, TICK + 20, 3, 3, CENTER, RADIUS, List.of(), List.of()), TICK + 20),
                 "Replica rejected repair arrival heartbeat");
         int beforeArrival = replica.sparks().activeCount();
-        replica.draw(TICK + 20, 0.0, (id, pos) -> {});
+        replica.draw(TICK + 20, 0.0, (id, pos) -> {}, identity);
         h.assertTrue(replica.sparks().activeCount() == beforeArrival + 8,
                 "MODE_REPAIR arrival must emit 8 sparks once");
         LogUtils.getLogger().info("R33_SPARKS_OK cap={} deflect=14 arrival=8", FlowSparks.CAPACITY);
