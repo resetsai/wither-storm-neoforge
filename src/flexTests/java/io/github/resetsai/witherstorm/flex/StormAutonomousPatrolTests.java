@@ -275,8 +275,8 @@ public final class StormAutonomousPatrolTests {
                     }
                 }
                 var pig = EntityType.PIG.create(level);
-                pig.setNoAi(true);
                 pig.setNoGravity(true);
+                pig.setPersistenceRequired();
                 pig.moveTo(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 0, 0);
                 level.addFreshEntity(pig);
                 pigs[head] = pig;
