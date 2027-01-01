@@ -116,17 +116,17 @@ public final class StormRideTests {
             h.assertTrue(material.dig(x,-334,z).changed(),"Missing original site");
         var cells=StormFixtures.read(material.window(StormPatch.halo(StormSupport.area(site))),new long[0]);
         var player=FakePlayerFactory.getMinecraft(h.getLevel());
-        var offset=h.absolutePos(new BlockPos(10,8,10)).subtract(new BlockPos(32,163,352));
+        var offset=h.absolutePos(new BlockPos(10,8,10)).subtract(new BlockPos(18,121,356));
         var origin=new BlockPos(1000,480,160).offset(offset);
         var id=UUID.randomUUID();
         var hist=new StormFloor.History(h.getLevel());
-        double[] y={162.63385772340845,162.96705771704268,163.21519371563363,163.3799669974597};
+        double[] y={120.63768972379671,120.97088971743094,121.21902571119247,121.38379898507878};
         for (int t=2459;t<=2463;t++) {
             var sample=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
             hist.accept(sample);
             if (t==2459) continue;
             var leg=hist.transitions.getLast();
-            var center=Vec3.atLowerCornerOf(offset).add(32.62195233956327,y[t-2460]+.9f,352.7834660962237);
+            var center=Vec3.atLowerCornerOf(offset).add(18.508116343147407,y[t-2460]+.9f,356.66185959664267);
             var box=AABB.ofSize(center,.6f,1.8f,.6f);
             var pre=new SurfaceMotion(leg.from);
             var post=new SurfaceMotion(leg.to);
@@ -177,17 +177,17 @@ public final class StormRideTests {
             h.assertTrue(material.dig(x,-334,z).changed(),"Missing original site");
         var cells=StormFixtures.read(material.window(StormPatch.halo(StormSupport.area(site))),new long[0]);
         var player=FakePlayerFactory.getMinecraft(h.getLevel());
-        var offset=h.absolutePos(new BlockPos(10,8,10)).subtract(new BlockPos(34,163,352));
+        var offset=h.absolutePos(new BlockPos(10,8,10)).subtract(new BlockPos(14,120,355));
         var origin=new BlockPos(1000,480,160).offset(offset);
         var id=UUID.randomUUID();
         var hist=new StormFloor.History(h.getLevel());
-        double[] y={162.81188966970475,163.0600256682957,163.22479895012177,163.30787676792824};
+        double[] y={120.08164434931707,120.41484434295130,120.66298033671283,120.82775361059915};
         for (int t=2459;t<=2463;t++) {
             var sample=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
             hist.accept(sample);
             if (t==2459) continue;
             var leg=hist.transitions.getLast();
-            var center=Vec3.atLowerCornerOf(offset).add(34.077985500582365,y[t-2460]+.9f,352.607451565279);
+            var center=Vec3.atLowerCornerOf(offset).add(14.243525973006655,y[t-2460]+.9f,355.72352925534574);
             var box=AABB.ofSize(center,.6f,1.8f,.6f);
             var pre=new SurfaceMotion(leg.from);
             var post=new SurfaceMotion(leg.to);
@@ -224,22 +224,22 @@ public final class StormRideTests {
             h.assertTrue(material.dig(x,-334,z).changed(),"Missing original site");
         var cells=StormFixtures.read(material.window(StormPatch.halo(StormSupport.area(site))),new long[0]);
         var player=FakePlayerFactory.getMinecraft(h.getLevel());
-        var offset=h.absolutePos(new BlockPos(10,8,10)).subtract(new BlockPos(32,163,352));
+        var offset=h.absolutePos(new BlockPos(10,8,10)).subtract(new BlockPos(36,150,397));
         var origin=new BlockPos(1000,480,160).offset(offset);
         var id=UUID.randomUUID();
         var hist=new StormFloor.History(h.getLevel());
-        var takeoff=flight==0 ? new Vec3(32.62195233956327,162.63385772340845,352.7834660962237)
-                : new Vec3(32.803037525045674,162.6076512363567,352.917640848157);
+        var takeoff=flight==0 ? new Vec3(36.484175124499530,150.701919755864050,397.459289791591500)
+                : new Vec3(37.548223193199650,150.742757370472730,397.613809777311400);
         var box=AABB.ofSize(Vec3.atLowerCornerOf(offset).add(takeoff).add(0,.9f,0),.6f,1.8f,.6f);
         double speed=.33319999363422365;
-        for (int t=2459;t<=2465;t++) {
+        for (int t=2496;t<=2502;t++) {
             var sample=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
             hist.accept(sample);
-            if (t==2459) continue;
+            if (t==2496) continue;
             var leg=hist.transitions.getLast();
             var lift=leg.lift(player,box);
             var post=new SurfaceMotion(leg.to);
-            if (center==246 && t>=2462) {
+            if (center==246 && t>=2499) {
                 h.assertTrue(lift==null && post.support(box,1,1)==null,"Extrapolated beyond sampled surface");
             } else {
                 h.assertTrue(lift!=null && lift.y>0 && lift.horizontalDistanceSqr()==0,
@@ -250,11 +250,11 @@ public final class StormRideTests {
             h.assertTrue(!post.intersects(box.deflate(1e-5)),"Occupied landing at "+t);
             var drift=post.collide(box,new Vec3(0,speed,0),.6,false);
             box=box.move(drift);
-            boolean landed=t==2465 && center==240;
+            boolean landed=t==2502 && center==240;
             h.assertTrue(Math.abs(drift.y-(landed?0:speed))<1e-5,"Changed ballistic phase at "+t);
             if (landed) {
                 var contact=post.support(box,1e-5,1e-5);
-                h.assertTrue(contact!=null && contact.cell().equals(new BlockPos(-954,-334,235)),
+                h.assertTrue(contact!=null && contact.cell().equals(new BlockPos(flight==0?-949:-948,-334,236)),
                         "No genuine landing at "+t);
             }
             LogUtils.getLogger().info("PATCH_REPLAY center={} flight={} t={} lift={} speed={} dy={} landed={}",
@@ -269,7 +269,7 @@ public final class StormRideTests {
     public static void walkingPastDamage(GameTestHelper h) {
         var rig=StormAssets.load().join();
         var player=FakePlayerFactory.getMinecraft(h.getLevel());
-        var offset=h.absolutePos(new BlockPos(10,36,10)).subtract(new BlockPos(32,164,339));
+        var offset=h.absolutePos(new BlockPos(10,36,10)).subtract(new BlockPos(50,183,373));
         var origin=new BlockPos(1000,480,160).offset(offset);
         var site=new BlockPos(-949,-334,242);
         var mark=new BlockPos(-949,-334,245);
@@ -286,10 +286,10 @@ public final class StormRideTests {
             boolean ground=false;
             int above=0,lower=0;
             AABB box=null;
-            for (int t=2394;t<=2458;t++) {
+            for (int t=2720;t<=2784;t++) {
                 var s=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
                 hist.accept(s);
-                if (t==2394) {
+                if (t==2720) {
                     var top=s.corner(mark,2).lerp(s.corner(mark,7),.5);
                     box=AABB.ofSize(top.add(0,1.60,0),.6f,1.8f,.6f);
                     continue;
@@ -300,7 +300,7 @@ public final class StormRideTests {
                 if (delta!=null) box=box.move(delta);
                 var post=new SurfaceMotion(leg.to);
                 h.assertTrue(!post.intersects(box.deflate(1e-5)),"Sweep ended in material at "+t);
-                if (t>=2414 && t<2426) v=v.add(Vec3.directionFromRotation(0,-104).scale(ground?.098:.0196));
+                if (t>=2740 && t<2752) v=v.add(Vec3.directionFromRotation(0,-180).scale(ground?.098:.0196));
                 var drift=post.collide(box,v,.6,ground);
                 double friction=ground?.546:.91;
                 ground=v.y<0 && drift.y>v.y+1e-5;
@@ -332,21 +332,21 @@ public final class StormRideTests {
             h.assertTrue(edits.dig(x,-334,z).changed(),"Missing original plate");
         var site=new BlockPos(-949,-334,241);
         var cells=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(site))),new long[0],site);
-        var offset=h.absolutePos(new BlockPos(8,8,8)).subtract(new BlockPos(55,202,394));
+        var offset=h.absolutePos(new BlockPos(8,8,8)).subtract(new BlockPos(13,77,343));
         var origin=new BlockPos(1000,480,160).offset(offset);
-        var from=AABB.ofSize(Vec3.atLowerCornerOf(offset).add(55.44763356577133,202.53507881450673,
-                394.04549100183044),.6f,1.8f,.6f);
-        var requested=new Vec3(1.8695823849013848,3.8365396934763396,2.68381431647299);
+        var from=AABB.ofSize(Vec3.atLowerCornerOf(offset).add(13.379233719241200,77.834221717824860+.9f,
+                343.956476737096200),.6f,1.8f,.6f);
+        var requested=new Vec3(1.2937433429719310,4.1329114031823480,-0.6831534642782344);
         var hist=new StormFloor.History(h.getLevel());
         var history=new java.util.ArrayList<StormSupport>();
         ContactGrid<?> first=null,last=null,median=null;
-        for (int t=2491;t<=2497;t++) {
+        for (int t=3114;t<=3120;t++) {
             var sample=new StormSupport(id,t,1,origin,rig.frame(StormScore.sample(t,StormScore.idle())),cells);
             history.add(sample);
             hist.accept(sample);
-            if (t==2491) first=hist.grid;
-            if (t==2493) last=hist.grid;
-            if (t==2494) median=hist.grid;
+            if (t==3114) first=hist.grid;
+            if (t==3116) last=hist.grid;
+            if (t==3117) median=hist.grid;
         }
         // A real two-frame displacement whose endpoint has just aged out.
         // The old packet must still fail. No change to server tolerances.
@@ -383,10 +383,10 @@ public final class StormRideTests {
             h.assertTrue(edits.dig(x,-334,z).changed(),"Missing original plate");
         var site=new BlockPos(-949,-334,241);
         var cells=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(site))),new long[0],site);
-        var offset=h.absolutePos(new BlockPos(8,15,8)).subtract(new BlockPos(32,170,334));
+        var offset=h.absolutePos(new BlockPos(8,15,8)).subtract(new BlockPos(24,153,332));
         var origin=new BlockPos(1000,480,160).offset(offset);
-        var from=AABB.ofSize(Vec3.atLowerCornerOf(offset).add(32.75705473963018,169.67979906223889+.9f,
-                334.4015869281891),.6f,1.8f,.6f);
+        var from=AABB.ofSize(Vec3.atLowerCornerOf(offset).add(24.775987823462486,153.33820755027534+.9f,
+                332.22665236292040),.6f,1.8f,.6f);
         var hist=new StormFloor.History(h.getLevel());
         var history=new java.util.ArrayList<StormSupport>();
         ContactGrid<?> first=null,last=null;

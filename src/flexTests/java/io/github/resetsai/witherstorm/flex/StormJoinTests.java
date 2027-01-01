@@ -60,11 +60,11 @@ public final class StormJoinTests {
     public static void firstPacketAfterSwitch(GameTestHelper h) {
         var a=new BlockPos(-949,-334,240);
         crossing(h,2447,2389,a,a.north(4),
-                new Vec3(34.98473940386177,156.88424194163323,338.43405591015124),
-                new Vec3(.2714790471032913,.2512261033893992,1.203858604500681));
+                new Vec3(17.521268286313045,123.71676866566152,344.54122713750950),
+                new Vec3(-0.40106462382527040,-0.90761017518123310,0.98404344396647050));
         crossing(h,2474,2390,a,a.east(4),
-                new Vec3(44.74972478111155,172.56494006029834,366.5286843015709),
-                new Vec3(1.2205901082830906,2.27460764910424,2.3650879820123123));
+                new Vec3(21.194779881078490,124.79936381184466,364.79937073487844),
+                new Vec3(0.41644999670752370,1.2140218035020070,1.8787843412400207));
         h.succeed();
     }
 
@@ -124,8 +124,8 @@ public final class StormJoinTests {
         var right=read(edits,site.east(4));
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"StepOwner"));
-        var start=new Vec3(44.74972478111155,172.56494006029834,366.5286843015709);
-        var wanted=new Vec3(1.2205901082830906,2.27460764910424,2.3650879820123123);
+        var start=new Vec3(21.194779881078490,124.79936381184466,364.79937073487844);
+        var wanted=new Vec3(0.41644999670752370,1.2140218035020070,1.8787843412400207);
         var shift=h.absolutePos(new BlockPos(8,6,10)).subtract(BlockPos.containing(start));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var box=AABB.ofSize(start.add(Vec3.atLowerCornerOf(shift)).add(0,.9f,0),.6f,1.8f,.6f);
@@ -193,7 +193,7 @@ public final class StormJoinTests {
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"BurstOwner"));
         // Tenth run. Local tick 2442 wanted pose 2442, but the last
         // grounded movement had already been applied on pose 2443.
-        var position=new Vec3(37.16946148604404,156.4591643490076,340.9434945489274);
+        var position=new Vec3(22.252413657067080,124.91288958871499,349.78094065607400);
         var offset=h.absolutePos(new BlockPos(6,7,5)).subtract(BlockPos.containing(position));
         var origin=new BlockPos(1000,480,160).offset(offset);
         var from=p.getDimensions(p.getPose()).makeBoundingBox(position.add(Vec3.atLowerCornerOf(offset)));
@@ -219,7 +219,7 @@ public final class StormJoinTests {
                 && StormSupport.confirmedStep(poses,old,nominal,old)==nominal
                 && StormSupport.confirmedStep(poses,poses.get(2),nominal,latest)==nominal,
                 "Extended a step or failed to reject rewind");
-        var stale=new Vec3(.21570473224235087,-.011507772063168886,.005127673027288893);
+        var stale=new Vec3(-0.22735202575614720,-0.57818079114917960,0.42618534540548580);
         h.assertTrue(!history.matches(p,from,stale),"Replayed the original expired endpoint");
         var steps=history.transitions.iterator();
         steps.next(); // 2442 -> 2443
@@ -245,15 +245,15 @@ public final class StormJoinTests {
         var right=read(edits,overlap);
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"LeaseStep"));
-        var start=new Vec3(41.704959310486835,166.64541452929114,360.3021090860663);
+        var start=new Vec3(23.050710000188870,122.191952636646260,363.078432861066860);
         var shift=h.absolutePos(new BlockPos(6,5,4)).subtract(BlockPos.containing(start));
         var offset=Vec3.atLowerCornerOf(shift);
         var origin=new BlockPos(1000,480,160).offset(shift);
-        var first=new Vec3(42.29631899218251,167.51453162973039,361.3739563760831).add(offset);
-        var second=first.add(.21556226490234565,-.030545757785176875,.005127673027288893);
-        var delta=new Vec3(.6097260960761517,.9056309901758368,1.0895936386302765);
+        var first=new Vec3(23.151773471517394,122.529601979513980,363.921588219466600).add(offset);
+        var second=new Vec3(23.301773471517393,122.540131849827970,363.951588219466600).add(offset);
+        var delta=new Vec3(0.11755443070637739,0.37809989148296097,0.85761629337531530);
         var end=second.add(delta);
-        var finalPosition=new Vec3(43.33716964028868,168.35830621313232,362.4738053607679).add(offset);
+        var finalPosition=new Vec3(23.419327902223770,122.918231741310930,364.809204512841900).add(offset);
         var history=new StormFloor.History(h.getLevel());
         var size=p.getDimensions(p.getPose());
         var visitor=size.makeBoundingBox(start.add(offset));
@@ -339,7 +339,7 @@ public final class StormJoinTests {
         p.setPos(finalPosition);
         var release=new StormPacket(id,2494,origin,1,StormPacket.Mode.LIVE,0,idle,idle);
         var high=rig.frame(StormScore.sample(2494,idle));
-        var stopped=new Vec3(55.4521183518824,188.21476467072358,381.94092302135704).add(offset);
+        var stopped=new Vec3(55.702132376038250,147.77767820664957,387.00840977475220).add(offset);
         double fixed=Math.sqrt(StormLandingLease.distanceSq(stopped,initial,2,release,high));
         double advanced=Math.sqrt(StormLandingLease.distanceSq(stopped,moved.anchor(),2,release,high));
         h.assertTrue(fixed>24 && advanced<24 && ticket.next(release,high,stopped,2,columns,2327,receipt)==ticket,
@@ -358,13 +358,13 @@ public final class StormJoinTests {
         var first=read(edits,site);
         var second=read(edits,site.east(5));
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SeamWalk"));
-        var from=new Vec3(47.65599141416943,177.19700489943162,371.8245152084201);
+        var from=new Vec3(22.910348469826545,126.74875733828578,367.83899795198660);
         var shift=h.absolutePos(new BlockPos(7,6,6)).subtract(BlockPos.containing(from));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var start=from.add(Vec3.atLowerCornerOf(shift));
-        var move=new Vec3(1.3937017731333512,2.5982404860664587,2.4755364474175963);
+        var move=new Vec3(0.81636373904682460,2.2622401076021106,2.9400282256567040);
         var end=start.add(move);
-        var stride=new Vec3(.21556229572863117,-.03912231170687619,.005127673027288893);
+        var stride=new Vec3(-0.45000000000000000,-0.03661550694243942,0.14999999999999994);
         var box=p.getDimensions(p.getPose()).makeBoundingBox(start);
         var arrived=p.getDimensions(p.getPose()).makeBoundingBox(end);
         var id=UUID.randomUUID();
@@ -409,7 +409,7 @@ public final class StormJoinTests {
         var id=UUID.randomUUID();
         var origin=new BlockPos(1000,480,160);
         var history=new StormFloor.History(h.getLevel());
-        var at=new Vec3(42.23833471588163,168.51338623246536,362.57900591105454);
+        var at=new Vec3(24.371875139727923,122.89082715701937,366.91302024694560);
         var box=AABB.ofSize(at.add(0,.9f,0),.6f,1.8f,.6f);
         for(int tick=2468;tick<=2470;tick++) {
             var frame=rig.frame(StormScore.sample(tick,StormScore.idle()));
@@ -473,14 +473,14 @@ public final class StormJoinTests {
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"LastBefore"));
         // Two real movements predicted on the old surface reached the
         // server after its offer. The second reused pose 2471.
-        var body=new Vec3(43.40643101225715,170.4203702122856,366.0500353723487);
+        var body=new Vec3(24.851380855689590,123.713105446449350,370.140094041339200);
         var offset=h.absolutePos(new BlockPos(7,7,6)).subtract(BlockPos.containing(body));
         var origin=new BlockPos(1000,480,160).offset(offset);
         var move=Vec3.atLowerCornerOf(offset);
         var x=body.add(move);
-        var first=new Vec3(44.07930168849202,171.44397940036902,367.1950807967315).add(move);
-        var second=new Vec3(44.29486396777039,171.41030927636655,367.20020846975876).add(move);
-        var end=new Vec3(44.98758025912869,172.4717517601746,368.36092189384556).add(move);
+        var first=new Vec3(25.025824090980525,124.214746677862000,371.038224915834300).add(move);
+        var second=new Vec3(25.145824090980526,124.223751839605880,371.038224915834300).add(move);
+        var end=new Vec3(25.337812463562600,124.766791752679810,371.949724026707500).add(move);
         var shape=p.getDimensions(p.getPose());
         var box=shape.makeBoundingBox(x);
         var old=new StormFloor.History(h.getLevel());
@@ -565,9 +565,9 @@ public final class StormJoinTests {
         var origin=new BlockPos(1000,480,160);
         // The eighth walk. A -> B was proven on both ends. A four-tick frame
         // burst then put the last position just 0.167 closer to A, for one tick.
-        var first=new Vec3(44.23173305147444,172.61572587077453,367.57580264527695);
-        var delayed=new Vec3(46.858828104313844,175.9673020003023,371.164660643159);
-        var updated=new Vec3(49.87052797962151,181.127077607507,376.1223366908245);
+        var first=new Vec3(25.763710774247556,124.83859068695693,372.59719045774550);
+        var delayed=new Vec3(25.634352877895150,130.02178526504450,378.51515644137150);
+        var updated=new Vec3(32.104532744776390,125.76839633294071,377.38888815119714);
         for (int t:new int[]{2473,2480,2481,2485}) {
             var frame=rig.frame(StormScore.sample(t,StormScore.idle()));
             var left=new StormSupport(id,t,2404,origin,frame,a);
@@ -601,11 +601,11 @@ public final class StormJoinTests {
         var material=read(new StormEdits(rig.design().volume()),new BlockPos(-945,-334,241));
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"LateRider"));
-        var start=new Vec3(46.858828104313844,175.9673020003023,371.164660643159);
+        var start=new Vec3(26.248592351029630,126.67514363854339,374.50980078424107);
         var shift=h.absolutePos(new BlockPos(6,6,5)).subtract(BlockPos.containing(start));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var box=AABB.ofSize(start.add(Vec3.atLowerCornerOf(shift)).add(0,.9f,0),.6f,1.8f,.6f);
-        var delta=new Vec3(2.58057528454799,5.239569664611537,4.947420701610952);
+        var delta=new Vec3(1.1672947973268820,3.1001107380522230,3.9153034107578150);
         var streamed=new StormFloor.History(h.getLevel());
         var rejected=new StormFloor.History(h.getLevel());
         for (int t=2473;t<=2480;t++) {
@@ -640,7 +640,7 @@ public final class StormJoinTests {
         var start=sample.corner(foot,2).lerp(sample.corner(foot,7),.5);
         // The joint fixture has a real barrier ceiling at local height 22.
         // Keep both hulls in the same loaded columns, moving just the start Y.
-        var origin=h.absolutePos(new BlockPos(6,underRoof?16:2,3)).subtract(BlockPos.containing(start));
+        var origin=h.absolutePos(new BlockPos(6,underRoof?18:2,3)).subtract(BlockPos.containing(start));
         var before=grid(new StormSupport(id,2487,1,origin,first,a));
         var box=AABB.ofSize(start.add(Vec3.atLowerCornerOf(origin)).add(0,.9f,0),.6f,1.8f,.6f);
         var surface=new SurfaceMotion(before);
@@ -689,7 +689,7 @@ public final class StormJoinTests {
         var origin=new BlockPos(1000,480,160);
         var history=new StormFloor.History(h.getLevel());
         // Real 1:1 arm, delayed client foot observed by the server at t=2501.
-        var feet=new Vec3(67.09348071903143,214.32315702310606,396.57443661575576);
+        var feet=new Vec3(39.850646919198400,153.23863639695708,393.92410788092195);
         var box=AABB.ofSize(feet.add(0,.9f,0),.6f,1.8f,.6f);
         for (int t=2498;t<=2501;t++)
             history.accept(new StormSupport(id,t,2391,origin,rig.frame(StormScore.sample(t,StormScore.idle())),source));
@@ -796,7 +796,7 @@ public final class StormJoinTests {
         var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-945,-334,240));
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"StepCadence"));
-        var start=new Vec3(52.917984646630586,183.6873920542992,378.1276292560766);
+        var start=new Vec3(39.122740698568830,150.12231514383006,395.86468833341576);
         var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var body=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
@@ -804,8 +804,8 @@ public final class StormJoinTests {
         var pose=new StormSupport[9];
         var charts=new ContactGrid<?>[9];
         for (int i=0;i<pose.length;i++) {
-            var frame=rig.frame(StormScore.sample(2481+i,StormScore.idle()));
-            pose[i]=new StormSupport(id,2481+i,2474,origin,frame,cells);
+            var frame=rig.frame(StormScore.sample(2496+i,StormScore.idle()));
+            pose[i]=new StormSupport(id,2496+i,2474,origin,frame,cells);
             history.accept(pose[i]);
             charts[i]=history.grid;
         }
@@ -849,14 +849,14 @@ public final class StormJoinTests {
         var right=read(edits,leftSite.east(5));
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"StepAfter"));
-        var before=new Vec3(48.47346723631408,178.45456400604968,372.9613012523218);
+        var before=new Vec3(28.012592043539655,128.25798711234347,375.66582021347200);
         var shift=h.absolutePos(new BlockPos(5,6,6)).subtract(BlockPos.containing(before));
         var offset=Vec3.atLowerCornerOf(shift);
         var origin=new BlockPos(1000,480,160).offset(shift);
         var start=before.add(offset);
-        var delta=new Vec3(.815012244157387,1.299511802460671,1.2460006441714313);
+        var delta=new Vec3(0.29908446887631970,0.79455347275694520,0.98214127070690440);
         var joint=start.add(delta);
-        var actual=new Vec3(50.12527810264431,181.09358529897463,375.4646327455912).add(offset);
+        var actual=new Vec3(28.629532732597777,129.88916715777680,377.64062026449430).add(offset);
         var a=new StormFloor.History(h.getLevel());
         var b=new StormFloor.History(h.getLevel());
         var idle=StormScore.idle();
@@ -967,7 +967,7 @@ public final class StormJoinTests {
         var site=new BlockPos(-949,-334,240);
         var cells=read(edits,site);
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SoleClock"));
-        var start=new Vec3(32.7578295896005,156.70162171542,342.18353114331654);
+        var start=new Vec3(20.756218088926744,124.18933950713179,350.92456824624503);
         var shift=h.absolutePos(new BlockPos(6,6,6)).subtract(BlockPos.containing(start));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
@@ -988,7 +988,7 @@ public final class StormJoinTests {
         var contact=new SurfaceMotion(charts[3]).support(box,1.e-5,1.e-5);
         h.assertTrue(contact!=null && contact.cell().equals(new BlockPos(-950,-334,241)),
                 "Recorded sole not on the original arm");
-        var stale=new Vec3(.0978652689708639,-.005768254126451211,.005127673027288893);
+        var stale=new Vec3(0.097865268970863900,0.010509103513600168,0.0051276730272888930);
         h.assertTrue(StormSupport.confirmedStep(recent,old,nominal,next)==nominal
                 && !history.matches(p,box,stale),"Granted authority to expired 2444");
         h.assertTrue(StormSupport.nextFromSole(recent,old,nominal,next,2442,2441)==next,
@@ -1028,7 +1028,7 @@ public final class StormJoinTests {
         var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-944,-334,240));
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"StepArrival"));
-        var start=new Vec3(49.741714664564086,178.22692222743322,373.0852057391172);
+        var start=new Vec3(9.7692175285419300,66.827241566622180,342.33477758317850);
         var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
@@ -1036,8 +1036,8 @@ public final class StormJoinTests {
         var poses=new java.util.ArrayList<StormSupport>();
         var charts=new ContactGrid<?>[8];
         for (int i=0;i<charts.length;i++) {
-            var frame=rig.frame(StormScore.sample(2477+i,StormScore.idle()));
-            poses.add(new StormSupport(id,2477+i,2475,origin,frame,cells));
+            var frame=rig.frame(StormScore.sample(3108+i,StormScore.idle()));
+            poses.add(new StormSupport(id,3108+i,2475,origin,frame,cells));
             history.accept(poses.getLast());
             charts[i]=history.grid;
         }
@@ -1045,7 +1045,7 @@ public final class StormJoinTests {
         var desired=poses.get(2);
         var latest=poses.get(6);
         var arrived=poses.subList(0,7);
-        var oldStep=new Vec3(2.0766879983855233,4.086942355168816,3.750316727699328);
+        var oldStep=new Vec3(1.6854828710873235,5.4724380747503720,-1.3305439346640924);
         var early=new StormFloor.History(h.getLevel());
         arrived.forEach(early::accept);
         h.assertTrue(early.matches(p,box,oldStep) && !history.matches(p,box,oldStep)
@@ -1086,7 +1086,7 @@ public final class StormJoinTests {
                 "Missed the lower control");
         double below=0,above=Double.POSITIVE_INFINITY;
         int advanced=0,shorter=0;
-        for (int t=2477;t<=2491;t++) {
+        for (int t=3108;t<=3122;t++) {
             var span=new java.util.ArrayList<StormSupport>();
             for (int j=t;j<=t+6;j++) span.add(new StormSupport(id,j,2475,origin,
                     rig.frame(StormScore.sample(j,StormScore.idle())),cells));
@@ -1119,7 +1119,7 @@ public final class StormJoinTests {
         var second=read(base,new BlockPos(-944,-334,240));
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"FootReread"));
-        var start=new Vec3(49.721688501335834,179.6753815224795,374.22338593676386);
+        var start=new Vec3(25.177545085750765,129.06347962573784,371.75696391425050);
         var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
@@ -1134,16 +1134,16 @@ public final class StormJoinTests {
         }
         var given=now.source;
         var pair=new StormJoin.Pending(outgoing,given);
-        var startFoot=new Vec3(48.25973601102524,178.49246087211623,372.9612927275505);
+        var startFoot=new Vec3(23.284991297886762,128.15993200493511,370.76526455016364);
         var before=p.getDimensions(p.getPose()).makeBoundingBox(startFoot.add(Vec3.atLowerCornerOf(shift)));
         var carry=old.travel(p,old.transitions.getLast().from,before,old.grid);
         h.assertTrue(carry!=null,"No physical sweep to the joint");
         var joint=before.move(carry);
         var foot=new StormFloor.JointFoot(old.source,given,joint,joint,2475);
         var path=new Vec3[]{
-                new Vec3(49.075001613180206,179.79269254906893,374.208002917682),
-                new Vec3(49.29056390890884,179.75357023736203,374.2131305907093),
-                new Vec3(49.506126205018354,179.7144756005816,374.2182582637366),start};
+                new Vec3(23.977545085750770,128.98375863784503,371.75696391425050),
+                new Vec3(24.377545085750768,129.01033495008590,371.75696391425050),
+                new Vec3(24.777545085750766,129.03691323591767,371.75696391425050),start};
         h.assertTrue(old.overlap.test(old.source,old.grid,given,joint)
                 && !old.overlap.test(old.source,old.grid,given,box),"Original joint and later edge must differ");
         for (int i=0;i<path.length;i++) {
@@ -1201,7 +1201,7 @@ public final class StormJoinTests {
         var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-949,-334,240));
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"SameClock"));
-        var start=new Vec3(37.052187633408664,161.59190940369558,355.66720971663955);
+        var start=new Vec3(20.275907778396800,120.64612043862670,359.07504506074590);
         var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
@@ -1216,7 +1216,7 @@ public final class StormJoinTests {
         }
         var first=poses.getFirst();
         var last=poses.getLast();
-        var stale=new Vec3(.2155376666363651,-.024229090464217506,.005127673027288893);
+        var stale=new Vec3(0.21553766663636510,0.019221746522690640,0.0051276730272888930);
         var ordinary=new SurfaceMotion(charts[0]).collide(box,new Vec3(stale.x,-.08,stale.z),.08,true);
         h.assertTrue(ordinary.distanceTo(stale)<1e-5 && !history.matches(p,box,stale),
                 "A valid old footstep has to expire");
@@ -1255,7 +1255,7 @@ public final class StormJoinTests {
         var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-944,-334,240));
         var id=UUID.randomUUID();
         var p=FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"BeforeRelease"));
-        var start=new Vec3(61.59738021421811,198.18684275454876,389.8719384139461);
+        var start=new Vec3(13.956933692664563,80.238394057529530,339.48152896630280);
         var shift=h.absolutePos(new BlockPos(4,6,4)).subtract(BlockPos.containing(start));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var box=p.getDimensions(p.getPose()).makeBoundingBox(start.add(Vec3.atLowerCornerOf(shift)));
@@ -1263,30 +1263,30 @@ public final class StormJoinTests {
         var poses=new java.util.ArrayList<StormSupport>();
         var charts=new ContactGrid<?>[7];
         for (int i=0;i<charts.length;i++) {
-            var frame=rig.frame(StormScore.sample(2489+i,StormScore.idle()));
-            poses.add(new StormSupport(id,2489+i,2476,origin,frame,cells));
+            var frame=rig.frame(StormScore.sample(3114+i,StormScore.idle()));
+            poses.add(new StormSupport(id,3114+i,2476,origin,frame,cells));
             history.accept(poses.getLast());
             charts[i]=history.grid;
         }
-        var stride=new Vec3(.21556229656756187,-.04854762030615234,.005127673027288893);
-        var stale=new Vec3(1.0954012797738386,1.787051623305615,1.3225100838560593);
+        var stride=new Vec3(0.19394328105612324,0.079523541021034140,0.0051276730272888930);
+        var stale=new Vec3(0.66839319859050230,2.0912236573250170,-0.33049101895466040);
         h.assertTrue(!history.matches(p,box.move(stride),stale),"Allowed t2491 at 2495");
         var old=poses.get(1);
         var newest=poses.get(5);
         var arrived=poses.subList(0,6);
-        var selected=StormSupport.nextFromSole(arrived,old,old,newest,2490,2489);
+        var selected=StormSupport.nextFromSole(arrived,old,old,newest,3115,3114);
         var three=poses.get(4);
         double d=old.center().distanceTo(newest.center());
         LogUtils.getLogger().info("PATCH_EDGE t=2490 received=2494 chosen={} third={} fourth={}",
                 selected.tick(),old.center().distanceTo(three.center()),d);
         h.assertTrue(d>9 && selected==three && old.center().distanceToSqr(three.center())<=81,
                 "Missed the intermediate pose inside nine blocks");
-        var next=StormSupport.nextFromSole(arrived,three,poses.get(2),newest,2491,2490);
+        var next=StormSupport.nextFromSole(arrived,three,poses.get(2),newest,3116,3115);
         h.assertTrue(next==newest,"Did not use the remaining confirmed leg");
         for (int i=0;i<6;i++) {
             var fewer=new java.util.ArrayList<>(arrived);
             fewer.remove(i);
-            h.assertTrue(StormSupport.nextFromSole(fewer,old,old,newest,2490,2489)==old,
+            h.assertTrue(StormSupport.nextFromSole(fewer,old,old,newest,3115,3114)==old,
                     "Lost one of the six required samples");
         }
         var input=new Vec3(stride.x,-.08,stride.z);
@@ -1325,8 +1325,8 @@ public final class StormJoinTests {
         var oldCells=read(new StormEdits(volume),oldSite);
         var innerSample=new StormSupport(id,t-1,t-1,origin,fInner,oldCells,0,StormPacket.Mode.LIVE);
         var oldSample=new StormSupport(id,t,t,origin,frame,oldCells,0,StormPacket.Mode.LIVE);
-        var innerPos=new Vec3(38.662242190479034,163.64086597124788,356.20592441118913);
-        var footPos=new Vec3(40.2789466232509,165.9269103708821,359.25587103540795);
+        var innerPos=new Vec3(22.450417837839240,121.11446654392925,361.80165618070710);
+        var footPos=new Vec3(23.689825034910257,121.84677554983223,364.42044325775780);
         // Use exact player-sized FakePlayer at recorded RTX 4070 timestamps (t=2462 inner, t=2465 frontier).
         var rider=FakePlayerFactory.get(world,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"EdgeRider"));
         rider.setPos(innerPos);

@@ -26,47 +26,47 @@ public final class StormFootPhaseTests {
         var origin=new BlockPos(1000,480,160);
         var idle=StormScore.idle();
         var live=StormPacket.Mode.LIVE;
-        var packet=new StormPacket(id,2440,origin,1,live,5,idle,idle);
-        var newest=new StormPacket(id,2454,origin,1,live,5,idle,idle);
-        var a=new StormSupport(id,2450,38,origin,rig.frame(StormScore.sample(2450,idle)),material,5,live);
-        var b=new StormSupport(id,2453,38,origin,rig.frame(StormScore.sample(2453,idle)),material,5,live);
-        var latest=new StormSupport(id,2454,38,origin,rig.frame(StormScore.sample(2454,idle)),material,5,live);
+        var packet=new StormPacket(id,2460,origin,1,live,5,idle,idle);
+        var newest=new StormPacket(id,2474,origin,1,live,5,idle,idle);
+        var a=new StormSupport(id,2470,38,origin,rig.frame(StormScore.sample(2470,idle)),material,5,live);
+        var b=new StormSupport(id,2473,38,origin,rig.frame(StormScore.sample(2473,idle)),material,5,live);
+        var latest=new StormSupport(id,2474,38,origin,rig.frame(StormScore.sample(2474,idle)),material,5,live);
         var from=a.corner(site,2);
         var to=b.corner(site,2);
         var left=new StormFootPhase.Step(31,from,a);
         var right=new StormFootPhase.Step(32,to,b);
-        var mid=StormFootPhase.clock(left,right,latest,packet,newest,2440,32,from,to,.5);
-        h.assertTrue(mid==2451.5,"Interpolated outside material ticks");
-        var half=new StormSupport(id,2451,38,origin,rig.frame(StormScore.sample(mid,idle)),material,5,live);
+        var mid=StormFootPhase.clock(left,right,latest,packet,newest,2460,32,from,to,.5);
+        h.assertTrue(mid==2471.5,"Interpolated outside material ticks");
+        var half=new StormSupport(id,2471,38,origin,rig.frame(StormScore.sample(mid,idle)),material,5,live);
         var expected=from.lerp(to,.5);
         var residual=half.corner(site,2).distanceTo(expected);
-        var unrelated=new StormSupport(id,2454,38,origin,packet.render(rig,14,.5),material,5,live);
+        var unrelated=new StormSupport(id,2474,38,origin,packet.render(rig,14,.5),material,5,live);
         var error=unrelated.corner(site,2).distanceTo(expected);
         h.assertTrue(error>2 && residual<.1,"Unexpected camera error");
         for(var rejected:java.util.List.of(
-                new StormPacket(id,2440,origin,1,StormPacket.Mode.BIND,5,idle,idle),
-                new StormPacket(id,2440,origin,1,live,6,idle,idle),
-                new StormPacket(id,2440,origin,2,live,5,idle,idle),
-                new StormPacket(id,2434,origin,1,live,5,idle,idle),
-                new StormPacket(id,2440,origin,1,live,5,idle,idle,null,StormPaths.EMPTY,null,
+                new StormPacket(id,2460,origin,1,StormPacket.Mode.BIND,5,idle,idle),
+                new StormPacket(id,2460,origin,1,live,6,idle,idle),
+                new StormPacket(id,2460,origin,2,live,5,idle,idle),
+                new StormPacket(id,2454,origin,1,live,5,idle,idle),
+                new StormPacket(id,2460,origin,1,live,5,idle,idle,null,StormPaths.EMPTY,null,
                         new StormPacket.Pressure(1,.4,.4)),
-                new StormPacket(UUID.randomUUID(),2440,origin,1,live,5,idle,idle),
-                new StormPacket(id,2440,origin.above(),1,live,5,idle,idle),
-                new StormPacket(id,2440,origin,1,live,5,idle,
-                        new StormScore.Cue(StormScore.Beat.BITE,2415,1,0,0,-1,0)))) {
-            h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,latest,rejected,newest,2440,32,
+                new StormPacket(UUID.randomUUID(),2460,origin,1,live,5,idle,idle),
+                new StormPacket(id,2460,origin.above(),1,live,5,idle,idle),
+                new StormPacket(id,2460,origin,1,live,5,idle,
+                        new StormScore.Cue(StormScore.Beat.BITE,2435,1,0,0,-1,0)))) {
+            h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,latest,rejected,newest,2460,32,
                     from,to,.5)),"Unrelated action or scene reused");
         }
-        var changed=new StormSupport(id,2454,39,origin,latest.frame(),material,5,live);
-        h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,changed,packet,newest,2440,32,
+        var changed=new StormSupport(id,2474,39,origin,latest.frame(),material,5,live);
+        h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,changed,packet,newest,2460,32,
                 from,to,.5)),"New material");
-        h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,latest,packet,newest,2451,32,
+        h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,latest,packet,newest,2471,32,
                 from,to,.5)),"Gap in receipts");
-        h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,latest,packet,newest,2440,33,
+        h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,latest,packet,newest,2460,33,
                 from,to,.5)),"Missing actor tick");
-        h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,latest,packet,newest,2440,32,
+        h.assertTrue(Double.isNaN(StormFootPhase.clock(left,right,latest,packet,newest,2460,32,
                 from,to.add(.01,0,0),.5)),"Other displacement");
-        LogUtils.getLogger().info("STORM_VIEW_PAIR prior={} corrected={} tested=2450..2453",error,residual);
+        LogUtils.getLogger().info("STORM_VIEW_PAIR prior={} corrected={} tested=2470..2473",error,residual);
         h.succeed();
     }
 }
