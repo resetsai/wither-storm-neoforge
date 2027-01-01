@@ -36,10 +36,17 @@ public final class StormScarResyncTests {
     }
 
     private static List<BlockPos> sampleDistinctSectionCells(StormVolume volume, int count) {
+        var b = volume.bounds();
+        return sampleDistinctSectionCells(volume, count, b.y0(), b.y1());
+    }
+
+    private static List<BlockPos> sampleDistinctSectionCells(StormVolume volume, int count, int minY, int maxY) {
         var picked = new ArrayList<BlockPos>(count);
         var seen = new HashSet<Section>();
         var b = volume.bounds();
-        for (int y = b.y0(); y < b.y1() && picked.size() < count; y += 2) {
+        int yStart = Math.max(b.y0(), minY);
+        int yEnd = Math.min(b.y1(), maxY);
+        for (int y = yStart; y < yEnd && picked.size() < count; y += 2) {
             for (int z = b.z0(); z < b.z1() && picked.size() < count; z += 2) {
                 for (int x = b.x0(); x < b.x1() && picked.size() < count; x += 2) {
                     if (volume.stateAt(x, y, z) > 0 && seen.add(Section.at(x, y, z))) {
@@ -52,7 +59,7 @@ public final class StormScarResyncTests {
     }
 
     private static byte[] digWire(StormVolume vol, BlockPos pos) {
-        var scratch = StormEdits.verified(vol);
+        var scratch = new StormEdits(vol);
         scratch.dig(pos.getX(), pos.getY(), pos.getZ());
         return scratch.snapshot(sectionOf(pos)).encode();
     }
@@ -326,9 +333,12 @@ public final class StormScarResyncTests {
         h.assertTrue(StormScars.outgoingCount(player) == 0, "Unwatched player outgoing count must be 0");
 
         // Even after queueing and draining a section, unwatched player must not reappear or accumulate.
-        List<BlockPos> cells = sampleDistinctSectionCells(vol, 1);
+        List<BlockPos> cells = sampleDistinctSectionCells(
+                vol, 1, world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4);
+        h.assertTrue(!cells.isEmpty(), "Need 1 Overworld-in-bounds solid cell");
         Section sec = sectionOf(cells.get(0));
         world.setChunkForced(sec.x(), sec.z(), true);
+        world.getChunk(sec.x(), sec.z());
         try {
             scars.enqueue(sec);
             scars.drain();
@@ -354,7 +364,9 @@ public final class StormScarResyncTests {
         h.assertTrue(StormScars.isCold(unsampled), "Unsampled section must be cold (true)");
 
         // Restore persisted damaged cell into wounds (marks unknownSections without adding to active.cold).
-        List<BlockPos> cells = sampleDistinctSectionCells(vol, 1);
+        List<BlockPos> cells = sampleDistinctSectionCells(
+                vol, 1, world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4);
+        h.assertTrue(!cells.isEmpty(), "Need 1 Overworld-in-bounds solid cell");
         BlockPos pos = cells.get(0);
         Section sec = sectionOf(pos);
         scars.bodyWounds().restoreDamagedCells(Map.of(sec, new long[]{pos.asLong()}));
@@ -395,7 +407,9 @@ public final class StormScarResyncTests {
     public static void p29_bodyWoundsRecordSectionDeduplicatesHoles(GameTestHelper h) {
         ServerLevel world = h.getLevel();
         StormVolume vol = StormAssets.load().join().design().volume();
-        List<BlockPos> cells = sampleDistinctSectionCells(vol, 1);
+        List<BlockPos> cells = sampleDistinctSectionCells(
+                vol, 1, world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4);
+        h.assertTrue(!cells.isEmpty(), "Need 1 Overworld-in-bounds solid cell");
         BlockPos pos = cells.get(0);
         Section sec = sectionOf(pos);
         long packed = pos.asLong();
@@ -411,6 +425,7 @@ public final class StormScarResyncTests {
         var palette = StormGenerator.states(vol);
         var expected = palette[vol.stateAt(pos.getX(), pos.getY(), pos.getZ())];
         world.setChunkForced(sec.x(), sec.z(), true);
+        world.getChunk(sec.x(), sec.z());
         var prev = world.getBlockState(pos);
         try {
             world.setBlock(pos, expected, 2);
