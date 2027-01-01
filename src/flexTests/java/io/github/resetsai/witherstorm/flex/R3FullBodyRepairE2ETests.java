@@ -148,8 +148,6 @@ public final class R3FullBodyRepairE2ETests {
         BlockState[] palette = StormGenerator.states(volume);
         BlockPos site = findOverworldCompatibleBodySite(volume, world);
         BlockPos coldAuthored = findUnloadedAuthoredCell(volume, world);
-        BlockPos[] borderPair = findHotColdBorderPair(volume, world);
-        BlockPos hotEdge = borderPair[0], coldNeighbor = borderPair[1];
 
         var saved = new LinkedHashMap<BlockPos, BlockState>();
         try {
@@ -192,18 +190,23 @@ public final class R3FullBodyRepairE2ETests {
                     "BodyConnectivity must NEVER synchronously load authored cold chunks");
 
             // (B2) Cross-border BFS: hot chunk authored edge adjacent to unloaded authored coldNeighbor
+            BlockPos[] borderPair = findHotColdBorderPair(volume, world);
+            BlockPos hotEdge = borderPair[0], coldNeighbor = borderPair[1];
             var hotChunk = world.getChunkSource().getChunkNow(hotEdge.getX() >> 4, hotEdge.getZ() >> 4);
             h.assertTrue(hotChunk != null, "Precondition: hotEdge chunk must already be loaded");
-            BlockState prevHot = hotChunk.getBlockState(hotEdge);
             int hotSt = volume.stateAt(hotEdge.getX(), hotEdge.getY(), hotEdge.getZ());
-            hotChunk.setBlockState(hotEdge, palette[hotSt], false);
-            h.assertTrue(world.getChunkSource().getChunkNow(coldNeighbor.getX() >> 4, coldNeighbor.getZ() >> 4) == null,
-                    "Precondition: cross-border cold neighbor chunk must remain unloaded");
-            var connEdge = new BodyConnectivity(world, wounds, volume);
-            h.assertFalse(connEdge.isConnected(hotEdge), "Hot edge abutting unloaded cold chunk must fail closed below 64 mass");
-            h.assertTrue(world.getChunkSource().getChunkNow(coldNeighbor.getX() >> 4, coldNeighbor.getZ() >> 4) == null,
-                    "Cross-border BFS must NEVER synchronously load adjacent cold chunk");
-            hotChunk.setBlockState(hotEdge, prevHot, false);
+            var hotSec = hotChunk.getSection(hotChunk.getSectionIndex(hotEdge.getY()));
+            BlockState prevHot = hotSec.setBlockState(hotEdge.getX() & 15, hotEdge.getY() & 15, hotEdge.getZ() & 15, palette[hotSt], false);
+            try {
+                h.assertTrue(world.getChunkSource().getChunkNow(coldNeighbor.getX() >> 4, coldNeighbor.getZ() >> 4) == null,
+                        "Precondition: cross-border cold neighbor chunk must remain unloaded");
+                var connEdge = new BodyConnectivity(world, wounds, volume);
+                h.assertFalse(connEdge.isConnected(hotEdge), "Hot edge abutting unloaded cold chunk must fail closed below 64 mass");
+                h.assertTrue(world.getChunkSource().getChunkNow(coldNeighbor.getX() >> 4, coldNeighbor.getZ() >> 4) == null,
+                        "Cross-border BFS must NEVER synchronously load adjacent cold chunk");
+            } finally {
+                hotSec.setBlockState(hotEdge.getX() & 15, hotEdge.getY() & 15, hotEdge.getZ() & 15, prevHot, false);
+            }
 
             // (C) Fill full 5x5x5 authored mass (>= 64 intact cells) -> must pass
             int filled = 0;
