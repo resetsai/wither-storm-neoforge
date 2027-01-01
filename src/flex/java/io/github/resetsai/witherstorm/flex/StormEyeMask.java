@@ -68,4 +68,19 @@ final class StormEyeMask {
         double t=Math.clamp((best-.5)/3.5,0.,1.);
         return .32+.68*t*t*(3-2*t);
     }
+
+    /** Spatial eye-face attenuation for a target ray projected onto the eye aperture,
+     * matching StormDraft's eye-plane projection: 1.0 when intact or far from the wound,
+     * smoothly reduced toward 0.32 near damaged pixels, and 0.0 once dark. */
+    double sectorGain(StormLightShape volume,double rx,double ry,double rz,double along) {
+        if (dark()) return 0;
+        if (damaged.isEmpty()) return 1;
+        if (volume==null || !(along>0)) return gain(0,0);
+        double width=.78*(volume.aperture()+volume.spread()*(along/volume.length()));
+        if (!(width>0)) return gain(0,0);
+        var m=volume.modelView();
+        double k=volume.aperture()/(.8*width);
+        return gain(k*(m.m00()*rx+m.m01()*ry+m.m02()*rz),
+                k*(m.m10()*rx+m.m11()*ry+m.m12()*rz));
+    }
 }

@@ -31,6 +31,16 @@ public final class StormLightView {
     private static Bridge bridge;
     private static boolean bridgeFailed;
     private static boolean failed;
+
+    public record Snapshot(int count,int headMask,long frame,long gameTick,
+                           float p0,float p1,float p2,float b0,float b1,float b2) {
+        static final Snapshot EMPTY=new Snapshot(0,0,0,0,0,0,0,0,0,0);
+    }
+
+    private static volatile Snapshot lastRendered=Snapshot.EMPTY;
+    private static long renderFrame;
+
+    public static Snapshot snapshot() { return lastRendered; }
     private static final class Channel {
         StormEyePacket latest;
         StormEyeMask injury=StormEyeMask.CLEAR,applied;
@@ -107,6 +117,7 @@ public final class StormLightView {
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { release(); }
 
     static void release() {
+        lastRendered=Snapshot.EMPTY;
         for (var channel:channels) {
             channel.applied=null;
             channel.source=channel.trimmed=null;
@@ -218,8 +229,14 @@ public final class StormLightView {
     static void render(RenderLevelStageEvent event,StormPacket state,StormFrame view) {
         if (StormPipeline.shadow()) return;
         boolean pack=StormPipeline.basic() || shader==null || failed;
+        var clientLevel=net.minecraft.client.Minecraft.getInstance().level;
+        long gameTick=clientLevel==null?0:clientLevel.getGameTime();
+        long frameSeq=++renderFrame;
         if (view.action()==null || (pack && bridgeFailed) || state.mode()==StormPacket.Mode.BIND
-                || state.mode()==StormPacket.Mode.STOP) return;
+                || state.mode()==StormPacket.Mode.STOP) {
+            lastRendered=new Snapshot(0,0,frameSeq,gameTick,0,0,0,0,0,0);
+            return;
+        }
         var camera=event.getCamera().getPosition();
         var origin=state.origin();
         try {
@@ -240,6 +257,8 @@ public final class StormLightView {
             var cue=state.current(pose.clock());
             boolean beamBeat=!cue.discharge()
                     && (cue.beat()==StormScore.Beat.PULL || cue.beat()==StormScore.Beat.SWEEP);
+            int drawnCount=0, drawnMask=0;
+            float[] drawnPower=new float[3], drawnBoost=new float[3];
             for (int i=0;i<3;i++) {
                 var headBeam=state.beam(i);
                 boolean surge=headBeam!=null;
@@ -253,6 +272,12 @@ public final class StormLightView {
                 if (light==null) continue;
                 float length=(float)Math.max(reach,segment);
                 if (!light.visible(event.getProjectionMatrix(),length)) continue;
+                if (light.power()>0.05f) {
+                    drawnCount++;
+                    drawnMask|=1<<i;
+                    drawnPower[i]=light.power();
+                    drawnBoost[i]=light.boost();
+                }
                 clips.sample(net.minecraft.client.Minecraft.getInstance().level,camera,state,view,i,light,length);
                 if (pack || bright) bridge.collect(light,event,length,pack,bright);
                 if (pack) {
@@ -279,6 +304,8 @@ public final class StormLightView {
                 mesh.drawWithShader(light.modelView(),event.getProjectionMatrix(),shader);
             }
             if (pack || bright) bridge.submit(event);
+            lastRendered=new Snapshot(drawnCount,drawnMask,frameSeq,gameTick,
+                    drawnPower[0],drawnPower[1],drawnPower[2],drawnBoost[0],drawnBoost[1],drawnBoost[2]);
         } catch (StormBulk.FailedBatch partial) {
             release(); // Do not replay a partially written batch.
         } catch (RuntimeException error) {

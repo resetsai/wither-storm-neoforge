@@ -68,6 +68,12 @@ public final class RouteHarness {
         if (!Boolean.getBoolean("witherstorm.showcase") || server == null || server.isPublished()
                 || !server.getWorldData().getLevelName().startsWith("Showcase-") || mc.level == null || mc.player == null) return;
         if (ShowcaseDirector.sampleContact == null) ShowcaseDirector.sampleContact = RouteHarness::contact;
+        if (ShowcaseDirector.sampleBeams == null) ShowcaseDirector.sampleBeams = () -> {
+            var snap = StormLightView.snapshot();
+            return new ShowcaseDirector.BeamSnapshot(snap.count(), snap.headMask(), snap.frame(), snap.gameTick(),
+                    String.format(java.util.Locale.ROOT, "h0=%.2f/%.2f h1=%.2f/%.2f h2=%.2f/%.2f",
+                            snap.p0(), snap.b0(), snap.p1(), snap.b1(), snap.p2(), snap.b2()));
+        };
         var view = Replica.get(mc.level);
         ShowcaseDirector.volumeReady = view != null && !view.grid.cells.occupied().isEmpty();
         if (ShowcaseDirector.tracked != null && view != null && mc.screen == null) {

@@ -64,6 +64,10 @@ public final class ShowcaseDirector {
     }
     /** Optional diagnostic installed by the flexible-volume test profile. Run on the server thread. */
     public static volatile java.util.function.ObjIntConsumer<ServerPlayer> sampleContact;
+    public record BeamSnapshot(int count, int mask, long frame, long gameTick, String detail) {}
+    public static volatile java.util.function.Supplier<BeamSnapshot> sampleBeams;
+    private static int awaitingBeams, awaitingBeamMin;
+    private static long awaitingBeamUntil;
     public static java.util.function.Function<String,java.util.concurrent.CompletableFuture<Void>> sampleShot;
     private static java.util.concurrent.CompletableFuture<Void> checkingShot;
 
@@ -160,6 +164,24 @@ public final class ShowcaseDirector {
             }
             awaitingVolume = 0;
             LOG.info("[showcase] volume ready");
+        }
+        if (awaitingBeams > 0) {
+            var snap = sampleBeams == null ? null : sampleBeams.get();
+            if (snap != null && snap.count() >= awaitingBeamMin) {
+                LOG.info("[showcase] BEAMS_READY count={} mask={} frame={} tick={} detail={}",
+                        snap.count(), snap.mask(), snap.frame(), snap.gameTick(), snap.detail());
+                awaitingBeams = 0;
+                awaitingBeamMin = 0;
+                delay = 0;
+            } else if (mc.level.getGameTime() >= awaitingBeamUntil || --awaitingBeams == 0) {
+                LOG.error("[showcase] timed out waiting for >= {} active beams (last={})",
+                        awaitingBeamMin, snap);
+                awaitingBeams = 0;
+                mc.stop();
+                return;
+            } else {
+                return;
+            }
         }
         if (waitingGuest > 0) {
             if (!guestPresent) {
@@ -361,6 +383,12 @@ public final class ShowcaseDirector {
                             player.containerMenu.getClass().getName(),b);
                 });
                 case "realwait" -> until=mc.level.getGameTime()+Integer.parseInt(args[1]);
+                case "waitbeams" -> {
+                    awaitingBeamMin = Integer.parseInt(args[1]);
+                    int ticks = Integer.parseInt(args[2]);
+                    awaitingBeamUntil = mc.level.getGameTime() + ticks;
+                    awaitingBeams = Math.max(ticks * 4, 240);
+                }
                 case "draftAudit" -> System.setProperty("witherstorm.draftAudit",args[1]);
                 case "until" -> until=Long.parseLong(args[1]);
                 case "wait" -> delay = Integer.parseInt(args[1]);
@@ -385,6 +413,11 @@ public final class ShowcaseDirector {
                 case "shot" -> {
                     var camera=mc.gameRenderer.getMainCamera();
                     LOG.info("[showcase] VIEW {} fps={} pos={} yaw={} pitch={}",args[1],mc.getFps(),camera.getPosition(),camera.getYRot(),camera.getXRot());
+                    var snap = sampleBeams == null ? null : sampleBeams.get();
+                    if (snap != null) {
+                        LOG.info("[showcase] SHOT_BEAMS {} count={} mask={} frame={} tick={} detail={}",
+                                args[1], snap.count(), snap.mask(), snap.frame(), snap.gameTick(), snap.detail());
+                    }
                     if (!args[1].matches("[a-zA-Z0-9_-]+")) throw new IllegalArgumentException("Expected filename stem");
                     Screenshot.grab(mc.gameDirectory, args[1] + ".png", mc.getMainRenderTarget(),
                             result -> LOG.info("[showcase] {}", result.getString()));

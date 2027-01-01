@@ -49,6 +49,10 @@ final class BeamSlab {
         return BeamExcavation.natural(state) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.OAK_LOG);
     }
 
+    static int effectiveBudget(int budget, double gain) {
+        return (int) Math.floor(budget * Math.clamp(gain, 0., 1.));
+    }
+
     static int weight(BlockState state) {
         if (state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.COARSE_DIRT)
                 || state.is(Blocks.ROOTED_DIRT) || state.is(Blocks.CLAY)) return 2;

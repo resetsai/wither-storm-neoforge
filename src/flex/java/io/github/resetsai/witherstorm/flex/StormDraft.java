@@ -40,6 +40,7 @@ final class StormDraft implements StormPatrol.Order {
     private final UUID stage;
     private final StormScore.Cue cue;
     private final long bond,epoch;
+    private final boolean multi;
     private long last;
     private int applications,frames;
     private boolean closed;
@@ -92,21 +93,40 @@ final class StormDraft implements StormPatrol.Order {
     }
 
     static StormDraft observe(ServerPlayer owner,StormPacket state,StormHunt hunt) {
+        return observe(owner,state,hunt,false);
+    }
+
+    static StormDraft observe(ServerPlayer owner,StormPacket state,StormHunt hunt,boolean multi) {
         var world=owner.serverLevel();
         if (hunt==null || hunt.cue().discharge()) return null;
         int head=hunt.cue().lead();
         var center=hunt.center();
         double radius=StormStage.huntRange(world);
         if (radius<StormPolicy.LOW || radius>RADIUS) return null;
-        var order=new StormDraft(owner,state,hunt.aim(),hunt.cue(),hunt,radius);
+        var order=new StormDraft(owner,state,hunt.aim(),hunt.cue(),hunt,radius,multi);
         if (!order.authorized(world,state)) return null;
         LogUtils.getLogger().info("STORM_PULL_LOCK t={} stage={} h={} subject={} center={} radius={} aim={}",
                 state.serverTime(),state.id(),head,hunt.subject().getUUID(),center.toShortString(),radius,hunt.aim().toShortString());
         return order;
     }
 
+    static StormDraft observeSecondary(ServerPlayer owner,StormPacket state,StormHunt hunt,
+                                       StormScore.Cue cue,boolean multi) {
+        var world=owner.serverLevel();
+        if (hunt==null || cue==null || cue.discharge()) return null;
+        int head=cue.lead();
+        var center=hunt.center();
+        double radius=StormStage.huntRange(world);
+        if (radius<StormPolicy.LOW || radius>RADIUS) return null;
+        var order=new StormDraft(owner,state,hunt.aim(),cue,hunt,radius,multi);
+        if (!order.authorized(world,state)) return null;
+        LogUtils.getLogger().info("STORM_PULL_LOCK t={} stage={} h={} subject={} center={} radius={} aim={} multi={}",
+                state.serverTime(),state.id(),head,hunt.subject().getUUID(),center.toShortString(),radius,hunt.aim().toShortString(),multi);
+        return order;
+    }
+
     StormDraft(ServerPlayer actor,StormPacket state,BlockPos focus,StormScore.Cue aim,StormFrame aligned) {
-        this(actor,state,focus,aim,null,RADIUS);
+        this(actor,state,focus,aim,null,RADIUS,false);
         var world=owner.serverLevel();
         require(!StormEyeLedger.sample(world,cue.lead()).dark(),"该眼已失能，请修复后重新授权");
         require(authorized(world,state),"仅允许主世界创造管理员在 96 格内授权已激活的 1∶1 牵引区");
@@ -115,7 +135,8 @@ final class StormDraft implements StormPatrol.Order {
         require(range>=NEAR && range<=MANUAL_FAR,"牵引试验中心须离眼面 40～512 格");
     }
 
-    private StormDraft(ServerPlayer actor,StormPacket state,BlockPos focus,StormScore.Cue aim,StormHunt hunt,double radius) {
+    private StormDraft(ServerPlayer actor,StormPacket state,BlockPos focus,StormScore.Cue aim,
+                       StormHunt hunt,double radius,boolean multi) {
         owner=actor;
         lock=hunt;
         point=focus.immutable();
@@ -126,6 +147,7 @@ final class StormDraft implements StormPatrol.Order {
         cue=aim;
         last=state.serverTime();
         bond=StormStage.bondVersion(owner.serverLevel(),stage);
+        this.multi=multi;
     }
 
     private boolean authorized(ServerLevel world,StormPacket state) {
@@ -136,16 +158,18 @@ final class StormDraft implements StormPatrol.Order {
 
     BlockPos focus() { return point; }
     StormScore.Cue cue() { return cue; }
+    UUID lockedSubject() { return lock==null?null:lock.subject().getUUID(); }
     boolean complete(long time) { return time-cue.start()>128; }
 
     private boolean allowed(ServerLevel world) {
+        double opRange=multi?StormRay.MAX:96.;
         return !closed && world.getServer().isSameThread() && !world.noSave && world==world.getServer().overworld()
                 && !StormEyeLedger.sample(world,cue.lead()).dark()
                 && StormStage.active(world,stage,epoch) && StormStage.bondVersion(world,stage)==bond
                 && owner.serverLevel()==world && world.getPlayerByUUID(owner.getUUID())==owner
                 && !owner.hasDisconnected() && owner.isAlive() && !owner.isRemoved()
                 && owner.mayBuild() && owner.isCreative() && owner.hasPermissions(2)
-                && owner.distanceToSqr(center)<=96.*96 && TendrilTrace.loaded(world,point)
+                && owner.distanceToSqr(center)<=opRange*opRange && TendrilTrace.loaded(world,point)
                 && world.mayInteract(owner,point) && StormStage.permittedTarget(world,stage,point)
                 && (lock==null || hasLock(world));
     }

@@ -1,0 +1,65 @@
+# M6.2 Three-Head Autonomous Patrol & Retract Visual Verification Recipe (1:1 EXACT)
+# Verifies: 3 heads independently search, dwell (all 3 beams concurrent), and cleanly retract
+# Scale: 1:1 colossal (4336x3000x2942, divisor=1) at origin (80, 550, 160) so all 3 eyes & targets sit in Y=[137..311] (above terrain & below Y=319)
+origin 80 550 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule doMobSpawning false
+/time set 6000
+/weather clear
+
+# Force-load storm origin (1 chunk) + full +-5 chunk eye-sway envelopes + eye-to-target corridors (187 chunks/head)
+/forceload add 80 160
+/forceload add -336 1008 -161 1279
+/forceload add 16 1088 191 1359
+/forceload add 320 1024 495 1295
+
+# Keep player near origin; wait for all forceloaded chunks to finish generating
+cam 0 -200 80 0 0 0
+wait 1400
+
+# Show 1:1 storm (starts directly in LIVE IDLE)
+/flex storm show 80 550 160 1
+lens 0 -240 2450 0 -300 960
+fov 52
+# Wait 520 real server ticks (~26s) for 1:1 EXACT storm mesh bake + STORM_VIEW_READY
+realwait 520
+
+/stormconfig mode all
+/stormconfig range 24
+# Summon 3 peaceful-safe daylight-safe targets (Pigs) at exact neutral eye + forward*150 auto-anchored centers (Y in [137..303], clear of terrain & build ceiling)
+/summon minecraft:pig -297 303 1235 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:pig 106 137 1320 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:pig 445 249 1254 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+realwait 15
+
+# Shot 1: Wide 3-head front camera BEFORE autonomous patrol (proves full 1:1 storm with 0 beams in IDLE)
+shot M62_01_Idle_Before_Patrol
+
+# Start autonomous 3-head independent patrol (/flex storm patrol multi)
+/flex storm patrol multi
+
+# Shot 2: Wide 3-head front camera — triggered ONLY when client actually renders all 3 concurrent beams
+lens 0 -240 2450 0 -300 960
+fov 52
+waitbeams 3 400
+shot M62_02_ThreeHead_Autonomous_Dwell
+
+# Shot 3: Dramatic angled 3-head perspective — waits until all 3 concurrent beams are actively rendered from this angle
+lens -460 -220 1900 40 -320 1050
+fov 54
+waitbeams 3 400
+shot M62_03_ThreeHead_Angled_Dwell
+
+# Stop autonomous patrol -> clean retract of all 3 heads
+/flex storm patrol stop
+realwait 45
+
+# Shot 4: Wide 3-head front camera AFTER retract (proves clean beam shutdown)
+lens 0 -240 2450 0 -300 960
+fov 52
+wait 3
+shot M62_04_After_Retract_Clean
+
+quit
