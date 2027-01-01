@@ -387,8 +387,9 @@ final class StormStage extends SavedData {
         for (int h=0;h<StormBeam.HEADS;h++) {
             if (hasDraft(h) || w.beam.armed(h) || !patrol.ready(h,time)) continue;
             var headCenter=patrol.center(h);
-            if (!StormEyeLedger.canSee(world,h) || !TendrilTrace.loaded(world,headCenter)
-                    || !world.mayInteract(op,headCenter)) {
+            if (!StormEyeLedger.canSee(world,h) || range<=0 || range>StormDraft.RADIUS
+                    || op.distanceToSqr(Vec3.atCenterOf(headCenter))>StormRay.MAX*StormRay.MAX
+                    || !TendrilTrace.loaded(world,headCenter) || !world.mayInteract(op,headCenter)) {
                 patrol.scanned(h,time);
                 continue;
             }

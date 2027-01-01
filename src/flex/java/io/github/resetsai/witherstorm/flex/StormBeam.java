@@ -139,10 +139,12 @@ final class StormBeam {
         require(orders[head] == null && cue.start() == now, "上次光束尚未结算或目标时钟不匹配");
         require(cue.beat() == StormScore.Beat.PULL && TendrilTrace.loaded(world, target)
                 && owner.distanceToSqr(Vec3.atCenterOf(target)) <= 128. * 128, "目标须在附近的已激活区块");
-        require(!eyeDark.test(world, head), "该眼已失能，请修复后重新授权");
+        var mask = eyeMask.apply(world, head);
+        require(!mask.dark(), "该眼已失能，请修复后重新授权");
         if (lift != null) {
-            int effBudget = BeamSlab.effectiveBudget(lift.budget, eyeMask.apply(world, head).rimGain());
-            require(lift.resistance < effBudget, "眼缘缺损导致牵引受力不足，请修复后重新授权");
+            int effBudget = BeamSlab.effectiveBudget(lift.budget, mask.rimGain());
+            require(lift.resistance < effBudget,
+                    "眼缘缺损导致牵引受力不足 (" + lift.resistance + "/" + effBudget + ")，请修复后重新授权");
         }
         var expected = world.getBlockState(target);
         require((lift == null ? BeamExcavation.natural(expected) : StormLift.material(expected))
@@ -266,12 +268,14 @@ final class StormBeam {
                                                 Vec3 source, Vec3 direction, double length, StormRay ray) {
         int group = groupOf(head);
         orders[head] = null;
-        if (shot.lift != null
-                && shot.lift.resistance >= BeamSlab.effectiveBudget(shot.lift.budget, eyeMask.apply(world, head).rimGain())) {
-            recordAbortedPeel(shot);
-            claims.releaseGroup(group);
-            report(shot, "眼缘缺损导致牵引受力不足，结束拆取");
-            return List.of();
+        if (shot.lift != null) {
+            int effBudget = BeamSlab.effectiveBudget(shot.lift.budget, eyeMask.apply(world, head).rimGain());
+            if (shot.lift.resistance >= effBudget) {
+                recordAbortedPeel(shot);
+                claims.releaseGroup(group);
+                report(shot, "眼缘缺损导致牵引受力不足 (" + shot.lift.resistance + "/" + effBudget + ")，结束拆取");
+                return List.of();
+            }
         }
         if (ray.stopped() || !shot.block.equals(ray.block())) {
             if (shot.lift != null && shot.lift.absorbStall()) {

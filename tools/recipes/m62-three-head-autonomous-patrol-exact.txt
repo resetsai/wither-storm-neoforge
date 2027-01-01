@@ -24,10 +24,10 @@ wait 15
 /flex storm idle
 wait 10
 
-# Summon 3 stationary daylight-safe monsters (Husks) in the 3 heads' auto-anchored forward sectors
-/summon minecraft:husk -251 1411 1174 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
-/summon minecraft:husk 106 1237 1252 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
-/summon minecraft:husk 411 1357 1189 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+# Summon 3 stationary daylight-safe monsters (Husks) at exact eye + forward*84 auto-anchored centers
+/summon minecraft:husk -278 1406 1174 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:husk 106 1237 1256 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:husk 430 1352 1191 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 wait 10
 
 # Shot 1: Wide 3-head front camera BEFORE autonomous patrol (proves 0 beams in IDLE)

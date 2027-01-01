@@ -41,9 +41,7 @@ public final class StormAutonomousPatrolTests {
     @GameTest(template = "joint", batch = "autonomousPatrol")
     public static void rimWoundAttenuatesTerrainSlabBudget(GameTestHelper h) {
         var level = h.getLevel();
-        var rig = StormAssets.load().join();
-        var region = StormEyeLayout.REGIONS[1];
-        var layout = new StormEyeLayout(rig, region);
+        StormAssets.load().join();
 
         // 1) Monotonic rimGain() curve: intact = 1.0, partial rim wound < 0.7, dark = 0.0
         h.assertTrue(StormEyeMask.CLEAR.rimGain() == 1.0, "Intact eye must have rimGain 1.0");
@@ -171,7 +169,7 @@ public final class StormAutonomousPatrolTests {
             var frame = rig.frame(stage.packet(level.getGameTime()).sample(rig, level.getGameTime()));
             var first = StormHunt.scan(op, stage.packet(level.getGameTime()), frame, 1, center,
                     null, StormHunt.Use.PULL, Set.of(), true);
-            h.assertTrue(first != null, "Expected first scan to find a pig");
+            h.assertTrue(first != null, "Expected first scan to find a husk");
             var second = StormHunt.scan(op, stage.packet(level.getGameTime()), frame, 1, center,
                     null, StormHunt.Use.PULL, Set.of(first.subject().getUUID()), true);
             h.assertTrue(second != null && !second.subject().getUUID().equals(first.subject().getUUID()),
@@ -340,7 +338,7 @@ public final class StormAutonomousPatrolTests {
                         h.assertTrue(stage.activePatrol().headAborts(1) >= 1,
                                 "Head 1 retract must increment headAborts[1]");
                         sawHead1Retracted = true;
-                        // Reset pig 1 back to center 1 and repair eye 1 so Head 1 can autonomously re-acquire
+                        // Reset husk 1 back to center 1 and repair eye 1 so Head 1 can autonomously re-acquire
                         var c1 = centers[1];
                         husks[1].setPos(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() + 0.5);
                         husks[1].setDeltaMovement(Vec3.ZERO);

@@ -132,7 +132,7 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
         double radius=StormStage.huntRange(world);
         double opRange=multi?StormRay.MAX:96.;
         require(radius>0 && radius<=96 && owner.distanceToSqr(reference)<=opRange*opRange && TendrilTrace.loaded(world,center),
-                "请将观察点放在附近 96 格内的已激活主世界");
+                multi?"请将观察点放在已激活主世界光束射程内":"请将观察点放在附近 96 格内的已激活主世界");
         var seen=new ArrayList<LivingEntity>();
         var region=AABB.ofSize(reference,2*radius,2*radius,2*radius);
         world.getEntities(EntityTypeTest.forClass(LivingEntity.class),region,e->true,seen,CANDIDATES+1);

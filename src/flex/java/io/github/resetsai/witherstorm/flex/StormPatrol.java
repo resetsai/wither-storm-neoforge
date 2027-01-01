@@ -46,6 +46,11 @@ final class StormPatrol {
 
     static StormPatrol multi(ServerPlayer operator,StormPacket stage,StormFrame frame,int requested,BlockPos center) {
         var world=operator.serverLevel();
+        if (center!=null) {
+            require(operator.distanceToSqr(Vec3.atCenterOf(center))<=StormRay.MAX*StormRay.MAX
+                    && TendrilTrace.loaded(world,center) && world.mayInteract(operator,center),
+                    "指定观察点必须在已激活主世界光束射程内且有交互权限");
+        }
         var rig=frame.rig();
         double radius=StormStage.huntRange(world);
         var centers=new BlockPos[StormBeam.HEADS];
