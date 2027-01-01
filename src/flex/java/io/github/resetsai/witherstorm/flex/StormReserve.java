@@ -93,6 +93,15 @@ final class StormReserve {
         debrisLoose+=amount;
     }
 
+    /** Consume cooled debris for tier-4 repair dispatch (never touches packed containers). */
+    void consumeDebris(BlockState state,long amount) {
+        require(amount>0 && state!=null && cooledDebris.getLong(state)>=amount,"冷却残骸储备不足");
+        long remaining=cooledDebris.getLong(state)-amount;
+        if (remaining==0L) cooledDebris.removeLong(state);
+        else cooledDebris.put(state,remaining);
+        debrisLoose-=amount;
+    }
+
     /** Roll back a single unpersisted loose unit addition after a PreCommitException. */
     void rollbackUnit(BlockState state,boolean debris) {
         if (debris) {
@@ -261,6 +270,9 @@ final class StormReserve {
                 fresh.bytes+=weight;
                 fresh.packed++;
             }
+        } else {
+            require(!tag.contains("Packed") && !tag.contains("Pages") && !tag.contains("Tail"),
+                    "无归属物料仓不得包含封存载荷");
         }
         require(fresh.save().equals(tag),"物料仓数据损坏或不完整，拒绝覆盖");
         return fresh;

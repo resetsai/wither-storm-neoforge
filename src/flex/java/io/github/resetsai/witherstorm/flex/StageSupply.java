@@ -2,8 +2,8 @@ package io.github.resetsai.witherstorm.flex;
 
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
-import java.util.HashMap;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,12 +13,9 @@ import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -82,19 +79,7 @@ final class StageSupply {
     }
 
     /** Map a real BlockState to its lightweight 4-bit visual terrain palette index. */
-    static int paletteFor(BlockState state) {
-        if (state.is(Blocks.GRASS_BLOCK)) return FlowPath.PALETTE_GRASS;
-        if (state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.PODZOL)) return FlowPath.PALETTE_DIRT;
-        if (state.is(Blocks.STONE)) return FlowPath.PALETTE_STONE;
-        if (state.is(Blocks.COBBLESTONE)) return FlowPath.PALETTE_COBBLESTONE;
-        if (state.is(Blocks.ANDESITE) || state.is(Blocks.GRANITE) || state.is(Blocks.DIORITE)) return FlowPath.PALETTE_ANDESITE;
-        if (state.is(Blocks.DEEPSLATE) || state.is(Blocks.COBBLED_DEEPSLATE)) return FlowPath.PALETTE_DEEPSLATE;
-        if (state.is(Blocks.OAK_LOG) || state.is(Blocks.SPRUCE_LOG) || state.is(Blocks.BIRCH_LOG)) return FlowPath.PALETTE_OAK_LOG;
-        if (state.is(Blocks.SAND) || state.is(Blocks.RED_SAND)) return FlowPath.PALETTE_SAND;
-        if (state.is(Blocks.GRAVEL)) return FlowPath.PALETTE_GRAVEL;
-        if (state.is(Blocks.OBSIDIAN) || state.is(Blocks.CRYING_OBSIDIAN)) return FlowPath.PALETTE_OBSIDIAN;
-        return FlowPath.PALETTE_STORM;
-    }
+    static int paletteFor(BlockState state) { return RingPalette.paletteFor(state); }
 
     /** Also usable when playback is stopped, to restore private hands without advancing the flow. */
     void load(ServerLevel level) {
@@ -195,56 +180,18 @@ final class StageSupply {
 
     private CompoundTag save() {
         balance();
-        var tag=new CompoundTag();
-        tag.putInt("Format",1);
-        tag.putUUID("Stage",stage);
-        tag.putLong("Clock",clock);
-        tag.putLong("Placed",placed);
-        if (ringCapacity>0) tag.putInt("RingCap",ringCapacity);
-        tag.put("Spent",ids.save());
-        tag.put("Reserve",reserve.save());
-        tag.put("Carried",hands.save());
-        var rows=new ListTag();
-        for (var f : flights.values()) rows.add(f.save());
-        tag.put("Flying",rows);
-        return tag;
+        return StageSupplyRecord.save(stage,clock,placed,ringCapacity,ids,reserve,hands,flights);
     }
 
     private void read(CompoundTag tag) {
-        require(tag.getInt("Format")==1 && stage.equals(tag.getUUID("Stage")),"整模物料版本或归属不符");
-        ids.load(file,tag.getCompound("Spent"));
-        clock=tag.getLong("Clock");
-        placed=tag.getLong("Placed");
-        ringCapacity=tag.contains("RingCap",Tag.TAG_INT) ? tag.getInt("RingCap") : 0;
-        require(ringCapacity>=0 && ringCapacity<=FlowPacket.LIMIT,"环流容量上限无效");
-        reserve=StormReserve.read(tag.getCompound("Reserve"),stage);
-        hands=CarryRack.read(tag);
-        var held=tag.getList("Carried",Tag.TAG_COMPOUND);
-        var rows=tag.getList("Flying",Tag.TAG_COMPOUND);
-        require(held.size()<=MAX_HANDS && rows.size()<=FlowPacket.LIMIT,"整模在途物料超限");
-        for (int i=0;i<held.size();i++) {
-            var p=hands.get(held.getCompound(i).getUUID("Player"));
-            require(ids.contains(p.id()) && StormLift.material(p.cargo().state()),"手持材料无来源");
-        }
-        for (int i=0;i<rows.size();i++) {
-            var row=rows.getCompound(i);
-            var id=row.getUUID("Id");
-            var p=BlockPos.of(row.getLong("Source"));
-            var start=new Vec3(row.getDouble("X"),row.getDouble("Y"),row.getDouble("Z"));
-            short visual=row.contains("Visual",Tag.TAG_SHORT) ? row.getShort("Visual") : 0;
-            long shredStart=row.contains("ShredStart",Tag.TAG_LONG) ? row.getLong("ShredStart") : -1L;
-            boolean debris=row.getBoolean("Debris");
-            require(FlowPath.validVisual(visual),"环流视觉元数据无效");
-            boolean isShred=FlowPath.visualPhase(visual)==FlowPath.PHASE_OVERCAP_SHRED;
-            require(isShred==(shredStart>=0),"环流超限销毁标记不匹配");
-            var unit=new FlowPath.Unit(id,row.getLong("Born"),Vec3.atCenterOf(p),start,
-                    row.contains("Peel")?FlowPath.Peel.unpack(row.getByte("Peel")):null,visual);
-            var cargo=BlockCargo.read(row.getCompound("Cargo"));
-            require(ids.contains(id) && !hands.contains(id) && unit.born()<=clock
-                    && (!isShred || (unit.born()<=shredStart && shredStart<=clock))
-                    && near(unit.source(),start) && StormLift.material(cargo.state())
-                    && flights.putIfAbsent(id,new Flight(unit,p,cargo,shredStart,debris))==null,"环流材料无来源、重复或越界");
-        }
+        var loaded=StageSupplyRecord.read(tag,stage,file,ids,MAX_HANDS,StageSupply::near);
+        clock=loaded.clock();
+        placed=loaded.placed();
+        ringCapacity=loaded.ringCapacity();
+        reserve=loaded.reserve();
+        hands=loaded.hands();
+        flights.clear();
+        flights.putAll(loaded.flights());
         require(save().equals(tag),"整模物料记录损坏或不完整");
     }
 
@@ -322,7 +269,7 @@ final class StageSupply {
             }
             var checked=cut.pending(world);
             require(checked!=null && same(held,checked),"触手交付收据已变化");
-            short visual=FlowPath.packVisual(FlowPath.PHASE_ORBIT,paletteFor(held.cargo().state()),0);
+            short visual=FlowPath.packVisual(FlowPath.PHASE_ORBIT,RingPalette.paletteFor(held.cargo().state()),0);
             var unit=new FlowPath.Unit(held.id(),clock,source,point,held.peel(),visual);
             failed=true;
             var priorEvicted=ringCapacity>0 && activeNonShredCount()>=ringCapacity
@@ -382,7 +329,7 @@ final class StageSupply {
         if (failed || busy || abortedIds.isEmpty() || (world!=null && world.noSave)) return false;
         busy=true;
         try {
-            var prior=new java.util.HashMap<UUID,Flight>();
+            var prior=new HashMap<UUID,Flight>();
             for (var id : abortedIds) {
                 var f=flights.get(id);
                 if (f==null || f.unit.peel()==null) continue;
@@ -441,7 +388,6 @@ final class StageSupply {
         }
         return null;
     }
-
 
     /** Call once per accepted server frame. Neither wall time nor unloaded time earns a delivery. */
     void tick(ServerLevel level,Vec3 point,double lane) {

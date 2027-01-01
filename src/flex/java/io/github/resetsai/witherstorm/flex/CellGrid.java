@@ -51,7 +51,7 @@ final class CellGrid implements BlockGetter {
             var surface = copyStates();
             var shell = ShellBlocks.STORM.get().defaultBlockState();
             for (int i = covered.nextSetBit(0); i >= 0; i = covered.nextSetBit(i+1)) {
-                if (i>=states.length || !BlockCargo.supports(states[i].getBlock()) || !states[i].getFluidState().isEmpty())
+                if (i>=states.length || !TissueBook.accepts(states[i].getBlock()) || !states[i].getFluidState().isEmpty())
                     throw new IllegalArgumentException("Invalid shell cell");
                 surface[i] = shell;
             }
