@@ -162,8 +162,10 @@ public final class StormScars {
 
     public static StormEdits verified() { return active == null ? null : active.authority; }
     static BodyWounds bodyWounds() { return active == null ? null : active.wounds; }
+    static StormVolume activeVolume() { return active == null ? null : active.volume; }
 
     static boolean commitAuthoritativeRepair(ServerLevel level, StormVolume volume, BlockPos pos) {
+        if (level == null || level.dimension() != StormGenerator.KEY || !level.getServer().isSameThread()) throw new IllegalArgumentException("权威伤口提交必须在 body_v1 维度主线程执行");
         var scars = get(level);
         if (scars.damageUnverified() || !scars.wounds.commitRepair(level, volume, pos)) {
             return false;

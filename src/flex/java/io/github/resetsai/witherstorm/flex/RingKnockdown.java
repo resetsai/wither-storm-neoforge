@@ -38,6 +38,11 @@ public final class RingKnockdown {
 
     private RingKnockdown() {}
 
+    private static boolean immuneToKnockdown(FlowPath.Unit u,long sampleTick) {
+        int phase=FlowPath.visualPhase(u.visual());
+        return u.born()>sampleTick || phase==FlowPath.PHASE_OVERCAP_SHRED || phase==FlowPath.PHASE_LINED_DEFLECT;
+    }
+
     /** Mixin hook (EntityDropProtection): propagate anti-re-suction tag when a knocked FallingBlockEntity shatters. */
     public static void propagateDropProtection(Entity source,ItemEntity dropped) {
         if (!(source instanceof FallingBlockEntity) || dropped==null || source.level().isClientSide()) return;
@@ -84,7 +89,7 @@ public final class RingKnockdown {
         try {
             var res=knockdownNoPersist(supply,level,id,protectTicks,undos);
             if (res==null) return null;
-            commitOrRollback(supply,undos);
+            commitOrRollback(supply,level,undos);
             return res;
         } finally { supply.setBusy(false); }
     }
@@ -105,7 +110,7 @@ public final class RingKnockdown {
         var targets=new ArrayList<UUID>();
         for (var entry : supply.flightsMap().entrySet()) {
             var u=entry.getValue().unit();
-            if (u.born()>clock || FlowPath.visualPhase(u.visual())==FlowPath.PHASE_OVERCAP_SHRED) continue;
+            if (immuneToKnockdown(u,clock)) continue;
             var pos=FlowPath.position(u,supply.laggedCenter(FlowPath.lagTicks(u.id())),radius,clock);
             if (pos.distanceToSqr(blastCenter)<=rSq) targets.add(entry.getKey());
         }
@@ -119,7 +124,7 @@ public final class RingKnockdown {
                 if (res!=null) results.add(res);
             }
             if (results.isEmpty()) return List.of();
-            commitOrRollback(supply,undos);
+            commitOrRollback(supply,level,undos);
             return results;
         } finally { supply.setBusy(false); }
     }
@@ -151,7 +156,7 @@ public final class RingKnockdown {
             if (sampleTick<0) break;
             FlowPath.Hit best=null;
             for (var u : activeUnits) {
-                if (u.born()>sampleTick || FlowPath.visualPhase(u.visual())==FlowPath.PHASE_OVERCAP_SHRED) continue;
+                if (immuneToKnockdown(u,sampleTick)) continue;
                 var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag);
                 best=FlowPath.nearer(best,u.id(),FlowPath.position(u,lagged,radius,sampleTick),eye,end);
             }
@@ -219,8 +224,7 @@ public final class RingKnockdown {
                 if (from.distanceToSqr(to)<1e-6) continue;
                 FlowPath.Hit hit=null;
                 for (var u : snapshot) {
-                    if (knockedIds.contains(u.id()) || u.born()>clock
-                            || FlowPath.visualPhase(u.visual())==FlowPath.PHASE_OVERCAP_SHRED) continue;
+                    if (knockedIds.contains(u.id()) || immuneToKnockdown(u,clock)) continue;
                     var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id()));
                     hit=FlowPath.nearer(hit,u.id(),FlowPath.position(u,lagged,radius,clock),from,to);
                 }
@@ -237,7 +241,7 @@ public final class RingKnockdown {
             if (!undos.isEmpty()) {
                 boolean committed=false;
                 try {
-                    commitOrRollback(supply,undos);
+                    commitOrRollback(supply,level,undos);
                     committed=true;
                 } catch (StageSupplyFile.PreCommitException pre) {
                     throw pre;
@@ -271,8 +275,7 @@ public final class RingKnockdown {
             UUID id,int protectTicks,List<Undo> undos) {
         var f=supply.flightsMap().get(id);
         long clock=supply.time();
-        if (f==null || f.unit().born()>clock
-                || FlowPath.visualPhase(f.unit().visual())==FlowPath.PHASE_OVERCAP_SHRED) return null;
+        if (f==null || immuneToKnockdown(f.unit(),clock)) return null;
         var unitCenter=supply.laggedCenter(FlowPath.lagTicks(f.unit().id()));
         double radius=supply.radius();
         var pos=FlowPath.position(f.unit(),unitCenter,radius,clock);
@@ -321,7 +324,7 @@ public final class RingKnockdown {
         return new StageSupply.KnockdownResult(id,pos,vel,state,stormBlock,protectUntil,true);
     }
 
-    private static void commitOrRollback(StageSupply supply,List<Undo> undos) {
+    private static void commitOrRollback(StageSupply supply,ServerLevel level,List<Undo> undos) {
         try {
             supply.persist();
         } catch (StageSupplyFile.PreCommitException pre) {
@@ -337,6 +340,11 @@ public final class RingKnockdown {
             supply.invalidateMotion();
             supply.clearFailedAfterRollback();
             throw pre;
+        }
+        long now=level.getGameTime();
+        for (var u : undos) {
+            var tgt=u.flight().unit().target();
+            if (tgt!=null) supply.notifyRepairKnockdown(u.id(),tgt.pos(),now);
         }
         // Post-ATOMIC_MOVE RuntimeException: new ledger IS on disk. Keep failed=true and NEVER discard entities.
     }
