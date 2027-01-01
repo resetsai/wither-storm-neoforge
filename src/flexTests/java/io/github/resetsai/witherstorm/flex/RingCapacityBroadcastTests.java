@@ -262,12 +262,10 @@ public final class RingCapacityBroadcastTests {
         int cx = site.getX() >> 4, cz = site.getZ() >> 4;
         int cxEnd = site.east(5).getX() >> 4;
         int czNorth = site.north(4).getZ() >> 4;
-        world.setChunkForced(cx, cz, true);
-        if (cxEnd != cx) world.setChunkForced(cxEnd, cz, true);
-        if (czNorth != cz) {
-            world.setChunkForced(cx, czNorth, true);
-            if (cxEnd != cx) world.setChunkForced(cxEnd, czNorth, true);
-        }
+        boolean forcedBase = world.setChunkForced(cx, cz, true);
+        boolean forcedEast = cxEnd != cx && world.setChunkForced(cxEnd, cz, true);
+        boolean forcedNorth = czNorth != cz && world.setChunkForced(cx, czNorth, true);
+        boolean forcedEastNorth = czNorth != cz && cxEnd != cx && world.setChunkForced(cxEnd, czNorth, true);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) world.getChunk(cx + dx, cz + dz);
         }
@@ -275,16 +273,33 @@ public final class RingCapacityBroadcastTests {
         var state = new Object() {
             StageSupply owner;
             UUID debrisId;
-            int ticks;
-            boolean started, done;
+            int ticks, elapsed;
+            boolean started, done, cleaned;
+        };
+        Runnable cleanup = () -> {
+            if (state.cleaned) return;
+            state.cleaned = true;
+            for (int i = 0; i < 6; i++) world.removeBlock(site.east(i), false);
+            if (forcedBase) world.setChunkForced(cx, cz, false);
+            if (forcedEast) world.setChunkForced(cxEnd, cz, false);
+            if (forcedNorth) world.setChunkForced(cx, czNorth, false);
+            if (forcedEastNorth) world.setChunkForced(cxEnd, czNorth, false);
         };
 
         h.onEachTick(() -> {
             if (state.done) return;
-            if (!state.started) {
+            state.elapsed++;
+            try {
+                if (state.elapsed >= 398) {
+                    state.done = true;
+                    cleanup.run();
+                    return;
+                }
+                if (!state.started) {
                 for (int i = 0; i < 6; i++) {
                     if (!TendrilTrace.loaded(world, site.east(i))
-                            || !TendrilTrace.loaded(world, site.east(i).north(3))) return;
+                            || !TendrilTrace.loaded(world, site.east(i).north(3))
+                            || !TendrilTrace.loaded(world, site.east(i).north(4))) return;
                 }
                 state.started = true;
                 state.owner = new StageSupply(stage);
@@ -340,16 +355,15 @@ public final class RingCapacityBroadcastTests {
                     && reopened.units().size() == 3 && reopened.activeNonShredCount() == 3
                     && reopened.stored() == 3 && reopened.storedNatural() == 3 && reopened.storedDebris() == 0,
                     "Post-shred reload conservation mismatch: " + reopened.status());
-            for (int i = 0; i < 6; i++) world.removeBlock(site.east(i), false);
-            world.setChunkForced(cx, cz, false);
-            if (cxEnd != cx) world.setChunkForced(cxEnd, cz, false);
-            if (czNorth != cz) {
-                world.setChunkForced(cx, czNorth, false);
-                if (cxEnd != cx) world.setChunkForced(cxEnd, czNorth, false);
+                cleanup.run();
+                state.done = true;
+                LogUtils.getLogger().info("R2A_HEADROOM_OK cap=3 received=6 shred=3 storedNatural=3 delta=0");
+                h.succeed();
+            } catch (Throwable ex) {
+                state.done = true;
+                cleanup.run();
+                throw ex;
             }
-            state.done = true;
-            LogUtils.getLogger().info("R2A_HEADROOM_OK cap=3 received=6 shred=3 storedNatural=3 delta=0");
-            h.succeed();
         });
     }
 
@@ -436,8 +450,8 @@ public final class RingCapacityBroadcastTests {
         var site = h.absolutePos(new BlockPos(2, 12, 2));
         int cx = site.getX() >> 4, cz = site.getZ() >> 4;
         int czNorth = site.north(4).getZ() >> 4;
-        world.setChunkForced(cx, cz, true);
-        if (czNorth != cz) world.setChunkForced(cx, czNorth, true);
+        boolean forcedBase = world.setChunkForced(cx, cz, true);
+        boolean forcedNorth = czNorth != cz && world.setChunkForced(cx, czNorth, true);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) world.getChunk(cx + dx, cz + dz);
         }
@@ -445,14 +459,29 @@ public final class RingCapacityBroadcastTests {
         var state = new Object() {
             StageSupply owner;
             int enter;
-            int ticks;
-            boolean started, done;
+            int ticks, elapsed;
+            boolean started, done, cleaned;
+        };
+        Runnable cleanup = () -> {
+            if (state.cleaned) return;
+            state.cleaned = true;
+            world.removeBlock(site, false);
+            if (forcedBase) world.setChunkForced(cx, cz, false);
+            if (forcedNorth) world.setChunkForced(cx, czNorth, false);
         };
 
         h.onEachTick(() -> {
             if (state.done) return;
-            if (!state.started) {
-                if (!TendrilTrace.loaded(world, site) || !TendrilTrace.loaded(world, site.north(3))) return;
+            state.elapsed++;
+            try {
+                if (state.elapsed >= 748) {
+                    state.done = true;
+                    cleanup.run();
+                    return;
+                }
+                if (!state.started) {
+                if (!TendrilTrace.loaded(world, site) || !TendrilTrace.loaded(world, site.north(3))
+                        || !TendrilTrace.loaded(world, site.north(4))) return;
                 state.started = true;
                 state.owner = new StageSupply(stage);
                 state.owner.load(world);
@@ -479,17 +508,20 @@ public final class RingCapacityBroadcastTests {
             if (state.ticks < state.enter + StageSupply.CIRCULATE) return;
             var reopened = new StageSupply(stage);
             reopened.load(world);
-            world.removeBlock(site, false);
-            world.setChunkForced(cx, cz, false);
-            if (czNorth != cz) world.setChunkForced(cx, czNorth, false);
-            state.done = true;
-            h.assertTrue(reopened.ringCapacity() == 0 && reopened.credited() == 1
-                    && reopened.units().isEmpty() && reopened.stored() == 1
-                    && reopened.storedDebris() == 1 && reopened.storedNatural() == 0,
-                    "Zero-cap DEBRIS_EJECT misrouted after reload: " + reopened.status());
-            LogUtils.getLogger().info("R2A_ZERO_CAP_DEBRIS_OK enter={} circulate={} storedDebris=1 storedNatural=0 delta=0",
-                    state.enter, StageSupply.CIRCULATE);
-            h.succeed();
+                cleanup.run();
+                state.done = true;
+                h.assertTrue(reopened.ringCapacity() == 0 && reopened.credited() == 1
+                        && reopened.units().isEmpty() && reopened.stored() == 1
+                        && reopened.storedDebris() == 1 && reopened.storedNatural() == 0,
+                        "Zero-cap DEBRIS_EJECT misrouted after reload: " + reopened.status());
+                LogUtils.getLogger().info("R2A_ZERO_CAP_DEBRIS_OK enter={} circulate={} storedDebris=1 storedNatural=0 delta=0",
+                        state.enter, StageSupply.CIRCULATE);
+                h.succeed();
+            } catch (Throwable ex) {
+                state.done = true;
+                cleanup.run();
+                throw ex;
+            }
         });
     }
 
@@ -501,16 +533,31 @@ public final class RingCapacityBroadcastTests {
         var site = h.absolutePos(new BlockPos(2, 12, 2));
         int cx = site.getX() >> 4, cz = site.getZ() >> 4;
         int czNorth = site.north(4).getZ() >> 4;
-        world.setChunkForced(cx, cz, true);
-        if (czNorth != cz) world.setChunkForced(cx, czNorth, true);
+        boolean forcedBase = world.setChunkForced(cx, cz, true);
+        boolean forcedNorth = czNorth != cz && world.setChunkForced(cx, czNorth, true);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) world.getChunk(cx + dx, cz + dz);
         }
         var center = Vec3.atCenterOf(site).add(24, 6, 0);
-        var state = new Object() { boolean done; };
+        var state = new Object() { boolean done, cleaned; int elapsed; };
+        Runnable cleanup = () -> {
+            if (state.cleaned) return;
+            state.cleaned = true;
+            world.removeBlock(site, false);
+            if (forcedBase) world.setChunkForced(cx, cz, false);
+            if (forcedNorth) world.setChunkForced(cx, czNorth, false);
+        };
 
         h.onEachTick(() -> {
-            if (state.done || !TendrilTrace.loaded(world, site) || !TendrilTrace.loaded(world, site.north(3))) return;
+            if (state.done) return;
+            state.elapsed++;
+            if (state.elapsed >= 298) {
+                state.done = true;
+                cleanup.run();
+                return;
+            }
+            if (!TendrilTrace.loaded(world, site) || !TendrilTrace.loaded(world, site.north(3))
+                    || !TendrilTrace.loaded(world, site.north(4))) return;
             state.done = true;
             try {
                 seedFlights(world, stage, site, center, RingCapacity.MAX_CAPACITY, 100L, FlowPacket.LIMIT, 1);
@@ -550,9 +597,7 @@ public final class RingCapacityBroadcastTests {
                 LogUtils.getLogger().info("R2A_BACK_PRESSURE_OK limit={} shred=1 orbit={} accepted=false",
                         FlowPacket.LIMIT, orbitAfter);
             } finally {
-                world.removeBlock(site, false);
-                world.setChunkForced(cx, cz, false);
-                if (czNorth != cz) world.setChunkForced(cx, czNorth, false);
+                cleanup.run();
             }
             h.succeed();
         });

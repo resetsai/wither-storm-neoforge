@@ -47,6 +47,8 @@ public final class RealTerrainRingFeedTests {
     private final BlockPos site;
     private ServerLevel world;
     private ServerPlayer op;
+    private Vec3 kdPos;
+    private FallingBlockEntity kdEntity;
 
     private RealTerrainRingFeedTests(BlockPos site) {
         this.site = site;
@@ -57,6 +59,22 @@ public final class RealTerrainRingFeedTests {
     }
 
     private void clearSite() {
+        if (kdEntity != null) {
+            var landed = kdEntity.blockPosition();
+            if (!kdEntity.isRemoved()) kdEntity.discard();
+            if (TendrilTrace.loaded(world, landed) && !world.isEmptyBlock(landed)) place(landed, Blocks.AIR);
+            kdEntity = null;
+        }
+        if (kdPos != null) {
+            for (var falling : world.getEntitiesOfClass(FallingBlockEntity.class, AABB.ofSize(kdPos, 16, 32, 16))) {
+                if (!falling.isRemoved()) falling.discard();
+            }
+            var origin = BlockPos.containing(kdPos);
+            for (var p : BlockPos.betweenClosed(origin.offset(-2, -6, -2), origin.offset(2, 2, 2))) {
+                if (TendrilTrace.loaded(world, p) && !world.isEmptyBlock(p)) place(p, Blocks.AIR);
+            }
+            kdPos = null;
+        }
         for (var p : BlockPos.betweenClosed(site.offset(-5, -2, -3), site.offset(5, 6, 3))) {
             if (!world.isEmptyBlock(p)) place(p, Blocks.AIR);
         }
@@ -147,20 +165,32 @@ public final class RealTerrainRingFeedTests {
     }
 
     /** Single top-level onEachTick driver (avoids nested h.onEachTick fastutil concurrent-modification NPE). */
-    private void runFixture(GameTestHelper h, int divisor, Supplier<BooleanSupplier> setup) {
+    private void runFixture(GameTestHelper h, int divisor, int timeoutTicks, Supplier<BooleanSupplier> setup) {
         h.assertTrue(world.getServer() instanceof GameTestServer, "Dedicated GameTest only");
         int cx = site.getX() >> 4, cz = site.getZ() >> 4;
-        h.assertTrue(world.setChunkForced(cx, cz, true), "Failed to force chunk for " + site);
+        boolean forcedSite = world.setChunkForced(cx, cz, true);
+        h.assertTrue(forcedSite, "Failed to force chunk for " + site);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) world.getChunk(cx + dx, cz + dz);
         }
         var driver = new Object() {
             boolean started, done, cleaned;
+            int elapsed;
             BooleanSupplier stepper;
             Runnable cleanup;
         };
         h.onEachTick(() -> {
             if (driver.done) return;
+            driver.elapsed++;
+            if (driver.elapsed >= timeoutTicks - 2) {
+                driver.done = true;
+                if (driver.cleanup != null) driver.cleanup.run();
+                else {
+                    releaseCorridor();
+                    if (forcedSite) world.setChunkForced(cx, cz, false);
+                }
+                return;
+            }
             if (!driver.started) {
                 if (!TendrilTrace.loaded(world, site)) return;
                 driver.started = true;
@@ -229,7 +259,7 @@ public final class RealTerrainRingFeedTests {
     public static void r2bEndToEnd(GameTestHelper h) {
         var t = new RealTerrainRingFeedTests(SITE_E2E);
         t.world = h.getLevel();
-        t.runFixture(h, WORK_SCALE, () -> {
+        t.runFixture(h, WORK_SCALE, 450, () -> {
             var model = StormAssets.load().join();
             var hub = t.site.offset(-4, 15, -71);
             var center = Vec3.atLowerCornerOf(hub);
@@ -291,17 +321,27 @@ public final class RealTerrainRingFeedTests {
                         beam.reset();
                     }
 
-                    // [P0 #1] Strict < 0.60 boundary eliminates IEEE-754 drift across all 5 bands {0..4}.
+                    // [P0 #1 / P1 #2] Exact 0.60 boundary locked across all 5 bands {0..4} at born=10_000L,
+                    // where IEEE-754 rounding pushes t above 0.60 on every band so reverting FlowPath:262 fails.
                     var u0 = st.supply.units().getFirst();
-                    int free = u0.separation();
-                    int enter = FlowPath.ingress(u0, center, radius);
-                    double t60 = u0.born() + free + 0.599 * Math.max(1, enter - free);
-                    double t84 = u0.born() + free + 0.84 * Math.max(1, enter - free);
-                    h.assertTrue(FlowPath.tumble(u0, center, radius, u0.born() + free) == 0.0
-                            && FlowPath.tumble(u0, center, radius, t60) == 0.0,
-                            "Expected zero tumble during TERRAIN_PRY and first 60% of ascent");
-                    h.assertTrue(FlowPath.tumble(u0, center, radius, t84) > 0.0,
-                            "Expected non-zero tumble after 60% ascent threshold");
+                    for (int band = 0; band < FlowPath.LAYERS; band++) {
+                        UUID bandId = null;
+                        for (long n = 1L; bandId == null; n++) {
+                            var candidate = new UUID(0L, n);
+                            if (FlowPath.layer(candidate) == band) bandId = candidate;
+                        }
+                        var u = new FlowPath.Unit(bandId, 10_000L, u0.source(), u0.origin(), u0.peel(), u0.visual());
+                        int free = u.separation();
+                        int enter = FlowPath.ingress(u, center, radius);
+                        double span = Math.max(1, enter - free);
+                        double t60 = u.born() + free + 0.60 * span;
+                        double t84 = u.born() + free + 0.84 * span;
+                        h.assertTrue(FlowPath.tumble(u, center, radius, u.born() + free) == 0.0
+                                && FlowPath.tumble(u, center, radius, t60) == 0.0,
+                                "Expected zero tumble during TERRAIN_PRY and exact 0.60 boundary for band " + band);
+                        h.assertTrue(FlowPath.tumble(u, center, radius, t84) > 0.0,
+                                "Expected non-zero tumble after 60% ascent threshold for band " + band);
+                    }
 
                     t.op.setPos(center);
                     h.assertTrue(t.publishAndSync(h, broadcast, replica, sent, center, radius, st.supply) == 3,
@@ -313,11 +353,13 @@ public final class RealTerrainRingFeedTests {
                     h.assertTrue(kd != null && kd.entitySpawned()
                             && st.supply.isProtectedFromSuction(BlockPos.containing(kd.position())),
                             "Real knockdown or anti-re-suction protection failed");
+                    t.kdPos = kd.position();
                     var spawned = t.world.getEntitiesOfClass(FallingBlockEntity.class,
                             AABB.ofSize(kd.position(), 4, 4, 4));
                     h.assertTrue(!spawned.isEmpty()
                             && StageSupply.isEntityProtectedFromSuction(spawned.getFirst(), t.world.getGameTime()),
                             "Spawned FallingBlockEntity missing knockdown protection tag");
+                    t.kdEntity = spawned.getFirst();
                     h.assertTrue(t.publishAndSync(h, broadcast, replica, sent, center, radius, st.supply) == 2,
                             "Replica draw count mismatch after knockdown (expected 2)");
 
@@ -356,15 +398,15 @@ public final class RealTerrainRingFeedTests {
     public static void r2bThrottle(GameTestHelper h) {
         var t = new RealTerrainRingFeedTests(SITE_THROTTLE);
         t.world = h.getLevel();
-        t.runFixture(h, WORK_SCALE, () -> {
+        t.runFixture(h, WORK_SCALE, 300, () -> {
             var model = StormAssets.load().join();
             var hub = t.site.offset(-4, 15, -71);
             var center = Vec3.atLowerCornerOf(hub);
             double radius = 3000.0 / WORK_SCALE;
             t.forceCorridor(hub, t.site);
-            var supply = new StageSupply(t.stage);
-            supply.load(t.world);
-            RingCapacity.sync(supply, WORK_SCALE, radius);
+            var initSupply = new StageSupply(t.stage);
+            initSupply.load(t.world);
+            RingCapacity.sync(initSupply, WORK_SCALE, radius);
 
             // Deterministic FeedThrottle verification with injectable nanosecond clock.
             var fakeClock = new AtomicLong(1_000_000_000L);
@@ -391,52 +433,97 @@ public final class RealTerrainRingFeedTests {
             h.assertTrue(clampedCd == 12 && throttle.averageNs() > 0L, "Long.MAX_VALUE overflow check failed");
             h.assertTrue(throttle.allowDebit(tick0) && throttle.averageNs() == 0L, "Clock regression reset failed");
 
-            // [P1 #1] TendrilCut.deferThrottle keeps an active tentacle permit alive across cooldown ticks.
+            // [P1 #1 / P1 #3a] Start permitCut on tick0; advance 12 real deferThrottle ticks then continue
+            // with a moving sweep from `miss` so TendrilCut.continuous and permit.tick + 1 == now both pass.
             t.buildSlabRow(t.site, Blocks.OAK_LOG);
             var permitCut = new TendrilCut(t.stage, (w, id) -> id.equals(t.op.getUUID()) ? t.op : null, (w, g, p) -> true);
             int armGroup = 2;
             permitCut.start(t.op, armGroup, t.site, t.site);
             var miss = Vec3.atCenterOf(t.site.above(2));
             permitCut.tickPaths(t.world, armGroup, List.of(List.of(new TendrilCut.Sweep(miss, miss))));
-            for (int dt = 1; dt <= 12; dt++) permitCut.deferThrottle(armGroup, tick0 + dt);
-            h.assertTrue(permitCut.active(armGroup), "TendrilCut.deferThrottle dropped active permit");
-            permitCut.stop(armGroup);
 
-            // [P1 #4] Active PULL beat: real StormBeam.update(..., false) keeps light(1) != null, armed(1), 0 receipts.
+            // [P1 #3b] Drive real StormWork.tick through work.feedThrottle cooldown, skip, preserve, and resume.
             var work = new StormWork(t.stage, (w, id) -> id.equals(t.op.getUUID()) ? t.op : null);
             var idle = StormScore.idle();
-            long pullStart = t.world.getGameTime();
-            work.tick(t.world, new StormPacket(t.stage, pullStart, hub, WORK_SCALE, StormPacket.Mode.LIVE,
-                    pullStart, idle, idle), model);
-            var plan = StormAim.plan(work.frame(), 1, StormPacket.target(t.site, hub, WORK_SCALE), pullStart, 2874);
-            h.assertTrue(plan.reachable(), "Throttle test head 1 target unreachable: " + plan.reason());
             var lift = t.planSlab(t.site);
-            var beam = t.newBeam();
-            beam.arm(t.op, t.site, plan.cue(), lift);
-            var cut = new TendrilCut(t.stage, (w, id) -> id.equals(t.op.getUUID()) ? t.op : null, (w, g, p) -> true);
-            var ids = new HashSet<UUID>();
-            var st = new Object() { int phase, age, deferTicks; };
+            var targetCell = lift.next();
+            var st = new Object() {
+                int phase, permitDefers, age, cooldownTicks, resumeTicks, deferTicks;
+                long pullStart;
+                StormScore.Cue cue;
+            };
 
             return () -> {
                 long now = t.world.getGameTime();
                 if (st.phase == 0) {
-                    var pkt = new StormPacket(t.stage, now, hub, WORK_SCALE, StormPacket.Mode.LIVE,
-                            pullStart, idle, plan.cue(), t.site, StormPaths.EMPTY, null);
-                    work.tick(t.world, pkt, model);
-                    st.age++;
-                    if (work.frame().action().head(1).power() <= 0.0) {
-                        h.assertTrue(st.age < 80, "PULL beat never powered head 1");
+                    if (st.permitDefers < 12) {
+                        st.permitDefers++;
+                        permitCut.deferThrottle(armGroup, now);
+                        h.assertTrue(permitCut.active(armGroup),
+                                "TendrilCut.deferThrottle dropped active permit at dt=" + st.permitDefers);
                         return false;
                     }
-                    var throttled = beam.update(t.world, work.frame(), pkt, cut, work.window, false);
-                    h.assertTrue(throttled.isEmpty() && beam.armed(1) && beam.light(1) != null,
-                            "allowDebit=false must keep beam armed with light(1) != null and 0 receipts");
-                    work.reset();
-                    var paid = t.debitHead(1, lift, supply, beam);
-                    h.assertTrue(paid.size() == 1 && ids.add(paid.getFirst().id()), "First debit failed");
-                    lift.acknowledge(paid.getFirst(), now);
-                    h.assertTrue(supply.receive(t.world, paid.getFirst(), center, radius), "receive rejected");
+                    permitCut.tickPaths(t.world, armGroup,
+                            List.of(List.of(new TendrilCut.Sweep(miss, miss.add(0.25, 0, 0)))));
+                    h.assertTrue(permitCut.active(armGroup),
+                            "permitCut dropped permit or failed TendrilCut.continuous after deferThrottle");
+                    permitCut.stop(armGroup);
+
+                    // Arm work.beam on the exact current tick so cue.start() == now.
+                    st.pullStart = now;
+                    work.tick(t.world, new StormPacket(t.stage, now, hub, WORK_SCALE, StormPacket.Mode.LIVE,
+                            now, idle, idle), model);
+                    work.ready(t.world);
+                    var plan = StormAim.plan(work.frame(), 1, StormPacket.target(targetCell, hub, WORK_SCALE), now, 2874);
+                    h.assertTrue(plan.reachable(), "Throttle test head 1 target unreachable: " + plan.reason());
+                    st.cue = plan.cue();
+                    work.beam.arm(t.op, targetCell, st.cue, lift);
                     st.phase = 1;
+                    return false;
+                }
+                if (st.phase == 1) {
+                    // Advance StormWork until head 1 begins powering on the PULL beat, then trigger a 2-tick cooldown.
+                    var pkt = new StormPacket(t.stage, now, hub, WORK_SCALE, StormPacket.Mode.LIVE,
+                            st.pullStart, idle, st.cue, targetCell, StormPaths.EMPTY, null);
+                    work.tick(t.world, pkt, model);
+                    st.age++;
+                    h.assertTrue(!work.hasFlights(), "Unexpected early debit before cooldown trigger");
+                    double power = work.frame().action() != null ? work.frame().action().head(1).power() : 0.0;
+                    if (power <= 0.0) {
+                        h.assertTrue(st.age < 90, "PULL beat never powered head 1");
+                        return false;
+                    }
+                    int cd = work.feedThrottle.record(now, 45_000_000L);
+                    h.assertTrue(cd == 2 && !work.feedThrottle.allowDebit(now + 1),
+                            "Expected 2-tick cooldown on work.feedThrottle, got " + cd);
+                    st.phase = 2;
+                    return false;
+                }
+                if (st.phase == 2) {
+                    var pkt = new StormPacket(t.stage, now, hub, WORK_SCALE, StormPacket.Mode.LIVE,
+                            st.pullStart, idle, st.cue, targetCell, StormPaths.EMPTY, null);
+                    boolean allow = work.feedThrottle.allowDebit(now);
+                    work.tick(t.world, pkt, model);
+                    if (!allow) {
+                        st.cooldownTicks++;
+                        h.assertTrue(!work.hasFlights() && work.beam.armed(1) && work.beam.light(1) != null
+                                && !work.beam.light(1).contact() && lift.safe(t.world, t.op),
+                                "Cooldown tick must skip debit and preserve work.beam.armed(1), light(1), and StormLift");
+                        return false;
+                    }
+                    if (!work.hasFlights()) {
+                        st.resumeTicks++;
+                        h.assertTrue(st.resumeTicks <= 60,
+                                "StormWork.tick never resumed real debit after cooldown expiry");
+                        return false;
+                    }
+                    h.assertTrue(st.cooldownTicks == 2 && work.beam.light(1) != null && work.beam.light(1).contact(),
+                            "Expected real debit to resume after 2 cooldown ticks (skipped=" + st.cooldownTicks + ")");
+                    work.reset();
+                    var afterDebit = new StageSupply(t.stage);
+                    afterDebit.load(t.world);
+                    t.assertConserved(h, afterDebit, 1);
+                    st.phase = 3;
                     return false;
                 }
                 // [P1 #2, P1 #4] Advance real server ticks: survive 24 deferThrottle ticks, expire after 32 + 4.
@@ -450,10 +537,11 @@ public final class RealTerrainRingFeedTests {
                 if (st.deferTicks < StormLift.MAX_THROTTLE_DEFER_TICKS + StormLift.GRACE_TICKS + 1) return false;
                 h.assertTrue(!lift.safe(t.world, t.op),
                         "StormLift must expire cleanly after MAX_THROTTLE_DEFER_TICKS + GRACE_TICKS");
-                beam.reset();
-                t.assertConserved(h, supply, 1);
-                LogUtils.getLogger().info("R2B_THROTTLE_OK credited=1 deferSurvived=24 expiredAt={} delta=0",
-                        st.deferTicks);
+                var finalSupply = new StageSupply(t.stage);
+                finalSupply.load(t.world);
+                t.assertConserved(h, finalSupply, 1);
+                LogUtils.getLogger().info("R2B_THROTTLE_OK credited=1 cooldownSkipped={} deferSurvived=24 expiredAt={} delta=0",
+                        st.cooldownTicks, st.deferTicks);
                 return true;
             };
         });
@@ -464,7 +552,7 @@ public final class RealTerrainRingFeedTests {
     public static void r2bFullScale(GameTestHelper h) {
         var t = new RealTerrainRingFeedTests(SITE_FULL_SCALE);
         t.world = h.getLevel();
-        t.runFixture(h, 1, () -> {
+        t.runFixture(h, 1, 400, () -> {
             var center = t.origin(1);
             double radius = 3000.0; // 3000.0 / divisor (1)
             var supply = new StageSupply(t.stage);

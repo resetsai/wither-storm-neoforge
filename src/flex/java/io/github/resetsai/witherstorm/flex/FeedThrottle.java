@@ -12,7 +12,7 @@ import java.util.function.LongSupplier;
 final class FeedThrottle {
     static final long DEFAULT_TICK_BUDGET_NS = 20_000_000L; // 20 ms (leaves >=20 ms under M5.2 40 ms P95)
     static final int DEFAULT_WINDOW = 8;
-    // Bounded below StormLift.MAX_DEFER_TICKS (16) so active multi-eye lifts survive back-pressure cooldowns.
+    // Bounded below StormLift.MAX_THROTTLE_DEFER_TICKS (32) so active multi-eye lifts survive back-pressure cooldowns.
     static final int DEFAULT_MAX_COOLDOWN_TICKS = 12;
 
     private final long tickBudgetNs;

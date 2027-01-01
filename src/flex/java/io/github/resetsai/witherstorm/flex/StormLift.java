@@ -95,7 +95,7 @@ final class StormLift {
 
     /** Preserve active lift across FeedThrottle back-pressure ticks within a bounded budget. */
     void deferThrottle(long time) {
-        if (!done() && throttleDeferTicks < MAX_THROTTLE_DEFER_TICKS
+        if (paidAt != Long.MIN_VALUE && !done() && throttleDeferTicks < MAX_THROTTLE_DEFER_TICKS
                 && (deferredAt == Long.MIN_VALUE || time > deferredAt)) {
             deferredAt = time;
             throttleDeferTicks++;
