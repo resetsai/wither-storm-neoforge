@@ -742,12 +742,30 @@ final class StormStage extends SavedData {
         } else {
             var plan=StormAim.plan(frame,head,target,time,seed);
             if (head<0 && plan.reachable() && StormEyeLedger.sample(world,plan.head()).dark()) {
+                boolean sawHealthy=false;
+                String altReason="三眼均已失能，请修复后重新授权";
+                StormAim.Plan fallback=null;
                 for (int h=0;h<StormBeam.HEADS;h++) {
                     if (h==plan.head() || StormEyeLedger.sample(world,h).dark()) continue;
-                    if (pull && (hasDraft(h) || w.beam.armed(h))) continue;
+                    sawHealthy=true;
+                    if (pull && (hasDraft(h) || w.beam.armed(h))) {
+                        altReason="上一次光束尚未结算";
+                        continue;
+                    }
                     var alt=StormAim.plan(frame,h,target,time,seed);
-                    if (alt.reachable()) { plan=alt; break; }
+                    if (!alt.reachable()) {
+                        altReason=alt.reason();
+                        continue;
+                    }
+                    if (frame.eye(h).distance(target)>=StormRay.MAX*divisor) {
+                        altReason="超出光束射程";
+                        continue;
+                    }
+                    fallback=alt;
+                    break;
                 }
+                if (fallback!=null) plan=fallback;
+                else if (sawHealthy) require(false,altReason);
             }
             require(plan.reachable(),plan.reason());
             require(!StormEyeLedger.sample(world,plan.head()).dark(),

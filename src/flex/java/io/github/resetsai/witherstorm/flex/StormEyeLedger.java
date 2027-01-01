@@ -84,6 +84,7 @@ final class StormEyeLedger extends SavedData {
             java.util.Arrays.fill(active,null);
             body=null;
         }
+        java.util.Arrays.fill(TEST_OVERRIDE,null);
     }
 
     private static StormEyeLedger read(CompoundTag tag,Region region) {
@@ -229,7 +230,7 @@ final class StormEyeLedger extends SavedData {
         var server=world.getServer();
         if (!server.isSameThread() || server.overworld()!=world) return false;
         var ledger=current(world,REGIONS[head]);
-        return ledger!=null && !ledger.mask().dark();
+        return ledger!=null && !sample(world,head).dark();
     }
 
     private static final StormEyeMask[] TEST_OVERRIDE=new StormEyeMask[REGIONS.length];
@@ -258,6 +259,13 @@ final class StormEyeLedger extends SavedData {
     static void publish(ServerPlayer player,StormPacket stage,boolean initial) {
         if (stage.mode()==StormPacket.Mode.STOP) return;
         for (var r:REGIONS) {
+            var override=TEST_OVERRIDE[r.head()];
+            if (override!=null) {
+                if (override==UNVERIFIED) continue;
+                PacketDistributor.sendToPlayer(player,new StormEyePacket(stage.id(),stage.epoch(),stage.serverTime(),
+                        0,r.head(),override.latches(),override.words()));
+                continue;
+            }
             var ledger=current(player.serverLevel(),r);
             if (ledger==null) {
                 if (initial || stage.serverTime()%200==0)

@@ -8,9 +8,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -19,12 +22,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -45,6 +52,8 @@ import org.joml.Vector3d;
 @PrefixGameTestTemplate(false)
 public final class StormBeamClosureTests {
     private static final BlockPos ORIGIN = new BlockPos(62000, 500, -960);
+    private static final int EYE_DARK_TIMEOUT = 360;
+    private static final int RIM_OVERLAP_TIMEOUT = 280;
 
     @GameTest(template = "joint")
     public static void arbitraryIrregularAndGlassWoundEyeAttenuationAndRecovery(GameTestHelper h) throws IOException {
@@ -134,7 +143,7 @@ public final class StormBeamClosureTests {
     }
 
     @GameTest(template = "joint")
-    public static void outerRimEscapeCreativeFlightDominanceAndVanillaItemUse(GameTestHelper h) {
+    public static void outerRimEscapeAndCreativeFlightDominance(GameTestHelper h) {
         var axis = new Vec3(0, 0, 1);
         double width = 16.0;
 
@@ -212,12 +221,12 @@ public final class StormBeamClosureTests {
         h.succeed();
     }
 
-    @GameTest(template = "joint", timeoutTicks = 360, batch = "multiBeamClosureEyeDark")
+    @GameTest(template = "joint", timeoutTicks = EYE_DARK_TIMEOUT, batch = "multiBeamClosureEyeDark")
     public static void midDraftEyeDarkeningStopsOnlyDamagedHeadAndPromotesPrimary(GameTestHelper h) {
         new MidDraftEyeDarkRun(h).start();
     }
 
-    @GameTest(template = "joint", timeoutTicks = 280, batch = "multiBeamClosureRimOverlap")
+    @GameTest(template = "joint", timeoutTicks = RIM_OVERLAP_TIMEOUT, batch = "multiBeamClosureRimOverlap")
     public static void damagedRimAttenuatesOnlyDamagedBeamInOverlap(GameTestHelper h) {
         new RimWoundOverlapRun(h).start();
     }
@@ -254,7 +263,8 @@ public final class StormBeamClosureTests {
         return true;
     }
 
-    private static void forceCorridor(ServerLevel level, List<ChunkPos> ownedForced, Vec3 from, Vec3 to, int steps) {
+    private static void forceCorridor(ServerLevel level, Set<ChunkPos> ownedForced, Vec3 from, Vec3 to, int steps) {
+        var unique = new LinkedHashSet<ChunkPos>();
         for (int i = 0; i <= steps; i++) {
             double t = (double) i / steps;
             var p = i == steps ? to : from.lerp(to, t);
@@ -263,13 +273,15 @@ public final class StormBeamClosureTests {
             int pad = (i == 0 || i == steps) ? 3 : 1;
             for (int dx = -pad; dx <= pad; dx++) {
                 for (int dz = -pad; dz <= pad; dz++) {
-                    var cp = new ChunkPos(cx + dx, cz + dz);
-                    if (!ownedForced.contains(cp) && level.setChunkForced(cp.x, cp.z, true)) {
-                        ownedForced.add(cp);
-                    }
-                    level.getChunk(cp.x, cp.z);
+                    unique.add(new ChunkPos(cx + dx, cz + dz));
                 }
             }
+        }
+        for (var cp : unique) {
+            if (!ownedForced.contains(cp) && level.setChunkForced(cp.x, cp.z, true)) {
+                ownedForced.add(cp);
+            }
+            level.getChunk(cp.x, cp.z);
         }
     }
 
@@ -300,12 +312,14 @@ public final class StormBeamClosureTests {
     private static final class MidDraftEyeDarkRun {
         private final GameTestHelper h;
         private final ServerLevel level;
-        private final ArrayList<ChunkPos> forced = new ArrayList<>();
+        private final LinkedHashSet<ChunkPos> forced = new LinkedHashSet<>();
         private final ServerPlayer[] ops = new ServerPlayer[StormBeam.HEADS];
         private final Pig[] pigs = new Pig[StormBeam.HEADS];
         private final BlockPos[] aims = new BlockPos[StormBeam.HEADS];
         private final Vec3[] eyePos = new Vec3[StormBeam.HEADS];
         private StormStage stage;
+        private BlockPos liveSupportPos;
+        private BlockState liveSupportPrev;
         private BlockPos liveBuildPos;
         private BlockState liveBuildPrev;
         private StormRig rig;
@@ -320,6 +334,7 @@ public final class StormBeamClosureTests {
         }
 
         void start() {
+            clearAllTestMasks();
             try {
                 rig = StormAssets.load().join();
                 var previewCue = new StormScore.Cue(StormScore.Beat.PULL, 0, 1, 0, 0, -1, 0L);
@@ -343,6 +358,10 @@ public final class StormBeamClosureTests {
             if (cleaned) return;
             boolean pending = false;
             try {
+                if (h.getTick() >= EYE_DARK_TIMEOUT - 5) {
+                    h.fail("Hard tick guard triggered during waitChunks; tick=" + h.getTick());
+                    return;
+                }
                 boolean ready = true;
                 for (int head = 0; head < StormBeam.HEADS; head++) {
                     if (!neighborhoodReady(level, aims[head])) { ready = false; break; }
@@ -371,6 +390,9 @@ public final class StormBeamClosureTests {
             if (liveBuildPos != null && liveBuildPrev != null) {
                 try { level.setBlock(liveBuildPos, liveBuildPrev, 3); } catch (Throwable ignored) {}
             }
+            if (liveSupportPos != null && liveSupportPrev != null) {
+                try { level.setBlock(liveSupportPos, liveSupportPrev, 3); } catch (Throwable ignored) {}
+            }
             for (var p : pigs) {
                 if (p != null) try { p.discard(); } catch (Throwable ignored) {}
             }
@@ -389,6 +411,10 @@ public final class StormBeamClosureTests {
             var prev = data.get(StormStage.FACTORY, StormStage.FILE);
             boolean pending = false;
             try {
+                if (h.getTick() >= EYE_DARK_TIMEOUT - 5) {
+                    h.fail("Hard tick guard triggered in MidDraftEyeDarkRun; tick=" + h.getTick() + " phase=" + phase);
+                    return;
+                }
                 if (!issued) {
                     stage = newLiveStage(level);
                     data.set(StormStage.FILE, stage);
@@ -422,15 +448,30 @@ public final class StormBeamClosureTests {
                 var state = stage.display(level, level.getGameTime());
 
                 if (phase == 0 && age >= 78 && state.beams().size() == 3) {
-                    // Live active-draft vanilla block placement inside Head 1's active draft zone
+                    // Real vanilla ServerPlayerGameMode.useItem (non-block) + useItemOn (BlockItem) inside Head 1's active draft zone
+                    liveSupportPos = aims[1].above(2);
+                    liveSupportPrev = level.getBlockState(liveSupportPos);
                     liveBuildPos = aims[1].above(3);
                     liveBuildPrev = level.getBlockState(liveBuildPos);
-                    h.assertTrue(level.mayInteract(ops[1], liveBuildPos),
-                            "Vanilla mayInteract inside active live draft zone must stay true");
-                    h.assertTrue(level.setBlock(liveBuildPos, Blocks.OAK_PLANKS.defaultBlockState(), 3),
-                            "Vanilla block placement inside active live draft zone must succeed");
+                    level.setBlock(liveSupportPos, Blocks.STONE.defaultBlockState(), 3);
+                    level.setBlock(liveBuildPos, Blocks.AIR.defaultBlockState(), 3);
+                    ops[1].setPos(Vec3.atCenterOf(liveBuildPos).add(2.0, 0.0, 0.0));
+                    ops[1].setGameMode(GameType.SURVIVAL);
+
+                    ops[1].setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SNOWBALL, 2));
+                    var useItemRes = ops[1].gameMode.useItem(ops[1], level, ops[1].getMainHandItem(), InteractionHand.MAIN_HAND);
+                    h.assertTrue(useItemRes.consumesAction() && ops[1].getMainHandItem().getCount() == 1,
+                            "Vanilla gameMode.useItem inside active live draft zone must succeed and consume 1 item: " + useItemRes);
+
+                    ops[1].setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_PLANKS, 2));
+                    var hit = new BlockHitResult(Vec3.atCenterOf(liveSupportPos).add(0, 0.5, 0), Direction.UP, liveSupportPos, false);
+                    var useOnRes = ops[1].gameMode.useItemOn(ops[1], level, ops[1].getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+                    h.assertTrue(useOnRes.consumesAction() && ops[1].getMainHandItem().getCount() == 1,
+                            "Vanilla gameMode.useItemOn block placement inside active live draft zone must succeed: " + useOnRes);
                     h.assertTrue(level.getBlockState(liveBuildPos).is(Blocks.OAK_PLANKS),
-                            "Block placed inside active live draft zone must remain intact");
+                            "Placed OAK_PLANKS block must exist immediately after useItemOn");
+                    ops[1].setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    ops[1].setGameMode(GameType.CREATIVE);
 
                     // Apply real StormEyeLayout core-0 piercing mask for Head 0 mid-draft
                     var layout0 = new StormEyeLayout(rig, StormEyeLayout.REGIONS[0]);
@@ -447,6 +488,8 @@ public final class StormBeamClosureTests {
                 }
 
                 if (phase == 1) {
+                    h.assertTrue(level.getBlockState(liveBuildPos).is(Blocks.OAK_PLANKS),
+                            "Placed OAK_PLANKS block must survive subsequent StormStage.update(level) tick under active draft");
                     h.assertTrue(state.beam(0) == null, "Darkened Head 0 beam must stop immediately");
                     h.assertTrue(state.cue().lead() == 1, "Head 1 must be promoted to primary: " + state.cue().lead());
                     h.assertTrue(state.switchTick() > 0, "Promotion on eye darkening must set switchTick for smooth blend");
@@ -547,7 +590,7 @@ public final class StormBeamClosureTests {
     private static final class RimWoundOverlapRun {
         private final GameTestHelper h;
         private final ServerLevel level;
-        private final ArrayList<ChunkPos> forced = new ArrayList<>();
+        private final LinkedHashSet<ChunkPos> forced = new LinkedHashSet<>();
         private BlockPos aim0, aim1, midBlock;
         private Vec3 midPos;
         private ServerPlayer op;
@@ -565,6 +608,7 @@ public final class StormBeamClosureTests {
         }
 
         void start() {
+            clearAllTestMasks();
             try {
                 rig = StormAssets.load().join();
                 var c1 = new StormScore.Cue(StormScore.Beat.PULL, 0, 1, -17.5, 11.5, -1, 1L);
@@ -597,6 +641,10 @@ public final class StormBeamClosureTests {
             if (cleaned) return;
             boolean pending = false;
             try {
+                if (h.getTick() >= RIM_OVERLAP_TIMEOUT - 5) {
+                    h.fail("Hard tick guard triggered during rim waitChunks; tick=" + h.getTick());
+                    return;
+                }
                 if (neighborhoodReady(level, aim0) && neighborhoodReady(level, aim1) && neighborhoodReady(level, midBlock)) {
                     pending = true;
                     step();
@@ -632,6 +680,10 @@ public final class StormBeamClosureTests {
             var prev = data.get(StormStage.FACTORY, StormStage.FILE);
             boolean pending = false;
             try {
+                if (h.getTick() >= RIM_OVERLAP_TIMEOUT - 5) {
+                    h.fail("Hard tick guard triggered in RimWoundOverlapRun; tick=" + h.getTick() + " samplePhase=" + samplePhase);
+                    return;
+                }
                 if (!issued) {
                     stage = newLiveStage(level);
                     data.set(StormStage.FILE, stage);
