@@ -73,7 +73,8 @@ final class FlowReplica {
         if (p.serial()<=serial) return false;
         boolean same = p.structure().equals(structure);
         if (p.center()==null) {
-            if (same) {
+            if (same || structure==null) {
+                structure = p.structure();
                 serial = p.serial();
                 forget();
             }

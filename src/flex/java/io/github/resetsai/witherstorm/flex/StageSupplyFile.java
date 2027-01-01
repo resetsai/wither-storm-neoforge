@@ -98,6 +98,16 @@ final class StageSupplyFile {
         write(folder.resolve(id+".ids"),page,PAGE_LIMIT,false);
     }
 
+    /** Remove an unreferenced sealed page file after main-ledger PreCommitException rollback. */
+    void unlinkSealed(UUID id) {
+        if (id==null) return;
+        try {
+            if (Files.deleteIfExists(folder.resolve(id+".ids"))) sync(folder);
+        } catch (IOException ignored) {
+            // Unreferenced page is ignored on reload; best-effort cleanup avoids orphan accumulation.
+        }
+    }
+
     void commit(CompoundTag state) {
         try {
             current();

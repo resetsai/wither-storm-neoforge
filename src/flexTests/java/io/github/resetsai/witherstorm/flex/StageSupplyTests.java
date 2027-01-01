@@ -501,9 +501,17 @@ public final class StageSupplyTests {
                 var spillId=UUID.randomUUID();
                 ids.add(idFile,spillId);
                 h.assertTrue(ids.size()==StageSupplyIds.PAGE+1 && ids.contains(spillId),"Page seal add failed");
-                ids.rollback(sealMark,spillId);
+                ids.rollback(idFile,sealMark,spillId);
                 h.assertTrue(ids.size()==StageSupplyIds.PAGE && !ids.contains(spillId)
                         && ids.save().equals(beforeSealTag),"StageSupplyIds page-seal rollback mismatch");
+                var idFolder=world.getServer().getWorldPath(LevelResource.ROOT).resolve("data")
+                        .resolve("witherstorm_stage_supply").resolve(idStage.toString());
+                try (var stream=Files.list(idFolder)) {
+                    long orphanPages=stream.filter(f -> f.getFileName().toString().endsWith(".ids")).count();
+                    h.assertTrue(orphanPages==0,"Orphan .ids page leaked after rollback: "+orphanPages);
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
                 ids.add(idFile,spillId);
                 var reloadedIds=new StageSupplyIds(idStage);
                 reloadedIds.load(idFile,ids.save());

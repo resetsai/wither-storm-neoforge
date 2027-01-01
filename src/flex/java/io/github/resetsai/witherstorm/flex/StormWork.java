@@ -23,7 +23,7 @@ import org.joml.Vector3d;
 /** Runtime services for one saved stage ID. An order cannot survive a change of binding. */
 final class StormWork {
     private final UUID id;
-    private final StageSupply supply;
+    final StageSupply supply;
     private final CarryNet hands=new CarryNet();
     private final TendrilCut cut;
     private final FlowBroadcast broadcast=new FlowBroadcast();
@@ -272,7 +272,7 @@ final class StormWork {
                     LogUtils.getLogger().error("Stage supply tick post-commit verification failed; supply paused",ex);
                 }
             }
-            boolean allowDebit=feedThrottle.allowDebit(tick);
+            boolean allowDebit=!supply.isFailed() && feedThrottle.allowDebit(tick);
             long debitStart=allowDebit ? feedThrottle.begin() : 0L;
             var beamReceipts=beam.update(world,accepted,state,cut,window,allowDebit);
             receive(world,beamReceipts);
@@ -292,6 +292,7 @@ final class StormWork {
                     }
                 }
                 for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
+                    if (supply.isFailed()) break;
                     var contact=contacts[g];
                     var from=lastDebitedFrame[g]!=null ? lastDebitedFrame[g] : before;
                     if (from==null) cut.stop(g);

@@ -3,6 +3,7 @@ package io.github.resetsai.witherstorm.flex;
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -336,7 +337,7 @@ final class StageSupply {
                 persist();
             } catch (StageSupplyFile.PreCommitException ex) {
                 flights.remove(held.id());
-                if (idAdded) ids.rollback(idMark,held.id());
+                if (idAdded) ids.rollback(file,idMark,held.id());
                 if (priorEvicted!=null) flights.put(priorEvicted.unit.id(),priorEvicted);
                 motion=null;
                 clearFailedAfterRollback();
@@ -452,23 +453,26 @@ final class StageSupply {
         recordCenter(point);
         if (!knockdownProtection.isEmpty()) knockdownProtection.values().removeIf(until -> until<=now);
         if (flights.isEmpty()) return;
+        long prevClock=clock;
         clock=Math.incrementExact(clock);
         boolean changed=false;
+        LinkedHashMap<UUID,Flight> prevFlights=null;
+        ArrayList<Flight> retired=null;
         if (ringCapacity==0) {
             var iterator=flights.values().iterator();
             while (iterator.hasNext()) {
                 var f=iterator.next();
                 if (f.shredStart>=0) {
                     if (clock-f.shredStart<OVERCAP_SHRED_TICKS) continue;
-                    failed=true;
-                    if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
-                    else reserve.add(f.cargo.state(),1);
                 } else {
                     if (clock-f.unit.born()<FlowPath.ingress(f.unit,center,radius)+CIRCULATE) continue;
-                    failed=true;
-                    if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
-                    else reserve.add(f.cargo.state(),1);
                 }
+                if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
+                if (retired==null) retired=new ArrayList<>();
+                failed=true;
+                if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
+                else reserve.add(f.cargo.state(),1);
+                retired.add(f);
                 iterator.remove();
                 motion=null;
                 changed=true;
@@ -479,9 +483,12 @@ final class StageSupply {
             while (iterator.hasNext()) {
                 var f=iterator.next();
                 if (f.shredStart<0 || clock-f.shredStart<OVERCAP_SHRED_TICKS) continue;
+                if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
+                if (retired==null) retired=new ArrayList<>();
                 failed=true;
                 if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
                 else reserve.add(f.cargo.state(),1);
+                retired.add(f);
                 iterator.remove();
                 motion=null;
                 changed=true;
@@ -493,6 +500,7 @@ final class StageSupply {
                     if (activeNonShred<=ringCapacity) break;
                     var f=entry.getValue();
                     if (f.shredStart>=0 || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
+                    if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
                     int palette=FlowPath.visualPalette(f.unit.visual());
                     int bias=FlowPath.visualCorruptionBias(f.unit.visual());
                     short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
@@ -504,7 +512,23 @@ final class StageSupply {
                 }
             }
         }
-        if (changed || clock%CHECKPOINT==0) persist();
+        if (changed || clock%CHECKPOINT==0) {
+            try {
+                persist();
+            } catch (StageSupplyFile.PreCommitException ex) {
+                clock=prevClock;
+                if (retired!=null) {
+                    for (var f : retired) reserve.rollbackUnit(f.cargo.state(),isDebrisBucket(f));
+                }
+                if (prevFlights!=null) {
+                    flights.clear();
+                    flights.putAll(prevFlights);
+                }
+                motion=null;
+                clearFailedAfterRollback();
+                throw ex;
+            }
+        }
     }
 
     KnockdownResult knockdown(ServerLevel level,UUID id,int protectTicks) {

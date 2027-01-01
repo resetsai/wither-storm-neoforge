@@ -93,6 +93,23 @@ final class StormReserve {
         debrisLoose+=amount;
     }
 
+    /** Roll back a single unpersisted loose unit addition after a PreCommitException. */
+    void rollbackUnit(BlockState state,boolean debris) {
+        if (debris) {
+            long count=cooledDebris.getLong(state);
+            require(count>=1,"残骸回滚计数不足");
+            if (count==1) cooledDebris.removeLong(state);
+            else cooledDebris.put(state,count-1);
+            debrisLoose--;
+        } else {
+            long count=bulk.getLong(state);
+            require(count>=1,"储备回滚计数不足");
+            if (count==1) bulk.removeLong(state);
+            else bulk.put(state,count-1);
+            loose--;
+        }
+    }
+
     void add(BlockCargo cargo,UUID rig,Path root) {
         if (!cargo.state().hasBlockEntity()) {
             add(cargo.state(),1);

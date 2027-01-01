@@ -780,6 +780,15 @@ public final class RingCapacityBroadcastTests {
         var upsert2 = new FlowPacket(STAGE_ID, 4, NOW + 3, 3, 4, CENTER, R, List.of(u1Back), List.of());
         h.assertTrue(replica.accept(drop2, NOW + 3) && replica.accept(upsert2, NOW + 3),
                 "Sequential twoStepDelta failed after recovery");
+        // Fresh replica receiving hide(serial=2) must retain serial watermark and reject stale full(serial=1).
+        var fresh = new FlowReplica();
+        fresh.accept(FlowPacket.hide(STAGE_ID, 2, NOW), NOW);
+        var staleFull = new FlowPacket(STAGE_ID, 1, NOW, -1, 1, CENTER, R, List.of(u1), List.of());
+        h.assertTrue(!fresh.accept(staleFull, NOW + 1) && !fresh.visible(NOW + 1),
+                "Fresh replica resurrected hidden ring from stale lower-serial snapshot");
+        var newerFull = new FlowPacket(STAGE_ID, 3, NOW + 2, -1, 3, CENTER, R, List.of(u1), List.of());
+        h.assertTrue(fresh.accept(newerFull, NOW + 2) && fresh.visible(NOW + 2),
+                "Fresh replica rejected newer snapshot after hide");
         LogUtils.getLogger().info("AUDIT_BATCH2_FLOW_REPLICA_SERIAL_OK");
         h.succeed();
     }

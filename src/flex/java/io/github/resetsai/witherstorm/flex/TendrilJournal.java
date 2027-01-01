@@ -87,8 +87,9 @@ final class TendrilJournal {
     // CREATE_NEW excludes another outstanding debit, even if a callback obtained a second controller.
     void prepare(TendrilCut.Receipt receipt) {
         require(pending()==null,"已有触手实材等待入账");
+        var folder = intended.getParent();
+        boolean createdIntent = false;
         try {
-            var folder = intended.getParent();
             boolean created = Files.notExists(folder,LinkOption.NOFOLLOW_LINKS);
             Files.createDirectories(folder);
             var bytes = new ByteArrayOutputStream();
@@ -99,6 +100,7 @@ final class TendrilJournal {
             out.writeInt((int)checksum.getValue());
             require(bytes.size()<=LIMIT,"触手收据超出上限");
             try (var file = FileChannel.open(intended,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)) {
+                createdIntent = true;
                 ByteBuffer buffer = ByteBuffer.wrap(bytes.toByteArray());
                 while (buffer.hasRemaining()) file.write(buffer);
                 file.force(true);
@@ -106,7 +108,18 @@ final class TendrilJournal {
             StageSupplyFile.DirSync.sync(folder);
             if (created) StageSupplyFile.DirSync.sync(folder.getParent());
             require(encode(read(intended)).equals(encode(receipt)),"触手拆取意图回读不符");
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            if (createdIntent) {
+                // No world block has been removed yet; clean up the exclusively created .intent so
+                // a transient fsync/readback failure does not permanently block future debits.
+                try {
+                    Files.deleteIfExists(intended);
+                    StageSupplyFile.DirSync.sync(folder);
+                } catch (IOException cleanupEx) {
+                    e.addSuppressed(cleanupEx);
+                }
+            }
+            if (e instanceof IllegalStateException ise) throw ise;
             throw new IllegalStateException("无法写入触手拆取意图",e);
         }
     }
