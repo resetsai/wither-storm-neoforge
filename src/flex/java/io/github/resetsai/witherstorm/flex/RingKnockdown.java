@@ -107,11 +107,12 @@ public final class RingKnockdown {
         double rSq=clamped*clamped;
         long clock=supply.time();
         double radius=supply.radius();
+        var proj=supply.targetProjector();
         var targets=new ArrayList<UUID>();
         for (var entry : supply.flightsMap().entrySet()) {
             var u=entry.getValue().unit();
-            if (immuneToKnockdown(u,clock)) continue;
-            var pos=FlowPath.position(u,supply.laggedCenter(FlowPath.lagTicks(u.id())),radius,clock,supply.targetProjector());
+            if (immuneToKnockdown(u,clock) || (u.target()!=null && proj==null)) continue;
+            var pos=FlowPath.position(u,supply.laggedCenter(FlowPath.lagTicks(u.id())),radius,clock,proj);
             if (pos.distanceToSqr(blastCenter)<=rSq) targets.add(entry.getKey());
         }
         if (targets.isEmpty()) return List.of();
@@ -154,11 +155,13 @@ public final class RingKnockdown {
         for (int lag=0; lag<=2; lag++) {
             long sampleTick=clock-lag;
             if (sampleTick<0) break;
+            var lagProj=supply.laggedProjector(lag);
+            double lagRadius=supply.laggedRadius(lag);
             FlowPath.Hit best=null;
             for (var u : activeUnits) {
-                if (immuneToKnockdown(u,sampleTick)) continue;
+                if (immuneToKnockdown(u,sampleTick) || (u.target()!=null && lagProj==null)) continue;
                 var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag);
-                best=FlowPath.nearer(best,u.id(),FlowPath.position(u,lagged,radius,sampleTick,supply.targetProjector()),eye,end);
+                best=FlowPath.nearer(best,u.id(),FlowPath.position(u,lagged,lagRadius,sampleTick,lagProj),eye,end);
             }
             if (best!=null && unitId.equals(best.id())) {
                 hit=best;
@@ -168,9 +171,10 @@ public final class RingKnockdown {
         if (hit==null) return null;
         var p=BlockPos.containing(hit.center());
         var targetFlight=supply.flightsMap().get(hit.id());
-        if (targetFlight==null) return null;
+        var curProj=supply.targetProjector();
+        if (targetFlight==null || (targetFlight.unit().target()!=null && curProj==null)) return null;
         var dropPos=BlockPos.containing(FlowPath.position(targetFlight.unit(),
-                supply.laggedCenter(FlowPath.lagTicks(targetFlight.unit().id())),radius,clock,supply.targetProjector()));
+                supply.laggedCenter(FlowPath.lagTicks(targetFlight.unit().id())),radius,clock,curProj));
         var line=new AABB(eye,hit.point()).minmax(new AABB(p)).minmax(new AABB(dropPos)).inflate(.001);
         for (int x=(int)Math.floor(line.minX)>>4; x<=(int)Math.floor(line.maxX)>>4; x++)
             for (int z=(int)Math.floor(line.minZ)>>4; z<=(int)Math.floor(line.maxZ)>>4; z++)
@@ -222,11 +226,12 @@ public final class RingKnockdown {
                 var from=new Vec3(proj.xo,proj.yo,proj.zo);
                 if (from.distanceToSqr(to)>256.0) from=to.subtract(vel);
                 if (from.distanceToSqr(to)<1e-6) continue;
+                var sweepProj=supply.targetProjector();
                 FlowPath.Hit hit=null;
                 for (var u : snapshot) {
-                    if (knockedIds.contains(u.id()) || immuneToKnockdown(u,clock)) continue;
+                    if (knockedIds.contains(u.id()) || immuneToKnockdown(u,clock) || (u.target()!=null && sweepProj==null)) continue;
                     var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id()));
-                    hit=FlowPath.nearer(hit,u.id(),FlowPath.position(u,lagged,radius,clock,supply.targetProjector()),from,to);
+                    hit=FlowPath.nearer(hit,u.id(),FlowPath.position(u,lagged,radius,clock,sweepProj),from,to);
                 }
                 if (hit==null) continue;
                 var blockHit=level.clip(new ClipContext(from,hit.point(),
@@ -276,12 +281,16 @@ public final class RingKnockdown {
         var f=supply.flightsMap().get(id);
         long clock=supply.time();
         if (f==null || immuneToKnockdown(f.unit(),clock)) return null;
+        var proj=supply.targetProjector();
+        if (f.unit().target()!=null && proj==null) return null;
         var unitCenter=supply.laggedCenter(FlowPath.lagTicks(f.unit().id()));
         double radius=supply.radius();
-        var proj=supply.targetProjector();
         var pos=FlowPath.position(f.unit(),unitCenter,radius,clock,proj);
+        var prevProj=supply.laggedProjector(1);
+        if (prevProj==null) prevProj=proj;
+        var prevCenter=supply.laggedCenter(FlowPath.lagTicks(f.unit().id())+1);
         var vel=clock>0
-                ? pos.subtract(FlowPath.position(f.unit(),unitCenter,radius,clock-1,proj))
+                ? pos.subtract(FlowPath.position(f.unit(),prevCenter,supply.laggedRadius(1),clock-1,prevProj))
                 : FlowPath.position(f.unit(),unitCenter,radius,1,proj).subtract(pos);
         if (vel.lengthSqr()>MAX_TANGENTIAL_SPEED*MAX_TANGENTIAL_SPEED)
             vel=vel.normalize().scale(MAX_TANGENTIAL_SPEED);

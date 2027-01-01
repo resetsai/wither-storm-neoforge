@@ -427,6 +427,7 @@ public final class RepairDispatchTests {
                         List.of(Blocks.COBBLESTONE.defaultBlockState(), Blocks.DIRT.defaultBlockState()),
                         List.of(), List.of());
                 supply.tick(world, center, kdRadius);
+                supply.setTargetProjector((pos, face) -> new FlowPath.ProjectedTarget(Vec3.atCenterOf(pos), Vec3.atLowerCornerOf(face.getNormal())));
                 var dispatch = new RepairDispatch(rig);
                 supply.setRepairKnockdownHandler((id, pos, now) -> dispatch.releaseLease(id, pos, now, true));
 

@@ -20,6 +20,7 @@ final class FlowReplica {
     private int historyHead, historyCount;
     private LinkedHashMap<UUID,Track> tracks = new LinkedHashMap<>();
     private final FlowSparks sparks = new FlowSparks();
+    private final Vector3d sparkScratch = new Vector3d();
     private double lastSparkTick = Double.NaN;
 
     @FunctionalInterface interface Sink {
@@ -39,8 +40,10 @@ final class FlowReplica {
         final FlowPath.Unit unit;
         final int lag;
         final long since;
-        long sampled;
+        long sampled, projSerial = -1L;
         boolean sparkEmitted;
+        FlowPath.TargetProjector cachedProj;
+        double cachedTick = Double.NaN, cachedFrac = Double.NaN;
         Vec3 from, to, shown;
         Track(FlowPath.Unit unit,long since) {
             this.unit = unit;
@@ -187,16 +190,24 @@ final class FlowReplica {
             sparks.step((float)(interpTick-lastSparkTick));
             lastSparkTick = interpTick;
         }
+        int drawn = 0;
         for (var track : tracks.values()) {
-            boolean projectedTarget = projector!=null && track.unit.target()!=null;
-            if (projectedTarget) {
-                var endCenter = laggedCenter(track.lag);
-                var priorCenter = prior==null ? endCenter : laggedCenter(track.lag+1);
-                var interpCenter = prior==null ? endCenter : priorCenter.lerp(endCenter,fraction);
-                double interpRadius = prior==null ? latest.radius : prior.radius+(latest.radius-prior.radius)*fraction;
-                track.shown = FlowPath.position(track.unit,interpCenter,interpRadius,interpTick,projector);
-                track.from = track.to = track.shown;
-                track.sampled = -1;
+            if (track.unit.target()!=null) {
+                if (projector==null || projector.project(track.unit.target().pos(),track.unit.target().face())==null) {
+                    track.shown = null;
+                    continue;
+                }
+                if (track.cachedProj!=projector || track.projSerial!=latest.serial
+                        || track.cachedTick!=interpTick || track.cachedFrac!=fraction || track.shown==null) {
+                    var endCenter = laggedCenter(track.lag);
+                    var priorCenter = prior==null ? endCenter : laggedCenter(track.lag+1);
+                    var interpCenter = prior==null ? endCenter : priorCenter.lerp(endCenter,fraction);
+                    double interpRadius = prior==null ? latest.radius : prior.radius+(latest.radius-prior.radius)*fraction;
+                    track.shown = FlowPath.position(track.unit,interpCenter,interpRadius,interpTick,projector);
+                    track.from = track.to = track.shown;
+                    track.cachedProj = projector; track.projSerial = latest.serial;
+                    track.cachedTick = interpTick; track.cachedFrac = fraction; track.sampled = -1;
+                }
             } else {
                 if (track.sampled!=latest.serial) {
                     var endCenter = laggedCenter(track.lag);
@@ -219,27 +230,29 @@ final class FlowReplica {
             if (track.unit.peel()!=null && track.unit.source().equals(track.shown))
                 sink.handoff(track.unit,track.shown,interpTick,latest.radius,ringCenter);
             else sink.cube(track.unit,track.shown,interpTick,latest.radius,ringCenter);
+            drawn++;
         }
-        return tracks.size();
+        return drawn;
     }
 
     private void maybeEmitSparks(Track track,double interpTick,FlowPath.TargetProjector projector) {
         var tgt = track.unit.target();
-        if (tgt==null || track.sparkEmitted || interpTick<tgt.launchTick()) return;
+        if (tgt==null || track.sparkEmitted || projector==null || interpTick<tgt.launchTick()) return;
         double u = Math.clamp((interpTick-tgt.launchTick())/tgt.duration(),0.0,1.0);
         if (tgt.mode()==FlowPath.Target.MODE_DEFLECT && u>=RepairArc.DEFLECT_SPLIT) {
+            var proj = projector.project(tgt.pos(),tgt.face());
+            if (proj==null) return;
             track.sparkEmitted = true;
-            var proj = projector!=null ? projector.project(tgt.pos(),tgt.face()) : null;
-            var center = proj!=null ? proj.worldCenter() : Vec3.atCenterOf(tgt.pos());
-            var normal = proj!=null ? proj.worldNormal() : Vec3.atLowerCornerOf(tgt.face().getNormal());
-            var stop = new Vector3d();
-            RepairArc.standoffPoint(center.x,center.y,center.z,normal.x,normal.y,normal.z,stop);
-            sparks.emitDeflect(stop.x,stop.y,stop.z,normal.x,normal.y,normal.z,14,
+            var center = proj.worldCenter();
+            var normal = proj.worldNormal();
+            RepairArc.standoffPoint(center.x,center.y,center.z,normal.x,normal.y,normal.z,sparkScratch);
+            sparks.emitDeflect(sparkScratch.x,sparkScratch.y,sparkScratch.z,normal.x,normal.y,normal.z,14,
                     FlowPath.seed(track.unit.id())^tgt.launchTick());
         } else if (tgt.mode()==FlowPath.Target.MODE_REPAIR && u>=0.98) {
+            var proj = projector.project(tgt.pos(),tgt.face());
+            if (proj==null) return;
             track.sparkEmitted = true;
-            var proj = projector!=null ? projector.project(tgt.pos(),tgt.face()) : null;
-            var center = proj!=null ? proj.worldCenter() : Vec3.atCenterOf(tgt.pos());
+            var center = proj.worldCenter();
             sparks.emitArrival(center.x,center.y,center.z,8,FlowPath.seed(track.unit.id())^tgt.launchTick());
         }
     }

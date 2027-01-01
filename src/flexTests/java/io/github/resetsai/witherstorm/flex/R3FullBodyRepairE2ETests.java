@@ -8,6 +8,7 @@ import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,15 +26,16 @@ import org.slf4j.Logger;
 
 /**
  * R3-5 Full-Body Repair End-to-End Acceptance GameTests:
- * 1. BodyConnectivity bounded zero-sync-chunk-load BFS (isolated islands, cold chunks, glass, connected body).
- * 2. Overworld 3D target projection (FlowPath.TargetProjector + RepairArc + FlowReplica sparks).
+ * 1. BodyConnectivity bounded zero-sync-chunk-load BFS (isolated islands, real authored cold chunks, cross-border BFS, glass, connected body).
+ * 2. Overworld 3D target projection (CachedProjector identity reuse, deformed StormFrame, FlowReplica null-projector skip & deferred sparks).
  * 3. Full closed-loop carve -> glass-lining deflect -> unline -> heal + strict material conservation.
- * 4. Projected Overworld knockdown + 70-tick WoundQueue cooldown + re-dispatch.
+ * 4. Projected Overworld knockdown at mid-flight (non-zero origin, deformed frame, raw-coord miss, null-projector guard, 70-tick cooldown).
  */
 @GameTestHolder("witherstorm")
 @PrefixGameTestTemplate(false)
 public final class R3FullBodyRepairE2ETests {
     private static final Logger LOG = LogUtils.getLogger();
+    private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
 
     private R3FullBodyRepairE2ETests() {}
 
@@ -47,7 +49,6 @@ public final class R3FullBodyRepairE2ETests {
                 for (int x = b.x0() + 4; x < b.x1() - 4; x += 5) {
                     int base = volume.stateAt(x, y, z);
                     if (base <= 0 || base >= palette.length || volume.coreBounds().contains(x, y, z)) continue;
-                    // Check a dense 5x5x5 authored neighborhood (>= 64 authored cells)
                     int count = 0;
                     for (int dy = -2; dy <= 2; dy++) {
                         for (int dz = -2; dz <= 2; dz++) {
@@ -57,13 +58,50 @@ public final class R3FullBodyRepairE2ETests {
                             }
                         }
                     }
-                    if (count >= 90) {
-                        return new BlockPos(x, y, z);
-                    }
+                    if (count >= 90) return new BlockPos(x, y, z);
                 }
             }
         }
         throw new IllegalStateException("No dense Overworld-height authored body site found in StormVolume");
+    }
+
+    private static BlockPos findUnloadedAuthoredCell(StormVolume volume, ServerLevel world) {
+        var b = volume.bounds();
+        int minY = Math.max(b.y0(), world.getMinBuildHeight() + 4);
+        int maxY = Math.min(b.y1(), world.getMaxBuildHeight() - 4);
+        for (int z = b.z0(); z < b.z1(); z += 16) {
+            for (int x = b.x0(); x < b.x1(); x += 16) {
+                if (world.getChunkSource().getChunkNow(x >> 4, z >> 4) != null) continue;
+                for (int y = minY; y < maxY; y += 4) {
+                    if (volume.stateAt(x, y, z) > 0) return new BlockPos(x, y, z);
+                }
+            }
+        }
+        throw new IllegalStateException("No unloaded authored cell found inside StormVolume");
+    }
+
+    private static BlockPos[] findHotColdBorderPair(StormVolume volume, ServerLevel world) {
+        var b = volume.bounds();
+        int minY = Math.max(b.y0() + 1, world.getMinBuildHeight() + 4);
+        int maxY = Math.min(b.y1() - 1, world.getMaxBuildHeight() - 4);
+        for (int z = b.z0() + 1; z < b.z1() - 1; z += 4) {
+            for (int x = b.x0() + 1; x < b.x1() - 1; x += 4) {
+                int cx = x >> 4, cz = z >> 4;
+                if (world.getChunkSource().getChunkNow(cx, cz) != null) continue;
+                for (Direction d : HORIZONTAL) {
+                    int hx = x + d.getStepX(), hz = z + d.getStepZ();
+                    if ((hx >> 4) == cx && (hz >> 4) == cz) continue;
+                    if (world.getChunkSource().getChunkNow(hx >> 4, hz >> 4) == null) continue;
+                    for (int y = minY; y < maxY; y += 4) {
+                        if (volume.stateAt(x, y, z) > 0 && volume.stateAt(hx, y, hz) > 0
+                                && !volume.coreBounds().contains(hx, y, hz)) {
+                            return new BlockPos[]{new BlockPos(hx, y, hz), new BlockPos(x, y, z)};
+                        }
+                    }
+                }
+            }
+        }
+        throw new IllegalStateException("No hot/cold chunk-border authored pair found inside StormVolume");
     }
 
     private static StageSupply createSeededSupply(ServerLevel overworld, Vec3 center, double radius, int orbitCount, int reserveCount) {
@@ -72,9 +110,10 @@ public final class R3FullBodyRepairE2ETests {
         var ids = new StageSupplyIds(stageId);
         var flights = new LinkedHashMap<UUID, StageSupply.Flight>();
         for (int i = 0; i < orbitCount; i++) {
-            UUID uid = UUID.randomUUID();
+            UUID uid = new UUID(0x1000_0000_0000_0000L + (long) i * 0x37E2_91A5_4B0CL,
+                    0x2000_0000_0000_0001L + (long) i * 0x51A7_C3D9_8F13L);
             ids.add(file, uid);
-            BlockPos src = BlockPos.containing(center).offset(i * 2, 4, 0);
+            BlockPos src = BlockPos.containing(center).offset(i * 12, 4, 0);
             short vis = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STONE, 0);
             var unit = new FlowPath.Unit(uid, 0L, Vec3.atCenterOf(src), center, null, vis, null);
             flights.put(uid, new StageSupply.Flight(unit, src, BlockCargo.plain(Blocks.COBBLESTONE.defaultBlockState()), -1L, false, false));
@@ -100,7 +139,7 @@ public final class R3FullBodyRepairE2ETests {
         return level.isPositionEntityTicking(site);
     }
 
-    /** 1. BodyConnectivity rejects cold chunks (zero sync load), isolated islands, glass/wounds; accepts connected mass. */
+    /** 1. BodyConnectivity rejects real authored cold chunks & cross-border cold BFS without sync load, plus isolated islands & glass. */
     @GameTest(template = "joint", batch = "r35Conn", timeoutTicks = 200)
     public static void connectivityPredicateRejectsIsolatedAndColdNeighbors(GameTestHelper h) {
         ServerLevel world = h.getLevel();
@@ -108,11 +147,13 @@ public final class R3FullBodyRepairE2ETests {
         var volume = rig.design().volume();
         BlockState[] palette = StormGenerator.states(volume);
         BlockPos site = findOverworldCompatibleBodySite(volume, world);
+        BlockPos coldAuthored = findUnloadedAuthoredCell(volume, world);
+        BlockPos[] borderPair = findHotColdBorderPair(volume, world);
+        BlockPos hotEdge = borderPair[0], coldNeighbor = borderPair[1];
 
-        // Prepare a loaded 5x5x5 region around site on the test level
         var saved = new LinkedHashMap<BlockPos, BlockState>();
         try {
-            // Clear a 7x7x7 shell around site first to isolate it cleanly
+            // (A) Small isolated 2x2x2 island (< MIN_COMPONENT_MASS=64, outside core)
             for (int dy = -3; dy <= 3; dy++) {
                 for (int dz = -3; dz <= 3; dz++) {
                     for (int dx = -3; dx <= 3; dx++) {
@@ -122,8 +163,6 @@ public final class R3FullBodyRepairE2ETests {
                     }
                 }
             }
-
-            // (A) Small isolated 2x2x2 island (<= 8 authored blocks < MIN_COMPONENT_MASS=64, outside core)
             int islandCount = 0;
             for (int dy = 0; dy <= 1; dy++) {
                 for (int dz = 0; dz <= 1; dz++) {
@@ -139,21 +178,34 @@ public final class R3FullBodyRepairE2ETests {
             }
             h.assertTrue(islandCount > 0 && islandCount < BodyConnectivity.MIN_COMPONENT_MASS,
                     "Expected small isolated island < MIN_COMPONENT_MASS, got " + islandCount);
-            h.assertTrue(!world.getBlockState(site).isAir() && !volume.coreBounds().contains(site.getX(), site.getY(), site.getZ()),
-                    "Site must be non-air and outside coreBounds to exercise BFS mass threshold");
             var wounds = new BodyWounds();
             var connSmall = new BodyConnectivity(world, wounds, volume);
             h.assertFalse(connSmall.isConnected(site), "Isolated small island must fail connectivity");
 
-            // (B) Cold chunk probe must return false and NEVER force-load the chunk
-            BlockPos coldPos = new BlockPos(400_000, site.getY(), 400_000);
-            h.assertTrue(world.getChunkSource().getChunkNow(coldPos.getX() >> 4, coldPos.getZ() >> 4) == null,
-                    "Precondition: cold probe chunk must be unloaded");
-            h.assertFalse(connSmall.isConnected(coldPos), "Cold chunk cell must fail closed");
-            h.assertTrue(world.getChunkSource().getChunkNow(coldPos.getX() >> 4, coldPos.getZ() >> 4) == null,
-                    "BodyConnectivity must NEVER synchronously load cold chunks");
+            // (B) Real authored cold cell inside volume.bounds() (stateAt > 0) -> must reach liveState and NEVER sync-load
+            h.assertTrue(volume.stateAt(coldAuthored.getX(), coldAuthored.getY(), coldAuthored.getZ()) > 0,
+                    "Cold probe must be an authored volume cell");
+            h.assertTrue(world.getChunkSource().getChunkNow(coldAuthored.getX() >> 4, coldAuthored.getZ() >> 4) == null,
+                    "Precondition: authored cold chunk must be unloaded");
+            h.assertFalse(connSmall.isConnected(coldAuthored), "Authored cold chunk cell must fail closed");
+            h.assertTrue(world.getChunkSource().getChunkNow(coldAuthored.getX() >> 4, coldAuthored.getZ() >> 4) == null,
+                    "BodyConnectivity must NEVER synchronously load authored cold chunks");
 
-            // (C) Fill full 5x5x5 authored mass (>= 90 intact cells >= MIN_COMPONENT_MASS=64) -> must pass
+            // (B2) Cross-border BFS: hot chunk authored edge adjacent to unloaded authored coldNeighbor
+            var hotChunk = world.getChunkSource().getChunkNow(hotEdge.getX() >> 4, hotEdge.getZ() >> 4);
+            h.assertTrue(hotChunk != null, "Precondition: hotEdge chunk must already be loaded");
+            BlockState prevHot = hotChunk.getBlockState(hotEdge);
+            int hotSt = volume.stateAt(hotEdge.getX(), hotEdge.getY(), hotEdge.getZ());
+            hotChunk.setBlockState(hotEdge, palette[hotSt], false);
+            h.assertTrue(world.getChunkSource().getChunkNow(coldNeighbor.getX() >> 4, coldNeighbor.getZ() >> 4) == null,
+                    "Precondition: cross-border cold neighbor chunk must remain unloaded");
+            var connEdge = new BodyConnectivity(world, wounds, volume);
+            h.assertFalse(connEdge.isConnected(hotEdge), "Hot edge abutting unloaded cold chunk must fail closed below 64 mass");
+            h.assertTrue(world.getChunkSource().getChunkNow(coldNeighbor.getX() >> 4, coldNeighbor.getZ() >> 4) == null,
+                    "Cross-border BFS must NEVER synchronously load adjacent cold chunk");
+            hotChunk.setBlockState(hotEdge, prevHot, false);
+
+            // (C) Fill full 5x5x5 authored mass (>= 64 intact cells) -> must pass
             int filled = 0;
             for (int dy = -2; dy <= 2; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
@@ -168,44 +220,42 @@ public final class R3FullBodyRepairE2ETests {
                 }
             }
             h.assertTrue(filled >= BodyConnectivity.MIN_COMPONENT_MASS, "Expected >= 64 intact authored blocks");
-            var connFull = new BodyConnectivity(world, wounds, volume);
-            h.assertTrue(connFull.isConnected(site), "Connected >=64-block intact body mass must pass connectivity");
+            h.assertTrue(new BodyConnectivity(world, wounds, volume).isConnected(site),
+                    "Connected >=64-block intact body mass must pass connectivity");
 
             // (D) Glass cell and wounded cell itself must fail connectivity
             world.setBlock(site, Blocks.GLASS.defaultBlockState(), 2);
-            var connGlass = new BodyConnectivity(world, wounds, volume);
-            h.assertFalse(connGlass.isConnected(site), "Glass-lined cell must not count as intact structural mass");
+            h.assertFalse(new BodyConnectivity(world, wounds, volume).isConnected(site),
+                    "Glass-lined cell must not count as intact structural mass");
             world.setBlock(site, Blocks.AIR.defaultBlockState(), 2);
             wounds.recordSection(Section.at(site.getX(), site.getY(), site.getZ()), new long[]{site.asLong()}, null);
-            var connWound = new BodyConnectivity(world, wounds, volume);
-            h.assertFalse(connWound.isConnected(site), "Wounded cell must not count as intact structural mass");
+            h.assertFalse(new BodyConnectivity(world, wounds, volume).isConnected(site),
+                    "Wounded cell must not count as intact structural mass");
 
-            LOG.info("R3-5 connectivityPredicateRejectsIsolatedAndColdNeighbors PASS site={} filled={}",
-                    site.toShortString(), filled);
+            LOG.info("R3-5 connectivityPredicateRejectsIsolatedAndColdNeighbors PASS site={} cold={} filled={}",
+                    site.toShortString(), coldAuthored.toShortString(), filled);
             h.succeed();
         } finally {
-            for (var e : saved.entrySet()) {
-                world.setBlock(e.getKey(), e.getValue(), 2);
-            }
+            for (var e : saved.entrySet()) world.setBlock(e.getKey(), e.getValue(), 2);
         }
     }
 
-    /** 2. Overworld 3D target projection maps body_v1 wound coordinates onto deformed StormFrame surface & sparks. */
+    /** 2. Deformed StormFrame 3D projection, CachedProjector reuse, and FlowReplica null-projector skip + deferred sparks. */
     @GameTest(template = "joint", batch = "r35Proj", timeoutTicks = 100)
     public static void overworldTargetProjectionMatchesDeformedStormFrame(GameTestHelper h) {
         StormRig rig = StormAssets.load().join();
         StormVolume volume = rig.design().volume();
         BlockPos origin = new BlockPos(80, 720, 160);
-        StormScore.Pose pose = StormScore.sample(45.0, StormScore.idle());
-        StormFrame frame = rig.frame(pose);
+        StormFrame frame = rig.frame(StormScore.sample(45.0, StormScore.idle()));
         var projector = FlowPath.projector(origin, 1, frame);
         h.assertTrue(projector != null, "Projector must be non-null for valid frame");
 
         BlockPos bodyPos = new BlockPos(2, -582, 998);
         Direction face = Direction.SOUTH;
         var projected = projector.project(bodyPos, face);
+        h.assertTrue(projector.project(bodyPos, face) == projected,
+                "CachedProjector must reuse ProjectedTarget instance on repeated same-frame queries");
 
-        // Manually verify exact match with StormFrame.project(rig.bind(...)) + origin
         int g = volume.groupAt(bodyPos.getX(), bodyPos.getY(), bodyPos.getZ());
         double cx = bodyPos.getX() + 0.5, cy = bodyPos.getY() + 0.5, cz = bodyPos.getZ() + 0.5;
         var expectedModel = frame.project(rig.bind(Math.max(0, g), cx, cy, cz), new Vector3d(cx, cy, cz));
@@ -218,27 +268,31 @@ public final class R3FullBodyRepairE2ETests {
         h.assertTrue(Math.abs(projected.worldNormal().length() - 1.0) < 1e-6,
                 "Projected worldNormal must be unit length");
 
-        // Verify FlowPath.position at arrival u=1.0 lands on projected worldCenter
         Vec3 center = Vec3.atLowerCornerOf(origin);
-        UUID id = UUID.randomUUID();
+        UUID id = new UUID(0x2000_0000_0000_0001L, 0x3000_0000_0000_0001L);
         var repairTgt = new FlowPath.Target(bodyPos, 100L, 40, face, FlowPath.Target.MODE_REPAIR);
         var repairUnit = new FlowPath.Unit(id, 0L, center.add(20, 0, 20), center, null,
                 FlowPath.packVisual(FlowPath.PHASE_REPAIR_DIRECT, FlowPath.PALETTE_STONE, 0), repairTgt);
         Vec3 arrivalPos = FlowPath.position(repairUnit, center, 120.0, 140.0, projector);
-        h.assertTrue(arrivalPos.distanceTo(expectedWorld) < 1e-4,
-                "MODE_REPAIR arrival must land on deformed Overworld wound center, delta="
-                        + arrivalPos.distanceTo(expectedWorld));
+        h.assertTrue(arrivalPos.distanceTo(expectedWorld) < 1e-4, "MODE_REPAIR arrival must land on deformed wound center");
 
-        // Verify MODE_DEFLECT at DEFLECT_SPLIT lands on 0.5-block projected standoff plane
         var deflectTgt = new FlowPath.Target(bodyPos, 100L, 44, face, FlowPath.Target.MODE_DEFLECT);
         var deflectUnit = new FlowPath.Unit(id, 0L, center.add(20, 0, 20), center, null,
                 FlowPath.packVisual(FlowPath.PHASE_LINED_DEFLECT, FlowPath.PALETTE_STONE, 0), deflectTgt);
         double peakTick = 100.0 + 44.0 * RepairArc.DEFLECT_SPLIT;
         Vec3 deflectPeak = FlowPath.position(deflectUnit, center, 120.0, peakTick, projector);
         Vec3 expectedStandoff = expectedWorld.add(projected.worldNormal().scale(RepairArc.STANDOFF));
-        h.assertTrue(deflectPeak.distanceTo(expectedStandoff) < 1e-3,
-                "MODE_DEFLECT peak must land on 0.5-block projected standoff plane, delta="
-                        + deflectPeak.distanceTo(expectedStandoff));
+        h.assertTrue(deflectPeak.distanceTo(expectedStandoff) < 1e-3, "MODE_DEFLECT peak must land on 0.5-block projected standoff");
+
+        // Verify FlowReplica skips targeted flight & defers sparks when projector==null, then emits once projector arrives
+        var replica = new FlowReplica();
+        replica.accept(new FlowPacket(UUID.randomUUID(), 1L, 125L, -1L, 1L, center, 120.0, List.of(deflectUnit), List.of()), 200L);
+        int drawnNull = replica.draw(200L, 0.0, (uid, pos) -> {}, null);
+        h.assertTrue(drawnNull == 0 && replica.sparks().activeCount() == 0,
+                "Targeted flight must not draw or consume sparks while projector==null");
+        int drawnReady = replica.draw(200L, 0.0, (uid, pos) -> {}, projector);
+        h.assertTrue(drawnReady == 1 && replica.sparks().activeCount() > 0,
+                "Targeted deflect flight must draw and emit sparks once projector becomes ready");
 
         LOG.info("R3-5 overworldTargetProjectionMatchesDeformedStormFrame PASS worldCenter={}", expectedWorld);
         h.succeed();
@@ -254,11 +308,9 @@ public final class R3FullBodyRepairE2ETests {
         var volume = rig.design().volume();
         BlockState[] palette = StormGenerator.states(volume);
 
-        // Use Overworld-compatible dense body site so test works on both body_v1 and fallback GameTestServer
         BlockPos site = findOverworldCompatibleBodySite(volume, targetLevel);
         Section siteSection = Section.at(site.getX(), site.getY(), site.getZ());
-        int authoredIdx = volume.stateAt(site.getX(), site.getY(), site.getZ());
-        BlockState authoredState = palette[authoredIdx];
+        BlockState authoredState = palette[volume.stateAt(site.getX(), site.getY(), site.getZ())];
 
         var forced = new ArrayList<ChunkPos>();
         int cx = site.getX() >> 4, cz = site.getZ() >> 4;
@@ -269,7 +321,7 @@ public final class R3FullBodyRepairE2ETests {
             }
         }
 
-        int[] stage = {0}; // 0=waitChunks, 1=waitDeflect, 2=waitRepair, 3=done
+        int[] stage = {0};
         var saved = new LinkedHashMap<BlockPos, BlockState>();
         Runnable cleanup = () -> {
             if (stage[0] == 3) return;
@@ -293,21 +345,16 @@ public final class R3FullBodyRepairE2ETests {
             try {
                 if (stage[0] == 0) {
                     if (!allForcedLoaded(targetLevel, cx, cz, site)) return;
-                    // Build intact 5x5x5 authored structural neighborhood around site
                     for (int dy = -2; dy <= 2; dy++) {
                         for (int dz = -2; dz <= 2; dz++) {
                             for (int dx = -2; dx <= 2; dx++) {
                                 BlockPos p = site.offset(dx, dy, dz);
                                 saved.put(p, targetLevel.getBlockState(p));
                                 int st = volume.stateAt(p.getX(), p.getY(), p.getZ());
-                                if (st > 0 && st < palette.length) {
-                                    targetLevel.setBlock(p, palette[st], 2);
-                                }
+                                if (st > 0 && st < palette.length) targetLevel.setBlock(p, palette[st], 2);
                             }
                         }
                     }
-
-                    // Step 1: Line carved site with glass -> expect MODE_DEFLECT, glass untouched, zero material loss
                     targetLevel.setBlock(site, Blocks.GLASS.defaultBlockState(), 2);
                     var wounds = new BodyWounds();
                     wounds.recordSection(siteSection, new long[]{site.asLong()}, null);
@@ -318,8 +365,7 @@ public final class R3FullBodyRepairE2ETests {
                             BlockPos.ZERO, null, p -> false, new BodyConnectivity(targetLevel, wounds, volume).predicate());
                     h.assertTrue(deflectTick.deflected() == 1 && deflectTick.dispatched() == 0,
                             "Glass-lined wound must trigger MODE_DEFLECT feedback, got " + deflectTick);
-                    h.assertTrue(targetLevel.getBlockState(site).is(Blocks.GLASS),
-                            "Glass lining must remain completely untouched");
+                    h.assertTrue(targetLevel.getBlockState(site).is(Blocks.GLASS), "Glass lining must remain untouched");
 
                     supplyBox[0] = supply;
                     dispatchBox[0] = dispatch;
@@ -341,9 +387,8 @@ public final class R3FullBodyRepairE2ETests {
                             BlockPos.ZERO, null, p -> false, new BodyConnectivity(targetLevel, wounds, volume).predicate());
                     long afterDeflectTotal = supply.flightsMap().size() + supply.reserve().size() + supply.placed();
                     h.assertTrue(afterDeflectTotal == initialTotalBox[0] && supply.placed() == 0,
-                            "Deflect must preserve 100% material conservation without consuming blocks");
+                            "Deflect must preserve 100% material conservation");
 
-                    // Step 2: Remove glass -> reconfirm air cell -> dispatch & heal
                     targetLevel.setBlock(site, Blocks.AIR.defaultBlockState(), 2);
                     wounds.recordSection(siteSection, null, new long[]{site.asLong()});
                     wounds.recordSection(siteSection, new long[]{site.asLong()}, null);
@@ -370,14 +415,12 @@ public final class R3FullBodyRepairE2ETests {
                     var repairDone = dispatch.tick(targetLevel, supply, wounds, volume, center, 80.0,
                             BlockPos.ZERO, null, p -> false, new BodyConnectivity(targetLevel, wounds, volume).predicate());
                     h.assertTrue(repairDone.committed() == 1, "Repair arrival must commit 1 block, got " + repairDone);
-                    h.assertTrue(targetLevel.getBlockState(site).equals(authoredState),
-                            "Healed cell must match authored StormVolume block state");
+                    h.assertTrue(targetLevel.getBlockState(site).equals(authoredState), "Healed cell must match authored state");
                     h.assertFalse(dispatch.isLeased(site), "Lease must clear after commit");
 
                     long finalTotal = supply.flightsMap().size() + supply.reserve().size() + supply.placed();
                     h.assertTrue(finalTotal == initialTotalBox[0] && supply.placed() == 1,
-                            "Strict conservation violated: initial=" + initialTotalBox[0] + " final=" + finalTotal
-                                    + " placed=" + supply.placed());
+                            "Strict conservation violated: initial=" + initialTotalBox[0] + " final=" + finalTotal);
 
                     cleanup.run();
                     LOG.info("R3-5 fullBodyClosedLoopRepairDeflectHealAndConservation PASS level={} site={} total={}",
@@ -391,14 +434,22 @@ public final class R3FullBodyRepairE2ETests {
         });
     }
 
-    /** 4. Projected Overworld knockdown drops block at projected world coords and enforces 70-tick cooldown. */
-    @GameTest(template = "joint", batch = "r35Knock", timeoutTicks = 250)
+    /** 4. Non-zero origin deformed mid-flight knockdown: raw coords miss, null-projector blocked, projected hit + 70-tick cooldown. */
+    @GameTest(template = "joint", batch = "r35Knock", timeoutTicks = 350)
     public static void projectedKnockdownReleasesLeaseAndEnforcesCooldown(GameTestHelper h) {
         ServerLevel overworld = h.getLevel();
         var rig = StormAssets.load().join();
         var volume = rig.design().volume();
         BlockState[] palette = StormGenerator.states(volume);
         BlockPos site = findOverworldCompatibleBodySite(volume, overworld);
+        StormFrame deformed = rig.frame(StormScore.sample(45.0, StormScore.idle()));
+        Vec3 p0 = FlowPath.projector(BlockPos.ZERO, 1, deformed).project(site, Direction.UP).worldCenter();
+        int originY = Math.clamp(120 - (int) Math.round(p0.y),
+                overworld.getMinBuildHeight() + 32 - (int) Math.floor(p0.y),
+                overworld.getMaxBuildHeight() - 32 - (int) Math.ceil(p0.y));
+        BlockPos origin = new BlockPos(site.getX() + 96, originY, site.getZ() + 128);
+        Vec3 center = new Vec3(origin.getX(), originY, origin.getZ());
+        var projector = FlowPath.projector(origin, 1, deformed);
 
         var forced = new ArrayList<ChunkPos>();
         int cx = site.getX() >> 4, cz = site.getZ() >> 4;
@@ -409,28 +460,29 @@ public final class R3FullBodyRepairE2ETests {
             }
         }
 
-        int[] stage = {0}; // 0=waitChunks, 1=waitCooldown, 2=done
+        int[] stage = {0}; // 0=waitChunks, 1=waitMidFlight, 2=waitCooldown, 3=done
         boolean[] checked69 = {false};
         var saved = new LinkedHashMap<BlockPos, BlockState>();
         Runnable restore = () -> {
-            if (stage[0] == 2) return;
-            stage[0] = 2;
+            if (stage[0] == 3) return;
+            stage[0] = 3;
             for (var e : saved.entrySet()) overworld.setBlock(e.getKey(), e.getValue(), 2);
             saved.clear();
             for (var cp : forced) overworld.setChunkForced(cp.x, cp.z, false);
             forced.clear();
         };
-        h.runAfterDelay(245, restore);
+        h.runAfterDelay(345, restore);
 
-        Vec3 center = new Vec3(0, 120, 0);
         StageSupply[] supplyBox = {null};
         RepairDispatch[] dispatchBox = {null};
         BodyWounds[] woundsBox = {null};
+        UUID[] targetedIdBox = {null};
+        long[] midClockBox = {0L};
         long[] knockdownTickBox = {0L};
         Vec3[] worldPosBox = {null};
 
         h.onEachTick(() -> {
-            if (stage[0] == 2) return;
+            if (stage[0] == 3) return;
             try {
                 if (stage[0] == 0) {
                     if (!allForcedLoaded(overworld, cx, cz, site)) return;
@@ -451,7 +503,6 @@ public final class R3FullBodyRepairE2ETests {
                     var supply = createSeededSupply(overworld, center, 60.0, 2, 0);
                     var dispatch = new RepairDispatch(rig);
                     supply.setRepairKnockdownHandler((flightId, targetPos, nowTick) -> dispatch.releaseLease(flightId, targetPos, nowTick, true));
-                    var projector = FlowPath.projector(BlockPos.ZERO, 1, rig.rest());
                     supply.setTargetProjector(projector);
 
                     var s0 = dispatch.tick(overworld, supply, wounds, volume, center, 60.0,
@@ -463,23 +514,18 @@ public final class R3FullBodyRepairE2ETests {
                         if (f.unit().target() != null) { targeted = f; break; }
                     }
                     h.assertTrue(targeted != null, "Expected targeted flight in StageSupply");
-                    Vec3 worldPos = FlowPath.position(targeted.unit(),
-                            supply.laggedCenter(FlowPath.lagTicks(targeted.unit().id())), supply.radius(), supply.time(), projector);
-                    var knocked = RingKnockdown.knockdownExplosion(supply, overworld, worldPos, 4.0,
-                            StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
-                    h.assertTrue(knocked.size() == 1, "Projected knockdown must hit targeted repair flight, got " + knocked.size());
-                    h.assertFalse(dispatch.isLeased(site), "Lease must be released immediately on knockdown");
-
-                    long knockdownTick = overworld.getGameTime();
-                    var s1 = dispatch.tick(overworld, supply, wounds, volume, center, 60.0,
-                            BlockPos.ZERO, null, p -> false, new BodyConnectivity(overworld, wounds, volume).predicate());
-                    h.assertTrue(s1.dispatched() == 0, "P5 70-tick cooldown must block immediate re-dispatch after knockdown");
-
+                    var tgt = targeted.unit().target();
                     supplyBox[0] = supply;
                     dispatchBox[0] = dispatch;
                     woundsBox[0] = wounds;
-                    knockdownTickBox[0] = knockdownTick;
-                    worldPosBox[0] = worldPos;
+                    targetedIdBox[0] = targeted.unit().id();
+                    midClockBox[0] = tgt.launchTick() + Math.max(8, (int) (tgt.duration() * 0.65));
+                    Vec3 estWorld = FlowPath.position(targeted.unit(), center, 60.0, midClockBox[0], projector);
+                    int dcx = BlockPos.containing(estWorld).getX() >> 4, dcz = BlockPos.containing(estWorld).getZ() >> 4;
+                    for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                        var cp = new ChunkPos(dcx + dx, dcz + dz);
+                        if (overworld.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
+                    }
                     stage[0] = 1;
                     return;
                 }
@@ -487,14 +533,69 @@ public final class R3FullBodyRepairE2ETests {
                 var supply = supplyBox[0];
                 var dispatch = dispatchBox[0];
                 var wounds = woundsBox[0];
-                long elapsed = overworld.getGameTime() - knockdownTickBox[0];
+                if (stage[0] == 1 && supply.time() >= midClockBox[0]) {
+                    var tgtCheck = supply.flightsMap().get(targetedIdBox[0]);
+                    if (tgtCheck != null) {
+                        BlockPos dp = BlockPos.containing(FlowPath.position(tgtCheck.unit(),
+                                supply.laggedCenter(FlowPath.lagTicks(tgtCheck.unit().id())), supply.radius(), supply.time(), projector));
+                        if (!overworld.isPositionEntityTicking(dp)) {
+                            var cp = new ChunkPos(dp);
+                            if (overworld.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
+                            return;
+                        }
+                    }
+                }
                 supply.tick(overworld, center, 60.0);
+
+                if (stage[0] == 1) {
+                    if (supply.time() < midClockBox[0]) return;
+                    var targeted = supply.flightsMap().get(targetedIdBox[0]);
+                    h.assertTrue(targeted != null && targeted.unit().target() != null, "Targeted flight must still be active");
+                    Vec3 lagged = supply.laggedCenter(FlowPath.lagTicks(targeted.unit().id()));
+                    Vec3 worldPos = FlowPath.position(targeted.unit(), lagged, supply.radius(), supply.time(), projector);
+                    Vec3 rawPos = FlowPath.position(targeted.unit(), lagged, supply.radius(), supply.time(), null);
+                    BlockPos dropBlock = BlockPos.containing(worldPos);
+                    h.assertTrue(overworld.isInWorldBounds(dropBlock), "Projected dropBlock must stay in Overworld Y bounds: " + dropBlock);
+                    h.assertTrue(rawPos.distanceTo(worldPos) > 10.0,
+                            "Deformed projected mid-flight pos must diverge >10 blocks from raw body_v1 coords");
+
+                    // P1-High guard: clearing projector forbids knockdown of targeted flights
+                    supply.setTargetProjector(null);
+                    h.assertTrue(RingKnockdown.knockdownExplosion(supply, overworld, worldPos, 4.0,
+                            StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS).isEmpty(),
+                            "Targeted flight must not be knockable while targetProjector==null");
+                    supply.setTargetProjector(projector);
+
+                    // Raw unprojected coords must MISS; projected coords must HIT and drop at worldPos
+                    h.assertTrue(RingKnockdown.knockdownExplosion(supply, overworld, rawPos, 4.0,
+                            StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS).isEmpty(),
+                            "Raw unprojected body_v1 coords must NOT hit projected repair flight");
+                    var knocked = RingKnockdown.knockdownExplosion(supply, overworld, worldPos, 4.0,
+                            StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
+                    h.assertTrue(knocked.size() == 1, "Projected knockdown must hit targeted repair flight, got " + knocked.size());
+                    h.assertTrue(knocked.get(0).position().distanceTo(worldPos) < 1e-4,
+                            "Knocked drop position must match projected worldPos");
+                    var dropped = overworld.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
+                            net.minecraft.world.phys.AABB.ofSize(worldPos, 2.0, 2.0, 2.0),
+                            e -> e.getPersistentData().getLong(StageSupply.KNOCKDOWN_PROTECT_TAG) > 0);
+                    h.assertFalse(dropped.isEmpty(), "Spawned knockdown entity must exist in world at projected worldPos");
+                    h.assertFalse(dispatch.isLeased(site), "Lease must be released immediately on knockdown");
+
+                    knockdownTickBox[0] = overworld.getGameTime();
+                    worldPosBox[0] = worldPos;
+                    var s1 = dispatch.tick(overworld, supply, wounds, volume, center, 60.0,
+                            BlockPos.ZERO, null, p -> false, new BodyConnectivity(overworld, wounds, volume).predicate());
+                    h.assertTrue(s1.dispatched() == 0, "P5 70-tick cooldown must block immediate re-dispatch");
+                    stage[0] = 2;
+                    return;
+                }
+
+                long elapsed = overworld.getGameTime() - knockdownTickBox[0];
                 if (elapsed == WoundQueue.KNOCKDOWN_COOLDOWN_TICKS - 1 && !checked69[0]) {
                     checked69[0] = true;
                     var s69 = dispatch.tick(overworld, supply, wounds, volume, center, 60.0,
                             BlockPos.ZERO, null, p -> false, new BodyConnectivity(overworld, wounds, volume).predicate());
-                    h.assertTrue(s69.dispatched() == 0 && !dispatch.isLeased(site),
-                            "Cooldown must still block at tick 69");
+                    h.assertTrue(s69.dispatched() == 0 && !dispatch.isLeased(site), "Cooldown must still block at tick 69");
                 } else if (elapsed >= WoundQueue.KNOCKDOWN_COOLDOWN_TICKS) {
                     var s70 = dispatch.tick(overworld, supply, wounds, volume, center, 60.0,
                             BlockPos.ZERO, null, p -> false, new BodyConnectivity(overworld, wounds, volume).predicate());
