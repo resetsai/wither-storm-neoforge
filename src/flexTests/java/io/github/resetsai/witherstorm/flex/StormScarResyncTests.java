@@ -355,7 +355,7 @@ public final class StormScarResyncTests {
     @GameTest(template = "joint", batch = "r4Scars", timeoutTicks = TIMEOUT)
     public static void p27_isColdFailClosedForUnsampledAndPersistedUnknown(GameTestHelper h) {
         ServerLevel world = h.getLevel();
-        StormVolume vol = StormAssets.load().join().design().volume();
+        StormAssets.load().join();
         StormScars scars = StormScars.get(world);
         scars.drain();
 
@@ -363,12 +363,10 @@ public final class StormScarResyncTests {
         h.assertTrue(StormScars.isCold(null), "isCold(null) must fail closed (true)");
         h.assertTrue(StormScars.isCold(unsampled), "Unsampled section must be cold (true)");
 
-        // Restore persisted damaged cell into wounds (marks unknownSections without adding to active.cold).
-        List<BlockPos> cells = sampleDistinctSectionCells(
-                vol, 1, world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4);
-        h.assertTrue(!cells.isEmpty(), "Need 1 Overworld-in-bounds solid cell");
-        BlockPos pos = cells.get(0);
-        Section sec = sectionOf(pos);
+        // Restore persisted damaged cell into a guaranteed-unsampled section
+        // (marks unknownSections without adding to active.cold).
+        Section sec = new Section(421, 4, 421);
+        BlockPos pos = new BlockPos(sec.x() << 4, sec.y() << 4, sec.z() << 4);
         scars.bodyWounds().restoreDamagedCells(Map.of(sec, new long[]{pos.asLong()}));
         h.assertTrue(scars.bodyWounds().isUnknown(sec), "Restored section should be unknown before sampling");
         h.assertTrue(StormScars.isCold(sec),
