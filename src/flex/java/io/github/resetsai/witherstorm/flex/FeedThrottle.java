@@ -6,7 +6,8 @@ import java.util.function.LongSupplier;
 
 /**
  * Dual-lane (DEBIT + REPAIR) per-tick CPU and synchronous disk-commit throttle.
- * Shares the M5.2 20 ms tick budget while enforcing anti-starvation floors (DEBIT >= 20t, REPAIR >= 8t).
+ * Shares the M5.2 20 ms tick budget via combined same-tick IO accounting with isolated
+ * per-lane sliding windows and anti-starvation floors (DEBIT >= 20t, REPAIR >= 8t).
  */
 final class FeedThrottle {
     static final long DEFAULT_TICK_BUDGET_NS = 20_000_000L;
@@ -18,11 +19,14 @@ final class FeedThrottle {
     private final long tickBudgetNs;
     private final int maxCooldownTicks;
     private final LongSupplier clockNanos;
-    private final long[] samples;
-    private int head;
-    private int count;
-    private long sumNs;
+    private final long[] debitSamples;
+    private final long[] repairSamples;
+    private int debitHead, debitCount;
+    private int repairHead, repairCount;
+    private long debitSumNs, repairSumNs;
     private long lastCostNs;
+    private long sameTick = Long.MIN_VALUE;
+    private long sameTickCostNs;
     private long lastRecordedTick = Long.MIN_VALUE;
     private long cooldownUntilTick = Long.MIN_VALUE;
     private long repairCooldownUntilTick = Long.MIN_VALUE;
@@ -40,7 +44,8 @@ final class FeedThrottle {
         this.tickBudgetNs = tickBudgetNs;
         this.maxCooldownTicks = maxCooldownTicks;
         this.clockNanos = Objects.requireNonNull(clockNanos);
-        this.samples = new long[windowSize];
+        this.debitSamples = new long[windowSize];
+        this.repairSamples = new long[windowSize];
     }
 
     boolean allowDebit(long gameTime) {
@@ -59,13 +64,22 @@ final class FeedThrottle {
             reset();
             return true;
         }
+        // Same-tick combined IO overshoot always defers repair to next tick (floor overrides cooldown, not overshoot).
+        if (sameTick == gameTime && sameTickCostNs > tickBudgetNs) {
+            return false;
+        }
         if (lastRepairTick != Long.MIN_VALUE && gameTime - lastRepairTick >= REPAIR_FLOOR_TICKS) {
             return true;
         }
-        if (lastDebitTick == gameTime && lastCostNs >= tickBudgetNs) {
-            return false;
-        }
         return repairCooldownUntilTick == Long.MIN_VALUE || gameTime >= repairCooldownUntilTick;
+    }
+
+    /** Refreshes lastRepairTick on permitted zero-work ticks so quiet periods do not accumulate stale floor bypasses. */
+    void markRepairChecked(long gameTime) {
+        if (lastRecordedTick != Long.MIN_VALUE && gameTime < lastRecordedTick) {
+            reset();
+        }
+        lastRepairTick = gameTime;
     }
 
     long begin() {
@@ -77,7 +91,14 @@ final class FeedThrottle {
     }
 
     int record(long gameTime, long costNs) {
-        int cd = recordSample(gameTime, costNs);
+        long clamped = clampCost(gameTime, costNs);
+        if (debitCount == debitSamples.length) debitSumNs -= debitSamples[debitHead];
+        else debitCount++;
+        debitSamples[debitHead] = clamped;
+        debitSumNs += clamped;
+        debitHead = (debitHead + 1) % debitSamples.length;
+        long laneAvg = debitCount == 0 ? 0L : debitSumNs / debitCount;
+        int cd = computeCooldown(clamped, laneAvg);
         lastDebitTick = gameTime;
         if (cd > 0) {
             long until = gameTime > Long.MAX_VALUE - cd - 1L ? Long.MAX_VALUE : gameTime + cd + 1L;
@@ -87,7 +108,14 @@ final class FeedThrottle {
     }
 
     int recordRepair(long gameTime, long costNs) {
-        int cd = recordSample(gameTime, costNs);
+        long clamped = clampCost(gameTime, costNs);
+        if (repairCount == repairSamples.length) repairSumNs -= repairSamples[repairHead];
+        else repairCount++;
+        repairSamples[repairHead] = clamped;
+        repairSumNs += clamped;
+        repairHead = (repairHead + 1) % repairSamples.length;
+        long laneAvg = repairCount == 0 ? 0L : repairSumNs / repairCount;
+        int cd = computeCooldown(clamped, laneAvg);
         lastRepairTick = gameTime;
         if (cd > 0) {
             int repairCd = Math.min(cd, REPAIR_FLOOR_TICKS);
@@ -99,22 +127,25 @@ final class FeedThrottle {
         return 0;
     }
 
-    private int recordSample(long gameTime, long costNs) {
-        long clamped = Math.min(Math.max(0L, costNs), Long.MAX_VALUE / samples.length);
+    private long clampCost(long gameTime, long costNs) {
+        long clamped = Math.min(Math.max(0L, costNs), Long.MAX_VALUE / debitSamples.length);
         if (lastRecordedTick != Long.MIN_VALUE && gameTime < lastRecordedTick) {
             reset();
         }
         lastRecordedTick = gameTime;
         lastCostNs = clamped;
-        if (count == samples.length) {
-            sumNs -= samples[head];
+        if (sameTick != gameTime) {
+            sameTick = gameTime;
+            sameTickCostNs = clamped;
         } else {
-            count++;
+            sameTickCostNs = clamped > Long.MAX_VALUE - sameTickCostNs ? Long.MAX_VALUE : sameTickCostNs + clamped;
         }
-        samples[head] = clamped;
-        sumNs += clamped;
-        head = (head + 1) % samples.length;
-        long effectiveNs = clamped > tickBudgetNs / 2L ? Math.max(clamped, averageNs()) : clamped;
+        return clamped;
+    }
+
+    private int computeCooldown(long clamped, long laneAvg) {
+        long laneEffective = clamped > tickBudgetNs / 2L ? Math.max(clamped, laneAvg) : clamped;
+        long effectiveNs = Math.max(laneEffective, sameTickCostNs);
         if (effectiveNs <= tickBudgetNs || maxCooldownTicks == 0) {
             return 0;
         }
@@ -123,7 +154,15 @@ final class FeedThrottle {
     }
 
     long averageNs() {
-        return count == 0 ? 0L : sumNs / count;
+        return debitCount == 0 ? 0L : debitSumNs / debitCount;
+    }
+
+    long repairAverageNs() {
+        return repairCount == 0 ? 0L : repairSumNs / repairCount;
+    }
+
+    long sameTickCostNs(long gameTime) {
+        return sameTick == gameTime ? sameTickCostNs : 0L;
     }
 
     long lastCostNs() {
@@ -135,12 +174,23 @@ final class FeedThrottle {
         return cooldownUntilTick - gameTime;
     }
 
+    long repairCooldownRemaining(long gameTime) {
+        if (repairCooldownUntilTick == Long.MIN_VALUE || gameTime >= repairCooldownUntilTick) return 0L;
+        return repairCooldownUntilTick - gameTime;
+    }
+
     void reset() {
-        Arrays.fill(samples, 0L);
-        head = 0;
-        count = 0;
-        sumNs = 0L;
+        Arrays.fill(debitSamples, 0L);
+        Arrays.fill(repairSamples, 0L);
+        debitHead = 0;
+        debitCount = 0;
+        debitSumNs = 0L;
+        repairHead = 0;
+        repairCount = 0;
+        repairSumNs = 0L;
         lastCostNs = 0L;
+        sameTick = Long.MIN_VALUE;
+        sameTickCostNs = 0L;
         lastRecordedTick = Long.MIN_VALUE;
         cooldownUntilTick = Long.MIN_VALUE;
         repairCooldownUntilTick = Long.MIN_VALUE;

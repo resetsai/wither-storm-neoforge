@@ -69,23 +69,19 @@ public final class RepairDispatchTests {
         return new ArrayList<>(found.subList(skip, targetCount));
     }
 
-    private static void forceChunks(ServerLevel world, BlockPos center, List<ChunkPos> forced) {
-        forceChunks(world, center, 1, forced);
-    }
+    private static final java.util.Map<ChunkPos, Integer> FORCED_REFS = new java.util.HashMap<>();
 
+    private static void forceChunks(ServerLevel world, BlockPos center, List<ChunkPos> forced) { forceChunks(world, center, 1, forced); }
     private static void forceChunks(ServerLevel world, BlockPos center, int r, List<ChunkPos> forced) {
-        int cx = center.getX() >> 4;
-        int cz = center.getZ() >> 4;
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dz = -r; dz <= r; dz++) {
-                var cp = new ChunkPos(cx + dx, cz + dz);
-                if (!forced.contains(cp) && world.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
-            }
+        int cx = center.getX() >> 4, cz = center.getZ() >> 4;
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            var cp = new ChunkPos(cx + dx, cz + dz);
+            if (!forced.contains(cp)) { forced.add(cp); if (FORCED_REFS.merge(cp, 1, Integer::sum) == 1) world.setChunkForced(cp.x, cp.z, true); }
         }
     }
 
     private static void releaseForced(ServerLevel world, List<ChunkPos> forced) {
-        for (var cp : forced) world.setChunkForced(cp.x, cp.z, false);
+        for (var cp : forced) if (FORCED_REFS.merge(cp, -1, Integer::sum) <= 0) { FORCED_REFS.remove(cp); world.setChunkForced(cp.x, cp.z, false); }
         forced.clear();
     }
 
@@ -432,7 +428,7 @@ public final class RepairDispatchTests {
                         List.of(), List.of());
                 supply.tick(world, center, kdRadius);
                 var dispatch = new RepairDispatch(rig);
-                supply.setRepairKnockdownHandler((id, now) -> dispatch.releaseLease(id, now, true));
+                supply.setRepairKnockdownHandler((id, pos, now) -> dispatch.releaseLease(id, pos, now, true));
 
                 var s1 = dispatch.tick(world, supply, wounds, volume, center, kdRadius, site.wound(), null, p -> false, p -> true);
                 h.assertTrue(s1.dispatched() == 1 && dispatch.activeLeaseCount() == 1, "Expected 1 in-flight repair");

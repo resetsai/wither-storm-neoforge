@@ -5,6 +5,7 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -44,6 +45,11 @@ final class GrowthChunk {
 
     /** Batches multiple expected cells by ChunkPos so same-chunk repairs perform a single write + flush + readback. */
     static void confirmBatch(ServerLevel level, List<CellExpectation> cells) {
+        confirmBatch(level, cells, null);
+    }
+
+    /** Same as {@link #confirmBatch(ServerLevel, List)} while recording every ChunkPos whose disk write was attempted. */
+    static void confirmBatch(ServerLevel level, List<CellExpectation> cells, Collection<ChunkPos> diskTouchedOut) {
         if (cells == null || cells.isEmpty()) return;
         require(level.getServer().isSameThread(), "必须在服务器主线程核对区块");
         var byChunk = new LinkedHashMap<ChunkPos, List<CellExpectation>>();
@@ -70,6 +76,7 @@ final class GrowthChunk {
                     verify(image, c.pos(), c.state(), c.cargo());
                 }
                 long encoded = System.nanoTime();
+                if (diskTouchedOut != null) diskTouchedOut.add(pos);
                 map.write(pos, image).join();
                 map.flushWorker();
                 var stored = map.read(pos).join();

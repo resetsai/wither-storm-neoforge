@@ -222,7 +222,7 @@ final class StormWork {
             if (director==null) director=new ArmDirector(rig);
             if (repairDispatch==null) {
                 repairDispatch=new RepairDispatch(rig);
-                supply.setRepairKnockdownHandler((flightId,nowTick)->repairDispatch.releaseLease(flightId,nowTick,true));
+                supply.setRepairKnockdownHandler((flightId,targetPos,nowTick)->repairDispatch.releaseLease(flightId,targetPos,nowTick,true));
             }
             for (int i=0;i<controllers.length;i++)
                 if (controllers[i]!=null && !present(world,controllers[i])) release(i);
@@ -341,12 +341,15 @@ final class StormWork {
                 }
             }
             if (!supply.isFailed() && divisor==1 && repairDispatch!=null) {
+                var bodyLevel=world.getServer().getLevel(StormGenerator.KEY);
                 var wounds=StormScars.bodyWounds();
                 var vol=StormScars.activeVolume();
-                if (wounds!=null && vol!=null) {
+                if (bodyLevel!=null && !bodyLevel.noSave && wounds!=null && vol!=null) {
                     try {
-                        repairDispatch.tick(world,supply,wounds,vol,anchor,radius(),state.origin(),feedThrottle,
-                                supply::isProtectedFromSuction,pos->true);
+                        var origin=state.origin();
+                        // R3-4 scope: full structural connectivity predicate wired in R3-5.
+                        repairDispatch.tick(bodyLevel,supply,wounds,vol,anchor,radius(),BlockPos.ZERO,feedThrottle,
+                                bodyPos->supply.isProtectedFromSuction(origin.offset(bodyPos)),pos->true);
                     } catch (IllegalStateException ex) {
                         LogUtils.getLogger().error("Repair dispatch failed; supply paused",ex);
                     }

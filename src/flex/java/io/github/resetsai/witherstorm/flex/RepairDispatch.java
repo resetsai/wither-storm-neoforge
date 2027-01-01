@@ -5,8 +5,9 @@ import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -90,17 +92,23 @@ final class RepairDispatch {
 
     /** Releases a flight's wound lease; applies locked P5 70-tick cooldown on player knockdown. */
     Optional<BlockPos> releaseLease(UUID flightId, long nowTick, boolean applyKnockdownCooldown) {
-        if (flightId == null) return Optional.empty();
-        var pos = woundByFlight.remove(flightId);
-        if (pos == null) return Optional.empty();
-        var lease = leasesByWound.get(pos);
-        if (lease != null && flightId.equals(lease.flightId())) {
-            leasesByWound.remove(pos);
+        return releaseLease(flightId, null, nowTick, applyKnockdownCooldown);
+    }
+
+    /** Releases a flight's wound lease; falls back to {@code fallbackTarget} if knockdown precedes rebuildLeases. */
+    Optional<BlockPos> releaseLease(UUID flightId, BlockPos fallbackTarget, long nowTick, boolean applyKnockdownCooldown) {
+        var pos = flightId == null ? null : woundByFlight.remove(flightId);
+        if (pos != null) {
+            var lease = leasesByWound.get(pos);
+            if (lease != null && flightId.equals(lease.flightId())) {
+                leasesByWound.remove(pos);
+            }
         }
-        if (applyKnockdownCooldown) {
-            queue.recordKnockdown(pos, nowTick);
+        var cooldownPos = pos != null ? pos : (fallbackTarget != null ? fallbackTarget.immutable() : null);
+        if (applyKnockdownCooldown && cooldownPos != null) {
+            queue.recordKnockdown(cooldownPos, nowTick);
         }
-        return Optional.of(pos);
+        return Optional.ofNullable(cooldownPos);
     }
 
     static int flightDurationTicks(Vec3 launchPos, Vec3 targetCenter) {
@@ -203,8 +211,9 @@ final class RepairDispatch {
 
         if (!batchCells.isEmpty()) {
             boolean chunkConfirmed = false;
+            var diskTouchedChunks = new LinkedHashSet<ChunkPos>();
             try {
-                GrowthChunk.confirmBatch(level, batchCells);
+                GrowthChunk.confirmBatch(level, batchCells, diskTouchedChunks);
                 chunkConfirmed = true;
                 for (int i = 0; i < batchFlights.size(); i++) {
                     var f = batchFlights.get(i);
@@ -213,27 +222,16 @@ final class RepairDispatch {
                 }
                 supply.invalidateMotion();
                 supply.persist();
-                for (int i = 0; i < batchFlights.size(); i++) {
-                    var f = batchFlights.get(i);
-                    var at = batchPositions.get(i);
-                    try {
-                        boolean healed = StormScars.bodyWounds() == wounds
-                                ? StormScars.commitAuthoritativeRepair(level, volume, at)
-                                : wounds.commitRepair(level, volume, at);
-                        releaseLease(f.unit().id(), nowTick, false);
-                        if (healed) committed++;
-                        else LOG.warn("RepairDispatch persisted flight {} at {} but wound ledger did not clear", f.unit().id(), at);
-                    } catch (RuntimeException ex) {
-                        releaseLease(f.unit().id(), nowTick, false);
-                        LOG.error("RepairDispatch wound commit failed at {} after ledger persist: {}", at, ex.getMessage());
-                    }
-                }
+                committed += finalizeCommittedWounds(level, wounds, volume, batchFlights, batchPositions, nowTick);
             } catch (StageSupplyFile.PreCommitException pre) {
-                rollbackArrivalBatch(level, supply, batchFlights, batchPositions, batchPrevStates, true);
+                rollbackArrivalBatch(level, supply, batchFlights, batchPositions, batchPrevStates, diskTouchedChunks, true);
                 LOG.warn("RepairDispatch arrival rolled back before commit: {}", pre.getMessage());
             } catch (RuntimeException ex) {
                 if (!chunkConfirmed) {
-                    rollbackArrivalBatch(level, supply, batchFlights, batchPositions, batchPrevStates, false);
+                    rollbackArrivalBatch(level, supply, batchFlights, batchPositions, batchPrevStates, diskTouchedChunks, false);
+                } else {
+                    // P2-1: post-ATOMIC_MOVE failure leaves blocks & ledger on disk (supply.failed==true); clear stale leases.
+                    finalizeCommittedWounds(level, wounds, volume, batchFlights, batchPositions, nowTick);
                 }
                 LOG.error("RepairDispatch arrival commit failed: {}", ex.getMessage());
             }
@@ -265,8 +263,12 @@ final class RepairDispatch {
             dispatched++;
         }
 
-        if (throttle != null && (dispatched > 0 || committed > 0 || deflected > 0 || released > 0)) {
-            throttle.recordRepair(nowTick, throttle.elapsed(startNs));
+        if (throttle != null) {
+            if (dispatched > 0 || committed > 0 || deflected > 0 || released > 0) {
+                throttle.recordRepair(nowTick, throttle.elapsed(startNs));
+            } else {
+                throttle.markRepairChecked(nowTick);
+            }
         }
         return new TickSummary(dispatched, committed, deflected, released);
     }
@@ -299,31 +301,35 @@ final class RepairDispatch {
 
         var picked = loose.get();
         UUID synthId = UUID.randomUUID();
-        boolean flightAdded = false;
+        final StageSupply.Flight flight;
+        final int duration;
         try {
             BlockPos srcPos = BlockPos.containing(center);
             Vec3 launchPos = Vec3.atCenterOf(srcPos);
-            int duration = flightDurationTicks(launchPos, Vec3.atCenterOf(pos));
+            duration = flightDurationTicks(launchPos, Vec3.atCenterOf(pos));
             int palette = picked.debris() ? FlowPath.PALETTE_STORM : RingPalette.paletteFor(picked.state());
             short visual = FlowPath.packVisual(FlowPath.PHASE_REPAIR_RECALL, palette, 0);
             var tgt = new FlowPath.Target(pos, clock, duration, face, FlowPath.Target.MODE_REPAIR);
             var unit = new FlowPath.Unit(synthId, clock, launchPos, center, null, visual, tgt);
-            var flight = new StageSupply.Flight(unit, srcPos, BlockCargo.plain(picked.state()), -1L, picked.debris(), true);
-            supply.flightsMap().put(synthId, flight);
-            flightAdded = true;
-            supply.invalidateMotion();
+            flight = new StageSupply.Flight(unit, srcPos, BlockCargo.plain(picked.state()), -1L, picked.debris(), true);
+        } catch (RuntimeException ex) {
+            // P2-2: BlockCargo.plain / Unit validation failure before persist rolls back reserve cleanly.
+            reserve.rollbackTake(picked.state(), picked.debris());
+            return false;
+        }
+        supply.flightsMap().put(synthId, flight);
+        supply.invalidateMotion();
+        try {
             supply.persist();
             var imm = pos.immutable();
             leasesByWound.put(imm, new Lease(synthId, imm, true, clock, duration, false));
             woundByFlight.put(synthId, imm);
             return true;
-        } catch (StageSupplyFile.PreCommitException | IllegalArgumentException ex) {
-            if (flightAdded) {
-                supply.flightsMap().remove(synthId);
-                supply.invalidateMotion();
-            }
+        } catch (StageSupplyFile.PreCommitException pre) {
+            supply.flightsMap().remove(synthId);
+            supply.invalidateMotion();
             reserve.rollbackTake(picked.state(), picked.debris());
-            if (ex instanceof StageSupplyFile.PreCommitException) supply.clearFailedAfterRollback();
+            supply.clearFailedAfterRollback();
             return false;
         }
     }
@@ -371,7 +377,9 @@ final class RepairDispatch {
         int bias = FlowPath.visualCorruptionBias(prev.unit().visual());
         short visual = FlowPath.packVisual(FlowPath.PHASE_LINED_DEFLECT, palette, bias);
         var tgt = new FlowPath.Target(oldTgt.pos(), clock, DEFLECT_DURATION_TICKS, oldTgt.face(), FlowPath.Target.MODE_DEFLECT);
-        var nextUnit = new FlowPath.Unit(prev.unit().id(), prev.unit().born(), prev.unit().source(),
+        // P2-4: reset born to clock for reserve-recalled flights so positionOrbit does not jump to outer ring.
+        long nextBorn = prev.fromReserve() ? clock : prev.unit().born();
+        var nextUnit = new FlowPath.Unit(prev.unit().id(), nextBorn, prev.unit().source(),
                 prev.unit().origin(), prev.unit().peel(), visual, tgt);
         var nextFlight = new StageSupply.Flight(nextUnit, prev.source(), prev.cargo(), -1L, prev.debris(), prev.fromReserve());
         supply.flightsMap().put(prev.unit().id(), nextFlight);
@@ -451,27 +459,58 @@ final class RepairDispatch {
         return level.getBlockState(at).isAir() && level.getBlockEntity(at) == null && state.canSurvive(level, at);
     }
 
+    private int finalizeCommittedWounds(
+            ServerLevel level, BodyWounds wounds, StormVolume volume,
+            List<StageSupply.Flight> flights, List<BlockPos> positions, long nowTick) {
+        int healedCount = 0;
+        for (int i = 0; i < flights.size(); i++) {
+            var f = flights.get(i);
+            var at = positions.get(i);
+            try {
+                boolean healed = StormScars.bodyWounds() == wounds
+                        ? StormScars.commitAuthoritativeRepair(level, volume, at)
+                        : wounds.commitRepair(level, volume, at);
+                releaseLease(f.unit().id(), at, nowTick, false);
+                if (healed) healedCount++;
+                else LOG.warn("RepairDispatch persisted flight {} at {} but wound ledger did not clear", f.unit().id(), at);
+            } catch (RuntimeException ex) {
+                releaseLease(f.unit().id(), at, nowTick, false);
+                LOG.error("RepairDispatch wound commit failed at {} after ledger persist: {}", at, ex.getMessage());
+            }
+        }
+        return healedCount;
+    }
+
     private static void rollbackArrivalBatch(
             ServerLevel level, StageSupply supply, List<StageSupply.Flight> flights,
-            List<BlockPos> positions, List<BlockState> prevStates, boolean restoreSupply) {
-        var reverted = restoreSupply ? new ArrayList<GrowthChunk.CellExpectation>(positions.size()) : null;
+            List<BlockPos> positions, List<BlockState> prevStates, Set<ChunkPos> diskTouchedChunks, boolean restoreSupply) {
+        var revertedToFlush = new ArrayList<GrowthChunk.CellExpectation>(positions.size());
         for (int i = positions.size() - 1; i >= 0; i--) {
-            level.setBlock(positions.get(i), prevStates.get(i), Block.UPDATE_ALL);
+            var pos = positions.get(i);
+            var prev = prevStates.get(i);
+            level.setBlock(pos, prev, Block.UPDATE_ALL);
+            if (restoreSupply || (diskTouchedChunks != null && diskTouchedChunks.contains(new ChunkPos(pos)))) {
+                revertedToFlush.add(new GrowthChunk.CellExpectation(pos, prev, null));
+            }
             if (restoreSupply) {
-                reverted.add(new GrowthChunk.CellExpectation(positions.get(i), prevStates.get(i), null));
                 var f = flights.get(i);
                 supply.flightsMap().put(f.unit().id(), f);
                 supply.decrementPlaced();
             }
         }
-        if (restoreSupply) {
+        boolean reflushOk = true;
+        if (!revertedToFlush.isEmpty()) {
             try {
-                GrowthChunk.confirmBatch(level, reverted);
+                GrowthChunk.confirmBatch(level, revertedToFlush);
             } catch (RuntimeException flushEx) {
-                LOG.warn("RepairDispatch rollback chunk re-flush failed: {}", flushEx.getMessage());
+                reflushOk = false;
+                supply.markFailed();
+                LOG.error("RepairDispatch rollback chunk re-flush failed; supply paused: {}", flushEx.getMessage());
             }
+        }
+        if (restoreSupply) {
             supply.invalidateMotion();
-            supply.clearFailedAfterRollback();
+            if (reflushOk) supply.clearFailedAfterRollback();
         }
     }
 }

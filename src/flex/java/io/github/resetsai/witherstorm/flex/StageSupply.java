@@ -69,7 +69,9 @@ final class StageSupply {
     private List<FlowPath.Unit> motion;
     private CarryRack hands=new CarryRack();
     private StormReserve reserve=new StormReserve();
-    private BiConsumer<UUID,Long> repairKnockdownHandler;
+    static final int STALE_TARGET_GRACE_TICKS=100;
+    @FunctionalInterface interface RepairKnockdownHandler { void onKnockdown(UUID flightId,BlockPos targetPos,long nowTick); }
+    private RepairKnockdownHandler repairKnockdownHandler;
     private ServerLevel world;
     private StageSupplyFile file;
     private boolean busy,failed;
@@ -155,13 +157,14 @@ final class StageSupply {
     boolean isBusy() { return busy; }
     boolean isNoSave() { return world!=null && world.noSave; }
     void setBusy(boolean value) { busy=value; }
+    void markFailed() { failed=true; }
     void clearFailedAfterRollback() { failed=false; }
     Vec3 center() { return center; }
     double radius() { return radius; }
     LinkedHashMap<UUID,Flight> flightsMap() { return flights; }
     StormReserve reserve() { return reserve; }
-    void setRepairKnockdownHandler(BiConsumer<UUID,Long> handler) { repairKnockdownHandler=handler; }
-    void notifyRepairKnockdown(UUID id,long nowTick) { if (repairKnockdownHandler!=null) repairKnockdownHandler.accept(id,nowTick); }
+    void setRepairKnockdownHandler(RepairKnockdownHandler handler) { repairKnockdownHandler=handler; }
+    void notifyRepairKnockdown(UUID id,BlockPos targetPos,long nowTick) { if (repairKnockdownHandler!=null) repairKnockdownHandler.onKnockdown(id,targetPos,nowTick); }
     Map<BlockPos,Long> protectionMap() { return knockdownProtection; }
     void incrementPlaced() { placed++; }
     void decrementPlaced() { placed--; }
@@ -421,6 +424,29 @@ final class StageSupply {
         boolean changed=false;
         LinkedHashMap<UUID,Flight> prevFlights=null;
         ArrayList<Flight> retired=null;
+        // P1-4: retire overdue targeted flights when RepairDispatch.tick is paused (e.g. divisor!=1 or wounds==null).
+        var staleIt=flights.entrySet().iterator();
+        while (staleIt.hasNext()) {
+            var entry=staleIt.next();
+            var f=entry.getValue();
+            var tgt=f.unit.target();
+            if (tgt==null || clock<tgt.launchTick()+tgt.duration()+STALE_TARGET_GRACE_TICKS) continue;
+            if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
+            if (f.fromReserve) {
+                if (retired==null) retired=new ArrayList<>();
+                failed=true;
+                if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
+                else reserve.add(f.cargo.state(),1);
+                retired.add(f);
+                staleIt.remove();
+            } else {
+                short vis=FlowPath.packVisual(FlowPath.PHASE_ORBIT,FlowPath.visualPalette(f.unit.visual()),FlowPath.visualCorruptionBias(f.unit.visual()));
+                var orb=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),vis,null);
+                entry.setValue(new Flight(orb,f.source,f.cargo,-1L,f.debris,false));
+            }
+            motion=null;
+            changed=true;
+        }
         if (ringCapacity==0) {
             var iterator=flights.values().iterator();
             while (iterator.hasNext()) {
@@ -543,6 +569,7 @@ final class StageSupply {
             flights.remove(id);
             motion=null;
             persist();
+            if (f.unit.target()!=null) notifyRepairKnockdown(id,f.unit.target().pos(),world.getGameTime());
             return true;
         } finally { busy=false; }
     }

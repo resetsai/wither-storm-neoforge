@@ -2,6 +2,7 @@ package io.github.resetsai.witherstorm.flex;
 
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -114,6 +115,7 @@ final class StageSupplyRecord {
             require(ids.contains(p.id()) && StormLift.material(p.cargo().state()), "手持材料无来源");
         }
         var flights = new LinkedHashMap<UUID, StageSupply.Flight>();
+        var seenTargets = new HashSet<BlockPos>();
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.getCompound(i);
             if (format == LEGACY_FORMAT) {
@@ -125,9 +127,12 @@ final class StageSupplyRecord {
             short visual = row.contains("Visual", Tag.TAG_SHORT) ? row.getShort("Visual") : 0;
             long shredStart = row.contains("ShredStart", Tag.TAG_LONG) ? row.getLong("ShredStart") : -1L;
             boolean debris = row.getBoolean("Debris");
+            require(!row.contains("FromReserve") || row.contains("FromReserve", Tag.TAG_BYTE), "储备召回字段类型无效");
+            require(!row.contains("RepairTarget") || row.contains("RepairTarget", Tag.TAG_COMPOUND), "修复目标字段类型无效");
             boolean fromReserve = row.getBoolean("FromReserve");
             FlowPath.Target target = row.contains("RepairTarget", Tag.TAG_COMPOUND)
                     ? readTarget(row.getCompound("RepairTarget")) : null;
+            require(target == null || seenTargets.add(target.pos().immutable()), "修复目标坐标重复");
             require(FlowPath.validVisual(visual), "环流视觉元数据无效");
             int phase = FlowPath.visualPhase(visual);
             boolean isShred = phase == FlowPath.PHASE_OVERCAP_SHRED;

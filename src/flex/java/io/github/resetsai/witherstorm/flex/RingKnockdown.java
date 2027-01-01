@@ -343,7 +343,8 @@ public final class RingKnockdown {
         }
         long now=level.getGameTime();
         for (var u : undos) {
-            if (u.flight().unit().target()!=null) supply.notifyRepairKnockdown(u.id(),now);
+            var tgt=u.flight().unit().target();
+            if (tgt!=null) supply.notifyRepairKnockdown(u.id(),tgt.pos(),now);
         }
         // Post-ATOMIC_MOVE RuntimeException: new ledger IS on disk. Keep failed=true and NEVER discard entities.
     }
