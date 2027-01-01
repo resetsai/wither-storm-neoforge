@@ -1,0 +1,100 @@
+# R3-5 1:1 EXACT Full-Body Repair End-to-End Visual Capture (1280x720)
+# Exercises real StageSupply (/flex storm lift) + BodyConnectivity + Overworld 3D RepairArc projection:
+#   Frame 1: Intact 1:1 EXACT front jaw & teeth + populated ring
+#   Frame 2: Carved 4x2x1 (8-block) wound hole visible on 1:1 EXACT body_v1 front sea-lantern tooth
+#   Frame 3: Live magenta repair arcs (PHASE_REPAIR_DIRECT / PHASE_REPAIR_RECALL) approaching wound
+#   Frame 4: ADR 0003 glass lining placed in wound + live MODE_DEFLECT bounce-back deflection (~24t peak)
+#   Frame 5: Glass lining removed + RepairDispatch heals all 8 wound cells back to intact (holes=0)
+
+origin 80 660 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6500
+/weather clear
+cam 0 -396 0 0 -396 1
+wait 66
+/flex storm show 80 660 160 1
+wait 30
+cam 12 -388 1080 -17.5 -412.5 1092.5
+wait 92
+/forceload add 32 1168 111 1279
+/forceload add 48 128 112 192
+/execute in witherstorm:body_v1 run forceload add -7 986 11 1004
+wait 300
+
+# Freeze tick so server steps are deterministic regardless of Mesa llvmpipe FPS
+/tick freeze
+wait 8
+
+# Feed real terrain supply via /flex storm lift (9 oak_log blocks into StageSupply)
+/say R35_FEED_WAVE1
+/fill 61 246 1252 63 248 1252 minecraft:oak_log keep
+/tick step 4
+wait 8
+/flex storm lift 1 62 247 1252 2
+/tick step 160
+wait 120
+/flex storm status
+
+# Return to idle so head faces forward cleanly
+/flex storm idle
+/tick step 20
+wait 10
+
+# Frame 1: Intact 1:1 EXACT front jaw & teeth
+lens 2.5 -574 1028 2.5 -582 998
+fov 60
+wait 10
+shot R35_01_IntactBodyAndRing
+
+# Frame 2: Carve 4x2x1 (8-block) wound on 1:1 EXACT body_v1 front sea-lantern tooth
+/say R35_CARVE_WOUND
+/execute in witherstorm:body_v1 run fill 0 -584 998 3 -583 998 minecraft:air
+/tick step 4
+wait 12
+shot R35_02_WoundCarvedExact
+
+# Frame 3: Mid-flight live magenta repair arcs approaching the carved tooth
+lens 2.5 -572 1044 2.5 -582 998
+fov 66
+/tick step 128
+wait 14
+/flex storm status
+shot R35_03_RepairArcMidFlight
+
+# Frame 4: Place ADR 0003 glass lining in wound + capture live MODE_DEFLECT bounce-back (~24t peak)
+/say R35_LINE_GLASS
+/execute in witherstorm:body_v1 run fill 0 -584 998 3 -583 998 minecraft:glass replace minecraft:air
+lens 4 -573 1034 2.5 -582 998
+fov 64
+/tick step 24
+wait 12
+/flex storm status
+shot R35_04_GlassLinedDeflect
+
+# Frame 5: Remove glass lining + allow RepairDispatch to heal all 8 wound cells back to intact (holes=0)
+/say R35_REMOVE_GLASS_HEAL
+/execute in witherstorm:body_v1 run fill 0 -584 998 3 -583 998 minecraft:air replace minecraft:glass
+lens 2.5 -574 1028 2.5 -582 998
+fov 60
+/tick step 180
+wait 16
+/tick step 180
+wait 16
+/tick step 180
+wait 16
+/tick step 180
+wait 16
+/flex storm status
+shot R35_05_GlassRemovedHealed
+
+# Cleanup
+/fill 61 246 1252 63 248 1252 minecraft:air replace minecraft:oak_log
+/tick unfreeze
+/flex storm stop
+/execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
+/forceload remove 32 1168 111 1279
+/forceload remove 48 128 112 192
+wait 16
+quit

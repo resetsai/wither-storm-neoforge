@@ -90,6 +90,13 @@ public final class StormView {
         return !suspended && level == world && packet != null && world.getGameTime() - received <= 360;
     }
 
+    /** Returns the live body_v1 -> Overworld surface projector for the active storm matching {@code structureId}. */
+    static FlowPath.TargetProjector targetProjector(RenderLevelStageEvent event,java.util.UUID structureId) {
+        if (suspended || level==null || packet==null || mesh==null || structureId==null
+                || !packet.id().equals(structureId)) return null;
+        return FlowPath.projector(packet.origin(),packet.divisor(),sample(event));
+    }
+
     static boolean nativeTiles(StormPacket state) {
         return !tileFailed && "EXACT".equals(System.getProperty("witherstorm.detail"))
                 && state.divisor()==1 && !Boolean.getBoolean("witherstorm.noExactTiles")

@@ -72,6 +72,7 @@ final class StageSupply {
     static final int STALE_TARGET_GRACE_TICKS=100;
     @FunctionalInterface interface RepairKnockdownHandler { void onKnockdown(UUID flightId,BlockPos targetPos,long nowTick); }
     private RepairKnockdownHandler repairKnockdownHandler;
+    private FlowPath.TargetProjector targetProjector;
     private ServerLevel world;
     private StageSupplyFile file;
     private boolean busy,failed;
@@ -164,6 +165,8 @@ final class StageSupply {
     LinkedHashMap<UUID,Flight> flightsMap() { return flights; }
     StormReserve reserve() { return reserve; }
     void setRepairKnockdownHandler(RepairKnockdownHandler handler) { repairKnockdownHandler=handler; }
+    void setTargetProjector(FlowPath.TargetProjector projector) { targetProjector=projector; }
+    FlowPath.TargetProjector targetProjector() { return targetProjector; }
     void notifyRepairKnockdown(UUID id,BlockPos targetPos,long nowTick) { if (repairKnockdownHandler!=null) repairKnockdownHandler.onKnockdown(id,targetPos,nowTick); }
     Map<BlockPos,Long> protectionMap() { return knockdownProtection; }
     void incrementPlaced() { placed++; }

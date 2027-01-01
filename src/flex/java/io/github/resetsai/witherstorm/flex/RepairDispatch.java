@@ -263,6 +263,10 @@ final class RepairDispatch {
             dispatched++;
         }
 
+        if (dispatched > 0 || committed > 0 || deflected > 0) {
+            LOG.info("REPAIR_DISPATCH tick={} dispatched={} committed={} deflected={} activeLeases={}",
+                    nowTick, dispatched, committed, deflected, leasesByWound.size());
+        }
         if (throttle != null) {
             if (dispatched > 0 || committed > 0 || deflected > 0 || released > 0) {
                 throttle.recordRepair(nowTick, throttle.elapsed(startNs));
@@ -307,7 +311,10 @@ final class RepairDispatch {
         try {
             BlockPos srcPos = BlockPos.containing(center);
             Vec3 launchPos = Vec3.atCenterOf(srcPos);
-            duration = flightDurationTicks(Vec3.atCenterOf(anchor), Vec3.atCenterOf(pos));
+            var proj = supply.targetProjector() != null ? supply.targetProjector().project(pos, face) : null;
+            duration = proj != null
+                    ? flightDurationTicks(launchPos, proj.worldCenter())
+                    : flightDurationTicks(Vec3.atCenterOf(anchor), Vec3.atCenterOf(pos));
             int palette = picked.debris() ? FlowPath.PALETTE_STORM : RingPalette.paletteFor(picked.state());
             short visual = FlowPath.packVisual(FlowPath.PHASE_REPAIR_RECALL, palette, 0);
             var tgt = new FlowPath.Target(pos, clock, duration, face, FlowPath.Target.MODE_REPAIR);
@@ -347,10 +354,13 @@ final class RepairDispatch {
     private boolean launchOrbitFlight(
             StageSupply supply, StageSupply.Flight prev, BlockPos pos, Direction face,
             int phase, int mode, Vec3 center, BlockPos anchor, double radius, long clock) {
-        Vec3 launchLocal = FlowPath.position(prev.unit(), center, radius, clock).subtract(center);
-        Vec3 targetLocal = Vec3.atCenterOf(pos).subtract(Vec3.atCenterOf(anchor));
+        Vec3 launchWorld = FlowPath.position(prev.unit(), center, radius, clock);
+        var proj = supply.targetProjector() != null ? supply.targetProjector().project(pos, face) : null;
         int duration = mode == FlowPath.Target.MODE_DEFLECT
-                ? DEFLECT_DURATION_TICKS : flightDurationTicks(launchLocal, targetLocal);
+                ? DEFLECT_DURATION_TICKS
+                : (proj != null
+                        ? flightDurationTicks(launchWorld, proj.worldCenter())
+                        : flightDurationTicks(launchWorld.subtract(center), Vec3.atCenterOf(pos).subtract(Vec3.atCenterOf(anchor))));
         int palette = FlowPath.visualPalette(prev.unit().visual());
         int bias = FlowPath.visualCorruptionBias(prev.unit().visual());
         short visual = FlowPath.packVisual(phase, palette, bias);
