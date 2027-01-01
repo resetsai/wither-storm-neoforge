@@ -3,6 +3,7 @@ package io.github.resetsai.witherstorm.flex;
 import io.github.resetsai.witherstorm.flex.volume.StormColumn;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -23,8 +24,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 /**
  * Full-body 1:1 wound ledger indexed by {@link Section}. Fed incrementally by {@code StormScars}
  * without full-volume scans. Cold/unloaded sections are tracked in {@code unknownSections} and
- * strictly fail closed (never returned as repairable). Damaged cells remain marked until an
- * explicit authoritative repair commit verifies and restores them.
+ * strictly fail closed (never returned as repairable). Damaged cells remain marked across restarts
+ * until an explicit authoritative repair commit verifies and restores them.
  */
 final class BodyWounds {
     private static final long[] EMPTY_HOLES = new long[0];
@@ -42,8 +43,10 @@ final class BodyWounds {
     private final Set<Section> unknownSections = new HashSet<>();
     private final Map<Long, Set<Section>> sectionsByColumn = new HashMap<>();
     private final LinkedHashSet<Section> dirtySections = new LinkedHashSet<>();
+    private final LinkedHashSet<Section> reconfirmedAirSections = new LinkedHashSet<>();
     private int woundCount;
     private int clearGeneration;
+    private long damagedRevision;
     private StormVolume cachedVolume;
     private BlockState[] cachedPalette;
 
@@ -51,16 +54,17 @@ final class BodyWounds {
         return ((long) chunkZ << 32) | (chunkX & 0xffffffffL);
     }
 
+    static boolean isInBounds(int sx, int sy, int sz) {
+        return sx >= MIN_SEC_XZ && sx < MAX_SEC_XZ
+                && sz >= MIN_SEC_XZ && sz < MAX_SEC_XZ
+                && sy >= MIN_SEC_Y && sy < MAX_SEC_Y;
+    }
+
     private static Section sectionOrNull(int x, int y, int z) {
         int sx = x >> 4;
         int sy = y >> 4;
         int sz = z >> 4;
-        if (sx < MIN_SEC_XZ || sx >= MAX_SEC_XZ
-                || sz < MIN_SEC_XZ || sz >= MAX_SEC_XZ
-                || sy < MIN_SEC_Y || sy >= MAX_SEC_Y) {
-            return null;
-        }
-        return new Section(sx, sy, sz);
+        return isInBounds(sx, sy, sz) ? new Section(sx, sy, sz) : null;
     }
 
     private BlockState[] paletteFor(StormVolume volume) {
@@ -138,6 +142,85 @@ final class BodyWounds {
         return next;
     }
 
+    long damagedRevision() {
+        return damagedRevision;
+    }
+
+    /** Immediately marks a single cell persistently damaged (closes break-before-sample window). */
+    boolean markDamaged(Section section, long packedPos) {
+        long[] prev = damagedBySection.get(section);
+        if (prev != null && Arrays.binarySearch(prev, packedPos) >= 0) {
+            return false;
+        }
+        long[] next;
+        if (prev == null || prev.length == 0) {
+            next = new long[]{packedPos};
+        } else {
+            int ins = ~Arrays.binarySearch(prev, packedPos);
+            next = new long[prev.length + 1];
+            System.arraycopy(prev, 0, next, 0, ins);
+            next[ins] = packedPos;
+            System.arraycopy(prev, ins, next, ins + 1, prev.length - ins);
+        }
+        damagedBySection.put(section, next);
+        trackSection(section);
+        damagedRevision++;
+        dirtySections.add(section);
+        return true;
+    }
+
+    /** Thread-safe immutable snapshot of damagedBySection for async SavedData writes. */
+    Map<Section, long[]> snapshotDamagedCells() {
+        if (damagedBySection.isEmpty()) {
+            return Map.of();
+        }
+        Map<Section, long[]> copy = new HashMap<>(damagedBySection.size());
+        for (var entry : damagedBySection.entrySet()) {
+            long[] cells = entry.getValue();
+            if (cells != null && cells.length != 0) {
+                copy.put(entry.getKey(), cells.clone());
+            }
+        }
+        return copy;
+    }
+
+    /** Restores persisted damagedBySection on world load; marks restored sections unknown until sampled. */
+    void restoreDamagedCells(Map<Section, long[]> restored) {
+        if (restored == null || restored.isEmpty()) {
+            return;
+        }
+        for (var entry : restored.entrySet()) {
+            Section section = entry.getKey();
+            long[] cells = normalizeSorted(entry.getValue());
+            if (cells.length == 0) {
+                continue;
+            }
+            long[] merged = mergeSorted(damagedBySection.get(section), cells, EMPTY_HOLES);
+            damagedBySection.put(section, merged);
+            if (!verifiedBySection.containsKey(section)) {
+                unknownSections.add(section);
+            }
+            trackSection(section);
+            dirtySections.add(section);
+        }
+        damagedRevision++;
+    }
+
+    /** Lists sections with persisted damage in the given chunk column. */
+    List<Section> damagedSectionsInColumn(int chunkX, int chunkZ) {
+        Set<Section> column = sectionsByColumn.get(columnKey(chunkX, chunkZ));
+        if (column == null || column.isEmpty()) {
+            return List.of();
+        }
+        List<Section> out = new ArrayList<>();
+        for (Section section : column) {
+            if (damagedBySection.containsKey(section)) {
+                out.add(section);
+            }
+        }
+        return out;
+    }
+
     /** Records verified air-hole wounds for a loaded {@code body_v1} section. */
     void recordSection(Section section, long[] holes) {
         recordSection(section, holes, EMPTY_HOLES);
@@ -152,6 +235,11 @@ final class BodyWounds {
         long[] prevDamaged = damagedBySection.get(section);
         long[] nextDamaged = mergeSorted(prevDamaged, nextHoles, nextUnknown);
         boolean wasUnknown = unknownSections.remove(section);
+        if (nextHoles.length > 0) {
+            reconfirmedAirSections.add(section);
+        } else {
+            reconfirmedAirSections.remove(section);
+        }
         boolean sameHoles = prevHoles == null ? nextHoles.length == 0 : Arrays.equals(prevHoles, nextHoles);
         boolean sameUnknown = prevUnknown == null ? nextUnknown.length == 0 : Arrays.equals(prevUnknown, nextUnknown);
         boolean sameDamaged = prevDamaged == null ? nextDamaged.length == 0 : Arrays.equals(prevDamaged, nextDamaged);
@@ -169,6 +257,9 @@ final class BodyWounds {
             unknownBySection.remove(section);
         } else {
             unknownBySection.put(section, nextUnknown);
+        }
+        if (!sameDamaged) {
+            damagedRevision++;
         }
         if (nextDamaged.length == 0) {
             damagedBySection.remove(section);
@@ -207,6 +298,7 @@ final class BodyWounds {
         long[] nextDamaged = removeValue(prevDamaged, packed);
         if (nextDamaged != prevDamaged) {
             changed = true;
+            damagedRevision++;
             if (nextDamaged.length == 0) {
                 damagedBySection.remove(section);
             } else {
@@ -247,6 +339,7 @@ final class BodyWounds {
 
     /** Marks a single section unknown/cold and removes it from repairable wounds (fail-closed). */
     void markUnknown(Section section) {
+        reconfirmedAirSections.remove(section);
         long[] prev = verifiedBySection.remove(section);
         long[] prevUnknown = unknownBySection.remove(section);
         if (prev != null) {
@@ -268,6 +361,7 @@ final class BodyWounds {
             return;
         }
         for (Section section : column) {
+            reconfirmedAirSections.remove(section);
             long[] prev = verifiedBySection.remove(section);
             long[] prevUnknown = unknownBySection.remove(section);
             if (prev != null) {
@@ -288,8 +382,10 @@ final class BodyWounds {
         unknownSections.clear();
         sectionsByColumn.clear();
         dirtySections.clear();
+        reconfirmedAirSections.clear();
         woundCount = 0;
         clearGeneration++;
+        damagedRevision++;
         cachedVolume = null;
         cachedPalette = null;
     }
@@ -356,6 +452,16 @@ final class BodyWounds {
         }
         List<Section> batch = List.copyOf(dirtySections);
         dirtySections.clear();
+        return batch;
+    }
+
+    /** Returns and clears resampled sections with confirmed open-air holes (clears glass debounce). */
+    List<Section> drainReconfirmedAirSections() {
+        if (reconfirmedAirSections.isEmpty()) {
+            return List.of();
+        }
+        List<Section> batch = List.copyOf(reconfirmedAirSections);
+        reconfirmedAirSections.clear();
         return batch;
     }
 

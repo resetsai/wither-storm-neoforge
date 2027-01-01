@@ -18,6 +18,7 @@ final class StormWindowView {
     private static Level level;
     private static StormView.Mesh mesh;
     private static StormEdits scars;
+    private static long scarsRevision = -1L;
     private static long received,time;
     private StormWindowView() {}
 
@@ -39,6 +40,7 @@ final class StormWindowView {
         if (mesh!=null) mesh.close();
         mesh=null;
         scars=null;
+        scarsRevision=-1L;
         packet=applied=null;
         level=null;
     }
@@ -55,7 +57,9 @@ final class StormWindowView {
         var current=stage.divisor()==1 && packet!=null && packet.id().equals(stage.id()) && level==mc.level
                 && level.getGameTime()-received<=60 && packet.site()>=0?packet:null;
         var observed=StormScarView.edits();
-        if (mesh==null || observed!=scars || !mesh.supports(StormView.stock()) || applied!=current || mesh.rig!=frame.rig()) {
+        long observedRevision=observed!=null?observed.revision():-1L;
+        if (mesh==null || observed!=scars || observedRevision!=scarsRevision
+                || !mesh.supports(StormView.stock()) || applied!=current || mesh.rig!=frame.rig()) {
             var rig=frame.rig();
             var volume=rig.design().volume();
             var base=observed!=null?observed:new StormEdits(volume);
@@ -82,6 +86,7 @@ final class StormWindowView {
                 mesh=next;
                 applied=current;
                 scars=observed;
+                scarsRevision=observedRevision;
             }
         }
         mesh.draw(mc,event,stage,frame);

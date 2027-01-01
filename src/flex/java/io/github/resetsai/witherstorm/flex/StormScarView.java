@@ -8,8 +8,12 @@ import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.skin.StormScarIndex;
 import io.github.resetsai.witherstorm.flex.skin.SurfacePages;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits;
+import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import java.util.BitSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -19,7 +23,8 @@ import org.lwjgl.system.MemoryUtil;
 final class StormScarView {
     private static final StormScarState state = new StormScarState();
 
-    private static StormView.Mesh parent, patch;
+    private static StormView.Mesh parent;
+    private static final Map<Section, StormView.Mesh> sectionPatches = new LinkedHashMap<>();
     private static StormScarIndex.Plan committed;
     private static boolean deferred;
     private static BitSet[] hidden = new BitSet[SurfacePages.COUNT];
@@ -30,12 +35,16 @@ final class StormScarView {
         return state.unedited();
     }
 
+    static boolean needsResync() {
+        return state.needsResync();
+    }
+
     static void receive(StormScarPacket value) {
         state.receive(value);
     }
 
     static void reload() {
-        if (patch != null) {
+        for (var patch : sectionPatches.values()) {
             patch.atlas = false;
         }
     }
@@ -46,13 +55,18 @@ final class StormScarView {
         discardMesh();
     }
 
+    private static void closePatches() {
+        for (var patch : sectionPatches.values()) {
+            patch.close();
+        }
+        sectionPatches.clear();
+    }
+
     // A normal heartbeat does not carry an unchanged list of openings.
     // Keep replica, sectionRevisions, and sectionHoles intact across transient mesh discards.
     static void discardMesh() {
-        if (patch != null) {
-            patch.close();
-        }
-        patch = parent = null;
+        closePatches();
+        parent = null;
         committed = null;
         deferred = false;
         hidden = new BitSet[SurfacePages.COUNT];
@@ -116,31 +130,50 @@ final class StormScarView {
                     && !StormWindows.JAW.owners.contains(x, y, z));
         }
         committed.beginBatch();
-        for (long[] arr : state.sectionHoles().values()) {
-            for (long encoded : arr) {
-                committed.add(BlockPos.getX(encoded), BlockPos.getY(encoded), BlockPos.getZ(encoded));
+        if (rebuild || deferred) {
+            for (long[] arr : state.sectionHoles().values()) {
+                for (long encoded : arr) {
+                    committed.add(BlockPos.getX(encoded), BlockPos.getY(encoded), BlockPos.getZ(encoded));
+                }
+            }
+        } else {
+            for (Section sec : state.dirtySections()) {
+                long[] arr = state.sectionHoles().get(sec);
+                if (arr == null) {
+                    continue;
+                }
+                for (long encoded : arr) {
+                    committed.add(BlockPos.getX(encoded), BlockPos.getY(encoded), BlockPos.getZ(encoded));
+                }
             }
         }
         int accepted = committed.acceptedCount();
         boolean overflow = committed.overflow();
         var next = committed.hide();
-        boolean replacePatch = accepted == 0 || rebuild || committed.batchChanged() || patch == null;
-        StormView.Mesh replacement = null;
-        int[] emitted = {0};
-        if (accepted > 0 && replacePatch) {
-            try (var source = new StormView.Bake(mesh.rig, sink -> emitted[0] = committed.bake(sink))) {
-                if (emitted[0] != 0) {
-                    replacement = new StormView.Mesh(source);
+        Set<Section> toBake = rebuild ? committed.dirtySections()
+                : (committed.batchChanged() ? committed.batchDirtySections() : Set.of());
+        Map<Section, StormView.Mesh> staged = new LinkedHashMap<>();
+        int emitted = 0;
+        try {
+            if (accepted > 0 && !toBake.isEmpty()) {
+                for (Section sec : toBake) {
+                    int[] faces = {0};
+                    try (var source = new StormView.Bake(mesh.rig, sink -> faces[0] = committed.bakeSection(sec, sink))) {
+                        emitted += faces[0];
+                        if (faces[0] != 0) {
+                            staged.put(sec, new StormView.Mesh(source));
+                        } else {
+                            staged.put(sec, null);
+                        }
+                    }
                 }
             }
-        }
-        int removed = 0;
-        try {
+            int removed = 0;
             if (mesh.exact != null) {
                 if (state.fullRepackPending() || parent != mesh) {
                     mesh.exact.holes(state.openings());
                 } else if (!state.dirtySections().isEmpty()) {
-                    mesh.exact.repack(state.dirtySections(), state.buildHoleMask());
+                    mesh.exact.repack(state.dirtySections(), state.holeMask());
                 }
             }
             for (int i = 0; i < next.length; i++) {
@@ -157,31 +190,38 @@ final class StormScarView {
                     mask(mesh.gpu[i], mesh.pages[i].count(), next[i]);
                 }
             }
+            if (accepted == 0 || rebuild) {
+                closePatches();
+            }
+            for (var entry : staged.entrySet()) {
+                var prev = entry.getValue() == null
+                        ? sectionPatches.remove(entry.getKey())
+                        : sectionPatches.put(entry.getKey(), entry.getValue());
+                if (prev != null) {
+                    prev.close();
+                }
+            }
+            hidden = next;
+            parent = mesh;
+            state.setCompleteEdits(overflow || accepted == 0 || state.needsResync() ? null : committed.edits());
+            state.finishFrame();
+            deferred = overflow;
+            LogUtils.getLogger().info(
+                    "STORM_SCAR_VIEW revision={} holes={} sections={} exact={} hidden={} emitted={} overflow={} stock={}",
+                    state.latestRevision(), state.totalHoles(), state.sectionHoles().size(),
+                    accepted, removed, emitted, overflow, StormView.stock());
         } catch (RuntimeException | Error failure) {
-            if (replacement != null) {
-                replacement.close();
+            for (var built : staged.values()) {
+                if (built != null) {
+                    built.close();
+                }
             }
             throw failure;
         }
-        if (replacePatch) {
-            if (patch != null) {
-                patch.close();
-            }
-            patch = replacement;
-        }
-        hidden = next;
-        parent = mesh;
-        state.setCompleteEdits(overflow || accepted == 0 ? null : committed.edits());
-        state.finishFrame();
-        deferred = overflow;
-        LogUtils.getLogger().info(
-                "STORM_SCAR_VIEW revision={} holes={} sections={} exact={} hidden={} emitted={} overflow={} stock={}",
-                state.latestRevision(), state.totalHoles(), state.sectionHoles().size(),
-                accepted, removed, emitted[0], overflow, StormView.stock());
     }
 
     static void render(Minecraft mc, RenderLevelStageEvent event, StormPacket stage, StormFrame frame) {
-        if (patch != null) {
+        for (var patch : sectionPatches.values()) {
             patch.draw(mc, event, stage, frame);
         }
     }

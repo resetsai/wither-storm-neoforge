@@ -9,7 +9,6 @@ import io.github.resetsai.witherstorm.flex.volume.StormEditsSnapshot;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.BitSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -21,13 +20,16 @@ import net.minecraft.core.BlockPos;
 
 /**
  * Pure non-GL client scar stream replica state machine.
- * Enforces monotonic streamEpoch/revision ordering, bounded recovery after projection budget exhaustion,
- * deterministic section order, precomputed zero-allocation hole masks, and never exposes a sparse replica.
+ * Enforces monotonic streamEpoch/revision ordering, atomic reset validation, bounded multi-pass
+ * recovery after projection budget exhaustion, and incremental zero-allocation per-page hole masks.
  */
 final class StormScarState {
     private static final long[] EMPTY = new long[0];
     private static final int BUDGET_RETRY_PER_PASS = 4;
     private static final int MAX_BUDGET_DEFERRED = 512;
+
+    private record StagedReset(
+            UUID id, long epoch, long time, long revision, List<StormEditsSnapshot> snapshots) {}
 
     private UUID activeId;
     private long activeEpoch;
@@ -40,6 +42,7 @@ final class StormScarState {
     private final Map<Section, Long> sectionRevisions = new HashMap<>();
     private final Map<Section, long[]> sectionHoles = new LinkedHashMap<>();
     private final Set<Section> dirtySections = new LinkedHashSet<>();
+    private final StormHoleMask holeMask = new StormHoleMask();
     private long[] cachedOpenings = EMPTY;
     private boolean openingsDirty;
     private int totalHoles;
@@ -49,17 +52,21 @@ final class StormScarState {
     private int lastReplicaEdits = -1;
     private int lastReplicaSections = -1;
     private boolean budgetRetryPending;
+    private boolean resyncRequired;
+    private StagedReset stagedReset;
 
     boolean active() {
-        return activeId != null;
+        return activeId != null || stagedReset != null;
     }
 
     boolean unedited() {
-        return intact && pending.isEmpty() && budgetDeferred.isEmpty();
+        return intact && pending.isEmpty() && budgetDeferred.isEmpty()
+                && !resyncRequired && stagedReset == null;
     }
 
     boolean hasUpdates() {
-        return !pending.isEmpty() || !dirtySections.isEmpty() || fullRepackPending || budgetRetryPending;
+        return !pending.isEmpty() || !dirtySections.isEmpty()
+                || fullRepackPending || budgetRetryPending || stagedReset != null;
     }
 
     boolean fullRepackPending() {
@@ -74,6 +81,10 @@ final class StormScarState {
 
     int deferredBudgetCount() {
         return budgetDeferred.size();
+    }
+
+    boolean needsResync() {
+        return resyncRequired;
     }
 
     long latestRevision() {
@@ -94,7 +105,7 @@ final class StormScarState {
 
     /** Returns only a complete display projection; null lets window views fall back to authored baseline. */
     StormEdits edits() {
-        return completeEdits;
+        return resyncRequired ? null : completeEdits;
     }
 
     void setCompleteEdits(StormEdits next) {
@@ -121,6 +132,7 @@ final class StormScarState {
         sectionRevisions.clear();
         sectionHoles.clear();
         dirtySections.clear();
+        holeMask.clear();
         cachedOpenings = EMPTY;
         openingsDirty = false;
         totalHoles = 0;
@@ -130,33 +142,146 @@ final class StormScarState {
         lastReplicaEdits = -1;
         lastReplicaSections = -1;
         budgetRetryPending = false;
+        resyncRequired = false;
     }
 
     void clear() {
         activeId = null;
         activeEpoch = 0;
+        stagedReset = null;
         resetState();
         completeEdits = null;
         fullRepackPending = false;
     }
 
+    private static List<StormEditsSnapshot> decodeAll(List<byte[]> rawSections) {
+        if (rawSections.isEmpty()) {
+            return List.of();
+        }
+        List<StormEditsSnapshot> decoded = new ArrayList<>(rawSections.size());
+        for (byte[] raw : rawSections) {
+            try {
+                decoded.add(StormEditsSnapshot.decode(raw));
+            } catch (IllegalArgumentException invalid) {
+                LogUtils.getLogger().warn(
+                        "STORM_SCAR_VIEW rejected reset with malformed snapshot: {}", invalid.getMessage());
+                return null;
+            }
+        }
+        return decoded;
+    }
+
+    private boolean validateAndCommitReset(
+            UUID id, long epoch, long time, long revision,
+            List<StormEditsSnapshot> snapshots, StormVolume volume) {
+        StormEdits candidate = StormEdits.replica(volume);
+        Map<Section, Long> nextRevs = new HashMap<>();
+        Map<Section, long[]> nextHoles = new LinkedHashMap<>();
+        int nextTotalHoles = 0;
+        for (StormEditsSnapshot snap : snapshots) {
+            try {
+                candidate.install(snap);
+            } catch (IllegalArgumentException | IllegalStateException invalid) {
+                LogUtils.getLogger().warn(
+                        "STORM_SCAR_VIEW rejected invalid reset epoch={} section={}: {}",
+                        epoch, snap.section(), invalid.getMessage());
+                return false;
+            }
+            var sec = snap.section();
+            Long prevRev = nextRevs.get(sec);
+            if (prevRev == null || snap.revision() >= prevRev) {
+                nextRevs.put(sec, snap.revision());
+                long[] holes = extractAirHoles(snap, candidate);
+                long[] old = nextHoles.get(sec);
+                int oldLen = old == null ? 0 : old.length;
+                if (holes.length == 0) {
+                    nextHoles.remove(sec);
+                } else {
+                    nextHoles.put(sec, holes);
+                }
+                nextTotalHoles += holes.length - oldLen;
+            }
+        }
+        activeId = id;
+        activeEpoch = epoch;
+        resetState();
+        completeEdits = null;
+        replica = candidate;
+        latestTime = time;
+        latestRevision = revision;
+        sectionRevisions.putAll(nextRevs);
+        sectionHoles.putAll(nextHoles);
+        for (long[] holes : nextHoles.values()) {
+            holeMask.setAll(holes);
+        }
+        dirtySections.addAll(nextRevs.keySet());
+        totalHoles = nextTotalHoles;
+        openingsDirty = true;
+        intact = totalHoles == 0;
+        lastReplicaEdits = candidate.editCount();
+        lastReplicaSections = candidate.sectionCount();
+        return true;
+    }
+
+    private void stageOrCommitReset(StormScarPacket value) {
+        List<StormEditsSnapshot> decoded = decodeAll(value.sections());
+        if (decoded == null) {
+            return;
+        }
+        if (replica != null) {
+            if (validateAndCommitReset(
+                    value.id(), value.streamEpoch(), value.time(), value.revision(), decoded, replica.volume())) {
+                stagedReset = null;
+            }
+            return;
+        }
+        if (stagedReset != null && value.id().equals(stagedReset.id())) {
+            if (value.streamEpoch() < stagedReset.epoch()) {
+                return;
+            }
+            if (value.streamEpoch() == stagedReset.epoch()
+                    && (value.time() < stagedReset.time()
+                            || value.revision() < stagedReset.revision()
+                            || (value.time() == stagedReset.time() && value.revision() == stagedReset.revision()))) {
+                return;
+            }
+        }
+        stagedReset = new StagedReset(
+                value.id(), value.streamEpoch(), value.time(), value.revision(), decoded);
+    }
+
     void receive(StormScarPacket value) {
+        if (stagedReset != null && value.id().equals(stagedReset.id())
+                && value.streamEpoch() == stagedReset.epoch() && !value.reset()) {
+            List<StormEditsSnapshot> decoded = decodeAll(value.sections());
+            if (decoded != null) {
+                List<StormEditsSnapshot> merged = new ArrayList<>(stagedReset.snapshots().size() + decoded.size());
+                merged.addAll(stagedReset.snapshots());
+                merged.addAll(decoded);
+                stagedReset = new StagedReset(
+                        stagedReset.id(), stagedReset.epoch(),
+                        Math.max(stagedReset.time(), value.time()),
+                        Math.max(stagedReset.revision(), value.revision()),
+                        merged);
+            }
+            return;
+        }
         if (!value.id().equals(activeId)) {
-            activeId = value.id();
-            activeEpoch = value.streamEpoch();
-            resetState();
+            stageOrCommitReset(value);
+            return;
         } else if (value.streamEpoch() < activeEpoch) {
             return;
         } else if (value.streamEpoch() > activeEpoch) {
-            activeEpoch = value.streamEpoch();
-            resetState();
+            stageOrCommitReset(value);
+            return;
         } else if (value.reset()) {
             if (value.time() < latestTime
                     || value.revision() < latestRevision
                     || (value.time() == latestTime && value.revision() == latestRevision)) {
                 return;
             }
-            resetState();
+            stageOrCommitReset(value);
+            return;
         }
         if (value.time() > latestTime) {
             latestTime = value.time();
@@ -205,68 +330,17 @@ final class StormScarState {
         return cachedOpenings.clone();
     }
 
-    /** Builds a precomputed per-64^3-page primitive BitSet omit mask for zero-allocation EXACT repack. */
-    StormPatch.Owners buildHoleMask() {
-        return holeMask(sectionHoles.values());
+    /** Returns the incrementally maintained per-64^3-page primitive hole mask for zero-allocation EXACT repack. */
+    StormPatch.Owners holeMask() {
+        return holeMask;
     }
 
     static StormPatch.Owners holeMask(Iterable<long[]> holesBySection) {
-        return new HoleMask(holesBySection);
-    }
-
-    private static final class HoleMask implements StormPatch.Owners {
-        private final HashMap<Long, BitSet> byPage = new HashMap<>();
-        private boolean hasLast;
-        private long lastKey;
-        private BitSet lastSet;
-
-        private static long pageKey(int x, int y, int z) {
-            return BlockPos.asLong(x >> 6, y >> 6, z >> 6);
+        StormHoleMask mask = new StormHoleMask();
+        for (long[] arr : holesBySection) {
+            mask.setAll(arr);
         }
-
-        private static int pageIndex(int x, int y, int z) {
-            return (x & 63) | ((y & 63) << 6) | ((z & 63) << 12);
-        }
-
-        HoleMask(Iterable<long[]> holesBySection) {
-            for (long[] arr : holesBySection) {
-                for (long encoded : arr) {
-                    int x = BlockPos.getX(encoded);
-                    int y = BlockPos.getY(encoded);
-                    int z = BlockPos.getZ(encoded);
-                    for (int i = x - 1; i <= x + 1; i++) {
-                        for (int j = y - 1; j <= y + 1; j++) {
-                            for (int k = z - 1; k <= z + 1; k++) {
-                                long pk = pageKey(i, j, k);
-                                if (!hasLast || pk != lastKey) {
-                                    lastSet = byPage.computeIfAbsent(pk, ignored -> new BitSet());
-                                    lastKey = pk;
-                                    hasLast = true;
-                                }
-                                lastSet.set(pageIndex(i, j, k));
-                            }
-                        }
-                    }
-                }
-            }
-            hasLast = false;
-            lastSet = null;
-        }
-
-        @Override
-        public boolean include(int x, int y, int z) {
-            long pk = pageKey(x, y, z);
-            BitSet set;
-            if (hasLast && pk == lastKey) {
-                set = lastSet;
-            } else {
-                set = byPage.get(pk);
-                lastKey = pk;
-                lastSet = set;
-                hasLast = true;
-            }
-            return set != null && set.get(pageIndex(x, y, z));
-        }
+        return mask;
     }
 
     private static long[] extractAirHoles(StormEditsSnapshot snap, StormEdits target) {
@@ -339,6 +413,12 @@ final class StormScarState {
                     var oldest = budgetDeferred.entrySet().iterator();
                     oldest.next();
                     oldest.remove();
+                    if (!resyncRequired) {
+                        resyncRequired = true;
+                        LogUtils.getLogger().warn(
+                                "STORM_SCAR_VIEW deferred cap {} reached; marking resync required",
+                                MAX_BUDGET_DEFERRED);
+                    }
                 }
                 budgetDeferred.remove(sec);
                 budgetDeferred.put(sec, snap);
@@ -357,6 +437,7 @@ final class StormScarState {
         if (anyHoleRemoved(prevHoles, nextHoles)) {
             holesRemoved = true;
         }
+        holeMask.replaceSection(prevHoles, nextHoles);
         if (nextHoles.length == 0) {
             sectionHoles.remove(sec);
         } else {
@@ -370,8 +451,15 @@ final class StormScarState {
         return true;
     }
 
-    /** Drains queued snapshots into the client replica and retries budget-deferred sections when capacity frees. */
+    /** Drains queued snapshots into the client replica and retries budget-deferred sections across passes. */
     void installPending(StormVolume volume) {
+        if (stagedReset != null) {
+            StagedReset candidate = stagedReset;
+            stagedReset = null;
+            validateAndCommitReset(
+                    candidate.id(), candidate.epoch(), candidate.time(),
+                    candidate.revision(), candidate.snapshots(), volume);
+        }
         if (replica == null) {
             replica = StormEdits.replica(volume);
             fullRepackPending = true;
@@ -396,8 +484,9 @@ final class StormScarState {
         pending.clear();
 
         capacityFreed |= replica.editCount() < editsBefore || replica.sectionCount() < sectionsBefore;
+        boolean retryWasPending = budgetRetryPending;
         budgetRetryPending = false;
-        if (!budgetDeferred.isEmpty() && capacityFreed) {
+        if (!budgetDeferred.isEmpty() && (capacityFreed || retryWasPending)) {
             int budget = Math.min(BUDGET_RETRY_PER_PASS, budgetDeferred.size());
             var it = budgetDeferred.entrySet().iterator();
             List<StormEditsSnapshot> retry = new ArrayList<>(budget);

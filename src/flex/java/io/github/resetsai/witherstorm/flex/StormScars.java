@@ -52,6 +52,7 @@ public final class StormScars {
     private static final int WARN_QUEUE = 512;
     private static final int SAMPLE_PER_TICK = 4;
     private static final int BUDGET_RETRY_PER_TICK = 2;
+    private static final int BUDGET_PROBE_INTERVAL = 20;
     private static final int SEND_PER_TICK = StormScarPacket.MAX_SECTIONS_PER_PACKET;
     private static final int COLD_RETRIES = 20;
     private static final long[] EMPTY_HOLES = new long[0];
@@ -61,6 +62,7 @@ public final class StormScars {
     private static final List<Consumer<Section>> LISTENERS = new ArrayList<>();
 
     private final ServerLevel level;
+    private final StormDamageStore store;
     private final LinkedHashMap<Section, Integer> pending = new LinkedHashMap<>();
     private final LinkedHashSet<Section> budgetDeferred = new LinkedHashSet<>();
     private final Map<Section, StormEditsSnapshot> display = new LinkedHashMap<>();
@@ -68,13 +70,16 @@ public final class StormScars {
     private final Set<Section> cold = new HashSet<>();
     private final BodyWounds wounds = new BodyWounds();
     private final Map<ServerPlayer, PlayerQueue> queues = StormSupport.actorMap();
+    private StormVolume volume;
     private StormEdits authority;
     private BlockState[] palette;
+    private long lastSavedDamagedRevision = -1;
     private long nextWarning;
     private long nextBudgetWarning;
     private int lastAuthorityEdits = -1;
     private int lastAuthoritySections = -1;
     private boolean budgetSaturated;
+    private long nextBudgetProbe;
 
     private static final class PlayerQueue {
         UUID stageId;
@@ -85,6 +90,9 @@ public final class StormScars {
 
     private StormScars(ServerLevel level) {
         this.level = level;
+        this.store = StormDamageStore.open(level);
+        wounds.restoreDamagedCells(store.snapshot());
+        this.lastSavedDamagedRevision = wounds.damagedRevision();
     }
 
     private static long columnKey(int chunkX, int chunkZ) {
@@ -93,6 +101,29 @@ public final class StormScars {
 
     static long allocateStreamEpoch() {
         return NEXT_STREAM_EPOCH.incrementAndGet();
+    }
+
+    private void syncDamageStore() {
+        long rev = wounds.damagedRevision();
+        if (rev != lastSavedDamagedRevision) {
+            lastSavedDamagedRevision = rev;
+            store.update(wounds.snapshotDamagedCells());
+        }
+    }
+
+    private boolean ensureAssets() {
+        if (authority != null) {
+            return true;
+        }
+        var asset = StormAssets.load();
+        if (!asset.isDone() || asset.isCompletedExceptionally()) {
+            return false;
+        }
+        var vol = asset.join().design().volume();
+        this.volume = vol;
+        authority = StormEdits.verified(vol);
+        palette = StormGenerator.states(vol);
+        return true;
     }
 
     @SubscribeEvent
@@ -125,19 +156,24 @@ public final class StormScars {
         if (!scars.wounds.commitRepair(level, volume, pos)) {
             return false;
         }
+        scars.syncDamageStore();
         scars.enqueue(Section.at(pos.getX(), pos.getY(), pos.getZ()));
         return true;
     }
 
-    private static StormScars get(ServerLevel level) {
+    static StormScars get(ServerLevel level) {
         if (active == null || active.level != level) {
             active = new StormScars(level);
         }
         return active;
     }
 
+    static void observe(LevelChunk chunk, BlockPos pos) {
+        observe(chunk, pos, null);
+    }
+
     // Called at the return of a successful vanilla write. Never alter its result.
-    public static void observe(LevelChunk chunk, BlockPos pos) {
+    public static void observe(LevelChunk chunk, BlockPos pos, BlockState next) {
         if (!(chunk.getLevel() instanceof ServerLevel level) || level.dimension() != StormGenerator.KEY
                 || !level.getServer().isSameThread()) {
             return;
@@ -150,11 +186,20 @@ public final class StormScars {
         }
         var marks = chunk.getData(MARKS);
         if (!marks.get(i)) {
-            var next = (BitSet) marks.clone();
-            next.set(i);
-            chunk.setData(MARKS, next);
+            var nextMarks = (BitSet) marks.clone();
+            nextMarks.set(i);
+            chunk.setData(MARKS, nextMarks);
         }
-        get(level).enqueue(Section.at(pos.getX(), pos.getY(), pos.getZ()));
+        var scars = get(level);
+        if (next != null && scars.ensureAssets()) {
+            int baseState = scars.volume.stateAt(pos.getX(), pos.getY(), pos.getZ());
+            if (baseState > 0 && baseState < scars.palette.length && !next.equals(scars.palette[baseState])) {
+                if (scars.wounds.markDamaged(Section.at(pos.getX(), pos.getY(), pos.getZ()), pos.asLong())) {
+                    scars.syncDamageStore();
+                }
+            }
+        }
+        scars.enqueue(Section.at(pos.getX(), pos.getY(), pos.getZ()));
     }
 
     @SubscribeEvent
@@ -172,16 +217,17 @@ public final class StormScars {
                 level.getServer().execute(enqueue);
             }
         }
-        if (!chunk.hasData(MARKS)) {
-            return;
-        }
-        // May be before FULL. Take only the marker and position, never a level lookup.
-        var marks = chunk.getData(MARKS);
+        var marks = chunk.hasData(MARKS) ? chunk.getData(MARKS) : null;
         var p = chunk.getPos();
         Runnable task = () -> {
             var scars = get(level);
-            for (int i = marks.nextSetBit(0); i >= 0 && i < level.getSectionsCount(); i = marks.nextSetBit(i + 1)) {
-                scars.enqueue(new Section(p.x, level.getSectionYFromSectionIndex(i), p.z));
+            if (marks != null) {
+                for (int i = marks.nextSetBit(0); i >= 0 && i < level.getSectionsCount(); i = marks.nextSetBit(i + 1)) {
+                    scars.enqueue(new Section(p.x, level.getSectionYFromSectionIndex(i), p.z));
+                }
+            }
+            for (Section damaged : scars.wounds.damagedSectionsInColumn(p.x, p.z)) {
+                scars.enqueue(damaged);
             }
         };
         if (level.getServer().isSameThread()) {
@@ -213,13 +259,22 @@ public final class StormScars {
         }
     }
 
-    private void enqueue(Section section) {
+    void enqueue(Section section) {
         if (!pending.containsKey(section) && pending.size() >= WARN_QUEUE && level.getGameTime() >= nextWarning) {
             nextWarning = level.getGameTime() + 100;
             LogUtils.getLogger().warn("STORM_SCAR_BACKLOG pending={} section={} retaining all scars",
                     pending.size(), section);
         }
         pending.put(section, 0);
+    }
+
+    int deferredBudgetCount() {
+        return budgetDeferred.size();
+    }
+
+    StormEdits authorityForTest() {
+        ensureAssets();
+        return authority;
     }
 
     private void markColumnCold(int chunkX, int chunkZ) {
@@ -334,6 +389,7 @@ public final class StormScars {
         long[] unknownCells = unknownCount[0] == 0 ? EMPTY_HOLES : Arrays.copyOf(unknownBuf[0], unknownCount[0]);
         Arrays.sort(unknownCells);
         wounds.recordSection(s, holes, unknownCells);
+        syncDamageStore();
         if (unknownCount[0] != 0) {
             LogUtils.getLogger().debug("STORM_SCAR_UNKNOWN_CELLS section={} count={}", s, unknownCount[0]);
         }
@@ -357,23 +413,24 @@ public final class StormScars {
         }
     }
 
-    private void drain() {
+    void drain() {
         if (pending.isEmpty() && budgetDeferred.isEmpty()) {
             return;
         }
-        if (authority == null) {
-            var asset = StormAssets.load();
-            if (!asset.isDone() || asset.isCompletedExceptionally()) {
-                return;
-            }
-            var volume = asset.join().design().volume();
-            authority = StormEdits.verified(volume);
-            palette = StormGenerator.states(volume);
+        if (!ensureAssets()) {
+            return;
         }
-        int curEdits = authority.editCount();
-        int curSections = authority.sectionCount();
-        if (curEdits < lastAuthorityEdits || curSections < lastAuthoritySections) {
+        int editsBefore = authority.editCount();
+        int sectionsBefore = authority.sectionCount();
+        long now = level.getGameTime();
+        boolean releasedAcross = lastAuthorityEdits >= 0
+                && (editsBefore < lastAuthorityEdits || sectionsBefore < lastAuthoritySections);
+        boolean probeDue = !budgetDeferred.isEmpty() && now >= nextBudgetProbe;
+        if (releasedAcross || probeDue) {
             budgetSaturated = false;
+            if (probeDue) {
+                nextBudgetProbe = now + BUDGET_PROBE_INTERVAL;
+            }
         }
         if (!budgetDeferred.isEmpty() && !budgetSaturated) {
             int retryBudget = Math.min(BUDGET_RETRY_PER_TICK, budgetDeferred.size());
@@ -389,8 +446,19 @@ public final class StormScars {
             var entry = pending.pollFirstEntry();
             sample(entry.getKey(), entry.getValue());
         }
-        lastAuthorityEdits = authority.editCount();
-        lastAuthoritySections = authority.sectionCount();
+        int editsAfter = authority.editCount();
+        int sectionsAfter = authority.sectionCount();
+        if (editsAfter < editsBefore || sectionsAfter < sectionsBefore) {
+            budgetSaturated = false;
+        }
+        if (budgetDeferred.isEmpty()) {
+            budgetSaturated = false;
+            nextBudgetProbe = 0;
+        } else if (nextBudgetProbe <= now) {
+            nextBudgetProbe = now + BUDGET_PROBE_INTERVAL;
+        }
+        lastAuthorityEdits = editsAfter;
+        lastAuthoritySections = sectionsAfter;
     }
 
     static void publish(ServerPlayer player, StormPacket stage, boolean initial) {

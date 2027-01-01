@@ -106,6 +106,7 @@ public final class StormScarIndex {
         public int acceptedCount() { return acceptedCount; }
         public boolean batchChanged() { return batchChanged; }
         public Set<Section> dirtySections() { return Collections.unmodifiableSet(dirty.keySet()); }
+        public Set<Section> batchDirtySections() { return Collections.unmodifiableSet(batchDirty); }
         public StormEdits edits() { return edits; }
 
         public BitSet[] hide() {
@@ -123,14 +124,16 @@ public final class StormScarIndex {
             return bits;
         }
 
+        public int bakeSection(Section section,VolumeSurface.Sink sink) {
+            var owners=dirty.get(section);
+            if (owners==null) return 0;
+            var view=edits.window(StormPatch.halo(section));
+            return StormPatch.bake(rig,view,section.bounds(),sink,(x,y,z)->owners.get(cell(x,y,z))).faces();
+        }
+
         public int bake(VolumeSurface.Sink sink) {
             int faces=0;
-            for (var entry:dirty.entrySet()) {
-                var section=entry.getKey();
-                var owners=entry.getValue();
-                var view=edits.window(StormPatch.halo(section));
-                faces+=StormPatch.bake(rig,view,section.bounds(),sink,(x,y,z)->owners.get(cell(x,y,z))).faces();
-            }
+            for (var section:dirty.keySet()) faces+=bakeSection(section,sink);
             return faces;
         }
     }

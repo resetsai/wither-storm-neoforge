@@ -4,6 +4,7 @@ import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -81,6 +82,21 @@ final class WoundQueue {
         if (gen != seenClearGeneration) {
             seenClearGeneration = gen;
             activeBySection.clear();
+        }
+        List<Section> reconfirmed = wounds.drainReconfirmedAirSections();
+        if (!linedUntil.isEmpty() && !reconfirmed.isEmpty()) {
+            for (Section section : reconfirmed) {
+                if (wounds.isUnknown(section)) {
+                    continue;
+                }
+                long[] holes = wounds.holesIn(section);
+                if (holes.length == 0) {
+                    continue;
+                }
+                linedUntil.keySet().removeIf(pos ->
+                        Section.at(pos.getX(), pos.getY(), pos.getZ()).equals(section)
+                                && Arrays.binarySearch(holes, pos.asLong()) >= 0);
+            }
         }
         List<Section> dirty = wounds.drainDirtySections();
         for (Section section : dirty) {
