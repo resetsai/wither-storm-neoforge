@@ -1,0 +1,64 @@
+# R3-4 1:1 EXACT Cloud Client Capture: live wound carve -> automatic RepairDispatch -> glass-lined deflect
+origin 80 720 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 3000
+/weather clear
+/forceload add 48 128 112 192
+/forceload add 82 1158
+/execute in witherstorm:body_v1 run forceload add -7 986 11 1004
+# Stream 1:1 EXACT storm body fully before Shot 1
+wait 320
+/flex storm show 80 720 160 1
+wait 15
+/flex storm idle
+lens 2.5 -579 1010 2.5 -582 998
+fov 56
+wait 180
+/stormsense
+shot R34_01_HeroIntactNoon
+
+# Carve a real wound in body_v1 and capture live wound & automatic RepairDispatch state
+/execute in witherstorm:body_v1 run fill 0 -584 995 4 -580 998 minecraft:air
+wait 45
+/stormsense
+shot R34_02_WoundCarvedDispatch
+
+# Step back to inspect curved arc clearance & surrounding 1:1 EXACT torso
+lens 11.5 -575 1018 2.5 -582 998
+fov 56
+wait 35
+shot R34_03_RepairArcWide
+
+# Place glass lining over the wound face to trigger ADR 0003 glass lining & MODE_DEFLECT
+/execute in witherstorm:body_v1 run fill 0 -584 998 4 -580 998 minecraft:glass replace minecraft:air
+/execute in witherstorm:body_v1 run setblock 2 -582 997 minecraft:glass replace
+lens 2.5 -579 1010 2.5 -582 998
+fov 56
+wait 65
+/stormsense
+shot R34_04_GlassLinedDeflectNear
+
+# Oblique view of glass-lined deflection
+lens 11.5 -578 1007 2.5 -582 998
+fov 56
+wait 36
+shot R34_05_GlassLinedDeflectOblique
+
+# Break glass to confirm wound re-opens and automatic dispatch can resume (ADR 0003)
+/execute in witherstorm:body_v1 run fill 0 -584 998 4 -580 998 minecraft:air replace minecraft:glass
+/execute in witherstorm:body_v1 run setblock 2 -582 997 minecraft:air replace
+lens 2.5 -579 1010 2.5 -582 998
+fov 56
+wait 45
+/stormsense
+shot R34_06_GlassRemovedReopen
+
+# Cleanup
+/flex storm stop
+/execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
+/forceload remove 82 1158
+/forceload remove all
+wait 20
+quit

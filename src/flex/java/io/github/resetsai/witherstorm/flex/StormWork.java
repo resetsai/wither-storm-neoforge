@@ -35,6 +35,7 @@ final class StormWork {
     final FeedThrottle feedThrottle=new FeedThrottle();
     private final BiFunction<ServerLevel,UUID,ServerPlayer> session;
     private ArmDirector director;
+    private RepairDispatch repairDispatch;
     private boolean recover=true,busy,pinching;
     private StormFrame accepted;
     private StormPacket.Pressure clamp;
@@ -169,6 +170,7 @@ final class StormWork {
         beam.resetAll();
         cut.stop();
         feedThrottle.reset();
+        if (repairDispatch!=null) repairDispatch.reset();
         Arrays.fill(contacts,null);
         Arrays.fill(lastDebitedFrame,null);
         Arrays.fill(controllers,null);
@@ -218,6 +220,10 @@ final class StormWork {
             divisor=state.divisor();
             var before=accepted;
             if (director==null) director=new ArmDirector(rig);
+            if (repairDispatch==null) {
+                repairDispatch=new RepairDispatch(rig);
+                supply.setRepairKnockdownHandler((flightId,nowTick)->repairDispatch.releaseLease(flightId,nowTick,true));
+            }
             for (int i=0;i<controllers.length;i++)
                 if (controllers[i]!=null && !present(world,controllers[i])) release(i);
             clamp=state.pressure();
@@ -233,6 +239,7 @@ final class StormWork {
                 Arrays.fill(contacts,null);
                 Arrays.fill(lastDebitedFrame,null);
                 feedThrottle.reset();
+                if (repairDispatch!=null) repairDispatch.reset();
                 recover=true;
                 return;
             }
@@ -331,6 +338,18 @@ final class StormWork {
                     LogUtils.getLogger().warn("Ring projectile sweep rolled back before commit: {}",ex.getMessage());
                 } catch (IllegalStateException ex) {
                     LogUtils.getLogger().error("Ring projectile sweep post-commit verification failed; supply paused",ex);
+                }
+            }
+            if (!supply.isFailed() && divisor==1 && repairDispatch!=null) {
+                var wounds=StormScars.bodyWounds();
+                var vol=StormScars.activeVolume();
+                if (wounds!=null && vol!=null) {
+                    try {
+                        repairDispatch.tick(world,supply,wounds,vol,anchor,radius(),state.origin(),feedThrottle,
+                                pos->false,pos->true);
+                    } catch (IllegalStateException ex) {
+                        LogUtils.getLogger().error("Repair dispatch failed; supply paused",ex);
+                    }
                 }
             }
             broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());

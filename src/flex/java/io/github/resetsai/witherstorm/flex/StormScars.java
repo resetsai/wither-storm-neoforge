@@ -162,6 +162,7 @@ public final class StormScars {
 
     public static StormEdits verified() { return active == null ? null : active.authority; }
     static BodyWounds bodyWounds() { return active == null ? null : active.wounds; }
+    static StormVolume activeVolume() { return active == null ? null : active.volume; }
 
     static boolean commitAuthoritativeRepair(ServerLevel level, StormVolume volume, BlockPos pos) {
         var scars = get(level);

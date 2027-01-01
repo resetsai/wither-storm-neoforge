@@ -11,8 +11,10 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -34,6 +36,8 @@ final class StormReserve {
     static final int PAGE_BYTES = 192*1024;
     private static final long READ_LIMIT = 4L*1024*1024;
     private static final int FORMAT = 1;
+
+    record LoosePick(BlockState state,boolean debris) {}
 
     private record Page(UUID id,long first,int size) {
         CompoundTag tag() {
@@ -100,6 +104,39 @@ final class StormReserve {
         if (remaining==0L) cooledDebris.removeLong(state);
         else cooledDebris.put(state,remaining);
         debrisLoose-=amount;
+    }
+
+    /** Take 1 loose unit matching allowlist from bulk (debrisBucket=false) or cooledDebris (true). Never touches packed. */
+    Optional<LoosePick> takeLoose(Predicate<BlockState> allowlist,boolean debrisBucket) {
+        var map=debrisBucket ? cooledDebris : bulk;
+        if (map.isEmpty()) return Optional.empty();
+        BlockState chosen=null;
+        for (var entry : map.reference2LongEntrySet()) {
+            if (entry.getLongValue()<=0L) continue;
+            var s=entry.getKey();
+            if (allowlist!=null && !allowlist.test(s)) continue;
+            if (chosen==null || s.toString().compareTo(chosen.toString())<0) chosen=s;
+        }
+        if (chosen==null) return Optional.empty();
+        takeLooseExact(chosen,debrisBucket);
+        return Optional.of(new LoosePick(chosen,debrisBucket));
+    }
+
+    /** Take 1 specific loose unit from bulk or cooledDebris (used by takeLoose & rollback). Never touches packed. */
+    void takeLooseExact(BlockState state,boolean debrisBucket) {
+        var map=debrisBucket ? cooledDebris : bulk;
+        long count=map.getLong(state);
+        require(state!=null && count>=1L,"储备不足，无法取出");
+        if (count==1L) map.removeLong(state);
+        else map.put(state,count-1L);
+        if (debrisBucket) debrisLoose--;
+        else loose--;
+    }
+
+    /** Return 1 loose unit to bulk or cooledDebris (rollback or deflected/aborted recall). Never touches packed. */
+    void rollbackTake(BlockState state,boolean debrisBucket) {
+        if (debrisBucket) addDebris(state,1L);
+        else add(state,1L);
     }
 
     /** Roll back a single unpersisted loose unit addition after a PreCommitException. */

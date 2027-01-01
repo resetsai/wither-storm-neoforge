@@ -67,7 +67,7 @@ final class BodyWounds {
         return isInBounds(sx, sy, sz) ? new Section(sx, sy, sz) : null;
     }
 
-    private BlockState[] paletteFor(StormVolume volume) {
+    BlockState[] paletteFor(StormVolume volume) {
         if (cachedVolume != volume || cachedPalette == null) {
             cachedPalette = StormGenerator.states(volume);
             cachedVolume = volume;
