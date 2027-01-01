@@ -229,8 +229,11 @@ public final class StormAutonomousPatrolTests {
             boolean pending = false;
             try {
                 boolean ready = true;
-                for (int head = 0; head < StormBeam.HEADS; head++) {
-                    if (!neighborhoodReady(level, centers[head])) { ready = false; break; }
+                for (var cp : forced) {
+                    if (!level.isPositionEntityTicking(new BlockPos((cp.x << 4) + 8, 64, (cp.z << 4) + 8))) {
+                        ready = false;
+                        break;
+                    }
                 }
                 if (ready) {
                     pending = true;
@@ -421,11 +424,19 @@ public final class StormAutonomousPatrolTests {
     }
 
     private static void forceCorridor(ServerLevel level, Set<ChunkPos> forced, Vec3 from, Vec3 to, int steps) {
+        var eyeChunk = BlockPos.containing(from);
+        int ecx = eyeChunk.getX() >> 4, ecz = eyeChunk.getZ() >> 4;
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                var cp = new ChunkPos(ecx + dx, ecz + dz);
+                if (level.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
+            }
+        }
         for (int i = 0; i <= steps; i++) {
             double t = i / (double) steps;
             var p = BlockPos.containing(from.lerp(to, t));
             int cx = p.getX() >> 4, cz = p.getZ() >> 4;
-            int pad = i <= 2 ? 2 : 1;
+            int pad = 2;
             for (int dx = -pad; dx <= pad; dx++) {
                 for (int dz = -pad; dz <= pad; dz++) {
                     var cp = new ChunkPos(cx + dx, cz + dz);
