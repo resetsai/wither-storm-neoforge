@@ -67,6 +67,7 @@ public final class StormScarIntegrityTests {
 
     private static byte[] encodePartialUnknown(StormVolume volume, Section sec, int unknownCount) {
         var scratch = StormEdits.verified(volume);
+        scratch.replaceSection(sec, (x, y, z, bs, bg) -> Cell.UNKNOWN);
         int[] rem = {unknownCount};
         scratch.replaceSection(sec, (x, y, z, bs, bg) -> {
             if (rem[0] > 0) {
@@ -473,9 +474,9 @@ public final class StormScarIntegrityTests {
             wounds.recordSection(sec, new long[]{hole.asLong()});
 
             h.assertTrue(q1.selectNext(world, wounds, vol, hole, 100L, p -> false, p -> true)
-                    .map(hole::equals).orElse(false), "First queue must observe dirty section");
+                    .map(WoundQueue.Candidate::pos).map(hole::equals).orElse(false), "First queue must observe dirty section");
             h.assertTrue(q2.selectNext(world, wounds, vol, hole, 100L, p -> false, p -> true)
-                    .map(hole::equals).orElse(false), "Second queue must also observe dirty section (non-destructive)");
+                    .map(WoundQueue.Candidate::pos).map(hole::equals).orElse(false), "Second queue must also observe dirty section (non-destructive)");
 
             wounds.recordSection(sec, new long[0]);
             h.assertTrue(q1.selectNext(world, wounds, vol, hole, 101L, p -> false, p -> true).isEmpty(),
