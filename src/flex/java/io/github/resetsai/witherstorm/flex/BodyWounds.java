@@ -97,7 +97,13 @@ final class BodyWounds {
         }
         long[] copy = positions.clone();
         Arrays.sort(copy);
-        return copy;
+        int u = 1;
+        for (int i = 1; i < copy.length; i++) {
+            if (copy[i] != copy[u - 1]) {
+                copy[u++] = copy[i];
+            }
+        }
+        return u == copy.length ? copy : Arrays.copyOf(copy, u);
     }
 
     private static long[] mergeSorted(long[] a, long[] b, long[] c) {

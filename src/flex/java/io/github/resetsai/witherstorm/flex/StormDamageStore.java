@@ -65,7 +65,7 @@ final class StormDamageStore extends SavedData {
         Map<Section, long[]> decoded = new HashMap<>(cellsTag.size());
         int total = 0;
         for (String key : cellsTag.getAllKeys()) {
-            String[] parts = key.split(",");
+            String[] parts = key.split(",", -1);
             if (parts.length != 3 || !cellsTag.contains(key, Tag.TAG_LONG_ARRAY)) {
                 return s.reject("bad section entry " + key);
             }
@@ -77,14 +77,17 @@ final class StormDamageStore extends SavedData {
             } catch (NumberFormatException e) {
                 return s.reject("invalid section key " + key);
             }
+            if (!(sx + "," + sy + "," + sz).equals(key)) {
+                return s.reject("non-canonical section key " + key);
+            }
             if (!BodyWounds.isInBounds(sx, sy, sz)) {
                 return s.reject("section out of bounds " + key);
             }
             long[] arr = cellsTag.getLongArray(key);
-            total += arr.length;
-            if (arr.length > MAX_CELLS_PER_SECTION || total > MAX_TOTAL_CELLS) {
+            if (arr.length > MAX_CELLS_PER_SECTION || arr.length > MAX_TOTAL_CELLS - total) {
                 return s.reject("cell limit exceeded");
             }
+            total += arr.length;
             for (long p : arr) {
                 if ((BlockPos.getX(p) >> 4) != sx
                         || (BlockPos.getY(p) >> 4) != sy
@@ -93,7 +96,10 @@ final class StormDamageStore extends SavedData {
                 }
             }
             if (arr.length != 0) {
-                decoded.put(new Section(sx, sy, sz), arr);
+                Section section = new Section(sx, sy, sz);
+                if (decoded.putIfAbsent(section, arr) != null) {
+                    return s.reject("duplicate section key " + key);
+                }
             }
         }
         s.snapshot = decoded;

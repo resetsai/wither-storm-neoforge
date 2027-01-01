@@ -29,7 +29,10 @@ final class StormScarState {
     private static final int MAX_BUDGET_DEFERRED = 512;
 
     private record StagedReset(
-            UUID id, long epoch, long time, long revision, List<StormEditsSnapshot> snapshots) {}
+            UUID id, long epoch, long time, long revision,
+            List<StormEditsSnapshot> base,
+            Map<Section, StormEditsSnapshot> continuations,
+            long contTime, long contRevision, boolean overflowed) {}
 
     private UUID activeId;
     private long activeEpoch;
@@ -53,6 +56,7 @@ final class StormScarState {
     private int lastReplicaSections = -1;
     private boolean budgetRetryPending;
     private boolean resyncRequired;
+    private boolean retryRebuild;
     private StagedReset stagedReset;
 
     boolean active() {
@@ -85,6 +89,30 @@ final class StormScarState {
 
     boolean needsResync() {
         return resyncRequired;
+    }
+
+    UUID activeId() {
+        return activeId;
+    }
+
+    boolean budgetRetryPending() {
+        return budgetRetryPending;
+    }
+
+    int stagedContinuationCount() {
+        return stagedReset == null ? 0 : stagedReset.continuations().size();
+    }
+
+    boolean retryRebuild() {
+        return retryRebuild;
+    }
+
+    void markRebuildFailed() {
+        retryRebuild = true;
+    }
+
+    void clearRetryRebuild() {
+        retryRebuild = false;
     }
 
     long latestRevision() {
@@ -121,6 +149,7 @@ final class StormScarState {
     void onDiscardMesh() {
         completeEdits = null;
         fullRepackPending = !sectionHoles.isEmpty();
+        retryRebuild = false;
     }
 
     private void resetState() {
@@ -143,6 +172,7 @@ final class StormScarState {
         lastReplicaSections = -1;
         budgetRetryPending = false;
         resyncRequired = false;
+        retryRebuild = false;
     }
 
     void clear() {
@@ -247,34 +277,58 @@ final class StormScarState {
             }
         }
         stagedReset = new StagedReset(
-                value.id(), value.streamEpoch(), value.time(), value.revision(), decoded);
+                value.id(), value.streamEpoch(), value.time(), value.revision(),
+                decoded, new LinkedHashMap<>(), value.time(), value.revision(), false);
     }
 
     void receive(StormScarPacket value) {
         if (stagedReset != null && value.id().equals(stagedReset.id())
                 && value.streamEpoch() == stagedReset.epoch() && !value.reset()) {
-            List<StormEditsSnapshot> decoded = decodeAll(value.sections());
-            if (decoded != null) {
-                List<StormEditsSnapshot> merged = new ArrayList<>(stagedReset.snapshots().size() + decoded.size());
-                merged.addAll(stagedReset.snapshots());
-                merged.addAll(decoded);
-                stagedReset = new StagedReset(
-                        stagedReset.id(), stagedReset.epoch(),
-                        Math.max(stagedReset.time(), value.time()),
-                        Math.max(stagedReset.revision(), value.revision()),
-                        merged);
+            Map<Section, StormEditsSnapshot> cont = stagedReset.continuations();
+            boolean overflowed = stagedReset.overflowed();
+            for (byte[] raw : value.sections()) {
+                StormEditsSnapshot snap;
+                try {
+                    snap = StormEditsSnapshot.decode(raw);
+                } catch (IllegalArgumentException invalid) {
+                    LogUtils.getLogger().warn("STORM_SCAR_VIEW dropped malformed continuation: {}", invalid.getMessage());
+                    continue;
+                }
+                var prev = cont.get(snap.section());
+                if (prev == null && cont.size() >= MAX_BUDGET_DEFERRED) {
+                    overflowed = true;
+                    continue;
+                }
+                if (prev == null || snap.revision() >= prev.revision()) {
+                    cont.put(snap.section(), snap);
+                }
             }
+            stagedReset = new StagedReset(
+                    stagedReset.id(), stagedReset.epoch(), stagedReset.time(), stagedReset.revision(),
+                    stagedReset.base(), cont,
+                    Math.max(stagedReset.contTime(), value.time()),
+                    Math.max(stagedReset.contRevision(), value.revision()),
+                    overflowed);
             return;
         }
         if (!value.id().equals(activeId)) {
-            stageOrCommitReset(value);
+            if (value.reset()) {
+                stageOrCommitReset(value);
+            }
             return;
-        } else if (value.streamEpoch() < activeEpoch) {
+        }
+        if (value.streamEpoch() < activeEpoch) {
             return;
-        } else if (value.streamEpoch() > activeEpoch) {
-            stageOrCommitReset(value);
+        }
+        if (value.streamEpoch() > activeEpoch) {
+            if (value.reset()) {
+                stageOrCommitReset(value);
+            } else {
+                resyncRequired = true;
+            }
             return;
-        } else if (value.reset()) {
+        }
+        if (value.reset()) {
             if (value.time() < latestTime
                     || value.revision() < latestRevision
                     || (value.time() == latestTime && value.revision() == latestRevision)) {
@@ -456,9 +510,24 @@ final class StormScarState {
         if (stagedReset != null) {
             StagedReset candidate = stagedReset;
             stagedReset = null;
-            validateAndCommitReset(
+            if (validateAndCommitReset(
                     candidate.id(), candidate.epoch(), candidate.time(),
-                    candidate.revision(), candidate.snapshots(), volume);
+                    candidate.revision(), candidate.base(), volume)) {
+                latestTime = Math.max(latestTime, candidate.contTime());
+                latestRevision = Math.max(latestRevision, candidate.contRevision());
+                for (var snap : candidate.continuations().values()) {
+                    tryInstall(snap, true);
+                }
+                if (candidate.overflowed()) {
+                    resyncRequired = true;
+                }
+                if (!budgetDeferred.isEmpty()) {
+                    budgetRetryPending = true;
+                }
+                lastReplicaEdits = replica.editCount();
+                lastReplicaSections = replica.sectionCount();
+                intact = totalHoles == 0;
+            }
         }
         if (replica == null) {
             replica = StormEdits.replica(volume);
@@ -474,12 +543,9 @@ final class StormScarState {
         int sectionsBefore = replica.sectionCount();
         boolean capacityFreed = lastReplicaEdits >= 0
                 && (editsBefore < lastReplicaEdits || sectionsBefore < lastReplicaSections);
-        boolean deferredThisPass = false;
 
         for (var snap : pending.values()) {
-            if (!tryInstall(snap, true)) {
-                deferredThisPass = true;
-            }
+            tryInstall(snap, true);
         }
         pending.clear();
 
@@ -494,12 +560,13 @@ final class StormScarState {
                 retry.add(it.next().getValue());
                 it.remove();
             }
+            boolean anySucceeded = false;
             for (var snap : retry) {
-                if (!tryInstall(snap, false)) {
-                    deferredThisPass = true;
+                if (tryInstall(snap, false)) {
+                    anySucceeded = true;
                 }
             }
-            budgetRetryPending = !budgetDeferred.isEmpty() && !deferredThisPass;
+            budgetRetryPending = !budgetDeferred.isEmpty() && anySucceeded;
         }
         lastReplicaEdits = replica.editCount();
         lastReplicaSections = replica.sectionCount();

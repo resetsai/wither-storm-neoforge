@@ -225,6 +225,15 @@ final class StormStage extends SavedData {
         }
     }
 
+    static void requestScarResync(ServerPlayer player,StormScarPacket.Resync packet) {
+        var world=player.serverLevel();
+        if (world!=world.getServer().overworld() || !present(world,player)) return;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        if (stage==null || stage.mode==StormPacket.Mode.STOP
+                || !stage.id.equals(packet.id()) || !stage.watching.contains(player)) return;
+        StormScars.requestResync(player,stage.id,world.getGameTime());
+    }
+
     static void knockdownExplosion(ServerLevel world,Vec3 blastCenter,double blastRadius) {
         if (world!=world.getServer().overworld() || world.noSave) return;
         var stage=world.getDataStorage().get(FACTORY,FILE);
@@ -447,7 +456,11 @@ final class StormStage extends SavedData {
     }
 
     private void publish(ServerLevel world,StormPacket state) {
-        watching.removeIf(p->!present(world,p));
+        watching.removeIf(p->{
+            if (present(world,p)) return false;
+            StormScars.unwatch(p);
+            return true;
+        });
         for (var player:world.players()) {
             if (!present(world,player)) continue;
             double distance=player.distanceToSqr(origin.getX(),origin.getY(),origin.getZ());
@@ -458,6 +471,7 @@ final class StormStage extends SavedData {
                 StormScars.publish(player,state,initial);
                 StormSupport.publish(player,state,initial || refresh);
             } else if (watching.remove(player)) {
+                StormScars.unwatch(player);
                 PacketDistributor.sendToPlayer(player,new StormPacket(id,state.serverTime(),origin,divisor,
                         StormPacket.Mode.STOP,epoch,prior,cue));
             }

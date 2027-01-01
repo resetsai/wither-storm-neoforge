@@ -4,6 +4,7 @@ import io.github.resetsai.witherstorm.flex.volume.StormEditsSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -76,5 +77,23 @@ public record StormScarPacket(
             list.add(buf.readByteArray(StormEditsSnapshot.MAX_BYTES));
         }
         return new StormScarPacket(id, time, revision, reset, streamEpoch, list);
+    }
+
+    public record Resync(UUID id) implements CustomPacketPayload {
+        static final Type<Resync> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath("witherstorm", "body_scars_resync_v1"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Resync> CODEC =
+                StreamCodec.composite(UUIDUtil.STREAM_CODEC, Resync::id, Resync::new);
+
+        public Resync {
+            if (id == null) {
+                throw new IllegalArgumentException("Invalid body scar resync packet");
+            }
+        }
+
+        @Override
+        public Type<Resync> type() {
+            return TYPE;
+        }
     }
 }

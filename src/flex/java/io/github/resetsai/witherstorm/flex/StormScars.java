@@ -54,6 +54,7 @@ public final class StormScars {
     private static final int BUDGET_RETRY_PER_TICK = 2;
     private static final int BUDGET_PROBE_INTERVAL = 20;
     private static final int SEND_PER_TICK = StormScarPacket.MAX_SECTIONS_PER_PACKET;
+    private static final int RESYNC_COOLDOWN_TICKS = 60;
     private static final int COLD_RETRIES = 20;
     private static final long[] EMPTY_HOLES = new long[0];
 
@@ -84,6 +85,7 @@ public final class StormScars {
     private static final class PlayerQueue {
         UUID stageId;
         long streamEpoch;
+        long nextResyncTick;
         boolean needsReset = true;
         final LinkedHashSet<Section> outgoing = new LinkedHashSet<>();
     }
@@ -140,7 +142,13 @@ public final class StormScars {
     }
 
     public static boolean isCold(Section section) {
-        return active == null || active.cold.contains(section);
+        if (active == null || section == null) {
+            return true;
+        }
+        Set<Section> column = active.sectionsByColumn.get(columnKey(section.x(), section.z()));
+        return column == null || !column.contains(section)
+                || active.cold.contains(section)
+                || active.wounds.isUnknown(section);
     }
 
     public static StormEdits verified() {
@@ -500,5 +508,53 @@ public final class StormScars {
         q.needsReset = false;
         PacketDistributor.sendToPlayer(player,
                 new StormScarPacket(stage.id(), stage.serverTime(), maxRev, reset, q.streamEpoch, batch));
+    }
+
+    static boolean requestResync(ServerPlayer player, UUID stageId, long now) {
+        var cache = active;
+        if (cache == null || player == null || stageId == null
+                || cache.level.getServer() != player.getServer() || cache.authority == null) {
+            return false;
+        }
+        var q = cache.queues.get(player);
+        if (q == null || !stageId.equals(q.stageId) || now < q.nextResyncTick) {
+            return false;
+        }
+        q.nextResyncTick = now + RESYNC_COOLDOWN_TICKS;
+        q.streamEpoch = allocateStreamEpoch();
+        q.needsReset = true;
+        q.outgoing.clear();
+        q.outgoing.addAll(cache.display.keySet());
+        return true;
+    }
+
+    static void unwatch(ServerPlayer player) {
+        var cache = active;
+        if (cache != null && player != null) {
+            cache.queues.remove(player);
+        }
+    }
+
+    static boolean isWatching(ServerPlayer player) {
+        var cache = active;
+        return cache != null && player != null && cache.queues.containsKey(player);
+    }
+
+    static int outgoingCount(ServerPlayer player) {
+        var cache = active;
+        if (cache == null || player == null) {
+            return 0;
+        }
+        var q = cache.queues.get(player);
+        return q == null ? 0 : q.outgoing.size();
+    }
+
+    static long playerStreamEpoch(ServerPlayer player) {
+        var cache = active;
+        if (cache == null || player == null) {
+            return 0;
+        }
+        var q = cache.queues.get(player);
+        return q == null ? 0 : q.streamEpoch;
     }
 }

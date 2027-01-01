@@ -14,16 +14,20 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.system.MemoryUtil;
 
 /** Client GL bridge for StormScarState. Never used by hits, movement or world writes. */
 final class StormScarView {
+    private static final long RESYNC_RETRY_TICKS = 80L;
     private static final StormScarState state = new StormScarState();
 
     private static StormView.Mesh parent;
+    private static long nextResyncGameTime;
     private static final Map<Section, StormView.Mesh> sectionPatches = new LinkedHashMap<>();
     private static StormScarIndex.Plan committed;
     private static boolean deferred;
@@ -51,8 +55,26 @@ final class StormScarView {
 
     static void clear() {
         StormLightView.forget();
+        nextResyncGameTime = 0;
         state.clear();
         discardMesh();
+    }
+
+    private static void maybeRequestResync() {
+        if (!state.needsResync()) {
+            return;
+        }
+        UUID id = state.activeId();
+        var mc = Minecraft.getInstance();
+        if (id == null || mc.level == null || mc.getConnection() == null) {
+            return;
+        }
+        long now = mc.level.getGameTime();
+        if (now < nextResyncGameTime) {
+            return;
+        }
+        nextResyncGameTime = now + RESYNC_RETRY_TICKS;
+        PacketDistributor.sendToServer(new StormScarPacket.Resync(id));
     }
 
     private static void closePatches() {
@@ -117,14 +139,16 @@ final class StormScarView {
     }
 
     static void update(StormView.Mesh mesh) {
+        maybeRequestResync();
         if (!state.active()) {
             return;
         }
-        if (parent == mesh && !state.hasUpdates() && !deferred) {
+        if (parent == mesh && !state.hasUpdates() && !deferred && !state.retryRebuild()) {
             return;
         }
         state.installPending(mesh.rig.design().volume());
-        boolean rebuild = parent != mesh || committed == null || state.consumeHolesRemoved();
+        maybeRequestResync();
+        boolean rebuild = state.retryRebuild() || parent != mesh || committed == null || state.consumeHolesRemoved();
         if (rebuild) {
             committed = mesh.scars.plan(mesh.rig, (x, y, z) -> !StormWindows.CORE.owners.contains(x, y, z)
                     && !StormWindows.JAW.owners.contains(x, y, z));
@@ -205,12 +229,14 @@ final class StormScarView {
             parent = mesh;
             state.setCompleteEdits(overflow || accepted == 0 || state.needsResync() ? null : committed.edits());
             state.finishFrame();
+            state.clearRetryRebuild();
             deferred = overflow;
             LogUtils.getLogger().info(
                     "STORM_SCAR_VIEW revision={} holes={} sections={} exact={} hidden={} emitted={} overflow={} stock={}",
                     state.latestRevision(), state.totalHoles(), state.sectionHoles().size(),
                     accepted, removed, emitted, overflow, StormView.stock());
         } catch (RuntimeException | Error failure) {
+            state.markRebuildFailed();
             for (var built : staged.values()) {
                 if (built != null) {
                     built.close();
