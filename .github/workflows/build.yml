@@ -44,17 +44,16 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
@@ -66,13 +65,13 @@ jobs:
           python3 -B tools/ci_run.py offline 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
       - name: Setup JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Build with Gradle
         id: gradle_base
@@ -89,22 +88,17 @@ jobs:
 
       - name: Upload build log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: build-log-${{ github.run_id }}
           path: ${{ runner.temp }}/build.log
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Build and publish build summary
+      - name: Build summary
         if: always()
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_NUMBER: ${{ github.run_number }}
@@ -119,13 +113,15 @@ jobs:
             --out "$RUNNER_TEMP/build-comment.md" \
             --logs "$RUNNER_TEMP/build.log"
           cat "$RUNNER_TEMP/build-comment.md" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$PR_NUMBER" ]; then
-            python3 -B tools/ci_run.py publish-pr-comment \
-              --repo "$REPO" \
-              --pr "$PR_NUMBER" \
-              --kind build \
-              --body-file "$RUNNER_TEMP/build-comment.md"
-          fi
+
+      - name: Upload build PR summary artifact
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pr-comment-build-${{ github.run_id }}
+          path: ${{ runner.temp }}/build-comment.md
+          if-no-files-found: ignore
+          retention-days: 1
 
   gametests:
     name: Dedicated GameTests
@@ -133,17 +129,16 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
@@ -158,14 +153,14 @@ jobs:
 
       - name: Setup JDK 21
         if: steps.cfg.outputs.gametests_enabled == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
         if: steps.cfg.outputs.gametests_enabled == 'true'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Run configured GameTest suites
         if: steps.cfg.outputs.gametests_enabled == 'true'
@@ -187,7 +182,7 @@ jobs:
 
       - name: Upload GameTest logs
         if: always() && steps.cfg.outputs.gametests_enabled == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gametest-logs-${{ github.run_id }}
           path: |
@@ -197,15 +192,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Build and publish GameTest summary
+      - name: Build GameTest summary
         if: always() && steps.cfg.outputs.gametests_enabled == 'true'
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_NUMBER: ${{ github.run_number }}
@@ -220,13 +210,15 @@ jobs:
             --out "$RUNNER_TEMP/gt-comment.md" \
             --logs "$RUNNER_TEMP/base-gt.log" "$RUNNER_TEMP/flex-gt.log" "$RUNNER_TEMP/verify-flex.log"
           cat "$RUNNER_TEMP/gt-comment.md" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$PR_NUMBER" ]; then
-            python3 -B tools/ci_run.py publish-pr-comment \
-              --repo "$REPO" \
-              --pr "$PR_NUMBER" \
-              --kind gametest \
-              --body-file "$RUNNER_TEMP/gt-comment.md"
-          fi
+
+      - name: Upload GameTest PR summary artifact
+        if: always() && steps.cfg.outputs.gametests_enabled == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pr-comment-gametest-${{ github.run_id }}
+          path: ${{ runner.temp }}/gt-comment.md
+          if-no-files-found: ignore
+          retention-days: 1
 
   cloud-client:
     name: Headless Cloud Client (Xvfb + Mesa llvmpipe)
@@ -234,17 +226,16 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
@@ -267,14 +258,14 @@ jobs:
 
       - name: Setup JDK 21
         if: steps.cfg.outputs.client_enabled == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
         if: steps.cfg.outputs.client_enabled == 'true'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Run headless client walkthrough
         if: steps.cfg.outputs.client_enabled == 'true'
@@ -300,7 +291,7 @@ jobs:
 
       - name: Upload cloud client logs and screenshots
         if: always() && steps.cfg.outputs.client_enabled == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cloud-client-${{ github.run_id }}
           path: |
@@ -309,15 +300,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Build and publish cloud client summary
+      - name: Build cloud client summary
         if: always() && steps.cfg.outputs.client_enabled == 'true'
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_NUMBER: ${{ github.run_number }}
@@ -336,10 +322,74 @@ jobs:
             --out "$RUNNER_TEMP/client-comment.md" \
             --logs "$RUNNER_TEMP/cloud-client.log"
           cat "$RUNNER_TEMP/client-comment.md" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$PR_NUMBER" ]; then
-            python3 -B tools/ci_run.py publish-pr-comment \
-              --repo "$REPO" \
-              --pr "$PR_NUMBER" \
-              --kind client \
-              --body-file "$RUNNER_TEMP/client-comment.md"
-          fi
+
+      - name: Upload cloud client PR summary artifact
+        if: always() && steps.cfg.outputs.client_enabled == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pr-comment-client-${{ github.run_id }}
+          path: ${{ runner.temp }}/client-comment.md
+          if-no-files-found: ignore
+          retention-days: 1
+
+  pr-summary-comment:
+    name: Publish PR Summary
+    needs:
+      - build
+      - gametests
+      - cloud-client
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Download PR summary artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: pr-comment-*-${{ github.run_id }}
+          path: ${{ runner.temp }}/pr-comments
+          merge-multiple: true
+
+      - name: Upsert sticky PR summary comments
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const dir = path.join(process.env.RUNNER_TEMP, 'pr-comments');
+            const entries = [
+              { kind: 'build', file: 'build-comment.md' },
+              { kind: 'gametest', file: 'gt-comment.md' },
+              { kind: 'client', file: 'client-comment.md' },
+            ];
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            for (const { kind, file } of entries) {
+              const filePath = path.join(dir, file);
+              if (!fs.existsSync(filePath)) continue;
+              const body = fs.readFileSync(filePath, 'utf8').trim();
+              if (!body) continue;
+              const marker = `<!-- witherstorm-ci-summary:${kind} -->`;
+              let matchedId = null;
+              for (const item of comments) {
+                const login = item.user && item.user.login ? item.user.login : '';
+                const text = typeof item.body === 'string' ? item.body : '';
+                if (!text.includes(marker)) continue;
+                if (login && login !== 'github-actions[bot]' && login !== 'github-actions') continue;
+                matchedId = item.id;
+              }
+              if (matchedId !== null) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: matchedId, body });
+                core.info(`PR_COMMENT_UPDATED kind=${kind} id=${matchedId}`);
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number, body });
+                core.info(`PR_COMMENT_CREATED kind=${kind}`);
+              }
+            }
