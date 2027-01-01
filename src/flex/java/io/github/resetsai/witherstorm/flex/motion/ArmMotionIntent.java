@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex.motion;
 
+import java.util.Objects;
 import org.joml.Vector3d;
 
 /**
@@ -39,24 +40,41 @@ public interface ArmMotionIntent {
      * and exact per-segment lengths.
      */
     static void apply(ArmPath path, Vector3d[] points, ArmMotionIntent intent, double weight) {
-        if (intent == null || intent == NONE || weight == 0.0) return;
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(points, "points");
         int n = path.size();
+        if (points.length != n) {
+            throw new IllegalArgumentException("Wrong station count: expected " + n + ", got " + points.length);
+        }
+        if (!Double.isFinite(weight)) throw new IllegalArgumentException("Non-finite weight: " + weight);
+        if (intent == null || intent == NONE || weight == 0.0) return;
         int root = path.root();
         var deltas = new Vector3d[n];
         var lengths = new double[n];
+        var origDirs = new Vector3d[n];
         var dir = new Vector3d();
         for (int i = root + 1; i < n; i++) {
             deltas[i] = new Vector3d();
-            lengths[i] = points[i].distance(points[i - 1]);
+            double len = points[i].distance(points[i - 1]);
+            lengths[i] = len;
+            if (len > 0.0 && Double.isFinite(len)) {
+                origDirs[i] = new Vector3d(points[i]).sub(points[i - 1]).div(len);
+            }
         }
         intent.contribute(path, points, deltas, weight);
         for (int i = root + 1; i < n; i++) {
-            dir.set(points[i]).sub(points[i - 1]);
             double len = lengths[i];
-            if (len <= 0.0) continue;
-            dir.div(len).add(deltas[i]);
-            if (dir.lengthSquared() <= 1.0e-12) continue;
-            dir.normalize(len);
+            if (!(len > 0.0 && Double.isFinite(len)) || origDirs[i] == null) continue;
+            dir.set(origDirs[i]);
+            var delta = deltas[i];
+            if (delta != null && delta.isFinite()) {
+                dir.add(delta);
+            }
+            if (!dir.isFinite() || !(dir.lengthSquared() > 1.0e-12)) {
+                dir.set(origDirs[i]).mul(len);
+            } else {
+                dir.normalize(len);
+            }
             points[i].set(points[i - 1]).add(dir);
         }
     }

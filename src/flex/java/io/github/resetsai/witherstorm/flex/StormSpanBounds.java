@@ -14,6 +14,8 @@ final class StormSpanBounds {
         final Vector3d center=new Vector3d(),a=new Vector3d();
         final Vector3d r0=new Vector3d(),r1=new Vector3d(),r2=new Vector3d(),r3=new Vector3d();
         final Vector3d n0=new Vector3d(),n1=new Vector3d(),n2=new Vector3d(),n3=new Vector3d();
+        final Vector3d[] rc={r0,r1,r2,r3};
+        final Vector3d[] nc={n0,n1,n2,n3};
         final Quaterniond q=new Quaterniond();
         // One weak handle per observed frame. A long-hidden page should not
         // pin a whole expired rig pose, nor should the scratch object pin it.
@@ -31,15 +33,16 @@ final class StormSpanBounds {
         int lx=Integer.MAX_VALUE,ly=lx,lz=lx,hx=Integer.MIN_VALUE,hy=hx,hz=hx;
         Bucket(int key) { this.key=key; }
     }
+    private record Cache(WeakReference<StormFrame> frame,boolean valid,
+                         double x,double y,double z,double u,double v,double w) {}
     private final StormFrame rest;
     private final int family;
     private Bucket[] active=new Bucket[4];
     // Only live during one page's emission. The retained array is sparse.
     private Bucket[] lookup=new Bucket[StormRig.CAPACITY*BANDS];
     private int count;
-    private WeakReference<StormFrame> cached;
+    private volatile Cache cache;
     double x,y,z,u,v,w;
-    private boolean valid;
 
     StormSpanBounds(int family,StormFrame rest) {
         this.rest=rest;
@@ -76,12 +79,19 @@ final class StormSpanBounds {
     }
 
     boolean update(StormFrame frame) {
-        if (cached!=null && cached.refersTo(frame)) return valid;
-        valid=false;
-        if (count==0) return false;
+        Cache box=resolve(frame);
+        if (box==null || !box.valid()) return false;
+        x=box.x();y=box.y();z=box.z();u=box.u();v=box.v();w=box.w();
+        return true;
+    }
+
+    private Cache resolve(StormFrame frame) {
+        Cache prev=cache;
+        if (prev!=null && prev.frame()!=null && prev.frame().refersTo(frame)) return prev;
+        if (count==0) return null;
         var s=LOCAL.get();
         if (!s.last.refersTo(frame)) s.last=new WeakReference<>(frame);
-        cached=s.last;
+        WeakReference<StormFrame> ref=s.last;
         double x0=Double.POSITIVE_INFINITY,y0=x0,z0=x0,x1=-x0,y1=x1,z1=x1;
         for (int j=0;j<count;j++) {
             var bucket=active[j];
@@ -101,7 +111,11 @@ final class StormSpanBounds {
             var q=frame.orientation(family,i);
             var q1=frame.orientation(family,i+1);
             double dot=Math.abs(q.dot(q1));
-            if (!(dot>1e-4)) return false; // Hemisphere choice may be ambiguous in float.
+            if (!(dot>1e-4)) {
+                Cache invalid=new Cache(ref,false,0,0,0,0,0,0);
+                cache=invalid;
+                return invalid; // Hemisphere choice may be ambiguous in float.
+            }
             dot=Math.min(1,dot);
             var rot=s.q.set(q).nlerp(q1,t);
             // Exact de Casteljau / Hermite sub-curve Bézier control points for w in [lo, hi].
@@ -109,8 +123,8 @@ final class StormSpanBounds {
             StormFrame.bezierSub(r,mr,r1,mr1,lo,hi,s.r0,s.r1,s.r2,s.r3);
             StormFrame.bezierSub(p,mp,p1,mp1,lo,hi,s.n0,s.n1,s.n2,s.n3);
             double ex0=Double.POSITIVE_INFINITY,ey0=ex0,ez0=ex0,ex1=-ex0,ey1=ex1,ez1=ex1;
-            Vector3d[] rc={s.r0,s.r1,s.r2,s.r3};
-            Vector3d[] nc={s.n0,s.n1,s.n2,s.n3};
+            Vector3d[] rc=s.rc;
+            Vector3d[] nc=s.nc;
             for (int c=0;c<4;c++) {
                 rot.transform(s.a.set(rc[c]));
                 double dx=nc[c].x-s.a.x, dy=nc[c].y-s.a.y, dz=nc[c].z-s.a.z;
@@ -143,24 +157,27 @@ final class StormSpanBounds {
             x0=Math.min(x0,mid.x+ex0-X);y0=Math.min(y0,mid.y+ey0-Y);z0=Math.min(z0,mid.z+ez0-Z);
             x1=Math.max(x1,mid.x+ex1+X);y1=Math.max(y1,mid.y+ey1+Y);z1=Math.max(z1,mid.z+ez1+Z);
         }
-        x=.5*(x1+x0);y=.5*(y1+y0);z=.5*(z1+z0);
-        u=x1-x;v=y1-y;w=z1-z;
-        valid=Double.isFinite(x+y+z+u+v+w);
-        return valid;
+        double cx=.5*(x1+x0),cy=.5*(y1+y0),cz=.5*(z1+z0);
+        double cu=x1-cx,cv=y1-cy,cw=z1-cz;
+        Cache next=new Cache(ref,Double.isFinite(cx+cy+cz+cu+cv+cw),cx,cy,cz,cu,cv,cw);
+        cache=next;
+        return next;
     }
 
-    private boolean outside(double a,double b,double c,double d) {
-        return a*x+b*y+c*z+d+Math.abs(a)*u+Math.abs(b)*v+Math.abs(c)*w < -1.;
+    private static boolean outside(Cache box,double a,double b,double c,double d) {
+        return a*box.x()+b*box.y()+c*box.z()+d+Math.abs(a)*box.u()+Math.abs(b)*box.v()+Math.abs(c)*box.w() < -1.;
     }
 
     boolean visible(StormFrame frame,Matrix4fc m) {
-        if (m==null || !update(frame)) return true;
+        if (m==null) return true;
+        Cache box=resolve(frame);
+        if (box==null || !box.valid()) return true;
         double a=m.m03(),b=m.m13(),c=m.m23(),d=m.m33();
         if (Math.abs(d)>65536 || Math.abs(m.m30())>65536 || Math.abs(m.m31())>65536) return true;
-        return !outside(a,b,c,d)
-                && !outside(a+m.m00(),b+m.m10(),c+m.m20(),d+m.m30())
-                && !outside(a-m.m00(),b-m.m10(),c-m.m20(),d-m.m30())
-                && !outside(a+m.m01(),b+m.m11(),c+m.m21(),d+m.m31())
-                && !outside(a-m.m01(),b-m.m11(),c-m.m21(),d-m.m31());
+        return !outside(box,a,b,c,d)
+                && !outside(box,a+m.m00(),b+m.m10(),c+m.m20(),d+m.m30())
+                && !outside(box,a-m.m00(),b-m.m10(),c-m.m20(),d-m.m30())
+                && !outside(box,a+m.m01(),b+m.m11(),c+m.m21(),d+m.m31())
+                && !outside(box,a-m.m01(),b-m.m11(),c-m.m21(),d-m.m31());
     }
 }

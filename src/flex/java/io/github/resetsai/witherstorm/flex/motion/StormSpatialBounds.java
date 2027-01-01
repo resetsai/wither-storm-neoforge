@@ -54,7 +54,7 @@ final class StormSpatialBounds {
             var head=frame.rig().head((group-10)/2);
             // Above cheek depth the inherited head has completed its turn. All
             // earlier depths are already included by the jaw's neck interval.
-            envelope(group-1,0,head.pivot(),head.pivot(),1,1);
+            envelope(group-1,0,1,1);
         }
     }
 
@@ -116,9 +116,9 @@ final class StormSpatialBounds {
                 jawLo=0;
                 neckHi=1;
             }
-            envelope(h.group(),0,h.pivot(),h.pivot(),neckLo,neckHi);
+            envelope(h.group(),0,neckLo,neckHi);
         }
-        if (jawHi>=0) envelope(h.group(),2,h.hinge(),h.hinge(),jawLo,jawHi);
+        if (jawHi>=0) envelope(h.group(),2,jawLo,jawHi);
     }
 
     // F(w,p)=Rmid*p+(next(w)-Rmid*rest(w))+(R(w)-Rmid)*(p-rest(w)).
@@ -128,7 +128,7 @@ final class StormSpatialBounds {
     private final Vector3d n0=new Vector3d(),n1=new Vector3d(),n2=new Vector3d(),n3=new Vector3d();
     private final Vector3d[] rc={r0,r1,r2,r3}, nc={n0,n1,n2,n3};
 
-    private void envelope(int g,int k,Vector3dc a,Vector3dc b,double lo,double hi) {
+    private void envelope(int g,int k,double lo,double hi) {
         double w=(lo+hi)*.5;
         var s=frame.station(g,k);
         var t=frame.station(g,k+1);
@@ -231,7 +231,7 @@ final class StormSpatialBounds {
                     double start=path.station(length[j-1]+step*left-EPS);
                     double end=path.station(length[j-1]+step*right+EPS);
                     for (int k=Math.min(path.last()-1,(int)start);k<=end && k<path.last();k++)
-                        envelope(path.group(),k,path.point(k),path.point(k+1),Math.max(0,start-k),Math.min(1,end-k));
+                        envelope(path.group(),k,Math.max(0,start-k),Math.min(1,end-k));
                 }
             }
         }

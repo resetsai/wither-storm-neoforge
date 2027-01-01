@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex.motion;
 
+import java.util.Objects;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
@@ -16,6 +17,46 @@ import org.joml.Vector3d;
  * (strain ~ 1e-14) across all 13 arms ({@code g < 4}, {@code g = 4..9}, {@code g = 16..20}).
  */
 public final class CoupledCurvatureSolver {
+    private static final int MAX_STATIONS = 48;
+    private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(() -> new Scratch(MAX_STATIONS));
+
+    private static final class Scratch {
+        final double[] segLen;
+        final Vector3d[] oldT;
+        final Vector3d[] newT;
+        final Vector3d[] curDir;
+        final Quaterniond[] rot;
+        final Quaterniond[] target;
+        final Quaterniond[] corr;
+        final Quaterniond previous = new Quaterniond();
+        final Quaterniond oldTransport = new Quaterniond();
+        final Quaterniond newTransport = new Quaterniond();
+        final Quaterniond rollQ = new Quaterniond();
+        final Quaterniond qDelta = new Quaterniond();
+        final Quaterniond rotInv = new Quaterniond();
+        final Quaterniond corrMid = new Quaterniond();
+        final Vector3d targetDir = new Vector3d();
+        final Vector3d prevAnchor = new Vector3d();
+
+        Scratch(int capacity) {
+            segLen = new double[capacity];
+            oldT = new Vector3d[capacity];
+            newT = new Vector3d[capacity];
+            curDir = new Vector3d[capacity];
+            rot = new Quaterniond[capacity];
+            target = new Quaterniond[capacity];
+            corr = new Quaterniond[capacity];
+            for (int i = 0; i < capacity; i++) {
+                oldT[i] = new Vector3d();
+                newT[i] = new Vector3d();
+                curDir[i] = new Vector3d();
+                rot[i] = new Quaterniond();
+                target[i] = new Quaterniond();
+                corr[i] = new Quaterniond();
+            }
+        }
+    }
+
     /** Iteration and convergence budget for {@link #relax}. */
     public record Budget(int maxIterations, double toleranceRad, double blend) {
         public Budget {
@@ -38,52 +79,56 @@ public final class CoupledCurvatureSolver {
      * within the per-arm curvature rate limit with near-zero frame-clamp lag.
      */
     public static Result relax(ArmPath a, Vector3d[] next, double[] rolls, Budget budget) {
+        Objects.requireNonNull(a, "a");
+        Objects.requireNonNull(next, "next");
         if (budget == null) budget = Budget.DEFAULT;
         int n = a.size();
         int root = a.root();
         if (next.length != n) throw new IllegalArgumentException("Wrong station count");
-        if (budget.maxIterations() == 0 || root >= n - 1) return new Result(0, 0.0, 0.0, true);
+        for (int i = 0; i < n; i++) {
+            if (next[i] == null) throw new NullPointerException("next[" + i + "] is null");
+        }
+        if (root >= n - 1) return new Result(0, 0.0, 0.0, true);
+        if (budget.maxIterations() <= 0) return new Result(0, 0.0, 0.0, n <= root + 2);
 
-        // Preserve exact posed segment lengths (including any authored stretch).
-        double[] segLen = new double[n];
-        Vector3d[] oldT = new Vector3d[n];
-        Vector3d[] newT = new Vector3d[n];
-        Quaterniond[] rot = new Quaterniond[n];
-        Quaterniond[] target = new Quaterniond[n];
-        Quaterniond[] corr = new Quaterniond[n];
-        Vector3d[] curDir = new Vector3d[n];
+        Scratch s = n <= MAX_STATIONS ? SCRATCH.get() : new Scratch(n);
+        double[] segLen = s.segLen;
+        Vector3d[] oldT = s.oldT;
+        Vector3d[] newT = s.newT;
+        Quaterniond[] rot = s.rot;
+        Quaterniond[] target = s.target;
+        Quaterniond[] corr = s.corr;
+        Vector3d[] curDir = s.curDir;
 
         for (int i = 0; i <= root; i++) {
-            rot[i] = new Quaterniond();
-            target[i] = new Quaterniond();
-            corr[i] = new Quaterniond();
+            rot[i].identity();
+            target[i].identity();
+            corr[i].identity();
         }
         for (int i = root; i < n; i++) {
-            oldT[i] = tangent(a, null, i);
-            newT[i] = new Vector3d();
+            if (!writeTangent(a, null, i, oldT[i])) throw new IllegalArgumentException("Folded centreline");
         }
         for (int i = root + 1; i < n; i++) {
             double len = next[i].distance(next[i - 1]);
             if (!(len > 0.0 && Double.isFinite(len))) return new Result(0, Double.POSITIVE_INFINITY, 0.0, false);
             double ratio = len / a.segment(i);
-            if (ratio < 0.90 || ratio > 1.10) return new Result(0, Double.POSITIVE_INFINITY, 0.0, false);
+            if (!(ratio >= 0.90 && ratio <= 1.10)) return new Result(0, Double.POSITIVE_INFINITY, 0.0, false);
             segLen[i] = len;
-            curDir[i] = new Vector3d();
-            rot[i] = new Quaterniond();
-            target[i] = new Quaterniond();
-            corr[i] = new Quaterniond();
+            rot[i].identity();
+            target[i].identity();
+            corr[i].identity();
         }
 
         // Scratch objects reused across iterations.
-        var previous = new Quaterniond();
-        var oldTransport = new Quaterniond();
-        var newTransport = new Quaterniond();
-        var rollQ = new Quaterniond();
-        var qDelta = new Quaterniond();
-        var rotInv = new Quaterniond();
-        var corrMid = new Quaterniond();
-        var targetDir = new Vector3d();
-        var prevAnchor = new Vector3d();
+        var previous = s.previous;
+        var oldTransport = s.oldTransport;
+        var newTransport = s.newTransport;
+        var rollQ = s.rollQ;
+        var qDelta = s.qDelta;
+        var rotInv = s.rotInv;
+        var corrMid = s.corrMid;
+        var targetDir = s.targetDir;
+        var prevAnchor = s.prevAnchor;
         double blend = budget.blend();
         boolean isGiant = a.group() < 4;
 
@@ -129,16 +174,18 @@ public final class CoupledCurvatureSolver {
                 double length = a.segment(i);
                 double width = Math.max(a.radius(i - 1), a.radius(i));
                 double angle = 2.0 * Math.acos(Math.min(1.0, Math.abs(qPrev.dot(target[i]))));
-                double rate = angle * width / length;
                 double limitAngle = angle;
 
-                if (isGiant && rate > 0.167) {
-                    double peak = 4.0 * Math.tan(angle * 0.25) * width / length;
-                    double limited = 0.167 + 0.066 * Math.tanh((peak - 0.167) / 0.066);
-                    limitAngle = 4.0 * Math.atan(limited * length / (4.0 * width));
-                } else if (!isGiant && rate > 0.20) {
-                    double limited = 0.20 + 0.075 * Math.tanh((rate - 0.20) / 0.075);
-                    limitAngle = limited * length / width;
+                if (width > 0.0 && Double.isFinite(width) && length > 0.0 && Double.isFinite(length)) {
+                    double rate = angle * width / length;
+                    if (isGiant && rate > 0.167) {
+                        double peak = 4.0 * Math.tan(angle * 0.25) * width / length;
+                        double limited = 0.167 + 0.066 * Math.tanh((peak - 0.167) / 0.066);
+                        limitAngle = 4.0 * Math.atan(limited * length / (4.0 * width));
+                    } else if (!isGiant && rate > 0.20) {
+                        double limited = 0.20 + 0.075 * Math.tanh((rate - 0.20) / 0.075);
+                        limitAngle = limited * length / width;
+                    }
                 }
 
                 if (limitAngle < angle - 1.0e-12) {
@@ -153,7 +200,8 @@ public final class CoupledCurvatureSolver {
                 if (corr[i].w < 0.0) {
                     corr[i].set(-corr[i].x, -corr[i].y, -corr[i].z, -corr[i].w);
                 }
-                double corrAngle = 2.0 * Math.acos(Math.min(1.0, corr[i].w));
+                double cw = corr[i].w;
+                double corrAngle = Double.isFinite(cw) ? 2.0 * Math.acos(Math.clamp(cw, 0.0, 1.0)) : Math.PI;
                 maxLag = Math.max(maxLag, corrAngle);
                 curDir[i].set(next[i]).sub(next[i - 1]).div(segLen[i]);
             }
@@ -165,6 +213,7 @@ public final class CoupledCurvatureSolver {
 
             // 3. Apply only the incremental clamp correction to each posed chord direction,
             //    preserving exact segment lengths and introducing zero rest-kink bias.
+            double maxPosDeltaSq = 0.0;
             prevAnchor.set(next[root]);
             for (int i = root + 1; i < n; i++) {
                 corr[i - 1].nlerp(corr[i], 0.5, corrMid);
@@ -172,8 +221,15 @@ public final class CoupledCurvatureSolver {
                 if (blend < 1.0) {
                     targetDir.lerp(curDir[i], 1.0 - blend).normalize();
                 }
+                double ox = next[i].x, oy = next[i].y, oz = next[i].z;
                 next[i].set(prevAnchor).fma(segLen[i], targetDir);
+                double dx = next[i].x - ox, dy = next[i].y - oy, dz = next[i].z - oz;
+                double dSq = dx * dx + dy * dy + dz * dz;
+                if (dSq > maxPosDeltaSq) maxPosDeltaSq = dSq;
                 prevAnchor.set(next[i]);
+            }
+            if (maxPosDeltaSq < 1.0e-18) {
+                break;
             }
         }
 

@@ -24,8 +24,8 @@
 ## 四阶段架构与交付门禁
 
 1. **Phase 0 · 基线审计升级（`StormArmAudit --v2`）**　扩展 [`tools/StormArmAudit.java`](../../tools/StormArmAudit.java) 与 [`tools/check_storm_arms.py`](../../tools/check_storm_arms.py)，新增确定性 14 方向表层采样、边长压缩比、旋转-切向滞后角、相邻跨度内弯自交、巨臂 `HURT` 细步长覆盖与 5 类合成极限压测姿态，先锁定现网量化红线再改运行时代码。
-2. **Phase 1 · 路径单一真实来源（`ArmPath` SSOT + `blend_15_60`）**　将 `StormSpatialBounds.Chart` 重复的平面/弦投影逻辑收敛到 [`ArmPath`](../../src/flex/java/io/github/resetsai/witherstorm/flex/motion/ArmPath.java) 单一真实来源，将 `sharp()` 硬开关升级为 `15°–60°` 五次平滑（`blend_15_60`），保留实测最优的 `0.28` 根部站位阈值。
-3. **Phase 2 & 2.5 · 意图管线、增量耦合求解与性能红线（`ArmMotionIntent` + `CoupledCurvatureSolver`）**　建立面向未来复杂动作的 `ArmMotionIntent` 切向空间混合管线，在 [`StormFrame`](../../src/flex/java/io/github/resetsai/witherstorm/flex/motion/StormFrame.java) 平行传输前基于精确增量钳制修正 `corr[i] = target[i] * rot[i]⁻¹` 仅对真实曲率超限（`maxExcess > tol`）平滑松弛当前姿态弦（避免静态折角奇偶偏置引发的 S 形畸变），并严格控制在 `≤ 3.6 ms/frame` CPU 红线内。
+2. **Phase 1 · 路径单一真实来源（`ArmPath` SSOT + `ArmPath.bendBlend()`）**　将 `StormSpatialBounds.Chart` 重复的平面/弦投影逻辑收敛到 [`ArmPath`](../../src/flex/java/io/github/resetsai/witherstorm/flex/motion/ArmPath.java) 单一真实来源，将 `sharp()` 硬开关升级为 `15°–60°` 五次平滑（`ArmPath.bendBlend()`），保留 `ArmPath.sharp(int)` 用于面片烘焙决策，并保留实测最优的 `0.28` 根部站位阈值。
+3. **Phase 2 & 2.5 · 意图管线、增量耦合求解与性能红线（`ArmMotionIntent` + `CoupledCurvatureSolver`）**　建立面向未来复杂动作的 `ArmMotionIntent` 切向空间混合管线，在 [`StormFrame`](../../src/flex/java/io/github/resetsai/witherstorm/flex/motion/StormFrame.java) 平行传输前基于精确增量钳制修正 `corr[i] = target[i] * rot[i]⁻¹` 仅对真实曲率超限（`maxExcess > tol`）平滑松弛当前姿态弦（避免静态折角奇偶偏置引发的 S 形畸变），并严格控制在 `≤ 3.6 ms/frame` CPU 红线内；其中 `ArmDirector` 主动 IK 目标按设计保留 `skipRelax` 例外通道。
 4. **Phase 3 · 零扩容 `C¹` 蒙皮与 Bézier 凸包裁剪**　复用 `Frames[48]` 既有闲置浮点分量（`col 1.w`、`col 2.w`、`col 3.xyzw`）编码 `m_rest` / `m_next` 站切向，4 端同步升级为 `C¹` Cubic Hermite + `nlerp` 蒙皮以提供中心线 `C¹` 连续性；配套 de Casteljau Bézier 凸包与导数精确保守包围盒（`StormSpanBounds` / `StormSpatialBounds`）。
 5. **Phase 4 · 严格串行收口**　全套离线门禁与 CPU 性能基准通过 → 本地 `EXACT` 实拍视觉锁版 → 全量 Flex GameTests 回归与精准刷新 → 提交 Tier B 外部红队审计包。
 

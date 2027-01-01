@@ -95,11 +95,12 @@ public final class StormFrame {
         var previous=new Quaterniond();
         Vector3d oldT=null,newT=null;
         for (int i=0;i<n;i++) {
-            if (!next[i].isFinite() || i<=a.root() && next[i].distanceSquared(a.point(i))>1.e-12)
+            if (!next[i].isFinite() || i<=a.root() && next[i].distanceSquared(a.point(i))>1.e-24)
                 throw new IllegalArgumentException("Invalid control or detached branch");
+            if (i<=a.root()) next[i].set(a.point(i));
             if (i>0) {
                 double ratio=next[i].distance(next[i-1])/a.segment(i);
-                if (ratio<.90 || ratio>1.10) throw new IllegalArgumentException("Segment strain outside limits");
+                if (!(ratio>=.90 && ratio<=1.10)) throw new IllegalArgumentException("Segment strain outside limits");
             }
             Quaterniond rotation;
             if (i<=a.root()) rotation=new Quaterniond();
@@ -116,7 +117,7 @@ public final class StormFrame {
                 // Minimal degenerate safety fallback if a non-converged synthetic pose still exceeds limits.
                 var prev=rots[i-1];
                 double length=a.segment(i), width=Math.max(a.radius(i-1),a.radius(i));
-                double angle=2*Math.acos(Math.min(1,prev.dot(rotation)));
+                double angle=2*Math.acos(Math.min(1.0,Math.abs(prev.dot(rotation))));
                 double rate=angle*width/length;
                 if (a.group()<4 && rate>.167) {
                     double peak=4*Math.tan(angle*.25)*width/length;
@@ -161,7 +162,10 @@ public final class StormFrame {
         return t;
     }
 
-    /** Evaluate Cubic Hermite curve at w in [0,1]. */
+    /**
+     * Evaluate Cubic Hermite curve at w in [0,1].
+     * {@code dest} must not alias {@code p0}, {@code m0}, {@code p1}, or {@code m1}.
+     */
     public static Vector3d hermite(Vector3dc p0,Vector3dc m0,Vector3dc p1,Vector3dc m1,double w,Vector3d dest) {
         double w2=w*w, w3=w2*w;
         double h00=2*w3-3*w2+1, h10=w3-2*w2+w, h01=-2*w3+3*w2, h11=w3-w2;
@@ -171,7 +175,10 @@ public final class StormFrame {
             h00*p0.z()+h10*m0.z()+h01*p1.z()+h11*m1.z());
     }
 
-    /** Evaluate Cubic Hermite derivative H'(w) at w in [0,1]. */
+    /**
+     * Evaluate Cubic Hermite derivative H'(w) at w in [0,1].
+     * {@code dest} must not alias {@code p0}, {@code m0}, {@code p1}, or {@code m1}.
+     */
     public static Vector3d hermiteDeriv(Vector3dc p0,Vector3dc m0,Vector3dc p1,Vector3dc m1,double w,Vector3d dest) {
         double w2=w*w;
         double d00=6*w2-6*w, d10=3*w2-4*w+1, d01=-6*w2+6*w, d11=3*w2-2*w;
@@ -181,7 +188,10 @@ public final class StormFrame {
             d00*p0.z()+d10*m0.z()+d01*p1.z()+d11*m1.z());
     }
 
-    /** Exact de Casteljau / Hermite sub-curve Bézier control points for w in [lo, hi]. */
+    /**
+     * Exact de Casteljau / Hermite sub-curve Bézier control points for w in [lo, hi].
+     * {@code b0..b3} must not alias any input ({@code p0}, {@code m0}, {@code p1}, {@code m1}) or each other.
+     */
     public static void bezierSub(Vector3dc p0,Vector3dc m0,Vector3dc p1,Vector3dc m1,
                                  double lo,double hi,Vector3d b0,Vector3d b1,Vector3d b2,Vector3d b3) {
         double s=(hi-lo)/3.0;
@@ -203,7 +213,8 @@ public final class StormFrame {
         var q=a.rotation.nlerp(b.rotation,w,new Quaterniond());
         var rest=hermite(a.rest,a.mRest,b.rest,b.mRest,w,new Vector3d());
         var next=hermite(a.next,a.mNext,b.next,b.mNext,w,new Vector3d());
-        if (q.w==1. && q.x==0. && q.y==0. && q.z==0. && rest.equals(next)) return position;
+        if (q.w==1. && q.x==0. && q.y==0. && q.z==0.
+                && rest.x()==next.x() && rest.y()==next.y() && rest.z()==next.z()) return position;
         return q.transform(position.sub(rest)).add(next);
     }
 

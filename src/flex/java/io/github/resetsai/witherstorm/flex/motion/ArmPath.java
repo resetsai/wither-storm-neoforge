@@ -58,9 +58,12 @@ public final class ArmPath {
             var joint=new Vector3d(original[i]).add(original[i-1]).add(original[i+1]);
             if (joint.lengthSquared()>1.e-8) {
                 joint.normalize();
-                normal[i]=blendWeight[i]>=1
-                        ? joint
-                        : new Vector3d(original[i]).lerp(joint,blendWeight[i]).normalize();
+                if (blendWeight[i]>=1) {
+                    normal[i]=joint;
+                } else {
+                    var tmp=original[i].lerp(joint,blendWeight[i],new Vector3d());
+                    if (tmp.lengthSquared()>1.e-8) normal[i]=tmp.normalize();
+                }
             }
         }
         // Convert signed distances to the two planes into distances along
@@ -112,7 +115,9 @@ public final class ArmPath {
     private static double bendBlend(Vector3d[] points,int j) {
         var a=new Vector3d(points[j]).sub(points[j-1]);
         var b=new Vector3d(points[j+1]).sub(points[j]);
-        double cos=Math.clamp(a.dot(b)/(a.length()*b.length()),-1.0,1.0);
+        double denom=a.length()*b.length();
+        if (!(denom>0.0 && Double.isFinite(denom))) return 0.0;
+        double cos=Math.clamp(a.dot(b)/denom,-1.0,1.0);
         double deg=Math.toDegrees(Math.acos(cos));
         return smooth((deg-15.0)/45.0);
     }

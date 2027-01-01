@@ -790,8 +790,8 @@ public final class StormJoinTests {
 
     @GameTest(template="joint",timeoutTicks=300)
     public static void sameSurfaceDifferentCadence(GameTestHelper h) {
-        // Trial 15. When the next available tick has latest=2489,
-        // 2486 is the oldest valid goal. Replay the same anchored foot.
+        // Trial 15. When the next available tick has latest=2504,
+        // 2501 is the oldest valid goal. Replay the same anchored foot.
         var rig=StormAssets.load().join();
         var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-945,-334,240));
         var id=UUID.randomUUID();
@@ -822,7 +822,7 @@ public final class StormJoinTests {
         double four=0,five=0;
         for (int i=1;i<pose.length;i++) {
             var step=history.travel(p,charts[i-1],body.move(sum),charts[i]);
-            h.assertTrue(step!=null,"No adjacent support at "+(2481+i));
+            h.assertTrue(step!=null,"No adjacent support at "+(2496+i));
             sum=sum.add(step);
             var batch=history.travel(p,charts[0],body,charts[i]);
             if (i<=4) h.assertTrue(batch!=null && batch.distanceToSqr(sum)<1.e-10,"Ordinary carry lost");
@@ -832,7 +832,7 @@ public final class StormJoinTests {
         }
         h.assertTrue(StormSupport.latestReachable(poses,pose[0],pose[5],pose[8])==null,
                 "Used stale pose or extended real distance");
-        LogUtils.getLogger().info("PATCH_CADENCE from=2481 first=2486 latest=2489 single=8 four={} five={} eight={}",
+        LogUtils.getLogger().info("PATCH_CADENCE from=2496 first=2501 latest=2504 single=8 four={} five={} eight={}",
                 four,five,sum.length());
         h.succeed();
     }
@@ -1023,7 +1023,7 @@ public final class StormJoinTests {
     @GameTest(template="joint",timeoutTicks=300)
     public static void lastReachableBeforeDelivery(GameTestHelper h) {
         // Trial 18. Both histories are continuous. A packet ending at
-        // 2480 still matches server tick 2483, but not its actual 2484 arrival.
+        // 3111 still matches server tick 3114, but not its actual 3115 arrival.
         var rig=StormAssets.load().join();
         var cells=read(new StormEdits(rig.design().volume()),new BlockPos(-944,-334,240));
         var id=UUID.randomUUID();
@@ -1050,7 +1050,7 @@ public final class StormJoinTests {
         arrived.forEach(early::accept);
         h.assertTrue(early.matches(p,box,oldStep) && !history.matches(p,box,oldStep)
                 && FlexBodies.crossed(p,box,oldStep,history.grid,history.recent,history.rides,history.source.tick()),
-                "The expired 2480 packet must remain invalid at 2484");
+                "The expired 3111 packet must remain invalid at 3115");
         var movement=history.travel(p,charts[0],box,charts[4]);
         h.assertTrue(movement!=null,"Could not follow four individual legs");
         var step=new SurfaceMotion(charts[4]).collide(box.move(movement),
@@ -1058,7 +1058,7 @@ public final class StormJoinTests {
         var full=movement.add(step);
         var choice=StormSupport.latestReachable(arrived,startPose,desired,latest);
         double four=startPose.center().distanceTo(poses.get(4).center());
-        LogUtils.getLogger().info("PATCH_DELIVERY chosen={} real=2484 four={} movement={} step={}",
+        LogUtils.getLogger().info("PATCH_DELIVERY chosen={} real=3115 four={} movement={} step={}",
                 choice==null?-1:choice.tick(),four,movement,step);
         h.assertTrue(choice==poses.get(4) && four<=9 && history.matches(p,box,full)
                 && !history.matches(p,box,full.add(0,.001,0)),"Missed the fresher in-budget endpoint");
@@ -1270,14 +1270,14 @@ public final class StormJoinTests {
         }
         var stride=new Vec3(0.19394328105612324,0.079523541021034140,0.0051276730272888930);
         var stale=new Vec3(0.66839319859050230,2.0912236573250170,-0.33049101895466040);
-        h.assertTrue(!history.matches(p,box.move(stride),stale),"Allowed t2491 at 2495");
+        h.assertTrue(!history.matches(p,box.move(stride),stale),"Allowed t3116 at 3120");
         var old=poses.get(1);
         var newest=poses.get(5);
         var arrived=poses.subList(0,6);
         var selected=StormSupport.nextFromSole(arrived,old,old,newest,3115,3114);
         var three=poses.get(4);
         double d=old.center().distanceTo(newest.center());
-        LogUtils.getLogger().info("PATCH_EDGE t=2490 received=2494 chosen={} third={} fourth={}",
+        LogUtils.getLogger().info("PATCH_EDGE t=3115 received=3119 chosen={} third={} fourth={}",
                 selected.tick(),old.center().distanceTo(three.center()),d);
         h.assertTrue(d>9 && selected==three && old.center().distanceToSqr(three.center())<=81,
                 "Missed the intermediate pose inside nine blocks");
@@ -1295,13 +1295,13 @@ public final class StormJoinTests {
             h.assertTrue(step!=null,"No verified displacement before release");
             var delta=step.add(new SurfaceMotion(charts[i]).collide(box.move(step),input,.08,true));
             h.assertTrue(history.matches(p,box,delta) && !history.matches(p,box,delta.add(0,.001,0)),
-                    "Failed to replay the walking input on t"+(2489+i));
+                    "Failed to replay the walking input on t"+(3114+i));
             box=box.move(delta);
         }
         var release=history.travel(p,charts[5],box,charts[6]);
         h.assertTrue(release!=null && release.y>0 && history.matches(p,box,release),
                 "Lost the first input-free rise");
-        LogUtils.getLogger().info("PATCH_EDGE release=2495 carry={}",release);
+        LogUtils.getLogger().info("PATCH_EDGE release=3120 carry={}",release);
         h.succeed();
     }
 

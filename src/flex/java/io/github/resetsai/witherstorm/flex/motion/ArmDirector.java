@@ -204,7 +204,11 @@ public final class ArmDirector {
             guard.occupy(p,accepted,null,t.now);
         }
         StormFrame.Control directorControl=new StormFrame.ValidatedControl() {
-            @Override public boolean skipRelax(ArmPath path) { return tasks[path.group()]!=null; }
+            @Override public boolean skipRelax(ArmPath path) {
+                int g=path.group();
+                if (g<0 || g>=tasks.length) return false;
+                return tasks[g]!=null;
+            }
             @Override public void solve(ArmPath path,Vector3d[] points) { apply(path,points); }
         };
         var result=rig.frame(action,directorControl);

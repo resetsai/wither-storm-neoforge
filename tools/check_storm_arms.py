@@ -36,7 +36,8 @@ def main():
     package = Path("java", *pkg.split("."))
     directory = root / "src/flex" / package
     sources = [directory / "motion" / f"{n}.java"
-               for n in ("StormFrame", "StormRig", "StormDesign", "StormScore", "ArmPath", "ArmReach")]
+               for n in ("StormFrame", "StormRig", "StormDesign", "StormScore", "ArmPath", "ArmReach",
+                         "CoupledCurvatureSolver", "ArmMotionIntent")]
     sources += [directory / "volume" / f"{n}.java" for n in ("StormVolume", "SvolMetadata", "SvolIndex")]
     sources.append(root / "tools/StormArmAudit.java")
     if grips:

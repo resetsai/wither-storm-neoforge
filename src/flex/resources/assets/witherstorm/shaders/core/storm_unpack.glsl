@@ -19,7 +19,8 @@ uniform vec2 viewport;
 shared uint wgMask[2];
 
 vec3 skin(int frame, float w, vec3 point) {
-    mat4 a=frames[frame], b=frames[frame+1];
+    int f=clamp(frame,0,46);
+    mat4 a=frames[f], b=frames[f+1];
     vec4 r=normalize(mix(a[0],dot(a[0],b[0])<0. ? -b[0] : b[0],w));
     vec3 mRest0=vec3(a[1].w,a[2].w,a[3].w);
     vec3 mRest1=vec3(b[1].w,b[2].w,b[3].w);
@@ -188,7 +189,7 @@ void main() {
             vertices[i+5]=state|((255u-39u*ao)<<8)|(uint(owner)<<16)|0xff000000u;
             vertices[i+6]=(signBit!=0?127u:129u)<<(8*axis);
         } else {
-            if (owner>=2) pt=cull!=0 ? q[j] : skin(k,uintBitsToFloat(weight),pt);
+            if (owner>=2 && rigidOwner==0) pt=cull!=0 ? q[j] : skin(k,uintBitsToFloat(weight),pt);
             if (mode==1) {
                 pt=(model*vec4(pt,1.)).xyz;
                 float w=-pt.z;

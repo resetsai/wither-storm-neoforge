@@ -300,9 +300,10 @@ public final class StormArmAudit {
     private double inverse(StormFrame f,Span s,double t) {
         var path=s.arm.path;
         f.orientation(s.g,s.k).nlerp(f.orientation(s.g,s.k+1),t,q);
-        s.a.lerp(s.b,t,probe);
+        StormFrame.hermite(s.a,f.stationTangent(s.g,s.k),s.b,f.stationTangent(s.g,s.k+1),t,probe);
         q.transformInverse(probe.negate().add(point));
-        probe.add(path.point(s.k).lerp(path.point(s.k+1),t,rest));
+        probe.add(StormFrame.hermite(f.restStation(s.g,s.k),f.restTangent(s.g,s.k),
+                f.restStation(s.g,s.k+1),f.restTangent(s.g,s.k+1),t,rest));
         return path.station(path.coordinate(probe.x,probe.y,probe.z))-s.k-t;
     }
 
@@ -346,6 +347,10 @@ public final class StormArmAudit {
         return scene+":"+Math.min(a,b)+"/"+Math.max(a,b);
     }
 
+    private String selfPair(int g,int kA,int kB) {
+        return scene+":"+g+":k"+Math.min(kA,kB)+"/"+Math.max(kA,kB);
+    }
+
     private boolean confirm(StormFrame frame,int g,Cell from,int otherGroup) {
         return confirm(frame,g,from,otherGroup,false,-1,-1);
     }
@@ -366,7 +371,7 @@ public final class StormArmAudit {
         double margin=isSelf ? SELF_BARY_MARGIN : .0001;
         if (!inside(point,other,margin) || !inside(point,corners,margin)) return false;
         if (isSelf) {
-            if (selfWitnesses.add(pair(g,otherGroup))) {
+            if (selfWitnesses.add(selfPair(g,kA,kB))) {
                 System.out.printf("SELF_OVERLAP %s@%d A=%d(k=%d):%s B=%d(k=%d):%s intersection=(%.6f,%.6f,%.6f)%n",
                         scene,time,g,kA,from.pos,otherGroup,kB,hit,point.x,point.y,point.z);
             }
@@ -393,7 +398,7 @@ public final class StormArmAudit {
                 if (!v2) continue;
                 int dk=Math.abs(s.k-t.k);
                 if (dk!=1 && dk!=2) continue;
-                if (selfWitnesses.contains(pair(s.g,t.g))) continue;
+                if (selfWitnesses.contains(selfPair(s.g,s.k,t.k))) continue;
                 if (search(f,t)) confirm(f,s.g,cell,t.g,true,s.k,t.k);
                 continue;
             }
@@ -549,6 +554,9 @@ public final class StormArmAudit {
             }
             System.out.printf("REST_CHECK folded=%d witnesses=%d selfWitnesses=%d edge=%.4f..%.4f maxLag=%.3f%n",
                     restBad,witnesses.size(),selfWitnesses.size(),restMinEdge,restMaxEdge,restMaxLag);
+            if (restBad!=0 || !witnesses.isEmpty() || !selfWitnesses.isEmpty())
+                throw new AssertionError("REST_CHECK failed: folded="+restBad
+                        +" witnesses="+witnesses.size()+" selfWitnesses="+selfWitnesses.size());
         }
         for (int t=0;!stress && t<1200;t+=quick?72:22) frame("IDLE",t,rig.frame(sample(t,idle())));
         for (var beat:new Beat[]{Beat.PULL,Beat.SWEEP,Beat.BITE,Beat.HURT,Beat.GUARD,Beat.MOVE}) {
@@ -586,8 +594,9 @@ public final class StormArmAudit {
                 if (t%(quick?10:4)==0) frame("REACH"+variant,t,frame);
             }
         }
+        V2Result realRes=null, synRes=null;
         if (v2 && synthetic) {
-            printV2Report("V2_REAL");
+            realRes=printV2Report("V2_REAL");
         }
         if (synthetic) runSynthetic();
         long total=0,bad=0;
@@ -600,12 +609,20 @@ public final class StormArmAudit {
         }
         System.out.printf("RESULT poses=%d cells=%d tetrahedra=%d corners=%d folded=%d narrow=%d witnesses=%d%n",
                 frames,total,6*total,8*total,bad,checked,witnesses.size());
-        if (v2 || synthetic) printV2Report("V2");
+        if (v2 || synthetic) synRes=printV2Report("V2");
         if ((strict || rejectFold) && bad!=0) throw new AssertionError("Material inversion");
         if (strict && !witnesses.isEmpty()) throw new AssertionError("Material overlap");
+        if (v2 && (bad!=0 || !selfWitnesses.isEmpty()
+                || (realRes!=null && (realRes.edgeFail()>0 || realRes.lagFail()>0))
+                || (synRes!=null && (synRes.edgeFail()>0 || synRes.lagFail()>0)))) {
+            throw new AssertionError("V2 audit failed: folded="+bad+" selfWitnesses="+selfWitnesses.size()
+                    +" real="+realRes+" syn="+synRes);
+        }
     }
 
-    private void printV2Report(String prefix) {
+    private record V2Result(int edgeFail,int lagFail) {}
+
+    private V2Result printV2Report(String prefix) {
         int edgeWarn=0,edgeFail=0,lagWarn=0,lagFail=0;
         for (var a:arms) {
             int cls=armClass(a.g);
@@ -620,6 +637,7 @@ public final class StormArmAudit {
         }
         System.out.printf("%s_SUMMARY edgeWarn=%d edgeFail=%d lagWarn=%d lagFail=%d selfWitnesses=%d%n",
                 prefix,edgeWarn,edgeFail,lagWarn,lagFail,selfWitnesses.size());
+        return new V2Result(edgeFail,lagFail);
     }
 
     private StormArmAudit(StormRig rig,int keep,boolean strict,boolean v2,boolean synthetic) {
