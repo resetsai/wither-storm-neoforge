@@ -5,12 +5,12 @@
 
 ## 1. 源码规模与子包分布
 
-- **总计**：`261` 个 Java 源码文件（`src/flex/java/io/github/resetsai/witherstorm/flex/`），受 [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) 机械守卫。
+- **总计**：`263` 个 Java 源码文件（`src/flex/java/io/github/resetsai/witherstorm/flex/`），受 [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) 机械守卫。
 
 | 子包 | 文件数 | 职责与边界 |
 |---|---:|---|
 | `flex（根包）` | 211 | 核心运行态、网络包、渲染、持久化、原格交互、方块环与工程臂 |
-| `motion/（服务端安全）` | 24 | 纯服务端运动学、姿态帧、肢体/眼/口编排与空间查询（禁客户端导入） |
+| `motion/（服务端安全）` | 26 | 纯服务端运动学、姿态帧、肢体/眼/口编排与空间查询（禁客户端导入） |
 | `volume/（服务端安全）` | 7 | SVOL1LE 不可变原稿快照、BVH 索引与稀疏偏离投影（禁客户端导入） |
 | `skin/` | 7 | CPU 侧表面网格化、M6.5a ExactPage 切片与战损索引 |
 | `mixin/` | 12 | 薄壳原版钩子（移动、爬梯、潜行、门、压板、跨维菜单与原稿切片） |
@@ -105,11 +105,11 @@
 `TendrilTrace`, `TissueBook`, `TissueHarvest`, `TissueRepair`, `TravelPlan`, `TriangleClip`
 `VolumeAccess`, `VolumeActionEvent`, `Workshop`, `WoundFront`
 
-### `motion/（服务端安全）` (24)
-`ArmChoreography`, `ArmDirector`, `ArmLanes`, `ArmPath`, `ArmReach`, `ArmRoam`, `CentralJaw`
-`SanctumMotion`, `StormAim`, `StormAttention`, `StormBite`, `StormBody`, `StormDesign`, `StormDischarge`
-`StormFootprint`, `StormFrame`, `StormHeads`, `StormReach`, `StormRhythm`, `StormRig`, `StormScore`
-`StormSpatial`, `StormSpatialBounds`, `StormSpatialOpening`
+### `motion/（服务端安全）` (26)
+`ArmChoreography`, `ArmDirector`, `ArmLanes`, `ArmMotionIntent`, `ArmPath`, `ArmReach`, `ArmRoam`
+`CentralJaw`, `CoupledCurvatureSolver`, `SanctumMotion`, `StormAim`, `StormAttention`, `StormBite`
+`StormBody`, `StormDesign`, `StormDischarge`, `StormFootprint`, `StormFrame`, `StormHeads`, `StormReach`
+`StormRhythm`, `StormRig`, `StormScore`, `StormSpatial`, `StormSpatialBounds`, `StormSpatialOpening`
 
 ### `volume/（服务端安全）` (7)
 `StormColumn`, `StormEdits`, `StormEditsSnapshot`, `StormEditsWindow`, `StormVolume`, `SvolIndex`

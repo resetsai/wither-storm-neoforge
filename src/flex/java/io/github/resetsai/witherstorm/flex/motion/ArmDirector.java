@@ -113,23 +113,29 @@ public final class ArmDirector {
     /** Tables use actual model group numbers. A null row leaves that arm on the score. */
     public static StormFrame.Control interpolate(Vector3dc[][] old,Vector3dc[][] next,double partial) {
         if (!(partial>=0 && partial<=1)) throw new IllegalArgumentException("触手补间时间无效");
-        return (path,out)->{
-            int g=path.group();
-            if (next==null || g>=next.length || next[g]==null) return;
-            Vector3dc[] b=next[g],a=old==null || g>=old.length || old[g]==null ? b:old[g];
-            validate(path,a);
-            if (b!=a) validate(path,b);
-            if (a==b || partial==0 || partial==1) {
-                var use=partial==0 ? a:b;
-                for (int i=path.root()+1;i<out.length;i++) out[i].set(use[i]);
-            } else {
-                var dir=new Vector3d();
-                var step=new Vector3d();
-                for (int i=path.root()+1;i<out.length;i++) {
-                    if (dir.set(a[i]).sub(a[i-1]).dot(step.set(b[i]).sub(b[i-1]))<=0)
-                        throw new IllegalArgumentException("触手补间姿态反转");
+        return new StormFrame.ValidatedControl() {
+            @Override public boolean skipRelax(ArmPath path) {
+                int g=path.group();
+                return next!=null && g<next.length && next[g]!=null;
+            }
+            @Override public void solve(ArmPath path,Vector3d[] out) {
+                int g=path.group();
+                if (next==null || g>=next.length || next[g]==null) return;
+                Vector3dc[] b=next[g],a=old==null || g>=old.length || old[g]==null ? b:old[g];
+                validate(path,a);
+                if (b!=a) validate(path,b);
+                if (a==b || partial==0 || partial==1) {
+                    var use=partial==0 ? a:b;
+                    for (int i=path.root()+1;i<out.length;i++) out[i].set(use[i]);
+                } else {
+                    var dir=new Vector3d();
+                    var step=new Vector3d();
+                    for (int i=path.root()+1;i<out.length;i++) {
+                        if (dir.set(a[i]).sub(a[i-1]).dot(step.set(b[i]).sub(b[i-1]))<=0)
+                            throw new IllegalArgumentException("触手补间姿态反转");
+                    }
+                    ArmReach.interpolate(path,a,b,partial,out);
                 }
-                ArmReach.interpolate(path,a,b,partial,out);
             }
         };
     }
@@ -197,7 +203,11 @@ public final class ArmDirector {
             if (guard.interference!=null) t.retreat=guard.interference+"，退回后重试";
             guard.occupy(p,accepted,null,t.now);
         }
-        var result=rig.frame(action,this::apply);
+        StormFrame.Control directorControl=new StormFrame.ValidatedControl() {
+            @Override public boolean skipRelax(ArmPath path) { return tasks[path.group()]!=null; }
+            @Override public void solve(ArmPath path,Vector3d[] points) { apply(path,points); }
+        };
+        var result=rig.frame(action,directorControl);
         boolean rebuild=false;
         for (var t:tasks) if (t!=null) {
             var p=t.path;
@@ -231,7 +241,7 @@ public final class ArmDirector {
             else if (t.reason.isEmpty()) t.reason="触手自身净空不足";
             t.state=new ArmReach.Result(phase,tip,error,moved,state.inRange());
         }
-        return last=rebuild ? rig.frame(action,this::apply):result;
+        return last=rebuild ? rig.frame(action,directorControl):result;
     }
 
     // Reject a rotated cross-section whose normal no longer supports the displaced

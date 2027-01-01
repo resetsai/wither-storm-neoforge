@@ -13,6 +13,11 @@ public final class StormFrame {
         void solve(ArmPath path,Vector3d[] points);
     }
 
+    /** Package-private marker for centrelines already validated against speed, strain and Guard sweeps. */
+    interface ValidatedControl extends Control {
+        default boolean skipRelax(ArmPath path) { return true; }
+    }
+
     private record Knot(Vector3dc rest,Vector3dc next,Quaterniond rotation) {}
     private final Knot[][] knots=new Knot[21][];
     private final StormRig rig;
@@ -78,6 +83,8 @@ public final class StormFrame {
             ArmLanes.guide(a,next);
         }
         if (control!=null) control.solve(a,next);
+        if (!(control instanceof ValidatedControl vc && vc.skipRelax(a)))
+            CoupledCurvatureSolver.relax(a,next,rolls,CoupledCurvatureSolver.Budget.DEFAULT);
         var previous=new Quaterniond();
         Vector3d oldT=null,newT=null;
         for (int i=0;i<a.size();i++) {
@@ -99,16 +106,12 @@ public final class StormFrame {
                 previous=newTransport.mul(previous).mul(oldTransport.conjugate()).normalize();
                 rotation=new Quaterniond().rotationAxis(rolls[i],current.x,current.y,current.z).mul(previous).normalize();
                 if (rotation.dot(table[i-1].rotation)<0) rotation.set(-rotation.x,-rotation.y,-rotation.z,-rotation.w);
-                // A short, thick section can fold even when the centreline is clear.
-                // Bound the change of transported orientation per radius. Keep the
-                // unconstrained parallel transport as the reference for the next slice.
+                // Minimal degenerate safety fallback if a non-converged synthetic pose still exceeds limits.
                 var prev=table[i-1].rotation;
                 double length=a.segment(i), width=Math.max(a.radius(i-1),a.radius(i));
                 double angle=2*Math.acos(Math.min(1,prev.dot(rotation)));
                 double rate=angle*width/length;
                 if (a.group()<4 && rate>.167) {
-                    // A long falling wrist sweeps a larger angle than a root oscillation.
-                    // Bound the nlerp peak 4*tan(angle/4), not just its mean angular rate.
                     double peak=4*Math.tan(angle*.25)*width/length;
                     double limited=.167+.066*Math.tanh((peak-.167)/.066);
                     double t=4*Math.atan(limited*length/(4*width))/angle;
