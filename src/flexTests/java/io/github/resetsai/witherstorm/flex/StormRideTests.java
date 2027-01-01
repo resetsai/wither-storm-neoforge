@@ -5,10 +5,12 @@ import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import io.github.resetsai.witherstorm.flex.skin.StormPatch;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits;
+import java.util.LinkedHashSet;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -263,13 +265,71 @@ public final class StormRideTests {
         }
     }
 
+    private static final int WALKING_PAST_DAMAGE_TIMEOUT=300;
+    private static final int WALKING_PAST_DAMAGE_READY_LIMIT=WALKING_PAST_DAMAGE_TIMEOUT-5;
+
     /** Deterministic contact probe on the real group-2 pose sequence. Test input
      * is prescribed here. The separate client run supplies actual key timing. */
-    @GameTest(template="joint",timeoutTicks=300)
+    @GameTest(template="joint",timeoutTicks=WALKING_PAST_DAMAGE_TIMEOUT)
     public static void walkingPastDamage(GameTestHelper h) {
+        var level=h.getLevel();
+        var anchor=h.absolutePos(new BlockPos(10,36,10));
+        var center=new ChunkPos(anchor);
+        var targets=new LinkedHashSet<ChunkPos>();
+        for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++)
+            targets.add(new ChunkPos(center.x+dx,center.z+dz));
+        var forced=new LinkedHashSet<ChunkPos>();
+        var released=new boolean[]{false};
+        Runnable release=()->{
+            if (released[0]) return;
+            released[0]=true;
+            try {
+                for (var pos:forced) level.setChunkForced(pos.x,pos.z,false);
+            } finally {
+                forced.clear();
+            }
+        };
+        try {
+            for (var pos:targets) {
+                if (level.setChunkForced(pos.x,pos.z,true)) forced.add(pos);
+            }
+            for (var pos:targets) level.getChunk(pos.x,pos.z);
+        } catch (RuntimeException | Error e) {
+            release.run();
+            throw e;
+        }
+        var done=new boolean[]{false};
+        h.onEachTick(()->{
+            if (done[0] || released[0]) return;
+            boolean ready=true;
+            for (var pos:targets) {
+                if (!level.isPositionEntityTicking(pos.getMiddleBlockPosition(anchor.getY()))) {
+                    ready=false;
+                    break;
+                }
+            }
+            if (!ready) {
+                if (h.getTick()>=WALKING_PAST_DAMAGE_READY_LIMIT) {
+                    done[0]=true;
+                    release.run();
+                    h.fail("Timed out waiting for entity-ticking chunks around "+anchor);
+                }
+                return;
+            }
+            done[0]=true;
+            try {
+                runWalkingPastDamage(h,anchor);
+            } finally {
+                release.run();
+            }
+            h.succeed();
+        });
+    }
+
+    private static void runWalkingPastDamage(GameTestHelper h,BlockPos anchor) {
         var rig=StormAssets.load().join();
         var player=FakePlayerFactory.getMinecraft(h.getLevel());
-        var offset=h.absolutePos(new BlockPos(10,36,10)).subtract(new BlockPos(50,183,373));
+        var offset=anchor.subtract(new BlockPos(50,183,373));
         var origin=new BlockPos(1000,480,160).offset(offset);
         var site=new BlockPos(-949,-334,242);
         var mark=new BlockPos(-949,-334,245);
@@ -319,7 +379,6 @@ public final class StormRideTests {
             LogUtils.getLogger().info("PATCH_WALK removed={} above={} bottom={}",30*depth,above,lower);
             h.assertTrue(above>0 && (depth==0 ? lower==0 : lower>=20),"Missing bottom control");
         }
-        h.succeed();
     }
 
     @GameTest(template="joint",timeoutTicks=300)
