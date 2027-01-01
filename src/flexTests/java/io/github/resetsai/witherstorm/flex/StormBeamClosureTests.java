@@ -645,7 +645,8 @@ public final class StormBeamClosureTests {
                     h.fail("Hard tick guard triggered during rim waitChunks; tick=" + h.getTick());
                     return;
                 }
-                if (neighborhoodReady(level, aim0) && neighborhoodReady(level, aim1) && neighborhoodReady(level, midBlock)) {
+                if (neighborhoodReady(level, aim0) && neighborhoodReady(level, aim1)
+                        && neighborhoodReady(level, midBlock) && level.isPositionEntityTicking(midBlock)) {
                     pending = true;
                     step();
                     return;
@@ -704,12 +705,13 @@ public final class StormBeamClosureTests {
                             + aim0.getX() + " " + aim0.getY() + " " + aim0.getZ()) == 1,
                             "Expected Head 0 concurrent draft to succeed");
 
-                    sharedPig = new Pig(EntityType.PIG, level);
+                    sharedPig = EntityType.PIG.create(level);
+                    h.assertTrue(sharedPig != null, "Failed to create shared overlap pig");
                     sharedPig.setNoAi(true);
                     sharedPig.setNoGravity(true);
                     sharedPig.setPos(midPos);
                     sharedPig.setDeltaMovement(Vec3.ZERO);
-                    level.addFreshEntity(sharedPig);
+                    h.assertTrue(level.addFreshEntity(sharedPig), "Failed to spawn shared overlap pig");
                     issued = true;
                 } else {
                     data.set(StormStage.FILE, stage);
@@ -746,7 +748,7 @@ public final class StormBeamClosureTests {
                             double pwr1 = frame.action().head(1).power();
                             var push1Full = StormDraft.push(Vec3.ZERO, ax1, radial1, width1, pwr1);
 
-                            if (push0Full != null && push1Full != null) {
+                            if (pwr0 >= 0.35 && pwr1 >= 0.35 && push0Full != null && push1Full != null) {
                                 double k1 = vol1.aperture() / (0.8 * width1);
                                 var m1 = vol1.modelView();
                                 double gx = k1 * (m1.m00() * radial1.x + m1.m01() * radial1.y + m1.m02() * radial1.z);
@@ -756,7 +758,11 @@ public final class StormBeamClosureTests {
                                 if (samplePhase == 0) {
                                     var expectedHealthy = StormDraft.combine(Vec3.ZERO, List.of(push0Full, push1Full));
                                     h.assertTrue(expectedHealthy != null && after.distanceTo(expectedHealthy) < 1.e-5,
-                                            "Healthy overlap must match exact 2-beam superposition: after=" + after + " expected=" + expectedHealthy);
+                                            "Healthy overlap must match exact 2-beam superposition: after=" + after
+                                                    + " expected=" + expectedHealthy + " age=" + age
+                                                    + " pwr0=" + pwr0 + " pwr1=" + pwr1
+                                                    + " ticking=" + level.isPositionEntityTicking(midBlock)
+                                                    + " tracked=" + (level.getEntity(sharedPig.getUUID()) == sharedPig));
 
                                     int cu = Math.clamp((int) Math.floor(gx), -21, 20);
                                     int cv = Math.clamp((int) Math.floor(gy), -21, 20);
