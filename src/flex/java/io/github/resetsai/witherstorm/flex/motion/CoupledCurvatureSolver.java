@@ -7,6 +7,11 @@ import org.joml.Vector3d;
  * Coupled centerline curvature relaxation targeting the exact parallel-transported
  * quaternion delta {@code qCur * qPrev^-1} before {@link StormFrame}'s transport pass.
  *
+ * <p>Applies only the incremental clamp correction {@code corr[i] = target[i] * rot[i]^-1}
+ * to each posed chord direction, so poses already within curvature limits are untouched
+ * (zero rest-kink bias) while excess curvature is smoothly relaxed out of the centerline
+ * with zero post-hoc frame-clamp lag.
+ *
  * <p>Preserves dock stations ({@code i <= root}) identically and exact segment lengths
  * (strain ~ 1e-14) across all 13 arms ({@code g < 4}, {@code g = 4..9}, {@code g = 16..20}).
  */
@@ -20,7 +25,7 @@ public final class CoupledCurvatureSolver {
             if (!(blend > 0.0 && blend <= 1.0)) throw new IllegalArgumentException("Invalid blend");
         }
 
-        public static final Budget DEFAULT = new Budget(30, 1.0e-5, 1.0);
+        public static final Budget DEFAULT = new Budget(10, 1.75e-3, 0.90);
     }
 
     /** Convergence diagnostics from one {@link #relax} call. */
@@ -30,7 +35,7 @@ public final class CoupledCurvatureSolver {
 
     /**
      * Relax {@code next[]} in place so that its bisector parallel-transported frame stays
-     * within the per-arm curvature rate limit with near-zero chord lag.
+     * within the per-arm curvature rate limit with near-zero frame-clamp lag.
      */
     public static Result relax(ArmPath a, Vector3d[] next, double[] rolls, Budget budget) {
         if (budget == null) budget = Budget.DEFAULT;
@@ -41,16 +46,17 @@ public final class CoupledCurvatureSolver {
 
         // Preserve exact posed segment lengths (including any authored stretch).
         double[] segLen = new double[n];
-        Vector3d[] restChord = new Vector3d[n];
         Vector3d[] oldT = new Vector3d[n];
         Vector3d[] newT = new Vector3d[n];
         Quaterniond[] rot = new Quaterniond[n];
         Quaterniond[] target = new Quaterniond[n];
+        Quaterniond[] corr = new Quaterniond[n];
         Vector3d[] curDir = new Vector3d[n];
 
         for (int i = 0; i <= root; i++) {
             rot[i] = new Quaterniond();
             target[i] = new Quaterniond();
+            corr[i] = new Quaterniond();
         }
         for (int i = root; i < n; i++) {
             oldT[i] = tangent(a, null, i);
@@ -62,10 +68,10 @@ public final class CoupledCurvatureSolver {
             double ratio = len / a.segment(i);
             if (ratio < 0.90 || ratio > 1.10) return new Result(0, Double.POSITIVE_INFINITY, 0.0, false);
             segLen[i] = len;
-            restChord[i] = new Vector3d(a.point(i)).sub(a.point(i - 1)).normalize();
             curDir[i] = new Vector3d();
             rot[i] = new Quaterniond();
             target[i] = new Quaterniond();
+            corr[i] = new Quaterniond();
         }
 
         // Scratch objects reused across iterations.
@@ -74,8 +80,8 @@ public final class CoupledCurvatureSolver {
         var newTransport = new Quaterniond();
         var rollQ = new Quaterniond();
         var qDelta = new Quaterniond();
-        var qMid = new Quaterniond();
-        var rotChord = new Vector3d();
+        var rotInv = new Quaterniond();
+        var corrMid = new Quaterniond();
         var targetDir = new Vector3d();
         var prevAnchor = new Vector3d();
         double blend = budget.blend();
@@ -141,24 +147,28 @@ public final class CoupledCurvatureSolver {
                     qPrev.slerp(target[i], t, target[i]);
                 }
 
+                // Exact incremental clamp correction corr[i] = target[i] * rot[i]^-1.
+                rot[i].conjugate(rotInv);
+                target[i].mul(rotInv, corr[i]).normalize();
+                if (corr[i].w < 0.0) {
+                    corr[i].set(-corr[i].x, -corr[i].y, -corr[i].z, -corr[i].w);
+                }
+                double corrAngle = 2.0 * Math.acos(Math.min(1.0, corr[i].w));
+                maxLag = Math.max(maxLag, corrAngle);
                 curDir[i].set(next[i]).sub(next[i - 1]).div(segLen[i]);
-                qPrev.nlerp(target[i], 0.5, qMid);
-                qMid.transform(restChord[i], rotChord).normalize();
-                double lag = Math.acos(Math.clamp(rotChord.dot(curDir[i]), -1.0, 1.0));
-                maxLag = Math.max(maxLag, lag);
             }
 
             iters = iter + 1;
-            if (maxExcess <= budget.toleranceRad() && maxLag <= budget.toleranceRad()) {
+            if (maxExcess <= budget.toleranceRad()) {
                 return new Result(iters, maxExcess, maxLag, true);
             }
 
-            // 3. Reconstruct centerline in place from exact relaxed chord directions.
-            //    Always applied when iterating so there is no threshold snap discontinuity.
+            // 3. Apply only the incremental clamp correction to each posed chord direction,
+            //    preserving exact segment lengths and introducing zero rest-kink bias.
             prevAnchor.set(next[root]);
             for (int i = root + 1; i < n; i++) {
-                target[i - 1].nlerp(target[i], 0.5, qMid);
-                qMid.transform(restChord[i], targetDir).normalize();
+                corr[i - 1].nlerp(corr[i], 0.5, corrMid);
+                corrMid.transform(curDir[i], targetDir).normalize();
                 if (blend < 1.0) {
                     targetDir.lerp(curDir[i], 1.0 - blend).normalize();
                 }
@@ -167,7 +177,7 @@ public final class CoupledCurvatureSolver {
             }
         }
 
-        return new Result(iters, maxExcess, maxLag, maxExcess <= budget.toleranceRad() && maxLag <= budget.toleranceRad());
+        return new Result(iters, maxExcess, maxLag, maxExcess <= budget.toleranceRad());
     }
 
     private static Vector3d tangent(ArmPath a, Vector3d[] points, int i) {

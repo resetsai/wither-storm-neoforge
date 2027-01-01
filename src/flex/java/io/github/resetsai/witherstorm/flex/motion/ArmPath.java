@@ -76,12 +76,11 @@ public final class ArmPath {
         int base=0;
         for (int i=1;i<n;i++) {
             int steps=(int)Math.ceil((length[i]-length[i-1])*22);
-            double minRootSeg=0.40*Math.max(arm.radii().get(i-1),arm.radii().get(i));
             for (int j=1;j<=steps;j++) {
                 double at=j==steps ? length[i]:length[i-1]+(length[i]-length[i-1])*j/steps;
                 if (base==0 && at>=arm.root()) {
-                    if ((at-arm.root())*total > minRootSeg
-                            && (arm.root()-samples.getLast())*total > minRootSeg) {
+                    if ((at-arm.root())*total > 0.28*arm.radii().get(i)
+                            && (arm.root()-samples.getLast())*total > 0.28*arm.radii().get(i)) {
                         base=samples.size();
                         samples.add(arm.root());
                     } else base=samples.size();
