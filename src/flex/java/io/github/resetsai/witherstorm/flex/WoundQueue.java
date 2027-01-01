@@ -66,10 +66,14 @@ final class WoundQueue {
     }
 
     /** Computes 6-bit axial mask of live {@link Blocks#GLASS} neighbors without loading cold chunks. */
-    static int glassFaceMask(ServerLevel level, BlockPos pos) {
+    static int glassFaceMask(ServerLevel level, BodyWounds wounds, StormVolume volume, BlockPos pos) {
         int mask = 0;
         for (Direction face : FACES) {
-            var state = BodyWounds.liveState(level, pos.relative(face));
+            var next = pos.relative(face);
+            if (wounds.isUnknown(next) || volume.stateAt(next.getX(), next.getY(), next.getZ()) <= 0) {
+                continue;
+            }
+            var state = BodyWounds.liveState(level, next);
             if (state != null && state.is(Blocks.GLASS)) {
                 mask |= 1 << face.get3DDataValue();
             }
@@ -138,6 +142,9 @@ final class WoundQueue {
             seenClearGeneration = gen;
             seenSyncVersion = 0L;
             activeBySection.clear();
+            linedUntil.clear();
+            linedFaceMask.clear();
+            cooldownUntil.clear();
         }
         long targetVersion = wounds.syncVersion();
         if (targetVersion == seenSyncVersion) {
@@ -331,7 +338,7 @@ final class WoundQueue {
             }
             WoundFront front = inspected.get();
             if (front.linedBlocked()) {
-                int mask = front.reason() == WoundFront.Reason.GLASS_FACE ? glassFaceMask(level, entry.pos) : 0;
+                int mask = front.reason() == WoundFront.Reason.GLASS_FACE ? glassFaceMask(level, wounds, volume, entry.pos) : 0;
                 recordGlassLined(entry.pos, nowTick, mask);
                 if (firstNewlyLined == null) {
                     firstNewlyLined = entry.pos;

@@ -191,8 +191,8 @@ public final class AssimilationLiningTests {
                     try {
                         FramePacket.CODEC.encode(raw, pkt);
                         var applied = FramePacket.CODEC.decode(raw).apply(null);
-                        h.assertTrue(applied.coated(PANEL),
-                                "FramePacket CODEC/apply must round-trip COVER-flagged STORM");
+                        h.assertTrue(applied.coated(PANEL) && raw.readableBytes() == 0,
+                                "FramePacket CODEC/apply must round-trip COVER-flagged STORM cleanly");
                     } finally {
                         raw.release();
                     }
@@ -466,32 +466,40 @@ public final class AssimilationLiningTests {
                 world.setBlockAndUpdate(cellB, Blocks.GLASS.defaultBlockState());
                 world.setBlockAndUpdate(otherAdj, Blocks.SPONGE.defaultBlockState());
                 wounds.recordSection(sec, new long[]{cellA.asLong()});
-                var faceHit = ThroatRouter.routeBody(
-                        world, wounds, queue, volume, cellA, Blocks.OAK_LOG.defaultBlockState(),
-                        500L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
+                var oak = Blocks.OAK_LOG.defaultBlockState();
+                var faceHit = ThroatRouter.routeBody(world, wounds, queue, volume, cellA, oak, 500L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
                 h.assertTrue(faceHit.route() == TissueRepair.Route.LINED_BLOCKED && cellA.equals(faceHit.target())
-                        && faceHit.standoff() == WoundFront.GLASS_DEFLECT_STANDOFF
-                        && queue.isGlassDebounced(cellA, 505L),
+                        && faceHit.standoff() == WoundFront.GLASS_DEFLECT_STANDOFF && queue.isGlassDebounced(cellA, 505L),
                         "Real GLASS_FACE via routeBody must emit LINED_BLOCKED and debounce cellA");
-                var faceRetry = ThroatRouter.routeBody(
-                        world, wounds, queue, volume, cellA, Blocks.OAK_LOG.defaultBlockState(),
-                        506L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
+                var faceRetry = ThroatRouter.routeBody(world, wounds, queue, volume, cellA, oak, 506L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
                 h.assertTrue(faceRetry.route() == TissueRepair.Route.ORBIT_INJECTION && faceRetry.target() == null,
                         "Debounced GLASS_FACE wound must fall back to ORBIT_INJECTION");
-
-                // Unrelated neighbor otherAdj becoming air must NOT clear cellA's GLASS_FACE debounce
                 world.setBlockAndUpdate(otherAdj, Blocks.AIR.defaultBlockState());
                 wounds.recordSection(sec, new long[]{cellA.asLong(), otherAdj.asLong()});
                 queue.sync(wounds);
-                h.assertTrue(queue.isGlassDebounced(cellA, 510L),
-                        "Unrelated neighbor otherAdj becoming air must not clear cellA GLASS_FACE debounce");
-
-                // Breaking actual glass at cellB MUST immediately clear cellA's GLASS_FACE debounce
+                h.assertTrue(queue.isGlassDebounced(cellA, 510L), "Unrelated neighbor otherAdj becoming air must not clear cellA GLASS_FACE debounce");
                 world.setBlockAndUpdate(cellB, Blocks.AIR.defaultBlockState());
                 wounds.recordSection(sec, new long[]{cellA.asLong(), cellB.asLong(), otherAdj.asLong()});
                 queue.sync(wounds);
-                h.assertFalse(queue.isGlassDebounced(cellA, 510L),
-                        "Breaking actual glass at cellB must clear cellA GLASS_FACE debounce");
+                h.assertFalse(queue.isGlassDebounced(cellA, 510L), "Breaking actual glass at cellB must clear cellA GLASS_FACE debounce");
+
+                // 2b. Two-face GLASS_FACE mask: breaking 1 of 2 glass faces keeps debounce; breaking 2nd clears it
+                world.setBlockAndUpdate(cellB, Blocks.GLASS.defaultBlockState());
+                world.setBlockAndUpdate(otherAdj, Blocks.GLASS.defaultBlockState());
+                wounds.recordSection(sec, new long[]{cellA.asLong()});
+                var twoHit = ThroatRouter.routeBody(world, wounds, queue, volume, cellA, oak, 512L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
+                h.assertTrue(twoHit.route() == TissueRepair.Route.LINED_BLOCKED && queue.isGlassDebounced(cellA, 513L),
+                        "Two-face GLASS_FACE must emit LINED_BLOCKED and debounce cellA");
+                world.setBlockAndUpdate(otherAdj, Blocks.AIR.defaultBlockState());
+                wounds.recordSection(sec, new long[]{cellA.asLong(), otherAdj.asLong()});
+                queue.sync(wounds);
+                var oneLeft = ThroatRouter.routeBody(world, wounds, queue, volume, cellA, oak, 514L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
+                h.assertTrue(queue.isGlassDebounced(cellA, 514L) && oneLeft.route() == TissueRepair.Route.ORBIT_INJECTION,
+                        "Breaking 1 of 2 glass faces must preserve GLASS_FACE debounce (remaining != 0)");
+                world.setBlockAndUpdate(cellB, Blocks.AIR.defaultBlockState());
+                wounds.recordSection(sec, new long[]{cellA.asLong(), cellB.asLong(), otherAdj.asLong()});
+                queue.sync(wounds);
+                h.assertFalse(queue.isGlassDebounced(cellA, 515L), "Breaking 2nd glass face must clear GLASS_FACE debounce (remaining == 0)");
 
                 // 3. Direct GLASS debounce on cellA must survive neighbor cellB reconfirm via queue.sync
                 world.setBlockAndUpdate(cellA, Blocks.GLASS.defaultBlockState());

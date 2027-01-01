@@ -32,7 +32,7 @@ final class TissueHarvest {
         var tool = player.getMainHandItem();
         var old = tool.copy();
         var book = ctx.rig().growth.tissue;
-        if (!gridReady(grid,at) || !ctx.live() || !book.owns(ctx.rig(),local,state)
+        if (!ctx.live() || !gridReady(grid,at) || !book.owns(ctx.rig(),local,state)
                 || !tool.isEmpty() && !tool.getItem().canAttackBlock(state,grid,at,player)
                 || !player.isCreative() && !state.canHarvestBlock(grid,at,player)) return false;
         var silk = grid.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SILK_TOUCH);
@@ -89,7 +89,7 @@ final class TissueHarvest {
         var exit = hit.world().add(player.getEyePosition().subtract(hit.world()).normalize().scale(.32));
         var world = ctx.world();
         var p = BlockPos.containing(exit);
-        if (!world.isPositionEntityTicking(p) || !world.hasChunkAt(p) || !world.getWorldBorder().isWithinBounds(p))
+        if (world.noSave || !world.isPositionEntityTicking(p) || !world.hasChunkAt(p) || !world.getWorldBorder().isWithinBounds(p))
             return false;
         var item = new Output(world,exit,reward.copy());
         try {
@@ -134,11 +134,12 @@ final class TissueHarvest {
     private static boolean valid(VolumeAccess ctx,ProjectedGrid.Hit hit,BlockCargo cargo,ItemStack tool,ItemStack old) {
         var grid = ctx.grid();
         var at = ctx.address(hit.pos());
-        return validCommon(ctx,hit,cargo.state(),tool,old) && cargo.matches(grid,at);
+        return gridReady(grid,at) && validCommon(ctx,hit,cargo.state(),tool,old) && cargo.matches(grid,at);
     }
 
     private static boolean gridReady(ServerLevel grid,BlockPos at) {
-        return grid.getServer().isSameThread()
+        return grid!=null
+                && grid.getServer().isSameThread()
                 && !grid.noSave
                 && grid.isInWorldBounds(at)
                 && grid.isPositionEntityTicking(at)

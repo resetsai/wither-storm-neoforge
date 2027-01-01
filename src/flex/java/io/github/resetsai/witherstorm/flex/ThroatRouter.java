@@ -153,7 +153,7 @@ final class ThroatRouter {
         }
         WoundFront front = inspected.get();
         if (front.linedBlocked()) {
-            int mask = front.reason() == WoundFront.Reason.GLASS_FACE ? WoundQueue.glassFaceMask(level, target) : 0;
+            int mask = front.reason() == WoundFront.Reason.GLASS_FACE ? WoundQueue.glassFaceMask(level, wounds, volume, target) : 0;
             queue.recordGlassLined(target, nowTick, mask);
             return TissueRepair.Route.LINED_BLOCKED;
         }
