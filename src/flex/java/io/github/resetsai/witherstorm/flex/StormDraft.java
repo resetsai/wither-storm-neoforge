@@ -8,6 +8,8 @@ import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -27,7 +29,7 @@ import org.joml.Vector3dc;
  * never follows an entity. Passive contact does not enter the targeting list. */
 final class StormDraft implements StormPatrol.Order {
     static final int RADIUS=24, LIMIT=48, RANGE=192, NEAR=40, FAR=RANGE-RADIUS;
-    static final double MIN_FORCE=.006;
+    static final double MIN_FORCE=.006, MAX_DELTA=.56;
     private final ServerPlayer owner;
     private final StormHunt lock;
     private final Zone zone;
@@ -40,7 +42,6 @@ final class StormDraft implements StormPatrol.Order {
     private int applications,frames;
     private boolean closed;
     private final ArrayList<Entity> nearby=new ArrayList<>(LIMIT+1);
-    private final HashSet<UUID> moved=new HashSet<>();
 
     /** A chosen focus never moves or enlarges the operator's area. */
     record Zone(Vec3 origin,double radius) {
@@ -51,6 +52,34 @@ final class StormDraft implements StormPatrol.Order {
             return mid.distanceToSqr(origin)<=radius*radius && mid.distanceToSqr(focus)<=RADIUS*RADIUS;
         }
     }
+
+    /** Per-beam validated pull contribution on one entity before multi-beam superposition. */
+    private record BeamContribution(StormDraft draft,int head,long order,Vec3 axis,Vec3 radial,
+                                    double width,double powerHere,double power,Vec3 push) {}
+
+    private static final class PendingPull {
+        final Entity entity;
+        final AABB box;
+        final Vec3 mid,prior,moving;
+        final ArrayList<BeamContribution> contributions=new ArrayList<>(StormBeam.HEADS);
+        final ArrayList<Vec3> pushes=new ArrayList<>(StormBeam.HEADS);
+
+        PendingPull(Entity entity,AABB box,Vec3 mid,Vec3 prior,Vec3 moving) {
+            this.entity=entity;
+            this.box=box;
+            this.mid=mid;
+            this.prior=prior;
+            this.moving=moving;
+        }
+
+        void add(BeamContribution c) {
+            contributions.add(c);
+            pushes.add(c.push);
+        }
+    }
+
+    private record PendingExit(StormDraft draft,LivingEntity living,int head,long order,
+            AABB box,Vec3 mid,Vec3 prior,Vec3 eye,Vec3 line,double distance) {}
 
     static StormScore.Cue plan(StormFrame frame,int head,Vector3dc target,long time,long seed) {
         if (head<0 || head>=3) return null;
@@ -138,10 +167,46 @@ final class StormDraft implements StormPatrol.Order {
 
     boolean valid(ServerLevel world,StormPacket state) {
         long t=world.getGameTime();
+        boolean primary=cue.lead()==state.cue().lead();
         return t>=last && t-last<=1 && !complete(t) && state.serverTime()==t
                 && state.id().equals(stage) && state.epoch()==epoch && state.divisor()==1
-                && state.mode()==StormPacket.Mode.LIVE && cue.equals(state.cue())
-                && point.equals(state.focus()) && allowed(world);
+                && state.mode()==StormPacket.Mode.LIVE
+                && state.cue().beat()==StormScore.Beat.PULL && !state.cue().discharge()
+                && (!primary || cue.equals(state.cue()) && point.equals(state.focus()))
+                && allowed(world);
+    }
+
+    private static double ease(double u) {
+        if (u<=0) return 0;
+        if (u>=1) return 1;
+        return u*u*u*(10+u*(6*u-15));
+    }
+
+    static double powerOf(StormFrame frame,StormScore.Cue stateCue,StormScore.Cue draftCue,long time) {
+        int head=draftCue.lead();
+        if (head==stateCue.lead() && draftCue.equals(stateCue))
+            return frame.action().head(head).power();
+        double t=time-draftCue.start();
+        if (t<=68 || t>=128) return 0;
+        if (t<76) return ease((t-68)/8.);
+        return t<=116?1:ease((128-t)/12.);
+    }
+
+    StormPacket.Light light(ServerLevel world,StormFrame frame,StormPacket state,StormWindow window) {
+        long time=state.serverTime();
+        if (!valid(world,state)) return null;
+        long age=time-(long)cue.start();
+        if (age<60 || age>118) return null;
+        int head=cue.lead();
+        if (StormEyeLedger.sample(world,head).dark()) return null;
+        if (!(powerOf(frame,state.cue(),cue,time)>0)) return null;
+        var a=frame.eye(head);
+        var source=Vec3.atLowerCornerOf(state.origin()).add(a.x,a.y,a.z);
+        var b=frame.forward(head);
+        var direction=new Vec3(b.x,b.y,b.z);
+        double length=Math.min(StormRay.MAX,Math.max(4200.,source.distanceTo(center)+1));
+        var ray=StormBeam.cast(world,source,direction,length,frame,head,1,window);
+        return ray.length()>1.e-4?new StormPacket.Light(head,ray.length(),false):null;
     }
 
     String status() {
@@ -161,17 +226,41 @@ final class StormDraft implements StormPatrol.Order {
         return power*falloff*falloff*falloff;
     }
 
-    // One bounded velocity increment per authoritative tick. Native travel,
-    // gravity, collisions, inventory and client input remain in their normal path.
-    static Vec3 velocity(Vec3 current,Vec3 axis,Vec3 radial,double radius,double power) {
+    static Vec3 push(Vec3 current,Vec3 axis,Vec3 radial,double radius,double power) {
         if (!(radius>0 && current.lengthSqr()<=2.25 && Math.abs(axis.lengthSqr()-1)<1.e-6)) return null;
         double k=strength(radial.length()/radius,power);
         if (k<MIN_FORCE) return null;
         var goal=axis.scale(-.86).add(0,.27,0).subtract(radial.scale(.32/radius));
-        var push=goal.subtract(current).scale(.60*k);
-        double length=push.length();
-        if (length> .56) push=push.scale(.56/length);
-        return current.add(push);
+        return goal.subtract(current).scale(.60*k);
+    }
+
+    /** Superpose per-beam pushes with a single per-tick total velocity delta cap (0.56). */
+    static Vec3 combine(Vec3 current,List<Vec3> pushes) {
+        if (pushes==null || pushes.isEmpty() || !(current.lengthSqr()<=2.25)) return null;
+        Vec3 total=Vec3.ZERO;
+        int validCount=0;
+        for (var p:pushes) {
+            if (p==null) continue;
+            total=total.add(p);
+            validCount++;
+        }
+        if (validCount==0) return null;
+        return clampPush(current,total);
+    }
+
+    static Vec3 clampPush(Vec3 current,Vec3 totalPush) {
+        if (totalPush==null || !(current.lengthSqr()<=2.25)) return null;
+        double length=totalPush.length();
+        if (!Double.isFinite(length)) return null;
+        if (length>MAX_DELTA) totalPush=totalPush.scale(MAX_DELTA/length);
+        return current.add(totalPush);
+    }
+
+    // One bounded velocity increment per authoritative tick. Native travel,
+    // gravity, collisions, inventory and client input remain in their normal path.
+    static Vec3 velocity(Vec3 current,Vec3 axis,Vec3 radial,double radius,double power) {
+        var delta=push(current,axis,radial,radius,power);
+        return delta==null?null:clampPush(current,delta);
     }
 
     static boolean candidate(ServerLevel world,UUID stage,Entity e) {
@@ -203,51 +292,126 @@ final class StormDraft implements StormPatrol.Order {
                 new Vector3d(sweep.maxX-p.getX(),sweep.maxY-p.getY(),sweep.maxZ-p.getZ())).clear();
     }
 
-    void tick(ServerLevel world,StormPacket state,StormWork work,StormEscape memory) {
+    /** Coordinated multi-beam tick: evaluates up to 3 active drafts independently,
+     * superposes forces in overlap zones under one 0.56/tick delta cap, and prevents
+     * false escape attribution while still captured by another overlapping beam. */
+    static void tickAll(StormDraft[] drafts,ServerLevel world,StormPacket state,StormWork work,StormEscape memory) {
         long time=world.getGameTime();
-        if (time==last || !valid(world,state)) return;
+        var pulls=new LinkedHashMap<UUID,PendingPull>();
+        var exits=new ArrayList<PendingExit>();
+        var activeDrafts=new ArrayList<StormDraft>(StormBeam.HEADS);
+        for (var draft:drafts) {
+            if (draft==null) continue;
+            if (draft.collect(world,state,work,memory,time,pulls,exits)) activeDrafts.add(draft);
+        }
+        if (activeDrafts.isEmpty()) return;
+        var frame=work.frame();
+        var applied=new HashSet<UUID>();
+        for (var entry:pulls.entrySet()) {
+            var p=entry.getValue();
+            var e=p.entity;
+            // Re-verify per-draft permissions before committing; drop only invalidated drafts.
+            var validContribs=p.contributions;
+            var validPushes=p.pushes;
+            boolean droppedAny=false;
+            for (var c:p.contributions) {
+                if (!c.draft.allowed(world) || !candidate(world,c.draft.stage,e) || c.draft.closed) {
+                    droppedAny=true;
+                    break;
+                }
+            }
+            if (droppedAny) {
+                validContribs=new ArrayList<>(p.contributions.size());
+                validPushes=new ArrayList<>(p.pushes.size());
+                for (var c:p.contributions) {
+                    if (c.draft.allowed(world) && candidate(world,c.draft.stage,e) && !c.draft.closed) {
+                        validContribs.add(c);
+                        validPushes.add(c.push);
+                    }
+                }
+                if (validContribs.isEmpty()) continue;
+            }
+            var next=combine(p.moving,validPushes);
+            if (next==null || next.distanceToSqr(p.prior)>(MAX_DELTA+1.e-6)*(MAX_DELTA+1.e-6)) continue;
+            if (!free(world,work,state,frame,p.box,next) || !e.getDeltaMovement().equals(p.prior)
+                    || !e.getBoundingBox().equals(p.box)) continue;
+            e.setDeltaMovement(next);
+            if (e instanceof ServerPlayer) e.hurtMarked=true;
+            else e.hasImpulse=true;
+            applied.add(e.getUUID());
+            var actualImpulse=next.subtract(p.moving);
+            boolean trackEscape=e instanceof LivingEntity living && world.getEntity(e.getUUID())==e
+                    && StormStage.canTarget(world,living);
+            for (var c:validContribs) {
+                c.draft.applications++;
+                if (trackEscape)
+                    memory.touch((LivingEntity)e,time,c.order,c.head,
+                            new StormEscape.Contact(p.mid,c.axis,c.radial,c.width,c.powerHere,actualImpulse));
+                if (Boolean.getBoolean("witherstorm.draftAudit"))
+                    LogUtils.getLogger().info("STORM_DRAFT_ECHO t={} head={} id={} mid={} normalized={} before={} after={} known={} gain={}",
+                            time,c.head,e.getUUID(),p.mid,c.radial.length()/c.width,p.prior,next,p.moving,c.powerHere/c.power);
+            }
+        }
+        // Only evaluate escape exits for entities NOT actively pulled by any overlapping beam this tick.
+        for (var ex:exits) {
+            if (applied.contains(ex.living.getUUID())) continue;
+            var back=memory.backtrack(ex.living,time,ex.order,ex.head,ex.mid);
+            if (back==null || !free(world,work,state,frame,ex.box,back)
+                    || !world.noCollision(ex.living,ex.box.expandTowards(back).deflate(1.e-6))) continue;
+            var ray=StormBeam.cast(world,ex.eye,ex.line.scale(1/ex.distance),ex.distance,frame,ex.head,1,work.window);
+            if (!ray.stopped() && ray.block()==null && ex.draft.allowed(world)
+                    && candidate(world,ex.draft.stage,ex.living)
+                    && ex.living.getBoundingBox().equals(ex.box) && ex.living.getDeltaMovement().equals(ex.prior)
+                    && world.getEntity(ex.living.getUUID())==ex.living && StormStage.canTarget(world,ex.living))
+                memory.leave(ex.living,time,ex.order,ex.mid,ex.head);
+        }
+        for (var draft:activeDrafts) draft.frames++;
+    }
+
+    private boolean collect(ServerLevel world,StormPacket state,StormWork work,StormEscape memory,long time,
+                            LinkedHashMap<UUID,PendingPull> pulls,ArrayList<PendingExit> exits) {
+        if (time==last || !valid(world,state)) return false;
         last=time;
         int head=cue.lead();
         long order=(long)cue.start(); // The grant requires the exact server tick.
-        if (time-cue.start()<60 || time-cue.start()>118 || !work.current(time)
-                || state.beam()==null || state.beam().head()!=head) return;
+        var headLight=state.beam(head);
+        if (time-cue.start()<60 || time-cue.start()>118 || !work.current(time) || headLight==null) return false;
         var frame=work.frame();
-        var attitude=frame.action().head(head);
-        double power=attitude.power();
-        if (power<.35) return;
+        double power=powerOf(frame,state.cue(),cue,time);
+        if (power<.35) return false;
         var a=frame.eye(head);
         var eye=Vec3.atLowerCornerOf(state.origin()).add(a.x,a.y,a.z);
         var b=frame.forward(head);
         var axis=new Vec3(b.x,b.y,b.z);
         // Sample the renderer-independent optical section, not the bloom halo
         // or a new estimate of the aperture. No camera or client import needed.
-        var volume=StormLightShape.sample(frame,head,state.beam().length(),false,1,new Matrix4f(),0,0,0,true);
-        if (volume==null) return;
+        var volume=StormLightShape.sample(frame,head,headLight.length(),false,1,new Matrix4f(),0,0,0,true);
+        if (volume==null) return false;
         var mask=StormEyeLedger.sample(world,head);
-        if (mask.dark()) return;
+        if (mask.dark()) return false;
         nearby.clear();
-        moved.clear();
         double diameter=2*zone.radius();
         var volumeBounds=AABB.ofSize(zone.origin(),diameter,diameter,diameter);
         if (lock!=null) volumeBounds=volumeBounds.intersect(AABB.ofSize(center,2*RADIUS,2*RADIUS,2*RADIUS));
         world.getEntities(EntityTypeTest.forClass(Entity.class),volumeBounds,
                 e->true,nearby,LIMIT+1);
-        if (nearby.size()>LIMIT) return; // Crowded: do not affect a biased subset.
-        int count=0;
+        if (nearby.size()>LIMIT) return false; // Crowded: do not affect a biased subset.
+        var seenInBeam=new HashSet<UUID>();
         for (var e:nearby) {
-            if (!candidate(world,stage,e)) continue;
+            if (!candidate(world,stage,e) || !seenInBeam.add(e.getUUID())) continue;
             var box=e.getBoundingBox();
             var mid=box.getCenter();
             if (!zone.covers(mid,center) || !TendrilTrace.loaded(world,e.blockPosition())
                     || lock!=null && !world.mayInteract(owner,e.blockPosition())) continue;
             var line=mid.subtract(eye);
             double distance=line.length(),along=line.dot(axis);
-            if (!(along>12 && along<state.beam().length() && distance<=RANGE)) continue;
+            if (!(along>12 && along<headLight.length() && distance<=RANGE)) continue;
             var radial=line.subtract(axis.scale(along));
             // Interior of the measured aperture only. No force on the ambient
             // glow or beyond the actual central stop in this first experiment.
             double width=.78*(volume.aperture()+volume.spread()*(along/volume.length()));
             var prior=e.getDeltaMovement();
+            if (!(prior.lengthSqr()<=2.25)) continue;
             // The most recently accepted displacement includes local input;
             // a player's server-side delta alone only remembers our last impulse.
             var moving=e.getKnownMovement();
@@ -260,39 +424,20 @@ final class StormDraft implements StormPatrol.Order {
                 powerHere*=mask.gain(k*(m.m00()*radial.x+m.m01()*radial.y+m.m02()*radial.z),
                         k*(m.m10()*radial.x+m.m11()*radial.y+m.m12()*radial.z));
             }
-            var next=velocity(moving,axis,radial,width,powerHere);
-            if (!(prior.lengthSqr()<=2.25)) continue;
-            if (next==null) {
+            var delta=push(moving,axis,radial,width,powerHere);
+            if (delta==null) {
                 // Only a measured outward crossing earns attention. A blocked
                 // ray, lost permission, exhausted budget or missed tick cannot.
-                if (!(e instanceof LivingEntity living) || !(powerHere>=.35 && moving.lengthSqr()<=2.25)
-                        || strength(radial.length()/width,powerHere)>=MIN_FORCE) continue;
-                var back=memory.backtrack(living,time,order,mid);
-                if (back==null || !free(world,work,state,frame,box,back)
-                        || !world.noCollision(e,box.expandTowards(back).deflate(1.e-6))) continue;
-                var ray=StormBeam.cast(world,eye,line.scale(1/distance),distance,frame,head,1,work.window);
-                if (!ray.stopped() && ray.block()==null && allowed(world) && candidate(world,stage,living)
-                        && e.getBoundingBox().equals(box) && e.getDeltaMovement().equals(prior)
-                        && world.getEntity(e.getUUID())==e && StormStage.canTarget(world,living))
-                    memory.leave(living,time,order,mid,head);
+                if (e instanceof LivingEntity living && powerHere>=.35 && moving.lengthSqr()<=2.25
+                        && strength(radial.length()/width,powerHere)<MIN_FORCE)
+                    exits.add(new PendingExit(this,living,head,order,box,mid,prior,eye,line,distance));
                 continue;
             }
-            if (next.distanceToSqr(prior)>.560001*.560001) continue;
             var ray=StormBeam.cast(world,eye,line.scale(1/distance),distance,frame,head,1,work.window);
-            if (ray.stopped() || ray.block()!=null || !free(world,work,state,frame,box,next)
-                    || !allowed(world) || !candidate(world,stage,e) || closed || !e.getDeltaMovement().equals(prior)
-                    || !e.getBoundingBox().equals(box) || !moved.add(e.getUUID())) continue;
-            e.setDeltaMovement(next);
-            if (e instanceof ServerPlayer) e.hurtMarked=true;
-            else e.hasImpulse=true;
-            if (e instanceof LivingEntity living && world.getEntity(e.getUUID())==e && StormStage.canTarget(world,living))
-                memory.touch(living,time,order,new StormEscape.Contact(mid,axis,radial,width,powerHere,next.subtract(moving)));
-            if (Boolean.getBoolean("witherstorm.draftAudit"))
-                LogUtils.getLogger().info("STORM_DRAFT_ECHO t={} id={} mid={} normalized={} before={} after={} known={} gain={}",
-                        time,e.getUUID(),mid,radial.length()/width,prior,next,moving,powerHere/power);
-            count++;
+            if (ray.stopped() || ray.block()!=null) continue;
+            var pending=pulls.computeIfAbsent(e.getUUID(),k->new PendingPull(e,box,mid,prior,moving));
+            pending.add(new BeamContribution(this,head,order,axis,radial,width,powerHere,power,delta));
         }
-        frames++;
-        applications+=count;
+        return true;
     }
 }

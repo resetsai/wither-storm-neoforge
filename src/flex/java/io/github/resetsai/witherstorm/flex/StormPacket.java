@@ -7,6 +7,8 @@ import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import org.joml.Vector3d;
 import io.github.resetsai.witherstorm.flex.motion.StormScore.Beat;
 import io.github.resetsai.witherstorm.flex.motion.StormScore.Cue;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -16,7 +18,8 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Bindings are installed locally. Send only the performance and its accepted clock. */
 record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode,long epoch,
-                   Cue prior,Cue cue,BlockPos focus,StormPaths paths,Light beam,Pressure pressure) implements CustomPacketPayload {
+        Cue prior,Cue cue,BlockPos focus,StormPaths paths,Light beam,Pressure pressure,
+        List<Light> beams) implements CustomPacketPayload {
     static final Type<StormPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("witherstorm","storm_stage"));
     static final StreamCodec<RegistryFriendlyByteBuf,StormPacket> CODEC=StreamCodec.ofMember(StormPacket::write,StormPacket::read);
     enum Mode { STOP, BIND, LIVE, DEMO }
@@ -43,6 +46,12 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
     }
 
     StormPacket(UUID id,long time,BlockPos origin,int divisor,Mode mode,long epoch,Cue prior,Cue cue,
+                BlockPos focus,StormPaths paths,Light beam,Pressure pressure) {
+        this(id,time,origin,divisor,mode,epoch,prior,cue,focus,paths,beam,pressure,
+                beam==null?List.of():List.of(beam));
+    }
+
+    StormPacket(UUID id,long time,BlockPos origin,int divisor,Mode mode,long epoch,Cue prior,Cue cue,
                 BlockPos focus,StormPaths paths,Light beam) {
         this(id,time,origin,divisor,mode,epoch,prior,cue,focus,paths,beam,null);
     }
@@ -52,18 +61,47 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
     }
 
     StormPacket {
+        if (beams==null || beams.isEmpty()) {
+            beams=beam==null?List.of():List.of(beam);
+        } else {
+            if (beams.size()>StormBeam.HEADS)
+                throw new IllegalArgumentException("Too many active beams");
+            int seen=0;
+            for (var item:beams) {
+                if (item==null) throw new IllegalArgumentException("Null beam entry");
+                int bit=1<<item.head();
+                if ((seen&bit)!=0) throw new IllegalArgumentException("Duplicate beam head");
+                seen|=bit;
+            }
+            beams=List.copyOf(beams);
+        }
+        if (beam==null && !beams.isEmpty()) {
+            Light lead=null;
+            for (var item:beams) {
+                if (item.head()==cue.lead()) { lead=item; break; }
+            }
+            beam=lead!=null?lead:beams.getFirst();
+        } else if (beam!=null && !beams.contains(beam)) {
+            throw new IllegalArgumentException("Primary beam missing from beam list");
+        }
         if (pressure!=null && (mode!=Mode.LIVE || divisor!=1 || cue.beat()!=Beat.IDLE
                 || prior.beat()!=Beat.IDLE || epoch>serverTime
-                || focus!=null || beam!=null || paths.moving()))
+                || focus!=null || !beams.isEmpty() || paths.moving()))
             throw new IllegalArgumentException("Conflicting pressure and performance");
         if (focus!=null && (mode!=Mode.LIVE || cue.beat()!=Beat.PULL))
             throw new IllegalArgumentException("Invalid focus for performance");
-        if ((mode==Mode.STOP || mode==Mode.BIND) && (paths.moving() || beam!=null))
+        if ((mode==Mode.STOP || mode==Mode.BIND) && (paths.moving() || !beams.isEmpty()))
             throw new IllegalArgumentException("Stopped motion carries live data");
         if (divisor<1 || divisor>128 || serverTime<0 || epoch<0)
             throw new IllegalArgumentException("Invalid volume clock or scale");
     }
     @Override public Type<StormPacket> type() { return TYPE; }
+
+    Light beam(int head) {
+        if (head<0 || head>=StormBeam.HEADS) return null;
+        for (var item:beams) if (item.head()==head) return item;
+        return null;
+    }
 
     private static void writeCue(RegistryFriendlyByteBuf b,Cue c) {
         b.writeEnum(c.beat()); b.writeDouble(c.start()); b.writeByte(c.lead());
@@ -79,11 +117,11 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
         b.writeBoolean(focus!=null);
         if (focus!=null) b.writeBlockPos(focus);
         paths.write(b);
-        b.writeBoolean(beam!=null);
-        if (beam!=null) {
-            b.writeByte(beam.head());
-            b.writeFloat((float)beam.length());
-            b.writeBoolean(beam.contact());
+        b.writeByte(beams.size());
+        for (var item:beams) {
+            b.writeByte(item.head());
+            b.writeFloat((float)item.length());
+            b.writeBoolean(item.contact());
         }
         b.writeBoolean(pressure!=null);
         if (pressure!=null) {
@@ -93,10 +131,23 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
         }
     }
     private static StormPacket read(RegistryFriendlyByteBuf b) {
-        return new StormPacket(b.readUUID(),b.readVarLong(),b.readBlockPos(),b.readVarInt(),b.readEnum(Mode.class),
-                b.readVarLong(),readCue(b),readCue(b),b.readBoolean()?b.readBlockPos():null,StormPaths.read(b),
-                b.readBoolean()?new Light(b.readUnsignedByte(),b.readFloat(),b.readBoolean()):null,
-                b.readBoolean()?new Pressure(b.readUnsignedByte(),b.readDouble(),b.readDouble()):null);
+        var id=b.readUUID();
+        long serverTime=b.readVarLong();
+        var origin=b.readBlockPos();
+        int divisor=b.readVarInt();
+        var mode=b.readEnum(Mode.class);
+        long epoch=b.readVarLong();
+        var prior=readCue(b);
+        var cue=readCue(b);
+        var focus=b.readBoolean()?b.readBlockPos():null;
+        var paths=StormPaths.read(b);
+        int count=b.readUnsignedByte();
+        if (count>StormBeam.HEADS) throw new IllegalArgumentException("Invalid beam count: "+count);
+        List<Light> beams=count==0?List.of():new ArrayList<>(count);
+        for (int i=0;i<count;i++)
+            beams.add(new Light(b.readUnsignedByte(),b.readFloat(),b.readBoolean()));
+        var pressure=b.readBoolean()?new Pressure(b.readUnsignedByte(),b.readDouble(),b.readDouble()):null;
+        return new StormPacket(id,serverTime,origin,divisor,mode,epoch,prior,cue,focus,paths,null,pressure,beams);
     }
 
     Cue current(double tick) {
@@ -117,7 +168,7 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
         return StormScore.idle();
     }
     boolean liveUpdates() {
-        return paths.moving() || beam!=null || pressure!=null && pressure.before!=pressure.after;
+        return paths.moving() || !beams.isEmpty() || pressure!=null && pressure.before!=pressure.after;
     }
 
     static Vector3d target(BlockPos center,BlockPos origin,int divisor) {
