@@ -5,10 +5,9 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
-import io.github.resetsai.witherstorm.flex.skin.StormPatch;
+import io.github.resetsai.witherstorm.flex.skin.StormScarIndex;
 import io.github.resetsai.witherstorm.flex.skin.SurfacePages;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits;
-import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
@@ -21,6 +20,8 @@ final class StormScarView {
     private static final StormScarState state = new StormScarState();
 
     private static StormView.Mesh parent, patch;
+    private static StormScarIndex.Plan committed;
+    private static boolean deferred;
     private static BitSet[] hidden = new BitSet[SurfacePages.COUNT];
 
     private StormScarView() {}
@@ -52,6 +53,8 @@ final class StormScarView {
             patch.close();
         }
         patch = parent = null;
+        committed = null;
+        deferred = false;
         hidden = new BitSet[SurfacePages.COUNT];
         state.onDiscardMesh();
     }
@@ -99,49 +102,33 @@ final class StormScarView {
         }
     }
 
-    private static boolean hasHoleNear(StormEdits ed, int x, int y, int z) {
-        var vol = ed.volume();
-        for (int i = x - 1; i <= x + 1; i++) {
-            for (int j = y - 1; j <= y + 1; j++) {
-                for (int k = z - 1; k <= z + 1; k++) {
-                    if (vol.stateAt(i, j, k) > 0 && ed.stateAt(i, j, k) == 0) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
     static void update(StormView.Mesh mesh) {
         if (!state.active()) {
             return;
         }
-        if (parent == mesh && !state.hasUpdates()) {
+        if (parent == mesh && !state.hasUpdates() && !deferred) {
             return;
         }
         state.installPending(mesh.rig.design().volume());
-        var plan = mesh.scars.plan(mesh.rig, (x, y, z) -> !StormWindows.CORE.owners.contains(x, y, z)
-                && !StormWindows.JAW.owners.contains(x, y, z));
-        long[] acceptedHoles = mesh.exact != null && (state.fullRepackPending() || parent != mesh)
-                ? new long[state.totalHoles()] : null;
-        int accepted = 0;
+        boolean rebuild = parent != mesh || committed == null || state.consumeHolesRemoved();
+        if (rebuild) {
+            committed = mesh.scars.plan(mesh.rig, (x, y, z) -> !StormWindows.CORE.owners.contains(x, y, z)
+                    && !StormWindows.JAW.owners.contains(x, y, z));
+        }
+        committed.beginBatch();
         for (long[] arr : state.sectionHoles().values()) {
             for (long encoded : arr) {
-                if (plan.add(BlockPos.getX(encoded), BlockPos.getY(encoded), BlockPos.getZ(encoded))) {
-                    if (acceptedHoles != null) {
-                        acceptedHoles[accepted] = encoded;
-                    }
-                    accepted++;
-                }
+                committed.add(BlockPos.getX(encoded), BlockPos.getY(encoded), BlockPos.getZ(encoded));
             }
         }
-        boolean overflow = plan.overflow();
-        var next = plan.hide();
+        int accepted = committed.acceptedCount();
+        boolean overflow = committed.overflow();
+        var next = committed.hide();
+        boolean replacePatch = accepted == 0 || rebuild || committed.batchChanged() || patch == null;
         StormView.Mesh replacement = null;
         int[] emitted = {0};
-        if (accepted > 0) {
-            try (var source = new StormView.Bake(mesh.rig, sink -> emitted[0] = plan.bake(sink))) {
+        if (accepted > 0 && replacePatch) {
+            try (var source = new StormView.Bake(mesh.rig, sink -> emitted[0] = committed.bake(sink))) {
                 if (emitted[0] != 0) {
                     replacement = new StormView.Mesh(source);
                 }
@@ -150,14 +137,10 @@ final class StormScarView {
         int removed = 0;
         try {
             if (mesh.exact != null) {
-                if (acceptedHoles != null) {
-                    long[] trimmed = Arrays.copyOf(acceptedHoles, accepted);
-                    Arrays.sort(trimmed);
-                    mesh.exact.holes(trimmed);
+                if (state.fullRepackPending() || parent != mesh) {
+                    mesh.exact.holes(state.openings());
                 } else if (!state.dirtySections().isEmpty()) {
-                    StormEdits ed = plan.edits();
-                    StormPatch.Owners omit = (x, y, z) -> hasHoleNear(ed, x, y, z);
-                    mesh.exact.repack(state.dirtySections(), omit);
+                    mesh.exact.repack(state.dirtySections(), state.buildHoleMask());
                 }
             }
             for (int i = 0; i < next.length; i++) {
@@ -180,14 +163,17 @@ final class StormScarView {
             }
             throw failure;
         }
-        if (patch != null) {
-            patch.close();
+        if (replacePatch) {
+            if (patch != null) {
+                patch.close();
+            }
+            patch = replacement;
         }
-        patch = replacement;
         hidden = next;
         parent = mesh;
-        state.setCompleteEdits(accepted == 0 ? null : plan.edits());
+        state.setCompleteEdits(overflow || accepted == 0 ? null : committed.edits());
         state.finishFrame();
+        deferred = overflow;
         LogUtils.getLogger().info(
                 "STORM_SCAR_VIEW revision={} holes={} sections={} exact={} hidden={} emitted={} overflow={} stock={}",
                 state.latestRevision(), state.totalHoles(), state.sectionHoles().size(),

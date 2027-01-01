@@ -6,6 +6,7 @@ import io.github.resetsai.witherstorm.flex.volume.StormEdits;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Cell;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormEditsSnapshot;
+import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -49,15 +51,18 @@ public final class StormScars {
             .build();
     private static final int WARN_QUEUE = 512;
     private static final int SAMPLE_PER_TICK = 4;
+    private static final int BUDGET_RETRY_PER_TICK = 2;
     private static final int SEND_PER_TICK = StormScarPacket.MAX_SECTIONS_PER_PACKET;
     private static final int COLD_RETRIES = 20;
     private static final long[] EMPTY_HOLES = new long[0];
 
     private static StormScars active;
+    private static final AtomicLong NEXT_STREAM_EPOCH = new AtomicLong();
     private static final List<Consumer<Section>> LISTENERS = new ArrayList<>();
 
     private final ServerLevel level;
     private final LinkedHashMap<Section, Integer> pending = new LinkedHashMap<>();
+    private final LinkedHashSet<Section> budgetDeferred = new LinkedHashSet<>();
     private final Map<Section, StormEditsSnapshot> display = new LinkedHashMap<>();
     private final Map<Long, Set<Section>> sectionsByColumn = new HashMap<>();
     private final Set<Section> cold = new HashSet<>();
@@ -67,6 +72,9 @@ public final class StormScars {
     private BlockState[] palette;
     private long nextWarning;
     private long nextBudgetWarning;
+    private int lastAuthorityEdits = -1;
+    private int lastAuthoritySections = -1;
+    private boolean budgetSaturated;
 
     private static final class PlayerQueue {
         UUID stageId;
@@ -81,6 +89,10 @@ public final class StormScars {
 
     private static long columnKey(int chunkX, int chunkZ) {
         return ((long) chunkZ << 32) | (chunkX & 0xffffffffL);
+    }
+
+    static long allocateStreamEpoch() {
+        return NEXT_STREAM_EPOCH.incrementAndGet();
     }
 
     @SubscribeEvent
@@ -106,6 +118,15 @@ public final class StormScars {
 
     static BodyWounds bodyWounds() {
         return active == null ? null : active.wounds;
+    }
+
+    static boolean commitAuthoritativeRepair(ServerLevel level, StormVolume volume, BlockPos pos) {
+        var scars = get(level);
+        if (!scars.wounds.commitRepair(level, volume, pos)) {
+            return false;
+        }
+        scars.enqueue(Section.at(pos.getX(), pos.getY(), pos.getZ()));
+        return true;
     }
 
     private static StormScars get(ServerLevel level) {
@@ -203,6 +224,7 @@ public final class StormScars {
 
     private void markColumnCold(int chunkX, int chunkZ) {
         pending.keySet().removeIf(sec -> sec.x() == chunkX && sec.z() == chunkZ);
+        budgetDeferred.removeIf(sec -> sec.x() == chunkX && sec.z() == chunkZ);
         wounds.markChunkUnknown(chunkX, chunkZ);
         Set<Section> column = sectionsByColumn.get(columnKey(chunkX, chunkZ));
         if (column == null || column.isEmpty()) {
@@ -241,6 +263,7 @@ public final class StormScars {
                 return;
             }
             // Locked P2: mark cold/unknown for gameplay authority, preserve display snapshot.
+            budgetDeferred.remove(s);
             wounds.markUnknown(s);
             if (cold.add(s)) {
                 invalidateSafely(s);
@@ -262,6 +285,16 @@ public final class StormScars {
                 var expected = palette[baseState];
                 var actual = storage.getBlockState(x & 15, y & 15, z & 15);
                 if (actual == expected) {
+                    if (baseState != 0) {
+                        long packed = BlockPos.asLong(x, y, z);
+                        if (wounds.isPersistentlyDamaged(s, packed)) {
+                            if (unknownCount[0] == unknownBuf[0].length) {
+                                unknownBuf[0] = Arrays.copyOf(unknownBuf[0], unknownCount[0] * 2);
+                            }
+                            unknownBuf[0][unknownCount[0]++] = packed;
+                            return Cell.UNKNOWN;
+                        }
+                    }
                     return baseState == 0 ? Cell.AIR : new Cell(baseState, baseGroup);
                 }
                 pos.set(x, y, z);
@@ -280,6 +313,8 @@ public final class StormScars {
                 return Cell.UNKNOWN;
             });
         } catch (IllegalStateException exhausted) {
+            budgetDeferred.add(s);
+            budgetSaturated = true;
             wounds.markUnknown(s);
             cold.add(s);
             invalidateSafely(s);
@@ -291,6 +326,7 @@ public final class StormScars {
             notifyChanged(s);
             return;
         }
+        budgetDeferred.remove(s);
         cold.remove(s);
         sectionsByColumn.computeIfAbsent(columnKey(s.x(), s.z()), k -> new HashSet<>()).add(s);
         long[] holes = airCount[0] == 0 ? EMPTY_HOLES : Arrays.copyOf(airBuf[0], airCount[0]);
@@ -322,7 +358,7 @@ public final class StormScars {
     }
 
     private void drain() {
-        if (pending.isEmpty()) {
+        if (pending.isEmpty() && budgetDeferred.isEmpty()) {
             return;
         }
         if (authority == null) {
@@ -334,11 +370,27 @@ public final class StormScars {
             authority = StormEdits.verified(volume);
             palette = StormGenerator.states(volume);
         }
+        int curEdits = authority.editCount();
+        int curSections = authority.sectionCount();
+        if (curEdits < lastAuthorityEdits || curSections < lastAuthoritySections) {
+            budgetSaturated = false;
+        }
+        if (!budgetDeferred.isEmpty() && !budgetSaturated) {
+            int retryBudget = Math.min(BUDGET_RETRY_PER_TICK, budgetDeferred.size());
+            var it = budgetDeferred.iterator();
+            while (retryBudget-- > 0 && it.hasNext()) {
+                Section deferred = it.next();
+                it.remove();
+                pending.putIfAbsent(deferred, 0);
+            }
+        }
         int budget = Math.min(SAMPLE_PER_TICK, pending.size());
         while (budget-- > 0) {
             var entry = pending.pollFirstEntry();
             sample(entry.getKey(), entry.getValue());
         }
+        lastAuthorityEdits = authority.editCount();
+        lastAuthoritySections = authority.sectionCount();
     }
 
     static void publish(ServerPlayer player, StormPacket stage, boolean initial) {
@@ -350,7 +402,7 @@ public final class StormScars {
         var q = cache.queues.computeIfAbsent(player, ignored -> new PlayerQueue());
         if (initial || !stage.id().equals(q.stageId)) {
             q.stageId = stage.id();
-            q.streamEpoch++;
+            q.streamEpoch = allocateStreamEpoch();
             q.needsReset = true;
             q.outgoing.clear();
             q.outgoing.addAll(cache.display.keySet());

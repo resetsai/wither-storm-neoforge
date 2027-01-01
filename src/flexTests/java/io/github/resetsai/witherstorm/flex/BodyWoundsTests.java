@@ -1,7 +1,10 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.StormSpatialOpening;
+import io.github.resetsai.witherstorm.flex.skin.StormPatch;
 import io.github.resetsai.witherstorm.flex.volume.StormColumn;
+import io.github.resetsai.witherstorm.flex.volume.StormEdits;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
@@ -23,7 +26,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 /**
  * R3-1 Dedicated GameTests: anatomical priority (Tier 0-3), cold-chunk fail-closed queue,
  * glass-lining 100-tick debounce + immediate clear, 70-tick knockdown cooldown + lease exclusion,
- * player-fill UNKNOWN source rejection, body_v1 upper-bound Y=2032 guard, and TissueBook cold safety.
+ * player-fill & same-material cover rejection until authoritative commitRepair, body_v1 upper-bound
+ * Y=2032 guard, non-center CORE/JAW window bake safety, and TissueBook cold container safety.
  */
 @GameTestHolder("witherstorm")
 @PrefixGameTestTemplate(false)
@@ -320,11 +324,11 @@ public final class BodyWoundsTests {
     }
 
     /**
-     * Player-placed DEEPSLATE replacing authored tissue next to an air wound must NEVER be accepted
-     * as a valid repair source (neither via UNKNOWN cell ledger nor via palette mismatch).
+     * Player-placed DEEPSLATE and same-material authored-block player fills must NEVER be accepted
+     * as valid READY repair sources until an explicit authoritative commitRepair() clears persistent damage.
      */
     @GameTest(batch = "r31Wounds", template = "joint", timeoutTicks = 400)
-    public static void playerPlacedDeepslateNotValidRepairSource(GameTestHelper h) {
+    public static void playerPlacedDeepslateAndSameMaterialCoverRejectedUntilCommit(GameTestHelper h) {
         var world = h.getLevel();
         h.assertTrue(world.getServer() instanceof GameTestServer, "Dedicated GameTest only");
 
@@ -370,6 +374,7 @@ public final class BodyWoundsTests {
                 }
             }
             h.assertTrue(authoredNeighbor != null, "Expected non-deepslate authored neighbor");
+            var neighborSec = Section.at(authoredNeighbor.getX(), authoredNeighbor.getY(), authoredNeighbor.getZ());
             try {
                 world.setBlockAndUpdate(site, Blocks.AIR.defaultBlockState());
                 long[] unknownCells = new long[neighbors.length];
@@ -378,27 +383,40 @@ public final class BodyWoundsTests {
                     unknownCells[i] = neighbors[i].asLong();
                 }
                 wounds.recordSection(sec, new long[]{site.asLong()}, unknownCells);
+                if (!neighborSec.equals(sec)) {
+                    wounds.recordSection(neighborSec, new long[0], new long[]{authoredNeighbor.asLong()});
+                }
 
+                // 1. Player DEEPSLATE rejected as repair source.
                 var frontWithUnknown = wounds.inspect(world, volume, site, p -> false, p -> true);
                 h.assertTrue(frontWithUnknown.isPresent()
                                 && frontWithUnknown.get().reason() != WoundFront.Reason.READY,
-                        "Player DEEPSLATE marked UNKNOWN was accepted as READY repair source");
+                        "Player DEEPSLATE was accepted as READY repair source");
 
-                // Even without explicit unknownCells, palette mismatch must still reject DEEPSLATE.
-                wounds.recordSection(sec, new long[]{site.asLong()});
-                var frontByPalette = wounds.inspect(world, volume, site, p -> false, p -> true);
-                h.assertTrue(frontByPalette.isPresent()
-                                && frontByPalette.get().reason() != WoundFront.Reason.READY,
-                        "Player DEEPSLATE bypassed authored palette verification");
-
-                // Restoring the authored block on one neighbor restores READY.
+                // 2. Player replaces damaged neighbor with exact same authored material (no commitRepair).
                 world.setBlockAndUpdate(authoredNeighbor, authoredState);
+                wounds.recordSection(sec, new long[]{site.asLong()});
+                if (!neighborSec.equals(sec)) {
+                    wounds.recordSection(neighborSec, new long[0]);
+                }
+                var frontSameMaterialCover = wounds.inspect(world, volume, site, p -> false, p -> true);
+                h.assertTrue(frontSameMaterialCover.isPresent()
+                                && frontSameMaterialCover.get().reason() != WoundFront.Reason.READY,
+                        "Same-material player cover bypassed persistent damage and became READY source");
+                var coverAsTarget = wounds.inspect(world, volume, authoredNeighbor, p -> false, p -> true);
+                h.assertTrue(coverAsTarget.isPresent()
+                                && coverAsTarget.get().reason() == WoundFront.Reason.OCCUPIED,
+                        "Same-material player cover should report OCCUPIED when inspected as target");
+
+                // 3. Explicit authoritative commitRepair restores tissue identity and READY source.
+                h.assertTrue(wounds.commitRepair(world, volume, authoredNeighbor),
+                        "Authoritative commitRepair failed on matching authored block");
                 var frontRestored = wounds.inspect(world, volume, site, p -> false, p -> true);
                 h.assertTrue(frontRestored.isPresent()
                                 && frontRestored.get().reason() == WoundFront.Reason.READY,
-                        "Restoring genuine authored tissue did not return READY");
+                        "Authoritative commitRepair did not restore READY source");
 
-                LogUtils.getLogger().info("R31_PLAYER_FILL_REJECT site={} deepslateRejected=true restored=READY",
+                LogUtils.getLogger().info("R31_PLAYER_COVER_GUARD site={} deepslate=blocked sameMaterial=blocked commit=READY",
                         site.toShortString());
                 return true;
             } finally {
@@ -438,6 +456,47 @@ public final class BodyWoundsTests {
 
         LogUtils.getLogger().info("R31_BOUNDS_GUARD yHigh={} yTop={} threw=false",
                 StormColumn.HIGH, StormColumn.HIGH - 1);
+        h.succeed();
+    }
+
+    /**
+     * P0 regression: non-center solid cell dug inside CORE/JAW 5x5x5 window bakes directly via
+     * StormPatch.bake() without crashing StormSpatialOpening.
+     */
+    @GameTest(batch = "r31Wounds", template = "joint")
+    public static void nonCenterCoreJawHoleBakesWithoutOpeningCrash(GameTestHelper h) {
+        var rig = StormAssets.load().join();
+        var volume = rig.design().volume();
+        for (var site : StormWindows.values()) {
+            var halo = site.halo;
+            var center = new BlockPos(halo.x0() + 2, halo.y0() + 2, halo.z0() + 2);
+            BlockPos nonCenter = null;
+            for (int y = halo.y0(); y < halo.y1() && nonCenter == null; y++) {
+                for (int z = halo.z0(); z < halo.z1() && nonCenter == null; z++) {
+                    for (int x = halo.x0(); x < halo.x1(); x++) {
+                        if (volume.stateAt(x, y, z) > 0 && !(x == center.getX() && y == center.getY() && z == center.getZ())) {
+                            nonCenter = new BlockPos(x, y, z);
+                            break;
+                        }
+                    }
+                }
+            }
+            h.assertTrue(nonCenter != null, "Expected non-center solid cell in window " + site);
+            var edits = new StormEdits(volume);
+            edits.dig(nonCenter.getX(), nonCenter.getY(), nonCenter.getZ());
+            var view = edits.window(halo);
+            boolean rejectedByStrictOpening = false;
+            try {
+                new StormSpatialOpening(view);
+            } catch (IllegalArgumentException expected) {
+                rejectedByStrictOpening = true;
+            }
+            h.assertTrue(rejectedByStrictOpening, "StormSpatialOpening should reject non-center edit for " + site);
+            var result = StormPatch.bake(rig, view, site.owners, null);
+            h.assertTrue(result.complete() && result.faces() > 0,
+                    "Direct StormPatch.bake failed on battle-damaged window " + site);
+        }
+        LogUtils.getLogger().info("R31_P0_WINDOW_BAKE sites=CORE,JAW nonCenterBake=ok");
         h.succeed();
     }
 

@@ -26,7 +26,8 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 /**
  * R3-1 Dedicated GameTests: scar1 per-section StormEditsSnapshot streaming, tampered/stale negative tests,
  * >2,048-hole / >64-section stress without wipe cliff, cold-chunk display hold, non-air cell deviations,
- * zero-hole edits() null safety, stale-reset epoch protection, MAX_EDITS fail-closed, and compat 64-section retention.
+ * zero-hole edits() null safety, monotonic respawn streamEpoch, MAX_EDITS deferred recovery,
+ * compat multi-batch boundary-hole retention, and zero-allocation HoleMask equivalence.
  */
 @GameTestHolder("witherstorm")
 @PrefixGameTestTemplate(false)
@@ -85,7 +86,6 @@ public final class StormScarStreamingTests {
         var snap = serverEdits.snapshot(sec);
         byte[] wire = snap.encode();
 
-        // Round-trip via StormScarPacket.CODEC on RegistryFriendlyByteBuf.
         var pkt = new StormScarPacket(UUID.randomUUID(), 42L, snap.revision(), true, 1L, List.of(wire));
         var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), h.getLevel().registryAccess(), ConnectionType.NEOFORGE);
         try {
@@ -106,7 +106,6 @@ public final class StormScarStreamingTests {
             buf.release();
         }
 
-        // Strong negative tests.
         byte[] badMagic = wire.clone();
         badMagic[0] ^= 0xFF;
         expectReject(h, "bad magic", () -> StormEditsSnapshot.decode(badMagic));
@@ -136,7 +135,6 @@ public final class StormScarStreamingTests {
         var foreign = StormEditsSnapshot.decode(wrongSha);
         expectReject(h, "wrong sha256", () -> replica.install(foreign));
 
-        // > MAX_SECTIONS_PER_PACKET (4) rejected.
         expectReject(h, "too many sections", () -> new StormScarPacket(
                 UUID.randomUUID(), 1L, 1L, false, 1L, List.of(wire, wire, wire, wire, wire)));
 
@@ -155,8 +153,8 @@ public final class StormScarStreamingTests {
         var serverEdits = new StormEdits(volume);
         var replica = StormEdits.replica(volume);
 
-        int targetHoles = StormScarPacket.LIMIT + 256; // 2,304 > 2,048
-        int targetSections = 68;                       // > 64
+        int targetHoles = StormScarPacket.LIMIT + 256;
+        int targetSections = 68;
         var cells = sampleSolidCells(serverEdits, targetHoles, targetSections);
         h.assertTrue(cells.size() >= targetHoles,
                 "Insufficient solid SVOL cells sampled: " + cells.size());
@@ -195,9 +193,7 @@ public final class StormScarStreamingTests {
         h.succeed();
     }
 
-    /**
-     * Cold-chunk unload holds last confirmed display snapshot while marking gameplay authority UNKNOWN.
-     */
+    /** Cold-chunk unload holds last confirmed display snapshot while marking gameplay authority UNKNOWN. */
     @GameTest(batch = "r31Scars", template = "joint")
     public static void coldChunkHoldsDisplayAndMarksAuthorityUnknown(GameTestHelper h) {
         var volume = StormAssets.load().join().design().volume();
@@ -227,10 +223,7 @@ public final class StormScarStreamingTests {
         h.succeed();
     }
 
-    /**
-     * Non-air cell deviation (glass lining / player fill) is preserved as explicit Cell.UNKNOWN
-     * inside a known section instead of silently dropped.
-     */
+    /** Non-air cell deviation (glass lining / player fill) is preserved as explicit Cell.UNKNOWN. */
     @GameTest(batch = "r31Scars", template = "joint")
     public static void nonAirCellDeviationPreserved(GameTestHelper h) {
         var volume = StormAssets.load().join().design().volume();
@@ -254,10 +247,7 @@ public final class StormScarStreamingTests {
         h.succeed();
     }
 
-    /**
-     * P0 regression: receiving a zero-hole non-CORE/JAW snapshot must leave StormScarState.edits() == null
-     * (never leaking the sparse replica into StormWindowView -> StormSpatialOpening).
-     */
+    /** P0 regression: zero-hole non-CORE/JAW snapshot leaves StormScarState.edits() == null. */
     @GameTest(batch = "r31Scars", template = "joint")
     public static void zeroHoleNonCoreJawSnapshotLeavesEditsNull(GameTestHelper h) {
         var volume = StormAssets.load().join().design().volume();
@@ -288,11 +278,11 @@ public final class StormScarStreamingTests {
     }
 
     /**
-     * P1 regression: stale reset=true, revision=1 packet on same stage/epoch must be rejected
-     * before resetState(), while a higher streamEpoch resets cleanly.
+     * P1 regression: stale reset rejected before resetState(); monotonic streamEpoch across respawn
+     * never regresses and resets cleanly.
      */
     @GameTest(batch = "r31Scars", template = "joint")
-    public static void staleResetRejectedAndHigherEpochResetsCleanly(GameTestHelper h) {
+    public static void staleResetRejectedAndMonotonicEpochResetsAcrossRespawn(GameTestHelper h) {
         var volume = StormAssets.load().join().design().volume();
         var serverEdits = new StormEdits(volume);
         var p = sampleSolidCells(serverEdits, 1, 1).getFirst();
@@ -301,73 +291,98 @@ public final class StormScarStreamingTests {
         byte[] holeWire = serverEdits.snapshot(sec).encode();
         var stageId = UUID.randomUUID();
 
+        long epoch1 = StormScars.allocateStreamEpoch();
+        long epoch2 = StormScars.allocateStreamEpoch();
+        long epochRespawn = StormScars.allocateStreamEpoch();
+        h.assertTrue(epoch1 > 0 && epoch2 > epoch1 && epochRespawn > epoch2,
+                "Stream epochs must be strictly monotonic across view-range re-entry and respawn");
+
         var state = new StormScarState();
-        state.receive(new StormScarPacket(stageId, 100L, 2L, true, 1L, List.of(holeWire)));
+        state.receive(new StormScarPacket(stageId, 100L, 2L, true, epoch2, List.of(holeWire)));
         state.installPending(volume);
         h.assertTrue(Arrays.binarySearch(state.openings(), p.asLong()) >= 0,
                 "Confirmed hole missing after initial sync");
 
         // Stale reset on same epoch with older revision & time must be ignored.
-        state.receive(new StormScarPacket(stageId, 90L, 1L, true, 1L, List.of()));
+        state.receive(new StormScarPacket(stageId, 90L, 1L, true, epoch2, List.of()));
         state.installPending(volume);
         h.assertTrue(Arrays.binarySearch(state.openings(), p.asLong()) >= 0,
                 "Stale reset rolled back confirmed scars");
 
-        // Legitimate resubscribe increments streamEpoch and resets cleanly.
-        state.receive(new StormScarPacket(stageId, 120L, 1L, true, 2L, List.of()));
+        // Lower epoch (pre-fix respawn regression) must be rejected; higher respawn epoch resets cleanly.
+        state.receive(new StormScarPacket(stageId, 110L, 1L, true, epoch1, List.of()));
+        state.installPending(volume);
+        h.assertTrue(Arrays.binarySearch(state.openings(), p.asLong()) >= 0,
+                "Lower epoch packet rolled back confirmed scars");
+
+        state.receive(new StormScarPacket(stageId, 120L, 1L, true, epochRespawn, List.of()));
         state.installPending(volume);
         h.assertTrue(state.openings().length == 0,
-                "Higher streamEpoch did not reset client scar state");
-        LogUtils.getLogger().info("R31_P1_STALE_RESET rejected=true higherEpochReset=true");
+                "Monotonic respawn epoch did not reset client scar state");
+        LogUtils.getLogger().info("R31_P1_EPOCH_GUARD e1={} e2={} eRespawn={} ok=true", epoch1, epoch2, epochRespawn);
         h.succeed();
     }
 
     /**
-     * P1 regression: exceeding StormEdits.MAX_EDITS (257 x 4096 cells) fails closed in StormScarState.installPending
-     * without escaping IllegalStateException and preserves all previously confirmed holes.
+     * P1 regression: exceeding StormEdits.MAX_EDITS defers the rejected wound without uncaught exception,
+     * and automatically recovers it once another section frees capacity.
      */
     @GameTest(batch = "r31Scars", template = "joint")
-    public static void projectionBudgetExhaustedFailsClosedWithoutUncaughtException(GameTestHelper h) {
+    public static void projectionBudgetExhaustedDefersAndRecoversWhenCapacityFreed(GameTestHelper h) {
         var volume = StormAssets.load().join().design().volume();
         var stageId = UUID.randomUUID();
         var solid = sampleSolidCells(new StormEdits(volume), 1, 1).getFirst();
         var solidSec = Section.at(solid.getX(), solid.getY(), solid.getZ());
 
-        var baseEdits = new StormEdits(volume);
-        baseEdits.dig(solid.getX(), solid.getY(), solid.getZ());
-        byte[] confirmedWire = baseEdits.snapshot(solidSec).encode();
-
         var state = new StormScarState();
-        state.receive(new StormScarPacket(stageId, 1L, 1L, true, 1L, List.of(confirmedWire)));
-        state.installPending(volume);
-
-        // Install 257 full 4096-cell sections (> StormEdits.MAX_EDITS = 1_048_576).
         var batch = new ArrayList<byte[]>(4);
-        long rev = 2L;
-        for (int i = 0; i < 257; i++) {
+        long rev = 1L;
+        Section firstFullSec = new Section(200, 0, 200);
+        // Saturate exactly 256 x 4096 = StormEdits.MAX_EDITS (1,048,576).
+        for (int i = 0; i < 256; i++) {
             var sec = new Section(200 + (i & 31), 0, 200 + (i >> 5));
             var scratch = StormEdits.verified(volume);
             scratch.replaceSection(sec, (x, y, z, baseState, baseGroup) -> Cell.UNKNOWN);
             batch.add(scratch.snapshot(sec).encode());
-            if (batch.size() == 4 || i == 256) {
-                state.receive(new StormScarPacket(stageId, rev, rev, false, 1L, batch));
+            if (batch.size() == 4 || i == 255) {
+                state.receive(new StormScarPacket(stageId, rev, rev, i < 4, 1L, batch));
                 state.installPending(volume);
                 batch.clear();
                 rev++;
             }
         }
-        h.assertTrue(Arrays.binarySearch(state.openings(), solid.asLong()) >= 0,
-                "Previously confirmed hole lost after projection budget exhaustion");
-        LogUtils.getLogger().info("R31_P1_BUDGET_GUARD sections=257 uncaught=false priorConfirmed=kept");
+
+        // Send a new wound while saturated -> must be deferred, not lost.
+        var woundEdits = new StormEdits(volume);
+        woundEdits.dig(solid.getX(), solid.getY(), solid.getZ());
+        state.receive(new StormScarPacket(stageId, rev, rev, false, 1L,
+                List.of(woundEdits.snapshot(solidSec).encode())));
+        state.installPending(volume);
+        rev++;
+        h.assertTrue(state.openings().length == 0 && state.deferredBudgetCount() == 1 && !state.unedited(),
+                "Saturated wound should be deferred instead of dropped");
+
+        // Free 4096 edits by clearing firstFullSec with a higher revision -> deferred wound auto-recovers!
+        var heal = StormEdits.verified(volume);
+        heal.replaceSection(firstFullSec, (x, y, z, baseState, baseGroup) -> Cell.UNKNOWN);
+        heal.replaceSection(firstFullSec, (x, y, z, baseState, baseGroup) ->
+                baseState == 0 ? Cell.AIR : new Cell(baseState, baseGroup));
+        state.receive(new StormScarPacket(stageId, rev, rev, false, 1L,
+                List.of(heal.snapshot(firstFullSec).encode())));
+        state.installPending(volume);
+        h.assertTrue(Arrays.binarySearch(state.openings(), solid.asLong()) >= 0
+                        && state.deferredBudgetCount() == 0,
+                "Deferred wound did not automatically recover after 4096 edits were freed");
+        LogUtils.getLogger().info("R31_P1_BUDGET_RECOVERY saturated=256 deferred=1 recovered=true");
         h.succeed();
     }
 
     /**
-     * P2 regression: non-EXACT compat StormScarIndex with 65 disjoint native sections retains all 64
-     * previously confirmed sections deterministically (zero eviction of earlier sections).
+     * P2 regression: non-EXACT compat StormScarIndex retains all 64 previously confirmed sections
+     * when section #1 gains a boundary hole expanding into a 65th section in a subsequent batch.
      */
     @GameTest(batch = "r31Scars", template = "joint")
-    public static void compatScarIndex65DisjointNativeSectionsRetainsAll64(GameTestHelper h) {
+    public static void compatBoundaryHoleInSection1RetainsSection64AcrossBatches(GameTestHelper h) {
         var rig = StormAssets.load().join();
         var volume = rig.design().volume();
         var nativeArea = new VolumeSurface(rig, VolumeSurface.Detail.FINE).nativeArea();
@@ -404,23 +419,115 @@ public final class StormScarStreamingTests {
 
         var index = new StormScarIndex(nativeArea);
         var plan = index.plan(rig, (x, y, z) -> true);
+        plan.beginBatch();
         var first64 = new LinkedHashSet<Section>();
         for (int i = 0; i < 64; i++) {
             var p = picked.get(i);
-            h.assertTrue(plan.add(p.getX(), p.getY(), p.getZ()),
-                    "Compat plan rejected section #" + i);
+            h.assertTrue(plan.add(p.getX(), p.getY(), p.getZ()), "Compat plan rejected section #" + i);
             first64.add(Section.at(p.getX(), p.getY(), p.getZ()));
         }
         h.assertTrue(!plan.overflow() && plan.dirtySections().size() == 64,
                 "Expected 64 dirty sections without overflow");
 
+        // 65th section within the same batch overflows without evicting any of the 64.
         var p65 = picked.get(64);
         h.assertTrue(!plan.add(p65.getX(), p65.getY(), p65.getZ()) && plan.overflow(),
-                "65th disjoint native section should set overflow without evicting prior 64");
+                "65th section in same batch should overflow without evicting prior 64");
         h.assertTrue(plan.dirtySections().containsAll(first64) && plan.dirtySections().size() == 64,
-                "Previously confirmed compat section was evicted by 65th section");
+                "Same-batch overflow evicted a confirmed section");
 
-        LogUtils.getLogger().info("R31_P2_COMPAT_64 retained=64 overflowAt65=true evicted=0");
+        // Next batch: find a boundary solid cell inside one of the first 64 sections that spills into a 65th section.
+        BlockPos boundaryHole = null;
+        for (var sec : first64) {
+            var sb = sec.bounds();
+            for (int y = sb.y0(); y < sb.y1() && boundaryHole == null; y++) {
+                for (int z = sb.z0(); z < sb.z1() && boundaryHole == null; z++) {
+                    for (int x = sb.x0(); x < sb.x1(); x++) {
+                        if ((x & 15) != 0 && (x & 15) != 15 && (y & 15) != 0 && (y & 15) != 15
+                                && (z & 15) != 0 && (z & 15) != 15) {
+                            continue;
+                        }
+                        if (volume.stateAt(x, y, z) <= 0 || !nativeArea.contains(x, y, z, 2)) {
+                            continue;
+                        }
+                        boolean spillsNew = false;
+                        for (int i = x - 1; i <= x + 1 && !spillsNew; i++) {
+                            for (int j = y - 1; j <= y + 1 && !spillsNew; j++) {
+                                for (int k = z - 1; k <= z + 1; k++) {
+                                    if (!first64.contains(Section.at(i, j, k))) {
+                                        spillsNew = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (spillsNew) {
+                            boundaryHole = new BlockPos(x, y, z);
+                            break;
+                        }
+                    }
+                }
+            }
+            if (boundaryHole != null) {
+                break;
+            }
+        }
+        h.assertTrue(boundaryHole != null, "Expected boundary solid cell spilling into a 65th section");
+
+        plan.beginBatch();
+        // Replay existing 64 (idempotent, 0 budget) + new boundary hole expanding into 65th section.
+        for (int i = 0; i < 64; i++) {
+            var p = picked.get(i);
+            plan.add(p.getX(), p.getY(), p.getZ());
+        }
+        h.assertTrue(plan.add(boundaryHole.getX(), boundaryHole.getY(), boundaryHole.getZ()) && !plan.overflow(),
+                "Next-batch boundary hole should commit cleanly");
+        h.assertTrue(plan.dirtySections().containsAll(first64) && plan.dirtySections().size() >= 65,
+                "Boundary hole expansion evicted a previously confirmed section");
+
+        LogUtils.getLogger().info("R31_P2_COMPAT_BATCH retained=64 totalDirty={} evicted=0",
+                plan.dirtySections().size());
+        h.succeed();
+    }
+
+    /**
+     * P2 regression: precomputed page-BitSet HoleMask matches 3x3x3 hasHoleNear across section boundaries
+     * without invoking StormEdits.stateAt() per cell.
+     */
+    @GameTest(batch = "r31Scars", template = "joint")
+    public static void exactRepackHoleMaskMatchesReferenceAcrossSectionBoundary(GameTestHelper h) {
+        var volume = StormAssets.load().join().design().volume();
+        var edits = new StormEdits(volume);
+        var cells = sampleSolidCells(edits, 16, 2);
+        h.assertTrue(cells.size() >= 4, "Expected solid cells for HoleMask test");
+        long[] holes = new long[4];
+        for (int i = 0; i < 4; i++) {
+            var p = cells.get(i);
+            edits.dig(p.getX(), p.getY(), p.getZ());
+            holes[i] = p.asLong();
+        }
+        var mask = StormScarState.holeMask(List.of(holes));
+        var center = cells.getFirst();
+        for (int x = center.getX() - 3; x <= center.getX() + 3; x++) {
+            for (int y = center.getY() - 3; y <= center.getY() + 3; y++) {
+                for (int z = center.getZ() - 3; z <= center.getZ() + 3; z++) {
+                    boolean expected = false;
+                    for (int i = x - 1; i <= x + 1 && !expected; i++) {
+                        for (int j = y - 1; j <= y + 1 && !expected; j++) {
+                            for (int k = z - 1; k <= z + 1; k++) {
+                                if (volume.stateAt(i, j, k) > 0 && edits.stateAt(i, j, k) == 0) {
+                                    expected = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    h.assertTrue(mask.include(x, y, z) == expected,
+                            "HoleMask mismatch at " + x + "," + y + "," + z);
+                }
+            }
+        }
+        LogUtils.getLogger().info("R31_P2_HOLE_MASK checked=343 exactMatch=true");
         h.succeed();
     }
 }

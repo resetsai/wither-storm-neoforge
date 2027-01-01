@@ -23,7 +23,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 /**
  * Full-body 1:1 wound ledger indexed by {@link Section}. Fed incrementally by {@code StormScars}
  * without full-volume scans. Cold/unloaded sections are tracked in {@code unknownSections} and
- * strictly fail closed (never returned as repairable). All live reads use {@code getChunkNow}.
+ * strictly fail closed (never returned as repairable). Damaged cells remain marked until an
+ * explicit authoritative repair commit verifies and restores them.
  */
 final class BodyWounds {
     private static final long[] EMPTY_HOLES = new long[0];
@@ -37,6 +38,7 @@ final class BodyWounds {
 
     private final Map<Section, long[]> verifiedBySection = new HashMap<>();
     private final Map<Section, long[]> unknownBySection = new HashMap<>();
+    private final Map<Section, long[]> damagedBySection = new HashMap<>();
     private final Set<Section> unknownSections = new HashSet<>();
     private final Map<Long, Set<Section>> sectionsByColumn = new HashMap<>();
     private final LinkedHashSet<Section> dirtySections = new LinkedHashSet<>();
@@ -94,6 +96,48 @@ final class BodyWounds {
         return copy;
     }
 
+    private static long[] mergeSorted(long[] a, long[] b, long[] c) {
+        int total = (a == null ? 0 : a.length) + b.length + c.length;
+        if (total == 0) {
+            return EMPTY_HOLES;
+        }
+        long[] tmp = new long[total];
+        int n = 0;
+        if (a != null) {
+            System.arraycopy(a, 0, tmp, n, a.length);
+            n += a.length;
+        }
+        System.arraycopy(b, 0, tmp, n, b.length);
+        n += b.length;
+        System.arraycopy(c, 0, tmp, n, c.length);
+        n += c.length;
+        Arrays.sort(tmp, 0, n);
+        int u = 1;
+        for (int i = 1; i < n; i++) {
+            if (tmp[i] != tmp[u - 1]) {
+                tmp[u++] = tmp[i];
+            }
+        }
+        return u == tmp.length ? tmp : Arrays.copyOf(tmp, u);
+    }
+
+    private static long[] removeValue(long[] sorted, long target) {
+        if (sorted == null) {
+            return null;
+        }
+        int idx = Arrays.binarySearch(sorted, target);
+        if (idx < 0) {
+            return sorted;
+        }
+        if (sorted.length == 1) {
+            return EMPTY_HOLES;
+        }
+        long[] next = new long[sorted.length - 1];
+        System.arraycopy(sorted, 0, next, 0, idx);
+        System.arraycopy(sorted, idx + 1, next, idx, sorted.length - idx - 1);
+        return next;
+    }
+
     /** Records verified air-hole wounds for a loaded {@code body_v1} section. */
     void recordSection(Section section, long[] holes) {
         recordSection(section, holes, EMPTY_HOLES);
@@ -105,10 +149,13 @@ final class BodyWounds {
         long[] nextUnknown = normalizeSorted(unknownCells);
         long[] prevHoles = verifiedBySection.get(section);
         long[] prevUnknown = unknownBySection.get(section);
+        long[] prevDamaged = damagedBySection.get(section);
+        long[] nextDamaged = mergeSorted(prevDamaged, nextHoles, nextUnknown);
         boolean wasUnknown = unknownSections.remove(section);
         boolean sameHoles = prevHoles == null ? nextHoles.length == 0 : Arrays.equals(prevHoles, nextHoles);
         boolean sameUnknown = prevUnknown == null ? nextUnknown.length == 0 : Arrays.equals(prevUnknown, nextUnknown);
-        if (sameHoles && sameUnknown && !wasUnknown) {
+        boolean sameDamaged = prevDamaged == null ? nextDamaged.length == 0 : Arrays.equals(prevDamaged, nextDamaged);
+        if (sameHoles && sameUnknown && sameDamaged && !wasUnknown) {
             return;
         }
         int prevLen = prevHoles == null ? 0 : prevHoles.length;
@@ -123,12 +170,79 @@ final class BodyWounds {
         } else {
             unknownBySection.put(section, nextUnknown);
         }
-        if (nextHoles.length == 0 && nextUnknown.length == 0) {
+        if (nextDamaged.length == 0) {
+            damagedBySection.remove(section);
+        } else {
+            damagedBySection.put(section, nextDamaged);
+        }
+        if (nextHoles.length == 0 && nextUnknown.length == 0 && nextDamaged.length == 0) {
             untrackSection(section);
         } else {
             trackSection(section);
         }
         dirtySections.add(section);
+    }
+
+    /** Clears persistent damage and unknown state only when live block matches authored palette. */
+    boolean commitRepair(ServerLevel level, StormVolume volume, BlockPos pos) {
+        if (isUnknown(pos)) {
+            return false;
+        }
+        BlockState[] palette = paletteFor(volume);
+        int baseState = volume.stateAt(pos.getX(), pos.getY(), pos.getZ());
+        if (baseState <= 0 || baseState >= palette.length) {
+            return false;
+        }
+        BlockState live = liveState(level, pos);
+        if (live == null || !live.equals(palette[baseState])) {
+            return false;
+        }
+        Section section = sectionOrNull(pos.getX(), pos.getY(), pos.getZ());
+        if (section == null) {
+            return false;
+        }
+        long packed = pos.asLong();
+        boolean changed = false;
+        long[] prevDamaged = damagedBySection.get(section);
+        long[] nextDamaged = removeValue(prevDamaged, packed);
+        if (nextDamaged != prevDamaged) {
+            changed = true;
+            if (nextDamaged.length == 0) {
+                damagedBySection.remove(section);
+            } else {
+                damagedBySection.put(section, nextDamaged);
+            }
+        }
+        long[] prevHoles = verifiedBySection.get(section);
+        long[] nextHoles = removeValue(prevHoles, packed);
+        if (nextHoles != prevHoles) {
+            changed = true;
+            woundCount--;
+            if (nextHoles.length == 0) {
+                verifiedBySection.remove(section);
+            } else {
+                verifiedBySection.put(section, nextHoles);
+            }
+        }
+        long[] prevUnknown = unknownBySection.get(section);
+        long[] nextUnknown = removeValue(prevUnknown, packed);
+        if (nextUnknown != prevUnknown) {
+            changed = true;
+            if (nextUnknown.length == 0) {
+                unknownBySection.remove(section);
+            } else {
+                unknownBySection.put(section, nextUnknown);
+            }
+        }
+        if (changed) {
+            if (!verifiedBySection.containsKey(section)
+                    && !unknownBySection.containsKey(section)
+                    && !damagedBySection.containsKey(section)) {
+                untrackSection(section);
+            }
+            dirtySections.add(section);
+        }
+        return changed;
     }
 
     /** Marks a single section unknown/cold and removes it from repairable wounds (fail-closed). */
@@ -170,6 +284,7 @@ final class BodyWounds {
     void clear() {
         verifiedBySection.clear();
         unknownBySection.clear();
+        damagedBySection.clear();
         unknownSections.clear();
         sectionsByColumn.clear();
         dirtySections.clear();
@@ -211,6 +326,18 @@ final class BodyWounds {
         }
         long[] unknown = unknownBySection.get(section);
         return unknown != null && Arrays.binarySearch(unknown, pos.asLong()) >= 0;
+    }
+
+    /** Used by StormScars.sample() even while unknownSections still contains section during reload rescan. */
+    boolean isPersistentlyDamaged(Section section, long packedPos) {
+        long[] damaged = damagedBySection.get(section);
+        return damaged != null && Arrays.binarySearch(damaged, packedPos) >= 0;
+    }
+
+    boolean isPersistentlyDamaged(BlockPos pos) {
+        Section section = sectionOrNull(pos.getX(), pos.getY(), pos.getZ());
+        return section != null && !unknownSections.contains(section)
+                && isPersistentlyDamaged(section, pos.asLong());
     }
 
     Collection<Section> verifiedSections() {
@@ -281,7 +408,7 @@ final class BodyWounds {
      * Adapter delegating 1:1 {@code body_v1} inspection directly to {@link WoundFront#inspect}.
      * Builds a bounded 3x3x3 {@link CellGrid} from {@code getChunkNow} reads only.
      * Returns {@link Optional#empty()} if the target section is cold/unverified/out of bounds (fail-closed).
-     * Repair source neighbors must match the authored palette state and not be marked UNKNOWN.
+     * Repair source neighbors must match authored palette and not be marked UNKNOWN or persistently damaged.
      */
     Optional<WoundFront> inspect(
             ServerLevel level,
@@ -331,9 +458,9 @@ final class BodyWounds {
             if (live.is(Blocks.GLASS)) {
                 return true;
             }
-            return !isUnknownCell(p) && live.equals(palette[baseState]);
+            return !isUnknownCell(p) && !isPersistentlyDamaged(p) && live.equals(palette[baseState]);
         };
-        Predicate<BlockPos> isDamaged = this::containsWound;
+        Predicate<BlockPos> isDamaged = p -> containsWound(p) || isPersistentlyDamaged(p);
         return Optional.of(WoundFront.inspect(window, target, isTissue, isDamaged, protectedCell, connected));
     }
 }

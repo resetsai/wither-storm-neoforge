@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -49,12 +50,15 @@ public final class StormScarIndex {
 
     public Plan plan(StormRig rig,StormPatch.Owners allowed) { return new Plan(rig,allowed); }
 
-    /** Whole replacement of a small number of local tiles, not a second copy of the complete VBO. */
+    /** Cumulative compat scar plan with a per-batch 64-section processing budget so confirmed sections are never evicted. */
     public final class Plan {
         private final StormRig rig;
         private final StormEdits edits;
         private final StormPatch.Owners allowed;
         private final Map<Section,BitSet> dirty=new LinkedHashMap<>();
+        private final Set<Section> batchDirty=new HashSet<>();
+        private int acceptedCount;
+        private boolean batchChanged;
         private boolean overflow;
 
         private Plan(StormRig rig,StormPatch.Owners allowed) {
@@ -63,31 +67,44 @@ public final class StormScarIndex {
             edits=new StormEdits(rig.design().volume());
         }
 
+        /** Starts a new per-batch budget window while preserving all previously confirmed dirty sections. */
+        public void beginBatch() {
+            batchDirty.clear();
+            batchChanged=false;
+            overflow=false;
+        }
+
         public boolean add(int x,int y,int z) {
             if (!edits.volume().bounds().contains(x,y,z)
                     || (nativeArea!=null && !nativeArea.contains(x,y,z,2)) || edits.stateAt(x,y,z)<=0) return false;
             if (nativeArea!=null) {
-                var added=new java.util.HashSet<Section>();
+                var added=new HashSet<Section>();
                 for (int i=x-1;i<=x+1;i++) for (int j=y-1;j<=y+1;j++) for (int k=z-1;k<=z+1;k++) {
                     if (!allowed.include(i,j,k)) continue;
                     var sec=Section.at(i,j,k);
-                    if (!dirty.containsKey(sec)) added.add(sec);
+                    if (!batchDirty.contains(sec)) added.add(sec);
                 }
-                if (dirty.size()+added.size()>MAX_SECTIONS) {
+                if (batchDirty.size()+added.size()>MAX_SECTIONS) {
                     overflow=true;
                     return false;
                 }
             }
             edits.dig(x,y,z);
+            acceptedCount++;
+            batchChanged=true;
             // Chebyshev radius one accounts for visibility, AO and all incident corner groups.
             for (int i=x-1;i<=x+1;i++) for (int j=y-1;j<=y+1;j++) for (int k=z-1;k<=z+1;k++) {
                 if (!allowed.include(i,j,k)) continue;
-                dirty.computeIfAbsent(Section.at(i,j,k),key->new BitSet()).set(cell(i,j,k));
+                var sec=Section.at(i,j,k);
+                batchDirty.add(sec);
+                dirty.computeIfAbsent(sec,key->new BitSet()).set(cell(i,j,k));
             }
             return true;
         }
 
         public boolean overflow() { return overflow; }
+        public int acceptedCount() { return acceptedCount; }
+        public boolean batchChanged() { return batchChanged; }
         public Set<Section> dirtySections() { return Collections.unmodifiableSet(dirty.keySet()); }
         public StormEdits edits() { return edits; }
 
