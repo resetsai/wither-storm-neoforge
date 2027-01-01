@@ -133,7 +133,9 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
 
     private static int readBlockOffset(RegistryFriendlyByteBuf b,double origin) {
         int n = b.readVarInt();
-        return (int)Math.floor(origin)+((n>>>1)^-(n&1));
+        long v = (long)Math.floor(origin)+(long)((n>>>1)^-(n&1));
+        if (v<-30_000_128L || v>30_000_128L) throw new DecoderException("Invalid flow offset");
+        return (int)v;
     }
 
     private static double readOffset(RegistryFriendlyByteBuf b,double origin) {
@@ -180,7 +182,9 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             int kind = b.readUnsignedByte();
             if (kind==KIND_HIDE) return hide(structure,serial,tick);
             if (kind!=KIND_BASIC && kind!=KIND_UPDATED) throw new DecoderException("Invalid flow kind");
-            long base = b.readVarLong()-1, revision = b.readVarLong();
+            long rawBase = b.readVarLong();
+            if (rawBase<0) throw new DecoderException("Invalid flow header");
+            long base = rawBase-1, revision = b.readVarLong();
             var center = b.readVec3();
             double radius = b.readDouble();
             int n = b.readVarInt(), m = b.readVarInt();

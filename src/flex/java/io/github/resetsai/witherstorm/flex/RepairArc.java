@@ -6,8 +6,9 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
 /**
- * C1 cubic Hermite repair and glass-deflect trajectory with a 16*u^2*(1-u)^2 arch envelope
- * and 0.5-block pose-normal standoff (ADR 0003). Pure world-space math, zero per-eval allocation.
+ * C1 cubic Hermite repair trajectory and piecewise-C1 glass-deflect bounce (C0 seam at
+ * {@link #DEFLECT_SPLIT} on the 0.5-block pose-normal standoff plane, ADR 0003) with a
+ * 16*u^2*(1-u)^2 arch envelope. Pure world-space math, zero per-eval allocation.
  */
 final class RepairArc {
     static final double DEFLECT_SPLIT = 0.55;

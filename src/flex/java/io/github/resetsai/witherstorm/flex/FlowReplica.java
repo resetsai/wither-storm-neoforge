@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
 import java.util.LinkedHashMap;
+import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -119,7 +120,12 @@ final class FlowReplica {
             }
             for (var id : p.removed()) tracks.remove(id);
             for (var unit : p.added()) tracks.put(unit.id(),new Track(unit,nextSerial));
-            for (var unit : p.updated()) tracks.put(unit.id(),new Track(unit,nextSerial));
+            for (var unit : p.updated()) {
+                var prev = tracks.get(unit.id());
+                var next = new Track(unit,nextSerial);
+                if (prev!=null && Objects.equals(prev.unit.target(),unit.target())) next.sparkEmitted = prev.sparkEmitted;
+                tracks.put(unit.id(),next);
+            }
         }
         serial = nextSerial;
         prior = continuous ? latest : sameTick ? prior : null;

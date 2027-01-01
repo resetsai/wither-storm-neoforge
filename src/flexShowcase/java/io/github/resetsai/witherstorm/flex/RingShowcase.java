@@ -47,6 +47,7 @@ public final class RingShowcase {
     private static long tick;
     private static Vec3 center = Vec3.ZERO;
     private static double radius = 93.75;
+    private static List<FlowPath.Unit> repairRoster = List.of();
 
     private RingShowcase() {}
 
@@ -125,8 +126,8 @@ public final class RingShowcase {
                 int spreadX = (i % 5 - 2) * 3;
                 int spreadY = ((i / 5) % 4 - 1) * 3;
                 BlockPos tgtPos = BlockPos.containing(anchor.x + spreadX, anchor.y + spreadY, anchor.z + (deflect ? 6 : 2));
-                long launch = now - ((i * 5L) % 36L);
-                target = new FlowPath.Target(tgtPos, launch, 48, Direction.SOUTH,
+                long launch = now - ((i * 3L) % 60L);
+                target = new FlowPath.Target(tgtPos, launch, 72, Direction.SOUTH,
                         deflect ? FlowPath.Target.MODE_DEFLECT : FlowPath.Target.MODE_REPAIR);
             }
             units.add(new FlowPath.Unit(id, born, source, anchor, null, visual, target));
@@ -137,6 +138,7 @@ public final class RingShowcase {
         tick = now;
         center = anchor;
         radius = r;
+        repairRoster = "repair".equalsIgnoreCase(mode) ? new ArrayList<>(units) : List.of();
         active = true;
 
         FlowPacket packet = new FlowPacket(DEMO_STAGE, serial, tick, -1, revision, center, radius, units, List.of());
@@ -152,6 +154,7 @@ public final class RingShowcase {
             tick++;
             PacketDistributor.sendToAllPlayers(FlowPacket.hide(DEMO_STAGE, serial, tick));
             active = false;
+            repairRoster = List.of();
         }
         src.sendSuccess(() -> Component.literal("ringv3 cleared"), false);
         return 1;
@@ -162,7 +165,26 @@ public final class RingShowcase {
         if (!active) return;
         serial++;
         tick++;
-        FlowPacket heartbeat = new FlowPacket(DEMO_STAGE, serial, tick, revision, revision, center, radius, List.of(), List.of());
-        PacketDistributor.sendToAllPlayers(heartbeat);
+        List<FlowPath.Unit> refreshed = List.of();
+        if (!repairRoster.isEmpty()) {
+            List<FlowPath.Unit> batch = null;
+            for (int i = 0; i < repairRoster.size(); i++) {
+                FlowPath.Unit u = repairRoster.get(i);
+                FlowPath.Target t = u.target();
+                if (t != null && tick >= t.launchTick() + t.duration()) {
+                    FlowPath.Target nextT = new FlowPath.Target(t.pos(), tick, t.duration(), t.face(), t.mode());
+                    FlowPath.Unit nextU = new FlowPath.Unit(u.id(), u.born(), u.source(), u.origin(), u.peel(), u.visual(), nextT);
+                    repairRoster.set(i, nextU);
+                    if (batch == null) batch = new ArrayList<>();
+                    batch.add(nextU);
+                }
+            }
+            if (batch != null) refreshed = batch;
+        }
+        long base = revision;
+        if (!refreshed.isEmpty()) revision = serial;
+        FlowPacket frame = new FlowPacket(DEMO_STAGE, serial, tick, base, revision, center, radius,
+                List.of(), List.of(), refreshed);
+        PacketDistributor.sendToAllPlayers(frame);
     }
 }

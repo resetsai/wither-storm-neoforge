@@ -137,10 +137,18 @@ final class FlowPath {
         int separation() { return peel==null?LIFT:LIFT+BREAKUP+peel.delay; }
         Unit {
             if (id==null || born<0 || !valid(source) || origin!=null && !valid(origin)
-                    || !validVisual(visual) || (target!=null && target.launchTick()<born)
+                    || !validVisual(visual) || !validTargetPhase(visual,target)
+                    || (target!=null && target.launchTick()<born)
                     || peel!=null && (origin==null || source.x!=Math.floor(source.x)+.5
                     || source.y!=Math.floor(source.y)+.5 || source.z!=Math.floor(source.z)+.5))
                 throw new IllegalArgumentException("Invalid flow source");
+        }
+        private static boolean validTargetPhase(short visual,Target target) {
+            if (target==null) return true;
+            int p = visualPhase(visual);
+            return target.mode()==Target.MODE_DEFLECT
+                    ? p==PHASE_LINED_DEFLECT
+                    : (p==PHASE_REPAIR_DIRECT || p==PHASE_REPAIR_RECALL);
         }
     }
 

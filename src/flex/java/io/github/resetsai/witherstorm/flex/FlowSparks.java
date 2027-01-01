@@ -43,7 +43,10 @@ final class FlowSparks {
 
     /** Emits a single micro-voxel spark into the ring buffer, overwriting the oldest slot if full. */
     void emit(float x, float y, float z, float dx, float dy, float dz, float lifetimeTicks, float halfExtent, int colorRgb) {
-        if (lifetimeTicks <= 0.0f || halfExtent <= 0.0f) {
+        if (!(lifetimeTicks > 0.0f) || !(halfExtent > 0.0f)
+                || !Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)
+                || !Float.isFinite(dx) || !Float.isFinite(dy) || !Float.isFinite(dz)
+                || !Float.isFinite(lifetimeTicks) || !Float.isFinite(halfExtent)) {
             return;
         }
         int slot = cursor;
@@ -109,7 +112,7 @@ final class FlowSparks {
 
     /** Advances all active sparks by {@code dtTicks} (clamped to >= 0), expiring completed sparks. */
     void step(float dtTicks) {
-        if (activeCount == 0 || dtTicks <= 0.0f) {
+        if (activeCount == 0 || !(dtTicks > 0.0f) || !Float.isFinite(dtTicks)) {
             return;
         }
         float dt = Math.min(dtTicks, 2.0f);

@@ -85,6 +85,13 @@ final class FlowBroadcast {
                 z0 = Math.min(z0,p.z-4); z1 = Math.max(z1,p.z+4);
                 y0 = Math.min(y0,p.y-4); y1 = Math.max(y1,p.y+4);
             }
+            var tgt = unit.target();
+            if (tgt!=null && tick<=tgt.launchTick()+tgt.duration()) {
+                var tp = tgt.pos();
+                x0 = Math.min(x0,tp.getX()-4); x1 = Math.max(x1,tp.getX()+5);
+                z0 = Math.min(z0,tp.getZ()-4); z1 = Math.max(z1,tp.getZ()+5);
+                y0 = Math.min(y0,tp.getY()-4); y1 = Math.max(y1,tp.getY()+5);
+            }
         }
         var entries = roster.values().iterator();
         while (entries.hasNext()) {
@@ -95,10 +102,10 @@ final class FlowBroadcast {
             }
         }
         // Boundary contract (deltaReplaceExactBoundary256Vs257): <=256 uses single-packet in-place updated delta, >=257 falls back to full snapshot.
-        if (!full && !modified.isEmpty()
+        if (!full && ((long)added.size()+removed.size()+modified.size()>FlowPacket.LIMIT
+                || (!modified.isEmpty()
                 && (modified.size()>DELTA_REPLACE_THRESHOLD
-                || 2L*modified.size()+added.size()+removed.size()>=roster.size()
-                || (long)added.size()+removed.size()+modified.size()>FlowPacket.LIMIT)) {
+                || 2L*modified.size()+added.size()+removed.size()>=roster.size())))) {
             full = true;
         }
         if (full || !added.isEmpty() || !modified.isEmpty() || !removed.isEmpty()) revision = version;
