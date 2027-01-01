@@ -544,7 +544,8 @@ public final class StormAutonomousPatrolTests {
                 var pigB = EntityType.PIG.create(level);
                 pigB.setNoAi(true);
                 pigB.setNoGravity(true);
-                pigB.moveTo(c1.getX() + 2.5, c1.getY() + 0.5, c1.getZ() + 0.5, 0, 0);
+                // Place pigB on the exact same optical ray as pigA (1.5 blocks closer to eye1)
+                pigB.moveTo(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() - 1.5, 0, 0);
                 level.addFreshEntity(pigB);
                 pigs[1] = pigB;
 
@@ -557,7 +558,9 @@ public final class StormAutonomousPatrolTests {
                 var withExcl = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL,
                         Set.of(pigA.getUUID()), true);
                 h.assertTrue(withExcl != null && withExcl.subject().getUUID().equals(pigB.getUUID()),
-                        "With preferredExclude={pigA}, competing unoccupied pigB must win");
+                        "With preferredExclude={pigA}, competing unoccupied pigB must win (got="
+                                + (withExcl == null ? "null" : withExcl.subject().getUUID())
+                                + " pigA=" + pigA.getUUID() + " pigB=" + pigB.getUUID() + ")");
                 pigB.discard();
                 var fallback = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL,
                         Set.of(pigA.getUUID()), true);
