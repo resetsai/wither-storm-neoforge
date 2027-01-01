@@ -3,12 +3,21 @@ package io.github.resetsai.witherstorm.flex;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits;
+import io.github.resetsai.witherstorm.flex.volume.StormEdits.Cell;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
+import io.github.resetsai.witherstorm.flex.volume.StormEditsSnapshot;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -27,188 +36,317 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * Display only. The dimension is authoritative. Store four marker words per touched
- * column, never a list of materials. Re-read only already loaded sections on the server.
+ * Authoritative verified scar ledger + per-section StormEditsSnapshot streamer.
+ * Cold chunks invalidate gameplay authority (BodyWounds) while preserving
+ * the last-confirmed display snapshot until ChunkEvent.Load re-samples them.
  */
-@EventBusSubscriber(modid="witherstorm")
+@EventBusSubscriber(modid = "witherstorm")
 public final class StormScars {
-    private static final AttachmentType<BitSet> MARKS=AttachmentType.builder(()->new BitSet(256))
-            .serialize(Codec.LONG_STREAM.xmap(s->BitSet.valueOf(s.limit(4).toArray()),b->Arrays.stream(b.toLongArray())))
+    private static final AttachmentType<BitSet> MARKS = AttachmentType.builder(() -> new BitSet(256))
+            .serialize(Codec.LONG_STREAM.xmap(
+                    s -> BitSet.valueOf(s.limit(4).toArray()),
+                    b -> Arrays.stream(b.toLongArray())))
             .build();
-    private static final int QUEUE=512, PER_TICK=4;
-    private static final long[] EMPTY=new long[0];
+    private static final int WARN_QUEUE = 512;
+    private static final int SAMPLE_PER_TICK = 4;
+    private static final int SEND_PER_TICK = StormScarPacket.MAX_SECTIONS_PER_PACKET;
+    private static final int COLD_RETRIES = 20;
+    private static final long[] EMPTY_HOLES = new long[0];
+
     private static StormScars active;
+    private static final List<Consumer<Section>> LISTENERS = new ArrayList<>();
+
     private final ServerLevel level;
-    private final LinkedHashMap<Section,Integer> pending=new LinkedHashMap<>();
-    private final Map<Section,long[]> holes=new HashMap<>();
-    private final Map<ServerPlayer,Long> sent=StormSupport.actorMap();
-    private StormEdits base;
+    private final LinkedHashMap<Section, Integer> pending = new LinkedHashMap<>();
+    private final Map<Section, StormEditsSnapshot> display = new LinkedHashMap<>();
+    private final Map<Long, Set<Section>> sectionsByColumn = new HashMap<>();
+    private final Set<Section> cold = new HashSet<>();
+    private final BodyWounds wounds = new BodyWounds();
+    private final Map<ServerPlayer, PlayerQueue> queues = StormSupport.actorMap();
+    private StormEdits authority;
     private BlockState[] palette;
-    private long[] snapshot=EMPTY;
-    private long revision,nextPublish,nextWarning;
-    private int count;
-    private boolean changed;
+    private long nextWarning;
 
-    private StormScars(ServerLevel level) { this.level=level; }
+    private static final class PlayerQueue {
+        UUID stageId;
+        boolean needsReset = true;
+        final LinkedHashSet<Section> outgoing = new LinkedHashSet<>();
+    }
 
-    @SubscribeEvent public static void register(RegisterEvent event) {
+    private StormScars(ServerLevel level) {
+        this.level = level;
+    }
+
+    private static long columnKey(int chunkX, int chunkZ) {
+        return ((long) chunkZ << 32) | (chunkX & 0xffffffffL);
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterEvent event) {
         event.register(NeoForgeRegistries.Keys.ATTACHMENT_TYPES,
-                ResourceLocation.fromNamespaceAndPath("witherstorm","authored_recheck"),()->MARKS);
+                ResourceLocation.fromNamespaceAndPath("witherstorm", "authored_recheck"), () -> MARKS);
+    }
+
+    /** Hook for gameplay authority consumers. */
+    public static void onSectionChange(Consumer<Section> listener) {
+        if (listener != null && !LISTENERS.contains(listener)) {
+            LISTENERS.add(listener);
+        }
+    }
+
+    public static boolean isCold(Section section) {
+        return active == null || active.cold.contains(section);
+    }
+
+    public static StormEdits verified() {
+        return active == null ? null : active.authority;
+    }
+
+    static BodyWounds bodyWounds() {
+        return active == null ? null : active.wounds;
     }
 
     private static StormScars get(ServerLevel level) {
-        if (active==null || active.level!=level) active=new StormScars(level);
+        if (active == null || active.level != level) {
+            active = new StormScars(level);
+        }
         return active;
     }
 
     // Called at the return of a successful vanilla write. Never alter its result.
-    public static void observe(LevelChunk chunk,BlockPos pos) {
-        if (!(chunk.getLevel() instanceof ServerLevel level) || level.dimension()!=StormGenerator.KEY
-                || !level.getServer().isSameThread()) return;
-        StormSupport.invalidate(level,pos);
-        StormEyeLedger.observe(level,pos);
-        int i=chunk.getSectionIndex(pos.getY());
-        if (i<0 || i>=256) return;
-        var marks=chunk.getData(MARKS);
+    public static void observe(LevelChunk chunk, BlockPos pos) {
+        if (!(chunk.getLevel() instanceof ServerLevel level) || level.dimension() != StormGenerator.KEY
+                || !level.getServer().isSameThread()) {
+            return;
+        }
+        StormSupport.invalidate(level, pos);
+        StormEyeLedger.observe(level, pos);
+        int i = chunk.getSectionIndex(pos.getY());
+        if (i < 0 || i >= 256) {
+            return;
+        }
+        var marks = chunk.getData(MARKS);
         if (!marks.get(i)) {
-            var next=(BitSet)marks.clone();
+            var next = (BitSet) marks.clone();
             next.set(i);
-            chunk.setData(MARKS,next);
+            chunk.setData(MARKS, next);
         }
-        get(level).enqueue(Section.at(pos.getX(),pos.getY(),pos.getZ()));
+        get(level).enqueue(Section.at(pos.getX(), pos.getY(), pos.getZ()));
     }
 
-    @SubscribeEvent public static void load(ChunkEvent.Load event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || level.dimension()!=StormGenerator.KEY
-                || !(event.getChunk() instanceof LevelChunk chunk)) return;
-        var eye=chunk.getPos();
-        if (StormEyeLedger.relevant(eye.x,eye.z)) {
-            Runnable enqueue=()->StormEyeLedger.loaded(level,eye.x,eye.z);
-            if (level.getServer().isSameThread()) enqueue.run();
-            else level.getServer().execute(enqueue);
+    @SubscribeEvent
+    public static void load(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != StormGenerator.KEY
+                || !(event.getChunk() instanceof LevelChunk chunk)) {
+            return;
         }
-        if (!chunk.hasData(MARKS)) return;
+        var eye = chunk.getPos();
+        if (StormEyeLedger.relevant(eye.x, eye.z)) {
+            Runnable enqueue = () -> StormEyeLedger.loaded(level, eye.x, eye.z);
+            if (level.getServer().isSameThread()) {
+                enqueue.run();
+            } else {
+                level.getServer().execute(enqueue);
+            }
+        }
+        if (!chunk.hasData(MARKS)) {
+            return;
+        }
         // May be before FULL. Take only the marker and position, never a level lookup.
-        var marks=chunk.getData(MARKS);
-        var p=chunk.getPos();
-        Runnable task=()->{
-            for (int i=marks.nextSetBit(0);i>=0 && i<level.getSectionsCount();i=marks.nextSetBit(i+1))
-                get(level).enqueue(new Section(p.x,level.getSectionYFromSectionIndex(i),p.z));
+        var marks = chunk.getData(MARKS);
+        var p = chunk.getPos();
+        Runnable task = () -> {
+            var scars = get(level);
+            for (int i = marks.nextSetBit(0); i >= 0 && i < level.getSectionsCount(); i = marks.nextSetBit(i + 1)) {
+                scars.enqueue(new Section(p.x, level.getSectionYFromSectionIndex(i), p.z));
+            }
         };
-        if (level.getServer().isSameThread()) task.run();
-        else level.getServer().execute(task);
-    }
-
-    @SubscribeEvent public static void unload(ChunkEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel level && level.dimension()==StormGenerator.KEY
-                && event.getChunk() instanceof LevelChunk chunk && level.getServer().isSameThread()) {
-            StormEyeLedger.leaving(level,chunk);
-            StormSupport.unloaded(level,chunk);
+        if (level.getServer().isSameThread()) {
+            task.run();
+        } else {
+            level.getServer().execute(task);
         }
     }
 
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
+    @SubscribeEvent
+    public static void unload(ChunkEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level && level.dimension() == StormGenerator.KEY
+                && event.getChunk() instanceof LevelChunk chunk && level.getServer().isSameThread()) {
+            StormEyeLedger.leaving(level, chunk);
+            StormSupport.unloaded(level, chunk);
+            if (active != null && active.level == level) {
+                active.markColumnCold(chunk.getPos().x, chunk.getPos().z);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
         StormEyeLedger.close(event.getServer());
         StormSupport.reset(event.getServer().overworld());
-        if (active!=null && active.level.getServer()==event.getServer()) active=null;
-    }
-
-    private void skip(Section section,String reason) {
-        replace(section,EMPTY);
-        if (level.getGameTime()>=nextWarning) {
-            nextWarning=level.getGameTime()+100;
-            LogUtils.getLogger().warn("STORM_SCAR_LIMIT section={} reason={} using authored preview",section,reason);
+        if (active != null && active.level.getServer() == event.getServer()) {
+            active.wounds.clear();
+            active = null;
         }
     }
 
     private void enqueue(Section section) {
-        if (pending.size()>=QUEUE && !pending.containsKey(section)) skip(section,"queue");
-        else pending.put(section,0);
+        if (!pending.containsKey(section) && pending.size() >= WARN_QUEUE && level.getGameTime() >= nextWarning) {
+            nextWarning = level.getGameTime() + 100;
+            LogUtils.getLogger().warn("STORM_SCAR_BACKLOG pending={} section={} retaining all scars",
+                    pending.size(), section);
+        }
+        pending.put(section, 0);
     }
 
-    private void replace(Section key,long[] update) {
-        var old=holes.getOrDefault(key,EMPTY);
-        if (Arrays.equals(old,update)) return;
-        count+=update.length-old.length;
-        if (update.length==0) holes.remove(key);
-        else holes.put(key,update);
-        changed=true;
-    }
-
-    private void sample(Section s,int retries) {
-        var chunk=level.getChunkSource().getChunkNow(s.x(),s.z());
-        if (chunk==null) {
-            if (retries<20) pending.put(s,retries+1);
-            else skip(s,"not full");
+    private void markColumnCold(int chunkX, int chunkZ) {
+        pending.keySet().removeIf(sec -> sec.x() == chunkX && sec.z() == chunkZ);
+        wounds.markChunkUnknown(chunkX, chunkZ);
+        Set<Section> column = sectionsByColumn.get(columnKey(chunkX, chunkZ));
+        if (column == null || column.isEmpty()) {
             return;
         }
-        var storage=chunk.getSection(level.getSectionIndex(s.y()<<4));
-        var canonical=base.window(s.bounds());
-        var pos=new BlockPos.MutableBlockPos();
-        int remaining=StormScarPacket.LIMIT-count+holes.getOrDefault(s,EMPTY).length;
-        int n=0,unknown=0;
-        long[] air=EMPTY;
-        for (int i=0;i<4096;i++) {
-            int x=(s.x()<<4)+(i&15),y=(s.y()<<4)+(i>>8),z=(s.z()<<4)+(i>>4&15);
-            var expected=palette[canonical.stateAt(x,y,z)];
-            var actual=storage.getBlockState(x&15,y&15,z&15);
-            if (actual==expected) continue;
-            pos.set(x,y,z);
-            if (!actual.is(Blocks.AIR) || expected.isAir() || chunk.getBlockEntities().containsKey(pos)) {
-                unknown++;
-                continue;
+        for (Section s : column) {
+            if (cold.add(s)) {
+                if (authority != null) {
+                    authority.invalidate(s);
+                }
+                notifyChanged(s);
             }
-            if (n>=remaining) { skip(s,"cells"); return; }
-            if (n==air.length) air=Arrays.copyOf(air,Math.max(16,2*n));
-            air[n++]=pos.asLong();
         }
-        if (unknown!=0) LogUtils.getLogger().debug("STORM_SCAR_UNSUPPORTED section={} ignored={}",s,unknown);
-        replace(s,n==0?EMPTY:Arrays.copyOf(air,n));
     }
 
-    @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
+    private void notifyChanged(Section section) {
+        for (var listener : LISTENERS) {
+            listener.accept(section);
+        }
+    }
+
+    private void sample(Section s, int retries) {
+        var chunk = level.getChunkSource().getChunkNow(s.x(), s.z());
+        if (chunk == null) {
+            if (retries < COLD_RETRIES) {
+                pending.put(s, retries + 1);
+                return;
+            }
+            // Locked P2: mark cold/unknown for gameplay authority, preserve display snapshot.
+            wounds.markUnknown(s);
+            if (cold.add(s)) {
+                authority.invalidate(s);
+                notifyChanged(s);
+                LogUtils.getLogger().debug("STORM_SCAR_COLD section={} holdingLastDisplay={}",
+                        s, display.containsKey(s));
+            }
+            return;
+        }
+        cold.remove(s);
+        sectionsByColumn.computeIfAbsent(columnKey(s.x(), s.z()), k -> new HashSet<>()).add(s);
+        var storage = chunk.getSection(level.getSectionIndex(s.y() << 4));
+        var pos = new BlockPos.MutableBlockPos();
+        int[] unknownCount = {0};
+        long[][] airBuf = {new long[16]};
+        int[] airCount = {0};
+        var change = authority.replaceSection(s, (x, y, z, baseState, baseGroup) -> {
+            var expected = palette[baseState];
+            var actual = storage.getBlockState(x & 15, y & 15, z & 15);
+            if (actual == expected) {
+                return baseState == 0 ? Cell.AIR : new Cell(baseState, baseGroup);
+            }
+            pos.set(x, y, z);
+            if (actual.is(Blocks.AIR) && !expected.isAir() && !chunk.getBlockEntities().containsKey(pos)) {
+                if (airCount[0] == airBuf[0].length) {
+                    airBuf[0] = Arrays.copyOf(airBuf[0], airCount[0] * 2);
+                }
+                airBuf[0][airCount[0]++] = pos.asLong();
+                return Cell.AIR;
+            }
+            // Record glass lining, player fills, block entities, and other non-air states as UNKNOWN.
+            unknownCount[0]++;
+            return Cell.UNKNOWN;
+        });
+        long[] holes = airCount[0] == 0 ? EMPTY_HOLES : Arrays.copyOf(airBuf[0], airCount[0]);
+        Arrays.sort(holes);
+        wounds.recordSection(s, holes);
+        if (unknownCount[0] != 0) {
+            LogUtils.getLogger().debug("STORM_SCAR_UNKNOWN_CELLS section={} count={}", s, unknownCount[0]);
+        }
+        boolean firstDisplay = !display.containsKey(s);
+        if (!change.changed() && !firstDisplay) {
+            return;
+        }
+        var snap = authority.snapshot(s);
+        display.put(s, snap);
+        for (var q : queues.values()) {
+            q.outgoing.add(s);
+        }
+        notifyChanged(s);
+    }
+
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
         StormEyeLedger.tick(event.getServer());
-        if (active!=null && active.level.getServer()==event.getServer()) active.drain();
+        if (active != null && active.level.getServer() == event.getServer()) {
+            active.drain();
+        }
     }
 
     private void drain() {
-        if (!pending.isEmpty()) {
-            if (base==null) {
-                var asset=StormAssets.load();
-                if (!asset.isDone() || asset.isCompletedExceptionally()) return;
-                var volume=asset.join().design().volume();
-                base=new StormEdits(volume);
-                palette=StormGenerator.states(volume);
-            }
-            int budget=Math.min(PER_TICK,pending.size());
-            while (budget-->0) {
-                var entry=pending.pollFirstEntry();
-                sample(entry.getKey(),entry.getValue());
-            }
+        if (pending.isEmpty()) {
+            return;
         }
-        if (!changed || level.getGameTime()<nextPublish) return;
-        long[] next=new long[count];
-        int i=0;
-        for (var section:holes.values()) {
-            System.arraycopy(section,0,next,i,section.length);
-            i+=section.length;
+        if (authority == null) {
+            var asset = StormAssets.load();
+            if (!asset.isDone() || asset.isCompletedExceptionally()) {
+                return;
+            }
+            var volume = asset.join().design().volume();
+            authority = StormEdits.verified(volume);
+            palette = StormGenerator.states(volume);
         }
-        Arrays.sort(next);
-        changed=false;
-        if (Arrays.equals(next,snapshot)) return;
-        snapshot=next;
-        revision++;
-        nextPublish=level.getGameTime()+5;
-        LogUtils.getLogger().info("STORM_SCAR_SYNC revision={} sections={} holes={} pending={}",
-                revision,holes.size(),count,pending.size());
+        int budget = Math.min(SAMPLE_PER_TICK, pending.size());
+        while (budget-- > 0) {
+            var entry = pending.pollFirstEntry();
+            sample(entry.getKey(), entry.getValue());
+        }
     }
 
-    static void publish(ServerPlayer player,StormPacket stage,boolean initial) {
-        StormEyeLedger.publish(player,stage,initial);
-        var cache=active;
-        if (cache==null || cache.level.getServer()!=player.getServer() || cache.revision==0) return;
-        if (!initial && cache.sent.getOrDefault(player,-1L)==cache.revision) return;
-        PacketDistributor.sendToPlayer(player,new StormScarPacket(stage.id(),stage.serverTime(),cache.revision,cache.snapshot));
-        cache.sent.put(player,cache.revision);
+    static void publish(ServerPlayer player, StormPacket stage, boolean initial) {
+        StormEyeLedger.publish(player, stage, initial);
+        var cache = active;
+        if (cache == null || cache.level.getServer() != player.getServer() || cache.authority == null) {
+            return;
+        }
+        var q = cache.queues.computeIfAbsent(player, ignored -> new PlayerQueue());
+        if (initial || !stage.id().equals(q.stageId)) {
+            q.stageId = stage.id();
+            q.needsReset = true;
+            q.outgoing.clear();
+            q.outgoing.addAll(cache.display.keySet());
+        }
+        if (!q.needsReset && q.outgoing.isEmpty()) {
+            return;
+        }
+        var batch = new ArrayList<byte[]>(SEND_PER_TICK);
+        long maxRev = cache.authority.revision();
+        var it = q.outgoing.iterator();
+        while (it.hasNext() && batch.size() < SEND_PER_TICK) {
+            var section = it.next();
+            it.remove();
+            var snap = cache.display.get(section);
+            if (snap == null) {
+                continue;
+            }
+            batch.add(snap.encode());
+            if (snap.revision() > maxRev) {
+                maxRev = snap.revision();
+            }
+        }
+        boolean reset = q.needsReset;
+        if (!reset && batch.isEmpty()) {
+            return;
+        }
+        q.needsReset = false;
+        PacketDistributor.sendToPlayer(player,
+                new StormScarPacket(stage.id(), stage.serverTime(), maxRev, reset, batch));
     }
 }

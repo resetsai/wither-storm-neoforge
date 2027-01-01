@@ -5,10 +5,14 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.skin.StormPatch;
+import io.github.resetsai.witherstorm.flex.volume.StormEdits;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.BlockPos;
@@ -40,6 +44,7 @@ final class StormExactRenderer implements AutoCloseable {
     static void invalidate() { revision++; }
     private ByteBuffer cpu;
     private long[] lastHoles=new long[0];
+    private HashSet<Long> lastPages=new HashSet<>();
     private final Vector3f point=new Vector3f();
     private final Slot[] cache;
     private long resident,uploaded,serial;
@@ -59,12 +64,7 @@ final class StormExactRenderer implements AutoCloseable {
         int buffer;
         long cost;
         final int[] batches, baseFaces, capWords, versions;
-        OwnerPool(int count) {
-            batches=new int[count];
-            baseFaces=new int[count];
-            capWords=new int[count];
-            versions=new int[count];
-        }
+        OwnerPool(int count) { batches=new int[count]; baseFaces=new int[count]; capWords=new int[count]; versions=new int[count]; }
     }
 
     StormExactRenderer(StormExactData data) {
@@ -121,21 +121,26 @@ final class StormExactRenderer implements AutoCloseable {
         }
     }
 
-    void holes(long[] holes) {
-        if (Arrays.equals(lastHoles,holes)) return;
-        var dirty=new Dirty(holes);
-        var all=new Dirty(lastHoles).byPage;
-        all.putAll(dirty.byPage);
+    private int repackPages(Set<Long> pages,StormPatch.Owners omit) {
+        if (pages.isEmpty()) return 0;
         int touched=0;
         for (var batch:data.batches) for (var span:batch.spans) {
             var b=span.bounds;
-            if (all.containsKey(key(b.x0(),b.y0(),b.z0()))) {
-                batch.pack(dirty);
-                touched++;
-                break;
-            }
+            if (pages.contains(key(b.x0(),b.y0(),b.z0()))) { batch.pack(omit); touched++; break; }
         }
-        lastHoles=holes.clone();
+        return touched;
+    }
+    void repack(Collection<StormEdits.Section> dirtySections,StormPatch.Owners omit) {
+        var pages=new HashSet<Long>();
+        for (var s:dirtySections) for (int dx=-1;dx<=1;dx++) for (int dy=-1;dy<=1;dy++) for (int dz=-1;dz<=1;dz++)
+            pages.add(key((s.x()<<4)+dx*16,(s.y()<<4)+dy*16,(s.z()<<4)+dz*16));
+        int touched=repackPages(pages,omit); lastHoles=null; lastPages.addAll(pages);
+        LogUtils.getLogger().info("STORM_EXACT_EDIT sections={} pages={} batches={}",dirtySections.size(),pages.size(),touched);
+    }
+    void holes(long[] holes) {
+        if (lastHoles!=null && Arrays.equals(lastHoles,holes)) return;
+        var dirty=new Dirty(holes); var all=new HashSet<>(lastPages); all.addAll(dirty.byPage.keySet());
+        int touched=repackPages(all,dirty); lastHoles=holes.clone(); lastPages=new HashSet<>(dirty.byPage.keySet());
         LogUtils.getLogger().info("STORM_EXACT_EDIT holes={} batches={}",holes.length,touched);
     }
 
@@ -197,51 +202,43 @@ final class StormExactRenderer implements AutoCloseable {
             boolean grow=false;
             for (int k=0;k<pool.batches.length;k++) {
                 var b=data.batches.get(pool.batches[k]);
-                if (pool.versions[k]!=b.version && b.words.length>pool.capWords[k]) {
-                    grow=true;
-                    break;
-                }
+                if (pool.versions[k]!=b.version && b.words.length>pool.capWords[k]) { grow=true; break; }
             }
-            if (grow) {
-                releasePool(pool);
-            } else {
+            if (!grow) {
                 for (int k=0;k<pool.batches.length;k++) {
                     var b=data.batches.get(pool.batches[k]);
                     if (pool.versions[k]!=b.version) {
                         glBindBuffer(GL_ARRAY_BUFFER,pool.buffer);
                         glBufferSubData(GL_ARRAY_BUFFER,(long)pool.baseFaces[k]*28L,b.words);
-                        pool.versions[k]=b.version;
-                        uploaded+=b.words.length*4L;
+                        pool.versions[k]=b.version; uploaded+=b.words.length*4L;
                     }
                 }
                 return pool.buffer;
             }
-        }
-        int baseFace=0;
-        long bytes=0;
-        for (int k=0;k<pool.batches.length;k++) {
-            var b=data.batches.get(pool.batches[k]);
-            pool.baseFaces[k]=baseFace;
-            pool.capWords[k]=b.words.length;
-            baseFace+=b.words.length/StormExactData.WORDS;
-            bytes+=b.words.length*4L;
-        }
-        if (bytes>gpu.maxSsboBytes()) throw new IllegalStateException("Owner pool exceeds SSBO limit");
-        pool.buffer=glGenBuffers();
-        glBindBuffer(GL_ARRAY_BUFFER,pool.buffer);
-        glBufferData(GL_ARRAY_BUFFER,bytes,GL_STATIC_DRAW);
-        if (glGetBufferParameteri64(GL_ARRAY_BUFFER,GL_BUFFER_SIZE)!=bytes) {
             releasePool(pool);
-            throw new IllegalStateException("Exact pool allocation refused");
         }
+        int baseFace=0, maxAligned=(Integer.MAX_VALUE/4/StormExactData.WORDS)*StormExactData.WORDS;
+        long bytes=0, ssboLimit=gpu.maxSsboBytes(), softLimit=Math.min(ssboLimit,Math.max(0L,((long)BUDGET_MB<<20)-resident));
+        for (int k=0;k<pool.batches.length;k++) {
+            int need=data.batches.get(pool.batches[k]).words.length, prev=pool.capWords[k];
+            long pad=Math.max(256L*StormExactData.WORDS,need/4L), cap=prev==0 || need>prev ? Math.max(prev*2L,need+pad) : prev;
+            cap-=cap%StormExactData.WORDS;
+            pool.capWords[k]=Math.max(need,(int)Math.min(cap,maxAligned)); bytes+=pool.capWords[k]*4L;
+        }
+        if (bytes>softLimit) {
+            bytes=0;
+            for (int k=0;k<pool.batches.length;k++) bytes+=(pool.capWords[k]=data.batches.get(pool.batches[k]).words.length)*4L;
+        }
+        for (int k=0;k<pool.batches.length;k++) { pool.baseFaces[k]=baseFace; baseFace+=pool.capWords[k]/StormExactData.WORDS; }
+        if (bytes>ssboLimit) throw new IllegalStateException("Owner pool exceeds SSBO limit");
+        pool.buffer=glGenBuffers(); glBindBuffer(GL_ARRAY_BUFFER,pool.buffer); glBufferData(GL_ARRAY_BUFFER,bytes,GL_STATIC_DRAW);
+        if (glGetBufferParameteri64(GL_ARRAY_BUFFER,GL_BUFFER_SIZE)!=bytes) { releasePool(pool); throw new IllegalStateException("Exact pool allocation refused"); }
         for (int k=0;k<pool.batches.length;k++) {
             var b=data.batches.get(pool.batches[k]);
             glBufferSubData(GL_ARRAY_BUFFER,(long)pool.baseFaces[k]*28L,b.words);
-            pool.versions[k]=b.version;
+            pool.versions[k]=b.version; uploaded+=b.words.length*4L;
         }
-        pool.cost=bytes;
-        resident+=bytes;
-        uploaded+=bytes;
+        pool.cost=bytes; resident+=bytes;
         return pool.buffer;
     }
 
@@ -582,11 +579,9 @@ final class StormExactRenderer implements AutoCloseable {
     }
 
     void reload() {
-        dropTiles();
-        verified.clear();
+        dropTiles(); verified.clear(); releaseAllSources(); pooled=false;
         if (gpu!=null) gpu.close();
-        gpu=null;
-        tried=false;
+        gpu=null; tried=false;
         if (output!=0) {
             glDeleteBuffers(output);
             output=0;

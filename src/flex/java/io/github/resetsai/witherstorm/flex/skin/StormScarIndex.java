@@ -5,8 +5,10 @@ import io.github.resetsai.witherstorm.flex.volume.StormEdits;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /** Sparse owner -> original face numbers. No material authority, world access or geometry heuristics. */
 public final class StormScarIndex {
@@ -61,27 +63,32 @@ public final class StormScarIndex {
         }
 
         public boolean add(int x,int y,int z) {
-            if (overflow || !edits.volume().bounds().contains(x,y,z)
+            if (!edits.volume().bounds().contains(x,y,z)
                     || (nativeArea!=null && !nativeArea.contains(x,y,z,2)) || edits.stateAt(x,y,z)<=0) return false;
+            if (nativeArea!=null) {
+                var added=new java.util.HashSet<Section>();
+                for (int i=x-1;i<=x+1;i++) for (int j=y-1;j<=y+1;j++) for (int k=z-1;k<=z+1;k++) {
+                    if (!allowed.include(i,j,k)) continue;
+                    var sec=Section.at(i,j,k);
+                    if (!dirty.containsKey(sec)) added.add(sec);
+                }
+                if (dirty.size()+added.size()>MAX_SECTIONS) {
+                    overflow=true;
+                    return false;
+                }
+            }
             edits.dig(x,y,z);
             // Chebyshev radius one accounts for visibility, AO and all incident corner groups.
             for (int i=x-1;i<=x+1;i++) for (int j=y-1;j<=y+1;j++) for (int k=z-1;k<=z+1;k++) {
                 if (!allowed.include(i,j,k)) continue;
                 dirty.computeIfAbsent(Section.at(i,j,k),key->new BitSet()).set(cell(i,j,k));
-                if (dirty.size()>MAX_SECTIONS) {
-                    overflow=true;
-                    dirty.clear();
-                    return false;
-                }
             }
             return true;
         }
 
         public boolean overflow() { return overflow; }
-        public StormEdits edits() {
-            if (overflow) throw new IllegalStateException("Exceeded native damage workset");
-            return edits;
-        }
+        public Set<Section> dirtySections() { return Collections.unmodifiableSet(dirty.keySet()); }
+        public StormEdits edits() { return edits; }
 
         public BitSet[] hide() {
             var bits=new BitSet[SurfacePages.COUNT];
