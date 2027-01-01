@@ -103,7 +103,13 @@ final class BeamClaim {
         return existing == null ? -1 : existing.group();
     }
 
+    /** Returns raw unpruned entry count; use {@link #size(long)} for active non-expired claims at {@code tick}. */
     int size() {
+        return claims.size();
+    }
+
+    int size(long tick) {
+        prune(tick);
         return claims.size();
     }
 }

@@ -453,4 +453,22 @@ public final class FlowFlightTests {
         }
         h.succeed();
     }
+
+    @GameTest(batch="auditBatch2",template="joint")
+    public static void flowPathPackagePrivateRejectsInvalidGeometry(GameTestHelper h) {
+        var u = unit(1);
+        var badCenter = new Vec3(Double.NaN,0,0);
+        int rejected = 0;
+        try { FlowPath.position(u,badCenter,R,NOW); } catch (IllegalArgumentException e) { rejected++; }
+        try { FlowPath.position(u,CENTER,-1,NOW); } catch (IllegalArgumentException e) { rejected++; }
+        try { FlowPath.position(u,CENTER,R,Double.POSITIVE_INFINITY); } catch (IllegalArgumentException e) { rejected++; }
+        try { FlowPath.tumble(u,badCenter,R,NOW); } catch (IllegalArgumentException e) { rejected++; }
+        try { FlowPath.tumble(u,CENTER,Double.NaN,NOW); } catch (IllegalArgumentException e) { rejected++; }
+        try { FlowPath.tumble(u,CENTER,R,Double.NaN); } catch (IllegalArgumentException e) { rejected++; }
+        try { FlowPath.corruption(u,-5,NOW); } catch (IllegalArgumentException e) { rejected++; }
+        try { FlowPath.corruption(u,R,Double.NEGATIVE_INFINITY); } catch (IllegalArgumentException e) { rejected++; }
+        h.assertTrue(rejected==8,"Expected all 8 invalid geometry calls to throw IllegalArgumentException, got "+rejected);
+        LogUtils.getLogger().info("AUDIT_BATCH2_FLOWPATH_VALIDATION_OK rejected={}",rejected);
+        h.succeed();
+    }
 }

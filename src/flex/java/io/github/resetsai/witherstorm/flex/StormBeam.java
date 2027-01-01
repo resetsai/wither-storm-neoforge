@@ -51,6 +51,7 @@ final class StormBeam {
     boolean armed(int head) { return validHead(head) && orders[head] != null; }
     boolean claimedByOther(BlockPos pos, int group, long tick) { return claims.claimedByOther(pos, group, tick); }
     int claimCount() { return claims.size(); }
+    int claimCount(long tick) { return claims.size(tick); }
 
     void reset(int head) {
         if (!validHead(head)) return;
@@ -79,11 +80,18 @@ final class StormBeam {
         return false;
     }
 
+    /** Pauses/aborts all active heads while retaining abortedPeels for post-pause release (e.g. world.noSave). */
     void reset() {
         for (int h = 0; h < HEADS; h++) reset(h);
         claims.clear();
         rrTurn = 0;
         primaryHead = 0;
+    }
+
+    /** Full reset for stage/work reset: clears active heads, claims, and pending abortedPeels. */
+    void resetAll() {
+        reset();
+        abortedPeels.clear();
     }
 
     List<UUID> pendingAbortedPeels() {
@@ -183,13 +191,14 @@ final class StormBeam {
             if (!valid(world, shot) || primaryMismatch) {
                 report(shot, "已取消，目标、授权或原方块变化");
                 reset(h);
-            } else {
-                claims.renewGroup(groupOf(h), now);
             }
         }
         if (frame.action() == null || cue.discharge()
                 || (cue.beat() != StormScore.Beat.PULL && cue.beat() != StormScore.Beat.SWEEP)) {
             return List.of();
+        }
+        for (int h = 0; h < HEADS; h++) {
+            if (orders[h] != null) claims.renewGroup(groupOf(h), now);
         }
 
         List<TendrilCut.Receipt> receipts = List.of();

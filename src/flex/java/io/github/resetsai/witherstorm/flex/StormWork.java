@@ -23,7 +23,7 @@ import org.joml.Vector3d;
 /** Runtime services for one saved stage ID. An order cannot survive a change of binding. */
 final class StormWork {
     private final UUID id;
-    private final StageSupply supply;
+    final StageSupply supply;
     private final CarryNet hands=new CarryNet();
     private final TendrilCut cut;
     private final FlowBroadcast broadcast=new FlowBroadcast();
@@ -166,7 +166,7 @@ final class StormWork {
     boolean busy() { return busy || pinching; }
     void reset() {
         window.reset();
-        beam.reset();
+        beam.resetAll();
         cut.stop();
         feedThrottle.reset();
         Arrays.fill(contacts,null);
@@ -183,7 +183,14 @@ final class StormWork {
 
     private void receive(ServerLevel world,List<TendrilCut.Receipt> receipts) {
         for (var held:receipts) {
-            boolean ok=supply.receive(world,held,anchor,radius());
+            boolean ok=false;
+            try {
+                ok=supply.receive(world,held,anchor,radius());
+            } catch (StageSupplyFile.PreCommitException ex) {
+                LogUtils.getLogger().warn("Storm supply receive rolled back before commit: {}",ex.getMessage());
+            } catch (IllegalStateException ex) {
+                LogUtils.getLogger().error("Storm supply receive post-commit verification failed; supply paused",ex);
+            }
             LogUtils.getLogger().info("STORM_SUPPLY receipt={} group={} pos={} accepted={} {}",
                     held.id(),held.group(),held.source().toShortString(),ok,supply.status());
             if (!ok) {
@@ -229,37 +236,63 @@ final class StormWork {
                 recover=true;
                 return;
             }
-            if (recover) {
-                supply.recover(world,anchor,radius());
-                recover=false;
+            if (recover && !supply.isFailed()) {
+                try {
+                    supply.recover(world,anchor,radius());
+                    recover=false;
+                } catch (StageSupplyFile.PreCommitException ex) {
+                    LogUtils.getLogger().warn("Storm supply recover rolled back before commit: {}",ex.getMessage());
+                } catch (IllegalStateException ex) {
+                    LogUtils.getLogger().error("Storm supply recover post-commit verification failed; supply paused",ex);
+                    recover=false;
+                }
             }
-            supply.load(world);
-            try {
-                RingCapacity.sync(supply,divisor,radius());
-            } catch (StageSupplyFile.PreCommitException ex) {
-                LogUtils.getLogger().warn("Ring capacity sync rolled back before commit: {}",ex.getMessage());
-            } catch (IllegalStateException ex) {
-                LogUtils.getLogger().error("Ring capacity sync post-commit verification failed; supply paused",ex);
+            if (!supply.isFailed()) {
+                try {
+                    supply.load(world);
+                } catch (IllegalStateException ex) {
+                    LogUtils.getLogger().error("Storm supply load failed; supply paused",ex);
+                }
             }
-            supply.tick(world,anchor,radius());
-            boolean allowDebit=feedThrottle.allowDebit(tick);
+            if (!supply.isFailed()) {
+                try {
+                    RingCapacity.sync(supply,divisor,radius());
+                } catch (StageSupplyFile.PreCommitException ex) {
+                    LogUtils.getLogger().warn("Ring capacity sync rolled back before commit: {}",ex.getMessage());
+                } catch (IllegalStateException ex) {
+                    LogUtils.getLogger().error("Ring capacity sync post-commit verification failed; supply paused",ex);
+                }
+            }
+            if (!supply.isFailed()) {
+                try {
+                    supply.tick(world,anchor,radius());
+                } catch (StageSupplyFile.PreCommitException ex) {
+                    LogUtils.getLogger().warn("Stage supply tick rolled back before commit: {}",ex.getMessage());
+                } catch (IllegalStateException ex) {
+                    LogUtils.getLogger().error("Stage supply tick post-commit verification failed; supply paused",ex);
+                }
+            }
+            boolean allowDebit=!supply.isFailed() && feedThrottle.allowDebit(tick);
             long debitStart=allowDebit ? feedThrottle.begin() : 0L;
             var beamReceipts=beam.update(world,accepted,state,cut,window,allowDebit);
             receive(world,beamReceipts);
             boolean didWork=!beamReceipts.isEmpty() || cut.debitUsed(tick);
             if (allowDebit) {
-                var abortedPeels=beam.pendingAbortedPeels();
-                if (!abortedPeels.isEmpty()) {
-                    didWork=true;
-                    try {
-                        if (supply.releasePeel(abortedPeels)) beam.clearAbortedPeels();
-                    } catch (StageSupplyFile.PreCommitException ex) {
-                        LogUtils.getLogger().warn("Aborted peel release rolled back before commit: {}",ex.getMessage());
-                    } catch (IllegalStateException ex) {
-                        LogUtils.getLogger().error("Aborted peel release post-commit verification failed; supply paused",ex);
+                if (!supply.isFailed()) {
+                    var abortedPeels=beam.pendingAbortedPeels();
+                    if (!abortedPeels.isEmpty()) {
+                        didWork=true;
+                        try {
+                            if (supply.releasePeel(abortedPeels)) beam.clearAbortedPeels();
+                        } catch (StageSupplyFile.PreCommitException ex) {
+                            LogUtils.getLogger().warn("Aborted peel release rolled back before commit: {}",ex.getMessage());
+                        } catch (IllegalStateException ex) {
+                            LogUtils.getLogger().error("Aborted peel release post-commit verification failed; supply paused",ex);
+                        }
                     }
                 }
                 for (int g=0;g<contacts.length;g++) if (contacts[g]!=null) {
+                    if (supply.isFailed()) break;
                     var contact=contacts[g];
                     var from=lastDebitedFrame[g]!=null ? lastDebitedFrame[g] : before;
                     if (from==null) cut.stop(g);

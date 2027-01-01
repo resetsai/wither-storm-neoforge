@@ -3,6 +3,7 @@ package io.github.resetsai.witherstorm.flex;
 import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,7 +61,7 @@ final class StageSupply {
     private final UUID stage;
     private final StageSupplyIds ids;
     private final LinkedHashMap<UUID,Flight> flights=new LinkedHashMap<>();
-    // Intentionally transient (non-persistent): short 3-5s gameTime anti-re-suction window cleared on reload.
+    // Intentionally transient (non-persistent): short 3-5s gameTime anti-re-suction window cleared on StageSupply/world reload (falling-block NBT tag expires independently via gameTime).
     private final Map<BlockPos,Long> knockdownProtection=new HashMap<>();
     private final Vec3[] centerHistory=new Vec3[CENTER_HISTORY];
     private int historyHead,historyCount;
@@ -324,11 +325,24 @@ final class StageSupply {
             short visual=FlowPath.packVisual(FlowPath.PHASE_ORBIT,paletteFor(held.cargo().state()),0);
             var unit=new FlowPath.Unit(held.id(),clock,source,point,held.peel(),visual);
             failed=true;
-            if (ringCapacity>0 && activeNonShredCount()>=ringCapacity) evictOldestOrbitWithPrior();
-            ids.add(file,held.id());
-            flights.put(held.id(),new Flight(unit,held.source(),held.cargo()));
-            motion=null;
-            persist();
+            var priorEvicted=ringCapacity>0 && activeNonShredCount()>=ringCapacity
+                    ? evictOldestOrbitWithPrior() : null;
+            var idMark=ids.checkpoint();
+            boolean idAdded=false;
+            try {
+                ids.add(file,held.id());
+                idAdded=true;
+                flights.put(held.id(),new Flight(unit,held.source(),held.cargo()));
+                motion=null;
+                persist();
+            } catch (StageSupplyFile.PreCommitException ex) {
+                flights.remove(held.id());
+                if (idAdded) ids.rollback(file,idMark,held.id());
+                if (priorEvicted!=null) flights.put(priorEvicted.unit.id(),priorEvicted);
+                motion=null;
+                clearFailedAfterRollback();
+                throw ex;
+            }
             require(cut.ack(world,held.id()),"整模已入账，触手收据待确认");
             return true;
         } finally { busy=false; }
@@ -439,23 +453,26 @@ final class StageSupply {
         recordCenter(point);
         if (!knockdownProtection.isEmpty()) knockdownProtection.values().removeIf(until -> until<=now);
         if (flights.isEmpty()) return;
+        long prevClock=clock;
         clock=Math.incrementExact(clock);
         boolean changed=false;
+        LinkedHashMap<UUID,Flight> prevFlights=null;
+        ArrayList<Flight> retired=null;
         if (ringCapacity==0) {
             var iterator=flights.values().iterator();
             while (iterator.hasNext()) {
                 var f=iterator.next();
                 if (f.shredStart>=0) {
                     if (clock-f.shredStart<OVERCAP_SHRED_TICKS) continue;
-                    failed=true;
-                    if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
-                    else reserve.add(f.cargo.state(),1);
                 } else {
                     if (clock-f.unit.born()<FlowPath.ingress(f.unit,center,radius)+CIRCULATE) continue;
-                    failed=true;
-                    if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
-                    else reserve.add(f.cargo.state(),1);
                 }
+                if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
+                if (retired==null) retired=new ArrayList<>();
+                failed=true;
+                if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
+                else reserve.add(f.cargo.state(),1);
+                retired.add(f);
                 iterator.remove();
                 motion=null;
                 changed=true;
@@ -466,9 +483,12 @@ final class StageSupply {
             while (iterator.hasNext()) {
                 var f=iterator.next();
                 if (f.shredStart<0 || clock-f.shredStart<OVERCAP_SHRED_TICKS) continue;
+                if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
+                if (retired==null) retired=new ArrayList<>();
                 failed=true;
                 if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
                 else reserve.add(f.cargo.state(),1);
+                retired.add(f);
                 iterator.remove();
                 motion=null;
                 changed=true;
@@ -480,6 +500,7 @@ final class StageSupply {
                     if (activeNonShred<=ringCapacity) break;
                     var f=entry.getValue();
                     if (f.shredStart>=0 || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
+                    if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
                     int palette=FlowPath.visualPalette(f.unit.visual());
                     int bias=FlowPath.visualCorruptionBias(f.unit.visual());
                     short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
@@ -491,7 +512,23 @@ final class StageSupply {
                 }
             }
         }
-        if (changed || clock%CHECKPOINT==0) persist();
+        if (changed || clock%CHECKPOINT==0) {
+            try {
+                persist();
+            } catch (StageSupplyFile.PreCommitException ex) {
+                clock=prevClock;
+                if (retired!=null) {
+                    for (var f : retired) reserve.rollbackUnit(f.cargo.state(),isDebrisBucket(f));
+                }
+                if (prevFlights!=null) {
+                    flights.clear();
+                    flights.putAll(prevFlights);
+                }
+                motion=null;
+                clearFailedAfterRollback();
+                throw ex;
+            }
+        }
     }
 
     KnockdownResult knockdown(ServerLevel level,UUID id,int protectTicks) {
