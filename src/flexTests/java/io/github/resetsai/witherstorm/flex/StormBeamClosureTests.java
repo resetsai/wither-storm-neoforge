@@ -15,7 +15,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -247,11 +246,9 @@ public final class StormBeamClosureTests {
     }
 
     private static boolean neighborhoodReady(ServerLevel level, BlockPos center) {
-        int cx = center.getX() >> 4, cz = center.getZ() >> 4;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                var chunk = level.getChunkSource().getChunkNow(cx + dx, cz + dz);
-                if (chunk == null || !chunk.getFullStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING)) return false;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                if (!TendrilTrace.loaded(level, center.offset(dx * 16, 0, dz * 16))) return false;
             }
         }
         return true;
@@ -270,6 +267,7 @@ public final class StormBeamClosureTests {
                     if (!ownedForced.contains(cp) && level.setChunkForced(cp.x, cp.z, true)) {
                         ownedForced.add(cp);
                     }
+                    level.getChunk(cp.x, cp.z);
                 }
             }
         }
@@ -559,7 +557,6 @@ public final class StormBeamClosureTests {
         private long startTick;
         private boolean issued, cleaned;
         private int samplePhase;
-        private double healthyDeltaLen, woundedDeltaLen;
         private int chunkWaitTicks;
 
         RimWoundOverlapRun(GameTestHelper h) {
@@ -585,10 +582,10 @@ public final class StormBeamClosureTests {
                 aim1 = BlockPos.containing(q1);
                 midBlock = BlockPos.containing(midPos);
 
-                forceCorridor(level, forced, e0, q0, 16);
-                forceCorridor(level, forced, e1, q1, 16);
-                forceCorridor(level, forced, e0, midPos, 16);
-                forceCorridor(level, forced, e1, midPos, 16);
+                forceCorridor(level, forced, e0, q0, 32);
+                forceCorridor(level, forced, e1, q1, 32);
+                forceCorridor(level, forced, e0, midPos, 32);
+                forceCorridor(level, forced, e1, midPos, 32);
                 h.runAfterDelay(2, this::waitChunks);
             } catch (Throwable t) {
                 cleanup();
@@ -666,72 +663,99 @@ public final class StormBeamClosureTests {
                     data.set(StormStage.FILE, stage);
                     long now = level.getGameTime();
                     long age = now - startTick;
-                    if (age >= 94 && age <= 110) {
+                    if (age >= 76 && age <= 116) {
                         sharedPig.setPos(midPos);
                         sharedPig.setDeltaMovement(Vec3.ZERO);
+                        var beforeMid = sharedPig.getBoundingBox().getCenter();
                         StormStage.update(level);
                         var liveState = stage.display(level, now);
                         var l0 = liveState.beam(0);
                         var l1 = liveState.beam(1);
-                        if (samplePhase == 0 && l0 != null && l1 != null) {
-                            double len = sharedPig.getDeltaMovement().length();
-                            if (len > 1.e-4) {
-                                healthyDeltaLen = len;
-                                var frame = rig.frame(liveState.sample(rig, now));
-                                var vol1 = StormLightShape.sample(frame, 1, l1.length(), false, 1, new Matrix4f(), 0, 0, 0, true);
-                                h.assertTrue(vol1 != null, "Expected optical volume for Head 1");
-                                var e1 = Vec3.atLowerCornerOf(ORIGIN).add(frame.eye(1).x, frame.eye(1).y, frame.eye(1).z);
-                                var ax1 = new Vec3(frame.forward(1).x, frame.forward(1).y, frame.forward(1).z);
-                                var line1 = sharedPig.getBoundingBox().getCenter().subtract(e1);
-                                double along1 = line1.dot(ax1);
-                                var radial1 = line1.subtract(ax1.scale(along1));
-                                double width1 = 0.78 * (vol1.aperture() + vol1.spread() * (along1 / vol1.length()));
-                                double k = vol1.aperture() / (0.8 * width1);
-                                var m = vol1.modelView();
-                                double gx = k * (m.m00() * radial1.x + m.m01() * radial1.y + m.m02() * radial1.z);
-                                double gy = k * (m.m10() * radial1.x + m.m11() * radial1.y + m.m12() * radial1.z);
+                        if (l0 != null && l1 != null) {
+                            var frame = rig.frame(liveState.sample(rig, now));
+                            var originVec = Vec3.atLowerCornerOf(ORIGIN);
+                            var e0 = originVec.add(frame.eye(0).x, frame.eye(0).y, frame.eye(0).z);
+                            var ax0 = new Vec3(frame.forward(0).x, frame.forward(0).y, frame.forward(0).z);
+                            var line0 = beforeMid.subtract(e0);
+                            double along0 = line0.dot(ax0);
+                            var radial0 = line0.subtract(ax0.scale(along0));
+                            var vol0 = StormLightShape.sample(frame, 0, l0.length(), false, 1, new Matrix4f(), 0, 0, 0, true);
+                            double width0 = 0.78 * (vol0.aperture() + vol0.spread() * (along0 / vol0.length()));
+                            double pwr0 = frame.action().head(0).power();
+                            var push0Full = StormDraft.push(Vec3.ZERO, ax0, radial0, width0, pwr0);
 
-                                int cu = Math.clamp((int) Math.floor(gx), -21, 20);
-                                int cv = Math.clamp((int) Math.floor(gy), -21, 20);
-                                var region1 = StormEyeLayout.REGIONS[1];
-                                var layout1 = new StormEyeLayout(rig, region1);
-                                var patchSlots = new ArrayList<Integer>();
-                                for (int du = -2; du <= 2; du++) {
-                                    for (int dv = -2; dv <= 2; dv++) {
-                                        collectEyeSlotsAtPixel(rig, region1, layout1, cu + du, cv + dv, patchSlots);
+                            var e1 = originVec.add(frame.eye(1).x, frame.eye(1).y, frame.eye(1).z);
+                            var ax1 = new Vec3(frame.forward(1).x, frame.forward(1).y, frame.forward(1).z);
+                            var line1 = beforeMid.subtract(e1);
+                            double along1 = line1.dot(ax1);
+                            var radial1 = line1.subtract(ax1.scale(along1));
+                            var vol1 = StormLightShape.sample(frame, 1, l1.length(), false, 1, new Matrix4f(), 0, 0, 0, true);
+                            double width1 = 0.78 * (vol1.aperture() + vol1.spread() * (along1 / vol1.length()));
+                            double pwr1 = frame.action().head(1).power();
+                            var push1Full = StormDraft.push(Vec3.ZERO, ax1, radial1, width1, pwr1);
+
+                            if (push0Full != null && push1Full != null) {
+                                double k1 = vol1.aperture() / (0.8 * width1);
+                                var m1 = vol1.modelView();
+                                double gx = k1 * (m1.m00() * radial1.x + m1.m01() * radial1.y + m1.m02() * radial1.z);
+                                double gy = k1 * (m1.m10() * radial1.x + m1.m11() * radial1.y + m1.m12() * radial1.z);
+                                var after = sharedPig.getDeltaMovement();
+
+                                if (samplePhase == 0) {
+                                    var expectedHealthy = StormDraft.combine(Vec3.ZERO, List.of(push0Full, push1Full));
+                                    h.assertTrue(expectedHealthy != null && after.distanceTo(expectedHealthy) < 1.e-5,
+                                            "Healthy overlap must match exact 2-beam superposition: after=" + after + " expected=" + expectedHealthy);
+
+                                    int cu = Math.clamp((int) Math.floor(gx), -21, 20);
+                                    int cv = Math.clamp((int) Math.floor(gy), -21, 20);
+                                    var region1 = StormEyeLayout.REGIONS[1];
+                                    var layout1 = new StormEyeLayout(rig, region1);
+                                    var patchSlots = new ArrayList<Integer>();
+                                    for (int du = -2; du <= 2; du++) {
+                                        for (int dv = -2; dv <= 2; dv++) {
+                                            collectEyeSlotsAtPixel(rig, region1, layout1, cu + du, cv + dv, patchSlots);
+                                        }
                                     }
-                                }
-                                h.assertTrue(!patchSlots.isEmpty(), "Expected rim slots at projected pixel (" + cu + "," + cv + ")");
-                                var lost1 = new BitSet(region1.size());
-                                for (int s : patchSlots) lost1.set(layout1.address[s]);
-                                var mask1 = layout1.resolve(lost1, 0);
-                                StormEyeLedger.setTestMask(1, mask1);
+                                    h.assertTrue(!patchSlots.isEmpty(), "Expected rim slots at projected pixel (" + cu + "," + cv + ")");
+                                    var lost1 = new BitSet(region1.size());
+                                    for (int s : patchSlots) lost1.set(layout1.address[s]);
+                                    var mask1 = layout1.resolve(lost1, 0);
+                                    StormEyeLedger.setTestMask(1, mask1);
 
-                                var mask0 = StormEyeLedger.sample(level, 0);
-                                h.assertTrue(!mask1.dark() && mask1.gain(gx, gy) < 0.5,
-                                        "Head 1 rim wound must attenuate projected sector: gain=" + mask1.gain(gx, gy));
-                                h.assertTrue(mask0 == StormEyeMask.CLEAR && mask0.gain(0, 0) == 1.0,
-                                        "Head 0 must remain undamaged");
-                                samplePhase = 1;
+                                    var mask0 = StormEyeLedger.sample(level, 0);
+                                    h.assertTrue(!mask1.dark() && mask1.gain(gx, gy) < 0.5,
+                                            "Head 1 rim wound must attenuate projected sector: gain=" + mask1.gain(gx, gy));
+                                    h.assertTrue(mask0 == StormEyeMask.CLEAR && mask0.gain(0, 0) == 1.0,
+                                            "Head 0 must remain undamaged");
+                                    samplePhase = 1;
+                                } else if (samplePhase == 1) {
+                                    var mask1 = StormEyeLedger.sample(level, 1);
+                                    double gain1 = mask1.gain(gx, gy);
+                                    var push1Wounded = StormDraft.push(Vec3.ZERO, ax1, radial1, width1, pwr1 * gain1);
+                                    var expectedWounded = push1Wounded == null
+                                            ? StormDraft.combine(Vec3.ZERO, List.of(push0Full))
+                                            : StormDraft.combine(Vec3.ZERO, List.of(push0Full, push1Wounded));
+                                    var expectedUnwounded = StormDraft.combine(Vec3.ZERO, List.of(push0Full, push1Full));
+                                    h.assertTrue(expectedWounded != null && after.distanceTo(expectedWounded) < 1.e-5,
+                                            "Wounded overlap must match exact Head0-full + Head1-attenuated superposition: after="
+                                                    + after + " expected=" + expectedWounded + " gain1=" + gain1);
+                                    h.assertTrue(after.length() < expectedUnwounded.length() * 0.90,
+                                            "Head 1 rim wound must strictly attenuate same-tick combined pull: wounded="
+                                                    + after.length() + " unwounded=" + expectedUnwounded.length());
+                                    StormEyeLedger.setTestMask(1, null);
+                                    h.assertTrue(StormEyeLedger.sample(level, 1) == StormEyeMask.CLEAR,
+                                            "Clearing Head 1 rim wound must return CLEAR mask");
+                                    samplePhase = 2;
+                                } else if (samplePhase == 2) {
+                                    var expectedRepaired = StormDraft.combine(Vec3.ZERO, List.of(push0Full, push1Full));
+                                    h.assertTrue(expectedRepaired != null && after.distanceTo(expectedRepaired) < 1.e-5,
+                                            "Repaired overlap must restore exact full 2-beam superposition: after="
+                                                    + after + " expected=" + expectedRepaired);
+                                    cleanup();
+                                    h.succeed();
+                                    return;
+                                }
                             }
-                        } else if (samplePhase == 1) {
-                            woundedDeltaLen = sharedPig.getDeltaMovement().length();
-                            h.assertTrue(woundedDeltaLen > 1.e-4,
-                                    "Wounded overlap must still pull via healthy Head 0 + attenuated Head 1");
-                            StormEyeLedger.setTestMask(1, null);
-                            h.assertTrue(StormEyeLedger.sample(level, 1) == StormEyeMask.CLEAR,
-                                    "Clearing Head 1 rim wound must return CLEAR mask");
-                            samplePhase = 2;
-                        } else if (samplePhase == 2) {
-                            double repairedDeltaLen = sharedPig.getDeltaMovement().length();
-                            double healthyFloor = Math.min(healthyDeltaLen, repairedDeltaLen);
-                            h.assertTrue(woundedDeltaLen < healthyFloor * 0.90,
-                                    "Head 1 rim wound must attenuate combined pull vs A-B-A healthy bracket: healthy="
-                                            + healthyDeltaLen + " wounded=" + woundedDeltaLen
-                                            + " repaired=" + repairedDeltaLen);
-                            cleanup();
-                            h.succeed();
-                            return;
                         }
                     } else {
                         StormStage.update(level);
