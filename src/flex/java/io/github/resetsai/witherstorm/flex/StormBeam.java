@@ -27,12 +27,24 @@ final class StormBeam {
 
     private final BiFunction<ServerLevel, UUID, ServerPlayer> session;
     private final BiPredicate<ServerLevel, Integer> eyeDark;
+    private final BiFunction<ServerLevel, Integer, StormEyeMask> eyeMask;
     StormBeam(BiFunction<ServerLevel, UUID, ServerPlayer> session) {
-        this(session, (world, head) -> StormEyeLedger.sample(world, head).dark());
+        this(session, StormEyeLedger::sample, true);
     }
     StormBeam(BiFunction<ServerLevel, UUID, ServerPlayer> session, BiPredicate<ServerLevel, Integer> eyeDark) {
         this.session = session;
         this.eyeDark = eyeDark;
+        this.eyeMask = (world, head) -> eyeDark.test(world, head) ? StormEyeMask.UNVERIFIED : StormEyeMask.CLEAR;
+    }
+    static StormBeam withEyeMask(BiFunction<ServerLevel, UUID, ServerPlayer> session,
+                                 BiFunction<ServerLevel, Integer, StormEyeMask> eyeMask) {
+        return new StormBeam(session, eyeMask, true);
+    }
+    private StormBeam(BiFunction<ServerLevel, UUID, ServerPlayer> session,
+                      BiFunction<ServerLevel, Integer, StormEyeMask> eyeMask, boolean ignored) {
+        this.session = session;
+        this.eyeMask = eyeMask;
+        this.eyeDark = (world, head) -> eyeMask.apply(world, head).dark();
     }
 
     private record Order(ServerPlayer owner, BlockPos block, BlockState expected, StormScore.Cue cue, StormLift lift) {}
@@ -128,6 +140,10 @@ final class StormBeam {
         require(cue.beat() == StormScore.Beat.PULL && TendrilTrace.loaded(world, target)
                 && owner.distanceToSqr(Vec3.atCenterOf(target)) <= 128. * 128, "目标须在附近的已激活区块");
         require(!eyeDark.test(world, head), "该眼已失能，请修复后重新授权");
+        if (lift != null) {
+            int effBudget = BeamSlab.effectiveBudget(lift.budget, eyeMask.apply(world, head).rimGain());
+            require(lift.resistance < effBudget, "眼缘缺损导致牵引受力不足，请修复后重新授权");
+        }
         var expected = world.getBlockState(target);
         require((lift == null ? BeamExcavation.natural(expected) : StormLift.material(expected))
                 && world.getBlockEntity(target) == null, "光束仅拆取已授权的实心材料");
@@ -250,6 +266,13 @@ final class StormBeam {
                                                 Vec3 source, Vec3 direction, double length, StormRay ray) {
         int group = groupOf(head);
         orders[head] = null;
+        if (shot.lift != null
+                && shot.lift.resistance >= BeamSlab.effectiveBudget(shot.lift.budget, eyeMask.apply(world, head).rimGain())) {
+            recordAbortedPeel(shot);
+            claims.releaseGroup(group);
+            report(shot, "眼缘缺损导致牵引受力不足，结束拆取");
+            return List.of();
+        }
         if (ray.stopped() || !shot.block.equals(ray.block())) {
             if (shot.lift != null && shot.lift.absorbStall()) {
                 orders[head] = shot;

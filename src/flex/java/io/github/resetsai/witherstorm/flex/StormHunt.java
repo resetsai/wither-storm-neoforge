@@ -9,6 +9,8 @@ import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import io.github.resetsai.witherstorm.flex.motion.StormSpatial;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -117,13 +119,19 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
 
     static StormHunt scan(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
                           StormSignals signals,Use use) {
+        return scan(owner,stage,frame,head,center,signals,use,Set.of(),false);
+    }
+
+    static StormHunt scan(ServerPlayer owner,StormPacket stage,StormFrame frame,int head,BlockPos center,
+                          StormSignals signals,Use use,Set<UUID> preferredExclude,boolean multi) {
         var world=owner.serverLevel();
         if (!StormEyeLedger.canSee(world,head)) return null;
         var reference=Vec3.atCenterOf(center);
         var face=frame.eye(head);
         var eye=Vec3.atLowerCornerOf(stage.origin()).add(face.x,face.y,face.z);
         double radius=StormStage.huntRange(world);
-        require(radius>0 && radius<=96 && owner.distanceToSqr(reference)<=96.*96 && TendrilTrace.loaded(world,center),
+        double opRange=multi?StormRay.MAX:96.;
+        require(radius>0 && radius<=96 && owner.distanceToSqr(reference)<=opRange*opRange && TendrilTrace.loaded(world,center),
                 "请将观察点放在附近 96 格内的已激活主世界");
         var seen=new ArrayList<LivingEntity>();
         var region=AABB.ofSize(reference,2*radius,2*radius,2*radius);
@@ -139,11 +147,15 @@ record StormHunt(BlockPos center,LivingEntity subject,BlockPos aim,StormScore.Cu
             double interest=score(subject,eye,StormDischarge.MAX,signals,memory,time);
             if (Double.isFinite(interest)) ranked.add(new Interest(subject,interest));
         }
-        ranked.sort(Comparator.comparingDouble(Interest::score).reversed().thenComparing(e->e.subject.getUUID()));
+        Comparator<Interest> order=Comparator.comparingDouble(Interest::score).reversed()
+                .thenComparing(e->e.subject.getUUID());
+        if (preferredExclude!=null && !preferredExclude.isEmpty())
+            order=Comparator.comparing((Interest e)->preferredExclude.contains(e.subject.getUUID())).thenComparing(order);
+        ranked.sort(order);
         for (int i=0;i<Math.min(ATTEMPTS,ranked.size());i++) {
             var subject=ranked.get(i).subject;
             var aim=BlockPos.containing(subject.getBoundingBox().getCenter());
-            if (!TendrilTrace.loaded(world,aim) || owner.distanceToSqr(Vec3.atCenterOf(aim))>96.*96
+            if (!TendrilTrace.loaded(world,aim) || owner.distanceToSqr(Vec3.atCenterOf(aim))>opRange*opRange
                     || !world.mayInteract(owner,aim) || !StormStage.permittedTarget(world,stage.id(),aim)) continue;
             if (use!=Use.SHOT && world.getBlockEntity(aim)!=null) continue;
             boolean pull=use!=Use.SHOT && Vec3.atCenterOf(aim).distanceToSqr(reference)<=radius*radius

@@ -339,6 +339,8 @@ final class StormStage extends SavedData {
         return new StormPacket(id,tick,origin,divisor,mode,epoch,prior,cue,focus,w.paths(),null,null,
                 beams,base.extraCues(),switchTick);
     }
+    StormDraft activeDraft(int head) { return head>=0 && head<StormBeam.HEADS?drafts[head]:null; }
+    StormPatrol activePatrol() { return patrol; }
     private void changed() {
         refresh=true;
         setDirty();
@@ -359,7 +361,9 @@ final class StormStage extends SavedData {
     }
 
     private void scan(StormPacket display) {
-        if (volley!=null || hasDraft() || patrol==null) return;
+        if (volley!=null || patrol==null) return;
+        if (patrol.multi()) { scanMulti(display); return; }
+        if (hasDraft()) return;
         var next=patrol.scan(display,work().frame());
         if (next!=null) {
             prior(display.serverTime());
@@ -371,10 +375,69 @@ final class StormStage extends SavedData {
         }
     }
 
+    private void scanMulti(StormPacket display) {
+        var op=patrol.operator();
+        var world=op.serverLevel();
+        long time=display.serverTime();
+        var w=work();
+        var frame=w.frame();
+        var rig=frame.rig();
+        var base=packet(time);
+        double range=huntRange(world);
+        for (int h=0;h<StormBeam.HEADS;h++) {
+            if (hasDraft(h) || w.beam.armed(h) || !patrol.ready(h,time)) continue;
+            var headCenter=patrol.center(h);
+            if (!StormEyeLedger.canSee(world,h) || !TendrilTrace.loaded(world,headCenter)
+                    || !world.mayInteract(op,headCenter)) {
+                patrol.scanned(h,time);
+                continue;
+            }
+            int mask=StormPatrol.reachable(rig,StormPacket.target(headCenter,origin,1),range,StormPatrol.Mode.PULL);
+            if ((mask&(1<<h))==0) { patrol.scanned(h,time); continue; }
+            var occupied=new java.util.HashSet<UUID>();
+            for (int k=0;k<StormBeam.HEADS;k++) {
+                if (k!=h && drafts[k]!=null && drafts[k].lockedSubject()!=null) occupied.add(drafts[k].lockedSubject());
+            }
+            var hunt=StormHunt.scan(op,base,frame,h,headCenter,patrol.signals,StormHunt.Use.PULL,occupied,true);
+            patrol.scanned(h,time);
+            if (hunt==null || hunt.cue().discharge()) continue;
+            if (!hasDraft()) {
+                var pull=StormDraft.observe(op,base,hunt,true);
+                if (pull!=null) {
+                    prior(time);
+                    drafts[h]=pull;
+                    cue=pull.cue();
+                    focus=pull.focus();
+                    patrol.locked(h,time);
+                    refresh=true;
+                    base=packet(time);
+                }
+            } else {
+                var shared=rig.frame(base.sample(rig,time+94));
+                var sol=StormAim.solve(shared,h,StormPacket.target(hunt.aim(),origin,1));
+                if (!sol.reachable()) continue;
+                var secCue=new Cue(Beat.PULL,time,h,sol.yaw(),sol.pitch(),-1,id.getLeastSignificantBits()+time);
+                var candExtras=new ArrayList<Cue>(base.extraCues().size()+1);
+                candExtras.addAll(base.extraCues());
+                candExtras.add(secCue);
+                var candPacket=new StormPacket(id,time,origin,divisor,mode,epoch,prior,cue,focus,
+                        StormPaths.EMPTY,null,null,List.of(),candExtras,switchTick);
+                if (!StormDraft.reachableInSharedPose(candPacket,rig,h,hunt.aim(),secCue,time)) continue;
+                var pull=StormDraft.observeSecondary(op,candPacket,hunt,secCue,true);
+                if (pull!=null) {
+                    drafts[h]=pull;
+                    patrol.locked(h,time);
+                    refresh=true;
+                    base=packet(time);
+                }
+            }
+        }
+    }
+
     private void withdraw(long time) { withdraw(time,true); }
 
     private void withdraw(long time,boolean cancelled) {
-        if (patrol!=null && cancelled) patrol.cancelled(time);
+        if (patrol!=null && !patrol.multi() && cancelled) patrol.cancelled(time);
         int head=cue.lead();
         prior(time);
         cue=StormScore.withdraw(time,head);
@@ -391,9 +454,11 @@ final class StormStage extends SavedData {
         for (int h=0;h<StormBeam.HEADS;h++) {
             var d=drafts[h];
             if (d==null || d.valid(world,base)) continue;
-            if (!d.complete(time)) allCompleted=false;
+            boolean done=d.complete(time);
+            if (!done) allCompleted=false;
             if (d.cue().equals(cue) && d.focus().equals(focus)) lostPrimary=true;
             stopDraft(h);
+            if (patrol!=null && patrol.multi()) patrol.released(h,time,done);
         }
         if (hadDraft && !hasDraft()) {
             withdraw(time,!allCompleted);
@@ -443,6 +508,7 @@ final class StormStage extends SavedData {
                 if (d!=null && !d.visible(world,display,stage.work)) {
                     if (d.cue().equals(stage.cue) && d.focus().equals(stage.focus)) droppedPrimary=true;
                     stage.stopDraft(h);
+                    if (stage.patrol!=null && stage.patrol.multi()) stage.patrol.released(h,time,false);
                     dropped=true;
                 }
             }
@@ -848,16 +914,19 @@ final class StormStage extends SavedData {
                     yield work.dig(owner,g,a,b);
                 }
                 case "halt" -> work.stop(g);
-                case "watch","mark","pull","engage" -> {
+                case "watch","mark","pull","engage","multi" -> {
                     stage.transition(time);
                     require(stage.patrol==null && stage.volley==null && !stage.hasDraft() && !work.beam.armed(),
                             "请等试射和取料结束，或先停止上次巡视");
-                    var type=StormPatrol.Mode.valueOf(cmd.toUpperCase(Locale.ROOT));
-                    var patrol=new StormPatrol(owner,stage.packet(time),g,a,type);
+                    boolean isMulti=cmd.equals("multi");
+                    var type=isMulti?StormPatrol.Mode.PULL:StormPatrol.Mode.valueOf(cmd.toUpperCase(Locale.ROOT));
+                    var patrol=isMulti?StormPatrol.multi(owner,stage.packet(time),work.frame(),g,a)
+                            :new StormPatrol(owner,stage.packet(time),g,a,type);
                     stage.prior(time);
                     stage.cue=new Cue(Beat.IDLE,time,1,0,0,-1,time);
                     stage.patrol=patrol;
-                    String message=switch (type) {
+                    String message=isMulti?"三头独立自主巡视牵引，按名单搜寻并各自停驻与收光，不发射、不拆方块"
+                            :switch (type) {
                         case MARK -> "只允许对首个锁定活体造成一次试验伤害，不破坏地形";
                         case WATCH -> "巡视排练，不伤害、不破坏";
                         case PULL -> "按名单巡视，区内可真实牵引周围实体，不发射、不拆方块";
@@ -987,6 +1056,11 @@ final class StormStage extends SavedData {
                 .then(literal("engage").then(argument("head",integer(-1,2))
                         .then(argument("center",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"engage",
                                 getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"center"),null)))))
+                .then(literal("multi").executes(c->order(c.getSource(),"multi",-1,null,null,null))
+                        .then(argument("head",integer(-1,2))
+                                .executes(c->order(c.getSource(),"multi",getInteger(c,"head"),null,null,null))
+                                .then(argument("center",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"multi",
+                                        getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"center"),null)))))
                 .then(literal("pull").then(argument("head",integer(-1,2))
                         .then(argument("center",BlockPosArgument.blockPos()).executes(c->order(c.getSource(),"pull",
                                 getInteger(c,"head"),null,BlockPosArgument.getBlockPos(c,"center"),null)))))

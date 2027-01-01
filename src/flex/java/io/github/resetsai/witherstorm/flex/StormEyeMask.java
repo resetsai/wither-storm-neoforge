@@ -68,4 +68,14 @@ final class StormEyeMask {
         double t=Math.clamp((best-.5)/3.5,0.,1.);
         return .32+.68*t*t*(3-2*t);
     }
+
+    /** Aggregate rim-wound attenuation for terrain slab lifting: 1.0 when intact,
+     * monotonically reduced toward 0.32 as rim pixels are lost, and 0.0 once dark. */
+    double rimGain() {
+        if (dark()) return 0;
+        int n=count();
+        if (n==0) return 1;
+        double half=(head==HEAD?AREA:1600)*.5;
+        return Math.max(.32,1.-.68*Math.min(1.,n/half));
+    }
 }

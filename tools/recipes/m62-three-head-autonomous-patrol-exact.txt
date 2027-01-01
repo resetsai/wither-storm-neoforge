@@ -1,0 +1,64 @@
+# M6.2 Three-Head Autonomous Patrol & Retract Visual Verification Recipe (1:1 EXACT)
+# Verifies: 3 heads independently search, dwell (all 3 beams concurrent), and cleanly retract
+# Scale: 1:1 colossal (4336x3000x2942, divisor=1) at origin (80, 1650, 160)
+origin 80 1650 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/gamerule doMobSpawning false
+/time set 6000
+/weather clear
+
+# Force-load storm origin + 3 heads' forward observation sectors (radius 24 around eye + forward*84)
+/forceload add 49 129 111 191
+/forceload add -290 1130 -210 1220
+/forceload add 65 1210 145 1295
+/forceload add 370 1145 450 1235
+
+# Keep player near origin so storm stays active; use optical lens for cameras
+cam 0 20 80 0 0 0
+wait 40
+/flex storm show 80 1650 160 1
+wait 15
+/stormconfig range 24
+/flex storm idle
+wait 10
+
+# Summon 3 stationary daylight-safe monsters (Husks) in the 3 heads' auto-anchored forward sectors
+/summon minecraft:husk -251 1411 1174 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:husk 106 1237 1252 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:husk 411 1357 1189 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+wait 10
+
+# Shot 1: Wide 3-head front camera BEFORE autonomous patrol (proves 0 beams in IDLE)
+lens 0 -300 2450 0 -320 960
+fov 52
+wait 30
+shot M62_01_Idle_Before_Patrol
+
+# Start autonomous 3-head independent patrol (/flex storm patrol multi)
+/flex storm patrol multi
+# Wait for staggered acquisition (t+12/+18/+24) + charge rise (t+68..76) + full 3-beam dwell
+wait 112
+
+# Shot 2: Wide 3-head front camera during concurrent 3-head autonomous dwell
+lens 0 -300 2450 0 -320 960
+fov 52
+shot M62_02_ThreeHead_Autonomous_Dwell
+
+# Shot 3: Dramatic angled 3-head perspective showing all 3 beams in 3D space
+lens -420 -260 1850 40 -340 1020
+fov 54
+wait 6
+shot M62_03_ThreeHead_Angled_Dwell
+
+# Stop autonomous patrol -> clean retract of all 3 heads
+/flex storm patrol stop
+wait 35
+
+# Shot 4: Wide 3-head front camera AFTER retract (proves clean beam shutdown)
+lens 0 -300 2450 0 -320 960
+fov 52
+shot M62_04_After_Retract_Clean
+
+quit

@@ -20,21 +20,56 @@ import org.joml.Vector3dc;
 final class StormPatrol {
     private static final long LIFETIME=2400;
     private static final long ACTIVE_LIFETIME=400;
+    static final long MULTI_LIFETIME=24000;
     sealed interface Order permits StormVolley,StormDraft {}
     enum Mode { WATCH, MARK, PULL, ENGAGE }
     final Mode mode;
+    final boolean multi;
     final StormSignals signals;
     private final ServerPlayer operator;
     private final UUID stage;
     private final long epoch,start;
     private final BlockPos center;
+    private final BlockPos[] headCenters=new BlockPos[StormBeam.HEADS];
+    private final long[] headNext=new long[StormBeam.HEADS];
+    private final int[] headScans=new int[StormBeam.HEADS];
+    private final int[] headLocks=new int[StormBeam.HEADS];
+    private final int[] headAborts=new int[StormBeam.HEADS];
     private final int requested;
     private long checked,next;
     private int scans,locks,aborted,cursor=1;
     private boolean shotClaimed;
 
     StormPatrol(ServerPlayer operator,StormPacket stage,int requested,BlockPos center,Mode mode) {
+        this(operator,stage,requested,center,new BlockPos[]{center,center,center},mode,false);
+    }
+
+    static StormPatrol multi(ServerPlayer operator,StormPacket stage,StormFrame frame,int requested,BlockPos center) {
+        var world=operator.serverLevel();
+        var rig=frame.rig();
+        double radius=StormStage.huntRange(world);
+        var centers=new BlockPos[StormBeam.HEADS];
+        for (int h=0;h<StormBeam.HEADS;h++) {
+            boolean useExplicit=center!=null && (requested==h
+                    || requested<0 && StormReach.eye(rig,h,StormPacket.target(center,stage.origin(),1),
+                    radius,StormDraft.NEAR,StormDraft.FAR));
+            if (useExplicit) {
+                centers[h]=center.immutable();
+            } else {
+                var e=frame.eye(h);
+                var f=frame.forward(h);
+                var anchor=Vec3.atLowerCornerOf(stage.origin()).add(e.x+f.x*84.,e.y+f.y*84.,e.z+f.z*84.);
+                centers[h]=BlockPos.containing(anchor);
+            }
+        }
+        BlockPos anchorCenter=center!=null?center.immutable():centers[1];
+        return new StormPatrol(operator,stage,requested,anchorCenter,centers,Mode.PULL,true);
+    }
+
+    private StormPatrol(ServerPlayer operator,StormPacket stage,int requested,BlockPos center,
+                        BlockPos[] centers,Mode mode,boolean multi) {
         this.mode=mode;
+        this.multi=multi;
         this.operator=operator;
         this.stage=stage.id();
         this.epoch=stage.epoch();
@@ -42,17 +77,57 @@ final class StormPatrol {
         this.next=start+12;
         this.requested=requested;
         this.center=center.immutable();
+        for (int h=0;h<StormBeam.HEADS;h++) {
+            this.headCenters[h]=centers[h].immutable();
+            this.headNext[h]=start+12+h*6L;
+        }
         require(!active() || StormStage.huntRange(operator.serverLevel())<=StormDraft.RADIUS,
                 (mode==Mode.ENGAGE?"联合实测":pulling()?"近场牵引":"单体实测")+"请先将观察半径调至 8～24 格");
         require(requested>=-1 && requested<=2 && valid(operator.serverLevel(),stage),
-                "请在活动的 1∶1 风暴附近指定 96 格内已激活的主世界观察点");
+                multi?"请在活动的 1∶1 风暴主世界内开启三头自主巡视"
+                        :"请在活动的 1∶1 风暴附近指定 96 格内已激活的主世界观察点");
         this.signals=new StormSignals(operator.serverLevel(),this.center);
     }
 
     boolean active() { return mode!=Mode.WATCH; }
     boolean marked() { return mode==Mode.MARK || mode==Mode.ENGAGE; }
     boolean pulling() { return mode==Mode.PULL || mode==Mode.ENGAGE; }
-    private long lifetime() { return active()?ACTIVE_LIFETIME:LIFETIME; }
+    boolean multi() { return multi; }
+    ServerPlayer operator() { return operator; }
+    BlockPos center(int head) { return headCenters[head]; }
+    int headLocks(int head) { return headLocks[head]; }
+    int headAborts(int head) { return headAborts[head]; }
+    int headScans(int head) { return headScans[head]; }
+    private long lifetime() { return multi?MULTI_LIFETIME:(active()?ACTIVE_LIFETIME:LIFETIME); }
+
+    boolean ready(int head,long time) {
+        return multi && (requested<0 || requested==head) && time>=headNext[head];
+    }
+
+    void scanned(int head,long time) {
+        scans++;
+        headScans[head]++;
+        headNext[head]=time+16+Math.floorMod(stage.hashCode()+headScans[head]*5+head*3,7);
+    }
+
+    void locked(int head,long time) {
+        locks++;
+        headLocks[head]++;
+        headNext[head]=time+StormScore.duration(StormScore.Beat.PULL)+12
+                +Math.floorMod(stage.hashCode()+headLocks[head]*11+head*7,29);
+        LogUtils.getLogger().info("STORM_PATROL_LOCK t={} stage={} n={} h={} scans={} multi=true",
+                time,stage,locks,head,headScans[head]);
+    }
+
+    void released(int head,long time,boolean completed) {
+        if (completed) {
+            headNext[head]=time+12+Math.floorMod(stage.hashCode()+headLocks[head]*11+head*7,29);
+        } else {
+            aborted++;
+            headAborts[head]++;
+            headNext[head]=time+StormScore.INTERRUPT_TICKS+12;
+        }
+    }
 
     boolean valid(ServerLevel world,StormPacket state) {
         long now=world.getGameTime();
@@ -62,9 +137,13 @@ final class StormPatrol {
                 || state.divisor()!=1 || world.noSave || world!=world.getServer().overworld()
                 || operator.serverLevel()!=world || operator.isRemoved() || operator.hasDisconnected()
                 || !operator.isAlive() || !operator.isCreative() || !operator.mayBuild() || !operator.hasPermissions(2)
-                || world.getServer().getPlayerList().getPlayer(operator.getUUID())!=operator
-                || operator.distanceToSqr(Vec3.atCenterOf(center))>96.*96
-                || !TendrilTrace.loaded(world,center) || !world.mayInteract(operator,center)) return false;
+                || world.getServer().getPlayerList().getPlayer(operator.getUUID())!=operator) return false;
+        if (multi) {
+            if (operator.distanceToSqr(Vec3.atCenterOf(state.origin()))>StormRay.MAX*StormRay.MAX) return false;
+        } else {
+            if (operator.distanceToSqr(Vec3.atCenterOf(center))>96.*96
+                    || !TendrilTrace.loaded(world,center) || !world.mayInteract(operator,center)) return false;
+        }
         checked=now;
         return true;
     }
@@ -131,6 +210,12 @@ final class StormPatrol {
     }
 
     String status(long time) {
+        if (multi) {
+            return "三头自主牵引 · 头号 "+(requested<0?"全部":requested)
+                    +" · 各头锁定 "+headLocks[0]+"/"+headLocks[1]+"/"+headLocks[2]
+                    +"，撤销 "+headAborts[0]+"/"+headAborts[1]+"/"+headAborts[2]
+                    +" · 剩余 "+Math.max(0,start+lifetime()-time)+" 刻";
+        }
         String prefix=switch (mode) {
             case WATCH -> "观察中心 ";
             case MARK -> "限一次实测，观察中心 ";
