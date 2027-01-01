@@ -191,7 +191,9 @@ public final class StormAutonomousPatrolTests {
         private UUID stageId;
         private Consumer<BlockEvent.BreakEvent> listener;
         private int waitTicks;
-        private int chunkWaitTicks;
+        private int totalTicks;
+        private boolean initialized;
+        private BlockPos eyeBlock;
 
         BreakEventControlRun(GameTestHelper h) {
             this.h = h;
@@ -219,40 +221,35 @@ public final class StormAutonomousPatrolTests {
                 rig = StormAssets.load().join();
                 var m = rig.head(1);
                 var eye = Vec3.atLowerCornerOf(origin).add(m.eye().x() / SCALE, m.eye().y() / SCALE, m.eye().z() / SCALE);
+                this.eyeBlock = BlockPos.containing(eye);
                 forceCorridor(level, forced, eye, Vec3.atCenterOf(cell), 8);
-                h.runAfterDelay(2, this::waitChunks);
+                h.onEachTick(this::onTick);
             } catch (Throwable t) {
                 cleanup();
                 throw t;
             }
         }
 
-        private void waitChunks() {
+        private void onTick() {
             if (cleaned) return;
-            boolean pending = false;
+            totalTicks++;
+            if (totalTicks >= 336) {
+                cleanup();
+                h.fail("BreakEventControlRun timed out at mode=" + mode + " initialized=" + initialized);
+                return;
+            }
             try {
-                boolean ready = true;
-                for (var cp : forced) {
-                    if (!level.isPositionEntityTicking(new BlockPos((cp.x << 4) + 8, 64, (cp.z << 4) + 8))) {
-                        ready = false;
-                        break;
-                    }
-                }
-                if (ready) {
+                if (!initialized) {
+                    if (!TendrilTrace.loaded(level, cell) || !TendrilTrace.loaded(level, eyeBlock)) return;
                     initActor();
                     startMode(0);
-                    pending = true;
+                    initialized = true;
                     return;
                 }
-                chunkWaitTicks += 2;
-                if (chunkWaitTicks >= 60) {
-                    h.fail("Timed out waiting for BreakEvent control chunks");
-                    return;
-                }
-                pending = true;
-                h.runAfterDelay(2, this::waitChunks);
-            } finally {
-                if (!pending) cleanup();
+                tickMode();
+            } catch (Throwable t) {
+                cleanup();
+                throw t;
             }
         }
 
@@ -317,59 +314,49 @@ public final class StormAutonomousPatrolTests {
                 // Inject on-axis rim wound AFTER arm(), BEFORE strikeHead/BreakEvent
                 activeMask.set(onAxisWoundMask());
             }
-            h.runAfterDelay(1, this::tickMode);
         }
 
         private void tickMode() {
-            if (cleaned) return;
-            boolean pending = false;
-            try {
-                waitTicks++;
-                long now = level.getGameTime();
-                var pkt = new StormPacket(stageId, now, origin, SCALE, StormPacket.Mode.LIVE, (long) cue.start(),
-                        StormScore.idle(), cue, cell, StormPaths.EMPTY, null);
-                var frame = rig.frame(pkt.sample(rig, now));
-                var receipts = beam.update(level, frame, pkt, cut, window, true);
-                boolean settled = !beam.armed(1);
-                if (settled) {
-                    if (mode == 0) {
-                        h.assertTrue(breakEvents.get() == 0, "Mode 0 pre-event wound must not fire BreakEvent, got " + breakEvents.get());
-                        h.assertTrue(receipts.isEmpty(), "Mode 0 pre-event wound must produce 0 receipts");
-                        h.assertTrue(level.getBlockState(cell).is(Blocks.DEEPSLATE), "Mode 0 source block must remain intact");
-                    } else if (mode == 1) {
-                        h.assertTrue(breakEvents.get() == 1, "Mode 1 in-event rim wound must fire BreakEvent once, got " + breakEvents.get());
-                        h.assertTrue(receipts.isEmpty(), "Mode 1 in-event rim wound must abort with 0 receipts");
-                        h.assertTrue(level.getBlockState(cell).is(Blocks.DEEPSLATE), "Mode 1 source block must remain intact");
-                        // Verify claim was released cleanly by re-arming with intact eye
-                        activeMask.set(StormEyeMask.CLEAR);
-                        var retryCue = new StormScore.Cue(StormScore.Beat.PULL, now, 1, 0, 0, -1, 2L);
-                        var retryLift = new StormLift(op, stageId, cell, Direction.NORTH, 1);
-                        beam.arm(op, cell, retryCue, retryLift);
-                        h.assertTrue(beam.armed(1), "Mode 1 aborted claim must be immediately re-acquirable");
-                        beam.resetAll();
-                    } else if (mode == 2) {
-                        h.assertTrue(breakEvents.get() == 1, "Mode 2 in-event dark eye must fire BreakEvent once");
-                        h.assertTrue(receipts.isEmpty(), "Mode 2 in-event dark eye must abort with 0 receipts");
-                        h.assertTrue(level.getBlockState(cell).is(Blocks.DEEPSLATE), "Mode 2 source block must remain intact");
-                    } else if (mode == 3) {
-                        h.assertTrue(breakEvents.get() == 1, "Mode 3 intact eye must fire BreakEvent once");
-                        h.assertTrue(receipts.size() == 1, "Mode 3 intact eye must produce 1 receipt");
-                        h.assertTrue(level.getBlockState(cell).isAir(), "Mode 3 intact eye must excavate block to air");
-                        h.succeed();
-                        return;
-                    }
-                    startMode(mode + 1);
-                    pending = true;
+            waitTicks++;
+            long now = level.getGameTime();
+            var pkt = new StormPacket(stageId, now, origin, SCALE, StormPacket.Mode.LIVE, (long) cue.start(),
+                    StormScore.idle(), cue, cell, StormPaths.EMPTY, null);
+            var frame = rig.frame(pkt.sample(rig, now));
+            var receipts = beam.update(level, frame, pkt, cut, window, true);
+            boolean settled = !beam.armed(1);
+            if (settled) {
+                if (mode == 0) {
+                    h.assertTrue(breakEvents.get() == 0, "Mode 0 pre-event wound must not fire BreakEvent, got " + breakEvents.get());
+                    h.assertTrue(receipts.isEmpty(), "Mode 0 pre-event wound must produce 0 receipts");
+                    h.assertTrue(level.getBlockState(cell).is(Blocks.DEEPSLATE), "Mode 0 source block must remain intact");
+                } else if (mode == 1) {
+                    h.assertTrue(breakEvents.get() == 1, "Mode 1 in-event rim wound must fire BreakEvent once, got " + breakEvents.get());
+                    h.assertTrue(receipts.isEmpty(), "Mode 1 in-event rim wound must abort with 0 receipts");
+                    h.assertTrue(level.getBlockState(cell).is(Blocks.DEEPSLATE), "Mode 1 source block must remain intact");
+                    activeMask.set(StormEyeMask.CLEAR);
+                    var retryCue = new StormScore.Cue(StormScore.Beat.PULL, now, 1, 0, 0, -1, 2L);
+                    var retryLift = new StormLift(op, stageId, cell, Direction.NORTH, 1);
+                    beam.arm(op, cell, retryCue, retryLift);
+                    h.assertTrue(beam.armed(1), "Mode 1 aborted claim must be immediately re-acquirable");
+                    beam.resetAll();
+                } else if (mode == 2) {
+                    h.assertTrue(breakEvents.get() == 1, "Mode 2 in-event dark eye must fire BreakEvent once");
+                    h.assertTrue(receipts.isEmpty(), "Mode 2 in-event dark eye must abort with 0 receipts");
+                    h.assertTrue(level.getBlockState(cell).is(Blocks.DEEPSLATE), "Mode 2 source block must remain intact");
+                } else if (mode == 3) {
+                    h.assertTrue(breakEvents.get() == 1, "Mode 3 intact eye must fire BreakEvent once");
+                    h.assertTrue(receipts.size() == 1, "Mode 3 intact eye must produce 1 receipt");
+                    h.assertTrue(level.getBlockState(cell).isAir(), "Mode 3 intact eye must excavate block to air");
+                    cleanup();
+                    h.succeed();
                     return;
                 }
-                if (waitTicks >= 115) {
-                    h.fail("Mode " + mode + " timed out waiting for beam strike (events=" + breakEvents.get() + ")");
-                    return;
-                }
-                pending = true;
-                h.runAfterDelay(1, this::tickMode);
-            } finally {
-                if (!pending) cleanup();
+                startMode(mode + 1);
+                return;
+            }
+            if (waitTicks >= 115) {
+                cleanup();
+                h.fail("Mode " + mode + " timed out waiting for beam strike (events=" + breakEvents.get() + ")");
             }
         }
 
@@ -410,16 +397,18 @@ public final class StormAutonomousPatrolTests {
         for (int head = 0; head < StormBeam.HEADS; head++) {
             var c = patrol.center(head);
             int cx = c.getX() >> 4, cz = c.getZ() >> 4;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
                     var cp = new ChunkPos(cx + dx, cz + dz);
                     if (level.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
                 }
             }
         }
         Pig[] pigs = new Pig[StormBeam.HEADS];
-        int[] waited = {0};
+        var st = new Object() { boolean done; int elapsed; };
         Runnable cleanup = () -> {
+            if (st.done) return;
+            st.done = true;
             patrol.end(level.getGameTime(), "signal test end", false);
             for (var pig : pigs) if (pig != null && !pig.isRemoved()) pig.discard();
             try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
@@ -429,27 +418,18 @@ public final class StormAutonomousPatrolTests {
             forced.clear();
             clearAllTestMasks();
         };
-        Runnable[] poll = new Runnable[1];
-        poll[0] = () -> {
-            boolean pending = false;
+        h.onEachTick(() -> {
+            if (st.done) return;
+            st.elapsed++;
+            if (st.elapsed >= 116) {
+                cleanup.run();
+                h.fail("Timed out waiting for multi-head signal chunks");
+                return;
+            }
+            for (int head = 0; head < StormBeam.HEADS; head++) {
+                if (!TendrilTrace.loaded(level, patrol.center(head))) return;
+            }
             try {
-                boolean ready = true;
-                for (var cp : forced) {
-                    if (!level.isPositionEntityTicking(new BlockPos((cp.x << 4) + 8, 64, (cp.z << 4) + 8))) {
-                        ready = false;
-                        break;
-                    }
-                }
-                if (!ready) {
-                    waited[0] += 2;
-                    if (waited[0] >= 80) {
-                        h.fail("Timed out waiting for multi-head signal chunks");
-                        return;
-                    }
-                    pending = true;
-                    h.runAfterDelay(2, poll[0]);
-                    return;
-                }
                 long now = level.getGameTime();
                 for (int head = 0; head < StormBeam.HEADS; head++) {
                     var c = patrol.center(head);
@@ -468,12 +448,13 @@ public final class StormAutonomousPatrolTests {
                     double w = patrol.signals.weight(pigs[head]);
                     h.assertTrue(w > 0.10, "Expected head " + head + " signal weight > 0.10, got " + w);
                 }
+                cleanup.run();
                 h.succeed();
-            } finally {
-                if (!pending) cleanup.run();
+            } catch (Throwable t) {
+                cleanup.run();
+                throw t;
             }
-        };
-        h.runAfterDelay(2, poll[0]);
+        });
     }
 
     @GameTest(template = "joint", timeoutTicks = 120, batch = "autonomousPatrolState")
@@ -515,11 +496,14 @@ public final class StormAutonomousPatrolTests {
 
         var c1 = patrol.center(1);
         var eye1 = Vec3.atLowerCornerOf(ORIGIN).add(rig.head(1).eye().x(), rig.head(1).eye().y(), rig.head(1).eye().z());
+        var eye1Block = BlockPos.containing(eye1);
         forceCorridor(level, forced, eye1, Vec3.atCenterOf(c1), 8);
 
         Pig[] pigs = new Pig[2];
-        int[] waited = {0};
+        var st = new Object() { boolean done; int elapsed; };
         Runnable cleanup = () -> {
+            if (st.done) return;
+            st.done = true;
             patrol.end(level.getGameTime(), "unit test end", false);
             for (var pig : pigs) if (pig != null && !pig.isRemoved()) pig.discard();
             try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
@@ -529,27 +513,16 @@ public final class StormAutonomousPatrolTests {
             forced.clear();
             clearAllTestMasks();
         };
-        Runnable[] poll = new Runnable[1];
-        poll[0] = () -> {
-            boolean pending = false;
+        h.onEachTick(() -> {
+            if (st.done) return;
+            st.elapsed++;
+            if (st.elapsed >= 116) {
+                cleanup.run();
+                h.fail("Timed out waiting for multiPatrolLifetimeAndTargetFanOut chunks");
+                return;
+            }
+            if (!TendrilTrace.loaded(level, c1) || !TendrilTrace.loaded(level, eye1Block)) return;
             try {
-                boolean ready = true;
-                for (var cp : forced) {
-                    if (!level.isPositionEntityTicking(new BlockPos((cp.x << 4) + 8, 64, (cp.z << 4) + 8))) {
-                        ready = false;
-                        break;
-                    }
-                }
-                if (!ready) {
-                    waited[0] += 2;
-                    if (waited[0] >= 80) {
-                        h.fail("Timed out waiting for multiPatrolLifetimeAndTargetFanOut chunks");
-                        return;
-                    }
-                    pending = true;
-                    h.runAfterDelay(2, poll[0]);
-                    return;
-                }
                 for (int dy = -1; dy <= 3; dy++) {
                     for (int dx = -3; dx <= 3; dx++) {
                         for (int dz = -3; dz <= 3; dz++) {
@@ -610,12 +583,13 @@ public final class StormAutonomousPatrolTests {
                     ((net.minecraft.world.level.storage.PrimaryLevelData) level.getLevelData()).setGameTime(savedTime);
                     lifePatrol.end(savedTime, "lifetime check end", false);
                 }
+                cleanup.run();
                 h.succeed();
-            } finally {
-                if (!pending) cleanup.run();
+            } catch (Throwable t) {
+                cleanup.run();
+                throw t;
             }
-        };
-        h.runAfterDelay(2, poll[0]);
+        });
     }
 
     @GameTest(template = "joint", batch = "autonomousPatrolCleanup")
