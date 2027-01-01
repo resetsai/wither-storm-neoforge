@@ -5,6 +5,7 @@ import static io.github.resetsai.witherstorm.flex.GrowthRules.require;
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.motion.StormAim;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
+import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -29,6 +30,7 @@ import org.joml.Vector3dc;
  * never follows an entity. Passive contact does not enter the targeting list. */
 final class StormDraft implements StormPatrol.Order {
     static final int RADIUS=24, LIMIT=48, RANGE=192, NEAR=40, FAR=RANGE-RADIUS;
+    static final int MANUAL_RADIUS=64, MANUAL_RANGE=576, MANUAL_FAR=MANUAL_RANGE-MANUAL_RADIUS;
     static final double MIN_FORCE=.006, MAX_DELTA=.56;
     private final ServerPlayer owner;
     private final StormHunt lock;
@@ -110,7 +112,7 @@ final class StormDraft implements StormPatrol.Order {
         require(authorized(world,state),"仅允许主世界创造管理员在 96 格内授权已激活的 1∶1 牵引区");
         var at=StormPacket.target(point,state.origin(),1);
         double range=aligned.eye(cue.lead()).distance(at);
-        require(range>=NEAR && range<=FAR,"牵引试验中心须离眼面 40～168 格");
+        require(range>=NEAR && range<=MANUAL_FAR,"牵引试验中心须离眼面 40～512 格");
     }
 
     private StormDraft(ServerPlayer actor,StormPacket state,BlockPos focus,StormScore.Cue aim,StormHunt hunt,double radius) {
@@ -118,7 +120,7 @@ final class StormDraft implements StormPatrol.Order {
         lock=hunt;
         point=focus.immutable();
         center=Vec3.atCenterOf(point);
-        zone=new Zone(lock==null?center:Vec3.atCenterOf(lock.center()),radius);
+        zone=lock==null?null:new Zone(Vec3.atCenterOf(lock.center()),radius);
         stage=state.id();
         epoch=state.epoch();
         cue=aim;
@@ -184,12 +186,41 @@ final class StormDraft implements StormPatrol.Order {
 
     static double powerOf(StormFrame frame,StormScore.Cue stateCue,StormScore.Cue draftCue,long time) {
         int head=draftCue.lead();
-        if (head==stateCue.lead() && draftCue.equals(stateCue))
-            return frame.action().head(head).power();
+        double nativePower=frame.action().head(head).power();
+        if (nativePower>0 || (head==stateCue.lead() && draftCue.equals(stateCue)))
+            return nativePower;
         double t=time-draftCue.start();
         if (t<=68 || t>=128) return 0;
         if (t<76) return ease((t-68)/8.);
         return t<=116?1:ease((128-t)/12.);
+    }
+
+    /** Verify that a concurrent secondary draft's target is genuinely reachable and receives
+     * non-zero force under the actual shared multi-head pose during its active window. */
+    static boolean reachableInSharedPose(StormPacket state,StormRig rig,int head,BlockPos focus,
+                                         StormScore.Cue draftCue,long startTime) {
+        var targetVec=Vec3.atCenterOf(focus);
+        var originVec=Vec3.atLowerCornerOf(state.origin());
+        for (long age=72;age<=118;age++) {
+            long tick=startTime+age;
+            var sharedFrame=rig.frame(state.sample(rig,tick));
+            double power=powerOf(sharedFrame,state.cue(),draftCue,tick);
+            if (power<.35) continue;
+            var a=sharedFrame.eye(head);
+            var b=sharedFrame.forward(head);
+            var eye=originVec.add(a.x,a.y,a.z);
+            var axis=new Vec3(b.x,b.y,b.z);
+            var line=targetVec.subtract(eye);
+            double distance=line.length(),along=line.dot(axis);
+            if (!(along>12 && distance<=MANUAL_RANGE && along<StormRay.MAX)) continue;
+            var vol=StormLightShape.sample(sharedFrame,head,
+                    Math.min(StormRay.MAX,Math.max(4200.,distance+1)),false,1,new Matrix4f(),0,0,0,true);
+            if (vol==null) continue;
+            double width=.78*(vol.aperture()+vol.spread()*(along/vol.length()));
+            double radial=line.subtract(axis.scale(along)).length();
+            if (strength(radial/width,power)>=MIN_FORCE) return true;
+        }
+        return false;
     }
 
     StormPacket.Light light(ServerLevel world,StormFrame frame,StormPacket state,StormWindow window) {
@@ -248,7 +279,7 @@ final class StormDraft implements StormPatrol.Order {
         return clampPush(current,total);
     }
 
-    static Vec3 clampPush(Vec3 current,Vec3 totalPush) {
+    private static Vec3 clampPush(Vec3 current,Vec3 totalPush) {
         if (totalPush==null || !(current.lengthSqr()<=2.25)) return null;
         double length=totalPush.length();
         if (!Double.isFinite(length)) return null;
@@ -390,8 +421,10 @@ final class StormDraft implements StormPatrol.Order {
         var mask=StormEyeLedger.sample(world,head);
         if (mask.dark()) return false;
         nearby.clear();
-        double diameter=2*zone.radius();
-        var volumeBounds=AABB.ofSize(zone.origin(),diameter,diameter,diameter);
+        double searchRadius=lock==null?MANUAL_RADIUS:zone.radius();
+        double maxRange=lock==null?MANUAL_RANGE:RANGE;
+        double diameter=2*searchRadius;
+        var volumeBounds=AABB.ofSize(lock==null?center:zone.origin(),diameter,diameter,diameter);
         if (lock!=null) volumeBounds=volumeBounds.intersect(AABB.ofSize(center,2*RADIUS,2*RADIUS,2*RADIUS));
         world.getEntities(EntityTypeTest.forClass(Entity.class),volumeBounds,
                 e->true,nearby,LIMIT+1);
@@ -401,11 +434,12 @@ final class StormDraft implements StormPatrol.Order {
             if (!candidate(world,stage,e) || !seenInBeam.add(e.getUUID())) continue;
             var box=e.getBoundingBox();
             var mid=box.getCenter();
-            if (!zone.covers(mid,center) || !TendrilTrace.loaded(world,e.blockPosition())
+            boolean inside=lock==null?mid.distanceToSqr(center)<=MANUAL_RADIUS*MANUAL_RADIUS:zone.covers(mid,center);
+            if (!inside || !TendrilTrace.loaded(world,e.blockPosition())
                     || lock!=null && !world.mayInteract(owner,e.blockPosition())) continue;
             var line=mid.subtract(eye);
             double distance=line.length(),along=line.dot(axis);
-            if (!(along>12 && along<headLight.length() && distance<=RANGE)) continue;
+            if (!(along>12 && along<headLight.length() && distance<=maxRange)) continue;
             var radial=line.subtract(axis.scale(along));
             // Interior of the measured aperture only. No force on the ambient
             // glow or beyond the actual central stop in this first experiment.

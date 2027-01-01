@@ -51,10 +51,11 @@ record StormLightShape(Matrix4f modelView,float length,float aperture,float spre
         if (pose==null || head<0 || head>2 || !(length>0 && length<=6144) || divisor<1 || divisor>128) return null;
         var state=pose.head(head);
         double charge=state.charge();
-        if (surge && !(charge>0)) charge=1.;
+        boolean fallback=surge && !(charge>0);
+        if (fallback) charge=1.;
         double power=intensity(charge,head);
         if (!(power>0)) return null;
-        double boost=surge?(state.power()>0?state.power():1.):0;
+        double boost=surge?(state.power()>0?state.power():fallback?1.:0):0;
         var eye=view.eye(head);
         // Preserve the eye plane's roll as well as its forward direction.
         var mount=view.rig().head(head);

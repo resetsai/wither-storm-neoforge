@@ -19,7 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 /** Bindings are installed locally. Send only the performance and its accepted clock. */
 record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode,long epoch,
         Cue prior,Cue cue,BlockPos focus,StormPaths paths,Light beam,Pressure pressure,
-        List<Light> beams) implements CustomPacketPayload {
+        List<Light> beams,List<Cue> extraCues,long switchTick) implements CustomPacketPayload {
     static final Type<StormPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("witherstorm","storm_stage"));
     static final StreamCodec<RegistryFriendlyByteBuf,StormPacket> CODEC=StreamCodec.ofMember(StormPacket::write,StormPacket::read);
     enum Mode { STOP, BIND, LIVE, DEMO }
@@ -46,9 +46,14 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
     }
 
     StormPacket(UUID id,long time,BlockPos origin,int divisor,Mode mode,long epoch,Cue prior,Cue cue,
+                BlockPos focus,StormPaths paths,Light beam,Pressure pressure,List<Light> beams) {
+        this(id,time,origin,divisor,mode,epoch,prior,cue,focus,paths,beam,pressure,beams,List.of(),0L);
+    }
+
+    StormPacket(UUID id,long time,BlockPos origin,int divisor,Mode mode,long epoch,Cue prior,Cue cue,
                 BlockPos focus,StormPaths paths,Light beam,Pressure pressure) {
         this(id,time,origin,divisor,mode,epoch,prior,cue,focus,paths,beam,pressure,
-                beam==null?List.of():List.of(beam));
+                beam==null?List.of():List.of(beam),List.of(),0L);
     }
 
     StormPacket(UUID id,long time,BlockPos origin,int divisor,Mode mode,long epoch,Cue prior,Cue cue,
@@ -75,22 +80,40 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
             }
             beams=List.copyOf(beams);
         }
-        if (beam==null && !beams.isEmpty()) {
-            Light lead=null;
+        if (!beams.isEmpty()) {
+            Light expected=beams.getFirst();
             for (var item:beams) {
-                if (item.head()==cue.lead()) { lead=item; break; }
+                if (item.head()==cue.lead()) { expected=item; break; }
             }
-            beam=lead!=null?lead:beams.getFirst();
-        } else if (beam!=null && !beams.contains(beam)) {
-            throw new IllegalArgumentException("Primary beam missing from beam list");
+            if (beam==null) {
+                beam=expected;
+            } else if (!beam.equals(expected)) {
+                throw new IllegalArgumentException("Primary beam must match cue lead or first beam");
+            }
         }
+        if (extraCues==null || extraCues.isEmpty()) {
+            extraCues=List.of();
+        } else {
+            if (extraCues.size()>StormBeam.HEADS-1)
+                throw new IllegalArgumentException("Too many extra head cues");
+            int seenExtra=1<<cue.lead();
+            for (var ec:extraCues) {
+                if (ec==null || ec.beat()!=Beat.PULL || ec.discharge())
+                    throw new IllegalArgumentException("Invalid extra head cue");
+                int bit=1<<ec.lead();
+                if ((seenExtra&bit)!=0) throw new IllegalArgumentException("Duplicate extra head cue");
+                seenExtra|=bit;
+            }
+            extraCues=List.copyOf(extraCues);
+        }
+        if (switchTick<0) throw new IllegalArgumentException("Invalid switch tick");
         if (pressure!=null && (mode!=Mode.LIVE || divisor!=1 || cue.beat()!=Beat.IDLE
                 || prior.beat()!=Beat.IDLE || epoch>serverTime
-                || focus!=null || !beams.isEmpty() || paths.moving()))
+                || focus!=null || !beams.isEmpty() || !extraCues.isEmpty() || switchTick!=0 || paths.moving()))
             throw new IllegalArgumentException("Conflicting pressure and performance");
         if (focus!=null && (mode!=Mode.LIVE || cue.beat()!=Beat.PULL))
             throw new IllegalArgumentException("Invalid focus for performance");
-        if ((mode==Mode.STOP || mode==Mode.BIND) && (paths.moving() || !beams.isEmpty()))
+        if ((mode==Mode.STOP || mode==Mode.BIND) && (paths.moving() || !beams.isEmpty() || !extraCues.isEmpty() || switchTick!=0))
             throw new IllegalArgumentException("Stopped motion carries live data");
         if (divisor<1 || divisor>128 || serverTime<0 || epoch<0)
             throw new IllegalArgumentException("Invalid volume clock or scale");
@@ -129,6 +152,9 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
             b.writeDouble(pressure.before);
             b.writeDouble(pressure.after);
         }
+        b.writeByte(extraCues.size());
+        for (var ec:extraCues) writeCue(b,ec);
+        b.writeVarLong(switchTick);
     }
     private static StormPacket read(RegistryFriendlyByteBuf b) {
         var id=b.readUUID();
@@ -147,7 +173,12 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
         for (int i=0;i<count;i++)
             beams.add(new Light(b.readUnsignedByte(),b.readFloat(),b.readBoolean()));
         var pressure=b.readBoolean()?new Pressure(b.readUnsignedByte(),b.readDouble(),b.readDouble()):null;
-        return new StormPacket(id,serverTime,origin,divisor,mode,epoch,prior,cue,focus,paths,null,pressure,beams);
+        int extraCount=b.readUnsignedByte();
+        if (extraCount>StormBeam.HEADS-1) throw new IllegalArgumentException("Invalid extra cue count: "+extraCount);
+        List<Cue> extraCues=extraCount==0?List.of():new ArrayList<>(extraCount);
+        for (int i=0;i<extraCount;i++) extraCues.add(readCue(b));
+        long switchTick=b.readVarLong();
+        return new StormPacket(id,serverTime,origin,divisor,mode,epoch,prior,cue,focus,paths,null,pressure,beams,extraCues,switchTick);
     }
 
     Cue current(double tick) {
@@ -183,7 +214,7 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
 
     StormScore.Pose sample(StormRig rig,double tick) {
         if (focus==null) return sample(tick);
-        return StormScore.interrupt(tick,prior,aimed(rig,tick));
+        return StormScore.interruptAt(tick,switchTick,prior,aimed(rig,tick),extraCues);
     }
 
     /** Do not extrapolate a controlled path past the last accepted pair, even on a lost update. */
@@ -201,6 +232,7 @@ record StormPacket(UUID id,long serverTime,BlockPos origin,int divisor,Mode mode
     StormScore.Pose sample(double tick) {
         if (pressure!=null)
             return StormScore.closure(tick,pressure.head,pressure.gape(tick-serverTime+1));
-        return mode==Mode.DEMO ? StormScore.sample(tick,current(tick)) : StormScore.interrupt(tick,prior,current(tick));
+        return mode==Mode.DEMO ? StormScore.sample(tick,current(tick))
+                : StormScore.interruptAt(tick,switchTick,prior,current(tick),extraCues);
     }
 }
