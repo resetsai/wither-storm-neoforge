@@ -468,6 +468,7 @@ public final class StormAutonomousPatrolTests {
         var rig = StormAssets.load().join();
         var saved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
         var forced = new LinkedHashSet<ChunkPos>();
+        StormEyeLedger.setTestMask(1, StormEyeMask.CLEAR);
         var stage = newLiveStage(level, ORIGIN);
         level.getDataStorage().set(StormStage.FILE, stage);
         StormStage.update(level);
