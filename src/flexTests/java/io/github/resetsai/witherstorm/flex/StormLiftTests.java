@@ -201,14 +201,33 @@ public final class StormLiftTests {
         }
     }
 
-    @GameTest(template="joint",timeoutTicks=300)
+    @GameTest(template="joint",batch="stormLift",timeoutTicks=300)
     public static void boundedLift(GameTestHelper h) {
         var test=new StormLiftTests();
         test.world=h.getLevel();
         h.assertTrue(test.world.getServer() instanceof GameTestServer,"Dedicated GameTest only");
         int x=SITE.getX()>>4,z=SITE.getZ()>>4;
         h.assertTrue(test.world.setChunkForced(x,z,true),"Shared site");
-        h.runAfterDelay(30,()->{
+        try {
+            for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) test.world.getChunk(x+dx,z+dz);
+        } catch (RuntimeException | Error e) {
+            test.world.setChunkForced(x,z,false);
+            throw e;
+        }
+        var started=new boolean[]{false};
+        var elapsed=new int[]{0};
+        h.onEachTick(()->{
+            if (started[0]) return;
+            elapsed[0]++;
+            if (!TendrilTrace.loaded(test.world,SITE)) {
+                if (elapsed[0]>=298) {
+                    started[0]=true;
+                    test.world.setChunkForced(x,z,false);
+                    h.fail("Unloaded site");
+                }
+                return;
+            }
+            started[0]=true;
             try {
                 h.assertTrue(TendrilTrace.loaded(test.world,SITE),"Unloaded site");
                 test.run(h);
