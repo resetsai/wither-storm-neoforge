@@ -1,7 +1,7 @@
 # M6.2 Three-Head Autonomous Patrol & Retract Visual Verification Recipe (1:1 EXACT)
 # Verifies: 3 heads independently search, dwell (all 3 beams concurrent), and cleanly retract
-# Scale: 1:1 colossal (4336x3000x2942, divisor=1) at origin (80, 500, 160) so all 3 eye cones sit inside Overworld Y=[-64, 319]
-origin 80 500 160
+# Scale: 1:1 colossal (4336x3000x2942, divisor=1) at origin (80, 550, 160) so all 3 eyes & targets sit in Y=[137..311] (above terrain & below Y=319)
+origin 80 550 160
 hud off
 /gamerule doDaylightCycle false
 /gamerule doWeatherCycle false
@@ -9,60 +9,59 @@ hud off
 /time set 6000
 /weather clear
 
-# Force-load storm origin + 3 heads' forward observation sectors (radius 24 around eye + forward*84)
-/forceload add 49 129 111 191
-/forceload add -290 1130 -210 1220
-/forceload add 65 1210 145 1295
-/forceload add 370 1145 450 1235
+# Force-load storm origin (1 chunk) + eye sway zones + eye-to-target corridors
+/forceload add 80 160
+/forceload add -312 1060 -215 1255
+/forceload add 72 1140 140 1340
+/forceload add 375 1075 465 1275
 
-# Keep player near origin so storm stays active; use optical lens for cameras
+# Keep player near origin; wait for all forceloaded chunks to finish generating
 cam 0 -200 80 0 0 0
-wait 40
-/flex storm show 80 500 160 1
-wait 15
-/stormconfig range 24
-/flex storm idle
+wait 1400
 
-# Wait for 1:1 EXACT storm mesh bake (~9s) + chunk readiness + IDLE transition settle
-lens 0 -300 2450 0 -320 960
+# Show 1:1 storm (starts directly in LIVE IDLE)
+/flex storm show 80 550 160 1
+lens 0 -240 2450 0 -300 960
 fov 52
-wait 380
-realwait 40
+# Wait 520 real server ticks (~26s) for 1:1 EXACT storm mesh bake + STORM_VIEW_READY
+realwait 520
 
-# Summon 3 stationary daylight-safe monsters (Husks) at exact eye + forward*84 auto-anchored centers (Y in [87..256], strictly inside Overworld build bounds)
-/summon minecraft:husk -278 256 1174 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
-/summon minecraft:husk 106 87 1256 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
-/summon minecraft:husk 430 202 1191 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
-wait 20
+/stormconfig mode all
+/stormconfig range 24
+# Summon 3 peaceful-safe daylight-safe targets (Pigs) at exact neutral eye + forward*150 auto-anchored centers (Y in [137..303], clear of terrain & build ceiling)
+/summon minecraft:pig -297 303 1235 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:pig 106 137 1320 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:pig 445 249 1254 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+realwait 15
 
 # Shot 1: Wide 3-head front camera BEFORE autonomous patrol (proves full 1:1 storm with 0 beams in IDLE)
 shot M62_01_Idle_Before_Patrol
 
 # Start autonomous 3-head independent patrol (/flex storm patrol multi)
 /flex storm patrol multi
-# Wait for staggered acquisition (t+12/+18/+24) + charge rise (t+68..76) + full 3-beam dwell (t+76..116)
-wait 110
-realwait 10
+# Wait 105 real server ticks: staggered acquisition (t+12/+18/+24) + charge rise (t+68..76) -> all 3 heads at full power=1.0 dwell (age 93/87/81)
+realwait 105
 
 # Shot 2: Wide 3-head front camera during concurrent 3-head autonomous dwell (all 3 beams active)
-lens 0 -300 2450 0 -320 960
+lens 0 -240 2450 0 -300 960
 fov 52
+wait 3
 shot M62_02_ThreeHead_Autonomous_Dwell
 
-# Shot 3: Dramatic angled 3-head perspective showing all 3 beams in 3D space
-lens -420 -260 1850 40 -340 1020
+# Shot 3: Dramatic angled 3-head perspective above cloud layer showing all 3 beams in 3D space
+lens -460 -220 1900 40 -320 1050
 fov 54
-wait 6
+wait 3
 shot M62_03_ThreeHead_Angled_Dwell
 
 # Stop autonomous patrol -> clean retract of all 3 heads
 /flex storm patrol stop
-wait 40
-realwait 10
+realwait 45
 
 # Shot 4: Wide 3-head front camera AFTER retract (proves clean beam shutdown)
-lens 0 -300 2450 0 -320 960
+lens 0 -240 2450 0 -300 960
 fov 52
+wait 3
 shot M62_04_After_Retract_Clean
 
 quit

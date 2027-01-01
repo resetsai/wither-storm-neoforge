@@ -61,9 +61,10 @@ final class StormPatrol {
             if (useExplicit) {
                 centers[h]=center.immutable();
             } else {
-                var e=frame.eye(h);
-                var f=frame.forward(h);
-                var anchor=Vec3.atLowerCornerOf(stage.origin()).add(e.x+f.x*84.,e.y+f.y*84.,e.z+f.z*84.);
+                var m=rig.head(h);
+                var e=m.eye();
+                var f=m.forward();
+                var anchor=Vec3.atLowerCornerOf(stage.origin()).add(e.x()+f.x()*150.,e.y()+f.y()*150.,e.z()+f.z()*150.);
                 centers[h]=BlockPos.containing(anchor);
             }
         }

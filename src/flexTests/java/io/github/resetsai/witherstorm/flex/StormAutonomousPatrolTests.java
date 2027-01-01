@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -187,7 +187,7 @@ public final class StormAutonomousPatrolTests {
         private final GameTestHelper h;
         private final ServerLevel level;
         private final LinkedHashSet<ChunkPos> forced = new LinkedHashSet<>();
-        private final Husk[] husks = new Husk[StormBeam.HEADS];
+        private final Pig[] pigs = new Pig[StormBeam.HEADS];
         private final Vec3[] startPos = new Vec3[StormBeam.HEADS];
         private final BlockPos[] centers = new BlockPos[StormBeam.HEADS];
         private final Vec3[] eyePos = new Vec3[StormBeam.HEADS];
@@ -209,13 +209,13 @@ public final class StormAutonomousPatrolTests {
             try {
                 clearAllTestMasks();
                 var rig = StormAssets.load().join();
-                var idleFrame = rig.frame(StormScore.sample(0, StormScore.idle()));
                 for (int head = 0; head < StormBeam.HEADS; head++) {
-                    var e = idleFrame.eye(head);
-                    var f = idleFrame.forward(head);
-                    eyePos[head] = Vec3.atLowerCornerOf(ORIGIN).add(e.x, e.y, e.z);
-                    centers[head] = BlockPos.containing(eyePos[head].add(f.x * 84.0, f.y * 84.0, f.z * 84.0));
-                    forceCorridor(level, forced, eyePos[head], Vec3.atCenterOf(centers[head]), 6);
+                    var m = rig.head(head);
+                    var e = m.eye();
+                    var f = m.forward();
+                    eyePos[head] = Vec3.atLowerCornerOf(ORIGIN).add(e.x(), e.y(), e.z());
+                    centers[head] = BlockPos.containing(eyePos[head].add(f.x() * 150.0, f.y() * 150.0, f.z() * 150.0));
+                    forceCorridor(level, forced, eyePos[head], Vec3.atCenterOf(centers[head]), 10);
                 }
                 h.runAfterDelay(2, this::waitChunks);
             } catch (Throwable t) {
@@ -274,13 +274,13 @@ public final class StormAutonomousPatrolTests {
                         }
                     }
                 }
-                var husk = EntityType.HUSK.create(level);
-                husk.setNoAi(true);
-                husk.setNoGravity(true);
-                husk.moveTo(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 0, 0);
-                level.addFreshEntity(husk);
-                husks[head] = husk;
-                startPos[head] = husk.position();
+                var pig = EntityType.PIG.create(level);
+                pig.setNoAi(true);
+                pig.setNoGravity(true);
+                pig.moveTo(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 0, 0);
+                level.addFreshEntity(pig);
+                pigs[head] = pig;
+                startPos[head] = pig.position();
             }
 
             int res = executeCmd(level, op, "flex storm patrol multi");
@@ -312,7 +312,7 @@ public final class StormAutonomousPatrolTests {
                 if (sawAllThreeLocked && !sawAllThreePulled && pkt.beams().size() == 3) {
                     boolean allMoved = true;
                     for (int head = 0; head < StormBeam.HEADS; head++) {
-                        if (husks[head].position().distanceTo(startPos[head]) <= 0.05) {
+                        if (pigs[head].position().distanceTo(startPos[head]) <= 0.05) {
                             allMoved = false;
                             break;
                         }
@@ -332,10 +332,10 @@ public final class StormAutonomousPatrolTests {
                         h.assertTrue(stage.activePatrol().headAborts(1) >= 1,
                                 "Head 1 retract must increment headAborts[1]");
                         sawHead1Retracted = true;
-                        // Reset husk 1 back to center 1 and repair eye 1 so Head 1 can autonomously re-acquire
+                        // Reset pig 1 back to center 1 and repair eye 1 so Head 1 can autonomously re-acquire
                         var c1 = centers[1];
-                        husks[1].setPos(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() + 0.5);
-                        husks[1].setDeltaMovement(Vec3.ZERO);
+                        pigs[1].setPos(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() + 0.5);
+                        pigs[1].setDeltaMovement(Vec3.ZERO);
                         StormEyeLedger.setTestMask(1, StormEyeMask.CLEAR);
                         repairedHead1 = true;
                     }
@@ -372,7 +372,7 @@ public final class StormAutonomousPatrolTests {
                 try { executeCmd(level, op, "flex storm patrol stop"); } catch (Exception ignored) {}
                 try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
             }
-            for (var husk : husks) if (husk != null && !husk.isRemoved()) husk.discard();
+            for (var pig : pigs) if (pig != null && !pig.isRemoved()) pig.discard();
             if (op != null && !op.isRemoved()) level.removePlayerImmediately(op, Entity.RemovalReason.DISCARDED);
             level.getDataStorage().set(StormStage.FILE, savedStage);
             for (var cp : forced) level.setChunkForced(cp.x, cp.z, false);
@@ -394,6 +394,7 @@ public final class StormAutonomousPatrolTests {
         tag.putInt("Divisor", 1);
         tag.putLong("Epoch", 1);
         var policy = new StormPolicy(id, null);
+        policy.mode(StormPolicy.Mode.ALL);
         policy.range(StormDraft.RADIUS);
         tag.put("Targeting", policy.save());
         return StormStage.FACTORY.deserializer().apply(tag, level.registryAccess());
@@ -420,8 +421,9 @@ public final class StormAutonomousPatrolTests {
             double t = i / (double) steps;
             var p = BlockPos.containing(from.lerp(to, t));
             int cx = p.getX() >> 4, cz = p.getZ() >> 4;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
+            int pad = i <= 2 ? 2 : 1;
+            for (int dx = -pad; dx <= pad; dx++) {
+                for (int dz = -pad; dz <= pad; dz++) {
                     var cp = new ChunkPos(cx + dx, cz + dz);
                     if (level.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
                 }
