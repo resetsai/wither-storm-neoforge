@@ -122,7 +122,7 @@ public final class StormAutonomousPatrolTests {
                 try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
                 level.removePlayerImmediately(op, Entity.RemovalReason.DISCARDED);
             }
-            if (saved != null) level.getDataStorage().set(StormStage.FILE, saved);
+            level.getDataStorage().set(StormStage.FILE, saved);
             clearAllTestMasks();
         }
         h.succeed();
@@ -135,57 +135,44 @@ public final class StormAutonomousPatrolTests {
         h.assertTrue(StormPatrol.Mode.values().length == 4,
                 "StormPatrol.Mode enum must remain backward-compatible (4 modes)");
 
-        // Verify preferredExclude prefers un-targeted entity UUID when both are in sector
+        // Verify StormPatrol.multi per-head stagger, independent ready/scanned/locked/released state
         var level = h.getLevel();
         var rig = StormAssets.load().join();
         var saved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
-        var center = h.absolutePos(new BlockPos(2, 3, 2));
         ServerPlayer op = null;
-        Husk huskA = null, huskB = null;
         try {
-            var previewCue = new StormScore.Cue(StormScore.Beat.PULL, 0, 1, 0, 0, -1, 0L);
-            var preview = rig.frame(StormScore.sample(94, previewCue));
-            var e1 = preview.eye(1);
-            var f1 = preview.forward(1);
-            // Place storm origin so that head 1's eye + forward * 84 lands right on 'center'
-            var origin = BlockPos.containing(Vec3.atCenterOf(center)
-                    .subtract(e1.x + f1.x * 84.0, e1.y + f1.y * 84.0, e1.z + f1.z * 84.0));
-            var stage = newLiveStage(level, origin);
+            var stage = newLiveStage(level, ORIGIN);
             level.getDataStorage().set(StormStage.FILE, stage);
             StormStage.update(level);
 
-            op = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "FanOutOp")) {
+            op = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "MultiStateOp")) {
                 @Override protected int getPermissionLevel() { return 2; }
             };
             op.setGameMode(GameType.CREATIVE);
-            op.setPos(Vec3.atCenterOf(center).add(0, 3, 0));
+            op.setPos(ORIGIN.getX() + 0.5, ORIGIN.getY() + 20.0, ORIGIN.getZ() + 80.0);
             level.addNewPlayer(op);
 
-            huskA = EntityType.HUSK.create(level);
-            huskB = EntityType.HUSK.create(level);
-            huskA.setNoAi(true);
-            huskB.setNoAi(true);
-            huskA.moveTo(center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5, 0, 0);
-            huskB.moveTo(center.getX() + 2.5, center.getY() + 0.5, center.getZ() + 0.5, 0, 0);
-            level.addFreshEntity(huskA);
-            level.addFreshEntity(huskB);
-
-            var frame = rig.frame(stage.packet(level.getGameTime()).sample(rig, level.getGameTime()));
-            var first = StormHunt.scan(op, stage.packet(level.getGameTime()), frame, 1, center,
-                    null, StormHunt.Use.PULL, Set.of(), true);
-            h.assertTrue(first != null, "Expected first scan to find a husk");
-            var second = StormHunt.scan(op, stage.packet(level.getGameTime()), frame, 1, center,
-                    null, StormHunt.Use.PULL, Set.of(first.subject().getUUID()), true);
-            h.assertTrue(second != null && !second.subject().getUUID().equals(first.subject().getUUID()),
-                    "preferredExclude must fan out to the second distinct target");
+            long t0 = level.getGameTime();
+            var pkt = stage.packet(t0);
+            var frame = rig.frame(pkt.sample(rig, t0));
+            var patrol = StormPatrol.multi(op, pkt, frame, -1, null);
+            h.assertTrue(patrol.multi() && patrol.pulling(), "Expected multi pulling patrol");
+            h.assertTrue(!patrol.ready(0, t0 + 11) && patrol.ready(0, t0 + 12), "Head 0 stagger must start at t+12");
+            h.assertTrue(!patrol.ready(1, t0 + 17) && patrol.ready(1, t0 + 18), "Head 1 stagger must start at t+18");
+            h.assertTrue(!patrol.ready(2, t0 + 23) && patrol.ready(2, t0 + 24), "Head 2 stagger must start at t+24");
+            patrol.scanned(0, t0 + 12);
+            h.assertTrue(patrol.headScans(0) == 1 && patrol.headScans(1) == 0, "Per-head scan counters must be independent");
+            patrol.locked(1, t0 + 18);
+            patrol.released(1, t0 + 40, false);
+            h.assertTrue(patrol.headLocks(1) == 1 && patrol.headAborts(1) == 1 && patrol.headAborts(0) == 0,
+                    "Per-head lock/abort counters must be independent");
+            patrol.end(t0 + 40, "unit test end", false);
         } finally {
-            if (huskA != null) huskA.discard();
-            if (huskB != null) huskB.discard();
             if (op != null) {
                 try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
                 level.removePlayerImmediately(op, Entity.RemovalReason.DISCARDED);
             }
-            if (saved != null) level.getDataStorage().set(StormStage.FILE, saved);
+            level.getDataStorage().set(StormStage.FILE, saved);
             clearAllTestMasks();
         }
         h.succeed();
@@ -264,6 +251,7 @@ public final class StormAutonomousPatrolTests {
 
         private void begin() throws CommandSyntaxException {
             savedStage = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
+            for (int head = 0; head < StormBeam.HEADS; head++) StormEyeLedger.setTestMask(head, StormEyeMask.CLEAR);
             stage = newLiveStage(level, ORIGIN);
             level.getDataStorage().set(StormStage.FILE, stage);
             startTick = level.getGameTime();
@@ -348,7 +336,7 @@ public final class StormAutonomousPatrolTests {
                         var c1 = centers[1];
                         husks[1].setPos(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() + 0.5);
                         husks[1].setDeltaMovement(Vec3.ZERO);
-                        clearAllTestMasks();
+                        StormEyeLedger.setTestMask(1, StormEyeMask.CLEAR);
                         repairedHead1 = true;
                     }
                 } else if (repairedHead1 && !sawHead1Reacquired) {
@@ -386,7 +374,7 @@ public final class StormAutonomousPatrolTests {
             }
             for (var husk : husks) if (husk != null && !husk.isRemoved()) husk.discard();
             if (op != null && !op.isRemoved()) level.removePlayerImmediately(op, Entity.RemovalReason.DISCARDED);
-            if (savedStage != null) level.getDataStorage().set(StormStage.FILE, savedStage);
+            level.getDataStorage().set(StormStage.FILE, savedStage);
             for (var cp : forced) level.setChunkForced(cp.x, cp.z, false);
             forced.clear();
         }

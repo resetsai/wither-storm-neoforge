@@ -1,7 +1,7 @@
 # M6.2 Three-Head Autonomous Patrol & Retract Visual Verification Recipe (1:1 EXACT)
 # Verifies: 3 heads independently search, dwell (all 3 beams concurrent), and cleanly retract
-# Scale: 1:1 colossal (4336x3000x2942, divisor=1) at origin (80, 1650, 160)
-origin 80 1650 160
+# Scale: 1:1 colossal (4336x3000x2942, divisor=1) at origin (80, 500, 160) so all 3 eye cones sit inside Overworld Y=[-64, 319]
+origin 80 500 160
 hud off
 /gamerule doDaylightCycle false
 /gamerule doWeatherCycle false
@@ -16,9 +16,9 @@ hud off
 /forceload add 370 1145 450 1235
 
 # Keep player near origin so storm stays active; use optical lens for cameras
-cam 0 20 80 0 0 0
+cam 0 -200 80 0 0 0
 wait 40
-/flex storm show 80 1650 160 1
+/flex storm show 80 500 160 1
 wait 15
 /stormconfig range 24
 /flex storm idle
@@ -26,24 +26,25 @@ wait 15
 # Wait for 1:1 EXACT storm mesh bake (~9s) + chunk readiness + IDLE transition settle
 lens 0 -300 2450 0 -320 960
 fov 52
-wait 320
+wait 380
+realwait 40
 
-# Summon 3 stationary daylight-safe monsters (Husks) at exact eye + forward*84 auto-anchored centers
-/summon minecraft:husk -278 1406 1174 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
-/summon minecraft:husk 106 1237 1256 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
-/summon minecraft:husk 430 1352 1191 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+# Summon 3 stationary daylight-safe monsters (Husks) at exact eye + forward*84 auto-anchored centers (Y in [87..256], strictly inside Overworld build bounds)
+/summon minecraft:husk -278 256 1174 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:husk 106 87 1256 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+/summon minecraft:husk 430 202 1191 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 wait 20
 
-# Shot 1: Wide 3-head front camera BEFORE autonomous patrol (proves 0 beams in IDLE)
+# Shot 1: Wide 3-head front camera BEFORE autonomous patrol (proves full 1:1 storm with 0 beams in IDLE)
 shot M62_01_Idle_Before_Patrol
 
 # Start autonomous 3-head independent patrol (/flex storm patrol multi)
 /flex storm patrol multi
-# Wait for staggered acquisition (t+12/+18/+24) + charge rise (t+68..76) + full 3-beam dwell
-wait 140
+# Wait for staggered acquisition (t+12/+18/+24) + charge rise (t+68..76) + full 3-beam dwell (t+76..116)
+wait 110
 realwait 10
 
-# Shot 2: Wide 3-head front camera during concurrent 3-head autonomous dwell
+# Shot 2: Wide 3-head front camera during concurrent 3-head autonomous dwell (all 3 beams active)
 lens 0 -300 2450 0 -320 960
 fov 52
 shot M62_02_ThreeHead_Autonomous_Dwell

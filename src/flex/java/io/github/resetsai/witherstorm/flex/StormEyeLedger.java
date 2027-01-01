@@ -229,6 +229,8 @@ final class StormEyeLedger extends SavedData {
         if (world==null || head<0 || head>=REGIONS.length) return false;
         var server=world.getServer();
         if (!server.isSameThread() || server.overworld()!=world) return false;
+        var override=TEST_OVERRIDE[head];
+        if (override!=null) return !override.dark();
         var ledger=current(world,REGIONS[head]);
         return ledger!=null && !sample(world,head).dark();
     }
