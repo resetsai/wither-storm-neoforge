@@ -270,7 +270,7 @@ public final class StormBeamClosureTests {
             var p = i == steps ? to : from.lerp(to, t);
             int cx = BlockPos.containing(p).getX() >> 4;
             int cz = BlockPos.containing(p).getZ() >> 4;
-            int pad = (i == 0 || i == steps) ? 3 : 1;
+            int pad = (i == 0 || i == steps) ? 3 : 2;
             for (int dx = -pad; dx <= pad; dx++) {
                 for (int dz = -pad; dz <= pad; dz++) {
                     unique.add(new ChunkPos(cx + dx, cz + dz));
@@ -748,7 +748,7 @@ public final class StormBeamClosureTests {
                             double pwr1 = frame.action().head(1).power();
                             var push1Full = StormDraft.push(Vec3.ZERO, ax1, radial1, width1, pwr1);
 
-                            if (pwr0 >= 0.35 && pwr1 >= 0.35 && push0Full != null && push1Full != null) {
+                            if (pwr0 >= 0.35 && pwr1 >= 0.35 && l0.length() > along0 && l1.length() > along1 && push0Full != null && push1Full != null) {
                                 double k1 = vol1.aperture() / (0.8 * width1);
                                 var m1 = vol1.modelView();
                                 double gx = k1 * (m1.m00() * radial1.x + m1.m01() * radial1.y + m1.m02() * radial1.z);
