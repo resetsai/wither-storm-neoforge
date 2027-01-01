@@ -114,7 +114,7 @@ final class ThroatRouter {
             Predicate<BlockPos> reserved,
             Predicate<BlockPos> connected,
             IntFunction<StormEyeMask> eyeMaskSampler) {
-        if (!isTier1to3(candidate)) {
+        if (!level.getServer().isSameThread() || level.noSave || !isTier1to3(candidate)) {
             return new TissueRepair.Dispatch(TissueRepair.Route.ORBIT_INJECTION, null, 0);
         }
         WoundQueue.Selection selection = queue.selectWithLiningFeedback(
@@ -144,13 +144,17 @@ final class ThroatRouter {
             long nowTick,
             Predicate<BlockPos> reserved,
             Predicate<BlockPos> connected) {
+        if (!level.getServer().isSameThread() || level.noSave) {
+            return TissueRepair.Route.ORBIT_INJECTION;
+        }
         Optional<WoundFront> inspected = wounds.inspect(level, volume, target, reserved, connected);
         if (inspected.isEmpty()) {
             return TissueRepair.Route.ORBIT_INJECTION;
         }
         WoundFront front = inspected.get();
         if (front.linedBlocked()) {
-            queue.recordGlassLined(target, nowTick, front.reason() == WoundFront.Reason.GLASS_FACE);
+            int mask = front.reason() == WoundFront.Reason.GLASS_FACE ? WoundQueue.glassFaceMask(level, target) : 0;
+            queue.recordGlassLined(target, nowTick, mask);
             return TissueRepair.Route.LINED_BLOCKED;
         }
         queue.clearGlassDebounceSingle(target);

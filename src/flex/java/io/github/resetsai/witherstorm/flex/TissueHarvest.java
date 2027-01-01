@@ -32,7 +32,7 @@ final class TissueHarvest {
         var tool = player.getMainHandItem();
         var old = tool.copy();
         var book = ctx.rig().growth.tissue;
-        if (!ctx.live() || !book.owns(ctx.rig(),local,state)
+        if (!gridReady(grid,at) || !ctx.live() || !book.owns(ctx.rig(),local,state)
                 || !tool.isEmpty() && !tool.getItem().canAttackBlock(state,grid,at,player)
                 || !player.isCreative() && !state.canHarvestBlock(grid,at,player)) return false;
         var silk = grid.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SILK_TOUCH);
@@ -60,7 +60,8 @@ final class TissueHarvest {
         var grid = ctx.grid();
         var at = ctx.address(local);
         var book = ctx.rig().growth.tissue;
-        if (state.hasBlockEntity() || !state.getFluidState().isEmpty() || grid.getBlockEntity(at)!=null
+        if (!gridReady(grid,at) || state.hasBlockEntity() || !state.getFluidState().isEmpty()
+                || grid.getBlockEntity(at)!=null
                 || !ctx.permits(local,VolumeActionEvent.Operation.BREAK)
                 || !book.owns(ctx.rig(),local,state)
                 || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(grid,at,state,player)).isCanceled()
@@ -136,14 +137,18 @@ final class TissueHarvest {
         return validCommon(ctx,hit,cargo.state(),tool,old) && cargo.matches(grid,at);
     }
 
-    private static boolean validStorm(VolumeAccess ctx,ProjectedGrid.Hit hit,BlockState state,ItemStack tool,ItemStack old) {
-        var grid = ctx.grid();
-        var at = ctx.address(hit.pos());
+    private static boolean gridReady(ServerLevel grid,BlockPos at) {
         return grid.getServer().isSameThread()
                 && !grid.noSave
                 && grid.isInWorldBounds(at)
                 && grid.isPositionEntityTicking(at)
-                && grid.hasChunkAt(at)
+                && grid.hasChunkAt(at);
+    }
+
+    private static boolean validStorm(VolumeAccess ctx,ProjectedGrid.Hit hit,BlockState state,ItemStack tool,ItemStack old) {
+        var grid = ctx.grid();
+        var at = ctx.address(hit.pos());
+        return gridReady(grid,at)
                 && validCommon(ctx,hit,state,tool,old)
                 && grid.getBlockState(at)==state
                 && grid.getBlockEntity(at)==null

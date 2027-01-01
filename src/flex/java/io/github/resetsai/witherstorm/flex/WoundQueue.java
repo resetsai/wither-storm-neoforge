@@ -6,16 +6,15 @@ import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Deterministic, incremental anatomical priority selector for 1:1 full-body wounds.
@@ -44,7 +43,7 @@ final class WoundQueue {
     private final StormEyeLayout[] eyes;
     private final Map<Section, BlockPos[]> activeBySection = new HashMap<>();
     private final Map<BlockPos, Long> linedUntil = new HashMap<>();
-    private final Set<BlockPos> linedByFace = new HashSet<>();
+    private final Map<BlockPos, Integer> linedFaceMask = new HashMap<>();
     private final Map<BlockPos, Long> cooldownUntil = new HashMap<>();
     private int seenClearGeneration;
     private long seenSyncVersion;
@@ -61,41 +60,59 @@ final class WoundQueue {
     void clear() {
         activeBySection.clear();
         linedUntil.clear();
-        linedByFace.clear();
+        linedFaceMask.clear();
         cooldownUntil.clear();
         seenSyncVersion = 0L;
     }
 
-    /** Records glass-lining debounce using {@link WoundFront#GLASS_DEFLECT_COOLDOWN_TICKS}. */
-    void recordGlassLined(BlockPos pos, long nowTick) {
-        recordGlassLined(pos, nowTick, false);
+    /** Computes 6-bit axial mask of live {@link Blocks#GLASS} neighbors without loading cold chunks. */
+    static int glassFaceMask(ServerLevel level, BlockPos pos) {
+        int mask = 0;
+        for (Direction face : FACES) {
+            var state = BodyWounds.liveState(level, pos.relative(face));
+            if (state != null && state.is(Blocks.GLASS)) {
+                mask |= 1 << face.get3DDataValue();
+            }
+        }
+        return mask;
     }
 
-    void recordGlassLined(BlockPos pos, long nowTick, boolean faceBlocked) {
+    /** Records glass-lining debounce using {@link WoundFront#GLASS_DEFLECT_COOLDOWN_TICKS}. */
+    void recordGlassLined(BlockPos pos, long nowTick) {
+        recordGlassLined(pos, nowTick, 0);
+    }
+
+    void recordGlassLined(BlockPos pos, long nowTick, int faceMask) {
         var key = pos.immutable();
         linedUntil.put(key, nowTick + WoundFront.GLASS_DEFLECT_COOLDOWN_TICKS);
-        if (faceBlocked) linedByFace.add(key);
-        else linedByFace.remove(key);
+        if (faceMask != 0) linedFaceMask.put(key, faceMask);
+        else linedFaceMask.remove(key);
     }
 
     /** Clears glass-lining debounce on {@code pos} alone (never clears unrelated neighbors). */
     void clearGlassDebounceSingle(BlockPos pos) {
         linedUntil.remove(pos);
-        linedByFace.remove(pos);
+        linedFaceMask.remove(pos);
     }
 
     /**
-     * Immediately clears glass-lining debounce at {@code pos} and any 6-axial neighbor that was
-     * specifically debounced by {@link WoundFront.Reason#GLASS_FACE}, without disturbing neighbors
-     * whose own cell is still covered by {@link WoundFront.Reason#GLASS}.
+     * Clears glass-lining debounce at {@code pos} and removes only the opposite directional bit from
+     * any 6-axial neighbor debounced by {@link WoundFront.Reason#GLASS_FACE}; a neighbor's debounce
+     * expires only once all of its recorded glass faces have been cleared.
      */
     void clearGlassDebounce(BlockPos pos) {
         clearGlassDebounceSingle(pos);
-        if (linedByFace.isEmpty()) return;
+        if (linedFaceMask.isEmpty()) return;
         for (Direction face : FACES) {
             var neighbor = pos.relative(face);
-            if (linedByFace.remove(neighbor)) {
+            Integer mask = linedFaceMask.get(neighbor);
+            if (mask == null) continue;
+            int remaining = mask & ~(1 << face.getOpposite().get3DDataValue());
+            if (remaining == 0) {
+                linedFaceMask.remove(neighbor);
                 linedUntil.remove(neighbor);
+            } else {
+                linedFaceMask.put(neighbor, remaining);
             }
         }
     }
@@ -156,7 +173,7 @@ final class WoundQueue {
     void pruneExpired(long nowTick) {
         linedUntil.entrySet().removeIf(e -> {
             if (e.getValue() <= nowTick) {
-                linedByFace.remove(e.getKey());
+                linedFaceMask.remove(e.getKey());
                 return true;
             }
             return false;
@@ -274,6 +291,9 @@ final class WoundQueue {
             Predicate<BlockPos> reserved,
             Predicate<BlockPos> connected,
             IntFunction<StormEyeMask> eyeMaskSampler) {
+        if (!level.getServer().isSameThread() || level.noSave) {
+            return new Selection(Optional.empty(), Optional.empty());
+        }
         sync(wounds);
         pruneExpired(nowTick);
         if (activeBySection.isEmpty()) {
@@ -311,7 +331,8 @@ final class WoundQueue {
             }
             WoundFront front = inspected.get();
             if (front.linedBlocked()) {
-                recordGlassLined(entry.pos, nowTick, front.reason() == WoundFront.Reason.GLASS_FACE);
+                int mask = front.reason() == WoundFront.Reason.GLASS_FACE ? glassFaceMask(level, entry.pos) : 0;
+                recordGlassLined(entry.pos, nowTick, mask);
                 if (firstNewlyLined == null) {
                     firstNewlyLined = entry.pos;
                 }

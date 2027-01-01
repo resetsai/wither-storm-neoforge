@@ -59,7 +59,9 @@ record TissueRepair(BlockPos local,BlockState state) {
     private static boolean clear(GrowthLedger ledger,VolumeAccess ctx,ItemEntity item,BlockPos local) {
         var grid = ctx.grid();
         var at = ctx.address(local);
-        if (!ctx.live() || grid.noSave || !BeamExcavation.delivered(ctx.player(),item)
+        if (!ctx.live() || !grid.getServer().isSameThread() || grid.noSave
+                || !grid.isInWorldBounds(at) || !grid.hasChunkAt(at)
+                || !BeamExcavation.delivered(ctx.player(),item)
                 || !ctx.rig().contains(local) || !grid.isPositionEntityTicking(at)
                 || !grid.getWorldBorder().isWithinBounds(at) || !grid.mayInteract(ctx.player(),at)
                 || grid.getBlockEntity(at)!=null || grid.captureBlockSnapshots || grid.restoringBlockSnapshots

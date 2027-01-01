@@ -5,11 +5,15 @@ import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import io.netty.buffer.Unpooled;
+import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
@@ -27,7 +31,10 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
@@ -178,10 +185,38 @@ public final class AssimilationLiningTests {
                 if (phase == 1) {
                     h.assertTrue(rig.projected().cells.coated(PANEL),
                             "CellGrid.cover must accept assimilated STORM without throwing");
+                    var pkt = FramePacket.between(rig, null, -1L);
+                    var raw = new RegistryFriendlyByteBuf(
+                            Unpooled.buffer(), world.registryAccess(), ConnectionType.NEOFORGE);
+                    try {
+                        FramePacket.CODEC.encode(raw, pkt);
+                        var applied = FramePacket.CODEC.decode(raw).apply(null);
+                        h.assertTrue(applied.coated(PANEL),
+                                "FramePacket CODEC/apply must round-trip COVER-flagged STORM");
+                    } finally {
+                        raw.release();
+                    }
                     var center = ctx.center(PANEL);
                     PlayerFixture.look(player, center.add(0, 0, -3), center);
                     var hit = Aim.pick(player, rig.projected());
                     h.assertTrue(hit != null && PANEL.equals(hit.pos()), "Player must aim at PANEL for silk harvest");
+                    boolean[] breakFired = {false};
+                    Consumer<BlockEvent.BreakEvent> spy = e -> {
+                        if (target.equals(e.getPos())) breakFired[0] = true;
+                    };
+                    NeoForge.EVENT_BUS.addListener(spy);
+                    boolean prevNoSave = grid.noSave;
+                    try {
+                        grid.noSave = true;
+                        h.assertFalse(TissueHarvest.destroy(ctx, hit, stormState),
+                                "TissueHarvest.destroy must fail closed when grid.noSave is true");
+                        h.assertFalse(breakFired[0], "grid.noSave fail-closed must not fire BreakEvent");
+                        h.assertTrue(grid.getBlockState(target).equals(stormState),
+                                "grid.noSave fail-closed must leave STORM block untouched");
+                    } finally {
+                        grid.noSave = prevNoSave;
+                        NeoForge.EVENT_BUS.unregister(spy);
+                    }
                     var silkTool = new ItemStack(Items.DIAMOND_PICKAXE);
                     var silk = world.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
                             .getHolderOrThrow(Enchantments.SILK_TOUCH);
@@ -208,11 +243,13 @@ public final class AssimilationLiningTests {
                 h.assertTrue(hit != null && PANEL.equals(hit.pos()), "Player must aim at PANEL for plain harvest");
                 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
                 var box = new AABB(hit.world(), hit.world()).inflate(2.0);
+                int before = world.getEntitiesOfClass(ItemEntity.class, box).size();
                 h.assertTrue(TissueHarvest.destroy(ctx, hit, stormState),
                         "Plain harvest of assimilated STORM must succeed");
+                h.assertTrue(grid.isEmptyBlock(target), "Plain-harvested STORM cell must be removed");
                 var drops = world.getEntitiesOfClass(ItemEntity.class, box);
-                h.assertTrue(drops.size() == 1
-                        && drops.getFirst().getItem().is(ShellBlocks.STORM.get().asItem()),
+                h.assertTrue(drops.size() == before + 1
+                        && drops.getLast().getItem().is(ShellBlocks.STORM.get().asItem()),
                         "Plain harvest of STORM must yield 1x STORM block");
                 drops.forEach(ItemEntity::discard);
                 return true;
@@ -283,6 +320,33 @@ public final class AssimilationLiningTests {
         reloaded.load(world);
         h.assertTrue(reloaded.ringCapacity() == 12 && reloaded.stored() == 0 && reloaded.placed() == 0,
                 "Reloaded StageSupply must preserve Format-1 state and conservation");
+
+        var recStage = UUID.randomUUID();
+        var recFile = new StageSupplyFile(world, recStage);
+        var ids = new StageSupplyIds(recStage);
+        var unitId = UUID.randomUUID();
+        ids.add(recFile, unitId);
+        var reserve = new StormReserve();
+        reserve.add(Blocks.STONE.defaultBlockState(), 2);
+        reserve.addDebris(ShellBlocks.STORM.get().defaultBlockState(), 1);
+        var src = new BlockPos(10, 64, 10);
+        short visual = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STONE, 0);
+        var unit = new FlowPath.Unit(unitId, 12L, Vec3.atCenterOf(src), Vec3.atCenterOf(src), null, visual);
+        var flights = new LinkedHashMap<UUID, StageSupply.Flight>();
+        flights.put(unitId, new StageSupply.Flight(unit, src, BlockCargo.legacy(Blocks.STONE), -1L, false));
+        var nonEmpty = StageSupplyRecord.save(recStage, 40L, 3L, 12, ids, reserve, new CarryRack(), flights);
+        var readIds = new StageSupplyIds(recStage);
+        var loaded = StageSupplyRecord.read(nonEmpty, recStage, recFile, readIds, 4, (a, b) -> a.distanceToSqr(b) <= 4.0);
+        h.assertTrue(loaded.clock() == 40L && loaded.placed() == 3L && loaded.ringCapacity() == 12
+                && loaded.reserve().size() == 3 && loaded.reserve().debrisCount() == 1
+                && loaded.flights().size() == 1 && loaded.flights().containsKey(unitId),
+                "StageSupplyRecord must round-trip non-empty Flying/Reserve/Spent");
+        var badShred = nonEmpty.copy();
+        badShred.getList("Flying", 10).getCompound(0).putLong("ShredStart", 20L);
+        try {
+            StageSupplyRecord.read(badShred, recStage, recFile, new StageSupplyIds(recStage), 4, (a, b) -> true);
+            h.fail("Mismatched ShredStart without shred phase must fail closed");
+        } catch (IllegalStateException expected) {}
         h.succeed();
     }
 
@@ -322,7 +386,17 @@ public final class AssimilationLiningTests {
                         }
                         if (bPos != null) break;
                     }
-                    if (bPos != null) return new BlockPos[]{a, bPos, supportB};
+                    if (bPos != null) {
+                        for (Direction d3 : Direction.values()) {
+                            var other = a.relative(d3);
+                            if (other.equals(bPos) || other.equals(supportB)) continue;
+                            if (!secA.equals(Section.at(other.getX(), other.getY(), other.getZ()))) continue;
+                            int os = volume.stateAt(other.getX(), other.getY(), other.getZ());
+                            if (os > 0 && !states[os].is(Blocks.GLASS)) {
+                                return new BlockPos[]{a, bPos, other, supportB};
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -343,7 +417,8 @@ public final class AssimilationLiningTests {
         var trio = findAdjacentBodyPair(volume, queue, world.getMinBuildHeight() + 4, world.getMaxBuildHeight() - 4);
         var cellA = trio[0];
         var cellB = trio[1];
-        var supportB = trio[2];
+        var otherAdj = trio[2];
+        var supportB = trio[3];
         var sec = Section.at(cellA.getX(), cellA.getY(), cellA.getZ());
         var authoredSupportB = palette[volume.stateAt(supportB.getX(), supportB.getY(), supportB.getZ())];
         int cx = cellA.getX() >> 4;
@@ -367,6 +442,7 @@ public final class AssimilationLiningTests {
             }
             var origA = world.getBlockState(cellA);
             var origB = world.getBlockState(cellB);
+            var origOther = world.getBlockState(otherAdj);
             var origSup = world.getBlockState(supportB);
             try {
                 world.setBlockAndUpdate(supportB, authoredSupportB);
@@ -383,49 +459,72 @@ public final class AssimilationLiningTests {
                 h.assertTrue(chosen.isPresent() && cellB.equals(chosen.get().pos()),
                         "Leasing cellA must allow selecting adjacent cellB without PROTECTED_FACE");
 
-                // 2. 6-neighbor GLASS_FACE debounce clear via reconfirmedAirCellsSince
-                queue.recordGlassLined(cellA, 500L, true);
-                h.assertTrue(queue.isGlassDebounced(cellA, 520L), "cellA must be glass-debounced");
+                // 2. Real GLASS_FACE trigger + directional bitmask isolation on unrelated neighbor otherAdj
                 world.setBlockAndUpdate(cellB, Blocks.GLASS.defaultBlockState());
+                world.setBlockAndUpdate(otherAdj, authoredSupportB);
+                wounds.recordSection(sec, new long[]{cellA.asLong()});
+                var faceHit = ThroatRouter.routeBody(
+                        world, wounds, queue, volume, cellA, Blocks.OAK_LOG.defaultBlockState(),
+                        500L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
+                h.assertTrue(faceHit.route() == TissueRepair.Route.LINED_BLOCKED && cellA.equals(faceHit.target())
+                        && faceHit.standoff() == WoundFront.GLASS_DEFLECT_STANDOFF
+                        && queue.isGlassDebounced(cellA, 505L),
+                        "Real GLASS_FACE via routeBody must emit LINED_BLOCKED and debounce cellA");
+                var faceRetry = ThroatRouter.routeBody(
+                        world, wounds, queue, volume, cellA, Blocks.OAK_LOG.defaultBlockState(),
+                        506L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
+                h.assertTrue(faceRetry.route() == TissueRepair.Route.ORBIT_INJECTION && faceRetry.target() == null,
+                        "Debounced GLASS_FACE wound must fall back to ORBIT_INJECTION");
+
+                // Unrelated neighbor otherAdj becoming air must NOT clear cellA's GLASS_FACE debounce
+                world.setBlockAndUpdate(otherAdj, Blocks.AIR.defaultBlockState());
+                wounds.recordSection(sec, new long[]{cellA.asLong(), otherAdj.asLong()});
+                queue.sync(wounds);
+                h.assertTrue(queue.isGlassDebounced(cellA, 510L),
+                        "Unrelated neighbor otherAdj becoming air must not clear cellA GLASS_FACE debounce");
+
+                // Breaking actual glass at cellB MUST immediately clear cellA's GLASS_FACE debounce
+                world.setBlockAndUpdate(cellB, Blocks.AIR.defaultBlockState());
+                wounds.recordSection(sec, new long[]{cellA.asLong(), cellB.asLong(), otherAdj.asLong()});
+                queue.sync(wounds);
+                h.assertFalse(queue.isGlassDebounced(cellA, 510L),
+                        "Breaking actual glass at cellB must clear cellA GLASS_FACE debounce");
+
+                // 3. Direct GLASS debounce on cellA must survive neighbor cellB reconfirm via queue.sync
+                world.setBlockAndUpdate(cellA, Blocks.GLASS.defaultBlockState());
+                wounds.recordSection(sec, new long[]{cellA.asLong()});
+                var directHit = ThroatRouter.routeBody(
+                        world, wounds, queue, volume, cellA, Blocks.OAK_LOG.defaultBlockState(),
+                        520L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
+                h.assertTrue(directHit.route() == TissueRepair.Route.LINED_BLOCKED && queue.isGlassDebounced(cellA, 521L),
+                        "Direct GLASS at cellA must emit LINED_BLOCKED");
+                world.setBlockAndUpdate(cellB, authoredSupportB);
                 wounds.recordSection(sec, new long[]{cellA.asLong()});
                 world.setBlockAndUpdate(cellB, Blocks.AIR.defaultBlockState());
                 wounds.recordSection(sec, new long[]{cellA.asLong(), cellB.asLong()});
                 queue.sync(wounds);
-                h.assertFalse(queue.isGlassDebounced(cellA, 520L),
-                        "Breaking glass at neighbor cellB must immediately clear cellA GLASS_FACE debounce");
+                h.assertTrue(queue.isGlassDebounced(cellA, 522L),
+                        "Neighbor cellB reconfirm via sync must not clear direct GLASS debounce on cellA");
 
-                // 3. Direct GLASS debounce on cellA must NOT be cleared when neighbor cellB is checked on arrival
-                queue.recordGlassLined(cellA, 525L, false);
-                var arriveB = ThroatRouter.verifyBodyArrival(
-                        world, wounds, queue, volume, cellB, 526L, p -> false, p -> true);
-                h.assertTrue(arriveB == TissueRepair.Route.REPAIR_DIRECT && queue.isGlassDebounced(cellA, 526L),
-                        "verifyBodyArrival on cellB must not clear unrelated cellA glass debounce");
-
-                // 4. ThroatRouter.routeBody first-hit LINED_BLOCKED feedback + second-hit ORBIT_INJECTION
-                world.setBlockAndUpdate(cellB, Blocks.GLASS.defaultBlockState());
-                wounds.recordSection(sec, new long[]{cellB.asLong()});
-                var firstLined = ThroatRouter.routeBody(
+                // 4. verifyBodyArrival mid-flight glass -> LINED_BLOCKED & cold-section markUnknown -> ORBIT_INJECTION
+                var arrival = ThroatRouter.verifyBodyArrival(
+                        world, wounds, queue, volume, cellA, 525L, p -> false, p -> true);
+                h.assertTrue(arrival == TissueRepair.Route.LINED_BLOCKED,
+                        "Mid-flight glass at cellA must deflect in verifyBodyArrival");
+                wounds.markUnknown(sec);
+                var coldRoute = ThroatRouter.routeBody(
                         world, wounds, queue, volume, cellB, Blocks.OAK_LOG.defaultBlockState(),
                         530L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
-                h.assertTrue(firstLined.route() == TissueRepair.Route.LINED_BLOCKED
-                        && cellB.equals(firstLined.target())
-                        && firstLined.standoff() == WoundFront.GLASS_DEFLECT_STANDOFF,
-                        "ThroatRouter.routeBody first glass-lined hit must emit LINED_BLOCKED");
-                var secondLined = ThroatRouter.routeBody(
-                        world, wounds, queue, volume, cellB, Blocks.OAK_LOG.defaultBlockState(),
-                        531L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
-                h.assertTrue(secondLined.route() == TissueRepair.Route.ORBIT_INJECTION && secondLined.target() == null,
-                        "Debounced glass-lined wound must fall back to ORBIT_INJECTION");
-
-                // 5. verifyBodyArrival mid-flight glass -> LINED_BLOCKED
-                var arrival = ThroatRouter.verifyBodyArrival(
-                        world, wounds, queue, volume, cellB, 535L, p -> false, p -> true);
-                h.assertTrue(arrival == TissueRepair.Route.LINED_BLOCKED && queue.isGlassDebounced(cellB, 540L),
-                        "Mid-flight glass at cellB must deflect and debounce in WoundQueue");
+                var coldArrive = ThroatRouter.verifyBodyArrival(
+                        world, wounds, queue, volume, cellB, 530L, p -> false, p -> true);
+                h.assertTrue(coldRoute.route() == TissueRepair.Route.ORBIT_INJECTION
+                        && coldArrive == TissueRepair.Route.ORBIT_INJECTION,
+                        "Cold/unknown section must fail closed to ORBIT_INJECTION");
                 return true;
             } finally {
                 world.setBlockAndUpdate(cellA, origA);
                 world.setBlockAndUpdate(cellB, origB);
+                world.setBlockAndUpdate(otherAdj, origOther);
                 world.setBlockAndUpdate(supportB, origSup);
             }
         });
