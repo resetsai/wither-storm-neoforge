@@ -8,109 +8,29 @@ import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.skin.StormPatch;
 import io.github.resetsai.witherstorm.flex.skin.SurfacePages;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits;
-import io.github.resetsai.witherstorm.flex.volume.StormEdits.Cell;
-import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
-import io.github.resetsai.witherstorm.flex.volume.StormEditsSnapshot;
-import io.github.resetsai.witherstorm.flex.volume.StormVolume;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.lwjgl.system.MemoryUtil;
 
-/** One incremental StormEdits replica for the current stage. Never used by hits, movement or world writes. */
+/** Client GL bridge for StormScarState. Never used by hits, movement or world writes. */
 final class StormScarView {
-    private static final long[] EMPTY = new long[0];
-
-    private static UUID activeId;
-    private static long activeEpoch;
-    private static long latestTime;
-    private static long latestRevision;
-    private static StormEdits replica;
-    private static final Map<Section, StormEditsSnapshot> pending = new LinkedHashMap<>();
-    private static final Map<Section, Long> sectionRevisions = new HashMap<>();
-    private static final Map<Section, long[]> sectionHoles = new LinkedHashMap<>();
-    private static final Set<Section> dirtySections = new LinkedHashSet<>();
+    private static final StormScarState state = new StormScarState();
 
     private static StormView.Mesh parent, patch;
-    private static StormEdits edits;
     private static BitSet[] hidden = new BitSet[SurfacePages.COUNT];
-    private static long[] cachedOpenings = EMPTY;
-    private static boolean openingsDirty;
-    private static int totalHoles;
-    private static boolean intact = true;
-    private static boolean fullRepackPending;
-
-    static boolean unedited() {
-        return intact && pending.isEmpty();
-    }
 
     private StormScarView() {}
 
-    private static void resetState() {
-        latestTime = 0;
-        latestRevision = 0;
-        replica = null;
-        pending.clear();
-        sectionRevisions.clear();
-        sectionHoles.clear();
-        dirtySections.clear();
-        cachedOpenings = EMPTY;
-        openingsDirty = false;
-        totalHoles = 0;
-        intact = true;
-        fullRepackPending = true;
+    static boolean unedited() {
+        return state.unedited();
     }
 
     static void receive(StormScarPacket value) {
-        if (!value.id().equals(activeId)) {
-            activeId = value.id();
-            activeEpoch = value.streamEpoch();
-            resetState();
-        } else if (value.streamEpoch() < activeEpoch) {
-            return;
-        } else if (value.streamEpoch() > activeEpoch) {
-            activeEpoch = value.streamEpoch();
-            resetState();
-        } else if (value.reset()) {
-            if (value.time() < latestTime
-                    || value.revision() < latestRevision
-                    || (value.time() == latestTime && value.revision() == latestRevision)) {
-                return;
-            }
-            resetState();
-        }
-        if (value.time() > latestTime) {
-            latestTime = value.time();
-        }
-        if (value.revision() > latestRevision) {
-            latestRevision = value.revision();
-        }
-        for (byte[] raw : value.sections()) {
-            StormEditsSnapshot snap;
-            try {
-                snap = StormEditsSnapshot.decode(raw);
-            } catch (IllegalArgumentException invalid) {
-                LogUtils.getLogger().warn("STORM_SCAR_VIEW dropped malformed snapshot: {}", invalid.getMessage());
-                continue;
-            }
-            Long installedRev = sectionRevisions.get(snap.section());
-            if (installedRev != null && snap.revision() < installedRev) {
-                continue;
-            }
-            var existing = pending.get(snap.section());
-            if (existing == null || snap.revision() > existing.revision()) {
-                pending.put(snap.section(), snap);
-            }
-        }
+        state.receive(value);
     }
 
     static void reload() {
@@ -121,10 +41,7 @@ final class StormScarView {
 
     static void clear() {
         StormLightView.forget();
-        activeId = null;
-        activeEpoch = 0;
-        resetState();
-        fullRepackPending = false;
+        state.clear();
         discardMesh();
     }
 
@@ -135,29 +52,17 @@ final class StormScarView {
             patch.close();
         }
         patch = parent = null;
-        edits = null;
         hidden = new BitSet[SurfacePages.COUNT];
-        fullRepackPending = !sectionHoles.isEmpty();
+        state.onDiscardMesh();
     }
 
     /** Returns only a complete display projection; null lets window views fall back to authored baseline. */
     static StormEdits edits() {
-        return edits;
+        return state.edits();
     }
 
     static long[] openings() {
-        if (openingsDirty) {
-            long[] out = new long[totalHoles];
-            int i = 0;
-            for (long[] arr : sectionHoles.values()) {
-                System.arraycopy(arr, 0, out, i, arr.length);
-                i += arr.length;
-            }
-            Arrays.sort(out);
-            cachedOpenings = out;
-            openingsDirty = false;
-        }
-        return cachedOpenings.clone();
+        return state.openings();
     }
 
     /** Keep draw count and the original index type. Collapse omitted triangles instead of painting over them. */
@@ -194,36 +99,6 @@ final class StormScarView {
         }
     }
 
-    private static long[] extractAirHoles(StormEditsSnapshot snap, StormEdits target) {
-        if (!snap.known() || snap.size() == 0) {
-            return EMPTY;
-        }
-        var section = snap.section();
-        var vol = target.volume();
-        int bx = section.x() << 4;
-        int by = section.y() << 4;
-        int bz = section.z() << 4;
-        long[] buf = new long[Math.min(16, snap.size())];
-        int n = 0;
-        for (int i = 0; i < snap.size(); i++) {
-            if (!snap.cell(i).equals(Cell.AIR)) {
-                continue;
-            }
-            int slot = snap.slot(i);
-            int x = bx + (slot & 15);
-            int z = bz + ((slot >>> 4) & 15);
-            int y = by + ((slot >>> 8) & 15);
-            if (vol.stateAt(x, y, z) <= 0) {
-                continue;
-            }
-            if (n == buf.length) {
-                buf = Arrays.copyOf(buf, n * 2);
-            }
-            buf[n++] = BlockPos.asLong(x, y, z);
-        }
-        return n == 0 ? EMPTY : Arrays.copyOf(buf, n);
-    }
-
     private static boolean hasHoleNear(StormEdits ed, int x, int y, int z) {
         var vol = ed.volume();
         for (int i = x - 1; i <= x + 1; i++) {
@@ -238,65 +113,20 @@ final class StormScarView {
         return false;
     }
 
-    /** Drains queued snapshots into the client replica, failing closed on projection budget exhaustion. */
-    static void installPending(StormVolume volume) {
-        if (replica == null) {
-            replica = StormEdits.replica(volume);
-            fullRepackPending = true;
-        } else if (replica.volume() != volume) {
-            resetState();
-            replica = StormEdits.replica(volume);
-        }
-        if (pending.isEmpty()) {
-            return;
-        }
-        for (var snap : pending.values()) {
-            var sec = snap.section();
-            Long installedRev = sectionRevisions.get(sec);
-            if (installedRev != null && snap.revision() < installedRev) {
-                continue;
-            }
-            StormEdits.Change change;
-            try {
-                change = replica.install(snap);
-            } catch (IllegalArgumentException | IllegalStateException rejected) {
-                LogUtils.getLogger().warn("STORM_SCAR_VIEW rejected snapshot section={}: {}",
-                        sec, rejected.getMessage());
-                continue;
-            }
-            sectionRevisions.put(sec, snap.revision());
-            long[] nextHoles = extractAirHoles(snap, replica);
-            long[] prevHoles = sectionHoles.get(sec);
-            int prevLen = prevHoles == null ? 0 : prevHoles.length;
-            if (nextHoles.length == 0) {
-                sectionHoles.remove(sec);
-            } else {
-                sectionHoles.put(sec, nextHoles);
-            }
-            totalHoles += nextHoles.length - prevLen;
-            if (change.changed() || prevLen != nextHoles.length) {
-                dirtySections.add(sec);
-                openingsDirty = true;
-            }
-        }
-        pending.clear();
-        intact = totalHoles == 0;
-    }
-
     static void update(StormView.Mesh mesh) {
-        if (activeId == null) {
+        if (!state.active()) {
             return;
         }
-        if (parent == mesh && pending.isEmpty() && dirtySections.isEmpty() && !fullRepackPending) {
+        if (parent == mesh && !state.hasUpdates()) {
             return;
         }
-        installPending(mesh.rig.design().volume());
+        state.installPending(mesh.rig.design().volume());
         var plan = mesh.scars.plan(mesh.rig, (x, y, z) -> !StormWindows.CORE.owners.contains(x, y, z)
                 && !StormWindows.JAW.owners.contains(x, y, z));
-        long[] acceptedHoles = mesh.exact != null && (fullRepackPending || parent != mesh)
-                ? new long[totalHoles] : null;
+        long[] acceptedHoles = mesh.exact != null && (state.fullRepackPending() || parent != mesh)
+                ? new long[state.totalHoles()] : null;
         int accepted = 0;
-        for (long[] arr : sectionHoles.values()) {
+        for (long[] arr : state.sectionHoles().values()) {
             for (long encoded : arr) {
                 if (plan.add(BlockPos.getX(encoded), BlockPos.getY(encoded), BlockPos.getZ(encoded))) {
                     if (acceptedHoles != null) {
@@ -324,10 +154,10 @@ final class StormScarView {
                     long[] trimmed = Arrays.copyOf(acceptedHoles, accepted);
                     Arrays.sort(trimmed);
                     mesh.exact.holes(trimmed);
-                } else if (!dirtySections.isEmpty()) {
+                } else if (!state.dirtySections().isEmpty()) {
                     StormEdits ed = plan.edits();
                     StormPatch.Owners omit = (x, y, z) -> hasHoleNear(ed, x, y, z);
-                    mesh.exact.repack(dirtySections, omit);
+                    mesh.exact.repack(state.dirtySections(), omit);
                 }
             }
             for (int i = 0; i < next.length; i++) {
@@ -356,13 +186,12 @@ final class StormScarView {
         patch = replacement;
         hidden = next;
         parent = mesh;
-        edits = accepted == 0 ? null : plan.edits();
-        intact = totalHoles == 0;
-        dirtySections.clear();
-        fullRepackPending = false;
+        state.setCompleteEdits(accepted == 0 ? null : plan.edits());
+        state.finishFrame();
         LogUtils.getLogger().info(
                 "STORM_SCAR_VIEW revision={} holes={} sections={} exact={} hidden={} emitted={} overflow={} stock={}",
-                latestRevision, totalHoles, sectionHoles.size(), accepted, removed, emitted[0], overflow, StormView.stock());
+                state.latestRevision(), state.totalHoles(), state.sectionHoles().size(),
+                accepted, removed, emitted[0], overflow, StormView.stock());
     }
 
     static void render(Minecraft mc, RenderLevelStageEvent event, StormPacket stage, StormFrame frame) {

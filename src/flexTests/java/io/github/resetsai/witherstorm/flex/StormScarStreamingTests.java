@@ -255,7 +255,7 @@ public final class StormScarStreamingTests {
     }
 
     /**
-     * P0 regression: receiving a zero-hole non-CORE/JAW snapshot must leave StormScarView.edits() == null
+     * P0 regression: receiving a zero-hole non-CORE/JAW snapshot must leave StormScarState.edits() == null
      * (never leaking the sparse replica into StormWindowView -> StormSpatialOpening).
      */
     @GameTest(batch = "r31Scars", template = "joint")
@@ -276,19 +276,14 @@ public final class StormScarStreamingTests {
                 baseState == 0 ? Cell.AIR : new Cell(baseState, baseGroup));
         byte[] zeroHoleWire = serverEdits.snapshot(sec).encode();
 
-        StormScarView.clear();
-        try {
-            StormScarView.receive(new StormScarPacket(
-                    UUID.randomUUID(), 10L, 1L, true, 1L, List.of(zeroHoleWire)));
-            StormScarView.installPending(volume);
-            h.assertTrue(StormScarView.edits() == null,
-                    "Zero-hole snapshot leaked sparse replica from StormScarView.edits()");
-            h.assertTrue(StormScarView.openings().length == 0,
-                    "Zero-hole snapshot produced unexpected openings");
-            LogUtils.getLogger().info("R31_P0_ZERO_HOLE editsNull=true openings=0");
-        } finally {
-            StormScarView.clear();
-        }
+        var state = new StormScarState();
+        state.receive(new StormScarPacket(UUID.randomUUID(), 10L, 1L, true, 1L, List.of(zeroHoleWire)));
+        state.installPending(volume);
+        h.assertTrue(state.edits() == null,
+                "Zero-hole snapshot leaked sparse replica from StormScarState.edits()");
+        h.assertTrue(state.openings().length == 0,
+                "Zero-hole snapshot produced unexpected openings");
+        LogUtils.getLogger().info("R31_P0_ZERO_HOLE editsNull=true openings=0");
         h.succeed();
     }
 
@@ -306,33 +301,29 @@ public final class StormScarStreamingTests {
         byte[] holeWire = serverEdits.snapshot(sec).encode();
         var stageId = UUID.randomUUID();
 
-        StormScarView.clear();
-        try {
-            StormScarView.receive(new StormScarPacket(stageId, 100L, 2L, true, 1L, List.of(holeWire)));
-            StormScarView.installPending(volume);
-            h.assertTrue(Arrays.binarySearch(StormScarView.openings(), p.asLong()) >= 0,
-                    "Confirmed hole missing after initial sync");
+        var state = new StormScarState();
+        state.receive(new StormScarPacket(stageId, 100L, 2L, true, 1L, List.of(holeWire)));
+        state.installPending(volume);
+        h.assertTrue(Arrays.binarySearch(state.openings(), p.asLong()) >= 0,
+                "Confirmed hole missing after initial sync");
 
-            // Stale reset on same epoch with older revision & time must be ignored.
-            StormScarView.receive(new StormScarPacket(stageId, 90L, 1L, true, 1L, List.of()));
-            StormScarView.installPending(volume);
-            h.assertTrue(Arrays.binarySearch(StormScarView.openings(), p.asLong()) >= 0,
-                    "Stale reset rolled back confirmed scars");
+        // Stale reset on same epoch with older revision & time must be ignored.
+        state.receive(new StormScarPacket(stageId, 90L, 1L, true, 1L, List.of()));
+        state.installPending(volume);
+        h.assertTrue(Arrays.binarySearch(state.openings(), p.asLong()) >= 0,
+                "Stale reset rolled back confirmed scars");
 
-            // Legitimate resubscribe increments streamEpoch and resets cleanly.
-            StormScarView.receive(new StormScarPacket(stageId, 120L, 1L, true, 2L, List.of()));
-            StormScarView.installPending(volume);
-            h.assertTrue(StormScarView.openings().length == 0,
-                    "Higher streamEpoch did not reset client scar state");
-            LogUtils.getLogger().info("R31_P1_STALE_RESET rejected=true higherEpochReset=true");
-        } finally {
-            StormScarView.clear();
-        }
+        // Legitimate resubscribe increments streamEpoch and resets cleanly.
+        state.receive(new StormScarPacket(stageId, 120L, 1L, true, 2L, List.of()));
+        state.installPending(volume);
+        h.assertTrue(state.openings().length == 0,
+                "Higher streamEpoch did not reset client scar state");
+        LogUtils.getLogger().info("R31_P1_STALE_RESET rejected=true higherEpochReset=true");
         h.succeed();
     }
 
     /**
-     * P1 regression: exceeding StormEdits.MAX_EDITS (257 x 4096 cells) fails closed in StormScarView.installPending
+     * P1 regression: exceeding StormEdits.MAX_EDITS (257 x 4096 cells) fails closed in StormScarState.installPending
      * without escaping IllegalStateException and preserves all previously confirmed holes.
      */
     @GameTest(batch = "r31Scars", template = "joint")
@@ -346,32 +337,28 @@ public final class StormScarStreamingTests {
         baseEdits.dig(solid.getX(), solid.getY(), solid.getZ());
         byte[] confirmedWire = baseEdits.snapshot(solidSec).encode();
 
-        StormScarView.clear();
-        try {
-            StormScarView.receive(new StormScarPacket(stageId, 1L, 1L, true, 1L, List.of(confirmedWire)));
-            StormScarView.installPending(volume);
+        var state = new StormScarState();
+        state.receive(new StormScarPacket(stageId, 1L, 1L, true, 1L, List.of(confirmedWire)));
+        state.installPending(volume);
 
-            // Install 257 full 4096-cell sections (> StormEdits.MAX_EDITS = 1_048_576).
-            var batch = new ArrayList<byte[]>(4);
-            long rev = 2L;
-            for (int i = 0; i < 257; i++) {
-                var sec = new Section(200 + (i & 31), 0, 200 + (i >> 5));
-                var scratch = StormEdits.verified(volume);
-                scratch.replaceSection(sec, (x, y, z, baseState, baseGroup) -> Cell.UNKNOWN);
-                batch.add(scratch.snapshot(sec).encode());
-                if (batch.size() == 4 || i == 256) {
-                    StormScarView.receive(new StormScarPacket(stageId, rev, rev, false, 1L, batch));
-                    StormScarView.installPending(volume);
-                    batch.clear();
-                    rev++;
-                }
+        // Install 257 full 4096-cell sections (> StormEdits.MAX_EDITS = 1_048_576).
+        var batch = new ArrayList<byte[]>(4);
+        long rev = 2L;
+        for (int i = 0; i < 257; i++) {
+            var sec = new Section(200 + (i & 31), 0, 200 + (i >> 5));
+            var scratch = StormEdits.verified(volume);
+            scratch.replaceSection(sec, (x, y, z, baseState, baseGroup) -> Cell.UNKNOWN);
+            batch.add(scratch.snapshot(sec).encode());
+            if (batch.size() == 4 || i == 256) {
+                state.receive(new StormScarPacket(stageId, rev, rev, false, 1L, batch));
+                state.installPending(volume);
+                batch.clear();
+                rev++;
             }
-            h.assertTrue(Arrays.binarySearch(StormScarView.openings(), solid.asLong()) >= 0,
-                    "Previously confirmed hole lost after projection budget exhaustion");
-            LogUtils.getLogger().info("R31_P1_BUDGET_GUARD sections=257 uncaught=false priorConfirmed=kept");
-        } finally {
-            StormScarView.clear();
         }
+        h.assertTrue(Arrays.binarySearch(state.openings(), solid.asLong()) >= 0,
+                "Previously confirmed hole lost after projection budget exhaustion");
+        LogUtils.getLogger().info("R31_P1_BUDGET_GUARD sections=257 uncaught=false priorConfirmed=kept");
         h.succeed();
     }
 
