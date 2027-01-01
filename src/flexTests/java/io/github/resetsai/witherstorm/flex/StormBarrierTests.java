@@ -115,18 +115,25 @@ public final class StormBarrierTests {
         var home=new ChunkPos(SITE);
         var ahead=SITE.north(3);
         var removeBody=new Runnable[]{null};
+        var placedSite=new boolean[]{false};
+        var placedAhead=new boolean[]{false};
         Runnable release=()->{
             if (released[0]) return;
             released[0]=true;
             try {
-                if (removeBody[0]!=null) {
-                    var remove=removeBody[0];
-                    removeBody[0]=null;
-                    remove.run();
+                try {
+                    if (removeBody[0]!=null) {
+                        var remove=removeBody[0];
+                        removeBody[0]=null;
+                        remove.run();
+                    }
+                } finally {
+                    if (placedSite[0] && world.getBlockState(SITE).is(Blocks.STONE)) world.removeBlock(SITE,false);
+                    placedSite[0]=false;
+                    if (placedAhead[0] && world.getBlockState(ahead).is(Blocks.GRANITE)) world.removeBlock(ahead,false);
+                    placedAhead[0]=false;
                 }
             } finally {
-                if (world.getBlockState(SITE).is(Blocks.STONE)) world.removeBlock(SITE,false);
-                if (world.getBlockState(ahead).is(Blocks.GRANITE)) world.removeBlock(ahead,false);
                 for (var c:forced) world.setChunkForced(c.x,c.z,false);
                 forced.clear();
             }
@@ -161,17 +168,21 @@ public final class StormBarrierTests {
                 try {
                     h.assertTrue(world.isEmptyBlock(SITE) && world.isEmptyBlock(ahead) && !beam(world,at) && box(world,at)==StormShotSweep.CLEAR,
                             "Not empty");
+                    placedSite[0]=true;
                     world.setBlockAndUpdate(SITE,Blocks.STONE.defaultBlockState());
                     var cells=new ArrayList<>(List.of(SITE));
                     var rigid=SubLevelAssemblyHelper.assembleBlocks(world,SITE,cells,BoundingBox3i.from(cells));
+                    placedSite[0]=false;
                     removeBody[0]=()->SubLevelContainer.getContainer(world).removeSubLevel(rigid,SubLevelRemovalReason.REMOVED);
                     var original=rigid.getPlot().getCenterBlock();
                     lane(h,world,at);
+                    placedAhead[0]=true;
                     world.setBlockAndUpdate(ahead,Blocks.GRANITE.defaultBlockState());
                     var first=box(world,at);
                     h.assertTrue(first.hit() instanceof net.minecraft.world.phys.BlockHitResult hit
                             && hit.getBlockPos().equals(ahead),"Later obstruction displaced the first hit");
                     world.setBlockAndUpdate(ahead,Blocks.AIR.defaultBlockState());
+                    placedAhead[0]=false;
                     RigidBodyHandle.of(rigid).addLinearAndAngularVelocity(new Vector3d(12,1,0),new Vector3d(0,.4,0));
                     h.runAfterDelay(8,()->{
                         try {
