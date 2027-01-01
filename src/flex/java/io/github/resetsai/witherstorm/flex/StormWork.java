@@ -331,6 +331,7 @@ final class StormWork {
                     }
                 }
             }
+            supply.setTargetProjector(accepted==null ? null : FlowPath.projector(state.origin(),divisor,accepted));
             if (hasFlights()) {
                 try {
                     supply.sweepProjectiles(world,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
@@ -347,9 +348,9 @@ final class StormWork {
                 if (bodyLevel!=null && !bodyLevel.noSave && wounds!=null && vol!=null) {
                     try {
                         var origin=state.origin();
-                        // R3-4 scope: full structural connectivity predicate wired in R3-5.
+                        var connectivity=new BodyConnectivity(bodyLevel,wounds,vol);
                         repairDispatch.tick(bodyLevel,supply,wounds,vol,anchor,radius(),BlockPos.ZERO,feedThrottle,
-                                bodyPos->supply.isProtectedFromSuction(origin.offset(bodyPos)),pos->true);
+                                bodyPos->supply.isProtectedFromSuction(origin.offset(bodyPos)),connectivity.predicate());
                     } catch (IllegalStateException ex) {
                         LogUtils.getLogger().error("Repair dispatch failed; supply paused",ex);
                     }

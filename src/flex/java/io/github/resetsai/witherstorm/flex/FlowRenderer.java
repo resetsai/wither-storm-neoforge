@@ -93,8 +93,9 @@ public final class FlowRenderer {
         var view = FlowReplica.view(mc.level);
         if (view==null) return;
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        var projector = StormView.targetProjector(event,FlowReplica.stageId(mc.level));
         REUSABLE.begin(event,mc,false,partial);
-        view.draw(mc.level.getGameTime(),partial,REUSABLE);
+        view.draw(mc.level.getGameTime(),partial,REUSABLE,projector);
         REUSABLE.drawSparks(view.sparks());
         REUSABLE.finish();
     }
@@ -104,8 +105,9 @@ public final class FlowRenderer {
         var view = FlowReplica.view(mc.level);
         if (view==null) return;
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        var projector = StormView.targetProjector(event,FlowReplica.stageId(mc.level));
         REUSABLE.begin(event,mc,true,partial);
-        view.draw(mc.level.getGameTime(),partial,REUSABLE);
+        view.draw(mc.level.getGameTime(),partial,REUSABLE,projector);
         REUSABLE.finish();
     }
 
