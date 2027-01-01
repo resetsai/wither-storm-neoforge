@@ -8,7 +8,7 @@ import org.joml.Vector3d;
 /**
  * C1 cubic Hermite repair trajectory and piecewise-C1 glass-deflect bounce (C0 seam at
  * {@link #DEFLECT_SPLIT} on the 0.5-block pose-normal standoff plane, ADR 0003) with a
- * 16*u^2*(1-u)^2 arch envelope. Pure world-space math, zero per-eval allocation.
+ * 16*u^2*(1-u)^2 arch envelope. Pure world-space math; core eval/evalTangent/archAxis are zero-allocation.
  */
 final class RepairArc {
     static final double DEFLECT_SPLIT = 0.55;
@@ -19,7 +19,7 @@ final class RepairArc {
     /** Unit arch normal perpendicular to chord (dx, dy, dz), biased upward for torso clearance. */
     static void archAxis(double dx, double dy, double dz, Vector3d out) {
         double lenSq = dx * dx + dy * dy + dz * dz;
-        if (lenSq < 1e-12) {
+        if (!(lenSq >= 1e-12) || !Double.isFinite(lenSq)) {
             out.set(0.0, 1.0, 0.0);
             return;
         }
@@ -38,7 +38,7 @@ final class RepairArc {
         double ay = sz * dx - sx * dz;
         double az = sx * dy - sy * dx;
         double aLen = Math.sqrt(ax * ax + ay * ay + az * az);
-        if (aLen < 1e-12) {
+        if (!(aLen >= 1e-12) || !Double.isFinite(aLen)) {
             out.set(0.0, 1.0, 0.0);
             return;
         }
@@ -52,8 +52,12 @@ final class RepairArc {
 
     /** Computes the 0.5-block standoff point outside a glass-lined target along unit pose normal. */
     static void standoffPoint(double tx, double ty, double tz, double nx, double ny, double nz, Vector3d out) {
+        if (!Double.isFinite(tx) || !Double.isFinite(ty) || !Double.isFinite(tz)) {
+            out.set(0.0, STANDOFF, 0.0);
+            return;
+        }
         double nLen = Math.sqrt(nx * nx + ny * ny + nz * nz);
-        if (nLen < 1e-12) {
+        if (!(nLen >= 1e-12) || !Double.isFinite(nLen)) {
             out.set(tx, ty + STANDOFF, tz);
             return;
         }
@@ -79,7 +83,8 @@ final class RepairArc {
             double m1x, double m1y, double m1z,
             double ax, double ay, double az,
             double archHeight, double u, Vector3d out) {
-        double t = Math.clamp(u, 0.0, 1.0);
+        double t = Double.isFinite(u) ? Math.clamp(u, 0.0, 1.0) : 0.0;
+        double h = Double.isFinite(archHeight) ? archHeight : 0.0;
         double t2 = t * t;
         double t3 = t2 * t;
         double om = 1.0 - t;
@@ -87,7 +92,7 @@ final class RepairArc {
         double h10 = t3 - 2.0 * t2 + t;
         double h01 = -2.0 * t3 + 3.0 * t2;
         double h11 = t3 - t2;
-        double arch = 16.0 * t2 * om * om * archHeight;
+        double arch = 16.0 * t2 * om * om * h;
         out.set(
                 h00 * p0x + h10 * m0x + h01 * p1x + h11 * m1x + arch * ax,
                 h00 * p0y + h10 * m0y + h01 * p1y + h11 * m1y + arch * ay,
@@ -102,13 +107,14 @@ final class RepairArc {
             double m1x, double m1y, double m1z,
             double ax, double ay, double az,
             double archHeight, double u, Vector3d out) {
-        double t = Math.clamp(u, 0.0, 1.0);
+        double t = Double.isFinite(u) ? Math.clamp(u, 0.0, 1.0) : 0.0;
+        double h = Double.isFinite(archHeight) ? archHeight : 0.0;
         double t2 = t * t;
         double d00 = 6.0 * t2 - 6.0 * t;
         double d10 = 3.0 * t2 - 4.0 * t + 1.0;
         double d01 = -6.0 * t2 + 6.0 * t;
         double d11 = 3.0 * t2 - 2.0 * t;
-        double dArch = 32.0 * t * (1.0 - t) * (1.0 - 2.0 * t) * archHeight;
+        double dArch = 32.0 * t * (1.0 - t) * (1.0 - 2.0 * t) * h;
         out.set(
                 d00 * p0x + d10 * m0x + d01 * p1x + d11 * m1x + dArch * ax,
                 d00 * p0y + d10 * m0y + d01 * p1y + d11 * m1y + dArch * ay,
@@ -124,7 +130,12 @@ final class RepairArc {
             Vec3 launchPos, Vec3 launchTangent,
             Vec3 targetCenter, Vec3 faceNormal,
             Vec3 reentryPos, boolean deflect, double u) {
-        double t = Math.clamp(u, 0.0, 1.0);
+        if (launchPos == null || targetCenter == null || faceNormal == null || launchTangent == null
+                || (deflect && reentryPos == null)
+                || !FlowPath.valid(launchPos) || !FlowPath.valid(targetCenter)) {
+            return launchPos != null && FlowPath.valid(launchPos) ? launchPos : Vec3.ZERO;
+        }
+        double t = Double.isFinite(u) ? Math.clamp(u, 0.0, 1.0) : 0.0;
         var axis = new Vector3d();
         var out = new Vector3d();
         if (!deflect) {

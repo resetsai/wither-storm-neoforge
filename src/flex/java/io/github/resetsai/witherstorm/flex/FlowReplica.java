@@ -102,7 +102,13 @@ final class FlowReplica {
             var next = new LinkedHashMap<UUID,Track>();
             for (var unit : p.added()) {
                 var old = (continuous || sameTick) ? tracks.get(unit.id()) : null;
-                next.put(unit.id(),old!=null && old.unit.equals(unit) ? old : new Track(unit,nextSerial));
+                if (old!=null && old.unit.equals(unit)) {
+                    next.put(unit.id(),old);
+                } else {
+                    var fresh = new Track(unit,nextSerial);
+                    if (old!=null && Objects.equals(old.unit.target(),unit.target())) fresh.sparkEmitted = old.sparkEmitted;
+                    next.put(unit.id(),fresh);
+                }
             }
             tracks = next;
         } else {

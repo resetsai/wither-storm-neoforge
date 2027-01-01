@@ -310,6 +310,14 @@ public final class Flow4RepairArcTests {
             h.assertTrue(atSplit.distanceTo(stop) < 1e-9 && before.distanceTo(stop) < 1e-3 && after.distanceTo(stop) < 1e-3,
                     "Deflect C0 seam must meet 0.5-block standoff smoothly for " + face);
         }
+        // NaN / Inf fail-closed guard in RepairArc
+        var nanAxis = new Vector3d();
+        RepairArc.archAxis(Double.NaN, 1.0, 0.0, nanAxis);
+        var nanStop = new Vector3d();
+        RepairArc.standoffPoint(Double.POSITIVE_INFINITY, 0.0, 0.0, Double.NaN, 0.0, 0.0, nanStop);
+        var nanSample = RepairArc.sample(CENTER, Vec3.ZERO, targetCenter, new Vec3(0, 1, 0), CENTER, false, Double.NaN);
+        h.assertTrue(Double.isFinite(nanAxis.x) && Double.isFinite(nanStop.x) && Double.isFinite(nanSample.x),
+                "RepairArc must fail-closed on NaN/Inf inputs");
         LogUtils.getLogger().info("R33_ARC_C1_STANDOFF_OK faces=6");
         h.succeed();
     }
@@ -363,6 +371,9 @@ public final class Flow4RepairArcTests {
         h.assertTrue(replica.sparks().activeCount() == afterDeflect, "Visual-only updated must preserve sparkEmitted");
         h.assertTrue(replica.hit(defPos[0].add(0, 0, -2), defPos[0].add(0, 0, 2), TICK + 12) == null,
                 "PHASE_LINED_DEFLECT must be excluded from FlowReplica.hit");
+        h.assertTrue(FlowPath.pick(List.of(defUnit), CENTER, RADIUS, TICK + 12,
+                defPos[0].add(0, 0, -2), defPos[0].add(0, 0, 2)) == null,
+                "PHASE_LINED_DEFLECT must be excluded from FlowPath.pick");
 
         // Advance to u >= 0.98 for MODE_REPAIR -> emits 8 arrival sparks once
         h.assertTrue(replica.accept(new FlowPacket(STAGE_ID, 4, TICK + 20, 3, 3, CENTER, RADIUS, List.of(), List.of()), TICK + 20),

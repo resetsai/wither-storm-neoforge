@@ -86,7 +86,7 @@ final class FlowBroadcast {
                 y0 = Math.min(y0,p.y-4); y1 = Math.max(y1,p.y+4);
             }
             var tgt = unit.target();
-            if (tgt!=null && tick<=tgt.launchTick()+tgt.duration()) {
+            if (tgt!=null && tick<=tgt.launchTick()+tgt.duration()+12) {
                 var tp = tgt.pos();
                 x0 = Math.min(x0,tp.getX()-4); x1 = Math.max(x1,tp.getX()+5);
                 z0 = Math.min(z0,tp.getZ()-4); z1 = Math.max(z1,tp.getZ()+5);

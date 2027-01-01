@@ -43,6 +43,6 @@ wait 22
 shot R33_05_ArcDusk
 
 /ringv3 clear
-/flex storm hide
+/flex storm stop
 /forceload remove all
 quit

@@ -187,6 +187,8 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             long base = rawBase-1, revision = b.readVarLong();
             var center = b.readVec3();
             double radius = b.readDouble();
+            if (!FlowPath.valid(center) || !FlowPath.valid(radius))
+                throw new DecoderException("Invalid flow bounds");
             int n = b.readVarInt(), m = b.readVarInt();
             int u = kind==KIND_UPDATED ? b.readVarInt() : 0;
             if (n<0 || n>LIMIT || m<0 || m>LIMIT || u<0 || u>LIMIT

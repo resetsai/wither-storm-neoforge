@@ -422,7 +422,8 @@ final class FlowPath {
     static Hit pick(Iterable<Unit> units,Vec3 center,double radius,double tick,Vec3 from,Vec3 to) {
         if (!valid(center) || !valid(radius) || !Double.isFinite(tick) || !valid(from) || !valid(to)) return null;
         Hit best = null;
-        for (var unit : units) if (unit.born<=tick && visualPhase(unit.visual)!=PHASE_OVERCAP_SHRED)
+        for (var unit : units) if (unit.born<=tick && visualPhase(unit.visual)!=PHASE_OVERCAP_SHRED
+                && visualPhase(unit.visual)!=PHASE_LINED_DEFLECT)
             best = nearer(best,unit.id,position(unit,center,radius,tick),from,to);
         return best;
     }
