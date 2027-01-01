@@ -341,6 +341,9 @@ public final class AssimilationLiningTests {
                 && loaded.reserve().size() == 3 && loaded.reserve().debrisCount() == 1
                 && loaded.flights().size() == 1 && loaded.flights().containsKey(unitId),
                 "StageSupplyRecord must round-trip non-empty Flying/Reserve/Spent");
+        var resaved = StageSupplyRecord.save(recStage, loaded.clock(), loaded.placed(), loaded.ringCapacity(),
+                readIds, loaded.reserve(), loaded.hands(), loaded.flights());
+        h.assertTrue(resaved.equals(nonEmpty), "StageSupplyRecord save/read must remain NBT-equivalent");
         var badShred = nonEmpty.copy();
         badShred.getList("Flying", 10).getCompound(0).putLong("ShredStart", 20L);
         try {
@@ -461,7 +464,7 @@ public final class AssimilationLiningTests {
 
                 // 2. Real GLASS_FACE trigger + directional bitmask isolation on unrelated neighbor otherAdj
                 world.setBlockAndUpdate(cellB, Blocks.GLASS.defaultBlockState());
-                world.setBlockAndUpdate(otherAdj, authoredSupportB);
+                world.setBlockAndUpdate(otherAdj, Blocks.SPONGE.defaultBlockState());
                 wounds.recordSection(sec, new long[]{cellA.asLong()});
                 var faceHit = ThroatRouter.routeBody(
                         world, wounds, queue, volume, cellA, Blocks.OAK_LOG.defaultBlockState(),
@@ -498,7 +501,7 @@ public final class AssimilationLiningTests {
                         520L, p -> false, p -> false, p -> true, head -> StormEyeMask.UNVERIFIED);
                 h.assertTrue(directHit.route() == TissueRepair.Route.LINED_BLOCKED && queue.isGlassDebounced(cellA, 521L),
                         "Direct GLASS at cellA must emit LINED_BLOCKED");
-                world.setBlockAndUpdate(cellB, authoredSupportB);
+                world.setBlockAndUpdate(cellB, Blocks.SPONGE.defaultBlockState());
                 wounds.recordSection(sec, new long[]{cellA.asLong()});
                 world.setBlockAndUpdate(cellB, Blocks.AIR.defaultBlockState());
                 wounds.recordSection(sec, new long[]{cellA.asLong(), cellB.asLong()});
