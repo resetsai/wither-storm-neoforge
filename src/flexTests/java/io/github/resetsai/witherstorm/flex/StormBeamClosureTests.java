@@ -55,7 +55,7 @@ public final class StormBeamClosureTests {
     private static final int EYE_DARK_TIMEOUT = 360;
     private static final int RIM_OVERLAP_TIMEOUT = 280;
 
-    @GameTest(template = "joint")
+    @GameTest(template = "joint", batch = "multiBeamClosure")
     public static void arbitraryIrregularAndGlassWoundEyeAttenuationAndRecovery(GameTestHelper h) throws IOException {
         var rig = StormAssets.load().join();
         var region = StormEyeLayout.REGIONS[1];
@@ -142,7 +142,7 @@ public final class StormBeamClosureTests {
         h.succeed();
     }
 
-    @GameTest(template = "joint")
+    @GameTest(template = "joint", batch = "multiBeamClosure")
     public static void outerRimEscapeAndCreativeFlightDominance(GameTestHelper h) {
         var axis = new Vec3(0, 0, 1);
         double width = 16.0;
@@ -183,7 +183,7 @@ public final class StormBeamClosureTests {
         h.succeed();
     }
 
-    @GameTest(template = "joint")
+    @GameTest(template = "joint", batch = "multiBeamClosure")
     public static void overlappingWoundedRimExitNoFalseEscapeThenCleanExit(GameTestHelper h) {
         var pig = new Pig(EntityType.PIG, h.getLevel());
         pig.setPos(0, 100, 0);
