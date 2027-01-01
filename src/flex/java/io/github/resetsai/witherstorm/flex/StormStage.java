@@ -699,11 +699,18 @@ final class StormStage extends SavedData {
             StormPacket foundPacket=null;
             StormFrame foundAligned=null;
             String denyReason="副眼在当前共享姿态下无法触达目标";
+            boolean sawDark=false, sawHealthy=false;
             for (int h=hStart;h<=hEnd;h++) {
                 if (hasDraft(h) || w.beam.armed(h)) {
                     if (head>=0) denyReason="上一次光束尚未结算";
                     continue;
                 }
+                if (StormEyeLedger.sample(world,h).dark()) {
+                    sawDark=true;
+                    if (head>=0) denyReason="该眼已失能，请修复后重新授权";
+                    continue;
+                }
+                sawHealthy=true;
                 var sol=StormAim.solve(sharedPreview,h,target);
                 if (!sol.reachable()) {
                     denyReason=sol.reason();
@@ -725,6 +732,8 @@ final class StormStage extends SavedData {
                 foundAligned=rig.frame(candPacket.sample(rig,time+94));
                 break;
             }
+            if (foundCue==null && head<0 && sawDark && !sawHealthy)
+                denyReason="所有可用眼均已失能，请修复后重新授权";
             require(foundCue!=null,denyReason);
             chosenHead=foundHead;
             chosenCue=foundCue;
@@ -732,7 +741,17 @@ final class StormStage extends SavedData {
             drafts[chosenHead]=new StormDraft(player,foundPacket,pos,chosenCue,foundAligned);
         } else {
             var plan=StormAim.plan(frame,head,target,time,seed);
+            if (head<0 && plan.reachable() && StormEyeLedger.sample(world,plan.head()).dark()) {
+                for (int h=0;h<StormBeam.HEADS;h++) {
+                    if (h==plan.head() || StormEyeLedger.sample(world,h).dark()) continue;
+                    if (pull && (hasDraft(h) || w.beam.armed(h))) continue;
+                    var alt=StormAim.plan(frame,h,target,time,seed);
+                    if (alt.reachable()) { plan=alt; break; }
+                }
+            }
             require(plan.reachable(),plan.reason());
+            require(!StormEyeLedger.sample(world,plan.head()).dark(),
+                    head>=0?"该眼已失能，请修复后重新授权":"三眼均已失能，请修复后重新授权");
             chosenHead=plan.head();
             chosenCue=plan.cue();
             if (pull) require(!hasDraft(chosenHead) && !w.beam.armed(chosenHead),"上一次光束尚未结算");

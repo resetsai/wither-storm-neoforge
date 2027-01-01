@@ -232,8 +232,16 @@ final class StormEyeLedger extends SavedData {
         return ledger!=null && !ledger.mask().dark();
     }
 
+    private static final StormEyeMask[] TEST_OVERRIDE=new StormEyeMask[REGIONS.length];
+
+    static void setTestMask(int head,StormEyeMask mask) {
+        if (head>=0 && head<TEST_OVERRIDE.length) TEST_OVERRIDE[head]=mask;
+    }
+
     static StormEyeMask sample(ServerLevel world,int head) {
         if (head<0 || head>=REGIONS.length) return CLEAR;
+        var override=TEST_OVERRIDE[head];
+        if (override!=null) return override;
         var ledger=current(world,REGIONS[head]);
         return ledger==null?CLEAR:ledger.mask();
     }
