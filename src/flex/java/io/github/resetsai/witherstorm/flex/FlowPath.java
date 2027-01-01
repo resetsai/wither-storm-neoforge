@@ -1,6 +1,7 @@
 package io.github.resetsai.witherstorm.flex;
 
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -107,15 +108,36 @@ final class FlowPath {
         }
     }
 
+    /** Optional 3D repair or glass-deflect target (flow4 flag bit 5: 6-10 B wire payload). */
+    record Target(BlockPos pos,long launchTick,int duration,Direction face,int mode) {
+        static final int MODE_REPAIR = 0;
+        static final int MODE_DEFLECT = 1;
+        static final int MAX_DURATION = 600;
+        Target {
+            if (pos==null || launchTick<0 || duration<=0 || duration>MAX_DURATION || face==null
+                    || (mode!=MODE_REPAIR && mode!=MODE_DEFLECT) || !valid(Vec3.atCenterOf(pos)))
+                throw new IllegalArgumentException("Invalid flow target");
+            pos = pos.immutable();
+        }
+        byte packFaceMode() { return (byte)(face.get3DDataValue() | (mode<<3)); }
+        static boolean validFaceMode(byte raw) {
+            int v = Byte.toUnsignedInt(raw);
+            return (v&~0x0F)==0 && (v&7)<6 && ((v>>>3)&1)<=1;
+        }
+        static Direction unpackFace(byte raw) { return Direction.from3DDataValue(Byte.toUnsignedInt(raw)&7); }
+        static int unpackMode(byte raw) { return (Byte.toUnsignedInt(raw)>>>3)&1; }
+    }
+
     // The launch center fixes the source bearing even if the body later passes over the old source.
-    record Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel,short visual) {
-        Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel) { this(id,born,source,origin,peel,(short)0); }
-        Unit(UUID id,long born,Vec3 source,Vec3 origin) { this(id,born,source,origin,null,(short)0); }
-        Unit(UUID id,long born,Vec3 source) { this(id,born,source,null,null,(short)0); }
+    record Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel,short visual,Target target) {
+        Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel,short visual) { this(id,born,source,origin,peel,visual,null); }
+        Unit(UUID id,long born,Vec3 source,Vec3 origin,Peel peel) { this(id,born,source,origin,peel,(short)0,null); }
+        Unit(UUID id,long born,Vec3 source,Vec3 origin) { this(id,born,source,origin,null,(short)0,null); }
+        Unit(UUID id,long born,Vec3 source) { this(id,born,source,null,null,(short)0,null); }
         int separation() { return peel==null?LIFT:LIFT+BREAKUP+peel.delay; }
         Unit {
             if (id==null || born<0 || !valid(source) || origin!=null && !valid(origin)
-                    || !validVisual(visual)
+                    || !validVisual(visual) || (target!=null && target.launchTick()<born)
                     || peel!=null && (origin==null || source.x!=Math.floor(source.x)+.5
                     || source.y!=Math.floor(source.y)+.5 || source.z!=Math.floor(source.z)+.5))
                 throw new IllegalArgumentException("Invalid flow source");
@@ -273,10 +295,31 @@ final class FlowPath {
         return new Sample(unit.id,position(unit,center,radius,tick),1);
     }
 
-    /** Computes world position; PHASE_OVERCAP_SHRED intentionally stays on orbit path while shrinking in place. */
+    /** Computes world position; routes targeted repair/deflect units along RepairArc while keeping orbit/shred on ring. */
     static Vec3 position(Unit unit,Vec3 center,double radius,double tick) {
         if (!valid(center) || !valid(radius) || !Double.isFinite(tick))
             throw new IllegalArgumentException("Invalid flow geometry");
+        if (unit.target!=null && tick>=unit.target.launchTick()) {
+            return positionTargeted(unit,center,radius,tick);
+        }
+        return positionOrbit(unit,center,radius,tick);
+    }
+
+    private static Vec3 positionTargeted(Unit unit,Vec3 center,double radius,double tick) {
+        var tgt = unit.target;
+        double launch = tgt.launchTick();
+        double u = Math.clamp((tick-launch)/tgt.duration(),0.0,1.0);
+        Vec3 launchPos = positionOrbit(unit,center,radius,launch);
+        Vec3 nextPos = positionOrbit(unit,center,radius,launch+1.0);
+        Vec3 launchTangent = nextPos.subtract(launchPos).scale(Math.min(12.0,tgt.duration()*0.45));
+        Vec3 targetCenter = Vec3.atCenterOf(tgt.pos());
+        Vec3 faceNormal = Vec3.atLowerCornerOf(tgt.face().getNormal());
+        Vec3 reentryPos = positionOrbit(unit,center,radius,launch+tgt.duration());
+        return RepairArc.sample(launchPos,launchTangent,targetCenter,faceNormal,reentryPos,
+                tgt.mode()==Target.MODE_DEFLECT,u);
+    }
+
+    private static Vec3 positionOrbit(Unit unit,Vec3 center,double radius,double tick) {
         double age = tick-unit.born;
         if (age<=0) return unit.source;
         // Extract vertically before moving laterally past the adjacent blocks (0.5s TERRAIN_PRY).

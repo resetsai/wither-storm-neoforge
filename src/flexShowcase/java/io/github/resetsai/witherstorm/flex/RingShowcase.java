@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -98,6 +100,13 @@ public final class RingShowcase {
                     palette = FlowPath.PALETTE_STONE;
                     bias = 15;
                 }
+            } else if ("repair".equalsIgnoreCase(mode)) {
+                if (i % 4 == 0) {
+                    phase = (i % 12 == 0) ? FlowPath.PHASE_LINED_DEFLECT
+                            : (i % 8 == 0) ? FlowPath.PHASE_REPAIR_RECALL : FlowPath.PHASE_REPAIR_DIRECT;
+                    palette = FlowPath.PALETTE_STORM;
+                    bias = 0;
+                }
             } else if ("steady".equalsIgnoreCase(mode)) {
                 if (layer <= 1 && (i % 3 == 0)) {
                     palette = FlowPath.PALETTE_STORM;
@@ -110,7 +119,17 @@ public final class RingShowcase {
             FlowPath.Unit probe = new FlowPath.Unit(id, 0L, source, anchor, null, visual);
             int enter = FlowPath.ingress(probe, anchor, r);
             long born = Math.max(0L, now - enter - 300L - (i % 600));
-            units.add(new FlowPath.Unit(id, born, source, anchor, null, visual));
+            FlowPath.Target target = null;
+            if ("repair".equalsIgnoreCase(mode) && (i % 4 == 0)) {
+                boolean deflect = phase == FlowPath.PHASE_LINED_DEFLECT;
+                int spreadX = (i % 5 - 2) * 3;
+                int spreadY = ((i / 5) % 4 - 1) * 3;
+                BlockPos tgtPos = BlockPos.containing(anchor.x + spreadX, anchor.y + spreadY, anchor.z + (deflect ? 6 : 2));
+                long launch = now - ((i * 5L) % 36L);
+                target = new FlowPath.Target(tgtPos, launch, 48, Direction.SOUTH,
+                        deflect ? FlowPath.Target.MODE_DEFLECT : FlowPath.Target.MODE_REPAIR);
+            }
+            units.add(new FlowPath.Unit(id, born, source, anchor, null, visual, target));
         }
 
         serial++;

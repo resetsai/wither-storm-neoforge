@@ -95,6 +95,7 @@ public final class FlowRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         REUSABLE.begin(event,mc,false,partial);
         view.draw(mc.level.getGameTime(),partial,REUSABLE);
+        REUSABLE.drawSparks(view.sparks());
         REUSABLE.finish();
     }
 
@@ -120,6 +121,7 @@ public final class FlowRenderer {
         private final Vector3f rotNormal = new Vector3f();
         private final Quaternionf tumbleRot = new Quaternionf();
         private final BlockPos.MutableBlockPos lightPos = new BlockPos.MutableBlockPos();
+        private final FlowSparks.Visitor sparkVisitor = this::drawSpark;
 
         private MultiBufferSource.BufferSource buffers;
         private Level level;
@@ -351,6 +353,58 @@ public final class FlowRenderer {
                     out.addVertex(p.x,p.y,p.z,color,u,v,OverlayTexture.NO_OVERLAY,light,nx,ny,nz);
                 }
             }
+        }
+
+        void drawSparks(FlowSparks sparks) {
+            if (shadowPass || sparks==null || sparks.activeCount()==0) return;
+            if (layer!=FLOW_WORLD) {
+                if (layer!=null) buffers.endBatch(layer);
+                layer = FLOW_WORLD;
+                out = buffers.getBuffer(layer);
+            }
+            sparks.forEachActive(sparkVisitor);
+        }
+
+        private void drawSpark(float wx,float wy,float wz,float half,int rgb) {
+            float x = (float)(wx-eye.x), y = (float)(wy-eye.y), z = (float)(wz-eye.z);
+            float distSq = x*x+y*y+z*z;
+            if (distSq>384.0f*384.0f) return;
+            float dist = (float)Math.sqrt(distSq);
+            float haze = dist>110.0f ? (float)(1.0-Math.exp(-(dist-110.0)/2200.0)) : 0.0f;
+            haze = Math.min(haze,0.14f);
+            if (fogEnd>fogStart && fogEnd<96.0f) {
+                float closeFog = Mth.clamp((dist-fogStart)/(fogEnd-fogStart),0.0f,1.0f);
+                haze = Math.max(haze,closeFog);
+            }
+            for (int i=0;i<8;i++) {
+                matrix.transformPosition(x+((i&1)==0 ? -half:half),
+                        y+((i&2)==0 ? -half:half),z+((i&4)==0 ? -half:half),corner[i]);
+                projectCorner(corner[i]);
+            }
+            float br = ((rgb>>16)&255)/255.0f;
+            float bg = ((rgb>>8)&255)/255.0f;
+            float bb = (rgb&255)/255.0f;
+            if (Math.abs(x)>half) {
+                if (x>0) face(true,combatBrightIcon,0,-1,0,0,sparkColor(br,bg,bb,0,haze),0);
+                if (x<0) face(true,combatBrightIcon,1,1,0,0,sparkColor(br,bg,bb,1,haze),0);
+            }
+            if (Math.abs(y)>half) {
+                if (y>0) face(true,combatBrightIcon,2,0,-1,0,sparkColor(br,bg,bb,2,haze),0);
+                if (y<0) face(true,combatBrightIcon,3,0,1,0,sparkColor(br,bg,bb,3,haze),0);
+            }
+            if (Math.abs(z)>half) {
+                if (z>0) face(true,combatBrightIcon,4,0,0,-1,sparkColor(br,bg,bb,4,haze),0);
+                if (z<0) face(true,combatBrightIcon,5,0,0,1,sparkColor(br,bg,bb,5,haze),0);
+            }
+        }
+
+        private int sparkColor(float br,float bg,float bb,int side,float haze) {
+            float shade = SHADE[side]/255.0f;
+            float r = Mth.lerp(haze,br*shade,fogR);
+            float g = Mth.lerp(haze,bg*shade,fogG);
+            float b = Mth.lerp(haze,bb*shade,fogB);
+            return 0xFF000000 | (Mth.clamp((int)(r*255.0f),0,255)<<16)
+                    | (Mth.clamp((int)(g*255.0f),0,255)<<8) | Mth.clamp((int)(b*255.0f),0,255);
         }
     }
 

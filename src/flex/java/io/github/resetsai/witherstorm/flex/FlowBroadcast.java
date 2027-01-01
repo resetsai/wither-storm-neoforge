@@ -64,7 +64,8 @@ final class FlowBroadcast {
         double y0 = center.y-height, y1 = center.y+height;
         for (var unit : units) {
             var member = roster.get(unit.id());
-            if (unit.born()>tick || member!=null && member.seen==version) {
+            if (unit.born()>tick || (unit.target()!=null && unit.target().launchTick()>tick)
+                    || member!=null && member.seen==version) {
                 reset(); // Ambiguous ownership. Do not retain or show even a partial set.
                 return;
             }
@@ -93,52 +94,38 @@ final class FlowBroadcast {
                 entries.remove();
             }
         }
-        // Intentional boundary contract (deltaReplaceExactBoundary256Vs257): <=256 uses 2-packet delta, >=257 falls back to full snapshot.
+        // Boundary contract (deltaReplaceExactBoundary256Vs257): <=256 uses single-packet in-place updated delta, >=257 falls back to full snapshot.
         if (!full && !modified.isEmpty()
                 && (modified.size()>DELTA_REPLACE_THRESHOLD
-                || 2L*modified.size()+added.size()+removed.size()>=roster.size())) {
+                || 2L*modified.size()+added.size()+removed.size()>=roster.size()
+                || (long)added.size()+removed.size()+modified.size()>FlowPacket.LIMIT)) {
             full = true;
         }
-        boolean twoStepDelta = !full && !modified.isEmpty();
-        long dropVersion = version;
-        long finalVersion = twoStepDelta ? ++serial : version;
-        if (full || !added.isEmpty() || !modified.isEmpty() || !removed.isEmpty()) revision = finalVersion;
+        if (full || !added.isEmpty() || !modified.isEmpty() || !removed.isEmpty()) revision = version;
         if (full) baseline = tick;
         var bounds = new AABB(x0,y0,z0,x1,y1,z1);
-        FlowPacket initial = null, delta = null, dropPacket = null, upsertPacket = null;
+        FlowPacket initial = null, delta = null;
         for (var player : audience) {
             if (!online(player)) continue;
             boolean known = watchers.containsKey(player);
             double distance = known ? 112 : 96;
             if (bounds.distanceToSqr(player.position())>distance*distance) continue;
             if (!known || full) {
-                if (initial==null) initial = new FlowPacket(id,finalVersion,tick,-1,revision,center,radius,
-                        roster.values().stream().map(m -> m.unit).toList(),List.of());
+                if (initial==null) initial = new FlowPacket(id,version,tick,-1,revision,center,radius,
+                        roster.values().stream().map(m -> m.unit).toList(),List.of(),List.of());
                 send.accept(player,initial);
-            } else if (twoStepDelta) {
-                if (dropPacket==null) {
-                    var dropIds = new ArrayList<UUID>(removed.size()+modified.size());
-                    dropIds.addAll(removed);
-                    for (var u : modified) dropIds.add(u.id());
-                    var upsertUnits = new ArrayList<FlowPath.Unit>(added.size()+modified.size());
-                    upsertUnits.addAll(added);
-                    upsertUnits.addAll(modified);
-                    dropPacket = new FlowPacket(id,dropVersion,tick,base,dropVersion,center,radius,List.of(),dropIds);
-                    upsertPacket = new FlowPacket(id,finalVersion,tick,dropVersion,revision,center,radius,upsertUnits,List.of());
-                }
-                send.accept(player,dropPacket);
-                send.accept(player,upsertPacket);
             } else {
-                if (delta==null) delta = new FlowPacket(id,finalVersion,tick,base,revision,center,radius,added,removed);
+                if (delta==null) delta = new FlowPacket(id,version,tick,base,revision,center,radius,
+                        added,removed,modified);
                 send.accept(player,delta);
             }
-            watchers.put(player,finalVersion);
+            watchers.put(player,version);
         }
         var watching = watchers.entrySet().iterator();
         while (watching.hasNext()) {
             var entry = watching.next();
-            if (entry.getValue()==finalVersion) continue;
-            if (online(entry.getKey())) send.accept(entry.getKey(),FlowPacket.hide(id,finalVersion,tick));
+            if (entry.getValue()==version) continue;
+            if (online(entry.getKey())) send.accept(entry.getKey(),FlowPacket.hide(id,version,tick));
             watching.remove();
         }
     }

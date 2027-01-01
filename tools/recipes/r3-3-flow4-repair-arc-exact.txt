@@ -1,0 +1,43 @@
+# R3-3 1:1 EXACT Cloud Client Capture: flow4 RepairArc + LINED_DEFLECT 0.5-block standoff + FlowSparks
+origin 80 720 160
+hud off
+cmd /gamerule doDaylightCycle false
+cmd /gamerule doWeatherCycle false
+cmd /time set 6000
+cmd /weather clear
+cmd /forceload add 4 9 6 11
+cmd /flex storm show 80 720 160 1
+cmd /flex storm idle
+wait 30
+# Seed live flow4 repair + lined_deflect arcs around the storm torso/head region (anchor near camera-visible front)
+cmd /ringv3 seed 160 repair 80 720 160 46
+wait 20
+# Shot 1: Hero 3/4 Noon view of curved magenta RepairArcs + outer ring + live EXACT Wither Storm
+camera 38 734 218 140 12
+wait 8
+shot R33_01_HeroArcNoon
+# Shot 2: Close-up of LINED_DEFLECT 0.5-block standoff & cool-white/magenta FlowSparks micro-voxels
+camera 80 724 192 180 6
+wait 14
+shot R33_02_DeflectSparksClose
+# Shot 3: Oblique angle checking curved arch clearance & spark distribution
+camera 114 730 186 118 8
+wait 10
+shot R33_03_ArcObliqueNoon
+# Shot 4: Night lighting check (ADR 010: magenta exclusivity, zero setupNoFog)
+cmd /time set 18000
+wait 10
+camera 38 734 218 140 12
+wait 6
+shot R33_04_ArcNight
+# Shot 5: Dusk lighting check
+cmd /time set 12500
+wait 10
+camera 80 724 192 180 6
+wait 6
+shot R33_05_DeflectDusk
+# Cleanup
+cmd /ringv3 clear
+cmd /flex storm stop
+cmd /forceload remove 4 9 6 11
+quit

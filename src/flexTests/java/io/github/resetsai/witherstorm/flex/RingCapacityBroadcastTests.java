@@ -103,19 +103,17 @@ public final class RingCapacityBroadcastTests {
             var movedCenter = CENTER.add(0.12, 0.0, -0.08);
 
             feed.publish(world, STAGE_ID, movedCenter, R, NOW + 1, nextUnits, audience);
-            h.assertTrue(sent.size() == 2, "Expected two-packet same-tick delta replace, got " + sent.size());
-            var drop = sent.get(0);
-            var upsert = sent.get(1);
-            h.assertTrue(drop.base() >= 0 && drop.added().isEmpty() && drop.removed().size() == 5
-                    && upsert.base() == drop.revision() && upsert.removed().isEmpty() && upsert.added().size() == 5
-                    && drop.tick() == NOW + 1 && upsert.tick() == NOW + 1 && upsert.serial() > drop.serial(),
-                    "Invalid two-packet delta structure");
-            int deltaBytes = wireBytes.get(0) + wireBytes.get(1);
+            h.assertTrue(sent.size() == 1, "Expected single-packet flow4 in-place delta, got " + sent.size());
+            var delta = sent.get(0);
+            h.assertTrue(delta.base() >= 0 && delta.added().size() == 1 && delta.removed().size() == 1
+                    && delta.updated().size() == 4 && delta.tick() == NOW + 1,
+                    "Invalid flow4 in-place delta structure");
+            int deltaBytes = wireBytes.get(0);
             h.assertTrue(deltaBytes * 10 < fullBytes,
                     "Delta bytes (" + deltaBytes + ") should be << 10% of full snapshot (" + fullBytes + ")");
 
-            h.assertTrue(replica.accept(drop, NOW + 1) && replica.accept(upsert, NOW + 1),
-                    "Replica failed to apply two-packet same-tick delta");
+            h.assertTrue(replica.accept(delta, NOW + 1),
+                    "Replica failed to apply single-packet flow4 in-place delta");
             var shownMid = new HashMap<UUID, Vec3>();
             var phases = new HashMap<UUID, Integer>();
             int drawn = replica.draw(NOW + 1, 0.5, new FlowReplica.Sink() {
@@ -692,21 +690,20 @@ public final class RingCapacityBroadcastTests {
             feed.publish(world, STAGE_ID, CENTER, R, NOW, roster, audience);
             h.assertTrue(replica.accept(sent.removeFirst(), NOW), "Replica rejected initial 600 snapshot");
 
-            // Exact boundary: modified == 256 (and 2 * 256 = 512 < 600) MUST send 2-packet delta.
+            // Exact boundary: modified == 256 (and 2 * 256 = 512 < 600) MUST send 1-packet flow4 in-place delta.
             var atBoundary = new ArrayList<FlowPath.Unit>(roster);
             for (int i = 0; i < threshold; i++) {
                 atBoundary.set(i, unit(i, FlowPath.PHASE_OVERCAP_SHRED));
             }
             feed.publish(world, STAGE_ID, CENTER, R, NOW + 1, atBoundary, audience);
-            h.assertTrue(sent.size() == 2,
-                    "Expected 2-packet DELTA at modified == " + threshold + ", got " + sent.size());
-            var drop = sent.get(0);
-            var upsert = sent.get(1);
-            h.assertTrue(drop.base() >= 0 && drop.removed().size() == threshold && drop.added().isEmpty()
-                    && upsert.base() == drop.revision() && upsert.added().size() == threshold && upsert.removed().isEmpty(),
-                    "Invalid 2-packet DELTA at exact threshold");
-            h.assertTrue(replica.accept(drop, NOW + 1) && replica.accept(upsert, NOW + 1),
-                    "Replica rejected 2-packet DELTA at exact threshold");
+            h.assertTrue(sent.size() == 1,
+                    "Expected 1-packet flow4 DELTA at modified == " + threshold + ", got " + sent.size());
+            var delta = sent.get(0);
+            h.assertTrue(delta.base() >= 0 && delta.updated().size() == threshold
+                    && delta.added().isEmpty() && delta.removed().isEmpty(),
+                    "Invalid 1-packet flow4 DELTA at exact threshold");
+            h.assertTrue(replica.accept(delta, NOW + 1),
+                    "Replica rejected 1-packet flow4 DELTA at exact threshold");
             sent.clear();
 
             // One over boundary: modified == 257 MUST fall back to a single full snapshot.
@@ -774,12 +771,10 @@ public final class RingCapacityBroadcastTests {
         var recovery = new FlowPacket(STAGE_ID, 2, NOW + 2, -1, 2, CENTER, R, List.of(u1Shred), List.of());
         h.assertTrue(replica.accept(recovery, NOW + 2) && replica.visible(NOW + 2),
                 "Rejected out-of-order delta prematurely advanced serial and blocked lower-serial recovery");
-        // Verify normal sequential drop+upsert still works cleanly.
+        // Verify normal flow4 single-packet in-place updated delta works cleanly after recovery.
         var u1Back = unit(1, FlowPath.PHASE_ORBIT);
-        var drop2 = new FlowPacket(STAGE_ID, 3, NOW + 3, 2, 3, CENTER, R, List.of(), List.of(u1.id()));
-        var upsert2 = new FlowPacket(STAGE_ID, 4, NOW + 3, 3, 4, CENTER, R, List.of(u1Back), List.of());
-        h.assertTrue(replica.accept(drop2, NOW + 3) && replica.accept(upsert2, NOW + 3),
-                "Sequential twoStepDelta failed after recovery");
+        var inPlace = new FlowPacket(STAGE_ID, 3, NOW + 3, 2, 3, CENTER, R, List.of(), List.of(), List.of(u1Back));
+        h.assertTrue(replica.accept(inPlace, NOW + 3), "Single-packet flow4 updated delta failed after recovery");
         // Fresh replica receiving hide(serial=2) must retain serial watermark and reject stale full(serial=1).
         var fresh = new FlowReplica();
         fresh.accept(FlowPacket.hide(STAGE_ID, 2, NOW), NOW);
