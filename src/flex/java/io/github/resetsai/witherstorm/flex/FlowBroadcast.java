@@ -17,6 +17,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Publish only the already accepted end-of-tick positions. An unchanged roster costs one small anchor. */
 final class FlowBroadcast {
     static final int BASELINE_INTERVAL = 100;
+    static final int DELTA_REPLACE_THRESHOLD = 256;
     private static long serial;
     private final BiConsumer<ServerPlayer,FlowPacket> send;
     private final IdentityHashMap<ServerPlayer,Long> watchers = new IdentityHashMap<>();
@@ -55,6 +56,7 @@ final class FlowBroadcast {
         long base = revision;
         boolean full = base==0 || tick-baseline>=BASELINE_INTERVAL;
         var added = new ArrayList<FlowPath.Unit>();
+        var modified = new ArrayList<FlowPath.Unit>();
         var removed = new ArrayList<UUID>();
         double extent = 1.36*radius+5;
         double x0 = center.x-extent, x1 = center.x+extent, z0 = center.z-extent, z1 = center.z+extent;
@@ -66,11 +68,14 @@ final class FlowBroadcast {
                 reset(); // Ambiguous ownership. Do not retain or show even a partial set.
                 return;
             }
-            if (member==null || !member.unit.equals(unit)) {
-                if (member!=null) full = true;
+            if (member==null) {
                 member = new Member(unit);
                 roster.put(unit.id(),member);
                 added.add(unit);
+            } else if (!member.unit.equals(unit)) {
+                member = new Member(unit);
+                roster.put(unit.id(),member);
+                modified.add(unit);
             }
             member.seen = version;
             if (tick-unit.born()<FlowPath.ingress(unit,center,radius)) {
@@ -88,30 +93,51 @@ final class FlowBroadcast {
                 entries.remove();
             }
         }
-        if (full || !added.isEmpty() || !removed.isEmpty()) revision = version;
+        if (!full && !modified.isEmpty()
+                && (modified.size()>DELTA_REPLACE_THRESHOLD
+                || 2L*modified.size()+added.size()+removed.size()>=roster.size())) {
+            full = true;
+        }
+        boolean twoStepDelta = !full && !modified.isEmpty();
+        long dropVersion = version;
+        long finalVersion = twoStepDelta ? ++serial : version;
+        if (full || !added.isEmpty() || !modified.isEmpty() || !removed.isEmpty()) revision = finalVersion;
         if (full) baseline = tick;
         var bounds = new AABB(x0,y0,z0,x1,y1,z1);
-        FlowPacket initial = null, delta = null;
+        FlowPacket initial = null, delta = null, dropPacket = null, upsertPacket = null;
         for (var player : audience) {
             if (!online(player)) continue;
             boolean known = watchers.containsKey(player);
             double distance = known ? 112 : 96;
             if (bounds.distanceToSqr(player.position())>distance*distance) continue;
             if (!known || full) {
-                if (initial==null) initial = new FlowPacket(id,version,tick,-1,revision,center,radius,
+                if (initial==null) initial = new FlowPacket(id,finalVersion,tick,-1,revision,center,radius,
                         roster.values().stream().map(m -> m.unit).toList(),List.of());
                 send.accept(player,initial);
+            } else if (twoStepDelta) {
+                if (dropPacket==null) {
+                    var dropIds = new ArrayList<UUID>(removed.size()+modified.size());
+                    dropIds.addAll(removed);
+                    for (var u : modified) dropIds.add(u.id());
+                    var upsertUnits = new ArrayList<FlowPath.Unit>(added.size()+modified.size());
+                    upsertUnits.addAll(added);
+                    upsertUnits.addAll(modified);
+                    dropPacket = new FlowPacket(id,dropVersion,tick,base,dropVersion,center,radius,List.of(),dropIds);
+                    upsertPacket = new FlowPacket(id,finalVersion,tick,dropVersion,revision,center,radius,upsertUnits,List.of());
+                }
+                send.accept(player,dropPacket);
+                send.accept(player,upsertPacket);
             } else {
-                if (delta==null) delta = new FlowPacket(id,version,tick,base,revision,center,radius,added,removed);
+                if (delta==null) delta = new FlowPacket(id,finalVersion,tick,base,revision,center,radius,added,removed);
                 send.accept(player,delta);
             }
-            watchers.put(player,version);
+            watchers.put(player,finalVersion);
         }
         var watching = watchers.entrySet().iterator();
         while (watching.hasNext()) {
             var entry = watching.next();
-            if (entry.getValue()==version) continue;
-            if (online(entry.getKey())) send.accept(entry.getKey(),FlowPacket.hide(id,version,tick));
+            if (entry.getValue()==finalVersion) continue;
+            if (online(entry.getKey())) send.accept(entry.getKey(),FlowPacket.hide(id,finalVersion,tick));
             watching.remove();
         }
     }

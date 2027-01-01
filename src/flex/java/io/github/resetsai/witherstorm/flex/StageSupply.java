@@ -60,6 +60,7 @@ final class StageSupply {
     private final UUID stage;
     private final StageSupplyIds ids;
     private final LinkedHashMap<UUID,Flight> flights=new LinkedHashMap<>();
+    // Intentionally transient (non-persistent): short 3-5s gameTime anti-re-suction window cleared on reload.
     private final Map<BlockPos,Long> knockdownProtection=new HashMap<>();
     private final Vec3[] centerHistory=new Vec3[CENTER_HISTORY];
     private int historyHead,historyCount;
@@ -109,8 +110,20 @@ final class StageSupply {
 
     void setRingCapacity(int capacity) {
         require(capacity==0 || (capacity>=1 && capacity<=FlowPacket.LIMIT),"无效的环流容量上限");
+        require(world==null || !world.noSave,"世界停止保存期间暂停修改环容");
+        require(world==null || (!failed && !busy),"整模物料账本不可用或正在交付");
+        if (ringCapacity==capacity) return;
+        int previous=ringCapacity;
         ringCapacity=capacity;
-        if (world!=null && !failed && !busy) persist();
+        if (world!=null) {
+            try {
+                persist();
+            } catch (StageSupplyFile.PreCommitException ex) {
+                ringCapacity=previous;
+                clearFailedAfterRollback();
+                throw ex;
+            }
+        }
     }
 
     int ringCapacity() { return ringCapacity; }
@@ -149,6 +162,7 @@ final class StageSupply {
     // Package-private accessors for RingKnockdown helper
     boolean isFailed() { return failed; }
     boolean isBusy() { return busy; }
+    boolean isNoSave() { return world!=null && world.noSave; }
     void setBusy(boolean value) { busy=value; }
     void clearFailedAfterRollback() { failed=false; }
     Vec3 center() { return center; }
@@ -290,7 +304,19 @@ final class StageSupply {
             var source=Vec3.atCenterOf(held.source());
             if (!near(source,point) || ids.full() || !TendrilTrace.loaded(world,held.source())) return false;
             if (flights.size()>=FlowPacket.LIMIT) {
-                if (ringCapacity>0 && !hasShredding() && evictOldestOrbit()) persist();
+                if (ringCapacity>0 && !hasShredding()) {
+                    var prior=evictOldestOrbitWithPrior();
+                    if (prior!=null) {
+                        try {
+                            persist();
+                        } catch (StageSupplyFile.PreCommitException ex) {
+                            flights.put(prior.unit.id(),prior);
+                            motion=null;
+                            clearFailedAfterRollback();
+                            throw ex;
+                        }
+                    }
+                }
                 return false;
             }
             var checked=cut.pending(world);
@@ -298,6 +324,7 @@ final class StageSupply {
             short visual=FlowPath.packVisual(FlowPath.PHASE_ORBIT,paletteFor(held.cargo().state()),0);
             var unit=new FlowPath.Unit(held.id(),clock,source,point,held.peel(),visual);
             failed=true;
+            if (ringCapacity>0 && activeNonShredCount()>=ringCapacity) evictOldestOrbitWithPrior();
             ids.add(file,held.id());
             flights.put(held.id(),new Flight(unit,held.source(),held.cargo()));
             motion=null;
@@ -309,18 +336,31 @@ final class StageSupply {
 
     /** Transition an active flight's visual phase (preserving material palette and conservation). */
     boolean transitionPhase(UUID id,int newPhase) {
+        if (failed || busy || (world!=null && world.noSave) || newPhase<0 || newPhase>FlowPath.PHASE_MAX) return false;
         var f=flights.get(id);
-        if (f==null || failed || newPhase<0 || newPhase>FlowPath.PHASE_MAX) return false;
-        int palette=FlowPath.visualPalette(f.unit.visual());
-        int bias=FlowPath.visualCorruptionBias(f.unit.visual());
-        short nextVis=FlowPath.packVisual(newPhase,palette,bias);
-        long shred=newPhase==FlowPath.PHASE_OVERCAP_SHRED ? clock : -1L;
-        boolean debris=f.debris || newPhase==FlowPath.PHASE_DEBRIS_EJECT;
-        var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),nextVis);
-        flights.put(id,new Flight(updated,f.source,f.cargo,shred,debris));
-        motion=null;
-        if (world!=null) persist();
-        return true;
+        if (f==null) return false;
+        busy=true;
+        try {
+            int palette=FlowPath.visualPalette(f.unit.visual());
+            int bias=FlowPath.visualCorruptionBias(f.unit.visual());
+            short nextVis=FlowPath.packVisual(newPhase,palette,bias);
+            long shred=newPhase==FlowPath.PHASE_OVERCAP_SHRED ? clock : -1L;
+            boolean debris=f.debris || newPhase==FlowPath.PHASE_DEBRIS_EJECT;
+            var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),nextVis);
+            flights.put(id,new Flight(updated,f.source,f.cargo,shred,debris));
+            motion=null;
+            if (world!=null) {
+                try {
+                    persist();
+                } catch (StageSupplyFile.PreCommitException ex) {
+                    flights.put(id,f);
+                    motion=null;
+                    clearFailedAfterRollback();
+                    throw ex;
+                }
+            }
+            return true;
+        } finally { busy=false; }
     }
 
     /** Shorten remaining Peel hold on aborted lifts so already-debited blocks detach smoothly without hanging. */
@@ -362,12 +402,18 @@ final class StageSupply {
                 || FlowPath.visualPhase(f.unit.visual())==FlowPath.PHASE_DEBRIS_EJECT;
     }
 
+    int activeNonShredCount() {
+        int active=0;
+        for (var f : flights.values()) if (f.shredStart<0) active++;
+        return active;
+    }
+
     private boolean hasShredding() {
         for (var f : flights.values()) if (f.shredStart>=0) return true;
         return false;
     }
 
-    private boolean evictOldestOrbit() {
+    private Flight evictOldestOrbitWithPrior() {
         for (var entry : flights.entrySet()) {
             var f=entry.getValue();
             if (f.shredStart>=0 || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
@@ -377,10 +423,11 @@ final class StageSupply {
             var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),shredVis);
             flights.put(entry.getKey(),new Flight(updated,f.source,f.cargo,clock,f.debris));
             motion=null;
-            return true;
+            return f;
         }
-        return false;
+        return null;
     }
+
 
     /** Call once per accepted server frame. Neither wall time nor unloaded time earns a delivery. */
     void tick(ServerLevel level,Vec3 point,double lane) {
@@ -398,9 +445,17 @@ final class StageSupply {
             var iterator=flights.values().iterator();
             while (iterator.hasNext()) {
                 var f=iterator.next();
-                if (clock-f.unit.born()<FlowPath.ingress(f.unit,center,radius)+CIRCULATE) continue;
-                failed=true;
-                reserve.add(f.cargo.state(),1);
+                if (f.shredStart>=0) {
+                    if (clock-f.shredStart<OVERCAP_SHRED_TICKS) continue;
+                    failed=true;
+                    if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
+                    else reserve.add(f.cargo.state(),1);
+                } else {
+                    if (clock-f.unit.born()<FlowPath.ingress(f.unit,center,radius)+CIRCULATE) continue;
+                    failed=true;
+                    if (isDebrisBucket(f)) reserve.addDebris(f.cargo.state(),1);
+                    else reserve.add(f.cargo.state(),1);
+                }
                 iterator.remove();
                 motion=null;
                 changed=true;
@@ -419,11 +474,21 @@ final class StageSupply {
                 changed=true;
             }
             // 2. Evict oldest non-shredding ORBIT units when active count exceeds ringCapacity (N_max).
-            int activeNonShred=0;
-            for (var f : flights.values()) if (f.shredStart<0) activeNonShred++;
-            while (activeNonShred>ringCapacity && evictOldestOrbit()) {
-                changed=true;
-                activeNonShred--;
+            int activeNonShred=activeNonShredCount();
+            if (activeNonShred>ringCapacity) {
+                for (var entry : flights.entrySet()) {
+                    if (activeNonShred<=ringCapacity) break;
+                    var f=entry.getValue();
+                    if (f.shredStart>=0 || FlowPath.visualPhase(f.unit.visual())!=FlowPath.PHASE_ORBIT) continue;
+                    int palette=FlowPath.visualPalette(f.unit.visual());
+                    int bias=FlowPath.visualCorruptionBias(f.unit.visual());
+                    short shredVis=FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED,palette,bias);
+                    var updated=new FlowPath.Unit(f.unit.id(),f.unit.born(),f.unit.source(),f.unit.origin(),f.unit.peel(),shredVis);
+                    entry.setValue(new Flight(updated,f.source,f.cargo,clock,f.debris));
+                    motion=null;
+                    changed=true;
+                    activeNonShred--;
+                }
             }
         }
         if (changed || clock%CHECKPOINT==0) persist();
