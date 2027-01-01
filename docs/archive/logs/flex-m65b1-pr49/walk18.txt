@@ -1,0 +1,46 @@
+[18:39:58] [pool-2-thread-1/INFO] [EARLYDISPLAY/]: GL info: llvmpipe (LLVM 19.1.7, 256 bits) GL version 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1, Mesa
+[18:42:34] [Worker-Main-3/INFO] [io.gi.re.wi.fl.StormView$Bake/]: STORM_SURFACE tier=STANDARD boxes=976066 samples=52207475 occupied=5743646 faces=810311 lit=57424 bytes=90754832 ms=5293
+[18:42:38] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_INIT t=923 uuid=380df991-f603-344c-a090-369bad2a924a invCobble=5 invLadder=8 bodyChunks=0 force=0
+[18:42:56] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_APPROACH t=1287 anchor=-115,-601,237 pos=(894.1524211648344, 206.07149382317198, 392.00900592354594)
+[18:42:57] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE t=1287 cols=4 users=1 tickets=[[-8, 14], [-8, 15], [-7, 15], [-7, 14]]
+[18:43:14] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE_CHECK t=1612 site=-115, -601, 237 verified=true active=4
+[18:43:23] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_LAND_TENTACLE t=1820 site=-115,-601,237 pos=(868.9776616618616, 126.2275565176656, 412.2566382530748)
+[18:43:25] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_TENTACLE t=1849 uuid=380df991-f603-344c-a090-369bad2a924a mode=LIVE group=4 supported=true ground=true vertErr=0.0147 horizErr=0.2757 supportStreak=21 clientMatch=true bodyChunks=576 invCobble=5 invLadder=8 site=-115,-601,237
+[18:43:25] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW m65b1-01-tentacle fps=14 pos=(867.5140167976426, 141.3696262158213, 403.76637066739846) yaw=180.0 pitch=50.0
+[18:43:34] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_DIG_HOLE t=2039 cell=-115,-601,237 group=4 orig=Block{minecraft:obsidian} below=Block{minecraft:obsidian}
+[18:43:34] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2039 pose=2040 rev=2040 ground=false foot=- dy=0.6973821607822401 dxz=0.47019790586088245
+[18:43:34] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2040 pose=2040 rev=2040 ground=false foot=- dy=0.5421501562656346 dxz=0.47019790586088245
+[18:43:34] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2041 pose=2041 rev=2040 ground=false foot=- dy=0.044494065267528526 dxz=0.6235054918888553
+[18:43:34] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2042 pose=2042 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.006751391826156805 dxz=0.7575677748286896
+[18:43:34] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2043 pose=2045 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0057660066065494675 dxz=0.7578479534282275
+[18:43:34] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2044 pose=2045 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0057660066065494675 dxz=0.7578479534282275
+[18:43:34] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2045 pose=2047 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0051010555499004795 dxz=0.7580151076139564
+[18:43:34] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2046 pose=2047 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0051010555499004795 dxz=0.7580151076139564
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2047 pose=2048 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0047670839336575455 dxz=0.7580925380767568
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2048 pose=2049 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.004432500869143041 dxz=0.7581657955296117
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2049 pose=2051 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.003762593908305689 dxz=0.7582996833295896
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2050 pose=2051 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.003762593908305689 dxz=0.7582996833295896
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2051 pose=2052 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0034277853525424007 dxz=0.7583603142280936
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2052 pose=2053 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.003093393393584165 dxz=0.7584167763654651
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2053 pose=2055 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0024267232530235106 dxz=0.7585174695337694
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2054 pose=2055 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0024267232530235106 dxz=0.7585174695337694
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2055 pose=2056 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.002094832478704234 dxz=0.7585619083563675
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2056 pose=2058 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.001434760482950992 dxz=0.7586397167364638
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2057 pose=2059 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0011068431116711963 dxz=0.7586734819395861
+[18:43:35] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2058 pose=2059 rev=2040 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=-0.0011068431116711963 dxz=0.7586734819395861
+[18:43:35] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE t=2060 uuid=380df991-f603-344c-a090-369bad2a924a mode=LIVE dropped=true dropY=2.9544 invCobble=5 invLadder=8
+[18:43:35] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_STEP_ASIDE t=2063 target=-115,-601,238 jump=true
+[18:43:36] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2070 start=(873.1492700961365, 131.7485035419182, 404.09780862476464) requested=(-0.051710008457575896, 1.1155072668657056, 0.08101978813073174)
+[18:43:36] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2071 start=(873.1492700961365, 131.7485035419182, 404.09780862476464) requested=(0.0, 0.0, 0.0)
+[18:43:36] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2072 start=(873.1492700961365, 131.7485035419182, 404.09780862476464) requested=(0.0, 0.0, 0.0)
+[18:43:36] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE t=2082 cols=0 users=0 tickets=[]
+[18:43:37] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_REFILL_SET t=2090 cell=-115,-601,237 state=Block{minecraft:obsidian} pos=(873.9722629555448, 121.1814363211842, 405.09443684155696)
+[18:43:38] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_STEP_BACK_REFILL t=2109 target=-115,-601,237
+[18:43:39] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_REFILL t=2135 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE supported=false ground=false vertErr=999.0000 horizErr=999.0000 supportStreak=0 clientMatch=false invCobble=5 invLadder=8 site=-
+[18:43:39] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 placeLadder' threw an exception
+java.lang.IllegalStateException: 挂载梯子时缺少活动切片
+[18:43:42] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_LADDER t=2195 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE ladder=false onClimbable=false ladderCount=0 climbTicks=0 ladderStreak=0 climbY=0.0000 invCobble=5 invLadder=8
+[18:43:44] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_TORSO t=2235 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE group=-1 supported=false ground=false vertErr=999.0000 horizErr=999.0000 supportStreak=0 clientMatch=false invCobble=5 invLadder=8 site=-
+[18:43:46] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_JUMPOFF t=2279 uuid=380df991-f603-344c-a090-369bad2a924a supported=false ladder=false onClimbable=false invCobble=5 invLadder=8
+[18:43:51] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_RELEASE t=2379 uuid=380df991-f603-344c-a090-369bad2a924a bodyChunks=0 force=0 invCobble=5 invLadder=8
+BUILD SUCCESSFUL in 4m 15s

@@ -1,0 +1,64 @@
+[20:03:11] [pool-2-thread-1/INFO] [EARLYDISPLAY/]: GL info: llvmpipe (LLVM 19.1.7, 256 bits) GL version 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1, Mesa
+[20:05:34] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_INIT t=736 uuid=380df991-f603-344c-a090-369bad2a924a invCobble=5 invLadder=8 bodyChunks=0 force=0
+[20:05:39] [Worker-Main-1/INFO] [io.gi.re.wi.fl.StormView$Bake/]: STORM_SURFACE tier=STANDARD boxes=976066 samples=52207475 occupied=5743646 faces=810311 lit=57424 bytes=90754832 ms=4518
+[20:06:54] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_APPROACH t=2336 anchor=-115,-601,237 pos=(884.5285664411591, 192.46840385660914, 399.98531143307355)
+[20:06:54] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE t=2336 cols=4 users=1 tickets=[[-8, 14], [-8, 15], [-7, 15], [-7, 14]]
+[20:07:07] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE_CHECK t=2611 site=-115, -601, 237 verified=true active=4
+[20:07:10] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_LAND_TENTACLE t=2666 site=-115,-601,237 pos=(886.6786232531238, 108.35639664071678, 384.1098185357058)
+[20:07:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2665 pose=2665 ground=false support=false streak=0
+[20:07:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2666 pose=2665 ground=false support=false streak=0
+[20:07:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2667 pose=2666 ground=false support=false streak=0
+[20:07:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2668 pose=2666 ground=false support=false streak=0
+[20:07:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2669 pose=2666 ground=false support=false streak=0
+[20:07:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2670 pose=2666 ground=false support=false streak=0
+[20:07:10] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2671 pose=-1 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2672 pose=-1 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2673 pose=-1 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2674 pose=-1 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2675 pose=-1 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2676 pose=-1 ground=false support=false streak=0
+[20:07:11] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2668 start=(886.6786232531238, 108.79223724191948, 384.1098185357058) requested=(0.0, -0.30431682745754074, 0.0)
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2677 pose=2668 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2678 pose=2668 ground=true support=true streak=1
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2679 pose=2668 ground=true support=true streak=2
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2680 pose=2668 ground=true support=true streak=3
+[20:07:11] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2674 start=(886.6786232531238, 108.79223724191948, 384.1098185357058) requested=(0.0, 0.0, 0.0)
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2681 pose=2674 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2682 pose=2674 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2683 pose=2674 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2684 pose=2674 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2685 pose=-1 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2686 pose=-1 ground=false support=false streak=0
+[20:07:11] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2675 start=(886.6786232531238, 108.79223724191948, 384.1098185357058) requested=(0.0, 0.0, 0.0)
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2687 pose=-1 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2688 pose=-1 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2689 pose=-1 ground=false support=false streak=0
+[20:07:11] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2690 pose=-1 ground=false support=false streak=0
+[20:07:12] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2680 start=(886.6786232531238, 108.79223724191948, 384.1098185357058) requested=(0.0, 0.0, 0.0)
+[20:07:12] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2691 pose=2679 ground=false support=false streak=0
+[20:07:12] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2692 pose=2679 ground=false support=false streak=0
+[20:07:12] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2687 start=(886.6786232531238, 108.79223724191948, 384.1098185357058) requested=(0.0, 0.0, 0.0)
+[20:07:12] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2679 pose=2679 ground=false support=false streak=0
+[20:07:12] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2680 pose=2680 ground=false support=false streak=0
+[20:07:12] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE t=2701 cols=0 users=0 tickets=[]
+[20:07:12] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2681 pose=2688 ground=false support=false streak=0
+[20:07:12] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2682 pose=2688 ground=false support=false streak=0
+[20:07:12] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2683 pose=2688 ground=false support=false streak=0
+[20:07:12] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_CLIENT local=2684 pose=2688 ground=false support=false streak=0
+[20:07:12] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_TENTACLE t=2703 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE group=4 supported=false ground=false vertErr=999.0000 horizErr=999.0000 supportStreak=0 clientMatch=false bodyChunks=576 invCobble=5 invLadder=8 site=-115,-601,237
+[20:07:12] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW m65b1-01-tentacle fps=3 pos=(886.6786232531238, 108.41233253264647, 384.1098185357058) yaw=-180.0 pitch=80.0
+[20:07:15] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 digHole' threw an exception
+java.lang.IllegalStateException: 缺少同一玩家当前承托格的双端证据
+[20:07:16] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE t=2782 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE dropped=false dropY=0.0000 invCobble=5 invLadder=8
+[20:07:16] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 stepAsideRefill' threw an exception
+java.lang.IllegalStateException: 未站在开孔下层
+[20:07:18] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 stepBackRefill' threw an exception
+java.lang.IllegalStateException: 原格未补回
+[20:07:20] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_REFILL t=2854 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE supported=false ground=false vertErr=999.0000 horizErr=999.0000 supportStreak=0 clientMatch=false invCobble=5 invLadder=8 site=-115,-601,237
+[20:07:20] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 placeLadder' threw an exception
+java.lang.IllegalStateException: 挂载梯子时缺少活动切片
+[20:07:22] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_LADDER t=2910 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE ladder=false onClimbable=false ladderCount=0 climbTicks=0 ladderStreak=0 climbY=0.0000 invCobble=5 invLadder=8
+[20:07:25] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_TORSO t=2954 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE group=-1 supported=false ground=false vertErr=999.0000 horizErr=999.0000 supportStreak=0 clientMatch=false invCobble=5 invLadder=8 site=-
+[20:07:27] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_JUMPOFF t=3006 uuid=380df991-f603-344c-a090-369bad2a924a supported=false ladder=false onClimbable=false invCobble=5 invLadder=8
+[20:07:32] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_RELEASE t=3102 uuid=380df991-f603-344c-a090-369bad2a924a bodyChunks=0 force=0 invCobble=5 invLadder=8
+BUILD SUCCESSFUL in 4m 41s

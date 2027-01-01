@@ -1,0 +1,44 @@
+[19:41:53] [pool-2-thread-1/INFO] [EARLYDISPLAY/]: GL info: llvmpipe (LLVM 19.1.7, 256 bits) GL version 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1, Mesa
+[19:44:35] [Worker-Main-3/INFO] [io.gi.re.wi.fl.StormView$Bake/]: STORM_SURFACE tier=STANDARD boxes=976066 samples=52207475 occupied=5743646 faces=810311 lit=57424 bytes=90754832 ms=9408
+[19:44:36] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_INIT t=846 uuid=380df991-f603-344c-a090-369bad2a924a invCobble=5 invLadder=8 bodyChunks=0 force=0
+[19:45:45] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_APPROACH t=2211 anchor=-115,-601,237 pos=(884.5497221526425, 148.22478016547552, 393.3135478440834)
+[19:45:45] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE t=2211 cols=4 users=1 tickets=[[-8, 14], [-8, 15], [-7, 15], [-7, 14]]
+[19:46:01] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE_CHECK t=2538 site=-115, -601, 237 verified=true active=4
+[19:46:07] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_LAND_TENTACLE t=2666 site=-115,-601,237 pos=(886.6786232531238, 108.35639664071678, 384.1098185357058)
+[19:46:09] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_TENTACLE t=2695 uuid=380df991-f603-344c-a090-369bad2a924a mode=LIVE group=4 supported=true ground=true vertErr=0.0064 horizErr=0.0000 supportStreak=19 clientMatch=true bodyChunks=576 invCobble=5 invLadder=8 site=-115,-601,237
+[19:46:09] [Render thread/INFO] [io.gi.re.wi.sh.ShowcaseDirector/]: [showcase] VIEW m65b1-01-tentacle fps=10 pos=(885.4611621600602, 126.73115709783949, 391.25409215637137) yaw=180.0 pitch=50.0
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2768 pose=2766 rev=2276 ground=true foot=BlockPos{x=-115, y=-601, z=237} dy=1.0076074648723932 dxz=0.01832619286684208
+[19:46:13] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_DIG_HOLE t=2766 cell=-115,-601,237 group=4 orig=Block{minecraft:obsidian} below=Block{minecraft:obsidian}
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2769 pose=2766 rev=2276 ground=true foot=BlockPos{x=-115, y=-601, z=237} dy=1.0076074648723932 dxz=0.01832619286684208
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2770 pose=2766 rev=2276 ground=true foot=BlockPos{x=-115, y=-601, z=237} dy=1.0076074648723932 dxz=0.01832619286684208
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2771 pose=2767 rev=2767 ground=false foot=- dy=0.7148400801422383 dxz=0.18368221774452173
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2772 pose=2767 rev=2767 ground=false foot=- dy=0.559608075625647 dxz=0.18368221774452173
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2773 pose=2767 rev=2767 ground=false foot=- dy=0.32908070671268774 dxz=0.18368221774452173
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2774 pose=2768 rev=2767 ground=true foot=BlockPos{x=-115, y=-602, z=237} dy=0.006977107117791093 dxz=0.3438656741303042
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2775 pose=2770 rev=2767 ground=false foot=- dy=-0.2927506547660528 dxz=0.6006240723140218
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2776 pose=2770 rev=2767 ground=false foot=- dy=-0.44798265928264414 dxz=0.6006240723140218
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2777 pose=2770 rev=2767 ground=false foot=- dy=-0.6785100281956034 dxz=0.6006240723140218
+[19:46:13] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2771 start=(860.9126375791071, 208.81471020066857, 413.2326992522398) requested=(0.0, -0.07840000152589255, 0.0)
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2778 pose=2772 rev=2767 ground=false foot=- dy=-0.27201742128568185 dxz=0.7713793067463924
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2779 pose=2772 rev=2767 ground=false foot=- dy=-0.3504174228115744 dxz=0.7713793067463924
+[19:46:13] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2773 start=(860.9126375791071, 208.81471020066857, 413.2326992522398) requested=(0.0, 0.0, 0.0)
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2780 pose=2774 rev=2767 ground=false foot=- dy=-0.16899938059947317 dxz=0.8543641530815467
+[19:46:13] [Render thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE_CONTACT local=2781 pose=2774 rev=2767 ground=false foot=- dy=-0.24739938212536572 dxz=0.8543641530815467
+[19:46:13] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2775 start=(860.9126375791071, 208.81471020066857, 413.2326992522398) requested=(0.0, 0.0, 0.0)
+[19:46:13] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_HOLE t=2775 uuid=380df991-f603-344c-a090-369bad2a924a mode=LIVE dropped=false dropY=0.0000 invCobble=5 invLadder=8
+[19:46:13] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2777 start=(860.9126375791071, 208.81471020066857, 413.2326992522398) requested=(0.0, 0.0, 0.0)
+[19:46:13] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2778 start=(860.9126375791071, 208.81471020066857, 413.2326992522398) requested=(0.0, 0.0, 0.0)
+[19:46:14] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 stepAsideRefill' threw an exception
+java.lang.IllegalStateException: 缺少同一玩家当前承托格的双端证据
+[19:46:14] [Server thread/DEBUG] [io.gi.re.wi.fl.FlexBodies/]: FLEX_CORRECT v=2779 start=(860.9126375791071, 208.81471020066857, 413.2326992522398) requested=(0.0, 0.0, 0.0)
+[19:46:15] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_REFILL_SET t=2808 cell=-115,-601,237 state=Block{minecraft:obsidian} pos=(871.7169302921383, 188.60927693990084, 405.25543311562205)
+[19:46:15] [Server thread/INFO] [io.gi.re.wi.fl.StormLandingLease/]: STORM_LEASE t=2822 cols=0 users=0 tickets=[]
+[19:46:16] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_STEP_BACK_REFILL t=2835 target=-115,-601,237
+[19:46:17] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_REFILL t=2860 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE supported=false ground=false vertErr=999.0000 horizErr=999.0000 supportStreak=0 clientMatch=false invCobble=5 invLadder=8 site=-
+[19:46:18] [Server thread/ERROR] [minecraft/Commands]: '/stormm65b1 placeLadder' threw an exception
+java.lang.IllegalStateException: 挂载梯子时缺少活动切片
+[19:46:20] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_LADDER t=2913 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE ladder=false onClimbable=false ladderCount=0 climbTicks=0 ladderStreak=0 climbY=0.0000 invCobble=5 invLadder=8
+[19:46:22] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_TORSO t=2958 uuid=380df991-f603-344c-a090-369bad2a924a mode=NONE group=-1 supported=false ground=false vertErr=999.0000 horizErr=999.0000 supportStreak=0 clientMatch=false invCobble=5 invLadder=8 site=-
+[19:46:24] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_JUMPOFF t=3005 uuid=380df991-f603-344c-a090-369bad2a924a supported=false ladder=false onClimbable=false invCobble=5 invLadder=8
+[19:46:30] [Server thread/INFO] [io.gi.re.wi.fl.PerfM65b1Walkthrough/]: M65B1_RELEASE t=3121 uuid=380df991-f603-344c-a090-369bad2a924a bodyChunks=0 force=0 invCobble=5 invLadder=8
+BUILD SUCCESSFUL in 4m 55s
