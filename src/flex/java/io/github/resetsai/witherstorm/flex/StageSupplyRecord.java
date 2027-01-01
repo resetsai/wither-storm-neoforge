@@ -39,6 +39,7 @@ final class StageSupplyRecord {
     }
 
     static FlowPath.Target readTarget(CompoundTag t) {
+        require(t.size() == 4, "修复目标含未知字段");
         require(t.contains("Pos", Tag.TAG_LONG)
                 && t.contains("Launch", Tag.TAG_LONG)
                 && t.contains("Duration", Tag.TAG_INT)

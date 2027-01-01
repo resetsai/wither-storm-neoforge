@@ -246,10 +246,10 @@ final class RepairDispatch {
                 if (selection.newlyLined().isPresent()) {
                     BlockPos lined = selection.newlyLined().get();
                     Direction face = Direction.getNearest(
-                            center.x - (lined.getX() + 0.5),
-                            center.y - (lined.getY() + 0.5),
-                            center.z - (lined.getZ() + 0.5));
-                    if (dispatchDeflectFeedback(supply, lined, face, center, radius, clock)) {
+                            (anchor.getX() + 0.5) - (lined.getX() + 0.5),
+                            (anchor.getY() + 0.5) - (lined.getY() + 0.5),
+                            (anchor.getZ() + 0.5) - (lined.getZ() + 0.5));
+                    if (dispatchDeflectFeedback(supply, lined, face, center, anchor, radius, clock)) {
                         deflected++;
                     }
                 }
@@ -257,7 +257,7 @@ final class RepairDispatch {
             }
             var cand = selection.ready().get();
             Direction face = cand.front().source().map(Direction::getOpposite).orElse(Direction.UP);
-            if (!dispatchRepairForWound(supply, cand.pos(), face, center, radius, clock)) {
+            if (!dispatchRepairForWound(supply, cand.pos(), face, center, anchor, radius, clock)) {
                 break;
             }
             dispatched++;
@@ -277,7 +277,8 @@ final class RepairDispatch {
         var it = leasesByWound.entrySet().iterator();
         while (it.hasNext()) {
             var e = it.next();
-            if (!supply.flightsMap().containsKey(e.getValue().flightId())) {
+            var f = supply.flightsMap().get(e.getValue().flightId());
+            if (f == null || f.unit().target() == null) {
                 woundByFlight.remove(e.getValue().flightId());
                 it.remove();
             }
@@ -285,14 +286,14 @@ final class RepairDispatch {
     }
 
     private boolean dispatchRepairForWound(
-            StageSupply supply, BlockPos pos, Direction face, Vec3 center, double radius, long clock) {
+            StageSupply supply, BlockPos pos, Direction face, Vec3 center, BlockPos anchor, double radius, long clock) {
         // Tier 1 (inner/any orbit) -> Tier 2 (outer orbit) -> Tier 3 (StormReserve bulk) -> Tier 4 (cooledDebris)
         StageSupply.Flight orbitPick = pickOrbitFlight(supply, false);
         if (orbitPick == null) orbitPick = pickOrbitFlight(supply, true);
         if (orbitPick != null) {
             int phase = FlowPath.layer(orbitPick.unit().id()) >= 2
                     ? FlowPath.PHASE_REPAIR_RECALL : FlowPath.PHASE_REPAIR_DIRECT;
-            return launchOrbitFlight(supply, orbitPick, pos, face, phase, FlowPath.Target.MODE_REPAIR, center, radius, clock);
+            return launchOrbitFlight(supply, orbitPick, pos, face, phase, FlowPath.Target.MODE_REPAIR, center, anchor, radius, clock);
         }
         var reserve = supply.reserve();
         var loose = reserve.takeLoose(ThroatRouter::isTier1to3, false);
@@ -306,7 +307,7 @@ final class RepairDispatch {
         try {
             BlockPos srcPos = BlockPos.containing(center);
             Vec3 launchPos = Vec3.atCenterOf(srcPos);
-            duration = flightDurationTicks(launchPos, Vec3.atCenterOf(pos));
+            duration = flightDurationTicks(Vec3.atCenterOf(anchor), Vec3.atCenterOf(pos));
             int palette = picked.debris() ? FlowPath.PALETTE_STORM : RingPalette.paletteFor(picked.state());
             short visual = FlowPath.packVisual(FlowPath.PHASE_REPAIR_RECALL, palette, 0);
             var tgt = new FlowPath.Target(pos, clock, duration, face, FlowPath.Target.MODE_REPAIR);
@@ -335,20 +336,21 @@ final class RepairDispatch {
     }
 
     private boolean dispatchDeflectFeedback(
-            StageSupply supply, BlockPos pos, Direction face, Vec3 center, double radius, long clock) {
+            StageSupply supply, BlockPos pos, Direction face, Vec3 center, BlockPos anchor, double radius, long clock) {
         var orbitPick = pickOrbitFlight(supply, false);
         if (orbitPick == null) orbitPick = pickOrbitFlight(supply, true);
         if (orbitPick == null) return false;
         return launchOrbitFlight(supply, orbitPick, pos, face, FlowPath.PHASE_LINED_DEFLECT,
-                FlowPath.Target.MODE_DEFLECT, center, radius, clock);
+                FlowPath.Target.MODE_DEFLECT, center, anchor, radius, clock);
     }
 
     private boolean launchOrbitFlight(
             StageSupply supply, StageSupply.Flight prev, BlockPos pos, Direction face,
-            int phase, int mode, Vec3 center, double radius, long clock) {
-        Vec3 launchPos = FlowPath.position(prev.unit(), center, radius, clock);
+            int phase, int mode, Vec3 center, BlockPos anchor, double radius, long clock) {
+        Vec3 launchLocal = FlowPath.position(prev.unit(), center, radius, clock).subtract(center);
+        Vec3 targetLocal = Vec3.atCenterOf(pos).subtract(Vec3.atCenterOf(anchor));
         int duration = mode == FlowPath.Target.MODE_DEFLECT
-                ? DEFLECT_DURATION_TICKS : flightDurationTicks(launchPos, Vec3.atCenterOf(pos));
+                ? DEFLECT_DURATION_TICKS : flightDurationTicks(launchLocal, targetLocal);
         int palette = FlowPath.visualPalette(prev.unit().visual());
         int bias = FlowPath.visualCorruptionBias(prev.unit().visual());
         short visual = FlowPath.packVisual(phase, palette, bias);

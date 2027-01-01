@@ -430,7 +430,7 @@ final class StageSupply {
             var entry=staleIt.next();
             var f=entry.getValue();
             var tgt=f.unit.target();
-            if (tgt==null || clock<tgt.launchTick()+tgt.duration()+STALE_TARGET_GRACE_TICKS) continue;
+            if (tgt==null || clock-tgt.launchTick()<(long)tgt.duration()+STALE_TARGET_GRACE_TICKS) continue;
             if (prevFlights==null) prevFlights=new LinkedHashMap<>(flights);
             if (f.fromReserve) {
                 if (retired==null) retired=new ArrayList<>();
@@ -560,7 +560,9 @@ final class StageSupply {
     boolean intercept(ServerPlayer player,UUID id,Predicate<FlowPath.Hit> visible) {
         load(player.serverLevel());
         var f=flights.get(id);
-        if (hands.size()>=MAX_HANDS || f==null || f.fromReserve) return false;
+        int phase=f==null ? 0 : FlowPath.visualPhase(f.unit.visual());
+        if (hands.size()>=MAX_HANDS || f==null || f.fromReserve || f.unit.target()!=null
+                || f.shredStart>=0 || phase==FlowPath.PHASE_LINED_DEFLECT || phase==FlowPath.PHASE_OVERCAP_SHRED) return false;
         busy=true;
         try {
             var hit=pick(player);

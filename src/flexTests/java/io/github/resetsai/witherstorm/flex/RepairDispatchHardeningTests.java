@@ -1,5 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import io.github.resetsai.witherstorm.flex.volume.StormEdits.Section;
 import io.github.resetsai.witherstorm.flex.volume.StormVolume;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.slf4j.Logger;
@@ -124,6 +126,11 @@ public final class RepairDispatchHardeningTests {
         }
 
         boolean[] done = {false};
+        Runnable unforceAll = () -> {
+            for (var cp : forced) bodyLevel.setChunkForced(cp.x, cp.z, false);
+            forced.clear();
+        };
+        h.runAfterDelay(395, () -> { if (!done[0]) unforceAll.run(); });
         h.onEachTick(() -> {
             if (done[0]) return;
             for (int dx = -1; dx <= 1; dx++) {
@@ -179,7 +186,7 @@ public final class RepairDispatchHardeningTests {
                 h.succeed();
             } finally {
                 bodyLevel.setBlock(deepPos, orig, 3);
-                for (var cp : forced) bodyLevel.setChunkForced(cp.x, cp.z, false);
+                unforceAll.run();
             }
         });
     }
@@ -313,6 +320,9 @@ public final class RepairDispatchHardeningTests {
                 StageSupplyRecord.save(stage, preStaleClock, 0L, 16, ids, new StormReserve(), new CarryRack(), flights));
         var supply = new StageSupply(stage);
         supply.load(world);
+        var fakePlayer = new FakePlayer(world, new GameProfile(UUID.randomUUID(), "R34HardeningIntercept"));
+        h.assertTrue(!supply.intercept(fakePlayer, orbitId, hit -> true),
+                "Non-reserve targeted repair flight must reject bare-hand intercept");
         supply.tick(world, new Vec3(0, 100, 0), 120.0);
 
         h.assertTrue(!supply.isFailed(), "Supply must remain healthy after stale target auto-retire");

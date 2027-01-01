@@ -80,6 +80,7 @@ final class FeedThrottle {
             reset();
         }
         lastRepairTick = gameTime;
+        lastRecordedTick = gameTime;
     }
 
     long begin() {
