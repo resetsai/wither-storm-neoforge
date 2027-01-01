@@ -1,0 +1,48 @@
+# R3-3 1:1 EXACT Cloud Client Capture: flow4 RepairArc + LINED_DEFLECT 0.5-block standoff + FlowSparks
+origin 80 720 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6000
+/weather clear
+/forceload add 48 128 112 192
+/flex storm show 80 720 160 1
+wait 15
+/flex storm idle
+lens -52 16 74 0 2 0
+fov 56
+wait 140
+
+# Seed live flow4 repair + lined_deflect arcs (RingShowcase continuously cycles expired arcs via flow4 in-place updated deltas)
+/ringv3 seed 240 repair 80 720 160 56
+wait 24
+shot R33_01_HeroArcNoon
+
+# Shot 2: Close-up of LINED_DEFLECT 0.5-block standoff & cool-white/magenta FlowSparks micro-voxels
+lens 0 4 36 0 0 6
+fov 54
+wait 20
+shot R33_02_DeflectSparksClose
+
+# Shot 3: Oblique angle checking curved arch clearance & spark distribution
+lens 42 12 34 0 0 2
+fov 56
+wait 18
+shot R33_03_ArcObliqueNoon
+
+# Shot 4: Night lighting check (ADR 010: magenta exclusivity, zero setupNoFog)
+/time set 18000
+lens -52 16 74 0 2 0
+fov 56
+wait 22
+shot R33_04_ArcNight
+
+# Shot 5: Dusk atmospheric fog & warm-sky contrast check
+/time set 12500
+wait 22
+shot R33_05_ArcDusk
+
+/ringv3 clear
+/flex storm stop
+/forceload remove all
+quit
