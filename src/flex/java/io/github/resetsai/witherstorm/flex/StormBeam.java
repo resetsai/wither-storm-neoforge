@@ -192,7 +192,7 @@ final class StormBeam {
             var line = Vec3.atCenterOf(cell).subtract(source);
             double along = line.dot(direction);
             var radial = line.subtract(direction.scale(along));
-            minGain = Math.min(minGain, mask.sectorGain(volume, radial, along));
+            minGain = Math.min(minGain, mask.sectorGain(volume, radial.x, radial.y, radial.z, along));
         }
         return minGain;
     }

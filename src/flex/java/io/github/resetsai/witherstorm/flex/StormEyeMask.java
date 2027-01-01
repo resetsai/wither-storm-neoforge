@@ -1,7 +1,6 @@
 package io.github.resetsai.witherstorm.flex;
 
 import java.util.BitSet;
-import net.minecraft.world.phys.Vec3;
 
 /** An eye's affected local pixels. Keep the 44x44 chart for the middle
  * eye; each side uses its inner 40x40 area. No gameplay authority on the client. */
@@ -73,7 +72,7 @@ final class StormEyeMask {
     /** Spatial eye-face attenuation for a target ray projected onto the eye aperture,
      * matching StormDraft's eye-plane projection: 1.0 when intact or far from the wound,
      * smoothly reduced toward 0.32 near damaged pixels, and 0.0 once dark. */
-    double sectorGain(StormLightShape volume,Vec3 radial,double along) {
+    double sectorGain(StormLightShape volume,double rx,double ry,double rz,double along) {
         if (dark()) return 0;
         if (damaged.isEmpty()) return 1;
         if (volume==null || !(along>0)) return gain(0,0);
@@ -81,7 +80,7 @@ final class StormEyeMask {
         if (!(width>0)) return gain(0,0);
         var m=volume.modelView();
         double k=volume.aperture()/(.8*width);
-        return gain(k*(m.m00()*radial.x+m.m01()*radial.y+m.m02()*radial.z),
-                k*(m.m10()*radial.x+m.m11()*radial.y+m.m12()*radial.z));
+        return gain(k*(m.m00()*rx+m.m01()*ry+m.m02()*rz),
+                k*(m.m10()*rx+m.m11()*ry+m.m12()*rz));
     }
 }
