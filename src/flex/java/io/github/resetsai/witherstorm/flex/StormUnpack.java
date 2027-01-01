@@ -185,7 +185,8 @@ final class StormUnpack implements AutoCloseable {
         if (controls.length<48*16) return false;
         for (int k=0;k<48*16;k+=16) {
             if (controls[k+3]!=1f || controls[k]!=0f || controls[k+1]!=0f || controls[k+2]!=0f
-                    || controls[k+4]!=controls[k+8] || controls[k+5]!=controls[k+9] || controls[k+6]!=controls[k+10])
+                    || controls[k+4]!=controls[k+8] || controls[k+5]!=controls[k+9] || controls[k+6]!=controls[k+10]
+                    || controls[k+7]!=controls[k+12] || controls[k+11]!=controls[k+13] || controls[k+15]!=controls[k+14])
                 return false;
         }
         return true;

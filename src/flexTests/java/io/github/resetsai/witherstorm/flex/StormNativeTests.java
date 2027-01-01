@@ -819,7 +819,7 @@ public final class StormNativeTests {
         var cellsA=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(siteA))),new long[0],siteA);
         var cellsB=StormFixtures.read(edits.window(StormPatch.halo(StormSupport.area(siteB))),new long[0],siteB);
         var id=UUID.randomUUID();
-        var body=new Vec3(44.74972478111155,172.56494006029834,366.5286843015709);
+        var body=new Vec3(20.712672593825970,124.588562329363810,367.727114409876040);
         var shift=h.absolutePos(new BlockPos(8,7,10)).subtract(BlockPos.containing(body));
         var origin=new BlockPos(1000,480,160).offset(shift);
         var at=body.add(Vec3.atLowerCornerOf(shift));

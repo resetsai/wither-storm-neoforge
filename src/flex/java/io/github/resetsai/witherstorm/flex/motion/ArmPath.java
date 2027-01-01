@@ -45,11 +45,25 @@ public final class ArmPath {
         planeScale=new double[n];
         Arrays.fill(planeScale,1);
         var original=normal.clone();
-        for (int j=1;j<n-1;j++) if (sharp(raw,j)) {
+        var blendWeight=new double[n];
+        for (int j=1;j<n-1;j++) {
+            double weight=bendBlend(raw,j);
+            if (weight<=0) continue;
             for (int i=Math.max(1,j-2);i<=Math.min(n-2,j+2);i++) {
                 if (length[i-1]<=arm.root()) continue;
-                var joint=new Vector3d(original[i]).add(original[i-1]).add(original[i+1]);
-                if (joint.lengthSquared()>1.e-8) normal[i]=joint.normalize();
+                if (weight>blendWeight[i]) blendWeight[i]=weight;
+            }
+        }
+        for (int i=1;i<n-1;i++) if (blendWeight[i]>0) {
+            var joint=new Vector3d(original[i]).add(original[i-1]).add(original[i+1]);
+            if (joint.lengthSquared()>1.e-8) {
+                joint.normalize();
+                if (blendWeight[i]>=1) {
+                    normal[i]=joint;
+                } else {
+                    var tmp=original[i].lerp(joint,blendWeight[i],new Vector3d());
+                    if (tmp.lengthSquared()>1.e-8) normal[i]=tmp.normalize();
+                }
             }
         }
         // Convert signed distances to the two planes into distances along
@@ -97,6 +111,17 @@ public final class ArmPath {
         return a.dot(b)<.5*a.length()*b.length();
     }
 
+    // Continuous quintic smoothstep blend weight from 15 deg (0) to 60 deg (1).
+    private static double bendBlend(Vector3d[] points,int j) {
+        var a=new Vector3d(points[j]).sub(points[j-1]);
+        var b=new Vector3d(points[j+1]).sub(points[j]);
+        double denom=a.length()*b.length();
+        if (!(denom>0.0 && Double.isFinite(denom))) return 0.0;
+        double cos=Math.clamp(a.dot(b)/denom,-1.0,1.0);
+        double deg=Math.toDegrees(Math.acos(cos));
+        return smooth((deg-15.0)/45.0);
+    }
+
     /** Only for deciding which bends need individual block faces during baking. */
     public boolean sharp(int station) { return station>root && station<last() && sharp(rest,station); }
 
@@ -122,26 +147,59 @@ public final class ArmPath {
         return result;
     }
 
-    private static double plane(double x,double y,double z,Vector3d base,Vector3d normal) {
-        return (x-base.x)*normal.x+(y-base.y)*normal.y+(z-base.z)*normal.z;
+    static double plane(double x,double y,double z,Vector3dc base,Vector3dc normal) {
+        return (x-base.x())*normal.x()+(y-base.y())*normal.y()+(z-base.z())*normal.z();
+    }
+
+    double signedPlane(int j,double x,double y,double z) {
+        return plane(x,y,z,raw[j],normal[j]);
+    }
+
+    double chordParameter(int j,double x,double y,double z) {
+        Vector3d p=raw[j-1],q=raw[j];
+        double dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z;
+        double rx=x-p.x,ry=y-p.y,rz=z-p.z;
+        return Math.clamp((dx*rx+dy*ry+dz*rz)/(dx*dx+dy*dy+dz*dz),0,1);
+    }
+
+    double chordDistanceSquared(int j,double x,double y,double z,double t) {
+        Vector3d p=raw[j-1],q=raw[j];
+        double dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z;
+        double rx=x-p.x,ry=y-p.y,rz=z-p.z;
+        return Math.fma(rx-t*dx,rx-t*dx,Math.fma(ry-t*dy,ry-t*dy,(rz-t*dz)*(rz-t*dz)));
+    }
+
+    double chordDistance(int j,double x,double y,double z) {
+        return Math.sqrt(chordDistanceSquared(j,x,y,z,chordParameter(j,x,y,z)));
+    }
+
+    void chordRange(int j,double x,double y,double z,double hx,double hy,double hz,double eps,double[] out) {
+        Vector3d p=raw[j-1],q=raw[j];
+        double dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z;
+        double lenSq=dx*dx+dy*dy+dz*dz;
+        double d=(x-p.x)*dx+(y-p.y)*dy+(z-p.z)*dz;
+        double r=Math.abs(dx)*hx+Math.abs(dy)*hy+Math.abs(dz)*hz+eps;
+        out[0]=Math.clamp((d-r)/lenSq,0,1);
+        out[1]=Math.clamp((d+r)/lenSq,0,1);
+    }
+
+    boolean admissible(int j,double lo,double hi) {
+        return (lo>=0 || j==1) && (hi<=0 || j==raw.length-1) && lo>hi;
     }
 
     /** Material coordinates use shared planes across bends. The nearer chord alone jumps at an inside elbow. */
     public double coordinate(double x,double y,double z) {
         double best=Double.POSITIVE_INFINITY,rawBest=best,s=0,rawS=0;
-        double a=plane(x,y,z,raw[0],normal[0]);
+        double a=signedPlane(0,x,y,z);
         for (int j=1;j<raw.length;j++) {
-            Vector3d p=raw[j-1],q=raw[j];
-            double dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z;
-            double rx=x-p.x,ry=y-p.y,rz=z-p.z;
-            double t=Math.clamp((dx*rx+dy*ry+dz*rz)/(dx*dx+dy*dy+dz*dz),0,1);
-            double distance=Math.fma(rx-t*dx,rx-t*dx,Math.fma(ry-t*dy,ry-t*dy,(rz-t*dz)*(rz-t*dz)));
-            double b=plane(x,y,z,q,normal[j]);
+            double t=chordParameter(j,x,y,z);
+            double distance=chordDistanceSquared(j,x,y,z,t);
+            double b=signedPlane(j,x,y,z);
             if (distance<rawBest) {
                 rawBest=distance;
                 rawS=length[j-1]+t*(length[j]-length[j-1]);
             }
-            if ((a>=0 || j==1) && (b<=0 || j==raw.length-1) && distance<best && a>b) {
+            if (admissible(j,a,b) && distance<best) {
                 best=distance;
                 s=length[j-1]+fraction(j,a,b)*(length[j]-length[j-1]);
             }
@@ -157,9 +215,10 @@ public final class ArmPath {
     // Pick exact extrema of each signed plane by the signs of its normal.
     private double extent(int j,StormVolume.Bounds box,boolean maximum) {
         Vector3d n=normal[j];
-        return plane((n.x>=0)==maximum?box.x1():box.x0(),
-                     (n.y>=0)==maximum?box.y1():box.y0(),
-                     (n.z>=0)==maximum?box.z1():box.z0(),raw[j],n);
+        return signedPlane(j,
+                (n.x>=0)==maximum?box.x1():box.x0(),
+                (n.y>=0)==maximum?box.y1():box.y0(),
+                (n.z>=0)==maximum?box.z1():box.z0());
     }
 
     long candidates(StormVolume.Bounds box) {
@@ -180,10 +239,10 @@ public final class ArmPath {
         double a=0,b=0;
         for (long left=candidates;left!=0;left&=left-1) {
             int j=Long.numberOfTrailingZeros(left);
-            double lo=plane(x,y,z,raw[j-1],normal[j-1]);
+            double lo=signedPlane(j-1,x,y,z);
             if (lo<0 && j>1) continue;
-            double hi=plane(x,y,z,raw[j],normal[j]);
-            if ((hi>0 && j<raw.length-1) || lo<=hi) continue;
+            double hi=signedPlane(j,x,y,z);
+            if (!admissible(j,lo,hi)) continue;
             if (match!=0) return coordinate(x,y,z);
             match=j;
             a=lo;

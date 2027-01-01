@@ -54,7 +54,7 @@ final class StormSpatialBounds {
             var head=frame.rig().head((group-10)/2);
             // Above cheek depth the inherited head has completed its turn. All
             // earlier depths are already included by the jaw's neck interval.
-            envelope(group-1,0,head.pivot(),head.pivot(),1,1);
+            envelope(group-1,0,1,1);
         }
     }
 
@@ -116,53 +116,72 @@ final class StormSpatialBounds {
                 jawLo=0;
                 neckHi=1;
             }
-            envelope(h.group(),0,h.pivot(),h.pivot(),neckLo,neckHi);
+            envelope(h.group(),0,neckLo,neckHi);
         }
-        if (jawHi>=0) envelope(h.group(),2,h.hinge(),h.hinge(),jawLo,jawHi);
+        if (jawHi>=0) envelope(h.group(),2,jawLo,jawHi);
     }
 
-    // F(w,p)=T(w)+R(w)(p-P(w)). Relative to the midpoint, separate the
-    // affine term dT-Rmid*dP from the change in rotation. Shortest nlerp's
-    // angular speed never exceeds 4*tan(angle/4) per unit weight.
-    private void envelope(int g,int k,Vector3dc a,Vector3dc b,double lo,double hi) {
+    // F(w,p)=Rmid*p+(next(w)-Rmid*rest(w))+(R(w)-Rmid)*(p-rest(w)).
+    // The displacement curve E(w)=next(w)-Rmid*rest(w) is a cubic Bézier curve
+    // bounded by its 4 de Casteljau control points on [lo, hi].
+    private final Vector3d r0=new Vector3d(),r1=new Vector3d(),r2=new Vector3d(),r3=new Vector3d();
+    private final Vector3d n0=new Vector3d(),n1=new Vector3d(),n2=new Vector3d(),n3=new Vector3d();
+    private final Vector3d[] rc={r0,r1,r2,r3}, nc={n0,n1,n2,n3};
+
+    private void envelope(int g,int k,double lo,double hi) {
         double w=(lo+hi)*.5;
         var s=frame.station(g,k);
         var t=frame.station(g,k+1);
+        var ms=frame.stationTangent(g,k);
+        var mt=frame.stationTangent(g,k+1);
+        var ra=frame.restStation(g,k);
+        var rb=frame.restStation(g,k+1);
+        var ma=frame.restTangent(g,k);
+        var mb=frame.restTangent(g,k+1);
         var qa=frame.orientation(g,k);
         var qb=frame.orientation(g,k+1);
         q.set(qa).nlerp(qb,w);
         double dot=Math.min(1,Math.abs(qa.dot(qb)));
         double omega=4*Math.sqrt((1-dot)/(1+dot))+EPS;
-        double radius=Math.max(a.lerp(b,lo,p).distance(center),a.lerp(b,hi,p).distance(center));
-        double drift=q.transform(b.sub(a,u)).distance(t.sub(s,v));
-        double d=.5*(hi-lo)*(drift+omega*(radius+half.length()))+EPS;
-        q.transform(p.set(center).fma(w-1,a).fma(-w,b)).fma(1-w,s).fma(w,t);
+        StormFrame.bezierSub(ra,ma,rb,mb,lo,hi,r0,r1,r2,r3);
+        StormFrame.bezierSub(s,ms,t,mt,lo,hi,n0,n1,n2,n3);
+        double radius=0;
+        double ex0=Double.POSITIVE_INFINITY,ey0=ex0,ez0=ex0,ex1=-ex0,ey1=ex1,ez1=ex1;
+        for (int c=0;c<4;c++) {
+            radius=Math.max(radius,rc[c].distance(center));
+            q.transform(u.set(rc[c]));
+            double dx=nc[c].x-u.x, dy=nc[c].y-u.y, dz=nc[c].z-u.z;
+            ex0=Math.min(ex0,dx); ex1=Math.max(ex1,dx);
+            ey0=Math.min(ey0,dy); ey1=Math.max(ey1,dy);
+            ez0=Math.min(ez0,dz); ez1=Math.max(ez1,dz);
+        }
+        double d=.5*(hi-lo)*(omega*(radius+half.length()))+EPS;
+        q.transform(p.set(center));
         r.set(q);
         double x=Math.abs(r.m00)*half.x+Math.abs(r.m10)*half.y+Math.abs(r.m20)*half.z+d;
         double y=Math.abs(r.m01)*half.x+Math.abs(r.m11)*half.y+Math.abs(r.m21)*half.z+d;
         double z=Math.abs(r.m02)*half.x+Math.abs(r.m12)*half.y+Math.abs(r.m22)*half.z+d;
-        min.min(u.set(p).sub(x,y,z));
-        max.max(v.set(p).add(x,y,z));
+        min.min(u.set(p.x+ex0-x,p.y+ey0-y,p.z+ez0-z));
+        max.max(v.set(p.x+ex1+x,p.y+ey1+y,p.z+ez1+z));
     }
 
     // Interval counterpart of ArmPath.coordinate. Do not select a single
     // nearest chord for the whole region, even for a one-block-wide elbow.
     private final class Chart {
-        final Vector3dc[] raw,normal;
+        final Vector3dc[] normal;
         final double[] length,near,strip,span;
+        final double[] chordBounds=new double[2];
         final int last;
 
         Chart(ArmPath path) {
             int n=path.markers();
             last=n-1;
-            raw=new Vector3dc[n];
             normal=new Vector3dc[n];
             length=new double[n];
             near=new double[n];
             strip=new double[n];
             span=new double[n];
             for (int i=0;i<n;i++) {
-                raw[i]=path.marker(i);
                 normal[i]=path.normal(i);
                 length[i]=path.position(i);
             }
@@ -176,13 +195,10 @@ final class StormSpatialBounds {
             double radius=half.length()+EPS,nearest=Double.POSITIVE_INFINITY,always=nearest;
             double corridor=Double.POSITIVE_INFINITY;
             for (int j=0;j<=last;j++) {
-                strip[j]=center.sub(raw[j],u).dot(normal[j]);
+                strip[j]=path.signedPlane(j,center.x,center.y,center.z);
                 span[j]=extent(normal[j])+EPS;
                 if (j==0) continue;
-                raw[j].sub(raw[j-1],v);
-                center.sub(raw[j-1],u);
-                double t=Math.clamp(u.dot(v)/v.lengthSquared(),0,1);
-                near[j]=u.fma(-t,v).length();
+                near[j]=path.chordDistance(j,center.x,center.y,center.z);
                 nearest=Math.min(nearest,near[j]);
                 double a=strip[j-1]-span[j-1],b=strip[j]+span[j];
                 // A region spanning a bend need not have ONE admissible
@@ -199,24 +215,23 @@ final class StormSpatialBounds {
                 double a=strip[j-1]-span[j-1],A=strip[j-1]+span[j-1];
                 double b=strip[j]-span[j],B=strip[j]+span[j];
                 double left=1,right=0;
-                if ((j==1 || A>=0) && (j==last || b<=0) && A>b) {
+                if (path.admissible(j,A,b)) {
                     left=a<=0?0:b>=0?1:path.fraction(j,a,b);
                     right=B>=0?1:A<=0?0:path.fraction(j,A,B);
                 }
                 // If no chord is guaranteed admissible throughout, include
                 // the Euclidean nearest-chord fallback. Distance is 1-Lipschitz.
                 if (!Double.isFinite(always) && near[j]<=nearest+2*radius) {
-                    raw[j].sub(raw[j-1],v);
-                    double d=center.sub(raw[j-1],u).dot(v),r=extent(v)+EPS;
-                    left=Math.min(left,Math.clamp((d-r)/v.lengthSquared(),0,1));
-                    right=Math.max(right,Math.clamp((d+r)/v.lengthSquared(),0,1));
+                    path.chordRange(j,center.x,center.y,center.z,half.x,half.y,half.z,EPS,chordBounds);
+                    left=Math.min(left,chordBounds[0]);
+                    right=Math.max(right,chordBounds[1]);
                 }
                 if (left<=right) {
                     double step=length[j]-length[j-1];
                     double start=path.station(length[j-1]+step*left-EPS);
                     double end=path.station(length[j-1]+step*right+EPS);
                     for (int k=Math.min(path.last()-1,(int)start);k<=end && k<path.last();k++)
-                        envelope(path.group(),k,path.point(k),path.point(k+1),Math.max(0,start-k),Math.min(1,end-k));
+                        envelope(path.group(),k,Math.max(0,start-k),Math.min(1,end-k));
                 }
             }
         }

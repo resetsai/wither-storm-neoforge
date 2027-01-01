@@ -5,12 +5,12 @@
 
 ## 1. 源码规模与子包分布
 
-- **总计**：`262` 个 Java 源码文件（`src/flex/java/io/github/resetsai/witherstorm/flex/`），受 [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) 机械守卫。
+- **总计**：`264` 个 Java 源码文件（`src/flex/java/io/github/resetsai/witherstorm/flex/`），受 [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) 机械守卫。
 
 | 子包 | 文件数 | 职责与边界 |
 |---|---:|---|
 | `flex（根包）` | 212 | 核心运行态、网络包、渲染、持久化、原格交互、方块环与工程臂 |
-| `motion/（服务端安全）` | 24 | 纯服务端运动学、姿态帧、肢体/眼/口编排与空间查询（禁客户端导入） |
+| `motion/（服务端安全）` | 26 | 纯服务端运动学、姿态帧、肢体/眼/口编排与空间查询（禁客户端导入） |
 | `volume/（服务端安全）` | 7 | SVOL1LE 不可变原稿快照、BVH 索引与稀疏偏离投影（禁客户端导入） |
 | `skin/` | 7 | CPU 侧表面网格化、M6.5a ExactPage 切片与战损索引 |
 | `mixin/` | 12 | 薄壳原版钩子（移动、爬梯、潜行、门、压板、跨维菜单与原稿切片） |
@@ -56,7 +56,7 @@
 | 骨架/原稿/运动学 | `volume/SvolIndex.java` | `class` | 按分组构建的原始数组 BVH 包围盒索引 | `find()`, `all()`, `group()`, `select()` |
 | 骨架/原稿/运动学 | `volume/StormEdits.java` | `class` | body_v1 材质偏离稀疏投影 | `invalidate()`, `place()`, `group()`, `pack()` |
 | 骨架/原稿/运动学 | `motion/StormRig.java` | `class` | 完整体积 21 分组绑定与局部坐标转换 | `bind()`, `common()`, `family()`, `jawMix()` |
-| 骨架/原稿/运动学 | `motion/StormFrame.java` | `class` | 纯运动学姿态帧（模型空间偏移与旋转） | `project()`, `action()`, `deform()`, `eye()` |
+| 骨架/原稿/运动学 | `motion/StormFrame.java` | `class` | 纯运动学姿态帧（模型空间偏移与旋转） | `project()`, `hermite()`, `hermiteDeriv()`, `action()` |
 | 骨架/原稿/运动学 | `motion/StormSpatial.java` | `class` | 已接受姿态下的局部射线/包围盒/光束查询 | `beam()`, `box()`, `ray()`, `query()` |
 | 骨架/原稿/运动学 | `FlexRig.java` | `class` | 服务端主装配注册表与持久地址管理 | `build()`, `find()`, `read()`, `active()` |
 | 骨架/原稿/运动学 | `StormStage.java` | `class` | 创造模式纯方块本体总控协调器 | `active()`, `read()`, `update()`, `bondId()` |
@@ -105,11 +105,11 @@
 `TendrilTrace`, `TissueBook`, `TissueHarvest`, `TissueRepair`, `TravelPlan`, `TriangleClip`
 `VolumeAccess`, `VolumeActionEvent`, `Workshop`, `WoundFront`
 
-### `motion/（服务端安全）` (24)
-`ArmChoreography`, `ArmDirector`, `ArmLanes`, `ArmPath`, `ArmReach`, `ArmRoam`, `CentralJaw`
-`SanctumMotion`, `StormAim`, `StormAttention`, `StormBite`, `StormBody`, `StormDesign`, `StormDischarge`
-`StormFootprint`, `StormFrame`, `StormHeads`, `StormReach`, `StormRhythm`, `StormRig`, `StormScore`
-`StormSpatial`, `StormSpatialBounds`, `StormSpatialOpening`
+### `motion/（服务端安全）` (26)
+`ArmChoreography`, `ArmDirector`, `ArmLanes`, `ArmMotionIntent`, `ArmPath`, `ArmReach`, `ArmRoam`
+`CentralJaw`, `CoupledCurvatureSolver`, `SanctumMotion`, `StormAim`, `StormAttention`, `StormBite`
+`StormBody`, `StormDesign`, `StormDischarge`, `StormFootprint`, `StormFrame`, `StormHeads`, `StormReach`
+`StormRhythm`, `StormRig`, `StormScore`, `StormSpatial`, `StormSpatialBounds`, `StormSpatialOpening`
 
 ### `volume/（服务端安全）` (7)
 `StormColumn`, `StormEdits`, `StormEditsSnapshot`, `StormEditsWindow`, `StormVolume`, `SvolIndex`
