@@ -40,15 +40,16 @@ public final class RepairDispatchTests {
 
     private record SitePair(BlockPos wound, BlockPos support, BlockState authoredWound, BlockState authoredSupport) {}
 
-    private static List<SitePair> findBodySites(StormVolume volume, ServerLevel world, int needed) {
+    private static List<SitePair> findBodySites(StormVolume volume, ServerLevel world, int needed, int skip) {
         var b = volume.bounds();
         int yStart = Math.max(b.y0() + 2, world.getMinBuildHeight() + 8);
         int yEnd = Math.min(b.y1() - 2, world.getMaxBuildHeight() - 8);
         BlockState[] palette = StormGenerator.states(volume);
         var found = new ArrayList<SitePair>();
-        for (int y = yStart; y < yEnd && found.size() < needed; y += 2) {
-            for (int z = b.z0() + 2; z < b.z1() - 2 && found.size() < needed; z += 4) {
-                for (int x = b.x0() + 2; x < b.x1() - 2 && found.size() < needed; x += 4) {
+        int targetCount = needed + skip;
+        for (int y = yStart; y < yEnd && found.size() < targetCount; y += 2) {
+            for (int z = b.z0() + 2; z < b.z1() - 2 && found.size() < targetCount; z += 4) {
+                for (int x = b.x0() + 2; x < b.x1() - 2 && found.size() < targetCount; x += 4) {
                     int base = volume.stateAt(x, y, z);
                     if (base <= 0 || base >= palette.length) continue;
                     var pos = new BlockPos(x, y, z);
@@ -64,15 +65,19 @@ public final class RepairDispatchTests {
                 }
             }
         }
-        if (found.size() < needed) throw new IllegalStateException("Could not find " + needed + " body sites");
-        return found;
+        if (found.size() < targetCount) throw new IllegalStateException("Could not find " + targetCount + " body sites");
+        return new ArrayList<>(found.subList(skip, targetCount));
     }
 
     private static void forceChunks(ServerLevel world, BlockPos center, List<ChunkPos> forced) {
+        forceChunks(world, center, 1, forced);
+    }
+
+    private static void forceChunks(ServerLevel world, BlockPos center, int r, List<ChunkPos> forced) {
         int cx = center.getX() >> 4;
         int cz = center.getZ() >> 4;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
                 var cp = new ChunkPos(cx + dx, cz + dz);
                 if (!forced.contains(cp) && world.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
             }
@@ -200,7 +205,7 @@ public final class RepairDispatchTests {
         h.assertTrue(world.getServer() instanceof GameTestServer, "Dedicated GameTest only");
         var rig = StormAssets.load().join();
         var volume = rig.design().volume();
-        var site = findBodySites(volume, world, 1).getFirst();
+        var site = findBodySites(volume, world, 1, 0).getFirst();
         var forced = new ArrayList<ChunkPos>();
         forceChunks(world, site.wound(), forced);
         pollUntilReady(h, world, forced, 390, () -> {
@@ -252,7 +257,7 @@ public final class RepairDispatchTests {
         h.assertTrue(world.getServer() instanceof GameTestServer, "Dedicated GameTest only");
         var rig = StormAssets.load().join();
         var volume = rig.design().volume();
-        var sites = findBodySites(volume, world, 2);
+        var sites = findBodySites(volume, world, 2, 2);
         var forced = new ArrayList<ChunkPos>();
         for (var s : sites) forceChunks(world, s.wound(), forced);
         pollUntilReady(h, world, forced, 390, () -> {
@@ -336,7 +341,7 @@ public final class RepairDispatchTests {
         h.assertTrue(world.getServer() instanceof GameTestServer, "Dedicated GameTest only");
         var rig = StormAssets.load().join();
         var volume = rig.design().volume();
-        var site = findBodySites(volume, world, 1).getFirst();
+        var site = findBodySites(volume, world, 1, 5).getFirst();
         var forced = new ArrayList<ChunkPos>();
         forceChunks(world, site.wound(), forced);
         pollUntilReady(h, world, forced, 390, () -> {
@@ -407,9 +412,9 @@ public final class RepairDispatchTests {
         h.assertTrue(world.getServer() instanceof GameTestServer, "Dedicated GameTest only");
         var rig = StormAssets.load().join();
         var volume = rig.design().volume();
-        var site = findBodySites(volume, world, 1).getFirst();
+        var site = findBodySites(volume, world, 1, 7).getFirst();
         var forced = new ArrayList<ChunkPos>();
-        forceChunks(world, site.wound(), forced);
+        forceChunks(world, site.wound(), 2, forced);
         pollUntilReady(h, world, forced, 390, () -> {
             if (!allLoaded(world, forced)) return false;
             var origW = world.getBlockState(site.wound());
@@ -420,7 +425,7 @@ public final class RepairDispatchTests {
                 var wounds = new BodyWounds();
                 wounds.recordSection(Section.at(site.wound().getX(), site.wound().getY(), site.wound().getZ()),
                         new long[]{site.wound().asLong()});
-                double kdRadius = 6.0;
+                double kdRadius = 12.0;
                 Vec3 center = Vec3.atCenterOf(site.wound()).add(2.0, 1.0, 0.0);
                 var supply = seedSupply(world, UUID.randomUUID(), center, StageSupplyRecord.FORMAT, 200L,
                         List.of(Blocks.COBBLESTONE.defaultBlockState(), Blocks.DIRT.defaultBlockState()),
