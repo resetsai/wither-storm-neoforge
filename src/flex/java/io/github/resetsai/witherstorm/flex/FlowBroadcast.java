@@ -93,6 +93,7 @@ final class FlowBroadcast {
                 entries.remove();
             }
         }
+        // Intentional boundary contract (deltaReplaceExactBoundary256Vs257): <=256 uses 2-packet delta, >=257 falls back to full snapshot.
         if (!full && !modified.isEmpty()
                 && (modified.size()>DELTA_REPLACE_THRESHOLD
                 || 2L*modified.size()+added.size()+removed.size()>=roster.size())) {

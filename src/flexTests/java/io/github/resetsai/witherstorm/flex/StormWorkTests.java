@@ -251,4 +251,62 @@ public final class StormWorkTests {
             }
         }.run(470);
     }
+
+    @GameTest(template="joint",batch="auditBatch1",timeoutTicks=520)
+    public static void stormWorkIsolatesSupplyPreCommitAndFullReset(GameTestHelper h) {
+        new Test(h,464) {
+            boolean injected;
+            long preFailureClock;
+
+            @Override boolean step(VolumeAccess access,int age) {
+                if (age==0) {
+                    request();
+                    tick();
+                    return false;
+                }
+                var supply=work.supply;
+                if (!injected && supply.credited()>0 && !supply.units().isEmpty()
+                        && (supply.time()+1)%100==0) {
+                    var head=world.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                            .resolve("data").resolve("witherstorm_stage_supply")
+                            .resolve(id.toString()).resolve("current.nbt");
+                    h.assertTrue(java.nio.file.Files.isRegularFile(head),
+                            "Missing current.nbt before checkpoint fault injection");
+                    preFailureClock=supply.time();
+                    try {
+                        byte[] backup=java.nio.file.Files.readAllBytes(head);
+                        byte[] tampered=backup.clone();
+                        tampered[tampered.length-1]^=0x3C;
+                        java.nio.file.Files.write(head,tampered);
+                        try {
+                            // Cross-tick checkpoint (clock+1 == 100): must catch & roll back PreCommitException.
+                            tick();
+                        } finally {
+                            java.nio.file.Files.write(head,backup);
+                        }
+                    } catch (java.io.IOException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    h.assertTrue(!supply.isFailed(),
+                            "Checkpoint PreCommitException left supply permanently failed");
+                    h.assertTrue(supply.time()==preFailureClock && !supply.units().isEmpty(),
+                            "Checkpoint PreCommitException did not roll back clock or flights");
+                    injected=true;
+                    return false;
+                }
+                tick();
+                if (injected) {
+                    h.assertTrue(!supply.isFailed() && supply.time()>preFailureClock && !supply.units().isEmpty(),
+                            "Supply failed to advance after checkpoint rollback recovery");
+                    work.reset();
+                    h.assertTrue(work.beam.pendingAbortedPeels().isEmpty(),
+                            "StormWork.reset() must clear abortedPeels");
+                    LogUtils.getLogger().info("AUDIT_BATCH1_STORMWORK_ISOLATION_OK clock={}",supply.time());
+                    return true;
+                }
+                return false;
+            }
+        }.run(470);
+    }
 }
+

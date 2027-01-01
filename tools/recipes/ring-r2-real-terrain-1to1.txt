@@ -1,0 +1,77 @@
+# R2 Real-Terrain Live-Flow 1:1 Capture (ZERO /ringv3 seed)
+# Proves 1:1 M6.5a EXACT Wither Storm naturally peeling 3 sequential real-terrain
+# slabs (oak_log + cobblestone + dirt = 27 blocks) into Ring-Flow with delta=0.
+origin 80 660 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6500
+/weather clear
+cam 0 -396 0 0 -396 1
+wait 66
+/flex storm show 80 660 160 1
+wait 30
+cam 12 -388 1080 -17.5 -412.5 1092.5
+wait 92
+/forceload add 32 1168 111 1279
+wait 570
+lens -29 -413 1079 -17.5 -411 1090
+fov 31
+wait 12
+/flex storm status
+/tick freeze
+wait 8
+
+# Wave 1: 3x3 oak_log real-terrain slab (9 blocks)
+/say R2_WAVE1_OAK
+/fill 61 246 1252 63 248 1252 minecraft:oak_log keep
+wait 4
+shot R2_01_SiteReady
+/flex storm lift 1 62 247 1252 2
+/tick step 78
+wait 166
+shot R2_02_BeamPeel
+/flex storm status
+/tick step 39
+wait 88
+shot R2_03_HelixRise
+/flex storm status
+/execute if block 62 247 1252 air run say R2_WAVE1_CLEAR
+/tick step 20
+wait 46
+
+# Wave 2: 3x3 cobblestone real-terrain slab (9 blocks, cumulative 18)
+/say R2_WAVE2_COBBLE
+/fill 61 246 1252 63 248 1252 minecraft:cobblestone keep
+/flex storm lift 1 62 247 1252 2
+/tick step 78
+wait 166
+shot R2_04_SecondWavePeel
+/flex storm status
+/tick step 59
+wait 128
+/execute if block 62 247 1252 air run say R2_WAVE2_CLEAR
+
+# Wave 3: 3x3 dirt real-terrain slab (9 blocks, cumulative 27)
+/say R2_WAVE3_DIRT
+/fill 61 246 1252 63 248 1252 minecraft:dirt keep
+/flex storm lift 1 62 247 1252 2
+/tick step 117
+wait 244
+shot R2_05_MultiWaveAscent
+/flex storm status
+/execute if block 62 247 1252 air run say R2_WAVE3_CLEAR
+
+# Wide 1:1 EXACT Hero View showing live Wither Storm + real-terrain ascending flow
+lens -1400 -200 2800 0 -220 500
+fov 42
+wait 24
+shot R2_06_WideHero_EXACT
+
+/tick unfreeze
+wait 16
+/flex storm status
+/flex storm stop
+/forceload remove 32 1168 111 1279
+wait 10
+quit

@@ -565,4 +565,24 @@ public final class RingFlowLifecycleTests {
             }
         }.run(420);
     }
+
+    @GameTest(template="joint",batch="auditBatch2")
+    public static void knockdownLandingMatchesBlockFamilyOnly(GameTestHelper h) {
+        h.assertTrue(RingKnockdown.matchesLandedBlock(Blocks.RED_CONCRETE_POWDER,Blocks.RED_CONCRETE.defaultBlockState()),
+                "Solidified matching concrete must be protected");
+        h.assertTrue(RingKnockdown.matchesLandedBlock(Blocks.RED_CONCRETE_POWDER,Blocks.RED_CONCRETE_POWDER.defaultBlockState()),
+                "Unchanged concrete powder must be protected");
+        h.assertTrue(!RingKnockdown.matchesLandedBlock(Blocks.RED_CONCRETE_POWDER,Blocks.TORCH.defaultBlockState())
+                && !RingKnockdown.matchesLandedBlock(Blocks.RED_CONCRETE_POWDER,Blocks.OAK_SLAB.defaultBlockState())
+                && !RingKnockdown.matchesLandedBlock(Blocks.RED_CONCRETE_POWDER,Blocks.BLUE_CONCRETE.defaultBlockState()),
+                "Shattered concrete powder must not protect unrelated blocks");
+        h.assertTrue(RingKnockdown.matchesLandedBlock(Blocks.ANVIL,Blocks.CHIPPED_ANVIL.defaultBlockState())
+                && RingKnockdown.matchesLandedBlock(Blocks.ANVIL,Blocks.DAMAGED_ANVIL.defaultBlockState()),
+                "Damaged anvil variants must be protected");
+        h.assertTrue(!RingKnockdown.matchesLandedBlock(Blocks.ANVIL,Blocks.TORCH.defaultBlockState())
+                && !RingKnockdown.matchesLandedBlock(Blocks.ANVIL,Blocks.STONE_SLAB.defaultBlockState()),
+                "Shattered anvil must not protect unrelated blocks");
+        LogUtils.getLogger().info("AUDIT_BATCH2_KNOCKDOWN_FAMILY_OK");
+        h.succeed();
+    }
 }
