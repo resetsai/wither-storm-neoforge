@@ -111,17 +111,17 @@ public final class FlexInput {
                 Double.isFinite(entityRange) ? entityRange : 0.0);
         if (!(rawReach > 0.0)) return false;
         double reach = Math.min(32.0, rawReach);
-        long sampleTick = FlowReplica.currentFlowTick(mc.level);
-        if (sampleTick < 0L) return false;
-        float samplePartial = FlowReplica.currentFlowPartial(mc.level);
         var eye = mc.player.getEyePosition();
         var dir = mc.player.getViewVector(1.0F);
         double dirLenSq = dir.lengthSqr();
         if (!FlowPath.valid(eye) || !FlowPath.valid(dir) || !(dirLenSq > 1e-9)) return false;
         var unitDir = dir.scale(1.0 / Math.sqrt(dirLenSq));
         var end = eye.add(unitDir.scale(reach));
-        var ringHit = FlowReplica.pick(mc.level, eye, end);
-        if (ringHit == null) return false;
+        var pick = FlowReplica.pickSample(mc.level, eye, end);
+        if (pick == null || pick.sampleTick() < 0L) return false;
+        var ringHit = pick.hit();
+        long sampleTick = pick.sampleTick();
+        float samplePartial = pick.samplePartial();
         if (view != null) {
             var rigHit = Aim.pick(mc.player, view.grid);
             if (rigHit != null && rigHit.world().distanceToSqr(eye) <= ringHit.distance() * ringHit.distance()) return false;

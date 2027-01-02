@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -816,7 +817,24 @@ public final class R4SyncReplayTests {
                 h.assertTrue(replica.accept(pkt, t), "Replica rejected packet at step " + step);
             }
             sent.clear();
-            if (replica.visible(t) && firstVisibleStep < 0) firstVisibleStep = step;
+            if (replica.visible(t)) {
+                if (firstVisibleStep < 0) firstVisibleStep = step;
+                if (step == 7 || step == 15 || step == 23) {
+                    var seen = new HashMap<UUID, Short>(FlowPacket.LIMIT * 2);
+                    int drawn = replica.draw(t, 1.0, new FlowReplica.Sink() {
+                        @Override public void cube(UUID id, Vec3 pos) {}
+                        @Override public void cube(FlowPath.Unit unit, Vec3 pos, double tick, double r, Vec3 c) {
+                            seen.put(unit.id(), unit.visual());
+                        }
+                    });
+                    h.assertTrue(drawn == FlowPacket.LIMIT && seen.size() == FlowPacket.LIMIT,
+                            "Expected 8192 drawn units at step " + step + ", got " + drawn);
+                    for (int i = 0; i < 2049; i++) {
+                        h.assertTrue(Short.valueOf(v).equals(seen.get(units.get(i).id())),
+                                "Stale visual state at step " + step + " index " + i);
+                    }
+                }
+            }
         }
         h.assertTrue(firstVisibleStep == 7L,
                 "Expected replica visible on step 7 (after 8 pages), got " + firstVisibleStep);
@@ -888,7 +906,7 @@ public final class R4SyncReplayTests {
                 h.assertTrue(replica.accept(pPrev, clock - 1L) && replica.accept(pCurr, clock), "Replica setup failed");
                 var shownRef = new AtomicReference<Vec3>();
                 h.assertTrue(replica.draw(clock, 0.1, (id, pos) -> shownRef.set(pos)) == 1, "Replica draw failed");
-                h.assertTrue(replica.flowTick() == clock && Math.abs(replica.flowPartial() - 0.1F) < 1e-6F,
+                h.assertTrue(replica.shownTick() == clock && Math.abs(replica.shownPartial() - 0.1F) < 1e-6F,
                         "Replica did not record exact shownTick/shownPartial");
 
                 var shownPos = shownRef.get();
@@ -897,17 +915,34 @@ public final class R4SyncReplayTests {
                 double sep = delta.length();
                 h.assertTrue(sep > 0.15, "Unit did not move enough between ticks to test interpolation mismatch: " + sep);
 
-                // Pick a point on the edge of shownPos's 1x1x1 cube away from intPos so a ray misses intPos but hits shownPos.
-                var away = delta.scale(1.0 / sep);
-                var rayAxis = Math.abs(away.y) < 0.9 ? away.cross(new Vec3(0, 1, 0)).normalize()
-                        : away.cross(new Vec3(1, 0, 0)).normalize();
-                var aimPoint = shownPos.add(away.scale(0.45));
+                // Dominant-axis edge ray: guaranteed |aim_k - shown_k| = 0.45 < 0.5 and |aim_k - int_k| > 0.536 > 0.5.
+                double ax = Math.abs(delta.x), ay = Math.abs(delta.y), az = Math.abs(delta.z);
+                Vec3 domOffset;
+                Vec3 rayAxis;
+                if (ax >= ay && ax >= az) {
+                    domOffset = new Vec3(delta.x >= 0.0 ? 0.45 : -0.45, 0.0, 0.0);
+                    rayAxis = new Vec3(0.0, 1.0, 0.0);
+                } else if (ay >= az) {
+                    domOffset = new Vec3(0.0, delta.y >= 0.0 ? 0.45 : -0.45, 0.0);
+                    rayAxis = new Vec3(1.0, 0.0, 0.0);
+                } else {
+                    domOffset = new Vec3(0.0, 0.0, delta.z >= 0.0 ? 0.45 : -0.45);
+                    rayAxis = new Vec3(1.0, 0.0, 0.0);
+                }
+                var aimPoint = shownPos.add(domOffset);
                 var eyePos = aimPoint.subtract(rayAxis.scale(3.0));
+                var endPos = eyePos.add(rayAxis.scale(32.0));
                 player.setPos(eyePos.x, eyePos.y - player.getEyeHeight(), eyePos.z);
 
-                var pickHit = replica.hit(eyePos, eyePos.add(rayAxis.scale(32.0)), clock);
-                h.assertTrue(pickHit != null && unit.id().equals(pickHit.id()),
-                        "Client replica.pick missed shownPos edge");
+                // Pure geometric pre-assertion before mutating StageSupply.
+                h.assertTrue(FlowPath.nearer(null, unit.id(), shownPos, eyePos, endPos) != null
+                                && FlowPath.nearer(null, unit.id(), intPos, eyePos, endPos) == null,
+                        "Dominant-axis ray failed geometric separation pre-check");
+
+                var pick = replica.hitSample(eyePos, endPos, clock);
+                h.assertTrue(pick != null && unit.id().equals(pick.hit().id())
+                                && pick.sampleTick() == clock && Math.abs(pick.samplePartial() - 0.1F) < 1e-6F,
+                        "Client replica.hitSample missed shownPos edge");
 
                 // Integer-tick (samplePartial=1.0F) must miss, proving the old bug is reproduced; partial=0.1F must hit!
                 var intOnlyPkt = new RingKnockdownPacket(stageId, 1L, unit.id(), clock, 1.0F, eyePos, rayAxis);
@@ -915,12 +950,374 @@ public final class R4SyncReplayTests {
                                 StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null) == null,
                         "Test ray unexpectedly hit integer-tick box");
 
-                var interpPkt = new RingKnockdownPacket(stageId, 2L, unit.id(), replica.flowTick(),
-                        replica.flowPartial(), eyePos, rayAxis);
+                var interpPkt = new RingKnockdownPacket(stageId, 2L, unit.id(), pick.sampleTick(),
+                        pick.samplePartial(), eyePos, rayAxis);
                 var ok = RingKnockdown.tryMeleeKnockdown(supply, player, interpPkt,
                         StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null);
                 h.assertTrue(ok != null && unit.id().equals(ok.id()),
                         "Server rewind with samplePartial=0.1F failed to match client interpolated pick");
+                h.assertTrue(supply.credited() == 1 && supply.placed() == 1 && supply.units().isEmpty(),
+                        "Conservation delta != 0");
+            } finally {
+                cleanup.run();
+            }
+        });
+    }
+
+    /** 13. Red-team Rev2 #1 [P1-High]: 8192 cold join + mid-paging removal & full replace never renders removed UUID. */
+    @GameTest(batch = "r42SyncReplay", template = "joint")
+    public static void coldJoin8192MidPagingFullReplaceNoGhostUuid(GameTestHelper h) {
+        var world = h.getLevel();
+        short visA = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STONE, 0);
+        short visB = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STORM, 0);
+        var units = new ArrayList<FlowPath.Unit>(FlowPacket.LIMIT);
+        for (int i = 0; i < FlowPacket.LIMIT; i++) units.add(orbitUnit(110_000 + i, visA));
+
+        var p1 = fakePlayer(world, 91, CENTER);
+        var sent = new ArrayList<FlowPacket>();
+        var feed = new FlowBroadcast((player, pkt) -> sent.add(pkt));
+        var replica = new FlowReplica();
+        List<ServerPlayer> audience = List.of(p1);
+
+        // Tick 0: start 8-page cold join
+        feed.publish(world, STAGE_ID, CENTER, RADIUS, BASE_TICK, units, audience);
+        h.assertTrue(sent.size() == 1 && sent.getFirst().isPaged() && replica.accept(sent.removeFirst(), BASE_TICK),
+                "Cold join page 0 failed");
+
+        // Tick 1: remove 1 UUID and modify 2,049 units -> triggers full replace while paging
+        UUID removedId = units.remove(0).id();
+        var modifiedIds = new ArrayList<UUID>(2049);
+        for (int i = 0; i < 2049; i++) {
+            var u = orbitUnit(110_001 + i, visB);
+            units.set(i, u);
+            modifiedIds.add(u.id());
+        }
+
+        boolean sawCatchUpDelta = false;
+        for (int step = 1; step <= 14; step++) {
+            long t = BASE_TICK + step;
+            feed.publish(world, STAGE_ID, CENTER, RADIUS, t, units, audience);
+            h.assertTrue(!sent.isEmpty(), "Expected packet at step " + step);
+            for (var pkt : sent) {
+                h.assertTrue(wireSize(world, pkt) < 1_048_576, "Packet exceeded 1 MiB at step " + step);
+                if (step == 7 && !pkt.isPaged() && pkt.removed().size() == 1 && pkt.updated().size() == 2049) {
+                    sawCatchUpDelta = true;
+                }
+                if (step >= 8) {
+                    h.assertTrue(!pkt.isPaged(), "Unexpected redundant paged snapshot at step " + step);
+                }
+                h.assertTrue(replica.accept(pkt, t), "Replica rejected packet at step " + step);
+            }
+            sent.clear();
+            if (step >= 7) {
+                h.assertTrue(replica.visible(t), "Replica not visible at step " + step);
+                var seen = new HashMap<UUID, Short>(FlowPacket.LIMIT * 2);
+                int drawn = replica.draw(t, 1.0, new FlowReplica.Sink() {
+                    @Override public void cube(UUID id, Vec3 pos) {}
+                    @Override public void cube(FlowPath.Unit unit, Vec3 pos, double tick, double r, Vec3 c) {
+                        seen.put(unit.id(), unit.visual());
+                    }
+                });
+                h.assertTrue(drawn == 8191 && seen.size() == 8191,
+                        "Expected 8191 drawn units at step " + step + ", got " + drawn);
+                h.assertTrue(!seen.containsKey(removedId),
+                        "Ghost removed UUID was rendered at step " + step);
+                for (var id : modifiedIds) {
+                    h.assertTrue(Short.valueOf(visB).equals(seen.get(id)),
+                            "Stale visual rendered at step " + step);
+                }
+            }
+        }
+        h.assertTrue(sawCatchUpDelta, "Expected coalesced catch-up delta on final page completion (step 7)");
+        h.succeed();
+    }
+
+    /** 14. Red-team Rev2 #2 [P1-High]: flowTick() stays authoritative so first frame never overwrites wake history. */
+    @GameTest(batch = "r42SyncReplay", template = "joint")
+    public static void firstFrameDrawDoesNotOverwriteWakeHistory(GameTestHelper h) {
+        var rig = StormAssets.load().join();
+        var origin = new BlockPos(80, 660, 160);
+        var center = Vec3.atLowerCornerOf(origin);
+        double radius = 100.0;
+        var restFrame = rig.rest();
+        // Find an active intersecting arm frame at 1:30 scale so pose4184 and pose4185 have distinct capsule sets.
+        io.github.resetsai.witherstorm.flex.motion.StormFrame activeFrame = null;
+        var probe = new TentacleCapsules();
+        outer:
+        for (var beat : StormScore.Beat.values()) {
+            if (beat == StormScore.Beat.IDLE) continue;
+            var cue = new StormScore.Cue(beat, 0, 1, 15, -10, -1, 42L);
+            int dur = Math.max(40, StormScore.duration(beat));
+            for (int t = 0; t <= dur; t += 4) {
+                var f = rig.frame(StormScore.sample(t, cue));
+                if (probe.sample(f, origin, 30, center, radius, t) > 0) {
+                    activeFrame = f;
+                    break outer;
+                }
+            }
+        }
+        h.assertTrue(activeFrame != null, "Expected intersecting StormFrame");
+        var pose4184 = new TentacleWake.Pose(activeFrame, origin, 30);
+        var pose4185 = new TentacleWake.Pose(restFrame, origin, 30);
+        FlowReplica.WakePoseLookup lookup = (id, tick) -> tick <= 4184L ? pose4184 : pose4185;
+
+        short vis = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STONE, 0);
+        var unit = new FlowPath.Unit(new UUID(0x5234_A100L, 1L), 100L,
+                center.add(12.0, -8.0, 4.0), center, null, vis, null);
+        var replica = new FlowReplica();
+
+        var p4184 = new FlowPacket(STAGE_ID, 1L, 4184L, -1L, 1L, center, radius, List.of(unit), List.of(), List.of());
+        h.assertTrue(replica.accept(p4184, 4184L, lookup), "accept 4184 failed");
+        h.assertTrue(replica.draw(4184L, 0.75, (id, pos) -> {}, null, lookup.pose(STAGE_ID, replica.flowTick())) == 1,
+                "draw 4184 failed");
+        h.assertTrue(replica.shownTick() == 4184L && replica.flowTick() == 4184L, "Tick mismatch at 4184");
+
+        // Receive tick 4185: flowTick() must immediately be 4185 while shownTick() stays 4184 until next draw().
+        var p4185 = new FlowPacket(STAGE_ID, 2L, 4185L, 1L, 1L, center, radius, List.of(), List.of(), List.of());
+        h.assertTrue(replica.accept(p4185, 4185L, lookup), "accept 4185 failed");
+        h.assertTrue(replica.flowTick() == 4185L && replica.shownTick() == 4184L,
+                "flowTick() and shownTick() were not properly separated after accept(4185)");
+        int capsAfterAccept = replica.wake().lastCapsuleCount();
+
+        var pos1 = new AtomicReference<Vec3>();
+        var pos2 = new AtomicReference<Vec3>();
+        h.assertTrue(replica.draw(4185L, 0.75, (id, pos) -> pos1.set(pos), null, lookup.pose(STAGE_ID, replica.flowTick())) == 1,
+                "first draw 4185 failed");
+        int capsAfterDraw1 = replica.wake().lastCapsuleCount();
+        h.assertTrue(replica.draw(4185L, 0.75, (id, pos) -> pos2.set(pos), null, lookup.pose(STAGE_ID, replica.flowTick())) == 1,
+                "second draw 4185 failed");
+        int capsAfterDraw2 = replica.wake().lastCapsuleCount();
+
+        h.assertTrue(capsAfterAccept == capsAfterDraw1 && capsAfterDraw1 == capsAfterDraw2,
+                "Wake capsule count oscillated across draws: " + capsAfterAccept + " -> " + capsAfterDraw1 + " -> " + capsAfterDraw2);
+        h.assertTrue(pos1.get().distanceTo(pos2.get()) == 0.0,
+                "Repeated partial=0.75 draws diverged: " + pos1.get().distanceTo(pos2.get()));
+        h.succeed();
+    }
+
+    /** 15. Red-team Rev2 #3 [P2-Medium]: PHASE_LINED_DEFLECT -> PHASE_ORBIT snap sends samplePartial=1.0F and hits server. */
+    @GameTest(batch = "r42SyncReplay", template = "joint", timeoutTicks = 400)
+    public static void deflectToOrbitTransitionPickMatchesServerRewind(GameTestHelper h) {
+        var world = h.getLevel();
+        var anchorPos = h.absolutePos(new BlockPos(10, 24, 10));
+        var center = Vec3.atCenterOf(anchorPos);
+        var stageId = new UUID(0x5234_A200L, world.getGameTime());
+        var forced = new ArrayList<ChunkPos>();
+        int cx = anchorPos.getX() >> 4, cz = anchorPos.getZ() >> 4;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                var cp = new ChunkPos(cx + dx, cz + dz);
+                if (!world.getForcedChunks().contains(cp.toLong())) {
+                    world.setChunkForced(cp.x, cp.z, true);
+                    forced.add(cp);
+                }
+            }
+        }
+        Runnable cleanup = () -> { for (var cp : forced) world.setChunkForced(cp.x, cp.z, false); };
+
+        var supply = new StageSupply(stageId);
+        double radius = 12.0;
+        var playerRef = new AtomicReference<ServerPlayer>();
+        var targetReadyClock = new long[]{-1L};
+
+        h.succeedWhen(() -> {
+            h.assertTrue(world.isPositionEntityTicking(anchorPos), "Waiting for chunk entity-ticking readiness");
+            if (targetReadyClock[0] < 0L) {
+                var player = opPlayer(world, "r42_op_43");
+                playerRef.set(player);
+                var cutter = new TendrilCut(stageId, (w, id) -> player);
+                var srcPos = anchorPos.offset(0, -12, 0);
+                var pVec = Vec3.atCenterOf(srcPos);
+                for (int k = 1; k <= 4; k++) world.setBlockAndUpdate(srcPos.north(k), Blocks.AIR.defaultBlockState());
+                PlayerFixture.look(player, pVec.add(0, 0, -4), pVec);
+                world.setBlockAndUpdate(srcPos, Blocks.STONE.defaultBlockState());
+                cutter.start(player, 3, srcPos, srcPos);
+                var paid = cutter.tick(world, 3, List.of(new TendrilCut.Sweep(pVec.add(0, 0, -3), pVec)));
+                cutter.stop();
+                h.assertTrue(paid.size() == 1, "TendrilCut debit failed");
+                h.assertTrue(supply.receive(world, paid.getFirst(), center, radius), "Seed receive failed");
+                var u = supply.units().getFirst();
+                targetReadyClock[0] = u.born() + (long) Math.ceil(FlowPath.ingress(u, center, radius)) + 5L;
+            }
+            supply.tick(world, center, radius);
+            h.assertTrue(supply.time() >= targetReadyClock[0], "Advancing StageSupply past ingress for deflect transition");
+            try {
+                var player = playerRef.get();
+                long clock = supply.time();
+                var orbitUnit = supply.units().getFirst();
+
+                // Tick clock-1: unit was in PHASE_LINED_DEFLECT; Tick clock: retired to PHASE_ORBIT with old born.
+                var deflectUnit = new FlowPath.Unit(orbitUnit.id(), orbitUnit.born(), orbitUnit.source(),
+                        orbitUnit.origin(), orbitUnit.peel(),
+                        FlowPath.packVisual(FlowPath.PHASE_LINED_DEFLECT, FlowPath.PALETTE_STONE, 0), null);
+                var replica = new FlowReplica();
+                var pPrev = new FlowPacket(stageId, 1L, clock - 1L, -1L, 1L, center, radius, List.of(deflectUnit), List.of(), List.of());
+                var pCurr = new FlowPacket(stageId, 2L, clock, 1L, 2L, center, radius, List.of(), List.of(), List.of(orbitUnit));
+                h.assertTrue(replica.accept(pPrev, clock - 1L) && replica.accept(pCurr, clock), "Replica setup failed");
+                var shownRef = new AtomicReference<Vec3>();
+                h.assertTrue(replica.draw(clock, 0.1, (id, pos) -> shownRef.set(pos)) == 1, "Replica draw failed");
+
+                var shownPos = shownRef.get();
+                var laggedCenter = supply.laggedCenter(FlowPath.lagTicks(orbitUnit.id()));
+                var prevPos = FlowPath.position(orbitUnit, supply.laggedCenter(FlowPath.lagTicks(orbitUnit.id()) + 1),
+                        supply.laggedRadius(1), clock - 1L);
+                var intPos = FlowPath.position(orbitUnit, laggedCenter, radius, clock);
+                var interpPos = prevPos.lerp(intPos, 0.1);
+                h.assertTrue(shownPos.distanceTo(intPos) < 1e-6, "Client did not snap freshly rebuilt orbit track");
+                var delta = shownPos.subtract(interpPos);
+                h.assertTrue(delta.length() > 0.15, "Insufficient separation between snapped and interpolated positions");
+
+                double ax = Math.abs(delta.x), ay = Math.abs(delta.y), az = Math.abs(delta.z);
+                Vec3 domOffset;
+                Vec3 rayAxis;
+                if (ax >= ay && ax >= az) {
+                    domOffset = new Vec3(delta.x >= 0.0 ? 0.45 : -0.45, 0.0, 0.0);
+                    rayAxis = new Vec3(0.0, 1.0, 0.0);
+                } else if (ay >= az) {
+                    domOffset = new Vec3(0.0, delta.y >= 0.0 ? 0.45 : -0.45, 0.0);
+                    rayAxis = new Vec3(1.0, 0.0, 0.0);
+                } else {
+                    domOffset = new Vec3(0.0, 0.0, delta.z >= 0.0 ? 0.45 : -0.45);
+                    rayAxis = new Vec3(1.0, 0.0, 0.0);
+                }
+                var aimPoint = shownPos.add(domOffset);
+                var eyePos = aimPoint.subtract(rayAxis.scale(3.0));
+                var endPos = eyePos.add(rayAxis.scale(32.0));
+                player.setPos(eyePos.x, eyePos.y - player.getEyeHeight(), eyePos.z);
+
+                h.assertTrue(FlowPath.nearer(null, orbitUnit.id(), shownPos, eyePos, endPos) != null
+                                && FlowPath.nearer(null, orbitUnit.id(), interpPos, eyePos, endPos) == null,
+                        "Dominant-axis ray failed geometric separation pre-check");
+
+                var pick = replica.hitSample(eyePos, endPos, clock);
+                h.assertTrue(pick != null && orbitUnit.id().equals(pick.hit().id())
+                                && pick.sampleTick() == clock && pick.samplePartial() == 1.0F,
+                        "Snapped track hitSample must report samplePartial=1.0F");
+
+                // Old bug: sending global partial=0.1F misses! Sending pick.samplePartial() (1.0F) hits!
+                var wrongPartialPkt = new RingKnockdownPacket(stageId, 1L, orbitUnit.id(), clock, 0.1F, eyePos, rayAxis);
+                h.assertTrue(RingKnockdown.tryMeleeKnockdown(supply, player, wrongPartialPkt,
+                                StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null) == null,
+                        "Global partial=0.1F unexpectedly hit snapped deflect-to-orbit unit");
+
+                var fixedPkt = new RingKnockdownPacket(stageId, 2L, orbitUnit.id(), pick.sampleTick(),
+                        pick.samplePartial(), eyePos, rayAxis);
+                var ok = RingKnockdown.tryMeleeKnockdown(supply, player, fixedPkt,
+                        StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null);
+                h.assertTrue(ok != null && orbitUnit.id().equals(ok.id()),
+                        "Per-track snapped samplePartial=1.0F failed on deflect-to-orbit transition");
+                h.assertTrue(supply.credited() == 1 && supply.placed() == 1 && supply.units().isEmpty(),
+                        "Conservation delta != 0");
+            } finally {
+                cleanup.run();
+            }
+        });
+    }
+
+    /** 16. Red-team Rev2 #4 [P2-Medium]: moving repair target interpolates TargetProjector at partial=0.1. */
+    @GameTest(batch = "r42SyncReplay", template = "joint", timeoutTicks = 400)
+    public static void movingRepairTargetPartialPickMatchesServerRewind(GameTestHelper h) {
+        var world = h.getLevel();
+        var anchorPos = h.absolutePos(new BlockPos(12, 24, 12));
+        var center = Vec3.atCenterOf(anchorPos);
+        var targetPos = anchorPos.offset(2, 0, 0);
+        var stageId = new UUID(0x5234_A300L, world.getGameTime());
+        var forced = new ArrayList<ChunkPos>();
+        int cx = anchorPos.getX() >> 4, cz = anchorPos.getZ() >> 4;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                var cp = new ChunkPos(cx + dx, cz + dz);
+                if (!world.getForcedChunks().contains(cp.toLong())) {
+                    world.setChunkForced(cp.x, cp.z, true);
+                    forced.add(cp);
+                }
+            }
+        }
+        Runnable cleanup = () -> { for (var cp : forced) world.setChunkForced(cp.x, cp.z, false); };
+
+        var supply = new StageSupply(stageId);
+        double radius = 12.0;
+        var playerRef = new AtomicReference<ServerPlayer>();
+        var unitIdRef = new AtomicReference<UUID>();
+        var launchTickRef = new long[]{-1L};
+        int duration = 20;
+
+        h.succeedWhen(() -> {
+            h.assertTrue(world.isPositionEntityTicking(anchorPos), "Waiting for chunk entity-ticking readiness");
+            if (launchTickRef[0] < 0L) {
+                var player = opPlayer(world, "r42_op_44");
+                playerRef.set(player);
+                var cutter = new TendrilCut(stageId, (w, id) -> player);
+                var srcPos = anchorPos.offset(0, -12, 0);
+                var pVec = Vec3.atCenterOf(srcPos);
+                for (int k = 1; k <= 4; k++) world.setBlockAndUpdate(srcPos.north(k), Blocks.AIR.defaultBlockState());
+                PlayerFixture.look(player, pVec.add(0, 0, -4), pVec);
+                world.setBlockAndUpdate(srcPos, Blocks.STONE.defaultBlockState());
+                cutter.start(player, 3, srcPos, srcPos);
+                var paid = cutter.tick(world, 3, List.of(new TendrilCut.Sweep(pVec.add(0, 0, -3), pVec)));
+                cutter.stop();
+                h.assertTrue(paid.size() == 1, "TendrilCut debit failed");
+                h.assertTrue(supply.receive(world, paid.getFirst(), center, radius), "Seed receive failed");
+                var f = supply.flightsMap().values().iterator().next();
+                unitIdRef.set(f.unit().id());
+                long launch = supply.time() + 1L;
+                launchTickRef[0] = launch;
+                var tgt = new FlowPath.Target(targetPos, launch, duration, Direction.NORTH, FlowPath.Target.MODE_REPAIR);
+                short vis = FlowPath.packVisual(FlowPath.PHASE_REPAIR_DIRECT, FlowPath.visualPalette(f.unit().visual()), 0);
+                var targeted = new FlowPath.Unit(f.unit().id(), f.unit().born(), f.unit().source(),
+                        f.unit().origin(), f.unit().peel(), vis, tgt);
+                supply.flightsMap().put(f.unit().id(),
+                        new StageSupply.Flight(targeted, f.source(), f.cargo(), f.shredStart(), f.debris(), f.fromReserve()));
+                supply.invalidateMotion();
+            }
+            // Translate target +1.0 block/tick along +X so laggedProjector(0) and laggedProjector(1) differ by 1.0 block.
+            supply.tick(world, center, radius);
+            long clock = supply.time();
+            double shiftCurr = clock - launchTickRef[0];
+            FlowPath.TargetProjector stepProj = (pos, face) -> new FlowPath.ProjectedTarget(
+                    Vec3.atCenterOf(pos).add(shiftCurr, 0.0, 0.0), Vec3.atLowerCornerOf(face.getNormal()));
+            supply.setTargetProjector(stepProj);
+            h.assertTrue(clock >= launchTickRef[0] + duration - 2L, "Advancing toward repair arrival");
+            try {
+                var player = playerRef.get();
+                var unit = supply.flightsMap().get(unitIdRef.get()).unit();
+                double partial = 0.1;
+                double shiftPrev = (clock - 1L) - launchTickRef[0];
+                FlowPath.TargetProjector clientProj = (pos, face) -> new FlowPath.ProjectedTarget(
+                        Vec3.atCenterOf(pos).add(shiftPrev + (shiftCurr - shiftPrev) * partial, 0.0, 0.0),
+                        Vec3.atLowerCornerOf(face.getNormal()));
+
+                var replica = new FlowReplica();
+                var pPrev = new FlowPacket(stageId, 1L, clock - 1L, -1L, 1L, center, radius, List.of(unit), List.of(), List.of());
+                var pCurr = new FlowPacket(stageId, 2L, clock, 1L, 1L, center, radius, List.of(), List.of(), List.of());
+                h.assertTrue(replica.accept(pPrev, clock - 1L) && replica.accept(pCurr, clock), "Replica setup failed");
+                var shownRef = new AtomicReference<Vec3>();
+                h.assertTrue(replica.draw(clock, partial, (id, pos) -> shownRef.set(pos), clientProj) == 1,
+                        "Replica targeted draw failed");
+
+                var shownPos = shownRef.get();
+                var eyePos = shownPos.add(0.0, 0.0, -3.0);
+                var rayDir = new Vec3(0.0, 0.0, 1.0);
+                var endPos = eyePos.add(rayDir.scale(32.0));
+                player.setPos(eyePos.x, eyePos.y - player.getEyeHeight(), eyePos.z);
+
+                var pick = replica.hitSample(eyePos, endPos, clock);
+                h.assertTrue(pick != null && unit.id().equals(pick.hit().id())
+                                && pick.sampleTick() == clock && Math.abs(pick.samplePartial() - 0.1F) < 1e-6F,
+                        "Client replica.hitSample missed moving repair target");
+
+                // Integer-tick packet (samplePartial=1.0F) must miss the moved target center ray.
+                var intOnlyPkt = new RingKnockdownPacket(stageId, 1L, unit.id(), clock, 1.0F, eyePos, rayDir);
+                h.assertTrue(RingKnockdown.tryMeleeKnockdown(supply, player, intOnlyPkt,
+                                StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null) == null,
+                        "Integer-tick ray unexpectedly hit moving repair target");
+
+                var interpPkt = new RingKnockdownPacket(stageId, 2L, unit.id(), pick.sampleTick(),
+                        pick.samplePartial(), eyePos, rayDir);
+                var ok = RingKnockdown.tryMeleeKnockdown(supply, player, interpPkt,
+                        StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null);
+                h.assertTrue(ok != null && unit.id().equals(ok.id()),
+                        "Server rewind with interpolated TargetProjector missed moving repair target at partial=0.1");
                 h.assertTrue(supply.credited() == 1 && supply.placed() == 1 && supply.units().isEmpty(),
                         "Conservation delta != 0");
             } finally {

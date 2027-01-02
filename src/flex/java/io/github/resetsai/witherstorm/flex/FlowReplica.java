@@ -88,6 +88,7 @@ final class FlowReplica {
         FlowPath.TargetProjector cachedProj;
         double cachedTick = Double.NaN, cachedFrac = Double.NaN;
         Vec3 from, to, shown;
+        float shownPartial = 1.0F;
         Track(FlowPath.Unit unit,long since) {
             this.unit = unit;
             this.lag = FlowPath.lagTicks(unit.id());
@@ -121,9 +122,16 @@ final class FlowReplica {
         return active!=null && world==level && active.visible(world.getGameTime()) ? active : null;
     }
 
+    record Pick(FlowPath.Hit hit,long sampleTick,float samplePartial) {}
+
     static FlowPath.Hit pick(Level world,Vec3 from,Vec3 to) {
         var current = view(world);
         return current==null ? null : current.hit(from,to,world.getGameTime());
+    }
+
+    static Pick pickSample(Level world,Vec3 from,Vec3 to) {
+        var current = view(world);
+        return current==null ? null : current.hitSample(from,to,world.getGameTime());
     }
 
     static UUID stageId(Level world) {
@@ -131,20 +139,11 @@ final class FlowReplica {
         return current==null ? null : current.structure;
     }
 
-    static long currentFlowTick(Level world) {
-        var current = view(world);
-        return current==null ? Long.MIN_VALUE : current.flowTick();
-    }
-
-    static float currentFlowPartial(Level world) {
-        var current = view(world);
-        return current==null ? 1.0F : current.flowPartial();
-    }
-
     FlowSparks sparks() { return sparks; }
     long receivedTick() { return received; }
-    long flowTick() { return shownTick>=0L ? shownTick : (latest==null ? Long.MIN_VALUE : latest.tick); }
-    float flowPartial() { return shownTick>=0L ? shownPartial : 1.0F; }
+    long flowTick() { return latest==null ? Long.MIN_VALUE : latest.tick; }
+    long shownTick() { return shownTick>=0L ? shownTick : flowTick(); }
+    float shownPartial() { return shownTick>=0L ? shownPartial : 1.0F; }
     TentacleWake wake() { return wake; }
 
     boolean accept(FlowPacket p,long now) {
@@ -418,6 +417,7 @@ final class FlowReplica {
                     track.cachedProj = projector; track.projSerial = latest.serial;
                     track.cachedTick = interpTick; track.cachedFrac = fraction; track.sampled = -1;
                 }
+                track.shownPartial = prior==null ? 1.0F : (float)fraction;
             } else {
                 if (track.sampled!=latest.serial || track.wakeEpoch!=wakeEpoch || wakeUpdated) {
                     var endCenter = laggedCenter(track.lag);
@@ -435,6 +435,7 @@ final class FlowReplica {
                     track.wakeEpoch = wakeEpoch;
                 }
                 track.shown = track.from==track.to ? track.to : track.from.lerp(track.to,fraction);
+                track.shownPartial = track.from==track.to ? 1.0F : (float)fraction;
             }
             maybeEmitSparks(track,interpTick,projector);
             var ringCenter = laggedCenter(track.lag);
@@ -475,13 +476,24 @@ final class FlowReplica {
     }
 
     FlowPath.Hit hit(Vec3 from,Vec3 to,long now) {
+        var picked = hitSample(from,to,now);
+        return picked==null ? null : picked.hit();
+    }
+
+    Pick hitSample(Vec3 from,Vec3 to,long now) {
         if (!visible(now) || !FlowPath.valid(from) || !FlowPath.valid(to)) return null;
         FlowPath.Hit best = null;
+        float bestPartial = 1.0F;
         for (var track : tracks.values()) {
             int phase = FlowPath.visualPhase(track.unit.visual());
-            if (track.shown!=null && phase!=FlowPath.PHASE_OVERCAP_SHRED && phase!=FlowPath.PHASE_LINED_DEFLECT)
-                best = FlowPath.nearer(best,track.unit.id(),track.shown,from,to);
+            if (track.shown!=null && phase!=FlowPath.PHASE_OVERCAP_SHRED && phase!=FlowPath.PHASE_LINED_DEFLECT) {
+                var next = FlowPath.nearer(best,track.unit.id(),track.shown,from,to);
+                if (next!=best) {
+                    best = next;
+                    bestPartial = track.shownPartial;
+                }
+            }
         }
-        return best;
+        return best==null ? null : new Pick(best,shownTick(),bestPartial);
     }
 }

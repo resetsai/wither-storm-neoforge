@@ -2,6 +2,7 @@ package io.github.resetsai.witherstorm.flex;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -305,8 +306,9 @@ final class FlowBroadcast {
         send.accept(player,FlowPacket.page(id,pageSerial,Math.max(snap.tick,flowTick),snap.revision,
                 snap.center,snap.radius,slice,snap.pageId,idx,snap.pageCount));
         if (ws.nextPage>=snap.pageCount) {
-            boolean refresh = ws.needsRefresh;
-            if (!refresh) {
+            if (ws.needsRefresh) {
+                sendRefreshCatchUp(player,ws,snap,id,flowTick);
+            } else {
                 if (!ws.pendingDeltas.isEmpty()) {
                     while (!ws.pendingDeltas.isEmpty()) {
                         var d = ws.pendingDeltas.pollFirst();
@@ -317,9 +319,53 @@ final class FlowBroadcast {
                     send.accept(player,new FlowPacket(id,++serial,flowTick,snap.revision,snap.revision,
                             lastCenter,lastRadius,List.of(),List.of(),List.of()));
                 }
+                ws.finishPaging(false);
             }
-            ws.finishPaging(refresh);
         }
+    }
+
+    private void sendRefreshCatchUp(ServerPlayer player,WatcherState ws,Snapshot snap,UUID id,long flowTick) {
+        long emitTick = Math.max(snap.tick,flowTick);
+        if (lastCenter==null || revision==0) {
+            ws.finishPaging(true);
+            return;
+        }
+        var added = new ArrayList<FlowPath.Unit>();
+        var removed = new ArrayList<UUID>();
+        var updated = new ArrayList<FlowPath.Unit>();
+        var snapIds = new HashSet<UUID>(snap.units.size()*2);
+        for (var u : snap.units) {
+            snapIds.add(u.id());
+            var m = roster.get(u.id());
+            if (m==null) removed.add(u.id());
+            else if (!m.unit.equals(u)) updated.add(m.unit);
+        }
+        for (var m : roster.values()) {
+            if (!snapIds.contains(m.unit.id())) added.add(m.unit);
+        }
+        long total = (long)added.size()+removed.size()+updated.size();
+        if (total==0) {
+            if (snap.revision==revision) {
+                if (emitTick>snap.tick) {
+                    send.accept(player,new FlowPacket(id,++serial,emitTick,snap.revision,snap.revision,
+                            lastCenter,lastRadius,List.of(),List.of(),List.of()));
+                }
+                ws.finishPaging(false);
+            } else {
+                send.accept(player,new FlowPacket(id,++serial,emitTick,snap.revision,snap.revision,
+                        lastCenter,lastRadius,List.of(),List.of(),List.of()));
+                ws.finishPaging(true);
+            }
+            return;
+        }
+        if (total<=FlowPacket.LIMIT) {
+            send.accept(player,new FlowPacket(id,++serial,emitTick,snap.revision,revision,
+                    lastCenter,lastRadius,added,removed,updated));
+            ws.finishPaging(false);
+            return;
+        }
+        send.accept(player,FlowPacket.hide(id,++serial,emitTick));
+        ws.finishPaging(true);
     }
 
     int watcherCount() { return watchers.size(); }

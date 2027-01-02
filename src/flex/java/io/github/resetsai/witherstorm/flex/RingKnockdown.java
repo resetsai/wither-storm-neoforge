@@ -41,6 +41,25 @@ public final class RingKnockdown {
 
     private RingKnockdown() {}
 
+    private static FlowPath.TargetProjector interpolateProjector(
+            FlowPath.TargetProjector prevProj,FlowPath.TargetProjector lagProj,double alpha) {
+        if (prevProj==null || prevProj==lagProj || alpha>=1.0) return lagProj;
+        if (lagProj==null) return prevProj;
+        return (pos,face) -> {
+            var cur=lagProj.project(pos,face);
+            if (cur==null) return null;
+            var prev=prevProj.project(pos,face);
+            if (prev==null) return cur;
+            var center=prev.worldCenter().lerp(cur.worldCenter(),alpha);
+            var nLerp=prev.worldNormal().lerp(cur.worldNormal(),alpha);
+            double lenSq=nLerp.lengthSqr();
+            var normal=lenSq>=1e-12 && Double.isFinite(lenSq)
+                    ? nLerp.scale(1.0/Math.sqrt(lenSq))
+                    : cur.worldNormal();
+            return new FlowPath.ProjectedTarget(center,normal);
+        };
+    }
+
     private static boolean immuneToKnockdown(FlowPath.Unit u,long sampleTick) {
         int phase=FlowPath.visualPhase(u.visual());
         return u.born()>sampleTick || phase==FlowPath.PHASE_OVERCAP_SHRED || phase==FlowPath.PHASE_LINED_DEFLECT;
@@ -237,7 +256,8 @@ public final class RingKnockdown {
                     var prevCenter=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag+1);
                     var interpCenter=prevCenter.lerp(lagged,samplePartial);
                     double interpRadius=prevRadius+(lagRadius-prevRadius)*samplePartial;
-                    pos=FlowPath.position(u,interpCenter,interpRadius,(sampleTick-1.0)+samplePartial,lagProj,wake);
+                    var interpProj=interpolateProjector(prevProj,lagProj,samplePartial);
+                    pos=FlowPath.position(u,interpCenter,interpRadius,(sampleTick-1.0)+samplePartial,interpProj,wake);
                 } else {
                     var prevCenter=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag+1);
                     var fromPos=FlowPath.position(u,prevCenter,prevRadius,sampleTick-1L,prevProj,wake);

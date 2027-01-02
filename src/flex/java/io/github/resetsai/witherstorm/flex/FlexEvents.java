@@ -36,7 +36,7 @@ public final class FlexEvents {
                     .playToServer(FlowPacket.Resync.TYPE,FlowPacket.Resync.CODEC,
                             (packet,ctx)->StormStage.requestFlowResync(
                                     (net.minecraft.server.level.ServerPlayer)ctx.player(),packet));
-            event.registrar("ring_kd2").playToServer(RingKnockdownPacket.TYPE,RingKnockdownPacket.CODEC,
+            event.registrar("ring_kd3").playToServer(RingKnockdownPacket.TYPE,RingKnockdownPacket.CODEC,
                     (packet,ctx)->StormStage.knockdownMelee((net.minecraft.server.level.ServerPlayer)ctx.player(),packet));
             event.registrar("jaw1").playToClient(StormPacket.TYPE,StormPacket.CODEC,
                     (packet,ctx)->StormView.receive(ctx.player().level(),packet));
