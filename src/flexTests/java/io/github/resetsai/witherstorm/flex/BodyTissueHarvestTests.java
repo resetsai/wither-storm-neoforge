@@ -242,7 +242,13 @@ public final class BodyTissueHarvestTests {
                 h.fail("Timed out waiting for repair commit");
                 return;
             }
-            if (level.getChunkSource().getChunkNow(cx, cz) == null) return;
+            boolean ready = level.isPositionEntityTicking(site);
+            for (int dx = -1; dx <= 1 && ready; dx++) {
+                for (int dz = -1; dz <= 1 && ready; dz++) {
+                    if (level.getChunkSource().getChunkNow(cx + dx, cz + dz) == null) ready = false;
+                }
+            }
+            if (!ready) return;
             try {
                 if (stage[0] == 0) {
                     stage[0] = 1;
@@ -263,17 +269,31 @@ public final class BodyTissueHarvestTests {
                     h.assertTrue(wounds != null, "StormScars authoritative BodyWounds must be active");
                     wounds.markDamaged(Section.at(site.getX(), site.getY(), site.getZ()), site.asLong());
 
-                    StageSupply supply = new StageSupply(UUID.randomUUID());
-                    supply.load(level);
-                    supply.tick(level, Vec3.atCenterOf(site), 80.0);
+                    UUID stageId = UUID.randomUUID();
+                    UUID unitId = UUID.randomUUID();
                     BlockCargo oakCargo = BlockCargo.plain(Blocks.OAK_LOG.defaultBlockState());
-                    var tgt = new FlowPath.Target(site, 0L, 1, Direction.SOUTH, FlowPath.Target.MODE_REPAIR);
-                    var unit = new FlowPath.Unit(UUID.randomUUID(), 0L, Vec3.atCenterOf(site), Vec3.atCenterOf(site),
-                            null, FlowPath.packVisual(FlowPath.PHASE_REPAIR_DIRECT, FlowPath.PALETTE_STONE, 0), tgt);
-                    supply.flightsMap().put(unit.id(), new StageSupply.Flight(unit, site, oakCargo, -1L, false, false));
+                    var sFile = new StageSupplyFile(level, stageId);
+                    var sIds = new StageSupplyIds(stageId);
+                    sIds.add(sFile, unitId);
+                    var sFlights = new LinkedHashMap<UUID, StageSupply.Flight>();
+                    var orbitUnit = new FlowPath.Unit(unitId, 0L, Vec3.atCenterOf(site).add(24.0, 6.0, 0.0),
+                            Vec3.atCenterOf(site).add(24.0, 6.0, 0.0), null,
+                            FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STONE, 0), null);
+                    sFlights.put(unitId, new StageSupply.Flight(orbitUnit, site, oakCargo, -1L, false, false));
+                    sFile.commit(StageSupplyRecord.save(stageId, 200L, 0L, 8, sIds, new StormReserve(), new CarryRack(), sFlights));
+
+                    Vec3 center = Vec3.atCenterOf(site).add(24.0, 6.0, 0.0);
+                    StageSupply supply = new StageSupply(stageId);
+                    supply.load(level);
+                    supply.tick(level, center, 60.0);
 
                     var dispatch = new RepairDispatch(rig);
-                    var res = dispatch.tick(level, supply, wounds, volume, Vec3.atCenterOf(site), 80.0, site, new FeedThrottle(), p -> false, p -> true);
+                    var dRes = dispatch.tick(level, supply, wounds, volume, center, 60.0, site, new FeedThrottle(), p -> false, p -> true);
+                    h.assertTrue(dRes.dispatched() == 1, "Expected 1 dispatched repair, got " + dRes.dispatched());
+                    var flight = supply.flightsMap().values().iterator().next();
+                    long steps = flight.unit().target().duration() + 2L;
+                    for (long step = 0; step < steps; step++) supply.tick(level, center, 60.0);
+                    var res = dispatch.tick(level, supply, wounds, volume, center, 60.0, site, null, p -> false, p -> true);
                     h.assertTrue(res.committed() == 1, "Expected 1 committed repair, got " + res.committed());
                     h.assertTrue(level.getBlockState(site).equals(authored),
                             "Level must restore authored blueprint block");
