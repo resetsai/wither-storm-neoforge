@@ -1,10 +1,11 @@
-# R3-5 1:1 EXACT Full-Body Repair End-to-End Visual Capture (1280x720)
-# Exercises real StageSupply (/flex storm lift) + BodyConnectivity + Overworld 3D RepairArc projection:
-#   Frame 1: Intact 1:1 EXACT front jaw & teeth + populated ring
-#   Frame 2: Carved 4x2x1 (8-block) wound hole visible on 1:1 EXACT body_v1 front sea-lantern tooth
-#   Frame 3: Live magenta repair arcs (PHASE_REPAIR_DIRECT / PHASE_REPAIR_RECALL) approaching wound
-#   Frame 4: ADR 0003 glass lining placed in wound + live MODE_DEFLECT bounce-back deflection (~24t peak)
-#   Frame 5: Glass lining removed + RepairDispatch heals all 8 wound cells back to intact (holes=0)
+# R3 Full-Body Repair 1:1 EXACT End-to-End Visual Capture (1280x720)
+# Exercises zero /ringv3 seed real terrain supply (/flex storm lift) + real TNT crater in body_v1 +
+# BodyConnectivity + Overworld 3D RepairArc projection + ADR 0003 glass deflect + full heal:
+#   Frame 1: Intact 1:1 EXACT front jaw & teeth with terrain-fed orbital ring
+#   Frame 2: Real TNT blast crater carved into 1:1 EXACT body_v1 front sea-lantern tooth
+#   Frame 3: Live magenta repair arcs (PHASE_REPAIR_DIRECT / PHASE_REPAIR_RECALL) mid-flight to crater
+#   Frame 4: ADR 0003 glass lining placed in crater + live MODE_DEFLECT bounce-back & sparks
+#   Frame 5: Glass lining removed + RepairDispatch heals crater back to intact (strict conservation Δ=0)
 
 origin 80 660 160
 hud off
@@ -27,14 +28,32 @@ wait 300
 /tick freeze
 wait 8
 
-# Feed real terrain supply via /flex storm lift (9 oak_log blocks into StageSupply)
+# Feed real terrain supply via 3x /flex storm lift (27 oak_log blocks into StageSupply, zero /ringv3 seed)
 /say R35_FEED_WAVE1
 /fill 61 246 1252 63 248 1252 minecraft:oak_log keep
 /tick step 4
-wait 8
+wait 6
 /flex storm lift 1 62 247 1252 2
 /tick step 160
-wait 120
+wait 40
+/flex storm status
+
+/say R35_FEED_WAVE2
+/fill 61 246 1255 63 248 1255 minecraft:oak_log keep
+/tick step 4
+wait 6
+/flex storm lift 1 62 247 1255 2
+/tick step 160
+wait 40
+/flex storm status
+
+/say R35_FEED_WAVE3
+/fill 61 246 1258 63 248 1258 minecraft:oak_log keep
+/tick step 4
+wait 6
+/flex storm lift 1 62 247 1258 2
+/tick step 160
+wait 40
 /flex storm status
 
 # Return to idle so head faces forward cleanly
@@ -42,55 +61,62 @@ wait 120
 /tick step 20
 wait 10
 
-# Frame 1: Intact 1:1 EXACT front jaw & teeth
+# Frame 1: Intact 1:1 EXACT front jaw & teeth (baseline before blast)
+/execute in witherstorm:body_v1 if block 1 -583 998 minecraft:sea_lantern run say R35_TOOTH_INTACT
 lens 2.5 -574 1028 2.5 -582 998
 fov 60
 wait 10
 shot R35_01_IntactBodyAndRing
 
-# Frame 2: Carve 4x2x1 (8-block) wound on 1:1 EXACT body_v1 front sea-lantern tooth
-/say R35_CARVE_WOUND
-/execute in witherstorm:body_v1 run fill 0 -584 998 3 -583 998 minecraft:air
-/tick step 4
-wait 12
+# Frame 2: Real TNT blast crater on 1:1 EXACT body_v1 front sea-lantern tooth
+/say R35_TNT_BLAST
+/execute in witherstorm:body_v1 run summon minecraft:tnt 1.5 -583.5 999.0 {fuse:20}
+/tick step 26
+wait 14
+/execute in witherstorm:body_v1 if block 1 -583 998 minecraft:air run say R35_TNT_CRATER_CONFIRMED
 shot R35_02_WoundCarvedExact
 
-# Frame 3: Mid-flight live magenta repair arcs approaching the carved tooth
-lens 2.5 -572 1044 2.5 -582 998
+# Frame 3: Mid-flight live magenta repair arcs approaching the TNT crater
+lens 16 -568 1046 2.5 -582 998
 fov 66
-/tick step 128
+/tick step 54
 wait 14
 /flex storm status
 shot R35_03_RepairArcMidFlight
 
-# Frame 4: Place ADR 0003 glass lining in wound + capture live MODE_DEFLECT bounce-back (~24t peak)
+# Frame 4: Place ADR 0003 glass lining in carved crater + capture live MODE_DEFLECT bounce-back & sparks
 /say R35_LINE_GLASS
-/execute in witherstorm:body_v1 run fill 0 -584 998 3 -583 998 minecraft:glass replace minecraft:air
-lens 4 -573 1034 2.5 -582 998
+/execute in witherstorm:body_v1 run fill -2 -586 995 5 -581 998 minecraft:glass replace minecraft:air
+lens 6 -572 1036 2.5 -582 998
 fov 64
-/tick step 24
-wait 12
+/tick step 116
+wait 14
 /flex storm status
 shot R35_04_GlassLinedDeflect
 
-# Frame 5: Remove glass lining + allow RepairDispatch to heal all 8 wound cells back to intact (holes=0)
+# Frame 5: Remove glass lining + allow RepairDispatch to heal all crater cells back to intact
 /say R35_REMOVE_GLASS_HEAL
-/execute in witherstorm:body_v1 run fill 0 -584 998 3 -583 998 minecraft:air replace minecraft:glass
+/execute in witherstorm:body_v1 run fill -2 -586 995 5 -581 998 minecraft:air replace minecraft:glass
 lens 2.5 -574 1028 2.5 -582 998
 fov 60
-/tick step 180
-wait 16
-/tick step 180
-wait 16
-/tick step 180
-wait 16
-/tick step 180
-wait 16
+/tick step 200
+wait 12
+/tick step 200
+wait 12
+/tick step 200
+wait 12
+/tick step 200
+wait 12
+/tick step 200
+wait 12
+/tick step 200
+wait 12
+/execute in witherstorm:body_v1 if block 1 -583 998 minecraft:sea_lantern run say R35_TOOTH_HEALED
 /flex storm status
 shot R35_05_GlassRemovedHealed
 
 # Cleanup
-/fill 61 246 1252 63 248 1252 minecraft:air replace minecraft:oak_log
+/fill 61 246 1252 63 248 1258 minecraft:air replace minecraft:oak_log
 /tick unfreeze
 /flex storm stop
 /execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
