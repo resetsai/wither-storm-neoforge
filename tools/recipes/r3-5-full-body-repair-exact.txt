@@ -56,8 +56,8 @@ wait 20
 
 # Frame 1: Intact 1:1 EXACT front jaw & sea-lantern teeth (outside upper-jaw sweep envelope)
 /execute in witherstorm:body_v1 if block 1 -583 998 minecraft:sea_lantern run say R35_TOOTH_INTACT
-lens 22 -538 1090 2.5 -572 998
-fov 62
+lens 24 -518 1125 2.5 -572 998
+fov 65
 wait 16
 shot R35_01_IntactBodyAndRing
 
@@ -69,8 +69,8 @@ wait 32
 shot R35_02_WoundCarvedExact
 
 # Frame 3: Mid-flight live repair arcs approaching the TNT crater (wide 3/4 angle)
-lens 30 -536 1096 2.5 -572 998
-fov 64
+lens 34 -516 1130 2.5 -572 998
+fov 66
 wait 36
 /flex storm status
 shot R35_03_RepairArcMidFlight
@@ -79,8 +79,8 @@ shot R35_03_RepairArcMidFlight
 # so verifyBodyArrival triggers MODE_DEFLECT bounce-back & sparks
 /say R35_LINE_GLASS
 /execute in witherstorm:body_v1 run fill -6 -591 992 9 -576 1005 minecraft:glass replace minecraft:air
-lens 22 -538 1090 2.5 -572 998
-fov 62
+lens 24 -518 1125 2.5 -572 998
+fov 65
 wait 95
 /flex storm status
 shot R35_04_GlassLinedDeflect
@@ -89,8 +89,8 @@ wait 25
 # Frame 5: Remove glass lining + allow RepairDispatch to heal 100% of crater cells back to intact
 /say R35_REMOVE_GLASS_HEAL
 /execute in witherstorm:body_v1 run fill -6 -591 992 9 -576 1005 minecraft:air replace minecraft:glass
-lens 22 -538 1090 2.5 -572 998
-fov 62
+lens 24 -518 1125 2.5 -572 998
+fov 65
 wait 850
 /execute in witherstorm:body_v1 if block 1 -583 998 minecraft:sea_lantern run say R35_TOOTH_HEALED
 /flex storm status
