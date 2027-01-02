@@ -21,46 +21,54 @@ wait 92
 /execute in witherstorm:body_v1 run forceload add -7 986 11 1004
 wait 300
 
-# Feed real terrain supply via 6x /flex storm lift (54 oak_log blocks into StageSupply, zero /ringv3 seed)
+# Feed real terrain supply via 7x /flex storm lift back-to-front (up to 63 oak_log blocks, zero /ringv3 seed;
+# back-to-front ordering prevents any throttled leftover block from occluding subsequent waves)
 /say R35_FEED_WAVE1
-/fill 61 246 1252 63 248 1252 minecraft:oak_log keep
+/fill 61 246 1267 63 248 1267 minecraft:oak_log keep
 wait 8
-/flex storm lift 1 62 247 1252 2
+/flex storm lift 1 62 247 1267 2
 wait 150
 /flex storm status
 
 /say R35_FEED_WAVE2
-/fill 61 246 1255 63 248 1255 minecraft:oak_log keep
-wait 8
-/flex storm lift 1 62 247 1255 2
-wait 150
-/flex storm status
-
-/say R35_FEED_WAVE3
-/fill 61 246 1258 63 248 1258 minecraft:oak_log keep
-wait 8
-/flex storm lift 1 62 247 1258 2
-wait 150
-/flex storm status
-
-/say R35_FEED_WAVE4
-/fill 61 246 1261 63 248 1261 minecraft:oak_log keep
-wait 8
-/flex storm lift 1 62 247 1261 2
-wait 150
-/flex storm status
-
-/say R35_FEED_WAVE5
 /fill 61 246 1264 63 248 1264 minecraft:oak_log keep
 wait 8
 /flex storm lift 1 62 247 1264 2
 wait 150
 /flex storm status
 
-/say R35_FEED_WAVE6
-/fill 61 246 1267 63 248 1267 minecraft:oak_log keep
+/say R35_FEED_WAVE3
+/fill 61 246 1261 63 248 1261 minecraft:oak_log keep
 wait 8
-/flex storm lift 1 62 247 1267 2
+/flex storm lift 1 62 247 1261 2
+wait 150
+/flex storm status
+
+/say R35_FEED_WAVE4
+/fill 61 246 1258 63 248 1258 minecraft:oak_log keep
+wait 8
+/flex storm lift 1 62 247 1258 2
+wait 150
+/flex storm status
+
+/say R35_FEED_WAVE5
+/fill 61 246 1255 63 248 1255 minecraft:oak_log keep
+wait 8
+/flex storm lift 1 62 247 1255 2
+wait 150
+/flex storm status
+
+/say R35_FEED_WAVE6
+/fill 61 246 1252 63 248 1252 minecraft:oak_log keep
+wait 8
+/flex storm lift 1 62 247 1252 2
+wait 150
+/flex storm status
+
+/say R35_FEED_WAVE7
+/fill 61 246 1249 63 248 1249 minecraft:oak_log keep
+wait 8
+/flex storm lift 1 62 247 1249 2
 wait 150
 /flex storm status
 
@@ -111,7 +119,7 @@ wait 1500
 shot R35_05_GlassRemovedHealed
 
 # Cleanup
-/fill 61 246 1252 63 248 1267 minecraft:air replace minecraft:oak_log
+/fill 61 246 1249 63 248 1267 minecraft:air replace minecraft:oak_log
 /flex storm stop
 /execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
 /forceload remove 32 1168 111 1279
