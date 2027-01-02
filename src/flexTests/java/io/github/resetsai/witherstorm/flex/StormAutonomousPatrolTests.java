@@ -503,6 +503,7 @@ public final class StormAutonomousPatrolTests {
             boolean done;
             int elapsed;
             boolean stageReplaced;
+            boolean pigsSpawned;
             StormStage saved;
             StormPatrol patrol;
             ServerPlayer op;
@@ -556,50 +557,65 @@ public final class StormAutonomousPatrolTests {
 
             var c1 = patrol.center(1);
             var eye1 = Vec3.atLowerCornerOf(ORIGIN).add(rig.head(1).eye().x(), rig.head(1).eye().y(), rig.head(1).eye().z());
-            forceCorridor(level, forced, eye1, Vec3.atCenterOf(c1), 16);
+            // Pad=4 (±64 blocks) covers max idle body sway (~46 blocks) around the rest-pose corridor
+            forceCorridor(level, forced, eye1, Vec3.atCenterOf(c1), 16, 4);
 
             h.onEachTick(() -> {
                 if (st.done) return;
                 st.elapsed++;
                 if (st.elapsed >= 280) {
                     cleanup.run();
-                    h.fail("Timed out waiting for multiPatrolLifetimeAndTargetFanOut chunks");
+                    h.fail("Timed out waiting for multiPatrolLifetimeAndTargetFanOut clear sight/chunks (pigsSpawned="
+                            + st.pigsSpawned + ")");
                     return;
                 }
-                if (!corridorReady(level, eye1, Vec3.atCenterOf(c1), 16)) return;
+                long now = level.getGameTime();
+                var curPkt = stage.packet(now);
+                var curFrame = rig.frame(curPkt.sample(rig, now));
+                var face = curFrame.eye(1);
+                var curEye1 = Vec3.atLowerCornerOf(ORIGIN).add(face.x, face.y, face.z);
+                if (!corridorReady(level, curEye1, Vec3.atCenterOf(c1), 16)) return;
                 try {
                     StormStage.update(level);
-                    for (int dy = -1; dy <= 3; dy++) {
-                        for (int dx = -3; dx <= 3; dx++) {
-                            for (int dz = -3; dz <= 3; dz++) {
-                                level.setBlockAndUpdate(c1.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                    if (!st.pigsSpawned) {
+                        for (int dy = -1; dy <= 3; dy++) {
+                            for (int dx = -3; dx <= 3; dx++) {
+                                for (int dz = -3; dz <= 3; dz++) {
+                                    level.setBlockAndUpdate(c1.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                                }
                             }
                         }
-                    }
-                    long now = level.getGameTime();
-                    var curPkt = stage.packet(now);
-                    var curFrame = rig.frame(curPkt.sample(rig, now));
-                    var pigA = EntityType.PIG.create(level);
-                    pigA.setNoAi(true);
-                    pigA.setNoGravity(true);
-                    pigA.moveTo(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() + 0.5, 0, 0);
-                    level.addFreshEntity(pigA);
-                    pigs[0] = pigA;
+                        var pigA = EntityType.PIG.create(level);
+                        pigA.setNoAi(true);
+                        pigA.setNoGravity(true);
+                        pigA.moveTo(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() + 0.5, 0, 0);
+                        level.addFreshEntity(pigA);
+                        pigs[0] = pigA;
 
-                    var pigB = EntityType.PIG.create(level);
-                    pigB.setNoAi(true);
-                    pigB.setNoGravity(true);
-                    // Place pigB on the exact same optical ray as pigA (1.5 blocks closer to eye1)
-                    pigB.moveTo(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() - 1.5, 0, 0);
-                    level.addFreshEntity(pigB);
-                    pigs[1] = pigB;
+                        var pigB = EntityType.PIG.create(level);
+                        pigB.setNoAi(true);
+                        pigB.setNoGravity(true);
+                        // Place pigB on the exact same optical ray as pigA (1.5 blocks closer to eye1)
+                        pigB.moveTo(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() - 1.5, 0, 0);
+                        level.addFreshEntity(pigB);
+                        pigs[1] = pigB;
+                        st.pigsSpawned = true;
+                    }
+                    var pigA = pigs[0];
+                    var pigB = pigs[1];
 
                     StormSignals.listen(new VanillaGameEvent(level, GameEvent.BLOCK_DESTROY, pigA.position(), GameEvent.Context.of(pigA)));
                     patrol.signals.update(now);
 
                     var withoutExcl = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL, Set.of(), true);
-                    h.assertTrue(withoutExcl != null && withoutExcl.subject().getUUID().equals(pigA.getUUID()),
-                            "Without preferredExclude, higher-scoring pigA must win");
+                    if (withoutExcl == null) {
+                        // Transient idle sway / HORIZON head turn can briefly occlude the eye socket on one tick;
+                        // retry on the next tick just like live autonomous patrol does.
+                        return;
+                    }
+                    h.assertTrue(withoutExcl.subject().getUUID().equals(pigA.getUUID()),
+                            "Without preferredExclude, higher-scoring pigA must win (got="
+                                    + withoutExcl.subject().getUUID() + " pigA=" + pigA.getUUID() + ")");
                     var withExcl = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL,
                             Set.of(pigA.getUUID()), true);
                     h.assertTrue(withExcl != null && withExcl.subject().getUUID().equals(pigB.getUUID()),
@@ -900,10 +916,15 @@ public final class StormAutonomousPatrolTests {
     }
 
     private static void forceCorridor(ServerLevel level, Set<ChunkPos> forced, Vec3 from, Vec3 to, int steps) {
+        forceCorridor(level, forced, from, to, steps, 2);
+    }
+
+    private static void forceCorridor(ServerLevel level, Set<ChunkPos> forced, Vec3 from, Vec3 to, int steps, int pad) {
         var eyeChunk = BlockPos.containing(from);
         int ecx = eyeChunk.getX() >> 4, ecz = eyeChunk.getZ() >> 4;
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
+        int eyePad = Math.max(5, pad + 1);
+        for (int dx = -eyePad; dx <= eyePad; dx++) {
+            for (int dz = -eyePad; dz <= eyePad; dz++) {
                 var cp = new ChunkPos(ecx + dx, ecz + dz);
                 if (level.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
             }
@@ -912,7 +933,6 @@ public final class StormAutonomousPatrolTests {
             double t = i / (double) steps;
             var p = BlockPos.containing(from.lerp(to, t));
             int cx = p.getX() >> 4, cz = p.getZ() >> 4;
-            int pad = 2;
             for (int dx = -pad; dx <= pad; dx++) {
                 for (int dz = -pad; dz <= pad; dz++) {
                     var cp = new ChunkPos(cx + dx, cz + dz);
