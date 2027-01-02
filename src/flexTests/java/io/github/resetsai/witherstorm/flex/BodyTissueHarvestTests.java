@@ -273,6 +273,7 @@ public final class BodyTissueHarvestTests {
                     scars.damageStore().removeAssimilated(site);
                     BodyWounds wounds = StormScars.bodyWounds();
                     h.assertTrue(wounds != null, "StormScars authoritative BodyWounds must be active");
+                    wounds.clear();
                     Section sec = Section.at(site.getX(), site.getY(), site.getZ());
                     wounds.recordSection(sec, new long[]{site.asLong()});
 
@@ -281,7 +282,7 @@ public final class BodyTissueHarvestTests {
                     BlockCargo oakCargo = BlockCargo.plain(Blocks.OAK_LOG.defaultBlockState());
                     Vec3 center = Vec3.atCenterOf(site).add(24.0, 6.0, 0.0);
                     BlockPos srcPos = BlockPos.containing(center);
-                    var sFile = new StageSupplyFile(level, stageId);
+                    var sFile = new StageSupplyFile(overworld, stageId);
                     var sIds = new StageSupplyIds(stageId);
                     sIds.add(sFile, unitId);
                     var sFlights = new LinkedHashMap<UUID, StageSupply.Flight>();
@@ -291,14 +292,20 @@ public final class BodyTissueHarvestTests {
                     sFile.commit(StageSupplyRecord.saveAsFormat(StageSupplyRecord.FORMAT, stageId, 200L, 0L, 0, sIds, new StormReserve(), new CarryRack(), sFlights));
 
                     StageSupply supply = new StageSupply(stageId);
-                    supply.load(level);
+                    supply.load(overworld);
 
+                    var inspect = wounds.inspect(level, volume, site, p -> false, p -> true);
                     var dispatch = new RepairDispatch(rig);
                     var dRes = dispatch.tick(level, supply, wounds, volume, center, 120.0, site, new FeedThrottle(), p -> false, p -> true);
-                    h.assertTrue(dRes.dispatched() == 1, "Expected 1 dispatched repair, got " + dRes.dispatched());
+                    h.assertTrue(dRes.dispatched() == 1,
+                            "Expected 1 dispatched repair, got " + dRes.dispatched()
+                                    + " (body=" + (body != null) + ", site=" + site
+                                    + ", inspect=" + inspect.map(f -> f.reason().name()).orElse("EMPTY")
+                                    + ", flights=" + supply.flightsMap().size()
+                                    + ", failed=" + supply.isFailed() + ", wounds=" + wounds.woundCount() + ")");
                     var flight = supply.flightsMap().values().iterator().next();
                     long advance = flight.unit().target().duration() + 2L;
-                    supply.tick(level, center, 120.0);
+                    supply.tick(overworld, center, 120.0);
                     for (var entry : supply.flightsMap().entrySet()) {
                         var fl = entry.getValue();
                         var t = fl.unit().target();
