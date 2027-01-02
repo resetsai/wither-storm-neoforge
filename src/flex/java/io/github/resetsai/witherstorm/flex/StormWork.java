@@ -42,6 +42,8 @@ final class StormWork {
     private StormPacket.Pressure clamp;
     private long attempted=Long.MIN_VALUE;
     private long tick=Long.MIN_VALUE;
+    private long lastPublishedTick=Long.MIN_VALUE;
+    private int publishCount, resetCount;
     private Vec3 anchor;
     private int divisor;
 
@@ -71,6 +73,22 @@ final class StormWork {
     }
 
     TentacleWake wake() { return wake; }
+    FlowBroadcast broadcast() { return broadcast; }
+    int publishCount() { return publishCount; }
+    int resetCount() { return resetCount; }
+
+    boolean requestFlowResync(ServerPlayer player,UUID stageId,long now) {
+        return broadcast.requestResync(player,stageId,now);
+    }
+
+    private void publishCoalesced(ServerLevel world) {
+        if (anchor==null) return;
+        long now=world.getGameTime();
+        if (lastPublishedTick==now) return;
+        lastPublishedTick=now;
+        publishCount++;
+        broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
+    }
 
     boolean hasFlights() {
         return !supply.units().isEmpty();
@@ -80,28 +98,26 @@ final class StormWork {
         supply.protectBlock(world,pos,protectUntil);
     }
 
+    StageSupply.KnockdownResult knockdownMelee(ServerPlayer player,RingKnockdownPacket packet,int protectTicks) {
+        if (busy() || accepted==null || anchor==null || player.serverLevel().noSave) return null;
+        return RingKnockdown.tryMeleeKnockdown(supply,player,packet,protectTicks,
+                (a,b)->window.ray(accepted,model(a),model(b)).clear(),wake);
+    }
+
     StageSupply.KnockdownResult knockdownMelee(ServerPlayer player,UUID unitId,int protectTicks) {
         if (busy() || accepted==null || anchor==null || player.serverLevel().noSave) return null;
-        var res=RingKnockdown.tryMeleeKnockdown(supply,player,unitId,protectTicks,
+        return RingKnockdown.tryMeleeKnockdown(supply,player,unitId,protectTicks,
                 (a,b)->window.ray(accepted,model(a),model(b)).clear(),wake);
-        if (res!=null) broadcast.publish(player.serverLevel(),id,anchor,radius(),supply.time(),supply.units());
-        return res;
     }
 
     List<StageSupply.KnockdownResult> knockdownExplosion(ServerLevel world,Vec3 blastCenter,double blastRadius,int protectTicks) {
         if (busy() || accepted==null || world.noSave || !hasFlights()) return List.of();
-        var res=RingKnockdown.knockdownExplosion(supply,world,blastCenter,blastRadius,protectTicks,wake);
-        if (!res.isEmpty() && anchor!=null)
-            broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
-        return res;
+        return RingKnockdown.knockdownExplosion(supply,world,blastCenter,blastRadius,protectTicks,wake);
     }
 
     int sweepProjectiles(ServerLevel world,int protectTicks) {
         if (busy() || accepted==null || world.noSave || !hasFlights()) return 0;
-        int knocked=RingKnockdown.sweepProjectiles(supply,world,protectTicks,wake);
-        if (knocked>0 && anchor!=null)
-            broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
-        return knocked;
+        return RingKnockdown.sweepProjectiles(supply,world,protectTicks,wake);
     }
 
     boolean current(long time) { return !busy() && time==tick && accepted!=null && anchor!=null; }
@@ -169,6 +185,7 @@ final class StormWork {
 
     boolean busy() { return busy || pinching; }
     void reset() {
+        resetCount++;
         window.reset();
         beam.resetAll();
         cut.stop();
@@ -185,6 +202,7 @@ final class StormWork {
         clamp=null;
         recover=true;
         tick=Long.MIN_VALUE;
+        lastPublishedTick=Long.MIN_VALUE;
     }
     StormPaths paths() { return StormPaths.capture(director); }
 
@@ -219,7 +237,16 @@ final class StormWork {
         if (tick==state.serverTime()) return;
         busy=true;
         try {
-            if (tick!=Long.MIN_VALUE && tick+1!=state.serverTime()) reset();
+            if (tick!=Long.MIN_VALUE && tick+1!=state.serverTime()) {
+                if (state.serverTime()==tick+2) {
+                    // Single forward skipped tick: keep broadcast watchers & wake intact; only stop transient debit sweeps.
+                    cut.stop();
+                    Arrays.fill(contacts,null);
+                    Arrays.fill(lastDebitedFrame,null);
+                } else {
+                    reset();
+                }
+            }
             tick=state.serverTime();
             anchor=Vec3.atLowerCornerOf(state.origin());
             divisor=state.divisor();
@@ -372,7 +399,7 @@ final class StormWork {
                     }
                 }
             }
-            broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
+            publishCoalesced(world);
         } finally { busy=false; }
     }
 

@@ -197,7 +197,7 @@ public final class FlowFlightTests {
             h.assertTrue(pending.remove(late).center()==null && !missed.accept(anchor,NOW+2)
                     && !missed.visible(NOW+2) && view.accept(anchor,NOW+2),"Stale or distant roster");
             long t = NOW+FlowBroadcast.BASELINE_INTERVAL;
-            feed.publish(world,ID,CENTER,R,t,units,observers);
+            h.assertTrue(feed.requestResync(primary,ID,t),"Resync rejected");
             var replacement = pending.remove(primary);
             h.assertTrue(missed.accept(replacement,t) && missed.visible(t) && !missed.accept(update,t),"No repair");
             feed.reset();
@@ -267,17 +267,31 @@ public final class FlowFlightTests {
         FlowReplica.Sink checksum = (id,pos) -> sums[1]+=pos.y;
         long[] server = new long[48], client = new long[48];
         try (var wire = new Wire(h)) {
+            int[] coldBytes = new int[1];
+            int[] maxColdPacket = new int[1];
+            boolean[] measuringCold = {true};
             var feed = new FlowBroadcast((p,packet) -> {
-                h.assertTrue(display.accept(wire.copy(packet),packet.tick()),"Lost frame");
+                var decoded = wire.copy(packet);
+                if (measuringCold[0]) {
+                    coldBytes[0] += wire.bytes;
+                    maxColdPacket[0] = Math.max(maxColdPacket[0],wire.bytes);
+                }
+                h.assertTrue(display.accept(decoded,packet.tick()),"Lost frame");
             });
-            feed.publish(h.getLevel(),ID,CENTER,R,NOW,units,clients);
-            int cold = wire.bytes;
+            int coldPages = n<=FlowBroadcast.PAGE_SIZE ? 1 : (n+FlowBroadcast.PAGE_SIZE-1)/FlowBroadcast.PAGE_SIZE;
+            for (int pg=0;pg<coldPages;pg++) {
+                feed.publish(h.getLevel(),ID,CENTER,R,NOW+pg,units,clients);
+            }
+            measuringCold[0] = false;
+            int cold = coldBytes[0];
+            h.assertTrue(maxColdPacket[0]<1_048_576 && cold<1_048_576,"Cold join wire budget exceeded");
+            long steadyStart = NOW+coldPages-1;
             for (int t=1;t<=64;t++) {
                 long before = time.getAsLong();
-                for (var unit : units) sums[0]+=FlowPath.sample(unit,CENTER,R,NOW+t).center().y;
-                feed.publish(h.getLevel(),ID,CENTER,R,NOW+t,units,clients);
+                for (var unit : units) sums[0]+=FlowPath.sample(unit,CENTER,R,steadyStart+t).center().y;
+                feed.publish(h.getLevel(),ID,CENTER,R,steadyStart+t,units,clients);
                 long after = time.getAsLong();
-                int shown = display.draw(NOW+t,1,checksum);
+                int shown = display.draw(steadyStart+t,1,checksum);
                 long rendered = time.getAsLong();
                 h.assertTrue(shown==n && wire.bytes<100,"Unexpected steady payload");
                 if (t>16) {
@@ -289,7 +303,7 @@ public final class FlowFlightTests {
             h.assertTrue(Math.abs(sums[0]-sums[1])<1e-5,"Server and client disagree");
             units.removeLast();
             units.add(unit(n+1));
-            feed.publish(h.getLevel(),ID,CENTER,R,NOW+65,units,clients);
+            feed.publish(h.getLevel(),ID,CENTER,R,steadyStart+65,units,clients);
             int changed = wire.bytes;
             h.assertTrue(changed>steady && changed<200 && cold<1_048_576,"Unbounded delta");
             Arrays.sort(server);

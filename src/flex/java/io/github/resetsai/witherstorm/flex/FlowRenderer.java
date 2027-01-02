@@ -80,7 +80,12 @@ public final class FlowRenderer {
                     .createCompositeState(false));
 
     private static final Draw REUSABLE = new Draw();
-    static { FlowReplica.setWakePoseLookup(StormView::wakePose); }
+    static {
+        FlowReplica.setWakePoseLookup(StormView::wakePose);
+        FlowReplica.setResyncSink((id,lastSerial,lastRevision,reason) ->
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                        new FlowPacket.Resync(id,lastSerial,lastRevision,reason)));
+    }
 
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { FlowReplica.clear(); }
 

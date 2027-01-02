@@ -31,12 +31,34 @@ import net.minecraft.world.phys.Vec3;
 public final class RingKnockdown {
     static final String TRIDENT_HIT_TAG="witherstorm_trident_kd_until";
     private static final long TRIDENT_HIT_COOLDOWN_TICKS=4L;
+    static final int MAX_REWIND_TICKS=8;
+    static final double MAX_EYE_DRIFT=2.5;
+    private static final double DIR_NORM_EPS=0.02;
     private static final double MAX_BLAST_RADIUS=32.0;
     private static final double MAX_TANGENTIAL_SPEED=1.5;
 
     private record Undo(UUID id,StageSupply.Flight flight,BlockPos dropPos,Long prevProtect,Entity entity) {}
 
     private RingKnockdown() {}
+
+    private static FlowPath.TargetProjector interpolateProjector(
+            FlowPath.TargetProjector prevProj,FlowPath.TargetProjector lagProj,double alpha) {
+        if (prevProj==null || prevProj==lagProj || alpha>=1.0) return lagProj;
+        if (lagProj==null) return prevProj;
+        return (pos,face) -> {
+            var cur=lagProj.project(pos,face);
+            if (cur==null) return null;
+            var prev=prevProj.project(pos,face);
+            if (prev==null) return cur;
+            var center=prev.worldCenter().lerp(cur.worldCenter(),alpha);
+            var nLerp=prev.worldNormal().lerp(cur.worldNormal(),alpha);
+            double lenSq=nLerp.lengthSqr();
+            var normal=lenSq>=1e-12 && Double.isFinite(lenSq)
+                    ? nLerp.scale(1.0/Math.sqrt(lenSq))
+                    : cur.worldNormal();
+            return new FlowPath.ProjectedTarget(center,normal);
+        };
+    }
 
     private static boolean immuneToKnockdown(FlowPath.Unit u,long sampleTick) {
         int phase=FlowPath.visualPhase(u.visual());
@@ -146,6 +168,17 @@ public final class RingKnockdown {
 
     static StageSupply.KnockdownResult tryMeleeKnockdown(StageSupply supply,ServerPlayer player,UUID unitId,
             int protectTicks,BiPredicate<Vec3,Vec3> visible,TentacleWake wake) {
+        return tryMeleeKnockdown(supply,player,unitId,null,protectTicks,visible,wake);
+    }
+
+    static StageSupply.KnockdownResult tryMeleeKnockdown(StageSupply supply,ServerPlayer player,
+            RingKnockdownPacket packet,int protectTicks,BiPredicate<Vec3,Vec3> visible,TentacleWake wake) {
+        if (packet==null) return null;
+        return tryMeleeKnockdown(supply,player,packet.unitId(),packet,protectTicks,visible,wake);
+    }
+
+    private static StageSupply.KnockdownResult tryMeleeKnockdown(StageSupply supply,ServerPlayer player,UUID unitId,
+            RingKnockdownPacket packet,int protectTicks,BiPredicate<Vec3,Vec3> visible,TentacleWake wake) {
         var level=player.serverLevel();
         if (supply.isFailed() || supply.isBusy() || level.noSave || unitId==null) return null;
         if (!level.getServer().isSameThread() || player.isSpectator() || !player.isAlive()
@@ -154,28 +187,84 @@ public final class RingKnockdown {
                 || player.containerMenu!=player.inventoryMenu) return null;
         supply.load(level);
         if (supply.center()==null || supply.flightsMap().isEmpty()) return null;
+        long clock=supply.time();
+        var targetFlight=supply.flightsMap().get(unitId);
+        // R4-D3: always enforce knockdown immunity at the current authoritative server clock.
+        if (targetFlight==null || immuneToKnockdown(targetFlight.unit(),clock)) return null;
+        var curProj=supply.targetProjector();
+        if (targetFlight.unit().target()!=null && curProj==null) return null;
         double blockRange=player.blockInteractionRange();
         double entityRange=player.entityInteractionRange();
         double rawReach=Math.max(Double.isFinite(blockRange) ? blockRange : 0.0,
                 Double.isFinite(entityRange) ? entityRange : 0.0);
         if (!(rawReach>0.0)) return null;
         double reach=Math.min(32.0,rawReach);
-        var eye=player.getEyePosition();
-        var end=eye.add(player.getViewVector(1.0F).scale(reach));
+        var serverEye=player.getEyePosition();
+        if (!FlowPath.valid(serverEye)) return null;
+        Vec3 eye;
+        Vec3 dir;
+        int minLag;
+        int maxLag;
+        double samplePartial=1.0;
+        if (packet!=null) {
+            long reqTick=packet.sampleTick();
+            float reqPartial=packet.samplePartial();
+            if (reqTick<0L || reqTick>clock || !Float.isFinite(reqPartial)
+                    || reqPartial<0.0F || reqPartial>1.0F) return null;
+            double effectiveTick=(reqPartial<1.0F && reqTick>0L) ? (reqTick-1.0+reqPartial) : reqTick;
+            double effectiveLag=clock-effectiveTick;
+            if (effectiveLag<0.0 || effectiveLag>MAX_REWIND_TICKS+1e-6) return null;
+            var clientEye=packet.eye();
+            var clientDir=packet.dir();
+            if (!FlowPath.valid(clientEye) || !FlowPath.valid(clientDir)) return null;
+            if (clientEye.distanceToSqr(serverEye)>MAX_EYE_DRIFT*MAX_EYE_DRIFT) return null;
+            double lenSq=clientDir.lengthSqr();
+            if (!Double.isFinite(lenSq) || Math.abs(lenSq-1.0)>DIR_NORM_EPS) return null;
+            eye=clientEye;
+            dir=clientDir.scale(1.0/Math.sqrt(lenSq));
+            minLag=maxLag=(int)(clock-reqTick);
+            samplePartial=reqPartial;
+        } else {
+            var serverDir=player.getViewVector(1.0F);
+            double lenSq=serverDir.lengthSqr();
+            if (!FlowPath.valid(serverDir) || !(lenSq>1e-9)) return null;
+            eye=serverEye;
+            dir=serverDir.scale(1.0/Math.sqrt(lenSq));
+            minLag=0;
+            maxLag=MAX_REWIND_TICKS;
+        }
+        var end=eye.add(dir.scale(reach));
         var activeUnits=supply.units();
-        long clock=supply.time();
         double radius=supply.radius();
         FlowPath.Hit hit=null;
-        for (int lag=0; lag<=2; lag++) {
+        for (int lag=minLag; lag<=maxLag; lag++) {
             long sampleTick=clock-lag;
-            if (sampleTick<0) break;
+            if (sampleTick<0L) break;
             var lagProj=supply.laggedProjector(lag);
             double lagRadius=supply.laggedRadius(lag);
+            boolean interp=samplePartial<1.0 && sampleTick>0L;
+            double prevRadius=interp ? supply.laggedRadius(lag+1) : lagRadius;
+            var prevProj=interp ? supply.laggedProjector(lag+1) : lagProj;
             FlowPath.Hit best=null;
             for (var u : activeUnits) {
                 if (immuneToKnockdown(u,sampleTick) || (u.target()!=null && lagProj==null)) continue;
                 var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag);
-                best=FlowPath.nearer(best,u.id(),FlowPath.position(u,lagged,lagRadius,sampleTick,lagProj,wake),eye,end);
+                Vec3 pos;
+                if (!interp || u.born()>sampleTick-1L) {
+                    pos=FlowPath.position(u,lagged,lagRadius,sampleTick,lagProj,wake);
+                } else if (u.target()!=null) {
+                    var prevCenter=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag+1);
+                    var interpCenter=prevCenter.lerp(lagged,samplePartial);
+                    double interpRadius=prevRadius+(lagRadius-prevRadius)*samplePartial;
+                    var interpProj=interpolateProjector(prevProj,lagProj,samplePartial);
+                    pos=FlowPath.position(u,interpCenter,interpRadius,(sampleTick-1.0)+samplePartial,interpProj,wake);
+                } else {
+                    var prevCenter=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag+1);
+                    var fromPos=FlowPath.position(u,prevCenter,prevRadius,sampleTick-1L,prevProj,wake);
+                    var toPos=FlowPath.position(u,lagged,lagRadius,sampleTick,lagProj,wake);
+                    pos=fromPos.lerp(toPos,samplePartial);
+                }
+                best=FlowPath.nearer(best,u.id(),pos,eye,end);
             }
             if (best!=null && unitId.equals(best.id())) {
                 hit=best;
@@ -184,21 +273,23 @@ public final class RingKnockdown {
         }
         if (hit==null) return null;
         var p=BlockPos.containing(hit.center());
-        var targetFlight=supply.flightsMap().get(hit.id());
-        var curProj=supply.targetProjector();
-        if (targetFlight==null || (targetFlight.unit().target()!=null && curProj==null)) return null;
         var dropPos=BlockPos.containing(FlowPath.position(targetFlight.unit(),
                 supply.laggedCenter(FlowPath.lagTicks(targetFlight.unit().id())),radius,clock,curProj,wake));
-        var line=new AABB(eye,hit.point()).minmax(new AABB(p)).minmax(new AABB(dropPos)).inflate(.001);
+        var line=new AABB(eye,hit.point()).minmax(new AABB(serverEye,hit.point()))
+                .minmax(new AABB(p)).minmax(new AABB(dropPos)).inflate(.001);
         for (int x=(int)Math.floor(line.minX)>>4; x<=(int)Math.floor(line.maxX)>>4; x++)
             for (int z=(int)Math.floor(line.minZ)>>4; z<=(int)Math.floor(line.maxZ)>>4; z++)
                 if (level.getChunkSource().getChunkNow(x,z)==null) return null;
         if (!canKnockAt(level,player,p) || !canKnockAt(level,player,dropPos)) return null;
         var rig=FlexRig.find(level);
-        if (rig!=null && rig.projected()!=null && rig.projected().pick(eye,hit.point())!=null) return null;
+        if (rig!=null && rig.projected()!=null
+                && (rig.projected().pick(eye,hit.point())!=null
+                        || rig.projected().pick(serverEye,hit.point())!=null)) return null;
         if (TendrilTrace.occupiedSubLevel(level,new AABB(eye,hit.point()).inflate(1e-5))
+                || TendrilTrace.occupiedSubLevel(level,new AABB(serverEye,hit.point()).inflate(1e-5))
                 || !Aim.clear(player,eye,hit.point(),true,ClipContext.Block.COLLIDER)
-                || (visible!=null && !visible.test(eye,hit.point()))) return null;
+                || !Aim.clear(player,serverEye,hit.point(),true,ClipContext.Block.COLLIDER)
+                || (visible!=null && (!visible.test(eye,hit.point()) || !visible.test(serverEye,hit.point())))) return null;
         return knockdown(supply,level,hit.id(),protectTicks,wake);
     }
 

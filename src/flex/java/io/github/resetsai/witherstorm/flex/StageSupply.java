@@ -31,7 +31,7 @@ final class StageSupply {
     static final int KNOCKDOWN_PROTECT_MAX_TICKS=100;
     static final int DEFAULT_KNOCKDOWN_PROTECT_TICKS=80;
     static final String KNOCKDOWN_PROTECT_TAG="witherstorm_knockdown_protect_until";
-    private static final int CHECKPOINT=100, MAX_HANDS=1024, MAX_DISTANCE=8192, CENTER_HISTORY=16;
+    private static final int CHECKPOINT=100, MAX_HANDS=1024, MAX_DISTANCE=8192, CENTER_HISTORY=24;
 
     record KnockdownResult(UUID id,Vec3 position,Vec3 tangentialVelocity,BlockState state,
                            boolean isStormBlock,long protectUntilTick,boolean entitySpawned) {}
