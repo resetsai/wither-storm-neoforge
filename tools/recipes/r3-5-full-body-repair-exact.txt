@@ -1,47 +1,47 @@
-# R3 Full-Body Repair 1:1 EXACT End-to-End Visual Capture (1280x720)
-# Zero /ringv3 seed: feeds 36 real oak_log blocks via 4x /flex storm lift into StageSupply,
-# blasts a real vanilla TNT crater (~20-30 blocks) into 1:1 EXACT body_v1 front sea-lantern tooth,
-# captures live RepairArc mid-flight, ADR 0003 glass lining MODE_DEFLECT bounce-back,
-# and 100% full heal back to intact tooth with strict conservation (delta == 0, activeLeases == 0).
-
-origin 80 660 160
-hud off
+# R3-5 Full-Body Repair End-to-End 1:1 EXACT Cloud Client Capture Recipe
+# Strictly 100% live natural pipeline:
+#   - ZERO /ringv3 seed (all supply lifted from real overworld oak_log blocks via /flex storm lift)
+#   - ZERO /tick freeze or /tick step
+#   - Real vanilla PrimedTnt blast carving a ~20-30 block crater into 1:1 EXACT body_v1 front sea-lantern tooth
+#   - Real ADR 0003 glass lining placed BEFORE first repair arrival triggering MODE_DEFLECT bounce-back & sparks
+#   - Real glass removal + 100% full-body heal back to holes=0 with strict conservation (Delta=0)
+#   - Real server-executed /execute if block 1 -588 998 assertions (intact -> air crater -> healed)
 /gamerule doDaylightCycle false
 /gamerule doWeatherCycle false
-/time set 6500
+/time set 6000
 /weather clear
-cam 0 -396 0 0 -396 1
-wait 66
-/flex storm show 80 660 160 1
-wait 30
-cam 12 -388 1080 -17.5 -412.5 1092.5
-wait 92
-/forceload add 32 1168 111 1279
+/gamerule mobGriefing true
+/gamerule doMobSpawning false
+/kill @e[type=!minecraft:player]
 /forceload add 48 128 112 192
+/forceload add 32 1168 111 1279
 /execute in witherstorm:body_v1 run forceload add -7 986 11 1004
-wait 300
+/flex storm stop
+wait 8
 
-# Feed real terrain supply via 4x /flex storm lift (36 oak_log blocks into StageSupply, zero /ringv3 seed)
+# Start 1:1 EXACT storm (divisor=1)
+/flex storm start 80 720 160 1
+wait 140
+/flex storm status
+
+# Natural supply feed: 4 waves x 9 oak_log blocks = 36 blocks (strictly > TNT crater size ~25-30)
 /say R35_FEED_WAVE1
 /fill 61 246 1252 63 248 1252 minecraft:oak_log keep
 wait 8
 /flex storm lift 1 62 247 1252 2
 wait 150
-/flex storm status
 
 /say R35_FEED_WAVE2
 /fill 61 246 1255 63 248 1255 minecraft:oak_log keep
 wait 8
 /flex storm lift 1 62 247 1255 2
 wait 150
-/flex storm status
 
 /say R35_FEED_WAVE3
 /fill 61 246 1258 63 248 1258 minecraft:oak_log keep
 wait 8
 /flex storm lift 1 62 247 1258 2
 wait 150
-/flex storm status
 
 /say R35_FEED_WAVE4
 /fill 61 246 1261 63 248 1261 minecraft:oak_log keep
@@ -50,12 +50,12 @@ wait 8
 wait 150
 /flex storm status
 
-# Return to idle so head faces forward cleanly
+# Return to idle and let live head pitch settle into front-facing laden window
 /flex storm idle
-wait 20
+wait 50
 
-# Frame 1: Intact 1:1 EXACT front jaw & sea-lantern teeth (outside upper-jaw sweep envelope)
-/execute in witherstorm:body_v1 if block 1 -583 998 minecraft:sea_lantern run say R35_TOOTH_INTACT
+# Frame 1: Intact 1:1 EXACT front jaw & sea-lantern teeth (1 -588 998 is directly opposite TNT blast center)
+/execute in witherstorm:body_v1 if block 1 -588 998 minecraft:sea_lantern run say R35_TOOTH_INTACT
 lens 24 -518 1125 2.5 -572 998
 fov 65
 wait 16
@@ -65,23 +65,23 @@ shot R35_01_IntactBodyAndRing
 /say R35_TNT_BLAST
 /execute in witherstorm:body_v1 run summon minecraft:tnt 1.5 -583.5 1003.6 {fuse:20}
 wait 32
-/execute in witherstorm:body_v1 if block 1 -583 998 minecraft:air run say R35_TNT_CRATER_CONFIRMED
+/execute in witherstorm:body_v1 if block 1 -588 998 minecraft:air run say R35_TNT_CRATER_CONFIRMED
 shot R35_02_WoundCarvedExact
 
-# Frame 3: Mid-flight live repair arcs approaching the TNT crater (wide 3/4 angle)
+# Frame 3: Mid-flight live repair arcs approaching the TNT crater (wide 3/4 angle, before first arrival)
 lens 34 -516 1130 2.5 -572 998
 fov 66
-wait 36
+wait 14
 /flex storm status
 shot R35_03_RepairArcMidFlight
 
-# Frame 4: Place ADR 0003 glass lining in crater BEFORE repair batch arrives
+# Frame 4: Place ADR 0003 glass lining in crater BEFORE first repair batch arrives
 # so verifyBodyArrival triggers MODE_DEFLECT bounce-back & sparks
 /say R35_LINE_GLASS
 /execute in witherstorm:body_v1 run fill -6 -591 992 9 -576 1005 minecraft:glass replace minecraft:air
 lens 24 -518 1125 2.5 -572 998
 fov 65
-wait 95
+wait 115
 /flex storm status
 shot R35_04_GlassLinedDeflect
 wait 25
@@ -92,7 +92,7 @@ wait 25
 lens 24 -518 1125 2.5 -572 998
 fov 65
 wait 850
-/execute in witherstorm:body_v1 if block 1 -583 998 minecraft:sea_lantern run say R35_TOOTH_HEALED
+/execute in witherstorm:body_v1 if block 1 -588 998 minecraft:sea_lantern run say R35_TOOTH_HEALED
 /flex storm status
 shot R35_05_GlassRemovedHealed
 

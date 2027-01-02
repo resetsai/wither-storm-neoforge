@@ -479,9 +479,11 @@ final class RepairDispatch {
             var f = flights.get(i);
             var at = positions.get(i);
             try {
-                boolean healed = StormScars.bodyWounds() == wounds
+                boolean authoritative = StormScars.bodyWounds() == wounds;
+                boolean healed = authoritative
                         ? StormScars.commitAuthoritativeRepair(level, volume, at)
                         : wounds.commitRepair(level, volume, at);
+                if (healed && authoritative) StormScars.get(level).damageStore().recordAssimilated(at.immutable(), f.cargo());
                 releaseLease(f.unit().id(), at, nowTick, false);
                 if (healed) healedCount++;
                 else LOG.warn("RepairDispatch persisted flight {} at {} but wound ledger did not clear", f.unit().id(), at);

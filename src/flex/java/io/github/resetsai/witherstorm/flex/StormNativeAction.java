@@ -335,6 +335,8 @@ final class StormNativeAction {
         var neighborBefore=snapshotNeighbors();
         var nearby=new AABB(at).inflate(2);
         var existing=body.getEntities((Entity)null,nearby,e->e instanceof ItemEntity || e instanceof ExperienceOrb);
+        var scars=StormScars.get(body);
+        var assimilatedCargo=scars.damageStore().assimilated(at);
         var block=state.getBlock();
         var removed=block.playerWillDestroy(body,at,state,p);
         require(removed.onDestroyedByPlayer(body,at,p,false,chunk.getFluidState(at)),"真实原格破坏被拒绝");
@@ -345,6 +347,10 @@ final class StormNativeAction {
                     drop.getYRot(),drop.getXRot(),DimensionTransition.DO_NOTHING));
         }
         require(chunk.getBlockState(at).isAir(),"真实原格未清空");
+        if (assimilatedCargo!=null) {
+            scars.damageStore().removeAssimilated(at);
+            BodyTissueHarvest.emitOverworldDrop(world,body,at,center,p,stack,assimilatedCargo);
+        }
         StormSupport.invalidate(body,at);
         invalidateChangedNeighbors(neighborBefore);
         LogUtils.getLogger().info("STORM_NATIVE_BREAK t={} pos={} state={}",s.tick(),at.toShortString(),state);
