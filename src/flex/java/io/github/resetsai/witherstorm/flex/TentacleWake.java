@@ -63,6 +63,16 @@ final class TentacleWake {
     private final double[] armHitDz = new double[MAX_GROUP_ID];
     private final double[] armHitDist = new double[MAX_GROUP_ID];
     private final int[] armHitIds = new int[MAX_GROUP_ID];
+    private final int[] winGroupSlot = new int[MAX_GROUP_ID];
+    private final double[] winLoX = new double[MAX_GROUP_ID];
+    private final double[] winHiX = new double[MAX_GROUP_ID];
+    private final double[] winLoY = new double[MAX_GROUP_ID];
+    private final double[] winHiY = new double[MAX_GROUP_ID];
+    private final double[] winLoZ = new double[MAX_GROUP_ID];
+    private final double[] winHiZ = new double[MAX_GROUP_ID];
+    private long cachedWinTick = Long.MIN_VALUE;
+    private int winBoxCount;
+    private boolean winDirty = true;
     private double outX, outY, outZ;
     private long latestTick = Long.MIN_VALUE;
     private int lastCapsuleCount;
@@ -79,6 +89,9 @@ final class TentacleWake {
         latestTick = Long.MIN_VALUE;
         lastCapsuleCount = 0;
         displacedUnits = 0;
+        cachedWinTick = Long.MIN_VALUE;
+        winBoxCount = 0;
+        winDirty = true;
     }
 
     long latestTick() { return latestTick; }
@@ -102,6 +115,7 @@ final class TentacleWake {
         slotTicks[idx] = tick;
         if (tick > latestTick) latestTick = tick;
         lastCapsuleCount = count;
+        winDirty = true;
         return count;
     }
 
@@ -114,6 +128,49 @@ final class TentacleWake {
         slotTicks[idx] = tick;
         if (tick > latestTick) latestTick = tick;
         lastCapsuleCount = slots[idx].count();
+        winDirty = true;
+    }
+
+    private void refreshWindowBoxes(long sampleTick) {
+        cachedWinTick = sampleTick;
+        winDirty = false;
+        int count = 0;
+        int seenMask = 0;
+        for (int age = 0; age < WAKE_WINDOW; age++) {
+            long t = sampleTick - age;
+            if (t < 0) break;
+            TentacleCapsules snap = snapshotAt(t);
+            if (snap == null || snap.count() == 0) continue;
+            int n = snap.count();
+            for (int i = 0; i < n; i++) {
+                int g = snap.group[i];
+                if (g < 0 || g >= MAX_GROUP_ID) g = 0;
+                int bit = 1 << g;
+                double lx = snap.loX[i] - WAKE_MARGIN;
+                double hx = snap.hiX[i] + WAKE_MARGIN;
+                double ly = snap.loY[i] - WAKE_MARGIN;
+                double hy = snap.hiY[i] + WAKE_MARGIN;
+                double lz = snap.loZ[i] - WAKE_MARGIN;
+                double hz = snap.hiZ[i] + WAKE_MARGIN;
+                if ((seenMask & bit) == 0) {
+                    seenMask |= bit;
+                    int b = count++;
+                    winGroupSlot[g] = b;
+                    winLoX[b] = lx; winHiX[b] = hx;
+                    winLoY[b] = ly; winHiY[b] = hy;
+                    winLoZ[b] = lz; winHiZ[b] = hz;
+                } else {
+                    int b = winGroupSlot[g];
+                    if (lx < winLoX[b]) winLoX[b] = lx;
+                    if (hx > winHiX[b]) winHiX[b] = hx;
+                    if (ly < winLoY[b]) winLoY[b] = ly;
+                    if (hy > winHiY[b]) winHiY[b] = hy;
+                    if (lz < winLoZ[b]) winLoZ[b] = lz;
+                    if (hz > winHiZ[b]) winHiZ[b] = hz;
+                }
+            }
+        }
+        winBoxCount = count;
     }
 
     TentacleCapsules snapshotAt(long tick) {
@@ -161,6 +218,20 @@ final class TentacleWake {
                 || !Double.isFinite(cx) || !Double.isFinite(cy) || !Double.isFinite(cz)) {
             return false;
         }
+        if (winDirty || cachedWinTick != sampleTick) {
+            refreshWindowBoxes(sampleTick);
+        }
+        if (winBoxCount == 0) return false;
+        boolean inWindow = false;
+        for (int b = 0; b < winBoxCount; b++) {
+            if (px >= winLoX[b] && px <= winHiX[b]
+                    && py >= winLoY[b] && py <= winHiY[b]
+                    && pz >= winLoZ[b] && pz <= winHiZ[b]) {
+                inWindow = true;
+                break;
+            }
+        }
+        if (!inWindow) return false;
         double pxLo = px - WAKE_MARGIN, pxHi = px + WAKE_MARGIN;
         double pyLo = py - WAKE_MARGIN, pyHi = py + WAKE_MARGIN;
         double pzLo = pz - WAKE_MARGIN, pzHi = pz + WAKE_MARGIN;
