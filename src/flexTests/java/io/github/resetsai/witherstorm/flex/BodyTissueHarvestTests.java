@@ -254,10 +254,11 @@ public final class BodyTissueHarvestTests {
                     h.assertTrue(wounds != null, "StormScars authoritative BodyWounds must be active");
                     wounds.markDamaged(Section.at(site.getX(), site.getY(), site.getZ()), site.asLong());
 
-                    long now = level.getGameTime();
                     StageSupply supply = new StageSupply(UUID.randomUUID());
+                    supply.load(level);
+                    supply.tick(level, Vec3.atCenterOf(site), 80.0);
                     BlockCargo oakCargo = BlockCargo.plain(Blocks.OAK_LOG.defaultBlockState());
-                    var tgt = new FlowPath.Target(site, now - 40L, 40, Direction.SOUTH, FlowPath.Target.MODE_REPAIR);
+                    var tgt = new FlowPath.Target(site, 0L, 1, Direction.SOUTH, FlowPath.Target.MODE_REPAIR);
                     var unit = new FlowPath.Unit(UUID.randomUUID(), 0L, Vec3.atCenterOf(site), Vec3.atCenterOf(site),
                             null, FlowPath.packVisual(FlowPath.PHASE_REPAIR_DIRECT, FlowPath.PALETTE_STONE, 0), tgt);
                     supply.flightsMap().put(unit.id(), new StageSupply.Flight(unit, site, oakCargo, -1L, false, false));
