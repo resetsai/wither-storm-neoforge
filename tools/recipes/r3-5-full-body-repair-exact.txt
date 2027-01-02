@@ -50,12 +50,19 @@ wait 8
 wait 150
 /flex storm status
 
+/say R35_FEED_WAVE5
+/fill 61 246 1264 63 248 1264 minecraft:oak_log keep
+wait 8
+/flex storm lift 1 62 247 1264 2
+wait 150
+/flex storm status
+
 # Return to idle so head faces forward cleanly
 /flex storm idle
 wait 50
 
 # Frame 1: Intact 1:1 EXACT front jaw & sea-lantern teeth (outside upper-jaw sweep envelope)
-/execute in witherstorm:body_v1 if block 1 -588 998 minecraft:sea_lantern run say R35_TOOTH_INTACT
+/execute in witherstorm:body_v1 if block 1 -585 998 minecraft:sea_lantern run say R35_TOOTH_INTACT
 lens 24 -518 1125 2.5 -572 998
 fov 65
 wait 16
@@ -63,15 +70,15 @@ shot R35_01_IntactBodyAndRing
 
 # Frame 2: Real vanilla TNT blast crater carved into 1:1 EXACT body_v1 front tooth (~20-30 blocks <= 36 supply)
 /say R35_TNT_BLAST
-/execute in witherstorm:body_v1 run summon minecraft:tnt 1.5 -583.5 1003.6 {fuse:20}
+/execute in witherstorm:body_v1 run summon minecraft:tnt 1.5 -585.5 1001.8 {fuse:20,NoGravity:1b,Motion:[0.0,0.0,0.0]}
 wait 32
-/execute in witherstorm:body_v1 if block 1 -588 998 minecraft:air run say R35_TNT_CRATER_CONFIRMED
+/execute in witherstorm:body_v1 if block 1 -585 998 minecraft:air run say R35_TNT_CRATER_CONFIRMED
 shot R35_02_WoundCarvedExact
 
 # Frame 3: Mid-flight live repair arcs approaching the TNT crater (wide 3/4 angle)
 lens 34 -516 1130 2.5 -572 998
 fov 66
-wait 14
+wait 4
 /flex storm status
 shot R35_03_RepairArcMidFlight
 
@@ -92,12 +99,12 @@ wait 25
 lens 24 -518 1125 2.5 -572 998
 fov 65
 wait 850
-/execute in witherstorm:body_v1 if block 1 -588 998 minecraft:sea_lantern run say R35_TOOTH_HEALED
+/execute in witherstorm:body_v1 if block 1 -585 998 minecraft:sea_lantern run say R35_TOOTH_HEALED
 /flex storm status
 shot R35_05_GlassRemovedHealed
 
 # Cleanup
-/fill 61 246 1252 63 248 1261 minecraft:air replace minecraft:oak_log
+/fill 61 246 1252 63 248 1264 minecraft:air replace minecraft:oak_log
 /flex storm stop
 /execute in witherstorm:body_v1 run forceload remove -7 986 11 1004
 /forceload remove 32 1168 111 1279
