@@ -19,6 +19,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
@@ -88,6 +89,24 @@ public final class StormView {
     static StormPacket activePacket() { return suspended ? null : packet; }
     static boolean isPacketFresh(Level world) {
         return !suspended && level == world && packet != null && world.getGameTime() - received <= 360;
+    }
+
+    private static StormFrame cachedProjectorFrame;
+    private static BlockPos cachedProjectorOrigin;
+    private static int cachedProjectorDivisor;
+    private static FlowPath.TargetProjector cachedProjector;
+
+    /** Returns the live body_v1 -> Overworld surface projector for the active storm matching {@code structureId}. */
+    static FlowPath.TargetProjector targetProjector(RenderLevelStageEvent event,java.util.UUID structureId) {
+        if (suspended || level==null || packet==null || mesh==null || structureId==null
+                || !packet.id().equals(structureId)) return null;
+        var f=sample(event);
+        if (f==null) return null;
+        if (f==cachedProjectorFrame && packet.divisor()==cachedProjectorDivisor
+                && packet.origin().equals(cachedProjectorOrigin) && cachedProjector!=null) return cachedProjector;
+        cachedProjectorFrame=f; cachedProjectorOrigin=packet.origin(); cachedProjectorDivisor=packet.divisor();
+        cachedProjector=FlowPath.projector(packet.origin(),packet.divisor(),f);
+        return cachedProjector;
     }
 
     static boolean nativeTiles(StormPacket state) {
@@ -190,6 +209,7 @@ public final class StormView {
         mesh=null;
         sampled=null;
         pose=null;
+        cachedProjectorFrame=null; cachedProjectorOrigin=null; cachedProjector=null;
         StormSupport.clearClient();
         if (transientGap) StormScarView.discardMesh();
         else StormScarView.clear();

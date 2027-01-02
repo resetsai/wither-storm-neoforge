@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
 
 /** Client-only view of the current registered structure. No world mutation or independent flight clock. */
 final class FlowReplica {
@@ -19,6 +20,7 @@ final class FlowReplica {
     private int historyHead, historyCount;
     private LinkedHashMap<UUID,Track> tracks = new LinkedHashMap<>();
     private final FlowSparks sparks = new FlowSparks();
+    private final Vector3d sparkScratch = new Vector3d();
     private double lastSparkTick = Double.NaN;
 
     @FunctionalInterface interface Sink {
@@ -38,8 +40,10 @@ final class FlowReplica {
         final FlowPath.Unit unit;
         final int lag;
         final long since;
-        long sampled;
+        long sampled, projSerial = -1L;
         boolean sparkEmitted;
+        FlowPath.TargetProjector cachedProj;
+        double cachedTick = Double.NaN, cachedFrac = Double.NaN;
         Vec3 from, to, shown;
         Track(FlowPath.Unit unit,long since) {
             this.unit = unit;
@@ -173,6 +177,10 @@ final class FlowReplica {
     // Only interpolate between two consecutive accepted positions. Drops, cold joins, gaps and
     // motion restarts snap to the latest authoritative point, never extrapolate through a wall.
     int draw(long now,double partial,Sink sink) {
+        return draw(now,partial,sink,null);
+    }
+
+    int draw(long now,double partial,Sink sink,FlowPath.TargetProjector projector) {
         if (!visible(now)) return 0;
         double fraction = now>received ? 1 : Math.clamp(partial,0,1);
         double interpTick = prior==null ? latest.tick : prior.tick+(latest.tick-prior.tick)*fraction;
@@ -182,44 +190,70 @@ final class FlowReplica {
             sparks.step((float)(interpTick-lastSparkTick));
             lastSparkTick = interpTick;
         }
+        int drawn = 0;
         for (var track : tracks.values()) {
-            if (track.sampled!=latest.serial) {
-                var endCenter = laggedCenter(track.lag);
-                var end = FlowPath.position(track.unit,endCenter,latest.radius,latest.tick);
-                if (prior==null || track.since>prior.serial) {
-                    track.from = end;
-                } else if (track.sampled==prior.serial) {
-                    track.from = track.to;
-                } else {
-                    var priorCenter = laggedCenter(track.lag+1);
-                    track.from = FlowPath.position(track.unit,priorCenter,prior.radius,prior.tick);
+            if (track.unit.target()!=null) {
+                if (projector==null || projector.project(track.unit.target().pos(),track.unit.target().face())==null) {
+                    track.shown = null;
+                    continue;
                 }
-                track.to = end;
-                track.sampled = latest.serial;
+                if (track.cachedProj!=projector || track.projSerial!=latest.serial
+                        || track.cachedTick!=interpTick || track.cachedFrac!=fraction || track.shown==null) {
+                    var endCenter = laggedCenter(track.lag);
+                    var priorCenter = prior==null ? endCenter : laggedCenter(track.lag+1);
+                    var interpCenter = prior==null ? endCenter : priorCenter.lerp(endCenter,fraction);
+                    double interpRadius = prior==null ? latest.radius : prior.radius+(latest.radius-prior.radius)*fraction;
+                    track.shown = FlowPath.position(track.unit,interpCenter,interpRadius,interpTick,projector);
+                    track.from = track.to = track.shown;
+                    track.cachedProj = projector; track.projSerial = latest.serial;
+                    track.cachedTick = interpTick; track.cachedFrac = fraction; track.sampled = -1;
+                }
+            } else {
+                if (track.sampled!=latest.serial) {
+                    var endCenter = laggedCenter(track.lag);
+                    var end = FlowPath.position(track.unit,endCenter,latest.radius,latest.tick);
+                    if (prior==null || track.since>prior.serial) {
+                        track.from = end;
+                    } else if (track.sampled==prior.serial) {
+                        track.from = track.to;
+                    } else {
+                        var priorCenter = laggedCenter(track.lag+1);
+                        track.from = FlowPath.position(track.unit,priorCenter,prior.radius,prior.tick);
+                    }
+                    track.to = end;
+                    track.sampled = latest.serial;
+                }
+                track.shown = track.from==track.to ? track.to : track.from.lerp(track.to,fraction);
             }
-            track.shown = track.from==track.to ? track.to : track.from.lerp(track.to,fraction);
-            maybeEmitSparks(track,interpTick);
+            maybeEmitSparks(track,interpTick,projector);
             var ringCenter = laggedCenter(track.lag);
             if (track.unit.peel()!=null && track.unit.source().equals(track.shown))
                 sink.handoff(track.unit,track.shown,interpTick,latest.radius,ringCenter);
             else sink.cube(track.unit,track.shown,interpTick,latest.radius,ringCenter);
+            drawn++;
         }
-        return tracks.size();
+        return drawn;
     }
 
-    private void maybeEmitSparks(Track track,double interpTick) {
+    private void maybeEmitSparks(Track track,double interpTick,FlowPath.TargetProjector projector) {
         var tgt = track.unit.target();
-        if (tgt==null || track.sparkEmitted || interpTick<tgt.launchTick()) return;
+        if (tgt==null || track.sparkEmitted || projector==null || interpTick<tgt.launchTick()) return;
         double u = Math.clamp((interpTick-tgt.launchTick())/tgt.duration(),0.0,1.0);
         if (tgt.mode()==FlowPath.Target.MODE_DEFLECT && u>=RepairArc.DEFLECT_SPLIT) {
+            var proj = projector.project(tgt.pos(),tgt.face());
+            if (proj==null) return;
             track.sparkEmitted = true;
-            var stop = RepairArc.standoffPoint(tgt.pos(),tgt.face());
-            sparks.emitDeflect(stop.x,stop.y,stop.z,tgt.face().getStepX(),tgt.face().getStepY(),
-                    tgt.face().getStepZ(),14,FlowPath.seed(track.unit.id())^tgt.launchTick());
+            var center = proj.worldCenter();
+            var normal = proj.worldNormal();
+            RepairArc.standoffPoint(center.x,center.y,center.z,normal.x,normal.y,normal.z,sparkScratch);
+            sparks.emitDeflect(sparkScratch.x,sparkScratch.y,sparkScratch.z,normal.x,normal.y,normal.z,14,
+                    FlowPath.seed(track.unit.id())^tgt.launchTick());
         } else if (tgt.mode()==FlowPath.Target.MODE_REPAIR && u>=0.98) {
+            var proj = projector.project(tgt.pos(),tgt.face());
+            if (proj==null) return;
             track.sparkEmitted = true;
-            var c = Vec3.atCenterOf(tgt.pos());
-            sparks.emitArrival(c.x,c.y,c.z,8,FlowPath.seed(track.unit.id())^tgt.launchTick());
+            var center = proj.worldCenter();
+            sparks.emitArrival(center.x,center.y,center.z,8,FlowPath.seed(track.unit.id())^tgt.launchTick());
         }
     }
 

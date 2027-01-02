@@ -65,13 +65,16 @@ final class StageSupply {
     // Intentionally transient (non-persistent): short 3-5s gameTime anti-re-suction window cleared on StageSupply/world reload (falling-block NBT tag expires independently via gameTime).
     private final Map<BlockPos,Long> knockdownProtection=new HashMap<>();
     private final Vec3[] centerHistory=new Vec3[CENTER_HISTORY];
-    private int historyHead,historyCount;
+    private final double[] radiusHistory=new double[CENTER_HISTORY];
+    private final FlowPath.TargetProjector[] projHistory=new FlowPath.TargetProjector[CENTER_HISTORY];
+    private int historyHead,historyCount,projHead,projCount;
     private List<FlowPath.Unit> motion;
     private CarryRack hands=new CarryRack();
     private StormReserve reserve=new StormReserve();
     static final int STALE_TARGET_GRACE_TICKS=100;
     @FunctionalInterface interface RepairKnockdownHandler { void onKnockdown(UUID flightId,BlockPos targetPos,long nowTick); }
     private RepairKnockdownHandler repairKnockdownHandler;
+    private FlowPath.TargetProjector targetProjector;
     private ServerLevel world;
     private StageSupplyFile file;
     private boolean busy,failed;
@@ -164,6 +167,10 @@ final class StageSupply {
     LinkedHashMap<UUID,Flight> flightsMap() { return flights; }
     StormReserve reserve() { return reserve; }
     void setRepairKnockdownHandler(RepairKnockdownHandler handler) { repairKnockdownHandler=handler; }
+    void setTargetProjector(FlowPath.TargetProjector p) { targetProjector=p; if (p==null) { java.util.Arrays.fill(projHistory,null); java.util.Arrays.fill(centerHistory,null); java.util.Arrays.fill(radiusHistory,0.0); projHead=projCount=historyHead=historyCount=0; } else { projHistory[projHead]=p; projHead=(projHead+1)%CENTER_HISTORY; if (projCount<CENTER_HISTORY) projCount++; } }
+    FlowPath.TargetProjector targetProjector() { return targetProjector; }
+    FlowPath.TargetProjector laggedProjector(int stepsBack) { return projCount==0 ? targetProjector : projHistory[Math.floorMod(projHead-1-Math.clamp(stepsBack,0,projCount-1),CENTER_HISTORY)]; }
+    double laggedRadius(int stepsBack) { if (historyCount==0) return radius; double r=radiusHistory[Math.floorMod(historyHead-1-Math.clamp(stepsBack,0,historyCount-1),CENTER_HISTORY)]; return r>0.0 ? r : radius; }
     void notifyRepairKnockdown(UUID id,BlockPos targetPos,long nowTick) { if (repairKnockdownHandler!=null) repairKnockdownHandler.onKnockdown(id,targetPos,nowTick); }
     Map<BlockPos,Long> protectionMap() { return knockdownProtection; }
     void incrementPlaced() { placed++; }
@@ -178,7 +185,7 @@ final class StageSupply {
     }
 
     private void recordCenter(Vec3 point) {
-        centerHistory[historyHead]=point;
+        centerHistory[historyHead]=point; radiusHistory[historyHead]=radius;
         historyHead=(historyHead+1)%CENTER_HISTORY;
         if (historyCount<CENTER_HISTORY) historyCount++;
     }

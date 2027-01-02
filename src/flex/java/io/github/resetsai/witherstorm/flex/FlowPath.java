@@ -1,6 +1,8 @@
 package io.github.resetsai.witherstorm.flex;
 
+import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import java.util.UUID;
+import org.joml.Vector3d;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
@@ -303,25 +305,81 @@ final class FlowPath {
         return new Sample(unit.id,position(unit,center,radius,tick),1);
     }
 
+    /** World-space projection of a body_v1 wound cell center and outward face normal. */
+    record ProjectedTarget(Vec3 worldCenter,Vec3 worldNormal) {}
+
+    @FunctionalInterface interface TargetProjector {
+        ProjectedTarget project(BlockPos bodyPos,Direction face);
+    }
+
+    /** Projects body_v1 coordinates onto the live deformed Overworld storm body surface with per-frame caching. */
+    static TargetProjector projector(BlockPos origin,int divisor,StormFrame frame) {
+        if (origin==null || divisor<=0 || frame==null) return null;
+        return new CachedProjector(origin,1.0/divisor,frame);
+    }
+
+    private static final class CachedProjector implements TargetProjector {
+        private static final int CAP = 16;
+        private final BlockPos origin;
+        private final double invDiv;
+        private final StormFrame frame;
+        private final Vector3d scratch0 = new Vector3d(), scratch1 = new Vector3d();
+        private final long[] keys = new long[CAP];
+        private final byte[] faces = new byte[CAP];
+        private final ProjectedTarget[] vals = new ProjectedTarget[CAP];
+        private int size, nextSlot;
+
+        CachedProjector(BlockPos origin,double invDiv,StormFrame frame) {
+            this.origin = origin; this.invDiv = invDiv; this.frame = frame;
+        }
+
+        @Override public ProjectedTarget project(BlockPos bodyPos,Direction face) {
+            long k = bodyPos.asLong();
+            byte f = (byte)face.get3DDataValue();
+            for (int i=0;i<size;i++) if (keys[i]==k && faces[i]==f) return vals[i];
+            var rig = frame.rig();
+            int g = rig.design().volume().groupAt(bodyPos.getX(),bodyPos.getY(),bodyPos.getZ());
+            double cx = bodyPos.getX()+0.5, cy = bodyPos.getY()+0.5, cz = bodyPos.getZ()+0.5;
+            var skin = rig.bind(Math.max(0,g),cx,cy,cz);
+            var p0 = frame.project(skin,scratch0.set(cx,cy,cz));
+            var worldCenter = new Vec3(origin.getX()+p0.x*invDiv,origin.getY()+p0.y*invDiv,origin.getZ()+p0.z*invDiv);
+            var p1 = frame.project(skin,scratch1.set(cx+face.getStepX(),cy+face.getStepY(),cz+face.getStepZ()));
+            double dx = p1.x-p0.x, dy = p1.y-p0.y, dz = p1.z-p0.z;
+            double lenSq = dx*dx+dy*dy+dz*dz;
+            var worldNormal = lenSq>=1e-12 ? new Vec3(dx/Math.sqrt(lenSq),dy/Math.sqrt(lenSq),dz/Math.sqrt(lenSq))
+                    : Vec3.atLowerCornerOf(face.getNormal());
+            var res = new ProjectedTarget(worldCenter,worldNormal);
+            int slot = size<CAP ? size++ : (nextSlot++&(CAP-1));
+            keys[slot] = k; faces[slot] = f; vals[slot] = res;
+            return res;
+        }
+    }
+
     /** Computes world position; routes targeted repair/deflect units along RepairArc while keeping orbit/shred on ring. */
     static Vec3 position(Unit unit,Vec3 center,double radius,double tick) {
+        return position(unit,center,radius,tick,null);
+    }
+
+    /** Computes world position with optional body_v1 -> Overworld deformed surface projection for targeted units. */
+    static Vec3 position(Unit unit,Vec3 center,double radius,double tick,TargetProjector projector) {
         if (!valid(center) || !valid(radius) || !Double.isFinite(tick))
             throw new IllegalArgumentException("Invalid flow geometry");
         if (unit.target!=null && tick>=unit.target.launchTick()) {
-            return positionTargeted(unit,center,radius,tick);
+            return positionTargeted(unit,center,radius,tick,projector);
         }
         return positionOrbit(unit,center,radius,tick);
     }
 
-    private static Vec3 positionTargeted(Unit unit,Vec3 center,double radius,double tick) {
+    private static Vec3 positionTargeted(Unit unit,Vec3 center,double radius,double tick,TargetProjector projector) {
         var tgt = unit.target;
         double launch = tgt.launchTick();
         double u = Math.clamp((tick-launch)/tgt.duration(),0.0,1.0);
         Vec3 launchPos = positionOrbit(unit,center,radius,launch);
         Vec3 nextPos = positionOrbit(unit,center,radius,launch+1.0);
         Vec3 launchTangent = nextPos.subtract(launchPos).scale(Math.min(12.0,tgt.duration()*0.45));
-        Vec3 targetCenter = Vec3.atCenterOf(tgt.pos());
-        Vec3 faceNormal = Vec3.atLowerCornerOf(tgt.face().getNormal());
+        ProjectedTarget proj = projector!=null ? projector.project(tgt.pos(),tgt.face()) : null;
+        Vec3 targetCenter = proj!=null ? proj.worldCenter() : Vec3.atCenterOf(tgt.pos());
+        Vec3 faceNormal = proj!=null ? proj.worldNormal() : Vec3.atLowerCornerOf(tgt.face().getNormal());
         Vec3 reentryPos = positionOrbit(unit,center,radius,launch+tgt.duration());
         return RepairArc.sample(launchPos,launchTangent,targetCenter,faceNormal,reentryPos,
                 tgt.mode()==Target.MODE_DEFLECT,u);

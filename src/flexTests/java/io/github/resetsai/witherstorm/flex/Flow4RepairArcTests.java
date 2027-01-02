@@ -354,20 +354,21 @@ public final class Flow4RepairArcTests {
         var repUnit = orbitUnit(100, repVis, repTgt);
         h.assertTrue(replica.accept(new FlowPacket(STAGE_ID, 1, TICK, -1, 1, CENTER, RADIUS, List.of(defUnit, repUnit), List.of()), TICK),
                 "Replica rejected initial targeted units");
-        replica.draw(TICK, 0.0, (id, pos) -> {});
+        FlowPath.TargetProjector identity = (pos, face) -> new FlowPath.ProjectedTarget(Vec3.atCenterOf(pos), Vec3.atLowerCornerOf(face.getNormal()));
+        replica.draw(TICK, 0.0, (id, pos) -> {}, identity);
         h.assertTrue(replica.sparks().activeCount() == 0, "Sparks must not fire before split/arrival");
 
         h.assertTrue(replica.accept(new FlowPacket(STAGE_ID, 2, TICK + 12, 1, 1, CENTER, RADIUS, List.of(), List.of()), TICK + 12),
                 "Replica rejected heartbeat at deflect split");
         Vec3[] defPos = {null};
-        replica.draw(TICK + 12, 1.0, (id, pos) -> { if (id.equals(defUnit.id())) defPos[0] = pos; });
+        replica.draw(TICK + 12, 1.0, (id, pos) -> { if (id.equals(defUnit.id())) defPos[0] = pos; }, identity);
         int afterDeflect = replica.sparks().activeCount();
         h.assertTrue(afterDeflect == 14, "Deflect crossing must emit 14 sparks once, got " + afterDeflect);
         // In-place updated keeping identical target must NOT re-emit sparks
         var defSameTgt = orbitUnit(99, defVis2, defTgt);
         h.assertTrue(replica.accept(new FlowPacket(STAGE_ID, 3, TICK + 13, 1, 3, CENTER, RADIUS, List.of(), List.of(), List.of(defSameTgt)), TICK + 13),
                 "Replica rejected in-place visual-only updated");
-        replica.draw(TICK + 13, 0.0, (id, pos) -> {});
+        replica.draw(TICK + 13, 0.0, (id, pos) -> {}, identity);
         h.assertTrue(replica.sparks().activeCount() == afterDeflect, "Visual-only updated must preserve sparkEmitted");
         h.assertTrue(replica.hit(defPos[0].add(0, 0, -2), defPos[0].add(0, 0, 2), TICK + 12) == null,
                 "PHASE_LINED_DEFLECT must be excluded from FlowReplica.hit");
@@ -379,7 +380,7 @@ public final class Flow4RepairArcTests {
         h.assertTrue(replica.accept(new FlowPacket(STAGE_ID, 4, TICK + 20, 3, 3, CENTER, RADIUS, List.of(), List.of()), TICK + 20),
                 "Replica rejected repair arrival heartbeat");
         int beforeArrival = replica.sparks().activeCount();
-        replica.draw(TICK + 20, 0.0, (id, pos) -> {});
+        replica.draw(TICK + 20, 0.0, (id, pos) -> {}, identity);
         h.assertTrue(replica.sparks().activeCount() == beforeArrival + 8,
                 "MODE_REPAIR arrival must emit 8 sparks once");
         LogUtils.getLogger().info("R33_SPARKS_OK cap={} deflect=14 arrival=8", FlowSparks.CAPACITY);

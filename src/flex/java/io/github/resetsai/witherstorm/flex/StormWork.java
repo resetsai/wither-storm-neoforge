@@ -86,7 +86,7 @@ final class StormWork {
     }
 
     List<StageSupply.KnockdownResult> knockdownExplosion(ServerLevel world,Vec3 blastCenter,double blastRadius,int protectTicks) {
-        if (busy() || world.noSave || !hasFlights()) return List.of();
+        if (busy() || accepted==null || world.noSave || !hasFlights()) return List.of();
         var res=supply.knockdownExplosion(world,blastCenter,blastRadius,protectTicks);
         if (!res.isEmpty() && anchor!=null)
             broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
@@ -94,7 +94,7 @@ final class StormWork {
     }
 
     int sweepProjectiles(ServerLevel world,int protectTicks) {
-        if (busy() || world.noSave || !hasFlights()) return 0;
+        if (busy() || accepted==null || world.noSave || !hasFlights()) return 0;
         int knocked=supply.sweepProjectiles(world,protectTicks);
         if (knocked>0 && anchor!=null)
             broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
@@ -171,6 +171,7 @@ final class StormWork {
         cut.stop();
         feedThrottle.reset();
         if (repairDispatch!=null) repairDispatch.reset();
+        supply.setTargetProjector(null);
         Arrays.fill(contacts,null);
         Arrays.fill(lastDebitedFrame,null);
         Arrays.fill(controllers,null);
@@ -240,6 +241,7 @@ final class StormWork {
                 Arrays.fill(lastDebitedFrame,null);
                 feedThrottle.reset();
                 if (repairDispatch!=null) repairDispatch.reset();
+                supply.setTargetProjector(null);
                 recover=true;
                 return;
             }
@@ -331,6 +333,7 @@ final class StormWork {
                     }
                 }
             }
+            if (!supply.isFailed()) supply.setTargetProjector(accepted==null ? null : FlowPath.projector(state.origin(),divisor,accepted));
             if (hasFlights()) {
                 try {
                     supply.sweepProjectiles(world,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
@@ -347,9 +350,9 @@ final class StormWork {
                 if (bodyLevel!=null && !bodyLevel.noSave && wounds!=null && vol!=null) {
                     try {
                         var origin=state.origin();
-                        // R3-4 scope: full structural connectivity predicate wired in R3-5.
+                        var connectivity=new BodyConnectivity(bodyLevel,wounds,vol);
                         repairDispatch.tick(bodyLevel,supply,wounds,vol,anchor,radius(),BlockPos.ZERO,feedThrottle,
-                                bodyPos->supply.isProtectedFromSuction(origin.offset(bodyPos)),pos->true);
+                                bodyPos->supply.isProtectedFromSuction(origin.offset(bodyPos)),connectivity.predicate());
                     } catch (IllegalStateException ex) {
                         LogUtils.getLogger().error("Repair dispatch failed; supply paused",ex);
                     }
