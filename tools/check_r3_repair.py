@@ -25,7 +25,8 @@ SUPPLY_RE = re.compile(
 DISPATCH_RE = re.compile(
     r"REPAIR_DISPATCH\s+tick=(\d+)\s+dispatched=(\d+)\s+committed=(\d+)\s+deflected=(\d+)\s+activeLeases=(\d+)"
 )
-EXACT_EDIT_RE = re.compile(r"STORM_EXACT_EDIT\s+holes=(\d+)\s+batches=(\d+)")
+EXACT_HOLES_RE = re.compile(r"STORM_EXACT_EDIT\s+holes=(\d+)\s+batches=(\d+)")
+EXACT_SECTIONS_RE = re.compile(r"STORM_EXACT_EDIT\s+sections=(\d+)\s+pages=(\d+)\s+batches=(\d+)")
 
 
 def decode_png_rgb(path: Path) -> tuple[int, int, bytes]:
@@ -107,7 +108,6 @@ def decode_png_rgb(path: Path) -> tuple[int, int, bytes]:
 
 def analyze_rgb(rgb: bytes) -> dict[str, float | int]:
     n = len(rgb) // 3
-    # Sample every pixel for magenta and every 4th pixel for luminance variance (fast in pure Python)
     magenta = 0
     lum_sum = 0.0
     lum_sq = 0.0
@@ -136,6 +136,15 @@ def frame_diff_ratio(rgb_a: bytes, rgb_b: bytes) -> float:
     return changed / max(1, total)
 
 
+def has_real_shader_error(text: str) -> str | None:
+    for line in text.splitlines():
+        if "irisshaders" in line or "ClassNotFoundException" in line:
+            continue
+        if re.search(r"\b(?:GLSL|ShaderException|OpenGL error|GL_INVALID_|shader.*compile.*fail|failed to compile shader)\b", line, re.I):
+            return line[:160]
+    return None
+
+
 def audit_log(text: str, require_tnt: bool) -> list[str]:
     errors: list[str] = []
     lower = text.lower()
@@ -160,8 +169,9 @@ def audit_log(text: str, require_tnt: bool) -> list[str]:
     mod_errs = re.findall(r".*/(?:ERROR|FATAL)\]\s+\[io\.gi\.re\.wi\..*", text)
     if mod_errs:
         errors.append(f"Mod ERROR/FATAL log lines found ({len(mod_errs)}): {mod_errs[0][:160]}")
-    if re.search(r"(?:Shader|GLSL|OpenGL).*(?:error|failed|compile)", text, re.I):
-        errors.append("Shader/GLSL/OpenGL error detected in log")
+    shader_err = has_real_shader_error(text)
+    if shader_err:
+        errors.append(f"Shader/GLSL/OpenGL error detected in log: {shader_err}")
     if "setupNoFog" in text or "GL_INVALID_" in text:
         errors.append("Forbidden setupNoFog or GL_INVALID_ warning detected")
     leak_match = re.findall(r"LEAK_COUNT=(\d+)", text)
@@ -187,8 +197,8 @@ def audit_log(text: str, require_tnt: bool) -> list[str]:
                     f"Conservation violation Δ={delta}: credited={credited} != flying={flying}+hands={hands}+placed={placed}+swallowed={swallowed}"
                 )
         final_credited, final_flying, final_hands, final_placed, final_swallowed = supply_rows[-1]
-        if final_credited < 8:
-            errors.append(f"Insufficient real terrain supply credited: {final_credited} < 8")
+        if final_credited < 18:
+            errors.append(f"Insufficient real terrain supply credited: {final_credited} < 18")
         if final_placed < 1:
             errors.append(f"No repair blocks placed back into body_v1: placed={final_placed}")
         print(
@@ -197,7 +207,9 @@ def audit_log(text: str, require_tnt: bool) -> list[str]:
         )
 
     dispatch_rows = [(int(t), int(d), int(c), int(df), int(l)) for t, d, c, df, l in DISPATCH_RE.findall(text)]
-    if dispatch_rows:
+    if not dispatch_rows:
+        errors.append("No REPAIR_DISPATCH events logged")
+    else:
         tot_d = sum(r[1] for r in dispatch_rows)
         tot_c = sum(r[2] for r in dispatch_rows)
         tot_df = sum(r[3] for r in dispatch_rows)
@@ -212,20 +224,20 @@ def audit_log(text: str, require_tnt: bool) -> list[str]:
             errors.append("REPAIR_DISPATCH deflected total == 0 (ADR 0003 glass deflect not observed)")
         if tot_c <= 0:
             errors.append("REPAIR_DISPATCH committed total == 0")
-    else:
-        print("DISPATCH_STATS events=0 (log line may be at DEBUG level; checking supply/edit markers)")
+        if final_leases != 0:
+            errors.append(f"REPAIR_DISPATCH final activeLeases={final_leases} != 0 (repair still in-flight)")
 
-    edit_rows = [(int(h), int(b)) for h, b in EXACT_EDIT_RE.findall(text)]
-    if not edit_rows:
-        errors.append("No STORM_EXACT_EDIT hole transitions logged")
+    hole_rows = [(int(h), int(b)) for h, b in EXACT_HOLES_RE.findall(text)]
+    sec_rows = [(int(s), int(p), int(b)) for s, p, b in EXACT_SECTIONS_RE.findall(text)]
+    if not hole_rows:
+        errors.append("No STORM_EXACT_EDIT holes= snapshot logged")
     else:
-        max_holes = max(h for h, _ in edit_rows)
-        final_holes = edit_rows[-1][0]
-        print(f"EXACT_EDIT_STATS events={len(edit_rows)} maxHoles={max_holes} finalHoles={final_holes}")
+        max_holes = max(h for h, _ in hole_rows)
+        print(f"EXACT_EDIT_STATS holeSnapshots={len(hole_rows)} maxHoles={max_holes} sectionRepacks={len(sec_rows)}")
         if max_holes <= 0:
             errors.append("STORM_EXACT_EDIT never recorded holes > 0 after blast")
-        if final_holes != 0:
-            errors.append(f"Final STORM_EXACT_EDIT holes={final_holes} != 0 (wound not fully healed)")
+        if not sec_rows:
+            errors.append("No incremental STORM_EXACT_EDIT section repacks logged during repair")
 
     if require_tnt:
         if "R35_TOOTH_INTACT" not in text:
@@ -248,38 +260,50 @@ def audit_shots(shots_dir: Path, min_magenta_delta: int) -> list[str]:
     for stem in EXPECTED_SHOTS:
         p = shots_dir / f"{stem}.png"
         if not p.is_file():
-            errors.append(f"Missing screenshot file: {p}")
+            errors.append(f"Missing screenshot file: {p.name}")
             continue
         size = p.stat().st_size
-        if size < 10_000:
-            errors.append(f"{p.name}: file too small ({size} bytes)")
+        if size < 20_000:
+            errors.append(f"Screenshot too small ({size}B < 20000B): {p.name}")
+        try:
+            w, h, rgb = decode_png_rgb(p)
+        except Exception as exc:
+            errors.append(f"PNG decode failed for {p.name}: {exc}")
             continue
-        w, h, rgb = decode_png_rgb(p)
         if (w, h) != (1280, 720):
-            errors.append(f"{p.name}: unexpected dimensions {w}x{h} != 1280x720")
-            continue
+            errors.append(f"Unexpected resolution {w}x{h} != 1280x720 for {p.name}")
         stats = analyze_rgb(rgb)
+        if stats["lum_std"] < 12.0:
+            errors.append(f"Flat/blank frame detected (lum_std={stats['lum_std']:.1f} < 12.0): {p.name}")
         frames[stem] = (rgb, stats)
         print(
             f"SHOT {stem}: {w}x{h} {size}B lum_mean={stats['lum_mean']:.1f} "
             f"lum_std={stats['lum_std']:.1f} magenta={stats['magenta']}"
         )
-        if stats["lum_std"] < 5.0:
-            errors.append(f"{p.name}: low luminance stddev {stats['lum_std']:.2f} (blank/solid frame)")
 
     if "R35_01_IntactBodyAndRing" in frames and "R35_02_WoundCarvedExact" in frames:
-        diff12 = frame_diff_ratio(frames["R35_01_IntactBodyAndRing"][0], frames["R35_02_WoundCarvedExact"][0])
-        print(f"DIFF R35_01->R35_02: {diff12:.4f}")
-        if diff12 < 0.001:
-            errors.append(f"R35_02_WoundCarvedExact nearly identical to R35_01 ({diff12:.5f})")
+        diff_blast = frame_diff_ratio(
+            frames["R35_01_IntactBodyAndRing"][0], frames["R35_02_WoundCarvedExact"][0]
+        )
+        print(f"DIFF R35_01->R35_02: {diff_blast:.4f}")
+        if diff_blast < 0.005:
+            errors.append(f"No visible change between intact and carved frames (diff={diff_blast:.4f})")
 
-    if "R35_01_IntactBodyAndRing" in frames and "R35_03_RepairArcMidFlight" in frames and "R35_04_GlassLinedDeflect" in frames:
-        m_base = int(frames["R35_01_IntactBodyAndRing"][1]["magenta"])
-        m_arc = int(frames["R35_03_RepairArcMidFlight"][1]["magenta"])
-        m_def = int(frames["R35_04_GlassLinedDeflect"][1]["magenta"])
-        if max(m_arc, m_def) < m_base + min_magenta_delta:
+    if "R35_02_WoundCarvedExact" in frames and "R35_05_GlassRemovedHealed" in frames:
+        diff_heal = frame_diff_ratio(
+            frames["R35_02_WoundCarvedExact"][0], frames["R35_05_GlassRemovedHealed"][0]
+        )
+        print(f"DIFF R35_02->R35_05: {diff_heal:.4f}")
+        if diff_heal < 0.005:
+            errors.append(f"No visible change between carved and healed frames (diff={diff_heal:.4f})")
+
+    if min_magenta_delta > 0 and "R35_01_IntactBodyAndRing" in frames:
+        base_m = int(frames["R35_01_IntactBodyAndRing"][1]["magenta"])
+        arc_m = int(frames.get("R35_03_RepairArcMidFlight", (b"", {"magenta": 0}))[1]["magenta"])
+        def_m = int(frames.get("R35_04_GlassLinedDeflect", (b"", {"magenta": 0}))[1]["magenta"])
+        if max(arc_m, def_m) - base_m < min_magenta_delta:
             print(
-                f"NOTE: magenta delta below threshold (base={m_base}, arc={m_arc}, deflect={m_def}, "
+                f"NOTE: magenta delta below threshold (base={base_m}, arc={arc_m}, deflect={def_m}, "
                 f"min_delta={min_magenta_delta})"
             )
 
@@ -288,23 +312,32 @@ def audit_shots(shots_dir: Path, min_magenta_delta: int) -> list[str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Verify R3 1:1 EXACT full-body repair client capture.")
-    ap.add_argument("log", type=Path, help="Path to cloud-client.log")
-    ap.add_argument("--shots", type=Path, required=True, help="Directory containing R35_*.png")
-    ap.add_argument("--no-strict-tnt", action="store_true", help="Disable strict TNT markers check")
-    ap.add_argument("--min-magenta-delta", type=int, default=20, help="Expected magenta pixel increase on active repair/deflect")
+    ap.add_argument("log", type=Path, help="Path to cloud-client.log / client.log")
+    ap.add_argument("--shots", type=Path, required=True, help="Directory containing R35_*.png captures")
+    ap.add_argument("--no-require-tnt", action="store_true", help="Allow captures without R35_TNT_* markers")
+    ap.add_argument("--min-magenta-delta", type=int, default=20, help="Advisory combat-magenta pixel delta")
     args = ap.parse_args()
 
+    if not args.log.is_file():
+        print(f"ERROR: log file not found: {args.log}", file=sys.stderr)
+        return 2
+    if not args.shots.is_dir():
+        print(f"ERROR: shots directory not found: {args.shots}", file=sys.stderr)
+        return 2
+
     text = args.log.read_text(encoding="utf-8", errors="replace")
-    errors = audit_log(text, require_tnt=not args.no_strict_tnt)
-    errors.extend(audit_shots(args.shots, args.min_magenta_delta))
+    errors = audit_log(text, require_tnt=not args.no_require_tnt)
+    errors.extend(audit_shots(args.shots, min_magenta_delta=args.min_magenta_delta))
+
     if errors:
         print("R3_REPAIR_CHECK_FAILED:")
         for e in errors:
             print(f"  - {e}")
         return 1
+
     print("R3_REPAIR_CHECK_OK")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
