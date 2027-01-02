@@ -99,6 +99,7 @@ public final class StormView {
     private static StormRig cachedWakeRig;
     private static long cachedWakeTick=Long.MIN_VALUE;
     private static TentacleWake.Pose cachedWakePose;
+    private static final TentacleWake.PoseClock WAKE_CLOCK=new TentacleWake.PoseClock();
 
     /** Returns the live body_v1 -> Overworld surface projector for the active storm matching {@code structureId}. */
     static FlowPath.TargetProjector targetProjector(RenderLevelStageEvent event,java.util.UUID structureId) {
@@ -113,14 +114,11 @@ public final class StormView {
         return cachedProjector;
     }
 
-    /** Returns an accepted, StormFootPhase-free pose for deterministic client tentacle wake evaluation. */
-    static TentacleWake.Pose wakePose(java.util.UUID structureId,long flowReceivedTick) {
+    /** Returns an accepted, StormFootPhase-free pose anchored deterministically by {@code flowTick -> serverTime}. */
+    static TentacleWake.Pose wakePose(java.util.UUID structureId,long flowTick) {
         if (suspended || level==null || packet==null || mesh==null || structureId==null
                 || !packet.id().equals(structureId) || packet.mode()==StormPacket.Mode.STOP) return null;
-        long elapsed=Math.max(0L,flowReceivedTick-received);
-        long poseTick=packet.mode()==StormPacket.Mode.BIND ? 0L
-                : packet.liveUpdates() ? packet.serverTime()
-                : packet.serverTime()+Math.clamp(elapsed,0L,40L);
+        long poseTick=WAKE_CLOCK.resolve(structureId,packet,packet.mode(),packet.liveUpdates(),packet.serverTime(),flowTick);
         if (cachedWakePose!=null && cachedWakePacket==packet && cachedWakeRig==mesh.rig && cachedWakeTick==poseTick)
             return cachedWakePose;
         StormFrame f;
@@ -235,7 +233,7 @@ public final class StormView {
         sampled=null;
         pose=null;
         cachedProjectorFrame=null; cachedProjectorOrigin=null; cachedProjector=null;
-        cachedWakePacket=null; cachedWakeRig=null; cachedWakeTick=Long.MIN_VALUE; cachedWakePose=null;
+        cachedWakePacket=null; cachedWakeRig=null; cachedWakeTick=Long.MIN_VALUE; cachedWakePose=null; WAKE_CLOCK.clear();
         StormSupport.clearClient();
         if (transientGap) StormScarView.discardMesh();
         else StormScarView.clear();

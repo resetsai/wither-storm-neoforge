@@ -86,17 +86,27 @@ final class TentacleCapsules {
 
     /** Samples all 13 tentacles from an accepted {@link StormFrame} into this reusable buffer. Never throws. */
     int sample(StormFrame frame, BlockPos origin, int divisor, Vec3 ringCenter, double ringRadius, long tick) {
+        return sample(frame, origin, divisor, ringCenter, ringRadius, tick, 0);
+    }
+
+    int sample(StormFrame frame, BlockPos origin, int divisor, Vec3 ringCenter, double ringRadius, long tick,
+               int controlledMask) {
         if (origin == null || ringCenter == null) {
             clear();
             this.sampleTick = tick;
             return 0;
         }
         return sample(frame, origin.getX(), origin.getY(), origin.getZ(), divisor,
-                ringCenter.x, ringCenter.y, ringCenter.z, ringRadius, tick);
+                ringCenter.x, ringCenter.y, ringCenter.z, ringRadius, tick, controlledMask);
     }
 
     int sample(StormFrame frame, double ox, double oy, double oz, double divisor,
                double cx, double cy, double cz, double ringRadius, long tick) {
+        return sample(frame, ox, oy, oz, divisor, cx, cy, cz, ringRadius, tick, 0);
+    }
+
+    int sample(StormFrame frame, double ox, double oy, double oz, double divisor,
+               double cx, double cy, double cz, double ringRadius, long tick, int controlledMask) {
         clear();
         this.sampleTick = tick;
         if (frame == null || !(divisor > 0.0) || !Double.isFinite(divisor)
@@ -119,18 +129,21 @@ final class TentacleCapsules {
             int span = last - root;
             if (span <= 0) continue;
             double proxy = (g < 16 ? CORNER_PROXY : SMALL_ARM_PROXY) * invDiv;
+            boolean quantize = (controlledMask & (1 << g)) != 0;
 
             // Broad-phase arm cull: skip arms that stay well inside the ring shell.
             boolean reachesRing = false;
             for (int i = root; i <= last; i++) {
                 var st = frame.station(g, i);
-                frame.transform(scratchA.set(st.x(), st.y(), st.z()));
+                double sx = st.x(), sy = st.y(), sz = st.z();
+                if (quantize && i > root) { sx = (float) sx; sy = (float) sy; sz = (float) sz; }
+                frame.transform(scratchA.set(sx, sy, sz));
                 double wx = ox + scratchA.x * invDiv;
                 double wz = oz + scratchA.z * invDiv;
                 double dx = wx - cx;
                 double dz = wz - cz;
                 double rWorld = arm.radius(i) * proxy;
-                double reach = Math.hypot(dx, dz) + rWorld;
+                double reach = Math.sqrt(dx * dx + dz * dz) + rWorld;
                 if (reach * reach >= minReachSq) {
                     reachesRing = true;
                     break;
@@ -146,8 +159,12 @@ final class TentacleCapsules {
                 if (s1 <= s0) continue;
                 var st0 = frame.station(g, s0);
                 var st1 = frame.station(g, s1);
-                frame.transform(scratchA.set(st0.x(), st0.y(), st0.z()));
-                frame.transform(scratchB.set(st1.x(), st1.y(), st1.z()));
+                double s0x = st0.x(), s0y = st0.y(), s0z = st0.z();
+                double s1x = st1.x(), s1y = st1.y(), s1z = st1.z();
+                if (quantize && s0 > root) { s0x = (float) s0x; s0y = (float) s0y; s0z = (float) s0z; }
+                if (quantize && s1 > root) { s1x = (float) s1x; s1y = (float) s1y; s1z = (float) s1z; }
+                frame.transform(scratchA.set(s0x, s0y, s0z));
+                frame.transform(scratchB.set(s1x, s1y, s1z));
                 double x0 = ox + scratchA.x * invDiv;
                 double y0 = oy + scratchA.y * invDiv;
                 double z0 = oz + scratchA.z * invDiv;

@@ -340,7 +340,13 @@ final class StormWork {
             }
             if (!supply.isFailed()) {
                 supply.setTargetProjector(accepted==null ? null : FlowPath.projector(state.origin(),divisor,accepted));
-                if (accepted!=null && anchor!=null) wake.record(supply.time(),accepted,state.origin(),divisor,anchor,radius());
+                if (accepted!=null && anchor!=null) {
+                    int controlledMask=0;
+                    if (state.mode()!=StormPacket.Mode.BIND && state.pressure()==null && director!=null) {
+                        for (int g=0;g<21;g++) if (director.controlled(g)) controlledMask|=1<<g;
+                    }
+                    wake.record(supply.time(),accepted,state.origin(),divisor,anchor,radius(),controlledMask);
+                }
             }
             if (hasFlights()) {
                 try {

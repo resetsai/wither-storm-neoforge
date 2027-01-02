@@ -13,6 +13,10 @@ final class FlowReplica {
     private static final int HISTORY = 16;
     private static Level level;
     private static FlowReplica active;
+    private static WakePoseLookup wakeLookup;
+    static volatile long lastWakeTick = Long.MIN_VALUE;
+    static volatile int lastWakeCapsules, lastWakeDisplaced;
+
     private UUID structure;
     private long serial, revision, received;
     private Anchor prior, latest;
@@ -23,8 +27,15 @@ final class FlowReplica {
     private final TentacleWake wake = new TentacleWake();
     private long wakeRecordedSerial = -1L;
     private TentacleWake.Pose wakeRecordedPose;
+    private boolean wakeActive;
+    private long wakeEpoch;
+    private long lastTelemetrySerial = -1L;
     private final Vector3d sparkScratch = new Vector3d();
     private double lastSparkTick = Double.NaN;
+
+    @FunctionalInterface interface WakePoseLookup {
+        TentacleWake.Pose pose(UUID structureId, long flowTick);
+    }
 
     @FunctionalInterface interface Sink {
         void cube(UUID id,Vec3 center);
@@ -43,7 +54,7 @@ final class FlowReplica {
         final FlowPath.Unit unit;
         final int lag;
         final long since;
-        long sampled, projSerial = -1L;
+        long sampled, projSerial = -1L, wakeEpoch = -1L;
         boolean sparkEmitted;
         FlowPath.TargetProjector cachedProj;
         double cachedTick = Double.NaN, cachedFrac = Double.NaN;
@@ -55,19 +66,24 @@ final class FlowReplica {
         }
     }
 
+    static void setWakePoseLookup(WakePoseLookup lookup) { wakeLookup = lookup; }
+
     static void receive(Level world,FlowPacket packet) {
         if (!world.isClientSide || world.dimension()!=Level.OVERWORLD) return;
         if (world!=level) {
             active = new FlowReplica();
             level = world;
         }
-        active.accept(packet,world.getGameTime());
+        active.accept(packet,world.getGameTime(),wakeLookup);
     }
 
     static void clear() {
         if (active!=null) active.sparks.clear();
         active = null;
         level = null;
+        lastWakeTick = Long.MIN_VALUE;
+        lastWakeCapsules = 0;
+        lastWakeDisplaced = 0;
     }
 
     static FlowReplica view(Level world) {
@@ -86,9 +102,14 @@ final class FlowReplica {
 
     FlowSparks sparks() { return sparks; }
     long receivedTick() { return received; }
+    long flowTick() { return latest==null ? Long.MIN_VALUE : latest.tick; }
     TentacleWake wake() { return wake; }
 
     boolean accept(FlowPacket p,long now) {
+        return accept(p,now,null);
+    }
+
+    boolean accept(FlowPacket p,long now,WakePoseLookup poseLookup) {
         if (p.serial()<=serial) return false;
         boolean same = p.structure().equals(structure);
         if (p.center()==null) {
@@ -165,7 +186,33 @@ final class FlowReplica {
         structure = p.structure();
         revision = p.revision();
         received = now;
+        if (poseLookup!=null) applyWakePose(poseLookup.pose(p.structure(),p.tick()));
         return true;
+    }
+
+    private boolean applyWakePose(TentacleWake.Pose wakePose) {
+        if (wakePose==null) {
+            if (!wakeActive && wakeRecordedSerial==-1L && wakeRecordedPose==null) return false;
+            wake.reset();
+            wakeRecordedSerial = -1L;
+            wakeRecordedPose = null;
+            wakeActive = false;
+            wakeEpoch++;
+            lastWakeTick = Long.MIN_VALUE;
+            lastWakeCapsules = 0;
+            lastWakeDisplaced = 0;
+            return true;
+        }
+        boolean changed = !wakeActive;
+        if (wakeRecordedSerial!=latest.serial || wakeRecordedPose!=wakePose) {
+            wake.record(latest.tick,wakePose.frame(),wakePose.origin(),wakePose.divisor(),latest.center,latest.radius);
+            wakeRecordedSerial = latest.serial;
+            wakeRecordedPose = wakePose;
+            changed = true;
+        }
+        wakeActive = true;
+        if (changed) wakeEpoch++;
+        return changed;
     }
 
     private void forget() {
@@ -174,6 +221,12 @@ final class FlowReplica {
         wake.reset();
         wakeRecordedSerial = -1L;
         wakeRecordedPose = null;
+        wakeActive = false;
+        wakeEpoch++;
+        lastTelemetrySerial = -1L;
+        lastWakeTick = Long.MIN_VALUE;
+        lastWakeCapsules = 0;
+        lastWakeDisplaced = 0;
         lastSparkTick = Double.NaN;
         prior = latest = null;
         historyHead = historyCount = 0;
@@ -200,13 +253,10 @@ final class FlowReplica {
 
     int draw(long now,double partial,Sink sink,FlowPath.TargetProjector projector,TentacleWake.Pose wakePose) {
         if (!visible(now)) return 0;
-        boolean wakeUpdated = false;
-        if (wakePose!=null && (wakeRecordedSerial!=latest.serial || wakeRecordedPose!=wakePose)) {
-            wake.record(latest.tick,wakePose.frame(),wakePose.origin(),wakePose.divisor(),latest.center,latest.radius);
-            wakeRecordedSerial = latest.serial;
-            wakeRecordedPose = wakePose;
-            wakeUpdated = true;
-        }
+        boolean wakeUpdated = applyWakePose(wakePose);
+        TentacleWake evalWake = wakeActive ? wake : null;
+        boolean recordTelemetry = wakeActive && (lastTelemetrySerial!=latest.serial || wakeUpdated);
+        if (recordTelemetry) wake.resetDisplacedCount();
         double fraction = now>received ? 1 : Math.clamp(partial,0,1);
         double interpTick = prior==null ? latest.tick : prior.tick+(latest.tick-prior.tick)*fraction;
         if (Double.isNaN(lastSparkTick) || interpTick<lastSparkTick) {
@@ -234,19 +284,20 @@ final class FlowReplica {
                     track.cachedTick = interpTick; track.cachedFrac = fraction; track.sampled = -1;
                 }
             } else {
-                if (track.sampled!=latest.serial || wakeUpdated) {
+                if (track.sampled!=latest.serial || track.wakeEpoch!=wakeEpoch || wakeUpdated) {
                     var endCenter = laggedCenter(track.lag);
-                    var end = FlowPath.position(track.unit,endCenter,latest.radius,latest.tick,null,wake);
+                    var end = FlowPath.position(track.unit,endCenter,latest.radius,latest.tick,null,evalWake);
                     if (prior==null || track.since>prior.serial) {
                         track.from = end;
-                    } else if (track.sampled==prior.serial) {
+                    } else if (track.sampled==prior.serial && track.wakeEpoch==wakeEpoch) {
                         track.from = track.to;
                     } else {
                         var priorCenter = laggedCenter(track.lag+1);
-                        track.from = FlowPath.position(track.unit,priorCenter,prior.radius,prior.tick,null,wake);
+                        track.from = FlowPath.position(track.unit,priorCenter,prior.radius,prior.tick,null,evalWake);
                     }
                     track.to = end;
                     track.sampled = latest.serial;
+                    track.wakeEpoch = wakeEpoch;
                 }
                 track.shown = track.from==track.to ? track.to : track.from.lerp(track.to,fraction);
             }
@@ -256,6 +307,12 @@ final class FlowReplica {
                 sink.handoff(track.unit,track.shown,interpTick,latest.radius,ringCenter);
             else sink.cube(track.unit,track.shown,interpTick,latest.radius,ringCenter);
             drawn++;
+        }
+        if (recordTelemetry) {
+            lastWakeTick = latest.tick;
+            lastWakeCapsules = wake.lastCapsuleCount();
+            lastWakeDisplaced = wake.displacedUnits();
+            lastTelemetrySerial = latest.serial;
         }
         return drawn;
     }

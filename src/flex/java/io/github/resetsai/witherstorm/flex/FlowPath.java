@@ -471,13 +471,15 @@ final class FlowPath {
         double tiltY = ((TILT_X*c+TILT_Z*s)*TILT_SIN+(TILT_Z*c-TILT_X*s)*precSin)*r*tiltScale;
         double height = tiltY+(LAYER_STEP_Y[band]+localY)*thick;
 
-        var ring = center.add(c*r,height,s*r);
         if (age>=enter) {
-            if (wake!=null && unit.target==null && visualPhase(unit.visual)==PHASE_ORBIT) {
-                return wake.displace(ring,center,(long)Math.floor(tick));
+            double rx = center.x+c*r, ry = center.y+height, rz = center.z+s*r;
+            if (wake!=null && unit.target==null && visualPhase(unit.visual)==PHASE_ORBIT
+                    && wake.displaceInto(rx,ry,rz,center.x,center.y,center.z,(long)Math.floor(tick))) {
+                return new Vec3(rx+wake.outX(),ry+wake.outY(),rz+wake.outZ());
             }
-            return ring;
+            return new Vec3(rx,ry,rz);
         }
+        var ring = center.add(c*r,height,s*r);
 
         // Asymmetric double-helix ascent + ~0.3s throat compression deceleration around t=0.84.
         double throatWindow = Math.clamp((t-0.76)/0.16,0.0,1.0);

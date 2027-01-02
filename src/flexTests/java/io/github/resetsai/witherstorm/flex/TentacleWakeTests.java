@@ -1,13 +1,17 @@
 package io.github.resetsai.witherstorm.flex;
 
 import com.mojang.logging.LogUtils;
+import io.github.resetsai.witherstorm.flex.motion.ArmDirector;
 import io.github.resetsai.witherstorm.flex.motion.StormFrame;
 import io.github.resetsai.witherstorm.flex.motion.StormRig;
 import io.github.resetsai.witherstorm.flex.motion.StormScore;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -22,6 +26,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import org.slf4j.Logger;
 
 /**
@@ -30,10 +36,10 @@ import org.slf4j.Logger;
  * 2. Bounded 2-3 block repulsion, zero hard-clip, monotonic 4-tick settle, and zero-alloc fast path.
  * 3. Strict phase isolation (PHASE_ORBIT only; exact zero on REPAIR_DIRECT/RECALL/LINED_DEFLECT/OVERCAP_SHRED/ascent).
  * 4. Server-client bit-identical parity via FlowReplica + StormShadow double-draw safety (non-vacuous displaced hits).
- * 5. Multi-arm overlap accumulation, normal-preserving tangent clamp, 16-tick wraparound, and stale-tick rejection.
- * 6. FlowReplica multi-tick wake interpolation, 1-3 tick gap retention, >=4 tick jump reset, and mid-tick pose update.
- * 7. RingKnockdown integration under active wake (displaced drop pos, bounded cold-tick velocity, clean teardown).
- * 8. 8,192-unit wake hot-path latency & non-zero hit-rate sanity check.
+ * 5. Multi-arm overlap accumulation, current-tick clearance priority (#3), deep penetration decay (#7), 16-tick wraparound.
+ * 6. FlowReplica authoritative-tick capture on skipped frames (#1), PoseClock non-jitter anchor (#2), null-pose invalidation (#6).
+ * 7. StormPaths float-quantization round-trip parity (#5) and real FlowPath.position 0-extra-byte allocation parity (#4).
+ * 8. RingKnockdown integration under active wake + strict 8,192-unit <=0.50ms/tick server & 0-alloc perf budget (#8).
  */
 @GameTestHolder("witherstorm")
 @PrefixGameTestTemplate(false)
@@ -41,6 +47,21 @@ public final class TentacleWakeTests {
     private static final Logger LOG = LogUtils.getLogger();
 
     private TentacleWakeTests() {}
+
+    private static com.sun.management.ThreadMXBean threadAllocBean() {
+        var bean = ManagementFactory.getThreadMXBean();
+        if (bean instanceof com.sun.management.ThreadMXBean sun && sun.isThreadAllocatedMemorySupported()) {
+            if (!sun.isThreadAllocatedMemoryEnabled()) sun.setThreadAllocatedMemoryEnabled(true);
+            return sun;
+        }
+        return null;
+    }
+
+    private static long measureAllocBytes(com.sun.management.ThreadMXBean bean, Runnable work) {
+        long before = bean.getCurrentThreadAllocatedBytes();
+        work.run();
+        return bean.getCurrentThreadAllocatedBytes() - before;
+    }
 
     private static StormFrame findIntersectingArmFrame(StormRig rig, BlockPos origin, int divisor, Vec3 center, double radius) {
         TentacleCapsules probe = new TentacleCapsules();
@@ -71,7 +92,6 @@ public final class TentacleWakeTests {
         Vec3 center = Vec3.atLowerCornerOf(origin);
         double rFull = 3000.0;
 
-        // 1. Rest pose culls all inner arms (G04..G09, G16..G20); at 2x radius even outer G02/G03 are culled.
         int innerMask = ~((1 << 2) | (1 << 3));
         TentacleCapsules caps = new TentacleCapsules();
         int restCount = caps.sample(rig.rest(), origin, 1, center, rFull, 10L);
@@ -81,13 +101,11 @@ public final class TentacleWakeTests {
         helper.assertTrue(farCount == 0 && caps.armsIntersecting() == 0,
                 "Expected 0 intersecting capsules when all arms stay inside 0.90*R, got " + farCount);
 
-        // 2. Null / NaN inputs never throw and clear state cleanly.
         helper.assertTrue(caps.sample(null, origin, 1, center, rFull, 11L) == 0, "Null frame must return 0");
         helper.assertTrue(caps.sample(rig.rest(), origin, 0, center, rFull, 12L) == 0, "Zero divisor must return 0");
         helper.assertTrue(caps.sample(rig.rest(), origin, 1, center, Double.NaN, 13L) == 0, "NaN radius must return 0");
         helper.assertTrue(caps.outsideBounds(Double.NaN, 0, 0, 2.5), "NaN coord must be rejected by outsideBounds");
 
-        // 3. Real active beat pose MUST intersect outer arm(s) (G02/G03) and cull inner arms (no vacuous fallback).
         StormFrame active = findIntersectingArmFrame(rig, origin, 1, center, rFull);
         helper.assertTrue(active != null, "Expected at least one authored StormScore beat to intersect 0.90*R");
         int nFull = caps.sample(active, origin, 1, center, rFull, 20L);
@@ -96,7 +114,6 @@ public final class TentacleWakeTests {
         helper.assertTrue((caps.armMask() & innerMask) == 0,
                 "Inner arms should be culled by 0.90*R broad phase, mask=" + Integer.toBinaryString(caps.armMask()));
 
-        // Scale invariance: divisor=30 with R=3000/30=100 yields the exact same arm mask and capsule count.
         TentacleCapsules scaled = new TentacleCapsules();
         int nScaled = scaled.sample(active, origin, 30, center, rFull / 30.0, 20L);
         helper.assertTrue(nScaled == nFull && scaled.armMask() == caps.armMask(),
@@ -123,7 +140,6 @@ public final class TentacleWakeTests {
         TentacleWake wake = new TentacleWake();
         wake.record(tick, snap);
 
-        // 1. Displaced at tick+0: strictly positive, bounded <= MAX_DISPLACEMENT (3.0), zero hard-clip.
         double[] d = new double[5];
         for (int age = 0; age < 5; age++) {
             Vec3 p = wake.displace(basePos, center, tick + age);
@@ -135,12 +151,10 @@ public final class TentacleWakeTests {
                 helper.assertTrue(gapAfter >= 0.0, "Expected zero hard-clip after displacement, gap=" + gapAfter);
             }
         }
-        // 2. Strictly monotonic 4-tick decay to exact zero at age == 4.
         helper.assertTrue(d[0] > d[1] && d[1] > d[2] && d[2] > d[3] && d[3] > 0.0 && d[4] == 0.0,
-                String.format("Expected strict 4-tick monotonic decay, got %.4f -> %.4f -> %.4f -> %.4f -> %.4f",
+                String.format(Locale.ROOT, "Expected strict 4-tick monotonic decay, got %.4f -> %.4f -> %.4f -> %.4f -> %.4f",
                         d[0], d[1], d[2], d[3], d[4]));
 
-        // 3. Far point and NaN point return the exact same Vec3 instance (zero allocation fast path).
         Vec3 farPos = basePos.add(50.0, 0.0, 50.0);
         helper.assertTrue(wake.displace(farPos, center, tick) == farPos,
                 "Far point must return identical Vec3 reference with zero allocation");
@@ -148,7 +162,6 @@ public final class TentacleWakeTests {
         helper.assertTrue(wake.displace(nanPos, center, tick) == nanPos,
                 "NaN Vec3 must return identical reference without throwing");
 
-        // 4. Penetrating unit (0.6 blocks inside capsule skin) is pushed outside the capsule surface.
         Vec3 insidePos = capCenter.add(0.0, capR - 0.6, 0.0);
         Vec3 pushed = wake.displace(insidePos, center, tick);
         helper.assertTrue(pushed.distanceTo(insidePos) <= TentacleWake.MAX_DISPLACEMENT + 1e-6,
@@ -157,7 +170,6 @@ public final class TentacleWakeTests {
                 "Normal-preserving tangent clamp must keep full 3.0 normal push (gap >= 2.4), got "
                         + snap.minSurfaceGap(pushed.x, pushed.y, pushed.z));
 
-        // 5. Non-finite / negative tick safety (never throws).
         double[] scratch = new double[3];
         helper.assertTrue(!wake.displace(Double.NaN, 0, 0, 0, 0, 0, tick, scratch), "NaN must return false");
         helper.assertTrue(!wake.displace(basePos.x, basePos.y, basePos.z, center.x, center.y, center.z, -5L, scratch),
@@ -181,12 +193,10 @@ public final class TentacleWakeTests {
         TentacleWake wake = new TentacleWake();
         wake.record(tick, snap);
 
-        // PHASE_ORBIT IS displaced.
         Vec3 orbitWithWake = FlowPath.position(orbit, center, radius, tick, null, wake);
         helper.assertTrue(orbitWithWake.distanceTo(baseOrbit) > 0.5,
                 "PHASE_ORBIT unit must be displaced by intersecting wake");
 
-        // All non-orbit phases MUST have exact zero displacement.
         int[] isolatedPhases = {
                 FlowPath.PHASE_REPAIR_DIRECT,
                 FlowPath.PHASE_REPAIR_RECALL,
@@ -201,7 +211,6 @@ public final class TentacleWakeTests {
                     "Phase " + phase + " must have exact zero wake displacement");
         }
 
-        // Targeted repair & deflect units MUST have exact zero wake displacement.
         FlowPath.Target deflectTarget = new FlowPath.Target(BlockPos.containing(center.add(5, 0, 5)), tick - 10L, 60,
                 Direction.SOUTH, FlowPath.Target.MODE_DEFLECT);
         FlowPath.Unit targetedDeflect = orbitUnit(id, center, radius, FlowPath.PHASE_LINED_DEFLECT, deflectTarget);
@@ -215,7 +224,6 @@ public final class TentacleWakeTests {
                 .equals(FlowPath.position(targetedRepair, center, radius, tick, null, wake)),
                 "Targeted MODE_REPAIR unit must have exact zero wake displacement");
 
-        // Pre-ingress ascent (age < enter) MUST have exact zero wake displacement.
         long ascentTick = 20L;
         Vec3 ascentPos = FlowPath.position(orbit, center, radius, ascentTick);
         TentacleCapsules ascentSnap = new TentacleCapsules();
@@ -237,8 +245,6 @@ public final class TentacleWakeTests {
         StormFrame frame = findIntersectingArmFrame(rig, probeOrigin, 30, center, radius);
         helper.assertTrue(frame != null, "Expected real intersecting StormFrame at 1:30 scale");
 
-        // Sample real outer-arm capsule offset from this StormFrame and align storm origin so the real capsule
-        // intersects orbiting units directly, exercising non-zero server-client parity without vacuous zeros.
         TentacleCapsules probe = new TentacleCapsules();
         int probeCount = probe.sample(frame, probeOrigin, 30, center, radius, 0L);
         helper.assertTrue(probeCount > 0, "Probe must emit >0 capsules");
@@ -258,7 +264,6 @@ public final class TentacleWakeTests {
         Vec3 targetUnitPos = FlowPath.position(units.getFirst(), center, radius, tick, null, null);
         BlockPos origin = BlockPos.containing(targetUnitPos.subtract(capOff));
 
-        // Server-side wake evaluation.
         TentacleWake serverWake = new TentacleWake();
         int capCount = serverWake.record(tick, frame, origin, 30, center, radius);
         helper.assertTrue(capCount > 0, "Server wake must record >0 real capsules, got " + capCount);
@@ -273,7 +278,6 @@ public final class TentacleWakeTests {
         helper.assertTrue(displacedCount > 0,
                 "Parity test must exercise >=1 genuinely displaced unit under real arm capsules, got 0");
 
-        // Client-side FlowReplica evaluation (simulating renderShadow + render double draw).
         FlowReplica replica = new FlowReplica();
         FlowPacket pkt = new FlowPacket(stageId, 1L, tick, -1L, 1L, center, radius, units, List.of());
         helper.assertTrue(replica.accept(pkt, 1000L), "FlowReplica must accept snapshot");
@@ -294,10 +298,71 @@ public final class TentacleWakeTests {
                     "Server-client wake parity mismatch for " + u.id());
         }
 
-        // Null wakePose must never throw (StormShadow safety).
-        int drawnNull = replica.draw(1000L, 1.0, (id, pos) -> {}, null, null);
+        // Finding #6: Passing null wakePose on the SAME serial MUST invalidate cached displaced endpoints
+        // and produce exact zero residual offset vs wake==null!
+        Map<UUID, Vec3> nullPass = new HashMap<>();
+        int drawnNull = replica.draw(1000L, 1.0, (id, pos) -> nullPass.put(id, pos), null, null);
         helper.assertTrue(drawnNull == units.size(), "Null wakePose draw must succeed cleanly");
+        for (var u : units) {
+            Vec3 base = FlowPath.position(u, center, radius, tick, null, null);
+            helper.assertTrue(base.equals(nullPass.get(u.id())),
+                    "Finding #6: null wakePose on same serial must clear displaced cache for " + u.id());
+        }
+        // Next tick with null wakePose MUST also stay exact zero residual offset.
+        FlowPacket pktNext = new FlowPacket(stageId, 2L, tick + 1L, 1L, 1L, center, radius, List.of(), List.of());
+        helper.assertTrue(replica.accept(pktNext, 1001L), "Accept next tick");
+        Map<UUID, Vec3> nextNullPass = new HashMap<>();
+        replica.draw(1001L, 1.0, (id, pos) -> nextNullPass.put(id, pos), null, null);
+        for (var u : units) {
+            Vec3 baseNext = FlowPath.position(u, center, radius, tick + 1L, null, null);
+            helper.assertTrue(baseNext.equals(nextNullPass.get(u.id())),
+                    "Finding #6: null wakePose on next tick must not consume stale wake snapshots");
+        }
         LOG.info("R4_1_PARITY capsules={} displacedUnits={}/{}", capCount, displacedCount, units.size());
+        helper.succeed();
+    }
+
+    @GameTest(template = "joint", batch = "r41Wake", timeoutTicks = 200)
+    public static void tentacleWakeClearanceAndDeepPenetrationDecay(GameTestHelper helper) {
+        Vec3 center = Vec3.ZERO;
+        Vec3 p = new Vec3(100.0, 0.0, 0.0);
+
+        // Finding #3a: t-1 Z-axis capsule at x=110, t capsule at x=88.75, r=10, p=(100,0,0) (gap0=+1.25).
+        TentacleCapsules prev = new TentacleCapsules();
+        prev.addSynthetic(2, 110.0, 0.0, -20.0, 110.0, 0.0, 20.0, 10.0, 10L);
+        TentacleCapsules curr = new TentacleCapsules();
+        curr.addSynthetic(2, 88.75, 0.0, -20.0, 88.75, 0.0, 20.0, 10.0, 11L);
+        TentacleWake w3 = new TentacleWake();
+        w3.record(10L, prev);
+        w3.record(11L, curr);
+        Vec3 out = w3.displace(p, center, 11L);
+        double gap = curr.minSurfaceGap(out.x, out.y, out.z);
+        helper.assertTrue(gap >= 1.25 - 1e-6,
+                "Finding #3a: current-tick contact must win; minSurfaceGap must be >= 1.25, got " + gap);
+
+        // Finding #3b: snap0 outside WAKE_MARGIN (x=87.4, gap0=+2.60) while t-1 pushes -X -> must project out inward push.
+        TentacleCapsules currFar = new TentacleCapsules();
+        currFar.addSynthetic(2, 87.4, 0.0, -20.0, 87.4, 0.0, 20.0, 10.0, 11L);
+        TentacleWake w3b = new TentacleWake();
+        w3b.record(10L, prev);
+        w3b.record(11L, currFar);
+        Vec3 outFar = w3b.displace(p, center, 11L);
+        double gapFar = currFar.minSurfaceGap(outFar.x, outFar.y, outFar.z);
+        helper.assertTrue(gapFar >= 2.60 - 1e-6,
+                "Finding #3b: historical offset must not reduce snap0 clearance below 2.60, got " + gapFar);
+
+        // Finding #7: r=50, 4 blocks from axis, 1 snapshot -> strictly monotonic 3.0 -> 1.6875 -> 0.75 -> 0.1875 -> 0.0.
+        TentacleCapsules deep = new TentacleCapsules();
+        deep.addSynthetic(3, 100.0, 0.0, -20.0, 100.0, 0.0, 20.0, 50.0, 10L);
+        TentacleWake w7 = new TentacleWake();
+        w7.record(10L, deep);
+        Vec3 pDeep = new Vec3(104.0, 0.0, 0.0);
+        double[] expected = {3.0, 1.6875, 0.75, 0.1875, 0.0};
+        for (int age = 0; age < expected.length; age++) {
+            double actual = w7.displace(pDeep, center, 10L + age).distanceTo(pDeep);
+            helper.assertTrue(Math.abs(actual - expected[age]) <= 1e-6,
+                    "Finding #7 age=" + age + ": expected " + expected[age] + ", got " + actual);
+        }
         helper.succeed();
     }
 
@@ -306,7 +371,6 @@ public final class TentacleWakeTests {
         Vec3 center = new Vec3(0.0, 660.0, 0.0);
         Vec3 pos = new Vec3(100.0, 660.0, 0.0);
 
-        // 1. Two overlapping distinct arms (G02 from -Y, G03 from -X) both contribute to displacement.
         TentacleCapsules singleArm = new TentacleCapsules();
         singleArm.addSynthetic(2, pos.x, pos.y - 3.6, pos.z - 5.0, pos.x, pos.y - 3.6, pos.z + 5.0, 2.0, 10L);
         TentacleWake singleWake = new TentacleWake();
@@ -325,15 +389,13 @@ public final class TentacleWakeTests {
         helper.assertTrue(dispDual.distanceTo(pos) <= TentacleWake.MAX_DISPLACEMENT + 1e-6,
                 "Multi-arm combined push must remain <= MAX_DISPLACEMENT");
 
-        // 2. 16-tick ring buffer wraparound and stale out-of-order tick rejection.
         TentacleWake ring = new TentacleWake();
         ring.record(10L, singleArm);
         helper.assertTrue(ring.snapshotAt(10L) != null, "Tick 10 must be present");
-        ring.record(26L, dualArm); // 26 & 15 == 10 & 15
+        ring.record(26L, dualArm);
         helper.assertTrue(ring.snapshotAt(10L) == null && ring.snapshotAt(26L) != null,
                 "Tick 26 must wrap and replace tick 10 cleanly");
         helper.assertTrue(ring.capsuleCountAt(26L) == 2, "Tick 26 must retain 2 capsules");
-        // Attempt stale out-of-order write for tick 10 (<= latestTick - HISTORY) must be ignored.
         ring.record(10L, singleArm);
         helper.assertTrue(ring.snapshotAt(26L) != null && ring.capsuleCountAt(26L) == 2,
                 "Stale tick 10 must not clobber live tick 26 slot");
@@ -341,61 +403,197 @@ public final class TentacleWakeTests {
     }
 
     @GameTest(template = "joint", batch = "r41Wake", timeoutTicks = 200)
-    public static void tentacleWakeReplicaInterpolationAndGapHandling(GameTestHelper helper) {
+    public static void tentacleWakeReplicaSkippedDrawAndClockParity(GameTestHelper helper) {
         StormRig rig = StormAssets.load().join();
-        BlockPos origin = new BlockPos(80, 660, 160);
-        Vec3 center = Vec3.atLowerCornerOf(origin);
+        BlockPos probeOrigin = new BlockPos(80, 660, 160);
+        Vec3 center = Vec3.atLowerCornerOf(probeOrigin);
         double radius = 100.0;
         UUID stageId = UUID.randomUUID();
-        StormFrame frame = findIntersectingArmFrame(rig, origin, 30, center, radius);
-        helper.assertTrue(frame != null, "Expected intersecting frame");
+        StormFrame hitFrame = findIntersectingArmFrame(rig, probeOrigin, 30, center, radius);
+        helper.assertTrue(hitFrame != null, "Expected intersecting frame");
+
+        TentacleCapsules probe = new TentacleCapsules();
+        int probeCount = probe.sample(hitFrame, probeOrigin, 30, center, radius, 0L);
+        int lastIdx = probeCount - 1;
+        Vec3 capOff = new Vec3(
+                0.5 * (probe.ax[lastIdx] + probe.bx[lastIdx]) - probeOrigin.getX(),
+                0.5 * (probe.ay[lastIdx] + probe.by[lastIdx]) - probeOrigin.getY(),
+                0.5 * (probe.az[lastIdx] + probe.bz[lastIdx]) - probeOrigin.getZ());
 
         UUID uid = new UUID(0x52340004L, 0x10000001L);
-        FlowPath.Unit unit = orbitUnit(uid, center, radius, FlowPath.PHASE_ORBIT, null);
+        short vis = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STONE, 0);
+        FlowPath.Unit unit = new FlowPath.Unit(uid, 0L, center.add(12.0, -8.0, 4.0), null, null, vis, null);
         long t0 = FlowPath.ingress(unit, center, radius) + 200L;
+        Vec3 pAtT0 = FlowPath.position(unit, center, radius, t0, null, null);
+        BlockPos hitOrigin = BlockPos.containing(pAtT0.subtract(capOff));
+        BlockPos farOrigin = hitOrigin.offset(0, 500, 0); // No contact on t0+1
+
+        TentacleWake.Pose poseHit = new TentacleWake.Pose(hitFrame, hitOrigin, 30);
+        TentacleWake.Pose poseMiss = new TentacleWake.Pose(hitFrame, farOrigin, 30);
+        FlowReplica.WakePoseLookup lookup = (id, ft) -> ft == t0 ? poseHit : poseMiss;
+
+        // Finding #1: Control draws on t0 AND t0+1; Skipped accepts t0 & t0+1 without drawing t0!
+        FlowReplica control = new FlowReplica();
+        FlowReplica skipped = new FlowReplica();
+        FlowPacket pkt0 = new FlowPacket(stageId, 1L, t0, -1L, 1L, center, radius, List.of(unit), List.of());
+        FlowPacket pkt1 = new FlowPacket(stageId, 2L, t0 + 1L, 1L, 1L, center, radius, List.of(), List.of());
+
+        helper.assertTrue(control.accept(pkt0, 100L, lookup), "control accept t0");
+        control.draw(100L, 1.0, (id, p) -> {}, null, poseHit);
+        helper.assertTrue(control.accept(pkt1, 101L, lookup), "control accept t0+1");
+        Vec3[] ctrlPos = new Vec3[1];
+        control.draw(101L, 1.0, (id, p) -> ctrlPos[0] = p, null, poseMiss);
+
+        helper.assertTrue(skipped.accept(pkt0, 100L, lookup), "skipped accept t0");
+        // Intentionally skip draw() on t0!
+        helper.assertTrue(skipped.accept(pkt1, 101L, lookup), "skipped accept t0+1");
+        Vec3[] skipPos = new Vec3[1];
+        skipped.draw(101L, 1.0, (id, p) -> skipPos[0] = p, null, poseMiss);
+
+        Vec3 baseT1 = FlowPath.position(unit, center, radius, t0 + 1L, null, null);
+        helper.assertTrue(ctrlPos[0].distanceTo(baseT1) > 0.25,
+                "Control must experience decaying wake from t0 on t0+1");
+        helper.assertTrue(skipPos[0].distanceTo(ctrlPos[0]) <= 1e-6,
+                "Finding #1: Skipping draw on t0 must preserve exact t0 wake decay on t0+1, diff="
+                        + skipPos[0].distanceTo(ctrlPos[0]));
+
+        // Finding #2: PoseClock advances deterministically on flowTick even when packets arrive on the SAME client tick.
+        TentacleWake.PoseClock clock = new TentacleWake.PoseClock();
+        Object pktTokenA = new Object();
+        Object pktTokenB = new Object();
+        long pt0 = clock.resolve(stageId, pktTokenA, StormPacket.Mode.LIVE, false, 1000L, 500L);
+        long pt1 = clock.resolve(stageId, pktTokenA, StormPacket.Mode.LIVE, false, 1000L, 501L);
+        long pt2 = clock.resolve(stageId, pktTokenA, StormPacket.Mode.LIVE, false, 1000L, 502L);
+        helper.assertTrue(pt0 == 1000L && pt1 == 1001L && pt2 == 1002L,
+                "Finding #2: non-liveUpdates PoseClock must advance with flowTick regardless of arrival jitter");
+        // Refresh with new StormPacket re-anchors cleanly; BIND returns 0; liveUpdates returns serverTime.
+        long ptRefresh = clock.resolve(stageId, pktTokenB, StormPacket.Mode.LIVE, false, 1040L, 540L);
+        helper.assertTrue(ptRefresh == 1040L, "New StormPacket must re-anchor PoseClock");
+        helper.assertTrue(clock.resolve(stageId, pktTokenB, StormPacket.Mode.BIND, false, 1040L, 541L) == 0L,
+                "BIND mode must resolve to 0");
+        helper.assertTrue(clock.resolve(stageId, pktTokenB, StormPacket.Mode.LIVE, true, 1045L, 545L) == 1045L,
+                "liveUpdates must resolve directly to serverTime");
+
+        // Continuous partial=0.5 interpolation, 2-tick gap retention, >=4 tick jump reset, and forget().
         FlowReplica replica = new FlowReplica();
-        TentacleWake.Pose pose = new TentacleWake.Pose(frame, origin, 30);
-
-        // Continuous ticks t0 -> t0+1: partial=0.5 must interpolate cleanly between t0 and t0+1.
-        helper.assertTrue(replica.accept(new FlowPacket(stageId, 1L, t0, -1L, 1L, center, radius, List.of(unit), List.of()), 100L),
-                "Accept t0");
+        helper.assertTrue(replica.accept(pkt0, 100L, lookup), "Accept t0");
         Vec3[] p0 = new Vec3[1];
-        replica.draw(100L, 1.0, (id, p) -> p0[0] = p, null, pose);
-
-        helper.assertTrue(replica.accept(new FlowPacket(stageId, 2L, t0 + 1L, 1L, 1L, center, radius, List.of(), List.of()), 101L),
-                "Accept t0+1");
+        replica.draw(100L, 1.0, (id, p) -> p0[0] = p, null, poseHit);
+        helper.assertTrue(replica.accept(pkt1, 101L, lookup), "Accept t0+1");
         Vec3[] pMid = new Vec3[1], p1 = new Vec3[1];
-        replica.draw(101L, 0.5, (id, p) -> pMid[0] = p, null, pose);
-        replica.draw(101L, 1.0, (id, p) -> p1[0] = p, null, pose);
-        Vec3 expectedMid = p0[0].lerp(p1[0], 0.5);
-        helper.assertTrue(pMid[0].distanceTo(expectedMid) < 1e-6,
+        replica.draw(101L, 0.5, (id, p) -> pMid[0] = p, null, poseMiss);
+        replica.draw(101L, 1.0, (id, p) -> p1[0] = p, null, poseMiss);
+        helper.assertTrue(pMid[0].distanceTo(p0[0].lerp(p1[0], 0.5)) < 1e-6,
                 "Continuous partial=0.5 must equal lerp(from, to, 0.5)");
 
-        // 2-tick dropped-packet gap (t0+1 -> t0+3): wake history from t0+1 MUST be retained (not wiped).
         helper.assertTrue(replica.accept(new FlowPacket(stageId, 3L, t0 + 3L, -1L, 3L, center, radius, List.of(unit), List.of()), 103L),
                 "Accept t0+3 after 2-tick gap");
         helper.assertTrue(replica.wake().snapshotAt(t0 + 1L) != null,
-                "1-3 tick packet gap must retain recent wake ring-buffer slot for smooth decay");
+                "1-3 tick packet gap must retain recent wake ring-buffer slot");
 
-        // Mid-tick pose update on the same latest.serial must re-record wake cleanly.
-        TentacleWake.Pose restPose = new TentacleWake.Pose(rig.rest(), origin, 30);
-        replica.draw(103L, 1.0, (id, p) -> {}, null, pose);
-        int beforeMask = replica.wake().armMaskAt(t0 + 3L);
-        replica.draw(103L, 1.0, (id, p) -> {}, null, restPose);
-        helper.assertTrue(replica.wake().snapshotAt(t0 + 3L) != null && beforeMask >= 0,
-                "Mid-tick pose update must succeed cleanly");
-
-        // >= 4 tick jump (t0+3 -> t0+8): wake MUST reset.
         helper.assertTrue(replica.accept(new FlowPacket(stageId, 4L, t0 + 8L, -1L, 4L, center, radius, List.of(unit), List.of()), 108L),
                 "Accept t0+8 after 5-tick jump");
         helper.assertTrue(replica.wake().snapshotAt(t0 + 3L) == null && replica.wake().latestTick() == Long.MIN_VALUE,
                 "Gap >= WAKE_WINDOW (4 ticks) must reset wake buffer");
 
-        // Null-center forget must clear wake cleanly.
-        replica.draw(108L, 1.0, (id, p) -> {}, null, pose);
+        replica.draw(108L, 1.0, (id, p) -> {}, null, poseHit);
         helper.assertTrue(replica.wake().snapshotAt(t0 + 8L) != null, "Wake recorded at t0+8");
         replica.accept(FlowPacket.hide(stageId, 5L, t0 + 9L), 109L);
         helper.assertTrue(replica.wake().latestTick() == Long.MIN_VALUE, "Null-center forget must reset wake");
+        helper.succeed();
+    }
+
+    @GameTest(template = "joint", batch = "r41Wake", timeoutTicks = 200)
+    public static void tentacleWakeQuantizationAndFlowPathAllocParity(GameTestHelper helper) {
+        // Finding #5: Controlled-arm server quantization vs client float-wire StormPaths round-trip parity (<= 1e-6).
+        StormRig rig = StormAssets.load().join();
+        var armG3 = rig.arm(3);
+        int root = armG3.root();
+        int last = armG3.last();
+        Vector3dc[][] rawPaths = new Vector3dc[21][];
+        Vector3dc[][] wirePaths = new Vector3dc[21][];
+        rawPaths[3] = new Vector3dc[last + 1];
+        wirePaths[3] = new Vector3dc[last + 1];
+        for (int i = 0; i <= last; i++) {
+            var base = armG3.point(i);
+            // Perturb controlled stations by a tiny sub-ULP-exceeding offset that preserves ArmDirector.validate (±4%)
+            // while forcing genuine double -> float32 quantization loss matching StormPaths.java:51-65.
+            double x = i > root ? base.x() + 0.00013 : base.x();
+            double y = i > root ? base.y() + 0.00017 : base.y();
+            double z = i > root ? base.z() - 0.00011 : base.z();
+            rawPaths[3][i] = new Vector3d(x, y, z);
+            // Simulate StormPaths.java:51-65 float wire encode/decode (writeFloat -> readFloat)
+            wirePaths[3][i] = i > root
+                    ? new Vector3d((float) x, (float) y, (float) z)
+                    : new Vector3d(base.x(), base.y(), base.z());
+        }
+        helper.assertTrue(rawPaths[3][last].x() != wirePaths[3][last].x(),
+                "Test setup must trigger genuine double->float quantization difference");
+        var cue = new StormScore.Cue(StormScore.Beat.IDLE, 0, 1, 0, 0, -1, 0L);
+        StormFrame serverFrame = rig.frame(StormScore.sample(0, cue), ArmDirector.interpolate(rawPaths, rawPaths, 1.0));
+        StormFrame clientFrame = rig.frame(StormScore.sample(0, cue), ArmDirector.interpolate(wirePaths, wirePaths, 1.0));
+
+        BlockPos origin = BlockPos.ZERO;
+        Vec3 center = Vec3.ZERO;
+        double radius = 3000.0;
+        TentacleWake serverWake = new TentacleWake();
+        TentacleWake clientWake = new TentacleWake();
+        int sc = serverWake.record(10L, serverFrame, origin, 1, center, radius, 1 << 3);
+        int cc = clientWake.record(10L, clientFrame, origin, 1, center, radius, 0);
+        helper.assertTrue(sc > 0 && sc == cc, "Quantized server and wire-decoded client must emit identical capsule counts");
+
+        var sSnap = serverWake.snapshotAt(10L);
+        Vec3 probePt = new Vec3(sSnap.bx[sc - 1] + sSnap.radius[sc - 1] + 1.25, sSnap.by[sc - 1], sSnap.bz[sc - 1]);
+        Vec3 sOut = serverWake.displace(probePt, center, 10L);
+        Vec3 cOut = clientWake.displace(probePt, center, 10L);
+        helper.assertTrue(sOut.distanceTo(probePt) > 0.5, "Probe point must be displaced by controlled arm");
+        helper.assertTrue(sOut.distanceTo(cOut) <= 1e-6,
+                "Finding #5: Server quantized wake must match float-wire client wake within 1e-6, diff=" + sOut.distanceTo(cOut));
+
+        // Finding #4: Real FlowPath.position allocation-bytes parity (hit & far == 0 extra bytes vs wake==null).
+        var allocBean = threadAllocBean();
+        helper.assertTrue(allocBean != null, "JDK 21 ThreadMXBean allocation tracking must be supported");
+        Vec3 ringCenter = new Vec3(80.0, 660.0, 160.0);
+        double ringR = 100.0;
+        FlowPath.Unit unit = orbitUnit(new UUID(0x52340008L, 0x10000001L), ringCenter, ringR, FlowPath.PHASE_ORBIT, null);
+        long tick = FlowPath.ingress(unit, ringCenter, ringR) + 200L;
+        Vec3 basePos = FlowPath.position(unit, ringCenter, ringR, tick, null, null);
+
+        TentacleCapsules hitSnap = new TentacleCapsules();
+        hitSnap.addSynthetic(3, basePos.x - 10.0, basePos.y - 3.4, basePos.z,
+                basePos.x + 10.0, basePos.y - 3.4, basePos.z, 3.0, tick);
+        TentacleWake hitWake = new TentacleWake();
+        hitWake.record(tick, hitSnap);
+
+        TentacleCapsules farSnap = new TentacleCapsules();
+        farSnap.addSynthetic(3, basePos.x + 500.0, basePos.y, basePos.z,
+                basePos.x + 520.0, basePos.y, basePos.z, 3.0, tick);
+        TentacleWake farWake = new TentacleWake();
+        farWake.record(tick, farSnap);
+
+        double sink = 0.0;
+        for (int w = 0; w < 2000; w++) {
+            sink += FlowPath.position(unit, ringCenter, ringR, tick, null, null).x;
+            sink += FlowPath.position(unit, ringCenter, ringR, tick, null, hitWake).x;
+            sink += FlowPath.position(unit, ringCenter, ringR, tick, null, farWake).x;
+        }
+        helper.assertTrue(Double.isFinite(sink), "Warmup sink must be finite");
+
+        final int iters = 1024;
+        long withoutWake = measureAllocBytes(allocBean, () -> {
+            for (int i = 0; i < iters; i++) FlowPath.position(unit, ringCenter, ringR, tick, null, null);
+        });
+        long withHit = measureAllocBytes(allocBean, () -> {
+            for (int i = 0; i < iters; i++) FlowPath.position(unit, ringCenter, ringR, tick, null, hitWake);
+        });
+        long withFar = measureAllocBytes(allocBean, () -> {
+            for (int i = 0; i < iters; i++) FlowPath.position(unit, ringCenter, ringR, tick, null, farWake);
+        });
+        LOG.info("R4_1_ALLOC_PARITY without={} withHit={} withFar={}", withoutWake, withHit, withFar);
+        helper.assertTrue(withHit - withoutWake <= 0L,
+                "Finding #4: FlowPath.position with hitting wake must add 0 extra bytes, delta=" + (withHit - withoutWake));
+        helper.assertTrue(withFar - withoutWake <= 0L,
+                "Finding #4: FlowPath.position with far wake must add 0 extra bytes, delta=" + (withFar - withoutWake));
         helper.succeed();
     }
 
@@ -445,7 +643,6 @@ public final class TentacleWakeTests {
         helper.onEachTick(() -> {
             if (!level.isPositionEntityTicking(dropBp)) return;
             try {
-                // Blast at un-waked basePos with small radius 0.6 must MISS; blast at wakedPos must HIT.
                 var miss = RingKnockdown.knockdownExplosion(supply, level, basePos, 0.6,
                         StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, wake);
                 helper.assertTrue(miss.isEmpty(), "Blast at un-waked basePos must miss displaced unit");
@@ -495,21 +692,42 @@ public final class TentacleWakeTests {
             }
             wake.record(t, snap);
         }
-        double[] out = new double[3];
-        for (int w = 0; w < 20; w++) {
-            for (int i = 0; i < n; i++) wake.displace(px[i], py[i], pz[i], center.x, center.y, center.z, 103L, out);
+        // Warmup 100 full 8,192-unit ticks for C2 stabilization.
+        for (int w = 0; w < 100; w++) {
+            for (int i = 0; i < n; i++) wake.displaceInto(px[i], py[i], pz[i], center.x, center.y, center.z, 103L);
         }
-        long startNs = System.nanoTime();
+        double[] tickMs = new double[50];
         int hits = 0;
         for (int iter = 0; iter < 50; iter++) {
+            long t0 = System.nanoTime();
             for (int i = 0; i < n; i++) {
-                if (wake.displace(px[i], py[i], pz[i], center.x, center.y, center.z, 103L, out)) hits++;
+                if (wake.displaceInto(px[i], py[i], pz[i], center.x, center.y, center.z, 103L)) hits++;
             }
+            tickMs[iter] = (System.nanoTime() - t0) / 1_000_000.0;
         }
-        double avgMs = (System.nanoTime() - startNs) / 50.0 / 1_000_000.0;
-        LOG.info("R4_1_PERF_8192 avgMs={} hitsPerTick={}", String.format(java.util.Locale.ROOT, "%.3f", avgMs), hits / 50);
+        Arrays.sort(tickMs);
+        double medianMs = 0.5 * (tickMs[24] + tickMs[25]);
+        double trimmedSum = 0.0;
+        for (int i = 5; i < 45; i++) trimmedSum += tickMs[i];
+        double trimmedMeanMs = trimmedSum / 40.0;
+
+        var allocBean = threadAllocBean();
+        helper.assertTrue(allocBean != null, "JDK 21 ThreadMXBean allocated-memory reporting must be supported");
+        long kernelAlloc = measureAllocBytes(allocBean, () -> {
+            for (int i = 0; i < n; i++) wake.displaceInto(px[i], py[i], pz[i], center.x, center.y, center.z, 103L);
+        });
+
+        LOG.info("R4_1_PERF_8192 medianMs={} trimmedMeanMs={} kernelAllocBytes={} hitsPerTick={}",
+                String.format(Locale.ROOT, "%.3f", medianMs),
+                String.format(Locale.ROOT, "%.3f", trimmedMeanMs),
+                kernelAlloc, hits / 50);
         helper.assertTrue(hits > 0, "Perf test must exercise >0 actual capsule wake hits");
-        helper.assertTrue(avgMs < 5.0, "8192-unit wake kernel too slow: " + avgMs + " ms/tick");
+        helper.assertTrue(medianMs < 0.50,
+                "Finding #8: Server 8192-unit wake kernel median exceeded 0.50 ms/tick budget: " + medianMs + " ms");
+        helper.assertTrue(trimmedMeanMs < 0.50,
+                "Finding #8: Server 8192-unit wake kernel trimmed mean exceeded 0.50 ms/tick budget: " + trimmedMeanMs + " ms");
+        helper.assertTrue(kernelAlloc == 0L,
+                "Finding #8: Raw wake kernel must allocate 0 bytes across 8192 units, got " + kernelAlloc);
         helper.succeed();
     }
 }

@@ -80,6 +80,7 @@ public final class FlowRenderer {
                     .createCompositeState(false));
 
     private static final Draw REUSABLE = new Draw();
+    static { FlowReplica.setWakePoseLookup(StormView::wakePose); }
 
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) { FlowReplica.clear(); }
 
@@ -95,7 +96,7 @@ public final class FlowRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         var stageId = FlowReplica.stageId(mc.level);
         var projector = StormView.targetProjector(event,stageId);
-        var wakePose = StormView.wakePose(stageId,view.receivedTick());
+        var wakePose = StormView.wakePose(stageId,view.flowTick());
         REUSABLE.begin(event,mc,false,partial);
         view.draw(mc.level.getGameTime(),partial,REUSABLE,projector,wakePose);
         REUSABLE.drawSparks(view.sparks());
@@ -109,7 +110,7 @@ public final class FlowRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         var stageId = FlowReplica.stageId(mc.level);
         var projector = StormView.targetProjector(event,stageId);
-        var wakePose = StormView.wakePose(stageId,view.receivedTick());
+        var wakePose = StormView.wakePose(stageId,view.flowTick());
         REUSABLE.begin(event,mc,true,partial);
         view.draw(mc.level.getGameTime(),partial,REUSABLE,projector,wakePose);
         REUSABLE.finish();
