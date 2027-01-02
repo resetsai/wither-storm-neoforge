@@ -48,10 +48,11 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class StormAutonomousPatrolTests {
     private static final BlockPos ORIGIN = new BlockPos(64000, 500, -960);
-    private static final int LIVE_TIMEOUT = 420;
+    private static final int LIVE_TIMEOUT = 540;
 
-    @GameTest(template = "joint", batch = "autonomousPatrolRim")
+    @GameTest(template = "joint", timeoutTicks = 200, batch = "autonomousPatrolRim")
     public static void rimWoundAttenuatesTerrainSlabBudget(GameTestHelper h) {
+        clearAllTestMasks();
         var level = h.getLevel();
         var rig = StormAssets.load().join();
 
@@ -96,11 +97,12 @@ public final class StormAutonomousPatrolTests {
 
         // 2) Live StormBeam.withEyeMask contrast on 2-block DEEPSLATE+DIRT+back-support slab (budget=18, resistance=17):
         //    Equal 1-pixel damage: far-corner pixel 0 PASSES arm(), while on-axis pixel REJECTS arm()!
-        var saved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
+        StormStage saved = null;
         var cell = h.absolutePos(new BlockPos(8, 6, 8));
         ServerPlayer op = null;
         boolean stageReplaced = false;
         try {
+            saved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
             var stage = newLiveStage(level, ORIGIN);
             level.getDataStorage().set(StormStage.FILE, stage);
             stageReplaced = true;
@@ -164,7 +166,7 @@ public final class StormAutonomousPatrolTests {
         h.succeed();
     }
 
-    @GameTest(template = "joint", timeoutTicks = 340, batch = "autonomousPatrolBreakEvent")
+    @GameTest(template = "joint", timeoutTicks = 520, batch = "autonomousPatrolBreakEvent")
     public static void breakEventRimWoundRechecksBudgetAndAbortsCleanly(GameTestHelper h) {
         new BreakEventControlRun(h).start();
     }
@@ -193,7 +195,7 @@ public final class StormAutonomousPatrolTests {
         private int waitTicks;
         private int totalTicks;
         private boolean initialized;
-        private BlockPos eyeBlock;
+        private Vec3 eye;
 
         BreakEventControlRun(GameTestHelper h) {
             this.h = h;
@@ -220,9 +222,8 @@ public final class StormAutonomousPatrolTests {
                 clearAllTestMasks();
                 rig = StormAssets.load().join();
                 var m = rig.head(1);
-                var eye = Vec3.atLowerCornerOf(origin).add(m.eye().x() / SCALE, m.eye().y() / SCALE, m.eye().z() / SCALE);
-                this.eyeBlock = BlockPos.containing(eye);
-                forceCorridor(level, forced, eye, Vec3.atCenterOf(cell), 8);
+                this.eye = Vec3.atLowerCornerOf(origin).add(m.eye().x() / SCALE, m.eye().y() / SCALE, m.eye().z() / SCALE);
+                forceCorridor(level, forced, eye, Vec3.atCenterOf(cell), 12);
                 h.onEachTick(this::onTick);
             } catch (Throwable t) {
                 cleanup();
@@ -233,14 +234,14 @@ public final class StormAutonomousPatrolTests {
         private void onTick() {
             if (cleaned) return;
             totalTicks++;
-            if (totalTicks >= 336) {
+            if (totalTicks >= 500) {
                 cleanup();
                 h.fail("BreakEventControlRun timed out at mode=" + mode + " initialized=" + initialized);
                 return;
             }
             try {
                 if (!initialized) {
-                    if (!TendrilTrace.loaded(level, cell) || !TendrilTrace.loaded(level, eyeBlock)) return;
+                    if (!corridorReady(level, eye, Vec3.atCenterOf(cell), 12)) return;
                     initActor();
                     startMode(0);
                     initialized = true;
@@ -318,6 +319,7 @@ public final class StormAutonomousPatrolTests {
 
         private void tickMode() {
             waitTicks++;
+            StormStage.update(level);
             long now = level.getGameTime();
             var pkt = new StormPacket(stageId, now, origin, SCALE, StormPacket.Mode.LIVE, (long) cue.start(),
                     StormScore.idle(), cue, cell, StormPaths.EMPTY, null);
@@ -374,235 +376,302 @@ public final class StormAutonomousPatrolTests {
         }
     }
 
-    @GameTest(template = "joint", timeoutTicks = 120, batch = "autonomousPatrolSignals")
+    @GameTest(template = "joint", timeoutTicks = 300, batch = "autonomousPatrolSignals")
     public static void multiHeadSignalsCoverAllThreeZones(GameTestHelper h) {
+        clearAllTestMasks();
         var level = h.getLevel();
-        var rig = StormAssets.load().join();
         var forced = new LinkedHashSet<ChunkPos>();
-        var saved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
-        var stage = newLiveStage(level, ORIGIN);
-        level.getDataStorage().set(StormStage.FILE, stage);
-        StormStage.update(level);
-        var op = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "MultiSigOp")) {
-            @Override protected int getPermissionLevel() { return 2; }
-        };
-        op.setGameMode(GameType.CREATIVE);
-        op.setPos(ORIGIN.getX() + 0.5, ORIGIN.getY() + 20.0, ORIGIN.getZ() + 80.0);
-        level.addNewPlayer(op);
-
-        long t0 = level.getGameTime();
-        var pkt = stage.packet(t0);
-        var frame = rig.frame(pkt.sample(rig, t0));
-        var patrol = StormPatrol.multi(op, pkt, frame, -1, null);
-        for (int head = 0; head < StormBeam.HEADS; head++) {
-            var c = patrol.center(head);
-            int cx = c.getX() >> 4, cz = c.getZ() >> 4;
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dz = -2; dz <= 2; dz++) {
-                    var cp = new ChunkPos(cx + dx, cz + dz);
-                    if (level.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
-                }
-            }
-        }
         Pig[] pigs = new Pig[StormBeam.HEADS];
-        var st = new Object() { boolean done; int elapsed; };
+        var st = new Object() {
+            boolean done;
+            int elapsed;
+            boolean stageReplaced;
+            StormStage saved;
+            StormPatrol patrol;
+            ServerPlayer op;
+        };
         Runnable cleanup = () -> {
             if (st.done) return;
             st.done = true;
-            patrol.end(level.getGameTime(), "signal test end", false);
+            if (st.patrol != null) st.patrol.end(level.getGameTime(), "signal test end", false);
             for (var pig : pigs) if (pig != null && !pig.isRemoved()) pig.discard();
-            try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
-            if (!op.isRemoved()) level.removePlayerImmediately(op, Entity.RemovalReason.DISCARDED);
-            level.getDataStorage().set(StormStage.FILE, saved);
+            if (st.op != null) {
+                try { executeCmd(level, st.op, "flex storm stop"); } catch (Exception ignored) {}
+                if (!st.op.isRemoved()) level.removePlayerImmediately(st.op, Entity.RemovalReason.DISCARDED);
+            }
+            if (st.stageReplaced) level.getDataStorage().set(StormStage.FILE, st.saved);
             for (var cp : forced) level.setChunkForced(cp.x, cp.z, false);
             forced.clear();
             clearAllTestMasks();
         };
-        h.onEachTick(() -> {
-            if (st.done) return;
-            st.elapsed++;
-            if (st.elapsed >= 116) {
-                cleanup.run();
-                h.fail("Timed out waiting for multi-head signal chunks");
-                return;
-            }
+        try {
+            var rig = StormAssets.load().join();
+            st.saved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
+            var stage = newLiveStage(level, ORIGIN);
+            level.getDataStorage().set(StormStage.FILE, stage);
+            st.stageReplaced = true;
+            StormStage.update(level);
+            var op = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "MultiSigOp")) {
+                @Override protected int getPermissionLevel() { return 2; }
+            };
+            st.op = op;
+            op.setGameMode(GameType.CREATIVE);
+            op.setPos(ORIGIN.getX() + 0.5, ORIGIN.getY() + 20.0, ORIGIN.getZ() + 80.0);
+            level.addNewPlayer(op);
+
+            long t0 = level.getGameTime();
+            var pkt = stage.packet(t0);
+            var frame = rig.frame(pkt.sample(rig, t0));
+            var patrol = StormPatrol.multi(op, pkt, frame, -1, null);
+            st.patrol = patrol;
             for (int head = 0; head < StormBeam.HEADS; head++) {
-                if (!TendrilTrace.loaded(level, patrol.center(head))) return;
+                var c = patrol.center(head);
+                int cx = c.getX() >> 4, cz = c.getZ() >> 4;
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        var cp = new ChunkPos(cx + dx, cz + dz);
+                        if (level.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
+                    }
+                }
             }
-            try {
-                long now = level.getGameTime();
+            h.onEachTick(() -> {
+                if (st.done) return;
+                st.elapsed++;
+                if (st.elapsed >= 280) {
+                    cleanup.run();
+                    h.fail("Timed out waiting for multi-head signal chunks");
+                    return;
+                }
                 for (int head = 0; head < StormBeam.HEADS; head++) {
                     var c = patrol.center(head);
-                    var pig = EntityType.PIG.create(level);
-                    pig.setNoAi(true);
-                    pig.setNoGravity(true);
-                    pig.moveTo(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 0, 0);
-                    level.addFreshEntity(pig);
-                    pigs[head] = pig;
-                    var event = new VanillaGameEvent(level, GameEvent.BLOCK_DESTROY, pig.position(),
-                            GameEvent.Context.of(pig));
-                    StormSignals.listen(event);
+                    int cx = c.getX() >> 4, cz = c.getZ() >> 4;
+                    int safeY = Math.clamp(c.getY(), level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
+                    if (!TendrilTrace.loaded(level, c)) return;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        for (int dz = -1; dz <= 1; dz++) {
+                            if (!TendrilTrace.loaded(level, new BlockPos(((cx + dx) << 4) + 8, safeY, ((cz + dz) << 4) + 8))) {
+                                return;
+                            }
+                        }
+                    }
                 }
-                patrol.signals.update(now);
-                for (int head = 0; head < StormBeam.HEADS; head++) {
-                    double w = patrol.signals.weight(pigs[head]);
-                    h.assertTrue(w > 0.10, "Expected head " + head + " signal weight > 0.10, got " + w);
+                try {
+                    StormStage.update(level);
+                    long now = level.getGameTime();
+                    for (int head = 0; head < StormBeam.HEADS; head++) {
+                        var c = patrol.center(head);
+                        var pig = EntityType.PIG.create(level);
+                        pig.setNoAi(true);
+                        pig.setNoGravity(true);
+                        pig.moveTo(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 0, 0);
+                        level.addFreshEntity(pig);
+                        pigs[head] = pig;
+                        var event = new VanillaGameEvent(level, GameEvent.BLOCK_DESTROY, pig.position(),
+                                GameEvent.Context.of(pig));
+                        StormSignals.listen(event);
+                    }
+                    patrol.signals.update(now);
+                    for (int head = 0; head < StormBeam.HEADS; head++) {
+                        double w = patrol.signals.weight(pigs[head]);
+                        h.assertTrue(w > 0.10, "Expected head " + head + " signal weight > 0.10, got " + w);
+                    }
+                    cleanup.run();
+                    h.succeed();
+                } catch (Throwable t) {
+                    cleanup.run();
+                    throw t;
                 }
-                cleanup.run();
-                h.succeed();
-            } catch (Throwable t) {
-                cleanup.run();
-                throw t;
-            }
-        });
+            });
+        } catch (Throwable t) {
+            cleanup.run();
+            throw t;
+        }
     }
 
-    @GameTest(template = "joint", timeoutTicks = 120, batch = "autonomousPatrolState")
+    @GameTest(template = "joint", timeoutTicks = 300, batch = "autonomousPatrolState")
     public static void multiPatrolLifetimeAndTargetFanOut(GameTestHelper h) {
+        clearAllTestMasks();
         h.assertTrue(StormPatrol.MULTI_LIFETIME == 24000L,
                 "Multi-head autonomous patrol lifetime must be 24000 ticks (20 min)");
         h.assertTrue(StormPatrol.Mode.values().length == 4,
                 "StormPatrol.Mode enum must remain backward-compatible (4 modes)");
 
         var level = h.getLevel();
-        var rig = StormAssets.load().join();
-        var saved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
         var forced = new LinkedHashSet<ChunkPos>();
-        StormEyeLedger.setTestMask(1, StormEyeMask.CLEAR);
-        var stage = newLiveStage(level, ORIGIN);
-        level.getDataStorage().set(StormStage.FILE, stage);
-        StormStage.update(level);
-
-        var op = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "MultiStateOp")) {
-            @Override protected int getPermissionLevel() { return 2; }
-        };
-        op.setGameMode(GameType.CREATIVE);
-        op.setPos(ORIGIN.getX() + 0.5, ORIGIN.getY() + 20.0, ORIGIN.getZ() + 80.0);
-        level.addNewPlayer(op);
-
-        long t0 = level.getGameTime();
-        var pkt = stage.packet(t0);
-        var frame = rig.frame(pkt.sample(rig, t0));
-        var patrol = StormPatrol.multi(op, pkt, frame, -1, null);
-        h.assertTrue(patrol.multi() && patrol.pulling(), "Expected multi pulling patrol");
-        h.assertTrue(!patrol.ready(0, t0 + 11) && patrol.ready(0, t0 + 12), "Head 0 stagger must start at t+12");
-        h.assertTrue(!patrol.ready(1, t0 + 17) && patrol.ready(1, t0 + 18), "Head 1 stagger must start at t+18");
-        h.assertTrue(!patrol.ready(2, t0 + 23) && patrol.ready(2, t0 + 24), "Head 2 stagger must start at t+24");
-        patrol.scanned(0, t0 + 12);
-        h.assertTrue(patrol.headScans(0) == 1 && patrol.headScans(1) == 0, "Per-head scan counters must be independent");
-        patrol.locked(1, t0 + 18);
-        patrol.released(1, t0 + 40, false);
-        h.assertTrue(patrol.headLocks(1) == 1 && patrol.headAborts(1) == 1 && patrol.headAborts(0) == 0,
-                "Per-head lock/abort counters must be independent");
-
-        var c1 = patrol.center(1);
-        var eye1 = Vec3.atLowerCornerOf(ORIGIN).add(rig.head(1).eye().x(), rig.head(1).eye().y(), rig.head(1).eye().z());
-        var eye1Block = BlockPos.containing(eye1);
-        forceCorridor(level, forced, eye1, Vec3.atCenterOf(c1), 8);
-
         Pig[] pigs = new Pig[2];
-        var st = new Object() { boolean done; int elapsed; };
+        var st = new Object() {
+            boolean done;
+            int elapsed;
+            boolean stageReplaced;
+            boolean pigsSpawned;
+            StormStage saved;
+            StormPatrol patrol;
+            ServerPlayer op;
+        };
         Runnable cleanup = () -> {
             if (st.done) return;
             st.done = true;
-            patrol.end(level.getGameTime(), "unit test end", false);
+            if (st.patrol != null) st.patrol.end(level.getGameTime(), "unit test end", false);
             for (var pig : pigs) if (pig != null && !pig.isRemoved()) pig.discard();
-            try { executeCmd(level, op, "flex storm stop"); } catch (Exception ignored) {}
-            if (!op.isRemoved()) level.removePlayerImmediately(op, Entity.RemovalReason.DISCARDED);
-            level.getDataStorage().set(StormStage.FILE, saved);
+            if (st.op != null) {
+                try { executeCmd(level, st.op, "flex storm stop"); } catch (Exception ignored) {}
+                if (!st.op.isRemoved()) level.removePlayerImmediately(st.op, Entity.RemovalReason.DISCARDED);
+            }
+            if (st.stageReplaced) level.getDataStorage().set(StormStage.FILE, st.saved);
             for (var cp : forced) level.setChunkForced(cp.x, cp.z, false);
             forced.clear();
             clearAllTestMasks();
         };
-        h.onEachTick(() -> {
-            if (st.done) return;
-            st.elapsed++;
-            if (st.elapsed >= 116) {
-                cleanup.run();
-                h.fail("Timed out waiting for multiPatrolLifetimeAndTargetFanOut chunks");
-                return;
-            }
-            if (!TendrilTrace.loaded(level, c1) || !TendrilTrace.loaded(level, eye1Block)) return;
-            try {
-                for (int dy = -1; dy <= 3; dy++) {
-                    for (int dx = -3; dx <= 3; dx++) {
-                        for (int dz = -3; dz <= 3; dz++) {
-                            level.setBlockAndUpdate(c1.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
-                        }
-                    }
+        try {
+            var rig = StormAssets.load().join();
+            st.saved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
+            StormEyeLedger.setTestMask(1, StormEyeMask.CLEAR);
+            var stage = newLiveStage(level, ORIGIN);
+            level.getDataStorage().set(StormStage.FILE, stage);
+            st.stageReplaced = true;
+            StormStage.update(level);
+
+            var op = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "MultiStateOp")) {
+                @Override protected int getPermissionLevel() { return 2; }
+            };
+            st.op = op;
+            op.setGameMode(GameType.CREATIVE);
+            op.setPos(ORIGIN.getX() + 0.5, ORIGIN.getY() + 20.0, ORIGIN.getZ() + 80.0);
+            level.addNewPlayer(op);
+
+            long t0 = level.getGameTime();
+            var pkt = stage.packet(t0);
+            var frame = rig.frame(pkt.sample(rig, t0));
+            var patrol = StormPatrol.multi(op, pkt, frame, -1, null);
+            st.patrol = patrol;
+            h.assertTrue(patrol.multi() && patrol.pulling(), "Expected multi pulling patrol");
+            h.assertTrue(!patrol.ready(0, t0 + 11) && patrol.ready(0, t0 + 12), "Head 0 stagger must start at t+12");
+            h.assertTrue(!patrol.ready(1, t0 + 17) && patrol.ready(1, t0 + 18), "Head 1 stagger must start at t+18");
+            h.assertTrue(!patrol.ready(2, t0 + 23) && patrol.ready(2, t0 + 24), "Head 2 stagger must start at t+24");
+            patrol.scanned(0, t0 + 12);
+            h.assertTrue(patrol.headScans(0) == 1 && patrol.headScans(1) == 0, "Per-head scan counters must be independent");
+            patrol.locked(1, t0 + 18);
+            patrol.released(1, t0 + 40, false);
+            h.assertTrue(patrol.headLocks(1) == 1 && patrol.headAborts(1) == 1 && patrol.headAborts(0) == 0,
+                    "Per-head lock/abort counters must be independent");
+
+            var c1 = patrol.center(1);
+            var eye1 = Vec3.atLowerCornerOf(ORIGIN).add(rig.head(1).eye().x(), rig.head(1).eye().y(), rig.head(1).eye().z());
+            // Pad=4 (±64 blocks) covers max idle body sway (~46 blocks) around the rest-pose corridor
+            forceCorridor(level, forced, eye1, Vec3.atCenterOf(c1), 16, 4);
+
+            h.onEachTick(() -> {
+                if (st.done) return;
+                st.elapsed++;
+                if (st.elapsed >= 280) {
+                    cleanup.run();
+                    h.fail("Timed out waiting for multiPatrolLifetimeAndTargetFanOut clear sight/chunks (pigsSpawned="
+                            + st.pigsSpawned + ")");
+                    return;
                 }
                 long now = level.getGameTime();
                 var curPkt = stage.packet(now);
                 var curFrame = rig.frame(curPkt.sample(rig, now));
-                var pigA = EntityType.PIG.create(level);
-                pigA.setNoAi(true);
-                pigA.setNoGravity(true);
-                pigA.moveTo(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() + 0.5, 0, 0);
-                level.addFreshEntity(pigA);
-                pigs[0] = pigA;
-
-                var pigB = EntityType.PIG.create(level);
-                pigB.setNoAi(true);
-                pigB.setNoGravity(true);
-                // Place pigB on the exact same optical ray as pigA (1.5 blocks closer to eye1)
-                pigB.moveTo(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() - 1.5, 0, 0);
-                level.addFreshEntity(pigB);
-                pigs[1] = pigB;
-
-                StormSignals.listen(new VanillaGameEvent(level, GameEvent.BLOCK_DESTROY, pigA.position(), GameEvent.Context.of(pigA)));
-                patrol.signals.update(now);
-
-                var withoutExcl = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL, Set.of(), true);
-                h.assertTrue(withoutExcl != null && withoutExcl.subject().getUUID().equals(pigA.getUUID()),
-                        "Without preferredExclude, higher-scoring pigA must win");
-                var withExcl = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL,
-                        Set.of(pigA.getUUID()), true);
-                h.assertTrue(withExcl != null && withExcl.subject().getUUID().equals(pigB.getUUID()),
-                        "With preferredExclude={pigA}, competing unoccupied pigB must win (got="
-                                + (withExcl == null ? "null" : withExcl.subject().getUUID())
-                                + " pigA=" + pigA.getUUID() + " pigB=" + pigB.getUUID() + ")");
-                pigB.discard();
-                var fallback = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL,
-                        Set.of(pigA.getUUID()), true);
-                h.assertTrue(fallback != null && fallback.subject().getUUID().equals(pigA.getUUID()),
-                        "When no unoccupied candidate remains, preferredExclude must fall back to pigA");
-
-                // Exact MULTI_LIFETIME boundary check: valid at start + 23999, expired at start + 24000
-                var lifePatrol = StormPatrol.multi(op, curPkt, curFrame, -1, null);
-                long savedTime = level.getLevelData().getGameTime();
+                var face = curFrame.eye(1);
+                var curEye1 = Vec3.atLowerCornerOf(ORIGIN).add(face.x, face.y, face.z);
+                if (!corridorReady(level, curEye1, Vec3.atCenterOf(c1), 16)) return;
                 try {
-                    for (long dt = 1; dt < StormPatrol.MULTI_LIFETIME; dt++) {
-                        long simTime = now + dt;
-                        ((net.minecraft.world.level.storage.PrimaryLevelData) level.getLevelData()).setGameTime(simTime);
-                        var simPkt = new StormPacket(curPkt.id(), simTime, curPkt.origin(), curPkt.divisor(),
-                                curPkt.mode(), curPkt.epoch(), curPkt.cue(), curPkt.cue());
-                        h.assertTrue(lifePatrol.valid(level, simPkt), "Patrol unexpectedly invalid at dt=" + dt);
+                    StormStage.update(level);
+                    if (!st.pigsSpawned) {
+                        for (int dy = -1; dy <= 3; dy++) {
+                            for (int dx = -3; dx <= 3; dx++) {
+                                for (int dz = -3; dz <= 3; dz++) {
+                                    level.setBlockAndUpdate(c1.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                                }
+                            }
+                        }
+                        var pigA = EntityType.PIG.create(level);
+                        pigA.setNoAi(true);
+                        pigA.setNoGravity(true);
+                        pigA.moveTo(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() + 0.5, 0, 0);
+                        level.addFreshEntity(pigA);
+                        pigs[0] = pigA;
+
+                        var pigB = EntityType.PIG.create(level);
+                        pigB.setNoAi(true);
+                        pigB.setNoGravity(true);
+                        // Place pigB on the exact same optical ray as pigA (1.5 blocks closer to eye1)
+                        pigB.moveTo(c1.getX() + 0.5, c1.getY() + 0.5, c1.getZ() - 1.5, 0, 0);
+                        level.addFreshEntity(pigB);
+                        pigs[1] = pigB;
+                        st.pigsSpawned = true;
                     }
-                    long expireTime = now + StormPatrol.MULTI_LIFETIME;
-                    ((net.minecraft.world.level.storage.PrimaryLevelData) level.getLevelData()).setGameTime(expireTime);
-                    var expPkt = new StormPacket(curPkt.id(), expireTime, curPkt.origin(), curPkt.divisor(),
-                            curPkt.mode(), curPkt.epoch(), curPkt.cue(), curPkt.cue());
-                    h.assertTrue(!lifePatrol.valid(level, expPkt), "Patrol must expire at t = start + 24000");
-                } finally {
-                    ((net.minecraft.world.level.storage.PrimaryLevelData) level.getLevelData()).setGameTime(savedTime);
-                    lifePatrol.end(savedTime, "lifetime check end", false);
+                    var pigA = pigs[0];
+                    var pigB = pigs[1];
+
+                    StormSignals.listen(new VanillaGameEvent(level, GameEvent.BLOCK_DESTROY, pigA.position(), GameEvent.Context.of(pigA)));
+                    patrol.signals.update(now);
+
+                    var withoutExcl = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL, Set.of(), true);
+                    if (withoutExcl == null) {
+                        // Transient idle sway / HORIZON head turn can briefly occlude the eye socket on one tick;
+                        // retry on the next tick just like live autonomous patrol does.
+                        return;
+                    }
+                    h.assertTrue(withoutExcl.subject().getUUID().equals(pigA.getUUID()),
+                            "Without preferredExclude, higher-scoring pigA must win (got="
+                                    + withoutExcl.subject().getUUID() + " pigA=" + pigA.getUUID() + ")");
+                    var withExcl = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL,
+                            Set.of(pigA.getUUID()), true);
+                    h.assertTrue(withExcl != null && withExcl.subject().getUUID().equals(pigB.getUUID()),
+                            "With preferredExclude={pigA}, competing unoccupied pigB must win (got="
+                                    + (withExcl == null ? "null" : withExcl.subject().getUUID())
+                                    + " pigA=" + pigA.getUUID() + " pigB=" + pigB.getUUID() + ")");
+                    pigB.discard();
+                    var fallback = StormHunt.scan(op, curPkt, curFrame, 1, c1, patrol.signals, StormHunt.Use.PULL,
+                            Set.of(pigA.getUUID()), true);
+                    h.assertTrue(fallback != null && fallback.subject().getUUID().equals(pigA.getUUID()),
+                            "When no unoccupied candidate remains, preferredExclude must fall back to pigA");
+
+                    // Exact MULTI_LIFETIME boundary check: valid at start + 23999, expired at start + 24000
+                    var lifePatrol = StormPatrol.multi(op, curPkt, curFrame, -1, null);
+                    long savedTime = level.getLevelData().getGameTime();
+                    try {
+                        for (long dt = 1; dt < StormPatrol.MULTI_LIFETIME; dt++) {
+                            long simTime = now + dt;
+                            ((net.minecraft.world.level.storage.PrimaryLevelData) level.getLevelData()).setGameTime(simTime);
+                            var simPkt = new StormPacket(curPkt.id(), simTime, curPkt.origin(), curPkt.divisor(),
+                                    curPkt.mode(), curPkt.epoch(), curPkt.cue(), curPkt.cue());
+                            h.assertTrue(lifePatrol.valid(level, simPkt), "Patrol unexpectedly invalid at dt=" + dt);
+                        }
+                        long expireTime = now + StormPatrol.MULTI_LIFETIME;
+                        ((net.minecraft.world.level.storage.PrimaryLevelData) level.getLevelData()).setGameTime(expireTime);
+                        var expPkt = new StormPacket(curPkt.id(), expireTime, curPkt.origin(), curPkt.divisor(),
+                                curPkt.mode(), curPkt.epoch(), curPkt.cue(), curPkt.cue());
+                        h.assertTrue(!lifePatrol.valid(level, expPkt), "Patrol must expire at t = start + 24000");
+                    } finally {
+                        ((net.minecraft.world.level.storage.PrimaryLevelData) level.getLevelData()).setGameTime(savedTime);
+                        lifePatrol.end(savedTime, "lifetime check end", false);
+                    }
+                    cleanup.run();
+                    h.succeed();
+                } catch (Throwable t) {
+                    cleanup.run();
+                    throw t;
                 }
-                cleanup.run();
-                h.succeed();
-            } catch (Throwable t) {
-                cleanup.run();
-                throw t;
-            }
-        });
+            });
+        } catch (Throwable t) {
+            cleanup.run();
+            throw t;
+        }
     }
 
     @GameTest(template = "joint", batch = "autonomousPatrolCleanup")
     public static void earlyCleanupBeforeStageReplacePreservesExistingStage(GameTestHelper h) {
+        clearAllTestMasks();
         var level = h.getLevel();
-        var originalSaved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
+        StormStage originalSaved = null;
+        boolean stageReplaced = false;
         try {
+            originalSaved = level.getDataStorage().get(StormStage.FACTORY, StormStage.FILE);
             var sentinel = newLiveStage(level, ORIGIN);
             level.getDataStorage().set(StormStage.FILE, sentinel);
+            stageReplaced = true;
             var run = new AutonomousPatrolRun(h);
             // Trigger cleanup() BEFORE begin() has replaced StormStage
             run.cleanup();
@@ -610,7 +679,7 @@ public final class StormAutonomousPatrolTests {
             h.assertTrue(after == sentinel,
                     "Early cleanup before stage replacement must NOT overwrite pre-existing StormStage");
         } finally {
-            level.getDataStorage().set(StormStage.FILE, originalSaved);
+            if (stageReplaced) level.getDataStorage().set(StormStage.FILE, originalSaved);
             clearAllTestMasks();
         }
         h.succeed();
@@ -633,9 +702,8 @@ public final class StormAutonomousPatrolTests {
         private StormStage stage;
         private StormStage savedStage;
         private boolean stageReplaced;
-        private long startTick;
-        private int chunkWaitTicks;
-        private boolean issued, sawAllThreeLocked, sawAllThreePulled, darkenedHead1, sawHead1Retracted,
+        private int elapsed;
+        private boolean ready, issued, sawAllThreeLocked, sawAllThreePulled, darkenedHead1, sawHead1Retracted,
                 repairedHead1, sawHead1Reacquired, cleaned;
         private int head1InitialLocks;
 
@@ -654,40 +722,12 @@ public final class StormAutonomousPatrolTests {
                     var f = m.forward();
                     eyePos[head] = Vec3.atLowerCornerOf(ORIGIN).add(e.x(), e.y(), e.z());
                     centers[head] = BlockPos.containing(eyePos[head].add(f.x() * 150.0, f.y() * 150.0, f.z() * 150.0));
-                    forceCorridor(level, forced, eyePos[head], Vec3.atCenterOf(centers[head]), 10);
+                    forceCorridor(level, forced, eyePos[head], Vec3.atCenterOf(centers[head]), 16);
                 }
-                h.runAfterDelay(2, this::waitChunks);
+                h.onEachTick(this::onTick);
             } catch (Throwable t) {
                 cleanup();
                 throw t;
-            }
-        }
-
-        private void waitChunks() {
-            if (cleaned) return;
-            boolean pending = false;
-            try {
-                boolean ready = true;
-                for (var cp : forced) {
-                    if (!level.isPositionEntityTicking(new BlockPos((cp.x << 4) + 8, 64, (cp.z << 4) + 8))) {
-                        ready = false;
-                        break;
-                    }
-                }
-                if (ready) {
-                    pending = true;
-                    step();
-                    return;
-                }
-                chunkWaitTicks += 2;
-                if (chunkWaitTicks >= 100) {
-                    h.fail("Timed out waiting for autonomous patrol chunks");
-                    return;
-                }
-                pending = true;
-                h.runAfterDelay(2, this::waitChunks);
-            } finally {
-                if (!pending) cleanup();
             }
         }
 
@@ -697,7 +737,6 @@ public final class StormAutonomousPatrolTests {
             stage = newLiveStage(level, ORIGIN);
             level.getDataStorage().set(StormStage.FILE, stage);
             stageReplaced = true;
-            startTick = level.getGameTime();
             StormStage.update(level);
 
             op = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "AutoPatrolOp")) {
@@ -731,16 +770,31 @@ public final class StormAutonomousPatrolTests {
             h.assertTrue(stage.activePatrol() != null && stage.activePatrol().multi(), "Expected active multi patrol");
         }
 
-        private void step() {
+        private void onTick() {
             if (cleaned) return;
-            boolean pending = false;
+            elapsed++;
+            if (elapsed >= LIVE_TIMEOUT - 20) {
+                cleanup();
+                h.fail("Autonomous 3-head patrol timed out: ready=" + ready + " locked=" + sawAllThreeLocked
+                        + " pulled=" + sawAllThreePulled + " darkened=" + darkenedHead1
+                        + " retracted=" + sawHead1Retracted + " reacquired=" + sawHead1Reacquired
+                        + " drafts=" + (stage != null && stage.activeDraft(0) != null)
+                        + "/" + (stage != null && stage.activeDraft(1) != null)
+                        + "/" + (stage != null && stage.activeDraft(2) != null));
+                return;
+            }
             try {
+                if (!ready) {
+                    for (int head = 0; head < StormBeam.HEADS; head++) {
+                        if (!corridorReady(level, eyePos[head], Vec3.atCenterOf(centers[head]), 16)) return;
+                    }
+                    ready = true;
+                }
                 if (!issued) {
                     begin();
                     issued = true;
                 }
                 StormStage.update(level);
-                long elapsed = level.getGameTime() - startTick;
                 var pkt = stage.display(level, level.getGameTime());
 
                 if (!sawAllThreeLocked && stage.activeDraft(0) != null && stage.activeDraft(1) != null && stage.activeDraft(2) != null) {
@@ -799,25 +853,17 @@ public final class StormAutonomousPatrolTests {
                             h.assertTrue(pigs[head].getDeltaMovement().length() <= 1e-4,
                                     "Stopped patrol must apply zero residual pull on head " + head);
                         }
+                        cleanup();
                         h.succeed();
                         return;
                     }
                 }
-
-                if (elapsed >= LIVE_TIMEOUT - 120) {
-                    h.fail("Autonomous 3-head patrol timed out: locked=" + sawAllThreeLocked
-                            + " pulled=" + sawAllThreePulled + " darkened=" + darkenedHead1
-                            + " retracted=" + sawHead1Retracted + " reacquired=" + sawHead1Reacquired
-                            + " beams=" + pkt.beams().size()
-                            + " drafts=" + (stage.activeDraft(0) != null) + "/" + (stage.activeDraft(1) != null) + "/" + (stage.activeDraft(2) != null));
-                    return;
-                }
-                pending = true;
-                h.runAfterDelay(1, this::step);
             } catch (CommandSyntaxException e) {
+                cleanup();
                 h.fail("Command failed: " + e.getMessage());
-            } finally {
-                if (!pending) cleanup();
+            } catch (Throwable t) {
+                cleanup();
+                throw t;
             }
         }
 
@@ -870,10 +916,15 @@ public final class StormAutonomousPatrolTests {
     }
 
     private static void forceCorridor(ServerLevel level, Set<ChunkPos> forced, Vec3 from, Vec3 to, int steps) {
+        forceCorridor(level, forced, from, to, steps, 2);
+    }
+
+    private static void forceCorridor(ServerLevel level, Set<ChunkPos> forced, Vec3 from, Vec3 to, int steps, int pad) {
         var eyeChunk = BlockPos.containing(from);
         int ecx = eyeChunk.getX() >> 4, ecz = eyeChunk.getZ() >> 4;
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
+        int eyePad = Math.max(5, pad + 1);
+        for (int dx = -eyePad; dx <= eyePad; dx++) {
+            for (int dz = -eyePad; dz <= eyePad; dz++) {
                 var cp = new ChunkPos(ecx + dx, ecz + dz);
                 if (level.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
             }
@@ -882,7 +933,6 @@ public final class StormAutonomousPatrolTests {
             double t = i / (double) steps;
             var p = BlockPos.containing(from.lerp(to, t));
             int cx = p.getX() >> 4, cz = p.getZ() >> 4;
-            int pad = 2;
             for (int dx = -pad; dx <= pad; dx++) {
                 for (int dz = -pad; dz <= pad; dz++) {
                     var cp = new ChunkPos(cx + dx, cz + dz);
@@ -890,5 +940,29 @@ public final class StormAutonomousPatrolTests {
                 }
             }
         }
+    }
+
+    /**
+     * Verify every interior chunk (and its ±1 neighbors, all guaranteed strictly inside the pad=2 forced band)
+     * along {@code from -> to} has reached ENTITY_TICKING. Clamps Y to world build height so eyes above Y=319
+     * do not false-negative on {@link ServerLevel#isInWorldBounds(BlockPos)}.
+     */
+    private static boolean corridorReady(ServerLevel level, Vec3 from, Vec3 to, int steps) {
+        int minY = level.getMinBuildHeight();
+        int maxY = level.getMaxBuildHeight() - 1;
+        for (int i = 0; i <= steps; i++) {
+            double t = i / (double) steps;
+            var p = BlockPos.containing(from.lerp(to, t));
+            int safeY = Math.clamp(p.getY(), minY, maxY);
+            int cx = p.getX() >> 4, cz = p.getZ() >> 4;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (!TendrilTrace.loaded(level, new BlockPos(((cx + dx) << 4) + 8, safeY, ((cz + dz) << 4) + 8))) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 }
