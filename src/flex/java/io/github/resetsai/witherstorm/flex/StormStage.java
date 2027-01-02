@@ -78,6 +78,12 @@ final class StormStage extends SavedData {
         return stage!=null && stage.mode==StormPacket.Mode.LIVE && stage.id.equals(id)?stage:null;
     }
 
+    static UUID liveId(ServerLevel world) {
+        if (world!=world.getServer().overworld()) return null;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        return stage!=null && stage.mode!=StormPacket.Mode.STOP ? stage.id : null;
+    }
+
     static boolean clamping(ServerLevel world,UUID id,StormClamp trial) {
         var stage=live(world,id);
         return stage!=null && stage.clamp==trial;

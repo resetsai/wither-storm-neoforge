@@ -41,6 +41,7 @@ public final class RingShowcase {
             FlowPath.PALETTE_GRAVEL,
     };
 
+    private static UUID activeStage = DEMO_STAGE;
     private static boolean active;
     private static long serial;
     private static long revision;
@@ -71,15 +72,55 @@ public final class RingShowcase {
                                                                                                 DoubleArgumentType.getDouble(ctx, "y"),
                                                                                                 DoubleArgumentType.getDouble(ctx, "z")),
                                                                                         DoubleArgumentType.getDouble(ctx, "radius"))))))))))
+                        .then(Commands.literal("seed-live")
+                                .then(Commands.argument("count", IntegerArgumentType.integer(1, FlowPacket.LIMIT))
+                                        .then(Commands.argument("mode", StringArgumentType.word())
+                                                .then(Commands.argument("x", DoubleArgumentType.doubleArg())
+                                                        .then(Commands.argument("y", DoubleArgumentType.doubleArg())
+                                                                .then(Commands.argument("z", DoubleArgumentType.doubleArg())
+                                                                        .then(Commands.argument("radius", DoubleArgumentType.doubleArg(12.0, 4096.0))
+                                                                                .executes(ctx -> seedLive(
+                                                                                        ctx.getSource(),
+                                                                                        IntegerArgumentType.getInteger(ctx, "count"),
+                                                                                        StringArgumentType.getString(ctx, "mode"),
+                                                                                        new Vec3(
+                                                                                                DoubleArgumentType.getDouble(ctx, "x"),
+                                                                                                DoubleArgumentType.getDouble(ctx, "y"),
+                                                                                                DoubleArgumentType.getDouble(ctx, "z")),
+                                                                                        DoubleArgumentType.getDouble(ctx, "radius"))))))))))
+                        .then(Commands.literal("wake")
+                                .executes(ctx -> wakeStatus(ctx.getSource())))
                         .then(Commands.literal("clear")
                                 .executes(ctx -> clear(ctx.getSource()))));
     }
 
+    private static int seedLive(net.minecraft.commands.CommandSourceStack src, int count, String mode, Vec3 anchor, double r) {
+        UUID live = StormStage.liveId(src.getServer().overworld());
+        if (live == null) {
+            src.sendFailure(Component.literal("No LIVE StormStage found for ringv3 seed-live"));
+            return 0;
+        }
+        return seedFor(src, live, count, mode, anchor, r);
+    }
+
+    private static int wakeStatus(net.minecraft.commands.CommandSourceStack src) {
+        long wt = FlowReplica.lastWakeTick;
+        int caps = FlowReplica.lastWakeCapsules;
+        int disp = FlowReplica.lastWakeDisplaced;
+        LOG.info("R4_1_SHOWCASE_WAKE stage={} tick={} capsules={} displacedUnits={}", activeStage, wt, caps, disp);
+        src.sendSuccess(() -> Component.literal("R4_1_SHOWCASE_WAKE capsules=" + caps + " displacedUnits=" + disp), false);
+        return disp;
+    }
+
     private static int seed(net.minecraft.commands.CommandSourceStack src, int count, String mode, Vec3 anchor, double r) {
+        return seedFor(src, DEMO_STAGE, count, mode, anchor, r);
+    }
+
+    private static int seedFor(net.minecraft.commands.CommandSourceStack src, UUID stageId, int count, String mode, Vec3 anchor, double r) {
         long now = Math.max(40_000L, src.getLevel().getGameTime());
         if (active) {
             serial++;
-            PacketDistributor.sendToAllPlayers(FlowPacket.hide(DEMO_STAGE, serial, now));
+            PacketDistributor.sendToAllPlayers(FlowPacket.hide(activeStage, serial, now));
         }
         List<FlowPath.Unit> units = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
@@ -139,9 +180,10 @@ public final class RingShowcase {
         center = anchor;
         radius = r;
         repairRoster = "repair".equalsIgnoreCase(mode) ? new ArrayList<>(units) : List.of();
+        activeStage = stageId;
         active = true;
 
-        FlowPacket packet = new FlowPacket(DEMO_STAGE, serial, tick, -1, revision, center, radius, units, List.of());
+        FlowPacket packet = new FlowPacket(activeStage, serial, tick, -1, revision, center, radius, units, List.of());
         PacketDistributor.sendToAllPlayers(packet);
         LOG.info("RING_SHOWCASE_SEED mode={} count={} center={} radius={} serial={}", mode, count, anchor, r, serial);
         src.sendSuccess(() -> Component.literal("ringv3 seeded " + count + " (" + mode + ")"), false);
@@ -152,7 +194,7 @@ public final class RingShowcase {
         if (active) {
             serial++;
             tick++;
-            PacketDistributor.sendToAllPlayers(FlowPacket.hide(DEMO_STAGE, serial, tick));
+            PacketDistributor.sendToAllPlayers(FlowPacket.hide(activeStage, serial, tick));
             active = false;
             repairRoster = List.of();
         }
@@ -183,7 +225,7 @@ public final class RingShowcase {
         }
         long base = revision;
         if (!refreshed.isEmpty()) revision = serial;
-        FlowPacket frame = new FlowPacket(DEMO_STAGE, serial, tick, base, revision, center, radius,
+        FlowPacket frame = new FlowPacket(activeStage, serial, tick, base, revision, center, radius,
                 List.of(), List.of(), refreshed);
         PacketDistributor.sendToAllPlayers(frame);
     }

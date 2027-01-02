@@ -1,0 +1,48 @@
+# R4-1 1:1 EXACT Tentacle-Through-Ring Wake Visual Capture (1280x720)
+# Spawns the 1:1 EXACT LIVE Wither Storm, seeds 4096 already-orbiting (PHASE_ORBIT)
+# units bound to the live StormStage UUID via /ringv3 seed-live at y=origin+370, radius=1820
+# (matching ring-v3-fullscale.txt so outer tentacles cross TentacleCapsules.MIN_RADIUS_RATIO=0.90),
+# logs displacedUnits > 0 via /ringv3 wake, and captures wide + close-up tentacle-wake views.
+
+origin 80 660 160
+hud off
+/gamerule doDaylightCycle false
+/gamerule doWeatherCycle false
+/time set 6500
+/weather clear
+cam 0 -396 0 0 -396 1
+wait 60
+/flex storm show 80 660 160 1
+wait 30
+/forceload add 48 128 112 192
+wait 200
+
+# Trigger autonomous demo sweeps so outer tentacles G02/G03 sweep through the ring shell
+/flex storm demo
+# Seed 4096 already-orbiting units bound to the LIVE StormStage UUID (zero /flex storm lift ingress delay)
+/ringv3 seed-live 4096 steady 80 1030 160 1820
+lens -2450 320 5900 0 220 0
+fov 38
+wait 80
+/ringv3 wake
+shot R41_Wide_Sweep_01
+wait 20
+/ringv3 wake
+shot R41_Wide_Sweep_02
+
+# Slightly elevated 3/4 close-up framing G03 east arm intersecting the y=+370, r=1820 ring shell
+lens 2950 560 2450 1700 340 0
+fov 45
+wait 25
+/ringv3 wake
+shot R41_Tentacle_Wake_Close_01
+wait 15
+/ringv3 wake
+shot R41_Tentacle_Wake_Close_02
+
+# Cleanup (clear ring showcase before stopping storm)
+/ringv3 clear
+/flex storm stop
+/forceload remove 48 128 112 192
+wait 16
+quit

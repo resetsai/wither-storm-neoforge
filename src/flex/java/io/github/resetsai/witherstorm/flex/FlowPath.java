@@ -362,12 +362,17 @@ final class FlowPath {
 
     /** Computes world position with optional body_v1 -> Overworld deformed surface projection for targeted units. */
     static Vec3 position(Unit unit,Vec3 center,double radius,double tick,TargetProjector projector) {
+        return position(unit,center,radius,tick,projector,null);
+    }
+
+    /** Computes world position with optional surface projection and bounded tentacle wake repulsion (PHASE_ORBIT only). */
+    static Vec3 position(Unit unit,Vec3 center,double radius,double tick,TargetProjector projector,TentacleWake wake) {
         if (!valid(center) || !valid(radius) || !Double.isFinite(tick))
             throw new IllegalArgumentException("Invalid flow geometry");
         if (unit.target!=null && tick>=unit.target.launchTick()) {
             return positionTargeted(unit,center,radius,tick,projector);
         }
-        return positionOrbit(unit,center,radius,tick);
+        return positionOrbit(unit,center,radius,tick,wake);
     }
 
     private static Vec3 positionTargeted(Unit unit,Vec3 center,double radius,double tick,TargetProjector projector) {
@@ -386,6 +391,10 @@ final class FlowPath {
     }
 
     private static Vec3 positionOrbit(Unit unit,Vec3 center,double radius,double tick) {
+        return positionOrbit(unit,center,radius,tick,null);
+    }
+
+    private static Vec3 positionOrbit(Unit unit,Vec3 center,double radius,double tick,TentacleWake wake) {
         double age = tick-unit.born;
         if (age<=0) return unit.source;
         // Extract vertically before moving laterally past the adjacent blocks (0.5s TERRAIN_PRY).
@@ -462,8 +471,15 @@ final class FlowPath {
         double tiltY = ((TILT_X*c+TILT_Z*s)*TILT_SIN+(TILT_Z*c-TILT_X*s)*precSin)*r*tiltScale;
         double height = tiltY+(LAYER_STEP_Y[band]+localY)*thick;
 
+        if (age>=enter) {
+            double rx = center.x+c*r, ry = center.y+height, rz = center.z+s*r;
+            if (wake!=null && unit.target==null && visualPhase(unit.visual)==PHASE_ORBIT
+                    && wake.displaceInto(rx,ry,rz,center.x,center.y,center.z,(long)Math.floor(tick))) {
+                return new Vec3(rx+wake.outX(),ry+wake.outY(),rz+wake.outZ());
+            }
+            return new Vec3(rx,ry,rz);
+        }
         var ring = center.add(c*r,height,s*r);
-        if (age>=enter) return ring;
 
         // Asymmetric double-helix ascent + ~0.3s throat compression deceleration around t=0.84.
         double throatWindow = Math.clamp((t-0.76)/0.16,0.0,1.0);

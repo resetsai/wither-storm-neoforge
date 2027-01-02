@@ -5,11 +5,11 @@
 
 ## 1. 源码规模与子包分布
 
-- **总计**：`277` 个 Java 源码文件（`src/flex/java/io/github/resetsai/witherstorm/flex/`），受 [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) 机械守卫。
+- **总计**：`279` 个 Java 源码文件（`src/flex/java/io/github/resetsai/witherstorm/flex/`），受 [`tools/check_arch_fitness.py`](../tools/check_arch_fitness.py) 机械守卫。
 
 | 子包 | 文件数 | 职责与边界 |
 |---|---:|---|
-| `flex（根包）` | 225 | 核心运行态、网络包、渲染、持久化、原格交互、方块环与工程臂 |
+| `flex（根包）` | 227 | 核心运行态、网络包、渲染、持久化、原格交互、方块环与工程臂 |
 | `motion/（服务端安全）` | 26 | 纯服务端运动学、姿态帧、肢体/眼/口编排与空间查询（禁客户端导入） |
 | `volume/（服务端安全）` | 7 | SVOL1LE 不可变原稿快照、BVH 索引与稀疏偏离投影（禁客户端导入） |
 | `skin/` | 7 | CPU 侧表面网格化、M6.5a ExactPage 切片与战损索引 |
@@ -69,7 +69,7 @@
 
 以下清单覆盖 `src/flex` 全部类；任意新增、重命名或删除均会触发 `tools/gen_repo_map.py --check` 报错，同步命令：`python3 -B tools/gen_repo_map.py --write`。
 
-### `flex（根包）` (225)
+### `flex（根包）` (227)
 `ActionPacket`, `Aim`, `ArmAction`, `Armature`, `BeaconGuide`, `BeamClaim`, `BeamExcavation`
 `BeamGeometry`, `BeamLink`, `BeamOverlay`, `BeamRenderer`, `BeamSlab`, `BlockCargo`, `BlockEdits`
 `BodyAction`, `BodyAngles`, `BodyConnectivity`, `BodyLattice`, `BodyMotor`, `BodySight`
@@ -104,9 +104,9 @@
 `StormStage`, `StormStockSkin`, `StormStorage`, `StormSupport`, `StormSupportPacket`, `StormTileLight`
 `StormTiles`, `StormUnpack`, `StormView`, `StormVolley`, `StormWindow`, `StormWindowEditor`
 `StormWindowPacket`, `StormWindowView`, `StormWindows`, `StormWork`, `StormWorkset`, `SurfaceLod`
-`SurfaceMotion`, `SweepGuard`, `TendrilCut`, `TendrilJournal`, `TendrilTrace`, `ThroatRouter`
-`TissueBook`, `TissueHarvest`, `TissueRepair`, `TravelPlan`, `TriangleClip`, `VolumeAccess`
-`VolumeActionEvent`, `Workshop`, `WoundFront`, `WoundQueue`
+`SurfaceMotion`, `SweepGuard`, `TendrilCut`, `TendrilJournal`, `TendrilTrace`, `TentacleCapsules`
+`TentacleWake`, `ThroatRouter`, `TissueBook`, `TissueHarvest`, `TissueRepair`, `TravelPlan`
+`TriangleClip`, `VolumeAccess`, `VolumeActionEvent`, `Workshop`, `WoundFront`, `WoundQueue`
 
 ### `motion/（服务端安全）` (26)
 `ArmChoreography`, `ArmDirector`, `ArmLanes`, `ArmMotionIntent`, `ArmPath`, `ArmReach`, `ArmRoam`
