@@ -77,7 +77,7 @@ shot R35_01_IntactBodyAndRing
 
 # Frame 2: Real vanilla TNT blast crater carved into 1:1 EXACT body_v1 front tooth (~20-35 blocks <= 54 supply)
 /say R35_TNT_BLAST
-/execute in witherstorm:body_v1 run summon minecraft:tnt 1.5 -585.5 1002.8 {fuse:20,NoGravity:1b,Motion:[0.0,0.0,0.0]}
+/execute in witherstorm:body_v1 run summon minecraft:tnt 1.5 -585.5 1003.6 {fuse:20,NoGravity:1b,Motion:[0.0,0.0,0.0]}
 wait 32
 /execute in witherstorm:body_v1 if block 1 -585 998 minecraft:air run say R35_TNT_CRATER_CONFIRMED
 shot R35_02_WoundCarvedExact
@@ -105,7 +105,7 @@ wait 25
 /execute in witherstorm:body_v1 run fill -6 -591 992 9 -576 1005 minecraft:air replace minecraft:glass
 lens 24 -518 1125 2.5 -572 998
 fov 65
-wait 950
+wait 1500
 /execute in witherstorm:body_v1 if block 1 -585 998 minecraft:sea_lantern run say R35_TOOTH_HEALED
 /flex storm status
 shot R35_05_GlassRemovedHealed
