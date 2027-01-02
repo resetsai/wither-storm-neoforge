@@ -212,9 +212,9 @@ public final class StormScars {
             long packed = pos.asLong();
             if (ensureAssets()) {
                 int baseState = volume.stateAt(pos.getX(), pos.getY(), pos.getZ());
-                if (baseState > 0 && baseState < palette.length && !next.equals(palette[baseState])
-                        && wounds.markDamaged(Section.at(pos.getX(), pos.getY(), pos.getZ()), packed)) {
-                    damageStoreDirty = true;
+                if (baseState > 0 && baseState < palette.length && !next.equals(palette[baseState])) {
+                    store.removeAssimilated(pos);
+                    if (wounds.markDamaged(Section.at(pos.getX(), pos.getY(), pos.getZ()), packed)) damageStoreDirty = true;
                 }
             } else {
                 bufferPendingDamage(packed, next);

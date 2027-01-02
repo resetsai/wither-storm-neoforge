@@ -536,14 +536,20 @@ public final class R3FullBodyRepairE2ETests {
                 var supply = supplyBox[0];
                 var dispatch = dispatchBox[0];
                 var wounds = woundsBox[0];
-                if (stage[0] == 1 && supply.time() >= midClockBox[0]) {
+                if (stage[0] == 1 && supply.time() + 1L >= midClockBox[0]) {
                     var tgtCheck = supply.flightsMap().get(targetedIdBox[0]);
                     if (tgtCheck != null) {
-                        BlockPos dp = BlockPos.containing(FlowPath.position(tgtCheck.unit(),
-                                supply.laggedCenter(FlowPath.lagTicks(tgtCheck.unit().id())), supply.radius(), supply.time(), projector));
+                        Vec3 nextPos = FlowPath.position(tgtCheck.unit(),
+                                supply.laggedCenter(FlowPath.lagTicks(tgtCheck.unit().id())), supply.radius(), supply.time() + 1L, projector);
+                        BlockPos dp = BlockPos.containing(nextPos);
                         if (!overworld.isPositionEntityTicking(dp)) {
-                            var cp = new ChunkPos(dp);
-                            if (overworld.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
+                            int ncx = dp.getX() >> 4, ncz = dp.getZ() >> 4;
+                            for (int dx = -1; dx <= 1; dx++) {
+                                for (int dz = -1; dz <= 1; dz++) {
+                                    var cp = new ChunkPos(ncx + dx, ncz + dz);
+                                    if (overworld.setChunkForced(cp.x, cp.z, true)) forced.add(cp);
+                                }
+                            }
                             return;
                         }
                     }
