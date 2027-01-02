@@ -78,7 +78,7 @@ shot R35_03_RepairArcMidFlight
 # Frame 4: Place ADR 0003 glass lining in crater BEFORE repair batch arrives
 # so verifyBodyArrival triggers MODE_DEFLECT bounce-back & sparks
 /say R35_LINE_GLASS
-/execute in witherstorm:body_v1 run fill -3 -587 994 6 -579 999 minecraft:glass replace minecraft:air
+/execute in witherstorm:body_v1 run fill -6 -591 992 9 -576 1005 minecraft:glass replace minecraft:air
 lens 22 -538 1090 2.5 -572 998
 fov 62
 wait 95
@@ -88,7 +88,7 @@ wait 25
 
 # Frame 5: Remove glass lining + allow RepairDispatch to heal 100% of crater cells back to intact
 /say R35_REMOVE_GLASS_HEAL
-/execute in witherstorm:body_v1 run fill -3 -587 994 6 -579 999 minecraft:air replace minecraft:glass
+/execute in witherstorm:body_v1 run fill -6 -591 992 9 -576 1005 minecraft:air replace minecraft:glass
 lens 22 -538 1090 2.5 -572 998
 fov 62
 wait 850
