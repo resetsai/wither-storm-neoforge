@@ -14,35 +14,48 @@ import net.minecraft.world.phys.Vec3;
 
 /** A public motion anchor and changes to the set of real units (flow4). No block identity or inventory payload. */
 record FlowPacket(UUID structure,long serial,long tick,long base,long revision,Vec3 center,double radius,
-                  List<FlowPath.Unit> added,List<UUID> removed,List<FlowPath.Unit> updated)
+                  List<FlowPath.Unit> added,List<UUID> removed,List<FlowPath.Unit> updated,
+                  long pageId,int pageIndex,int pageCount)
         implements CustomPacketPayload {
     static final int LIMIT = 8192;
+    static final int MAX_PAGE_COUNT = 16;
     static final int FLAG_PEEL = 8;
     static final int FLAG_VISUAL = 16;
     static final int FLAG_TARGET = 32;
     private static final int KIND_HIDE = 0;
     private static final int KIND_BASIC = 1;
     private static final int KIND_UPDATED = 2;
+    private static final int KIND_PAGE = 4; // kind == 3 remains rejected for fail-closed codec compatibility
     static final Type<FlowPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("witherstorm","material_flow"));
     static final StreamCodec<RegistryFriendlyByteBuf,FlowPacket> CODEC = StreamCodec.ofMember(
             FlowPacket::write,FlowPacket::read);
 
     FlowPacket(UUID structure,long serial,long tick,long base,long revision,Vec3 center,double radius,
                List<FlowPath.Unit> added,List<UUID> removed) {
-        this(structure,serial,tick,base,revision,center,radius,added,removed,List.of());
+        this(structure,serial,tick,base,revision,center,radius,added,removed,List.of(),0L,0,0);
+    }
+
+    FlowPacket(UUID structure,long serial,long tick,long base,long revision,Vec3 center,double radius,
+               List<FlowPath.Unit> added,List<UUID> removed,List<FlowPath.Unit> updated) {
+        this(structure,serial,tick,base,revision,center,radius,added,removed,updated,0L,0,0);
     }
 
     FlowPacket {
+        boolean paged = pageCount>0;
         if (structure==null || serial<1 || tick<0 || base<-1 || revision<0 || revision>serial || base>revision
                 || added.size()>LIMIT || removed.size()>LIMIT || updated.size()>LIMIT
                 || (long)added.size()+removed.size()+updated.size()>LIMIT
-                || base<0 && (!removed.isEmpty() || !updated.isEmpty()))
+                || base<0 && (!removed.isEmpty() || !updated.isEmpty())
+                || pageId<0 || pageIndex<0 || pageCount<0 || pageCount>MAX_PAGE_COUNT
+                || (!paged && (pageId!=0 || pageIndex!=0))
+                || (paged && (pageCount<2 || pageId<1 || pageIndex>=pageCount || base!=-1 || center==null
+                        || !removed.isEmpty() || !updated.isEmpty())))
             throw new DecoderException("Invalid flow header");
         if (center==null) {
             if (base!=-1 || revision!=0 || !added.isEmpty() || !updated.isEmpty() || radius!=0)
                 throw new DecoderException("Invalid flow removal");
         } else if (!FlowPath.valid(center) || !FlowPath.valid(radius) || revision==0 || base==0
-                || (base==revision)!=(added.isEmpty() && removed.isEmpty() && updated.isEmpty())) {
+                || (!paged && (base==revision)!=(added.isEmpty() && removed.isEmpty() && updated.isEmpty()))) {
             throw new DecoderException("Invalid flow anchor");
         }
         added = List.copyOf(added);
@@ -62,8 +75,50 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
         }
     }
 
+    boolean isPaged() { return pageCount>0; }
+
     static FlowPacket hide(UUID structure,long serial,long tick) {
-        return new FlowPacket(structure,serial,tick,-1,0,null,0,List.of(),List.of(),List.of());
+        return new FlowPacket(structure,serial,tick,-1,0,null,0,List.of(),List.of(),List.of(),0L,0,0);
+    }
+
+    static FlowPacket page(UUID structure,long serial,long tick,long revision,Vec3 center,double radius,
+                           List<FlowPath.Unit> slice,long pageId,int pageIndex,int pageCount) {
+        return new FlowPacket(structure,serial,tick,-1,revision,center,radius,slice,List.of(),List.of(),
+                pageId,pageIndex,pageCount);
+    }
+
+    /** Client-to-server rate-limited resync request when replica detects revision/UUID/page desync. */
+    record Resync(UUID structure,long lastSerial,long lastRevision,byte reason) implements CustomPacketPayload {
+        static final byte REASON_BASE_MISMATCH = 1;
+        static final byte REASON_UUID_CONFLICT = 2;
+        static final byte REASON_PAGE_TIMEOUT = 3;
+        static final byte REASON_MANUAL = 4;
+        static final Type<Resync> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath("witherstorm","material_flow_resync_v1"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Resync> CODEC = StreamCodec.ofMember(
+                Resync::write,Resync::read);
+
+        Resync {
+            if (structure==null || lastSerial<0 || lastRevision<0 || reason<1 || reason>4)
+                throw new DecoderException("Invalid flow resync request");
+        }
+
+        @Override public Type<Resync> type() { return TYPE; }
+
+        private void write(RegistryFriendlyByteBuf b) {
+            b.writeUUID(structure);
+            b.writeVarLong(lastSerial);
+            b.writeVarLong(lastRevision);
+            b.writeByte(reason);
+        }
+
+        private static Resync read(RegistryFriendlyByteBuf b) {
+            try {
+                return new Resync(b.readUUID(),b.readVarLong(),b.readVarLong(),b.readByte());
+            } catch (IllegalArgumentException | IndexOutOfBoundsException error) {
+                throw new DecoderException("Invalid flow resync payload",error);
+            }
+        }
     }
 
     @Override public Type<FlowPacket> type() { return TYPE; }
@@ -74,6 +129,18 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
         b.writeVarLong(tick);
         if (center==null) {
             b.writeByte(KIND_HIDE);
+            return;
+        }
+        if (isPaged()) {
+            b.writeByte(KIND_PAGE);
+            b.writeVarLong(pageId);
+            b.writeVarInt(pageIndex);
+            b.writeVarInt(pageCount);
+            b.writeVarLong(revision);
+            b.writeVec3(center);
+            b.writeDouble(radius);
+            b.writeVarInt(added.size());
+            for (var unit : added) writeUnit(b,unit);
             return;
         }
         b.writeByte(updated.isEmpty() ? KIND_BASIC : KIND_UPDATED);
@@ -181,6 +248,22 @@ record FlowPacket(UUID structure,long serial,long tick,long base,long revision,V
             long serial = b.readVarLong(), tick = b.readVarLong();
             int kind = b.readUnsignedByte();
             if (kind==KIND_HIDE) return hide(structure,serial,tick);
+            if (kind==KIND_PAGE) {
+                long pageId = b.readVarLong();
+                int pageIndex = b.readVarInt(), pageCount = b.readVarInt();
+                long revision = b.readVarLong();
+                var center = b.readVec3();
+                double radius = b.readDouble();
+                if (!FlowPath.valid(center) || !FlowPath.valid(radius) || pageCount<2 || pageCount>MAX_PAGE_COUNT
+                        || pageIndex<0 || pageIndex>=pageCount || pageId<1)
+                    throw new DecoderException("Invalid flow page header");
+                int n = b.readVarInt();
+                if (n<0 || n>LIMIT || b.readableBytes()<21L*n)
+                    throw new DecoderException("Invalid flow page count");
+                var slice = new ArrayList<FlowPath.Unit>(n);
+                for (int i=0;i<n;i++) slice.add(readUnit(b,tick,center));
+                return page(structure,serial,tick,revision,center,radius,slice,pageId,pageIndex,pageCount);
+            }
             if (kind!=KIND_BASIC && kind!=KIND_UPDATED) throw new DecoderException("Invalid flow kind");
             long rawBase = b.readVarLong();
             if (rawBase<0) throw new DecoderException("Invalid flow header");

@@ -30,9 +30,13 @@ public final class FlexEvents {
         @SubscribeEvent
         public static void registerPayloads(RegisterPayloadHandlersEvent event) {
             BeamLink.register(event.registrar("flex10"));
-            event.registrar("flow4").playToClient(FlowPacket.TYPE,FlowPacket.CODEC,
-                    (packet,ctx)->FlowReplica.receive(ctx.player().level(),packet));
-            event.registrar("ring_kd1").playToServer(RingKnockdownPacket.TYPE,RingKnockdownPacket.CODEC,
+            event.registrar("flow4")
+                    .playToClient(FlowPacket.TYPE,FlowPacket.CODEC,
+                            (packet,ctx)->FlowReplica.receive(ctx.player().level(),packet))
+                    .playToServer(FlowPacket.Resync.TYPE,FlowPacket.Resync.CODEC,
+                            (packet,ctx)->StormStage.requestFlowResync(
+                                    (net.minecraft.server.level.ServerPlayer)ctx.player(),packet));
+            event.registrar("ring_kd2").playToServer(RingKnockdownPacket.TYPE,RingKnockdownPacket.CODEC,
                     (packet,ctx)->StormStage.knockdownMelee((net.minecraft.server.level.ServerPlayer)ctx.player(),packet));
             event.registrar("jaw1").playToClient(StormPacket.TYPE,StormPacket.CODEC,
                     (packet,ctx)->StormView.receive(ctx.player().level(),packet));

@@ -10,10 +10,13 @@ import org.joml.Vector3d;
 /** Client-only view of the current registered structure. No world mutation or independent flight clock. */
 final class FlowReplica {
     static final int TIMEOUT = 12;
+    static final int CLIENT_RESYNC_COOLDOWN_TICKS = 10;
+    static final int PAGE_TIMEOUT_TICKS = 20;
     private static final int HISTORY = 16;
     private static Level level;
     private static FlowReplica active;
     private static WakePoseLookup wakeLookup;
+    private static ResyncSink resyncSink;
     static volatile long lastWakeTick = Long.MIN_VALUE;
     static volatile int lastWakeCapsules, lastWakeDisplaced;
 
@@ -32,9 +35,33 @@ final class FlowReplica {
     private long lastTelemetrySerial = -1L;
     private final Vector3d sparkScratch = new Vector3d();
     private double lastSparkTick = Double.NaN;
+    private ResyncSink instanceResyncSink;
+    private long lastResyncClientTick = Long.MIN_VALUE;
+    private PageAssembler assembler;
 
     @FunctionalInterface interface WakePoseLookup {
         TentacleWake.Pose pose(UUID structureId, long flowTick);
+    }
+
+    @FunctionalInterface interface ResyncSink {
+        void request(UUID structure, long lastSerial, long lastRevision, byte reason);
+    }
+
+    private static final class PageAssembler {
+        final UUID structure;
+        final long pageId, revision;
+        final int pageCount;
+        final LinkedHashMap<UUID,FlowPath.Unit> staged = new LinkedHashMap<>();
+        int expectedIndex;
+        long lastUpdate;
+
+        PageAssembler(UUID structure,long pageId,long revision,int pageCount,long now) {
+            this.structure = structure;
+            this.pageId = pageId;
+            this.revision = revision;
+            this.pageCount = pageCount;
+            this.lastUpdate = now;
+        }
     }
 
     @FunctionalInterface interface Sink {
@@ -67,6 +94,8 @@ final class FlowReplica {
     }
 
     static void setWakePoseLookup(WakePoseLookup lookup) { wakeLookup = lookup; }
+    static void setResyncSink(ResyncSink sink) { resyncSink = sink; }
+    void setInstanceResyncSink(ResyncSink sink) { instanceResyncSink = sink; }
 
     static void receive(Level world,FlowPacket packet) {
         if (!world.isClientSide || world.dimension()!=Level.OVERWORLD) return;
@@ -100,6 +129,11 @@ final class FlowReplica {
         return current==null ? null : current.structure;
     }
 
+    static long currentFlowTick(Level world) {
+        var current = view(world);
+        return current==null ? Long.MIN_VALUE : current.flowTick();
+    }
+
     FlowSparks sparks() { return sparks; }
     long receivedTick() { return received; }
     long flowTick() { return latest==null ? Long.MIN_VALUE : latest.tick; }
@@ -116,13 +150,19 @@ final class FlowReplica {
             if (same || structure==null) {
                 structure = p.structure();
                 serial = p.serial();
+                assembler = null;
                 forget();
             }
             return same;
         }
+        if (p.isPaged()) {
+            return acceptPage(p,now,poseLookup);
+        }
+        if (p.base()<0) assembler = null;
         if (p.base()>=0 && (!same || p.base()!=revision || latest==null
                 || tracks.size()-p.removed().size()+p.added().size()>FlowPacket.LIMIT)) {
             forget();
+            maybeRequestResync(p.structure(),now,FlowPacket.Resync.REASON_BASE_MISMATCH);
             return false;
         }
         long nextSerial = p.serial();
@@ -145,14 +185,17 @@ final class FlowReplica {
         } else {
             for (var id : p.removed()) if (!tracks.containsKey(id)) {
                 forget();
+                maybeRequestResync(p.structure(),now,FlowPacket.Resync.REASON_UUID_CONFLICT);
                 return false;
             }
             for (var unit : p.added()) if (tracks.containsKey(unit.id())) {
                 forget();
+                maybeRequestResync(p.structure(),now,FlowPacket.Resync.REASON_UUID_CONFLICT);
                 return false;
             }
             for (var unit : p.updated()) if (!tracks.containsKey(unit.id())) {
                 forget();
+                maybeRequestResync(p.structure(),now,FlowPacket.Resync.REASON_UUID_CONFLICT);
                 return false;
             }
             for (var id : p.removed()) tracks.remove(id);
@@ -215,6 +258,79 @@ final class FlowReplica {
         return changed;
     }
 
+    private boolean acceptPage(FlowPacket p,long now,WakePoseLookup poseLookup) {
+        if (p.pageIndex()==0) {
+            assembler = new PageAssembler(p.structure(),p.pageId(),p.revision(),p.pageCount(),now);
+        } else if (assembler==null || assembler.pageId!=p.pageId()
+                || !assembler.structure.equals(p.structure()) || p.pageIndex()!=assembler.expectedIndex) {
+            assembler = null;
+            maybeRequestResync(p.structure(),now,FlowPacket.Resync.REASON_PAGE_TIMEOUT);
+            return false;
+        }
+        for (var unit : p.added()) {
+            if (assembler.staged.size()>=FlowPacket.LIMIT || assembler.staged.put(unit.id(),unit)!=null) {
+                assembler = null;
+                forget();
+                maybeRequestResync(p.structure(),now,FlowPacket.Resync.REASON_UUID_CONFLICT);
+                return false;
+            }
+        }
+        serial = p.serial();
+        assembler.expectedIndex++;
+        assembler.lastUpdate = now;
+        if (assembler.expectedIndex<assembler.pageCount) return true;
+        var completed = assembler;
+        assembler = null;
+        boolean same = p.structure().equals(structure);
+        long prevTick = latest!=null ? latest.tick : Long.MIN_VALUE;
+        boolean continuous = same && visible(now) && latest.tick+1==p.tick();
+        boolean sameTick = same && visible(now) && latest.tick==p.tick();
+        var next = new LinkedHashMap<UUID,Track>(completed.staged.size());
+        for (var unit : completed.staged.values()) {
+            var old = (continuous || sameTick) ? tracks.get(unit.id()) : null;
+            if (old!=null && old.unit.equals(unit)) {
+                next.put(unit.id(),old);
+            } else {
+                var fresh = new Track(unit,serial);
+                if (old!=null && Objects.equals(old.unit.target(),unit.target())) fresh.sparkEmitted = old.sparkEmitted;
+                next.put(unit.id(),fresh);
+            }
+        }
+        tracks = next;
+        prior = continuous ? latest : sameTick ? prior : null;
+        latest = new Anchor(serial,p.tick(),p.center(),p.radius());
+        if (continuous) {
+            historyHead = (historyHead+1)&(HISTORY-1);
+            centerHistory[historyHead] = p.center();
+            if (historyCount<HISTORY) historyCount++;
+        } else if (sameTick) {
+            centerHistory[historyHead] = p.center();
+        } else {
+            historyHead = 0;
+            centerHistory[0] = p.center();
+            historyCount = 1;
+            if (!same || prevTick==Long.MIN_VALUE || p.tick()<prevTick || p.tick()-prevTick>=TentacleWake.WAKE_WINDOW) {
+                wake.reset();
+            }
+            wakeRecordedSerial = -1L;
+            wakeRecordedPose = null;
+        }
+        structure = p.structure();
+        revision = completed.revision;
+        received = now;
+        if (poseLookup!=null) applyWakePose(poseLookup.pose(p.structure(),p.tick()));
+        return true;
+    }
+
+    private void maybeRequestResync(UUID targetStructure,long now,byte reason) {
+        if (targetStructure==null) return;
+        var sink = instanceResyncSink!=null ? instanceResyncSink : resyncSink;
+        if (sink==null) return;
+        if (lastResyncClientTick!=Long.MIN_VALUE && now-lastResyncClientTick<CLIENT_RESYNC_COOLDOWN_TICKS) return;
+        lastResyncClientTick = now;
+        sink.request(targetStructure,serial,revision,reason);
+    }
+
     private void forget() {
         tracks.clear();
         sparks.clear();
@@ -239,7 +355,14 @@ final class FlowReplica {
         return centerHistory[(historyHead-clamped)&(HISTORY-1)];
     }
 
-    boolean visible(long now) { return latest!=null && now>=received && now-received<=TIMEOUT && !tracks.isEmpty(); }
+    boolean visible(long now) {
+        if (assembler!=null && now-assembler.lastUpdate>PAGE_TIMEOUT_TICKS) {
+            UUID target = assembler.structure;
+            assembler = null;
+            maybeRequestResync(target,now,FlowPacket.Resync.REASON_PAGE_TIMEOUT);
+        }
+        return latest!=null && now>=received && now-received<=TIMEOUT && !tracks.isEmpty();
+    }
 
     // Only interpolate between two consecutive accepted positions. Drops, cold joins, gaps and
     // motion restarts snap to the latest authoritative point, never extrapolate through a wall.

@@ -225,13 +225,25 @@ final class StormStage extends SavedData {
         var stage=world.getDataStorage().get(FACTORY,FILE);
         if (stage==null || stage.mode!=StormPacket.Mode.LIVE || !stage.id.equals(packet.stageId())
                 || stage.work==null || !stage.work.hasFlights()) return;
-        RING_KD_SEQ.put(player,seq);
-        RING_KD_TICK.put(player,tick);
         try {
-            stage.work.knockdownMelee(player,packet.unitId(),StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
+            var res=stage.work.knockdownMelee(player,packet,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
+            if (res!=null) {
+                RING_KD_SEQ.put(player,seq);
+                RING_KD_TICK.put(player,tick);
+            }
         } catch (IllegalStateException ex) {
             LogUtils.getLogger().warn("Ring melee knockdown failed: {}",ex.getMessage());
         }
+    }
+
+    static void requestFlowResync(ServerPlayer player,FlowPacket.Resync packet) {
+        var world=player.serverLevel();
+        if (world!=world.getServer().overworld() || !present(world,player)) return;
+        var stage=world.getDataStorage().get(FACTORY,FILE);
+        if (stage==null || stage.mode==StormPacket.Mode.STOP
+                || !stage.id.equals(packet.structure()) || stage.work==null
+                || !stage.watching.contains(player)) return;
+        stage.work.requestFlowResync(player,stage.id,world.getGameTime());
     }
 
     static void requestScarResync(ServerPlayer player,StormScarPacket.Resync packet) {

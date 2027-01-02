@@ -186,10 +186,21 @@ public final class Flow4RepairArcTests {
             }
             feed.publish(world, STAGE_ID, CENTER, RADIUS, TICK + 3, largeA, audience);
             h.assertTrue(sent.size() == 1 && replica.accept(sent.removeFirst(), TICK + 3), "LargeA baseline failed");
-            feed.publish(world, STAGE_ID, CENTER, RADIUS, TICK + 4, largeB, audience);
-            h.assertTrue(sent.size() == 1 && sent.getFirst().base() < 0 && sent.getFirst().added().size() == 4097,
-                    "Expected full snapshot fallback when added+removed > LIMIT with modified=0");
-            h.assertTrue(replica.accept(sent.removeFirst(), TICK + 4), "Replica rejected largeB fallback");
+            int totalLargeB = 0;
+            for (int page = 0; page < 5; page++) {
+                long pt = TICK + 4 + page;
+                feed.publish(world, STAGE_ID, CENTER, RADIUS, pt, largeB, audience);
+                h.assertTrue(!sent.isEmpty(), "Expected page packet for largeB at page " + page);
+                var pkt = sent.removeFirst();
+                h.assertTrue(pkt.isPaged() && pkt.base() < 0 && pkt.pageCount() == 5,
+                        "Expected paged full snapshot fallback when added+removed > LIMIT with modified=0");
+                totalLargeB += pkt.added().size();
+                h.assertTrue(replica.accept(pkt, pt), "Replica rejected largeB fallback page " + page);
+                while (!sent.isEmpty()) {
+                    h.assertTrue(replica.accept(sent.removeFirst(), pt), "Replica rejected trailing packet at page " + page);
+                }
+            }
+            h.assertTrue(totalLargeB == 4097, "Expected 4097 total units across largeB pages, got " + totalLargeB);
             LogUtils.getLogger().info("R33_DELTA_256_257_LIMIT_OK");
         } finally {
             b.release();

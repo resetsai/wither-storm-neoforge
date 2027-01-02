@@ -111,8 +111,14 @@ public final class FlexInput {
                 Double.isFinite(entityRange) ? entityRange : 0.0);
         if (!(rawReach > 0.0)) return false;
         double reach = Math.min(32.0, rawReach);
+        long sampleTick = FlowReplica.currentFlowTick(mc.level);
+        if (sampleTick < 0L) return false;
         var eye = mc.player.getEyePosition();
-        var end = eye.add(mc.player.getViewVector(1.0F).scale(reach));
+        var dir = mc.player.getViewVector(1.0F);
+        double dirLenSq = dir.lengthSqr();
+        if (!FlowPath.valid(eye) || !FlowPath.valid(dir) || !(dirLenSq > 1e-9)) return false;
+        var unitDir = dir.scale(1.0 / Math.sqrt(dirLenSq));
+        var end = eye.add(unitDir.scale(reach));
         var ringHit = FlowReplica.pick(mc.level, eye, end);
         if (ringHit == null) return false;
         if (view != null) {
@@ -125,7 +131,7 @@ public final class FlexInput {
         var line = new net.minecraft.world.phys.AABB(eye, ringHit.point());
         if (!mc.level.hasChunksAt(BlockPos.containing(line.getMinPosition()), BlockPos.containing(line.getMaxPosition()))
                 || !Aim.clear(mc.player, eye, ringHit.point(), true, ClipContext.Block.COLLIDER)) return false;
-        PacketDistributor.sendToServer(new RingKnockdownPacket(stageId, ++sequence, ringHit.id()));
+        PacketDistributor.sendToServer(new RingKnockdownPacket(stageId, ++sequence, ringHit.id(), sampleTick, eye, unitDir));
         return true;
     }
 
