@@ -27,6 +27,7 @@ final class StormWork {
     private final CarryNet hands=new CarryNet();
     private final TendrilCut cut;
     private final FlowBroadcast broadcast=new FlowBroadcast();
+    private final TentacleWake wake=new TentacleWake();
     private final StormContact[] contacts=new StormContact[21];
     private final StormFrame[] lastDebitedFrame=new StormFrame[21];
     private final ServerPlayer[] controllers=new ServerPlayer[21];
@@ -69,6 +70,8 @@ final class StormWork {
                         model(Vec3.atLowerCornerOf(pos).add(1,1,1))).clear());
     }
 
+    TentacleWake wake() { return wake; }
+
     boolean hasFlights() {
         return !supply.units().isEmpty();
     }
@@ -79,15 +82,15 @@ final class StormWork {
 
     StageSupply.KnockdownResult knockdownMelee(ServerPlayer player,UUID unitId,int protectTicks) {
         if (busy() || accepted==null || anchor==null || player.serverLevel().noSave) return null;
-        var res=supply.tryMeleeKnockdown(player,unitId,protectTicks,
-                (a,b)->window.ray(accepted,model(a),model(b)).clear());
+        var res=RingKnockdown.tryMeleeKnockdown(supply,player,unitId,protectTicks,
+                (a,b)->window.ray(accepted,model(a),model(b)).clear(),wake);
         if (res!=null) broadcast.publish(player.serverLevel(),id,anchor,radius(),supply.time(),supply.units());
         return res;
     }
 
     List<StageSupply.KnockdownResult> knockdownExplosion(ServerLevel world,Vec3 blastCenter,double blastRadius,int protectTicks) {
         if (busy() || accepted==null || world.noSave || !hasFlights()) return List.of();
-        var res=supply.knockdownExplosion(world,blastCenter,blastRadius,protectTicks);
+        var res=RingKnockdown.knockdownExplosion(supply,world,blastCenter,blastRadius,protectTicks,wake);
         if (!res.isEmpty() && anchor!=null)
             broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
         return res;
@@ -95,7 +98,7 @@ final class StormWork {
 
     int sweepProjectiles(ServerLevel world,int protectTicks) {
         if (busy() || accepted==null || world.noSave || !hasFlights()) return 0;
-        int knocked=supply.sweepProjectiles(world,protectTicks);
+        int knocked=RingKnockdown.sweepProjectiles(supply,world,protectTicks,wake);
         if (knocked>0 && anchor!=null)
             broadcast.publish(world,id,anchor,radius(),supply.time(),supply.units());
         return knocked;
@@ -172,6 +175,7 @@ final class StormWork {
         feedThrottle.reset();
         if (repairDispatch!=null) repairDispatch.reset();
         supply.setTargetProjector(null);
+        wake.reset();
         Arrays.fill(contacts,null);
         Arrays.fill(lastDebitedFrame,null);
         Arrays.fill(controllers,null);
@@ -242,6 +246,7 @@ final class StormWork {
                 feedThrottle.reset();
                 if (repairDispatch!=null) repairDispatch.reset();
                 supply.setTargetProjector(null);
+                wake.reset();
                 recover=true;
                 return;
             }
@@ -333,10 +338,13 @@ final class StormWork {
                     }
                 }
             }
-            if (!supply.isFailed()) supply.setTargetProjector(accepted==null ? null : FlowPath.projector(state.origin(),divisor,accepted));
+            if (!supply.isFailed()) {
+                supply.setTargetProjector(accepted==null ? null : FlowPath.projector(state.origin(),divisor,accepted));
+                if (accepted!=null && anchor!=null) wake.record(supply.time(),accepted,state.origin(),divisor,anchor,radius());
+            }
             if (hasFlights()) {
                 try {
-                    supply.sweepProjectiles(world,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS);
+                    RingKnockdown.sweepProjectiles(supply,world,StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS,wake);
                 } catch (StageSupplyFile.PreCommitException ex) {
                     LogUtils.getLogger().warn("Ring projectile sweep rolled back before commit: {}",ex.getMessage());
                 } catch (IllegalStateException ex) {

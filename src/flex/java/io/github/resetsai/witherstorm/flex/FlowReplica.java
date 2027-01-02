@@ -20,6 +20,9 @@ final class FlowReplica {
     private int historyHead, historyCount;
     private LinkedHashMap<UUID,Track> tracks = new LinkedHashMap<>();
     private final FlowSparks sparks = new FlowSparks();
+    private final TentacleWake wake = new TentacleWake();
+    private long wakeRecordedSerial = -1L;
+    private TentacleWake.Pose wakeRecordedPose;
     private final Vector3d sparkScratch = new Vector3d();
     private double lastSparkTick = Double.NaN;
 
@@ -82,6 +85,8 @@ final class FlowReplica {
     }
 
     FlowSparks sparks() { return sparks; }
+    long receivedTick() { return received; }
+    TentacleWake wake() { return wake; }
 
     boolean accept(FlowPacket p,long now) {
         if (p.serial()<=serial) return false;
@@ -100,6 +105,7 @@ final class FlowReplica {
             return false;
         }
         long nextSerial = p.serial();
+        long prevTick = latest!=null ? latest.tick : Long.MIN_VALUE;
         boolean continuous = same && visible(now) && latest.tick+1==p.tick();
         boolean sameTick = same && visible(now) && latest.tick==p.tick();
         if (p.base()<0) {
@@ -150,6 +156,11 @@ final class FlowReplica {
             historyHead = 0;
             centerHistory[0] = p.center();
             historyCount = 1;
+            if (!same || prevTick==Long.MIN_VALUE || p.tick()<prevTick || p.tick()-prevTick>=TentacleWake.WAKE_WINDOW) {
+                wake.reset();
+            }
+            wakeRecordedSerial = -1L;
+            wakeRecordedPose = null;
         }
         structure = p.structure();
         revision = p.revision();
@@ -160,6 +171,9 @@ final class FlowReplica {
     private void forget() {
         tracks.clear();
         sparks.clear();
+        wake.reset();
+        wakeRecordedSerial = -1L;
+        wakeRecordedPose = null;
         lastSparkTick = Double.NaN;
         prior = latest = null;
         historyHead = historyCount = 0;
@@ -177,11 +191,22 @@ final class FlowReplica {
     // Only interpolate between two consecutive accepted positions. Drops, cold joins, gaps and
     // motion restarts snap to the latest authoritative point, never extrapolate through a wall.
     int draw(long now,double partial,Sink sink) {
-        return draw(now,partial,sink,null);
+        return draw(now,partial,sink,null,null);
     }
 
     int draw(long now,double partial,Sink sink,FlowPath.TargetProjector projector) {
+        return draw(now,partial,sink,projector,null);
+    }
+
+    int draw(long now,double partial,Sink sink,FlowPath.TargetProjector projector,TentacleWake.Pose wakePose) {
         if (!visible(now)) return 0;
+        boolean wakeUpdated = false;
+        if (wakePose!=null && (wakeRecordedSerial!=latest.serial || wakeRecordedPose!=wakePose)) {
+            wake.record(latest.tick,wakePose.frame(),wakePose.origin(),wakePose.divisor(),latest.center,latest.radius);
+            wakeRecordedSerial = latest.serial;
+            wakeRecordedPose = wakePose;
+            wakeUpdated = true;
+        }
         double fraction = now>received ? 1 : Math.clamp(partial,0,1);
         double interpTick = prior==null ? latest.tick : prior.tick+(latest.tick-prior.tick)*fraction;
         if (Double.isNaN(lastSparkTick) || interpTick<lastSparkTick) {
@@ -209,16 +234,16 @@ final class FlowReplica {
                     track.cachedTick = interpTick; track.cachedFrac = fraction; track.sampled = -1;
                 }
             } else {
-                if (track.sampled!=latest.serial) {
+                if (track.sampled!=latest.serial || wakeUpdated) {
                     var endCenter = laggedCenter(track.lag);
-                    var end = FlowPath.position(track.unit,endCenter,latest.radius,latest.tick);
+                    var end = FlowPath.position(track.unit,endCenter,latest.radius,latest.tick,null,wake);
                     if (prior==null || track.since>prior.serial) {
                         track.from = end;
                     } else if (track.sampled==prior.serial) {
                         track.from = track.to;
                     } else {
                         var priorCenter = laggedCenter(track.lag+1);
-                        track.from = FlowPath.position(track.unit,priorCenter,prior.radius,prior.tick);
+                        track.from = FlowPath.position(track.unit,priorCenter,prior.radius,prior.tick,null,wake);
                     }
                     track.to = end;
                     track.sampled = latest.serial;

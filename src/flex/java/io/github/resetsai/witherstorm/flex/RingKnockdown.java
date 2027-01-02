@@ -80,6 +80,10 @@ public final class RingKnockdown {
     }
 
     static StageSupply.KnockdownResult knockdown(StageSupply supply,ServerLevel level,UUID id,int protectTicks) {
+        return knockdown(supply,level,id,protectTicks,null);
+    }
+
+    static StageSupply.KnockdownResult knockdown(StageSupply supply,ServerLevel level,UUID id,int protectTicks,TentacleWake wake) {
         if (supply.isFailed() || supply.isBusy() || level.noSave) return null;
         supply.load(level);
         require(supply.center()!=null && protectTicks>=StageSupply.KNOCKDOWN_PROTECT_MIN_TICKS
@@ -87,7 +91,7 @@ public final class RingKnockdown {
         supply.setBusy(true);
         var undos=new ArrayList<Undo>(1);
         try {
-            var res=knockdownNoPersist(supply,level,id,protectTicks,undos);
+            var res=knockdownNoPersist(supply,level,id,protectTicks,undos,wake);
             if (res==null) return null;
             commitOrRollback(supply,level,undos);
             return res;
@@ -96,6 +100,11 @@ public final class RingKnockdown {
 
     static List<StageSupply.KnockdownResult> knockdownExplosion(StageSupply supply,ServerLevel level,
             Vec3 blastCenter,double blastRadius,int protectTicks) {
+        return knockdownExplosion(supply,level,blastCenter,blastRadius,protectTicks,null);
+    }
+
+    static List<StageSupply.KnockdownResult> knockdownExplosion(StageSupply supply,ServerLevel level,
+            Vec3 blastCenter,double blastRadius,int protectTicks,TentacleWake wake) {
         if (supply.isFailed() || supply.isBusy() || level.noSave) return List.of();
         if (blastCenter==null || !FlowPath.valid(blastCenter) || !Double.isFinite(blastRadius) || blastRadius<=0.0)
             return List.of();
@@ -112,7 +121,7 @@ public final class RingKnockdown {
         for (var entry : supply.flightsMap().entrySet()) {
             var u=entry.getValue().unit();
             if (immuneToKnockdown(u,clock) || (u.target()!=null && proj==null)) continue;
-            var pos=FlowPath.position(u,supply.laggedCenter(FlowPath.lagTicks(u.id())),radius,clock,proj);
+            var pos=FlowPath.position(u,supply.laggedCenter(FlowPath.lagTicks(u.id())),radius,clock,proj,wake);
             if (pos.distanceToSqr(blastCenter)<=rSq) targets.add(entry.getKey());
         }
         if (targets.isEmpty()) return List.of();
@@ -121,7 +130,7 @@ public final class RingKnockdown {
         var undos=new ArrayList<Undo>(targets.size());
         try {
             for (var id : targets) {
-                var res=knockdownNoPersist(supply,level,id,protectTicks,undos);
+                var res=knockdownNoPersist(supply,level,id,protectTicks,undos,wake);
                 if (res!=null) results.add(res);
             }
             if (results.isEmpty()) return List.of();
@@ -132,6 +141,11 @@ public final class RingKnockdown {
 
     static StageSupply.KnockdownResult tryMeleeKnockdown(StageSupply supply,ServerPlayer player,UUID unitId,
             int protectTicks,BiPredicate<Vec3,Vec3> visible) {
+        return tryMeleeKnockdown(supply,player,unitId,protectTicks,visible,null);
+    }
+
+    static StageSupply.KnockdownResult tryMeleeKnockdown(StageSupply supply,ServerPlayer player,UUID unitId,
+            int protectTicks,BiPredicate<Vec3,Vec3> visible,TentacleWake wake) {
         var level=player.serverLevel();
         if (supply.isFailed() || supply.isBusy() || level.noSave || unitId==null) return null;
         if (!level.getServer().isSameThread() || player.isSpectator() || !player.isAlive()
@@ -161,7 +175,7 @@ public final class RingKnockdown {
             for (var u : activeUnits) {
                 if (immuneToKnockdown(u,sampleTick) || (u.target()!=null && lagProj==null)) continue;
                 var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag);
-                best=FlowPath.nearer(best,u.id(),FlowPath.position(u,lagged,lagRadius,sampleTick,lagProj),eye,end);
+                best=FlowPath.nearer(best,u.id(),FlowPath.position(u,lagged,lagRadius,sampleTick,lagProj,wake),eye,end);
             }
             if (best!=null && unitId.equals(best.id())) {
                 hit=best;
@@ -174,7 +188,7 @@ public final class RingKnockdown {
         var curProj=supply.targetProjector();
         if (targetFlight==null || (targetFlight.unit().target()!=null && curProj==null)) return null;
         var dropPos=BlockPos.containing(FlowPath.position(targetFlight.unit(),
-                supply.laggedCenter(FlowPath.lagTicks(targetFlight.unit().id())),radius,clock,curProj));
+                supply.laggedCenter(FlowPath.lagTicks(targetFlight.unit().id())),radius,clock,curProj,wake));
         var line=new AABB(eye,hit.point()).minmax(new AABB(p)).minmax(new AABB(dropPos)).inflate(.001);
         for (int x=(int)Math.floor(line.minX)>>4; x<=(int)Math.floor(line.maxX)>>4; x++)
             for (int z=(int)Math.floor(line.minZ)>>4; z<=(int)Math.floor(line.maxZ)>>4; z++)
@@ -185,7 +199,7 @@ public final class RingKnockdown {
         if (TendrilTrace.occupiedSubLevel(level,new AABB(eye,hit.point()).inflate(1e-5))
                 || !Aim.clear(player,eye,hit.point(),true,ClipContext.Block.COLLIDER)
                 || (visible!=null && !visible.test(eye,hit.point()))) return null;
-        return knockdown(supply,level,hit.id(),protectTicks);
+        return knockdown(supply,level,hit.id(),protectTicks,wake);
     }
 
     private static boolean canKnockAt(ServerLevel level,ServerPlayer player,BlockPos pos) {
@@ -195,6 +209,10 @@ public final class RingKnockdown {
     }
 
     static int sweepProjectiles(StageSupply supply,ServerLevel level,int protectTicks) {
+        return sweepProjectiles(supply,level,protectTicks,null);
+    }
+
+    static int sweepProjectiles(StageSupply supply,ServerLevel level,int protectTicks,TentacleWake wake) {
         if (supply.isFailed() || supply.isBusy() || level.noSave) return 0;
         supply.load(level);
         if (supply.flightsMap().isEmpty() || supply.center()==null) return 0;
@@ -231,13 +249,13 @@ public final class RingKnockdown {
                 for (var u : snapshot) {
                     if (knockedIds.contains(u.id()) || immuneToKnockdown(u,clock) || (u.target()!=null && sweepProj==null)) continue;
                     var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id()));
-                    hit=FlowPath.nearer(hit,u.id(),FlowPath.position(u,lagged,radius,clock,sweepProj),from,to);
+                    hit=FlowPath.nearer(hit,u.id(),FlowPath.position(u,lagged,radius,clock,sweepProj,wake),from,to);
                 }
                 if (hit==null) continue;
                 var blockHit=level.clip(new ClipContext(from,hit.point(),
                         ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,proj));
                 if (blockHit.getType()!=HitResult.Type.MISS) continue;
-                if (knockdownNoPersist(supply,level,hit.id(),protectTicks,undos)!=null) {
+                if (knockdownNoPersist(supply,level,hit.id(),protectTicks,undos,wake)!=null) {
                     knockedIds.add(hit.id());
                     if (proj instanceof ThrownTrident trident) bounced.add(trident);
                     else discarded.add(proj);
@@ -277,7 +295,7 @@ public final class RingKnockdown {
     }
 
     private static StageSupply.KnockdownResult knockdownNoPersist(StageSupply supply,ServerLevel level,
-            UUID id,int protectTicks,List<Undo> undos) {
+            UUID id,int protectTicks,List<Undo> undos,TentacleWake wake) {
         var f=supply.flightsMap().get(id);
         long clock=supply.time();
         if (f==null || immuneToKnockdown(f.unit(),clock)) return null;
@@ -285,13 +303,17 @@ public final class RingKnockdown {
         if (f.unit().target()!=null && proj==null) return null;
         var unitCenter=supply.laggedCenter(FlowPath.lagTicks(f.unit().id()));
         double radius=supply.radius();
-        var pos=FlowPath.position(f.unit(),unitCenter,radius,clock,proj);
+        var pos=FlowPath.position(f.unit(),unitCenter,radius,clock,proj,wake);
         var prevProj=supply.laggedProjector(1);
         if (prevProj==null) prevProj=proj;
         var prevCenter=supply.laggedCenter(FlowPath.lagTicks(f.unit().id())+1);
-        var vel=clock>0
-                ? pos.subtract(FlowPath.position(f.unit(),prevCenter,supply.laggedRadius(1),clock-1,prevProj))
-                : FlowPath.position(f.unit(),unitCenter,radius,1,proj).subtract(pos);
+        var vel=(clock>0 && (wake==null || wake.snapshotAt(clock-1)!=null))
+                ? pos.subtract(FlowPath.position(f.unit(),prevCenter,supply.laggedRadius(1),clock-1,prevProj,wake))
+                : clock>0
+                        ? FlowPath.position(f.unit(),unitCenter,radius,clock,proj,null)
+                                .subtract(FlowPath.position(f.unit(),prevCenter,supply.laggedRadius(1),clock-1,prevProj,null))
+                        : FlowPath.position(f.unit(),unitCenter,radius,1,proj,null)
+                                .subtract(FlowPath.position(f.unit(),unitCenter,radius,0,proj,null));
         if (vel.lengthSqr()>MAX_TANGENTIAL_SPEED*MAX_TANGENTIAL_SPEED)
             vel=vel.normalize().scale(MAX_TANGENTIAL_SPEED);
         var state=f.cargo().state();
