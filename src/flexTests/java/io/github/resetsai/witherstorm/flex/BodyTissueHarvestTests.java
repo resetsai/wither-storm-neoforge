@@ -246,7 +246,16 @@ public final class BodyTissueHarvestTests {
             try {
                 if (stage[0] == 0) {
                     stage[0] = 1;
-                    saved.put(site, level.getBlockState(site));
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dz = -1; dz <= 1; dz++) {
+                            for (int dx = -1; dx <= 1; dx++) {
+                                BlockPos nb = site.offset(dx, dy, dz);
+                                saved.put(nb, level.getBlockState(nb));
+                                int nst = volume.stateAt(nb.getX(), nb.getY(), nb.getZ());
+                                if (nst > 0 && nst < palette.length) level.setBlock(nb, palette[nst], 2);
+                            }
+                        }
+                    }
                     level.setBlock(site, Blocks.AIR.defaultBlockState(), 3);
                     StormScars scars = StormScars.get(level);
                     scars.damageStore().removeAssimilated(site);
@@ -264,7 +273,7 @@ public final class BodyTissueHarvestTests {
                     supply.flightsMap().put(unit.id(), new StageSupply.Flight(unit, site, oakCargo, -1L, false, false));
 
                     var dispatch = new RepairDispatch(rig);
-                    var res = dispatch.tick(level, supply, wounds, volume, Vec3.atCenterOf(site), 80.0, site, new FeedThrottle(), p -> true, p -> true);
+                    var res = dispatch.tick(level, supply, wounds, volume, Vec3.atCenterOf(site), 80.0, site, new FeedThrottle(), p -> false, p -> true);
                     h.assertTrue(res.committed() == 1, "Expected 1 committed repair, got " + res.committed());
                     h.assertTrue(level.getBlockState(site).equals(authored),
                             "Level must restore authored blueprint block");
