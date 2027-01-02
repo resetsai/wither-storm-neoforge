@@ -186,9 +186,15 @@ public final class RingKnockdown {
         Vec3 dir;
         int minLag;
         int maxLag;
+        double samplePartial=1.0;
         if (packet!=null) {
             long reqTick=packet.sampleTick();
-            if (reqTick<0L || reqTick>clock || clock-reqTick>MAX_REWIND_TICKS) return null;
+            float reqPartial=packet.samplePartial();
+            if (reqTick<0L || reqTick>clock || !Float.isFinite(reqPartial)
+                    || reqPartial<0.0F || reqPartial>1.0F) return null;
+            double effectiveTick=(reqPartial<1.0F && reqTick>0L) ? (reqTick-1.0+reqPartial) : reqTick;
+            double effectiveLag=clock-effectiveTick;
+            if (effectiveLag<0.0 || effectiveLag>MAX_REWIND_TICKS+1e-6) return null;
             var clientEye=packet.eye();
             var clientDir=packet.dir();
             if (!FlowPath.valid(clientEye) || !FlowPath.valid(clientDir)) return null;
@@ -198,6 +204,7 @@ public final class RingKnockdown {
             eye=clientEye;
             dir=clientDir.scale(1.0/Math.sqrt(lenSq));
             minLag=maxLag=(int)(clock-reqTick);
+            samplePartial=reqPartial;
         } else {
             var serverDir=player.getViewVector(1.0F);
             double lenSq=serverDir.lengthSqr();
@@ -216,11 +223,28 @@ public final class RingKnockdown {
             if (sampleTick<0L) break;
             var lagProj=supply.laggedProjector(lag);
             double lagRadius=supply.laggedRadius(lag);
+            boolean interp=samplePartial<1.0 && sampleTick>0L;
+            double prevRadius=interp ? supply.laggedRadius(lag+1) : lagRadius;
+            var prevProj=interp ? supply.laggedProjector(lag+1) : lagProj;
             FlowPath.Hit best=null;
             for (var u : activeUnits) {
                 if (immuneToKnockdown(u,sampleTick) || (u.target()!=null && lagProj==null)) continue;
                 var lagged=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag);
-                best=FlowPath.nearer(best,u.id(),FlowPath.position(u,lagged,lagRadius,sampleTick,lagProj,wake),eye,end);
+                Vec3 pos;
+                if (!interp || u.born()>sampleTick-1L) {
+                    pos=FlowPath.position(u,lagged,lagRadius,sampleTick,lagProj,wake);
+                } else if (u.target()!=null) {
+                    var prevCenter=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag+1);
+                    var interpCenter=prevCenter.lerp(lagged,samplePartial);
+                    double interpRadius=prevRadius+(lagRadius-prevRadius)*samplePartial;
+                    pos=FlowPath.position(u,interpCenter,interpRadius,(sampleTick-1.0)+samplePartial,lagProj,wake);
+                } else {
+                    var prevCenter=supply.laggedCenter(FlowPath.lagTicks(u.id())+lag+1);
+                    var fromPos=FlowPath.position(u,prevCenter,prevRadius,sampleTick-1L,prevProj,wake);
+                    var toPos=FlowPath.position(u,lagged,lagRadius,sampleTick,lagProj,wake);
+                    pos=fromPos.lerp(toPos,samplePartial);
+                }
+                best=FlowPath.nearer(best,u.id(),pos,eye,end);
             }
             if (best!=null && unitId.equals(best.id())) {
                 hit=best;

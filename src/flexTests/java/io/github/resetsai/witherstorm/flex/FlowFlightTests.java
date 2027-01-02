@@ -267,15 +267,24 @@ public final class FlowFlightTests {
         FlowReplica.Sink checksum = (id,pos) -> sums[1]+=pos.y;
         long[] server = new long[48], client = new long[48];
         try (var wire = new Wire(h)) {
+            int[] coldBytes = new int[1];
+            int[] maxColdPacket = new int[1];
+            boolean[] measuringCold = {true};
             var feed = new FlowBroadcast((p,packet) -> {
-                h.assertTrue(display.accept(wire.copy(packet),packet.tick()),"Lost frame");
+                var decoded = wire.copy(packet);
+                if (measuringCold[0]) {
+                    coldBytes[0] += wire.bytes;
+                    maxColdPacket[0] = Math.max(maxColdPacket[0],wire.bytes);
+                }
+                h.assertTrue(display.accept(decoded,packet.tick()),"Lost frame");
             });
             int coldPages = n<=FlowBroadcast.PAGE_SIZE ? 1 : (n+FlowBroadcast.PAGE_SIZE-1)/FlowBroadcast.PAGE_SIZE;
-            int cold = 0;
             for (int pg=0;pg<coldPages;pg++) {
                 feed.publish(h.getLevel(),ID,CENTER,R,NOW+pg,units,clients);
-                cold += wire.bytes;
             }
+            measuringCold[0] = false;
+            int cold = coldBytes[0];
+            h.assertTrue(maxColdPacket[0]<1_048_576 && cold<1_048_576,"Cold join wire budget exceeded");
             long steadyStart = NOW+coldPages-1;
             for (int t=1;t<=64;t++) {
                 long before = time.getAsLong();

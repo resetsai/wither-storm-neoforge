@@ -23,7 +23,6 @@ final class FlowBroadcast {
     static final int RESYNC_COOLDOWN_TICKS = 20;
     static final int MAX_RESYNCS_PER_TICK = 4;
     static final int MAX_PAGING_DELTAS = 16;
-    private static final int MAX_PAGING_RESTARTS = 2;
 
     private static long serial;
     private static long nextPageId = 1L;
@@ -38,7 +37,7 @@ final class FlowBroadcast {
     private double lastRadius;
     private AABB lastBounds;
     private long revision, time;
-    private long resyncBudgetTick = Long.MIN_VALUE;
+    private long resyncBudgetWorldTick = Long.MIN_VALUE;
     private int resyncStartedThisTick;
     private Snapshot activeSnapshot;
 
@@ -56,9 +55,10 @@ final class FlowBroadcast {
 
     private static final class WatcherState {
         long seenVersion;
+        long resyncedVersion;
         Snapshot snap;
         int nextPage;
-        int restarts;
+        boolean needsRefresh;
         final ArrayDeque<QueuedDelta> pendingDeltas = new ArrayDeque<>();
 
         boolean isPaging() { return snap!=null; }
@@ -66,13 +66,14 @@ final class FlowBroadcast {
         void startPaging(Snapshot snapshot) {
             snap = snapshot;
             nextPage = 0;
+            needsRefresh = false;
             pendingDeltas.clear();
         }
 
-        void finishPaging() {
+        void finishPaging(boolean keepRefresh) {
             snap = null;
             nextPage = 0;
-            restarts = 0;
+            needsRefresh = keepRefresh;
             pendingDeltas.clear();
         }
     }
@@ -103,8 +104,9 @@ final class FlowBroadcast {
         time = tick;
         lastCenter = center;
         lastRadius = radius;
-        if (resyncBudgetTick!=tick) {
-            resyncBudgetTick = tick;
+        long worldTick = level.getGameTime();
+        if (resyncBudgetWorldTick!=worldTick) {
+            resyncBudgetWorldTick = worldTick;
             resyncStartedThisTick = 0;
         }
         long version = ++serial;
@@ -175,7 +177,7 @@ final class FlowBroadcast {
                 : null;
         FlowPacket unpagedFull = null;
         FlowPacket delta = null;
-        drainPendingResyncs(tick,bounds);
+        drainPendingResyncs(bounds,version);
         for (var player : audience) {
             if (!online(player)) continue;
             var ws = watchers.get(player);
@@ -187,31 +189,30 @@ final class FlowBroadcast {
                 watchers.put(player,ws);
             }
             ws.seenVersion = version;
-            if (!known || full) {
-                if (roster.size()<=PAGE_SIZE) {
-                    ws.finishPaging();
-                    if (unpagedFull==null) unpagedFull = buildUnpagedFull(id,version,tick,center,radius);
-                    send.accept(player,unpagedFull);
-                } else {
-                    ws.restarts = 0;
-                    ws.startPaging(currentSnapshot(tick,center,radius));
-                    sendNextPage(player,ws,id,tick);
-                }
-            } else if (ws.isPaging()) {
-                if (queuedDelta!=null) {
+            // Skip watchers whose queued resync already started against this exact revision.
+            if (ws.resyncedVersion==version) continue;
+            if (known && ws.isPaging()) {
+                // Always finish the active frozen snapshot before starting any follow-up refresh.
+                if (full) {
+                    ws.needsRefresh = true;
+                    ws.pendingDeltas.clear();
+                } else if (queuedDelta!=null && !ws.needsRefresh) {
                     ws.pendingDeltas.addLast(queuedDelta);
                     if (ws.pendingDeltas.size()>MAX_PAGING_DELTAS) {
-                        if (ws.restarts<MAX_PAGING_RESTARTS) {
-                            ws.restarts++;
-                            ws.startPaging(currentSnapshot(tick,center,radius));
-                        } else {
-                            // Bound memory: coalesce by restarting cleanly on next resync/full snapshot.
-                            ws.finishPaging();
-                            ws.startPaging(currentSnapshot(tick,center,radius));
-                        }
+                        ws.needsRefresh = true;
+                        ws.pendingDeltas.clear();
                     }
                 }
                 sendNextPage(player,ws,id,tick);
+            } else if (!known || full || ws.needsRefresh) {
+                if (roster.size()<=PAGE_SIZE) {
+                    ws.finishPaging(false);
+                    if (unpagedFull==null) unpagedFull = buildUnpagedFull(id,version,tick,center,radius);
+                    send.accept(player,unpagedFull);
+                } else {
+                    ws.startPaging(currentSnapshot(tick,center,radius));
+                    sendNextPage(player,ws,id,tick);
+                }
             } else {
                 if (delta==null) delta = new FlowPacket(id,version,tick,base,revision,center,radius,
                         added,removed,modified);
@@ -228,8 +229,9 @@ final class FlowBroadcast {
         resyncCooldown.keySet().removeIf(p -> !online(p));
     }
 
-    /** Rate-limited 1 RTT resync handler invoked on FlowPacket.Resync from client. */
-    boolean requestResync(ServerPlayer player,UUID structureId,long tick) {
+    /** Rate-limited 1 RTT resync handler invoked on FlowPacket.Resync from client.
+     *  worldTick is used strictly for cooldown/budget; all emitted packets use authoritative flow clock (this.time). */
+    boolean requestResync(ServerPlayer player,UUID structureId,long worldTick) {
         if (world==null || !world.getServer().isSameThread()) return false;
         if (player==null || !online(player) || structure==null || !structure.equals(structureId)
                 || roster.isEmpty() || lastCenter==null || lastBounds==null) return false;
@@ -237,10 +239,10 @@ final class FlowBroadcast {
         double maxDist = ws!=null ? 112.0 : 96.0;
         if (lastBounds.distanceToSqr(player.position())>maxDist*maxDist) return false;
         long nextAllowed = resyncCooldown.getOrDefault(player,Long.MIN_VALUE);
-        if (tick<nextAllowed) return false;
-        resyncCooldown.put(player,tick+RESYNC_COOLDOWN_TICKS);
-        if (resyncBudgetTick!=tick) {
-            resyncBudgetTick = tick;
+        if (worldTick<nextAllowed) return false;
+        resyncCooldown.put(player,worldTick+RESYNC_COOLDOWN_TICKS);
+        if (resyncBudgetWorldTick!=worldTick) {
+            resyncBudgetWorldTick = worldTick;
             resyncStartedThisTick = 0;
         }
         if (resyncStartedThisTick>=MAX_RESYNCS_PER_TICK) {
@@ -248,11 +250,11 @@ final class FlowBroadcast {
             return true;
         }
         resyncStartedThisTick++;
-        beginResyncNow(player,tick);
+        beginResyncNow(player,0L);
         return true;
     }
 
-    private void drainPendingResyncs(long tick,AABB bounds) {
+    private void drainPendingResyncs(AABB bounds,long publishVersion) {
         while (resyncStartedThisTick<MAX_RESYNCS_PER_TICK && !pendingResyncs.isEmpty()) {
             var p = pendingResyncs.pollFirst();
             if (!online(p)) continue;
@@ -260,39 +262,39 @@ final class FlowBroadcast {
             double maxDist = ws!=null ? 112.0 : 96.0;
             if (bounds.distanceToSqr(p.position())>maxDist*maxDist) continue;
             resyncStartedThisTick++;
-            beginResyncNow(p,tick);
+            beginResyncNow(p,publishVersion);
         }
     }
 
-    private void beginResyncNow(ServerPlayer player,long tick) {
+    private void beginResyncNow(ServerPlayer player,long publishVersion) {
         var ws = watchers.computeIfAbsent(player,k -> new WatcherState());
-        ws.seenVersion = serial;
+        ws.seenVersion = publishVersion!=0L ? publishVersion : serial;
+        ws.resyncedVersion = publishVersion;
         if (roster.size()<=PAGE_SIZE) {
-            ws.finishPaging();
-            send.accept(player,buildUnpagedFull(structure,++serial,Math.max(time,tick),lastCenter,lastRadius));
+            ws.finishPaging(false);
+            send.accept(player,buildUnpagedFull(structure,++serial,time,lastCenter,lastRadius));
         } else {
-            ws.restarts = 0;
-            ws.startPaging(currentSnapshot(Math.max(time,tick),lastCenter,lastRadius));
-            sendNextPage(player,ws,structure,Math.max(time,tick));
+            ws.startPaging(currentSnapshot(time,lastCenter,lastRadius));
+            sendNextPage(player,ws,structure,time);
         }
     }
 
-    private FlowPacket buildUnpagedFull(UUID id,long pktSerial,long tick,Vec3 center,double radius) {
+    private FlowPacket buildUnpagedFull(UUID id,long pktSerial,long flowTick,Vec3 center,double radius) {
         var list = new ArrayList<FlowPath.Unit>(roster.size());
         for (var m : roster.values()) list.add(m.unit);
-        return new FlowPacket(id,pktSerial,tick,-1,revision,center,radius,list,List.of(),List.of());
+        return new FlowPacket(id,pktSerial,flowTick,-1,revision,center,radius,list,List.of(),List.of());
     }
 
-    private Snapshot currentSnapshot(long tick,Vec3 center,double radius) {
+    private Snapshot currentSnapshot(long flowTick,Vec3 center,double radius) {
         if (activeSnapshot!=null && activeSnapshot.revision==revision) return activeSnapshot;
         var list = new ArrayList<FlowPath.Unit>(roster.size());
         for (var m : roster.values()) list.add(m.unit);
         int count = Math.max(2,(list.size()+PAGE_SIZE-1)/PAGE_SIZE);
-        activeSnapshot = new Snapshot(nextPageId++,revision,tick,center,radius,List.copyOf(list),count);
+        activeSnapshot = new Snapshot(nextPageId++,revision,flowTick,center,radius,List.copyOf(list),count);
         return activeSnapshot;
     }
 
-    private void sendNextPage(ServerPlayer player,WatcherState ws,UUID id,long tick) {
+    private void sendNextPage(ServerPlayer player,WatcherState ws,UUID id,long flowTick) {
         var snap = ws.snap;
         if (snap==null) return;
         int idx = ws.nextPage++;
@@ -300,20 +302,23 @@ final class FlowBroadcast {
         int to = Math.min(snap.units.size(),from+PAGE_SIZE);
         var slice = from<to ? snap.units.subList(from,to) : List.<FlowPath.Unit>of();
         long pageSerial = ++serial;
-        send.accept(player,FlowPacket.page(id,pageSerial,Math.max(snap.tick,tick),snap.revision,
+        send.accept(player,FlowPacket.page(id,pageSerial,Math.max(snap.tick,flowTick),snap.revision,
                 snap.center,snap.radius,slice,snap.pageId,idx,snap.pageCount));
         if (ws.nextPage>=snap.pageCount) {
-            if (!ws.pendingDeltas.isEmpty()) {
-                while (!ws.pendingDeltas.isEmpty()) {
-                    var d = ws.pendingDeltas.pollFirst();
-                    send.accept(player,new FlowPacket(id,++serial,Math.max(d.tick,tick),d.base,d.revision,
-                            d.center,d.radius,d.added,d.removed,d.updated));
+            boolean refresh = ws.needsRefresh;
+            if (!refresh) {
+                if (!ws.pendingDeltas.isEmpty()) {
+                    while (!ws.pendingDeltas.isEmpty()) {
+                        var d = ws.pendingDeltas.pollFirst();
+                        send.accept(player,new FlowPacket(id,++serial,Math.max(d.tick,flowTick),d.base,d.revision,
+                                d.center,d.radius,d.added,d.removed,d.updated));
+                    }
+                } else if (flowTick>snap.tick && lastCenter!=null) {
+                    send.accept(player,new FlowPacket(id,++serial,flowTick,snap.revision,snap.revision,
+                            lastCenter,lastRadius,List.of(),List.of(),List.of()));
                 }
-            } else if (tick>snap.tick && lastCenter!=null) {
-                send.accept(player,new FlowPacket(id,++serial,tick,snap.revision,snap.revision,
-                        lastCenter,lastRadius,List.of(),List.of(),List.of()));
             }
-            ws.finishPaging();
+            ws.finishPaging(refresh);
         }
     }
 
@@ -324,7 +329,7 @@ final class FlowBroadcast {
     }
 
     void reset() {
-        if (!watchers.isEmpty()) {
+        if (!watchers.isEmpty() && world!=null && structure!=null) {
             var stop = FlowPacket.hide(structure,++serial,time);
             for (var player : watchers.keySet()) if (online(player)) send.accept(player,stop);
             watchers.clear();
@@ -339,7 +344,7 @@ final class FlowBroadcast {
         lastBounds = null;
         lastRadius = 0;
         time = revision = 0;
-        resyncBudgetTick = Long.MIN_VALUE;
+        resyncBudgetWorldTick = Long.MIN_VALUE;
         resyncStartedThisTick = 0;
     }
 }

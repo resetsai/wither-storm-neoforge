@@ -15,6 +15,7 @@ record RingKnockdownPacket(
         long sequence,
         UUID unitId,
         long sampleTick,
+        float samplePartial,
         double eyeX,
         double eyeY,
         double eyeZ,
@@ -30,11 +31,15 @@ record RingKnockdownPacket(
 
     /** Compatibility constructor for legacy tests that do not supply a client aim sample. */
     RingKnockdownPacket(UUID stageId, long sequence, UUID unitId) {
-        this(stageId, sequence, unitId, 0L, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
+        this(stageId, sequence, unitId, 0L, 1.0F, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
     }
 
     RingKnockdownPacket(UUID stageId, long sequence, UUID unitId, long sampleTick, Vec3 eye, Vec3 dir) {
-        this(stageId, sequence, unitId, sampleTick, eye.x, eye.y, eye.z, dir.x, dir.y, dir.z);
+        this(stageId, sequence, unitId, sampleTick, 1.0F, eye.x, eye.y, eye.z, dir.x, dir.y, dir.z);
+    }
+
+    RingKnockdownPacket(UUID stageId, long sequence, UUID unitId, long sampleTick, float samplePartial, Vec3 eye, Vec3 dir) {
+        this(stageId, sequence, unitId, sampleTick, samplePartial, eye.x, eye.y, eye.z, dir.x, dir.y, dir.z);
     }
 
     Vec3 eye() {
@@ -50,6 +55,7 @@ record RingKnockdownPacket(
         ByteBufCodecs.VAR_LONG.encode(buf, pkt.sequence);
         UUIDUtil.STREAM_CODEC.encode(buf, pkt.unitId);
         ByteBufCodecs.VAR_LONG.encode(buf, pkt.sampleTick);
+        buf.writeFloat(pkt.samplePartial);
         buf.writeDouble(pkt.eyeX);
         buf.writeDouble(pkt.eyeY);
         buf.writeDouble(pkt.eyeZ);
@@ -63,13 +69,15 @@ record RingKnockdownPacket(
         long sequence = ByteBufCodecs.VAR_LONG.decode(buf);
         UUID unitId = UUIDUtil.STREAM_CODEC.decode(buf);
         long sampleTick = ByteBufCodecs.VAR_LONG.decode(buf);
+        float samplePartial = buf.readFloat();
         double eyeX = buf.readDouble();
         double eyeY = buf.readDouble();
         double eyeZ = buf.readDouble();
         double dirX = buf.readDouble();
         double dirY = buf.readDouble();
         double dirZ = buf.readDouble();
-        return new RingKnockdownPacket(stageId, sequence, unitId, sampleTick, eyeX, eyeY, eyeZ, dirX, dirY, dirZ);
+        return new RingKnockdownPacket(stageId, sequence, unitId, sampleTick, samplePartial,
+                eyeX, eyeY, eyeZ, dirX, dirY, dirZ);
     }
 
     @Override

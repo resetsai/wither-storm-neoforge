@@ -113,6 +113,7 @@ public final class FlexInput {
         double reach = Math.min(32.0, rawReach);
         long sampleTick = FlowReplica.currentFlowTick(mc.level);
         if (sampleTick < 0L) return false;
+        float samplePartial = FlowReplica.currentFlowPartial(mc.level);
         var eye = mc.player.getEyePosition();
         var dir = mc.player.getViewVector(1.0F);
         double dirLenSq = dir.lengthSqr();
@@ -131,7 +132,7 @@ public final class FlexInput {
         var line = new net.minecraft.world.phys.AABB(eye, ringHit.point());
         if (!mc.level.hasChunksAt(BlockPos.containing(line.getMinPosition()), BlockPos.containing(line.getMaxPosition()))
                 || !Aim.clear(mc.player, eye, ringHit.point(), true, ClipContext.Block.COLLIDER)) return false;
-        PacketDistributor.sendToServer(new RingKnockdownPacket(stageId, ++sequence, ringHit.id(), sampleTick, eye, unitDir));
+        PacketDistributor.sendToServer(new RingKnockdownPacket(stageId, ++sequence, ringHit.id(), sampleTick, samplePartial, eye, unitDir));
         return true;
     }
 

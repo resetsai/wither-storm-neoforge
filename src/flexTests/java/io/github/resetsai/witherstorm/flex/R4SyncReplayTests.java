@@ -461,11 +461,10 @@ public final class R4SyncReplayTests {
         }
     }
 
-    /** 7. High-latency melee knockdown (lag = 3, 5, 8 ticks) with active TentacleWake and Delta == 0. */
+    /** 7. High-latency melee knockdown (lag = 3, 5, 8 ticks) with active TentacleWake (post-ingress) and Delta == 0. */
     @GameTest(batch = "r42SyncReplay", template = "joint", timeoutTicks = 400)
     public static void highLatencyMeleeKnockdownWithWake(GameTestHelper h) {
         var world = h.getLevel();
-        var rig = StormAssets.load().join();
         var anchorPos = h.absolutePos(new BlockPos(4, 24, 4));
         var center = Vec3.atCenterOf(anchorPos);
         var stageId = new UUID(0x5234_7700L, world.getGameTime());
@@ -489,13 +488,12 @@ public final class R4SyncReplayTests {
 
         var supply = new StageSupply(stageId);
         var wake = new TentacleWake();
-        var frame = rig.rest();
         double radius = 12.0;
         var playerRef = new AtomicReference<ServerPlayer>();
         var receipts = new ArrayList<UUID>(3);
-        var ticksAdvanced = new AtomicInteger(0);
+        var targetReadyClock = new long[]{-1L};
 
-        // Explicit chunk-readiness poll + 16 real server ticks so CENTER_HISTORY (24) & TentacleWake populate.
+        // Advance across real server ticks past FlowPath.ingress(...) + 10 so units are in PHASE_ORBIT and wake displaces them.
         h.succeedWhen(() -> {
             h.assertTrue(world.isPositionEntityTicking(anchorPos), "Waiting for chunk entity-ticking readiness");
             if (receipts.isEmpty()) {
@@ -516,10 +514,25 @@ public final class R4SyncReplayTests {
                     h.assertTrue(supply.receive(world, receipt, center, radius), "Seed receive failed " + i);
                     receipts.add(receipt.id());
                 }
+                long maxIngress = 0L;
+                for (var u : supply.units()) {
+                    long ing = u.born() + (long) Math.ceil(FlowPath.ingress(u, center, radius));
+                    if (ing > maxIngress) maxIngress = ing;
+                }
+                targetReadyClock[0] = maxIngress + 12L;
             }
             supply.tick(world, center, radius);
-            wake.record(supply.time(), frame, anchorPos, 60, center, radius, 0);
-            h.assertTrue(ticksAdvanced.incrementAndGet() >= 16, "Advancing StageSupply ticks for rewind history");
+            long t = supply.time();
+            // Place synthetic outer-arm capsules near each orbiting unit so TentacleWake produces real non-zero displacement.
+            var snap = new TentacleCapsules();
+            double capR = 2.0;
+            for (var u : supply.units()) {
+                var basePos = FlowPath.position(u, supply.laggedCenter(FlowPath.lagTicks(u.id())), radius, t);
+                snap.addSynthetic(3, basePos.x - 4.0, basePos.y - (capR + 0.35), basePos.z,
+                        basePos.x + 4.0, basePos.y - (capR + 0.35), basePos.z, capR, t);
+            }
+            wake.record(t, snap);
+            h.assertTrue(t >= targetReadyClock[0], "Advancing StageSupply past ingress for active TentacleWake history");
             try {
                 var player = playerRef.get();
                 long clock = supply.time();
@@ -530,12 +543,18 @@ public final class R4SyncReplayTests {
                     UUID targetId = receipts.get(idx);
                     var targetUnit = supply.units().stream()
                             .filter(u -> u.id().equals(targetId)).findFirst().orElseThrow();
-                    var unitPos = FlowPath.position(targetUnit,
-                            supply.laggedCenter(FlowPath.lagTicks(targetId) + lag),
-                            supply.laggedRadius(lag), sampleTick, supply.laggedProjector(lag), wake);
-                    var eyePos = unitPos.add(0.0, 0.0, -3.0);
+                    var laggedCenter = supply.laggedCenter(FlowPath.lagTicks(targetId) + lag);
+                    double laggedRadius = supply.laggedRadius(lag);
+                    var laggedProj = supply.laggedProjector(lag);
+                    var posWithoutWake = FlowPath.position(targetUnit, laggedCenter, laggedRadius, sampleTick, laggedProj, null);
+                    var posWithWake = FlowPath.position(targetUnit, laggedCenter, laggedRadius, sampleTick, laggedProj, wake);
+                    double wakeShift = posWithWake.distanceTo(posWithoutWake);
+                    h.assertTrue(wakeShift > 0.25,
+                            "TentacleWake did not displace orbiting unit at lag=" + lag + " (shift=" + wakeShift + ")");
+
+                    var eyePos = posWithWake.add(0.0, 0.0, -3.0);
                     player.setPos(eyePos.x, eyePos.y - player.getEyeHeight(), eyePos.z);
-                    var dir = unitPos.subtract(eyePos).normalize();
+                    var dir = posWithWake.subtract(eyePos).normalize();
                     var pkt = new RingKnockdownPacket(stageId, idx + 1L, targetId, sampleTick, eyePos, dir);
                     var res = RingKnockdown.tryMeleeKnockdown(supply, player, pkt,
                             StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, wake);
@@ -551,7 +570,7 @@ public final class R4SyncReplayTests {
         });
     }
 
-    /** 8. Anti-replay & immune-at-current-clock rejections: 100% rejected, zero cooldown burn, Delta == 0. */
+    /** 8. Anti-replay (true non-negative 8-tick vs 9-tick boundary) & immune-at-current-clock rejections, Delta == 0. */
     @GameTest(batch = "r42SyncReplay", template = "joint", timeoutTicks = 400)
     public static void antiReplayAndImmuneAtCurrentTick(GameTestHelper h) {
         var world = h.getLevel();
@@ -576,12 +595,17 @@ public final class R4SyncReplayTests {
             }
         };
 
+        var supply = new StageSupply(stageId);
+        double radius = 12.0;
+        var playerRef = new AtomicReference<ServerPlayer>();
+        var seeded = new boolean[]{false};
+
+        // Advance across >= 12 real server game ticks so supply.time() >= 12 and clock - 9 >= 3 (non-negative).
         h.succeedWhen(() -> {
             h.assertTrue(world.isPositionEntityTicking(anchorPos), "Waiting for chunk entity-ticking readiness");
-            try {
-                var supply = new StageSupply(stageId);
-                double radius = 12.0;
+            if (!seeded[0]) {
                 var player = opPlayer(world, "r42_op_41");
+                playerRef.set(player);
                 var cutter = new TendrilCut(stageId, (w, id) -> player);
                 var srcPos = anchorPos.offset(0, -12, 0);
                 var pVec = Vec3.atCenterOf(srcPos);
@@ -593,24 +617,45 @@ public final class R4SyncReplayTests {
                 cutter.stop();
                 h.assertTrue(paid.size() == 1, "TendrilCut debit failed");
                 h.assertTrue(supply.receive(world, paid.getFirst(), center, radius), "Seed receive failed");
-                for (int step = 0; step < 12; step++) supply.tick(world, center, radius);
-
+                seeded[0] = true;
+            }
+            supply.tick(world, center, radius);
+            h.assertTrue(supply.time() >= 12L, "Advancing StageSupply across real ticks to clock >= 12");
+            try {
+                var player = playerRef.get();
                 long clock = supply.time();
+                h.assertTrue(clock >= 12L && clock - 9L >= 3L, "Clock did not advance across real ticks: " + clock);
                 var unit = supply.units().getFirst();
-                var unitPos = FlowPath.position(unit, supply.laggedCenter(FlowPath.lagTicks(unit.id())), radius, clock);
-                var eyePos = unitPos.add(0.0, 0.0, -3.0);
-                var dir = unitPos.subtract(eyePos).normalize();
+
+                // Aim accurately at clock - 9 (non-negative) to prove rejection is due to MAX_REWIND_TICKS, not negative time.
+                var posLag9 = FlowPath.position(unit, supply.laggedCenter(FlowPath.lagTicks(unit.id()) + 9),
+                        supply.laggedRadius(9), clock - 9L);
+                var eyeLag9 = posLag9.add(0.0, 0.0, -3.0);
+                var dirLag9 = posLag9.subtract(eyeLag9).normalize();
+                player.setPos(eyeLag9.x, eyeLag9.y - player.getEyeHeight(), eyeLag9.z);
+                var lag9Pkt = new RingKnockdownPacket(stageId, 3L, unit.id(), clock - 9L, eyeLag9, dirLag9);
+                h.assertTrue(RingKnockdown.tryMeleeKnockdown(supply, player, lag9Pkt,
+                                StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null) == null,
+                        "Non-negative lag=9 packet was not rejected");
+
+                // Aim at lag=8 boundary for remaining adversarial checks & final legitimate hit
+                var posLag8 = FlowPath.position(unit, supply.laggedCenter(FlowPath.lagTicks(unit.id()) + 8),
+                        supply.laggedRadius(8), clock - 8L);
+                var eyePos = posLag8.add(0.0, 0.0, -3.0);
+                var dir = posLag8.subtract(eyePos).normalize();
                 player.setPos(eyePos.x, eyePos.y - player.getEyeHeight(), eyePos.z);
 
-                // All invalid packets must be rejected cleanly with zero mutation
                 List<RingKnockdownPacket> badPackets = List.of(
                         new RingKnockdownPacket(stageId, 1L, unit.id(), -1L, eyePos, dir), // negative sampleTick
                         new RingKnockdownPacket(stageId, 2L, unit.id(), clock + 1L, eyePos, dir), // future sampleTick
-                        new RingKnockdownPacket(stageId, 3L, unit.id(), clock - 9L, eyePos, dir), // stale lag=9 > 8
                         new RingKnockdownPacket(stageId, 4L, unit.id(), clock, eyePos.add(2.6, 0, 0), dir), // spoofed eye > 2.5
-                        new RingKnockdownPacket(stageId, 5L, unit.id(), clock, Double.NaN, eyePos.y, eyePos.z, dir.x, dir.y, dir.z),
+                        new RingKnockdownPacket(stageId, 5L, unit.id(), clock, 1.0F, Double.NaN, eyePos.y, eyePos.z, dir.x, dir.y, dir.z),
                         new RingKnockdownPacket(stageId, 6L, unit.id(), clock, eyePos, dir.scale(2.0)), // non-unit dir
-                        new RingKnockdownPacket(stageId, 7L, unit.id(), clock, eyePos, Vec3.ZERO) // zero dir
+                        new RingKnockdownPacket(stageId, 7L, unit.id(), clock, eyePos, Vec3.ZERO), // zero dir
+                        new RingKnockdownPacket(stageId, 8L, unit.id(), clock, -0.1F, eyePos, dir), // negative samplePartial
+                        new RingKnockdownPacket(stageId, 9L, unit.id(), clock, 1.1F, eyePos, dir), // samplePartial > 1
+                        new RingKnockdownPacket(stageId, 10L, unit.id(), clock, Float.NaN, eyePos, dir), // NaN samplePartial
+                        new RingKnockdownPacket(stageId, 11L, unit.id(), clock - 8L, 0.5F, eyePos, dir) // effectiveLag=8.5 > 8
                 );
                 for (int i = 0; i < badPackets.size(); i++) {
                     h.assertTrue(RingKnockdown.tryMeleeKnockdown(supply, player, badPackets.get(i),
@@ -627,16 +672,255 @@ public final class R4SyncReplayTests {
                         origUnit.origin(), origUnit.peel(),
                         FlowPath.packVisual(FlowPath.PHASE_OVERCAP_SHRED, FlowPath.PALETTE_STONE, 0), null);
                 supply.flightsMap().put(unit.id(), new StageSupply.Flight(shredUnit, shredFlight.source(), shredFlight.cargo()));
-                var validPkt = new RingKnockdownPacket(stageId, 8L, unit.id(), clock, eyePos, dir);
-                h.assertTrue(RingKnockdown.tryMeleeKnockdown(supply, player, validPkt,
+                var validLag8Pkt = new RingKnockdownPacket(stageId, 12L, unit.id(), clock - 8L, 1.0F, eyePos, dir);
+                h.assertTrue(RingKnockdown.tryMeleeKnockdown(supply, player, validLag8Pkt,
                                 StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null) == null,
                         "Immune unit at current clock was not rejected");
-                // Restore normal unit and confirm a legitimate hit succeeds immediately (zero cooldown burn)
+
+                // Restore normal unit and confirm exact lag=8 boundary hit succeeds immediately (zero cooldown burn)
                 supply.flightsMap().put(unit.id(), shredFlight);
-                var ok = RingKnockdown.tryMeleeKnockdown(supply, player, validPkt,
+                var ok = RingKnockdown.tryMeleeKnockdown(supply, player, validLag8Pkt,
                         StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null);
                 h.assertTrue(ok != null && unit.id().equals(ok.id()),
-                        "Legitimate hit after rejections failed");
+                        "Legitimate lag=8 boundary hit after rejections failed");
+                h.assertTrue(supply.credited() == 1 && supply.placed() == 1 && supply.units().isEmpty(),
+                        "Conservation delta != 0");
+            } finally {
+                cleanup.run();
+            }
+        });
+    }
+
+    /** 9. Red-team #1: queued 5th-player paged resync with a new unit on next tick must not re-enqueue stale delta. */
+    @GameTest(batch = "r42SyncReplay", template = "joint")
+    public static void queuedResyncWithNewUnitDoesNotDesync(GameTestHelper h) {
+        var world = h.getLevel();
+        short vis = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STONE, 0);
+        var units = new ArrayList<FlowPath.Unit>(1026);
+        for (int i = 0; i < 1025; i++) units.add(orbitUnit(70_000 + i, vis));
+
+        var players = new ArrayList<ServerPlayer>(5);
+        for (int i = 0; i < 5; i++) players.add(fakePlayer(world, 70 + i, CENTER));
+        var sentByPlayer = new HashMap<ServerPlayer, List<FlowPacket>>();
+        var feed = new FlowBroadcast((player, pkt) -> sentByPlayer.computeIfAbsent(player, k -> new ArrayList<>()).add(pkt));
+
+        // Initial cold join (2 pages)
+        feed.publish(world, STAGE_ID, CENTER, RADIUS, BASE_TICK, units, players);
+        feed.publish(world, STAGE_ID, CENTER, RADIUS, BASE_TICK + 1, units, players);
+        sentByPlayer.clear();
+
+        // All 5 players request resync on the same worldTick: 4 start immediately, 5th is queued.
+        long reqWorldTick = world.getGameTime() + 100L;
+        for (var p : players) h.assertTrue(feed.requestResync(p, STAGE_ID, reqWorldTick), "requestResync failed");
+        var fifth = players.get(4);
+        h.assertTrue(sentByPlayer.getOrDefault(fifth, List.of()).isEmpty(), "5th player should have been queued");
+        sentByPlayer.clear();
+
+        // Next tick: add 1 new unit so revision advances while drainPendingResyncs starts 5th player's paged snapshot.
+        units.add(orbitUnit(79_999, vis));
+        var replica5 = new FlowReplica();
+        var resyncs = new AtomicInteger();
+        replica5.setInstanceResyncSink((id, serial, rev, reason) -> resyncs.incrementAndGet());
+
+        // Tick +2: page 0 of 2 for 5th player
+        feed.publish(world, STAGE_ID, CENTER, RADIUS, BASE_TICK + 2, units, players);
+        var p5t2 = sentByPlayer.getOrDefault(fifth, List.of());
+        h.assertTrue(p5t2.size() == 1 && p5t2.getFirst().isPaged() && p5t2.getFirst().pageIndex() == 0,
+                "Expected single page 0 for queued 5th player, got " + p5t2.size());
+        h.assertTrue(replica5.accept(p5t2.getFirst(), BASE_TICK + 2), "Replica rejected page 0");
+        sentByPlayer.clear();
+
+        // Tick +3: page 1 of 2 (plus trailing anchor if any) — must NOT include stale-base delta!
+        feed.publish(world, STAGE_ID, CENTER, RADIUS, BASE_TICK + 3, units, players);
+        var p5t3 = sentByPlayer.getOrDefault(fifth, List.of());
+        h.assertTrue(!p5t3.isEmpty(), "Expected page 1 for 5th player");
+        for (var pkt : p5t3) {
+            h.assertTrue(replica5.accept(pkt, BASE_TICK + 3), "5th player desynced after queued resync completion");
+        }
+        h.assertTrue(replica5.visible(BASE_TICK + 3) && resyncs.get() == 0,
+                "5th player replica did not converge cleanly");
+        sentByPlayer.clear();
+
+        // Tick +4: normal steady anchor must also be accepted cleanly
+        feed.publish(world, STAGE_ID, CENTER, RADIUS, BASE_TICK + 4, units, players);
+        var p5t4 = sentByPlayer.getOrDefault(fifth, List.of());
+        h.assertTrue(p5t4.size() == 1 && replica5.accept(p5t4.getFirst(), BASE_TICK + 4),
+                "5th player rejected subsequent anchor");
+        var drawn = new AtomicInteger();
+        h.assertTrue(replica5.draw(BASE_TICK + 4, 1.0, (id, pos) -> drawn.incrementAndGet()) == 1026
+                        && drawn.get() == 1026 && resyncs.get() == 0,
+                "Expected 1026 drawn units with 0 resync loops, got " + drawn.get());
+        h.succeed();
+    }
+
+    /** 10. Red-team #2: resync strictly separates world clock (cooldown/budget) from authoritative flow clock. */
+    @GameTest(batch = "r42SyncReplay", template = "joint")
+    public static void resyncSeparatesWorldClockAndFlowClock(GameTestHelper h) {
+        var world = h.getLevel();
+        short vis = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STONE, 0);
+        var units = List.of(orbitUnit(80_001, vis), orbitUnit(80_002, vis));
+        var p1 = fakePlayer(world, 80, CENTER);
+        var sent = new ArrayList<FlowPacket>();
+        var feed = new FlowBroadcast((player, pkt) -> sent.add(pkt));
+        var replica = new FlowReplica();
+
+        // Authoritative flow clock = 4000, while worldTick passed to requestResync = 90000
+        feed.publish(world, STAGE_ID, CENTER, RADIUS, 4_000L, units, List.of(p1));
+        h.assertTrue(replica.accept(sent.removeFirst(), 4_000L) && replica.flowTick() == 4_000L,
+                "Initial sync flowTick mismatch");
+
+        h.assertTrue(feed.requestResync(p1, STAGE_ID, 90_000L), "Resync at worldTick=90000 rejected");
+        h.assertTrue(sent.size() == 1 && sent.getFirst().tick() == 4_000L,
+                "Resync leaked worldTick into FlowPacket.tick(): " + (sent.isEmpty() ? "none" : sent.getFirst().tick()));
+        h.assertTrue(replica.accept(sent.removeFirst(), 4_000L) && replica.flowTick() == 4_000L,
+                "Replica flowTick jumped on resync");
+
+        // World-clock cooldown: 90001 must be throttled, 90020 must succeed and still emit flowTick=4001
+        h.assertTrue(!feed.requestResync(p1, STAGE_ID, 90_001L), "Cooldown did not use worldTick");
+        feed.publish(world, STAGE_ID, CENTER, RADIUS, 4_001L, units, List.of(p1));
+        h.assertTrue(replica.accept(sent.removeFirst(), 4_001L) && replica.flowTick() == 4_001L,
+                "Post-resync flowTick continuity broken");
+        h.assertTrue(feed.requestResync(p1, STAGE_ID, 90_020L), "Cooldown did not expire after 20 world ticks");
+        h.assertTrue(sent.size() == 1 && sent.getFirst().tick() == 4_001L,
+                "Second resync leaked worldTick into FlowPacket.tick()");
+        h.succeed();
+    }
+
+    /** 11. Red-team #3: consecutive full replacements every tick must finish active paged snapshot without starving. */
+    @GameTest(batch = "r42SyncReplay", template = "joint")
+    public static void consecutiveFullReplacesCompletePaging(GameTestHelper h) {
+        var world = h.getLevel();
+        short visA = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STONE, 0);
+        short visB = FlowPath.packVisual(FlowPath.PHASE_ORBIT, FlowPath.PALETTE_STORM, 0);
+        var units = new ArrayList<FlowPath.Unit>(FlowPacket.LIMIT);
+        for (int i = 0; i < FlowPacket.LIMIT; i++) units.add(orbitUnit(90_000 + i, visA));
+
+        var p1 = fakePlayer(world, 90, CENTER);
+        var sent = new ArrayList<FlowPacket>();
+        var feed = new FlowBroadcast((player, pkt) -> sent.add(pkt));
+        var replica = new FlowReplica();
+        List<ServerPlayer> audience = List.of(p1);
+
+        int completedSnapshots = 0;
+        long firstVisibleStep = -1L;
+        for (int step = 0; step < 24; step++) {
+            short v = (step & 1) == 0 ? visA : visB;
+            for (int i = 0; i < 2049; i++) {
+                units.set(i, orbitUnit(90_000 + i, v));
+            }
+            long t = BASE_TICK + step;
+            feed.publish(world, STAGE_ID, CENTER, RADIUS, t, units, audience);
+            h.assertTrue(!sent.isEmpty(), "Expected paged packet at step " + step);
+            for (var pkt : sent) {
+                if (pkt.isPaged() && pkt.pageIndex() == pkt.pageCount() - 1) completedSnapshots++;
+                h.assertTrue(replica.accept(pkt, t), "Replica rejected packet at step " + step);
+            }
+            sent.clear();
+            if (replica.visible(t) && firstVisibleStep < 0) firstVisibleStep = step;
+        }
+        h.assertTrue(firstVisibleStep == 7L,
+                "Expected replica visible on step 7 (after 8 pages), got " + firstVisibleStep);
+        h.assertTrue(completedSnapshots >= 2,
+                "Expected >= 2 completed 8-page snapshots across 24 consecutive full ticks, got " + completedSnapshots);
+        h.succeed();
+    }
+
+    /** 12. Red-team #4: client interpolated pick (partial=0.1) matches server RingKnockdown rewind exactly. */
+    @GameTest(batch = "r42SyncReplay", template = "joint", timeoutTicks = 400)
+    public static void interpolatedPartialPickMatchesServerRewind(GameTestHelper h) {
+        var world = h.getLevel();
+        var anchorPos = h.absolutePos(new BlockPos(8, 24, 8));
+        var center = Vec3.atCenterOf(anchorPos);
+        var stageId = new UUID(0x5234_9900L, world.getGameTime());
+        var forced = new ArrayList<ChunkPos>();
+        int cx = anchorPos.getX() >> 4, cz = anchorPos.getZ() >> 4;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                var cp = new ChunkPos(cx + dx, cz + dz);
+                if (!world.getForcedChunks().contains(cp.toLong())) {
+                    world.setChunkForced(cp.x, cp.z, true);
+                    forced.add(cp);
+                }
+            }
+        }
+        var cleanup = new Runnable() {
+            @Override
+            public void run() {
+                for (var cp : forced) world.setChunkForced(cp.x, cp.z, false);
+            }
+        };
+
+        var supply = new StageSupply(stageId);
+        double radius = 12.0;
+        var playerRef = new AtomicReference<ServerPlayer>();
+        var targetReadyClock = new long[]{-1L};
+
+        h.succeedWhen(() -> {
+            h.assertTrue(world.isPositionEntityTicking(anchorPos), "Waiting for chunk entity-ticking readiness");
+            if (targetReadyClock[0] < 0L) {
+                var player = opPlayer(world, "r42_op_42");
+                playerRef.set(player);
+                var cutter = new TendrilCut(stageId, (w, id) -> player);
+                var srcPos = anchorPos.offset(0, -12, 0);
+                var pVec = Vec3.atCenterOf(srcPos);
+                for (int k = 1; k <= 4; k++) world.setBlockAndUpdate(srcPos.north(k), Blocks.AIR.defaultBlockState());
+                PlayerFixture.look(player, pVec.add(0, 0, -4), pVec);
+                world.setBlockAndUpdate(srcPos, Blocks.STONE.defaultBlockState());
+                cutter.start(player, 3, srcPos, srcPos);
+                var paid = cutter.tick(world, 3, List.of(new TendrilCut.Sweep(pVec.add(0, 0, -3), pVec)));
+                cutter.stop();
+                h.assertTrue(paid.size() == 1, "TendrilCut debit failed");
+                h.assertTrue(supply.receive(world, paid.getFirst(), center, radius), "Seed receive failed");
+                var u = supply.units().getFirst();
+                targetReadyClock[0] = u.born() + (long) Math.ceil(FlowPath.ingress(u, center, radius)) + 5L;
+            }
+            supply.tick(world, center, radius);
+            h.assertTrue(supply.time() >= targetReadyClock[0], "Advancing StageSupply past ingress for interpolation test");
+            try {
+                var player = playerRef.get();
+                long clock = supply.time();
+                var unit = supply.units().getFirst();
+
+                // Feed clock-1 and clock into FlowReplica and draw at partial=0.1F
+                var replica = new FlowReplica();
+                var pPrev = new FlowPacket(stageId, 1L, clock - 1L, -1L, 1L, center, radius, List.of(unit), List.of(), List.of());
+                var pCurr = new FlowPacket(stageId, 2L, clock, 1L, 1L, center, radius, List.of(), List.of(), List.of());
+                h.assertTrue(replica.accept(pPrev, clock - 1L) && replica.accept(pCurr, clock), "Replica setup failed");
+                var shownRef = new AtomicReference<Vec3>();
+                h.assertTrue(replica.draw(clock, 0.1, (id, pos) -> shownRef.set(pos)) == 1, "Replica draw failed");
+                h.assertTrue(replica.flowTick() == clock && Math.abs(replica.flowPartial() - 0.1F) < 1e-6F,
+                        "Replica did not record exact shownTick/shownPartial");
+
+                var shownPos = shownRef.get();
+                var intPos = FlowPath.position(unit, supply.laggedCenter(FlowPath.lagTicks(unit.id())), radius, clock);
+                var delta = shownPos.subtract(intPos);
+                double sep = delta.length();
+                h.assertTrue(sep > 0.15, "Unit did not move enough between ticks to test interpolation mismatch: " + sep);
+
+                // Pick a point on the edge of shownPos's 1x1x1 cube away from intPos so a ray misses intPos but hits shownPos.
+                var away = delta.scale(1.0 / sep);
+                var rayAxis = Math.abs(away.y) < 0.9 ? away.cross(new Vec3(0, 1, 0)).normalize()
+                        : away.cross(new Vec3(1, 0, 0)).normalize();
+                var aimPoint = shownPos.add(away.scale(0.45));
+                var eyePos = aimPoint.subtract(rayAxis.scale(3.0));
+                player.setPos(eyePos.x, eyePos.y - player.getEyeHeight(), eyePos.z);
+
+                var pickHit = replica.hit(eyePos, eyePos.add(rayAxis.scale(32.0)), clock);
+                h.assertTrue(pickHit != null && unit.id().equals(pickHit.id()),
+                        "Client replica.pick missed shownPos edge");
+
+                // Integer-tick (samplePartial=1.0F) must miss, proving the old bug is reproduced; partial=0.1F must hit!
+                var intOnlyPkt = new RingKnockdownPacket(stageId, 1L, unit.id(), clock, 1.0F, eyePos, rayAxis);
+                h.assertTrue(RingKnockdown.tryMeleeKnockdown(supply, player, intOnlyPkt,
+                                StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null) == null,
+                        "Test ray unexpectedly hit integer-tick box");
+
+                var interpPkt = new RingKnockdownPacket(stageId, 2L, unit.id(), replica.flowTick(),
+                        replica.flowPartial(), eyePos, rayAxis);
+                var ok = RingKnockdown.tryMeleeKnockdown(supply, player, interpPkt,
+                        StageSupply.DEFAULT_KNOCKDOWN_PROTECT_TICKS, (a, b) -> true, null);
+                h.assertTrue(ok != null && unit.id().equals(ok.id()),
+                        "Server rewind with samplePartial=0.1F failed to match client interpolated pick");
                 h.assertTrue(supply.credited() == 1 && supply.placed() == 1 && supply.units().isEmpty(),
                         "Conservation delta != 0");
             } finally {

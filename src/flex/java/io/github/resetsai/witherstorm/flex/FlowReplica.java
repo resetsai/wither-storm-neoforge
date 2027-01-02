@@ -35,6 +35,8 @@ final class FlowReplica {
     private long lastTelemetrySerial = -1L;
     private final Vector3d sparkScratch = new Vector3d();
     private double lastSparkTick = Double.NaN;
+    private long shownTick = Long.MIN_VALUE;
+    private float shownPartial = 1.0F;
     private ResyncSink instanceResyncSink;
     private long lastResyncClientTick = Long.MIN_VALUE;
     private PageAssembler assembler;
@@ -134,9 +136,15 @@ final class FlowReplica {
         return current==null ? Long.MIN_VALUE : current.flowTick();
     }
 
+    static float currentFlowPartial(Level world) {
+        var current = view(world);
+        return current==null ? 1.0F : current.flowPartial();
+    }
+
     FlowSparks sparks() { return sparks; }
     long receivedTick() { return received; }
-    long flowTick() { return latest==null ? Long.MIN_VALUE : latest.tick; }
+    long flowTick() { return shownTick>=0L ? shownTick : (latest==null ? Long.MIN_VALUE : latest.tick); }
+    float flowPartial() { return shownTick>=0L ? shownPartial : 1.0F; }
     TentacleWake wake() { return wake; }
 
     boolean accept(FlowPacket p,long now) {
@@ -344,6 +352,8 @@ final class FlowReplica {
         lastWakeCapsules = 0;
         lastWakeDisplaced = 0;
         lastSparkTick = Double.NaN;
+        shownTick = Long.MIN_VALUE;
+        shownPartial = 1.0F;
         prior = latest = null;
         historyHead = historyCount = 0;
         revision = 0;
@@ -382,6 +392,8 @@ final class FlowReplica {
         if (recordTelemetry) wake.resetDisplacedCount();
         double fraction = now>received ? 1 : Math.clamp(partial,0,1);
         double interpTick = prior==null ? latest.tick : prior.tick+(latest.tick-prior.tick)*fraction;
+        shownTick = latest.tick;
+        shownPartial = prior==null ? 1.0F : (float)fraction;
         if (Double.isNaN(lastSparkTick) || interpTick<lastSparkTick) {
             lastSparkTick = interpTick;
         } else if (interpTick>lastSparkTick) {
